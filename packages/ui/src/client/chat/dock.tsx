@@ -8,12 +8,10 @@ import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
   useCallback,
   useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type RefObject,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { reportDraftChanged } from "../data/change-signal.ts";
@@ -26,9 +24,9 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { ChatApi, Message } from "./chat-api.ts";
+import type { ChatApi } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
-import { MentionablesProvider, type Mentionable } from "./mentions.ts";
+import { MentionablesProvider } from "./mentions.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import {
   MetricsProvider,
@@ -36,8 +34,13 @@ import {
   useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
-import { PageChatProvider, type PageChat } from "../page-chat.ts";
-import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
+import {
+  PageChatProvider,
+  type ChatSelection,
+  type Mentionable,
+  type Message,
+  type PageChat,
+} from "../page-chat.ts";
 import { useStarterApps, type Ids } from "./starter-apps.ts";
 import { metricsToAsk, startersFor, type OpenForStarters } from "./starters.ts";
 import { useConversations, type Listing } from "./use-conversations.ts";
@@ -45,7 +48,8 @@ import { ChatPanel, type Starters } from "./panel.tsx";
 import { pointWhenDrawn } from "./point.tsx";
 import { Slide } from "./slide.tsx";
 import { useUnread, withoutShown } from "./unread.tsx";
-import { useChat } from "./use-chat.ts";
+import type { ChatSession } from "./chat-session.ts";
+import { useChat, useChatSession } from "./use-chat.ts";
 
 interface DockProps {
   readonly api: ChatApi;
@@ -63,15 +67,8 @@ interface DockProps {
   readonly fresh: number;
   readonly copyId: boolean;
   readonly writesSkills: boolean;
-  readonly commands: RefObject<DockCommands | null>;
+  readonly session: ChatSession;
   readonly list: Listing;
-  readonly onCurrent: (id: string | undefined) => void;
-}
-
-interface DockCommands {
-  readonly ask: (message: Message) => void;
-  readonly pick: (id: string) => void;
-  readonly startNew: () => void;
 }
 
 interface ToolsFor {
@@ -157,17 +154,16 @@ function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps)
   );
   const box = home || opened ? api : undefined;
   const skills = useSkillList(box);
-  const images = useLoad(box?.images);
+  const status = useLoad(box?.status);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
   const places = useCurrent(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
       places: places.state === "loaded" ? places.value : NO_PLACES,
-      mentions: box?.mentions,
-      seesImages: images.state === "loaded" && images.value,
+      seesImages: status.state === "loaded" && status.value.images,
     }),
-    [skills, places, images, box],
+    [skills, places, status],
   );
   return (
     <MetricsProvider value={metrics}>
@@ -223,30 +219,13 @@ function ChatDock({
   fresh,
   copyId,
   writesSkills,
-  commands,
+  session,
   list,
-  onCurrent,
 }: DockProps): ReactNode {
-  const { chat, sendNew } = useChat(api, store, list);
-  const { current, select, startNew, refresh } = chat;
+  const chat = useChat(api, session, list);
+  const { current, refresh } = chat;
   const openedApp = useOpenApp(store);
   const components = openedApp?.components ?? NO_COMPONENTS;
-  useLayoutEffect(() => {
-    onCurrent(current);
-  }, [current, onCurrent]);
-  useImperativeHandle(
-    commands,
-    () => ({
-      ask: sendNew,
-      pick: (id) => {
-        if (id !== current) {
-          select(id);
-        }
-      },
-      startNew,
-    }),
-    [sendNew, current, select, startNew],
-  );
   useUnread(api, { conversations: chat.conversations, shown: open ? current : undefined, refresh });
   const tools = useAnswerTools(api, { conversation: current, editor, writesSkills, opened });
   const feedback = useConversationFeedback(api, current);
@@ -290,16 +269,16 @@ export interface Dock {
   readonly listMetrics: ChatApi["metrics"];
 }
 
-/** What pages and search ask of the chat, each of which opens the panel, until the chat takes it. */
-function useRequests(setOpen: (open: boolean) => void, commands: RefObject<DockCommands | null>) {
+/** What pages and search ask of the chat, each of which opens the panel. */
+function useRequests(setOpen: (open: boolean) => void, session: ChatSession) {
   const ask = useCallback(
     (message: Message) => {
       if (message.text !== "" || message.images !== undefined || message.files !== undefined) {
-        commands.current?.ask(message);
+        session.sendNew(message);
       }
       setOpen(true);
     },
-    [setOpen, commands],
+    [setOpen, session],
   );
   const askText = useCallback(
     (text: string) => {
@@ -309,29 +288,29 @@ function useRequests(setOpen: (open: boolean) => void, commands: RefObject<DockC
   );
   const pick = useCallback(
     (id: string) => {
-      commands.current?.pick(id);
+      if (id !== session.getSnapshot().current) {
+        session.select(id);
+      }
       setOpen(true);
     },
-    [commands, setOpen],
+    [session, setOpen],
   );
   const [fresh, setFresh] = useState(0);
   const startNew = useCallback(() => {
-    commands.current?.startNew();
+    session.startNew();
     setFresh((count) => count + 1);
     setOpen(true);
-  }, [commands, setOpen]);
+  }, [session, setOpen]);
   return { ask, askText, pick, fresh, startNew };
 }
 
 /** Opens the chat with a selection, without sending a question. */
 function useSelectionRequest(setOpen: (open: boolean) => void) {
   const [about, setAbout] = useState<About>();
-  const select = useCallback(
-    (
-      selection: { component: Mentionable } | { bar: BarSelection } | { node: DriverNodeSelection },
-    ) => {
+  const askAbout = useCallback(
+    (selection: ChatSelection) => {
       setAbout({
-        ...selection,
+        ...structuredClone(selection),
         taken: () => {
           setAbout(undefined);
         },
@@ -340,25 +319,7 @@ function useSelectionRequest(setOpen: (open: boolean) => void) {
     },
     [setOpen],
   );
-  const askAbout = useCallback(
-    (component: Mentionable) => {
-      select({ component });
-    },
-    [select],
-  );
-  const askAboutBar = useCallback(
-    (selection: BarSelection) => {
-      select({ bar: structuredClone(selection) });
-    },
-    [select],
-  );
-  const askAboutNode = useCallback(
-    (selection: DriverNodeSelection) => {
-      select({ node: structuredClone(selection) });
-    },
-    [select],
-  );
-  return { about, askAbout, askAboutBar, askAboutNode };
+  return { about, askAbout };
 }
 
 /** The page beside the panel, and the way to it from the chat. */
@@ -395,15 +356,18 @@ const UNAVAILABLE = {
 
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
-  const load = useLoad(api.available);
+  // Coming back to the tab asks again. While chat is off that reaches the server, since an admin may
+  // have turned it on elsewhere.
+  const load = useLoad(api.status, { again: useFocusCount() });
   const { setPage, leave } = usePage();
-  const available = load.state === "loaded" && load.value;
+  const available = load.state === "loaded" && load.value.available;
   const { open, opened, setOpen, toggle, close } = useDockChatState();
-  const commands = useRef<DockCommands>(null);
-  const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, commands);
-  const { about, askAbout, askAboutBar, askAboutNode } = useSelectionRequest(setOpen);
   const list = useConversations(available ? api : undefined);
-  const [current, onCurrent] = useState<string>();
+  const session = useChatSession(api, store, list.refresh);
+  // The open conversation's ID alone: following all of it would draw the page on every word.
+  const current = useSyncExternalStore(session.subscribe, () => session.getSnapshot().current);
+  const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, session);
+  const { about, askAbout } = useSelectionRequest(setOpen);
   const shown = open ? current : undefined;
   const conversations = useMemo(
     () => (list.conversations === undefined ? undefined : withoutShown(list.conversations, shown)),
@@ -416,10 +380,8 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       ask,
       open: pick,
       askAbout,
-      askAboutBar,
-      askAboutNode,
     }),
-    [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
+    [conversations, list.failure, ask, pick, askAbout],
   );
   if (!available) {
     return { ...UNAVAILABLE, store, setPage, listMetrics: api.metrics };
@@ -444,9 +406,8 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       onLeave: leave,
       fresh,
       about,
-      commands,
+      session,
       list,
-      onCurrent,
     },
   };
 }

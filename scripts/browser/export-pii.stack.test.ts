@@ -1,7 +1,7 @@
 // Browser E2E: streaming dataset CSV download from an app tile, and PII contact masking by scope.
 import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "bun:test";
-import { openBrowser } from "../test/browser.ts";
+import { openBrowser, openChat, sendChat } from "../test/browser.ts";
 
 describe("browser CSV export and PII scope boundaries", () => {
   test("downloads a real dataset CSV from Weekly sales", async () => {
@@ -56,37 +56,27 @@ describe("browser CSV export and PII scope boundaries", () => {
       },
     } as const;
 
+    const chartFor = async (email: string) => {
+      const browser = await openBrowser({
+        email,
+        replies: [chartReply, "Charted VIP orders."],
+      });
+      await browser.goto("/");
+      const panel = await openChat(browser.page);
+      await sendChat(panel, "Show VIP orders.");
+      await panel.getByText("Charted VIP orders.").waitFor({ timeout: 30_000 });
+      return { panel, errors: browser.errors };
+    };
+
     // Priya (no pii scope): contact email is masked in the rendered chat chart.
-    const priya = await openBrowser({
-      email: "priya@acme.com",
-      replies: [chartReply, "Charted VIP orders."],
-    });
-    await priya.goto("/");
-    const priyaAsk = priya.page.locator('button[title^="Ask Dipper ("]');
-    await priyaAsk.waitFor({ timeout: 45_000 });
-    await priyaAsk.click();
-    const priyaPanel = priya.page.getByRole("complementary", { name: "Ask Dipper" });
-    await priyaPanel.getByRole("textbox").fill("Show VIP orders.");
-    await priyaPanel.getByRole("button", { name: "Send" }).click();
-    await priyaPanel.getByText("Charted VIP orders.").waitFor({ timeout: 30_000 });
-    expect(await priyaPanel.getByText("VIP orders by contact").count()).toBe(0);
-    expect(await priyaPanel.getByText("vip-customer@example.com").count()).toBe(0);
+    const priya = await chartFor("priya@acme.com");
+    expect(await priya.panel.getByText("VIP orders by contact").count()).toBe(0);
+    expect(await priya.panel.getByText("vip-customer@example.com").count()).toBe(0);
     expect(priya.errors).toEqual([]);
 
     // Maya (pii scope): contact email is visible unmasked in the rendered chat chart.
-    const maya = await openBrowser({
-      email: "maya@acme.com",
-      replies: [chartReply, "Charted VIP orders."],
-    });
-    await maya.goto("/");
-    const mayaAsk = maya.page.locator('button[title^="Ask Dipper ("]');
-    await mayaAsk.waitFor({ timeout: 45_000 });
-    await mayaAsk.click();
-    const mayaPanel = maya.page.getByRole("complementary", { name: "Ask Dipper" });
-    await mayaPanel.getByRole("textbox").fill("Show VIP orders.");
-    await mayaPanel.getByRole("button", { name: "Send" }).click();
-    await mayaPanel.getByText("Charted VIP orders.").waitFor({ timeout: 30_000 });
-    await mayaPanel.getByText("vip-customer@example.com").first().waitFor({ timeout: 20_000 });
+    const maya = await chartFor("maya@acme.com");
+    await maya.panel.getByText("vip-customer@example.com").first().waitFor({ timeout: 20_000 });
     expect(maya.errors).toEqual([]);
   }, 120_000);
 });

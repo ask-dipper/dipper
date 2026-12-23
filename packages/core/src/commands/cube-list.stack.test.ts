@@ -1,25 +1,13 @@
 // Runs cube.list against the real Cube in the local stack (compose.yaml), so the cubes and the
 // columns only other groups see come from Acme's model in fixtures/client/model through Cube's
 // /meta. `pnpm test:stack` starts the stack first.
-import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
 import { CubeList } from "../cubes/listed.ts";
-import { runCommand } from "../registry.ts";
-
-const config = readTestStack();
+import { answer } from "../test/result.ts";
+import { runAs } from "../test/stack.ts";
 
 async function listed(email: string): Promise<CubeList> {
-  const outcome = await runCommand(
-    "cube.list",
-    {},
-    await contextFor(config, email, { name: "cli" }),
-  );
-  if (!outcome.ok) {
-    throw new Error(outcome.error.message);
-  }
-  return Value.Parse(CubeList, outcome.result);
+  return answer(CubeList, await runAs(email, "cube.list", {}));
 }
 
 describe("cube.list against Cube", () => {
@@ -49,11 +37,9 @@ describe("cube.list against Cube", () => {
   });
 
   it("refuses a viewer", async () => {
-    const outcome = await runCommand(
-      "cube.list",
-      {},
-      await contextFor(config, "sam@acme.com", { name: "cli" }),
-    );
-    expect(outcome).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await runAs("sam@acme.com", "cube.list", {})).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
   });
 });

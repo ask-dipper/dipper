@@ -13,14 +13,19 @@ import { Problem } from "../../states/problem.tsx";
 import type { AlertStartCommands } from "../../stack-api.ts";
 import { useLoad } from "../../data/load.ts";
 import { usePage } from "../../page.ts";
+import { focusBack } from "../action-dialog.tsx";
 
 // The form, and the cron parser that reads its schedule, load when someone first opens it.
 const AlertForm = lazy(async () => ({ default: (await import("./form.tsx")).AlertForm }));
 
-type StartApi = AlertStartCommands;
-
 /** The form over the query the dataset's alert starts from, once Dipper has worked it out. */
-function Starting({ api, dataset }: { readonly api: StartApi; readonly dataset: string }) {
+function Starting({
+  api,
+  dataset,
+}: {
+  readonly api: AlertStartCommands;
+  readonly dataset: string;
+}) {
   const { app, inputs } = usePage();
   const start = useLoad(
     useCallback(
@@ -44,7 +49,7 @@ function Starting({ api, dataset }: { readonly api: StartApi; readonly dataset: 
 }
 
 /** The alert commands when the component has a dataset and the page can create alerts. */
-export function useAlertApi(dataset: string | undefined): StartApi | undefined {
+export function useAlertApi(dataset: string | undefined): AlertStartCommands | undefined {
   const { api } = usePage();
   const { alertFromDataset, previewAlert, createAlert } = api;
   if (
@@ -68,25 +73,16 @@ export function AlertMeDialog({
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly api: StartApi;
+  readonly api: AlertStartCommands;
   readonly dataset: string;
   readonly title?: string | undefined;
-  readonly returnFocusTo?: RefObject<HTMLElement | null> | undefined;
+  readonly returnFocusTo: RefObject<HTMLElement | null>;
 }): ReactNode {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="rounded-2xl bg-popover shadow-pop sm:max-w-lg"
-        onCloseAutoFocus={
-          returnFocusTo === undefined
-            ? undefined
-            : (event) => {
-                event.preventDefault();
-                if (returnFocusTo.current?.isConnected === true) {
-                  returnFocusTo.current.focus({ preventScroll: true });
-                }
-              }
-        }
+        onCloseAutoFocus={focusBack(returnFocusTo)}
       >
         <DialogHeader>
           <DialogTitle>Alert me</DialogTitle>

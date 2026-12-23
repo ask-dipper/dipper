@@ -13,6 +13,7 @@ import { definitionsOf } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
+import type { FilePlan } from "../model/file-edit.ts";
 import { phraseOf } from "../model/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
 import { joinsNaming, usesOf } from "../model-uses.ts";
@@ -29,6 +30,7 @@ import {
   listOf,
   memberIn,
   nameOf,
+  refuseInUse,
   sideOf,
   type Diff,
   type Side,
@@ -40,18 +42,7 @@ import { columnsOf } from "../model/reads.ts";
 const READS = ["sql", "sql_table", "extends", "data_source", "joins"];
 
 /** The draft worked out and not yet published. */
-export interface CubeEditPlan {
-  readonly name: string;
-  readonly file: string;
-  readonly text: string;
-  /** The published file the draft was checked against. */
-  readonly checkedInputs: string;
-  /** What the draft changes, one sentence for each kind of change. */
-  readonly changes: string[];
-  /** What uses each member the draft changes. */
-  readonly uses: string[];
-  /** What the person should know before publishing, which Dipper doesn't block. */
-  readonly warnings: string[];
+export interface CubeEditPlan extends FilePlan {
   /** What Cube runs: each member the draft adds or changes, in any cube of the file, that a query may name. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
   /**
@@ -110,15 +101,10 @@ async function refuseUsed(
       uses: [...(await usesOf(context, model, name, next)), ...joinsNaming(model, name, next)],
     })),
   );
-  const said = used
-    .filter(({ uses }) => uses.length > 0)
-    .map(({ name, uses }) => `${name} can't be removed: it is used by ${uses.join(", ")}.`);
-  if (said.length > 0) {
-    throw new CommandError(
-      "conflict",
-      `${said.join(" ")} The draft stays as it was. Change what uses it first, or rename it with model.rename, which changes every use.`,
-    );
-  }
+  refuseInUse(
+    used,
+    "Change what uses it first, or rename it with model.rename, which changes every use.",
+  );
 }
 
 /** The dimensions that make the cube's key, in an order of their own. */
@@ -338,8 +324,7 @@ function checksOf(after: ModelCube, diffs: readonly Diff[]): CubeEditPlan["check
   const open = (member: ModelMember | undefined): boolean =>
     member !== undefined &&
     after.public !== false &&
-    // Cube leaves a key out of what a query may name unless the key says it is public.
-    (member.public ?? member.primary_key !== true) &&
+    shown(member) &&
     groups.some((group) => sees(after, group, member.name));
   const [measure] = (after.measures ?? []).filter(open);
   const [dimension] = (after.dimensions ?? []).filter(open);

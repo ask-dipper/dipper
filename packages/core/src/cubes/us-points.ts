@@ -28,8 +28,13 @@ ${rows.join(",\n")}
   )`;
 }
 
+/** A column of the source as the lookup SQL names it. */
+export function sourceField(warehouse: Warehouse, column: string): string {
+  return `f.${quotedName(warehouse === "snowflake" ? column.toUpperCase() : column)}`;
+}
+
 function numberField(warehouse: Warehouse, column: string) {
-  const field = `TRIM(CAST(f.${quotedName(warehouse === "snowflake" ? column.toUpperCase() : column)} AS VARCHAR))`;
+  const field = `TRIM(CAST(${sourceField(warehouse, column)} AS VARCHAR))`;
   return warehouse === "snowflake" ? `TRY_TO_DOUBLE(${field})` : `TRY_CAST(${field} AS DOUBLE)`;
 }
 
@@ -53,9 +58,8 @@ export function pointSql(
   installedSql?: string,
 ): string {
   const { latitude, longitude } = location;
-  const field = (column: string) =>
-    `f.${quotedName(warehouse === "snowflake" ? column.toUpperCase() : column)}`;
-  const missing = (column: string) => `NULLIF(TRIM(CAST(${field(column)} AS VARCHAR)), '') IS NULL`;
+  const missing = (column: string) =>
+    `NULLIF(TRIM(CAST(${sourceField(warehouse, column)} AS VARCHAR)), '') IS NULL`;
   const band =
     warehouse === "snowflake" || installedSql?.includes(originalBand) === true
       ? originalBand

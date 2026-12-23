@@ -6,7 +6,7 @@ import { describe, expect, it } from "bun:test";
 import type { Context, Envelope } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, resetCube } from "../test/metric-repo.ts";
 
 const fake = fakeCube(resetCube);
@@ -39,10 +39,7 @@ describe("a dimension's pii flag", () => {
       "Publishing takes the pii flag off orders.email, so Customer email is shown to everyone who sees the dimension (everyone), not only to people with the pii scope.",
     );
     fake.members.get("everyone")?.push({ name: "orders.email", kind: "dimension" });
-    fake.replies.push({
-      annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-      data: [{ "orders.email": "a@b.co" }],
-    });
+    fake.replies.push(cubeReply([{ "orders.email": "a@b.co" }]));
     const published = await runCommand(
       "draft.publish",
       { kind: "dimension", name: "orders.email" },

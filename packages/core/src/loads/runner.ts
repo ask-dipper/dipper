@@ -24,7 +24,7 @@ const LoadSetting = Type.Object({
 });
 
 /** What role a schedule plays for its job (Pipelines ADR 0077). */
-const ScheduleRole = Type.Union(
+export const ScheduleRole = Type.Union(
   [Type.Literal("refresh"), Type.Literal("daily_audit"), Type.Literal("weekly_audit")],
   { description: "Role the schedule plays for its job: refresh, daily_audit, or weekly_audit." },
 );
@@ -131,7 +131,7 @@ export const Load = Type.Object({
       },
       {
         description:
-          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe, and where the contract names none.",
+          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe.",
       },
     ),
   ),
@@ -210,12 +210,20 @@ export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
 
+/** Whether the schedule audits the load, rather than refreshing it. */
+export function isAudit({ role }: Pick<LoadSchedule, "role">): boolean {
+  return role?.endsWith("_audit") === true;
+}
+
+/** Whether the schedule, among its load's, starts the load: on, and no audit waiting on its refresh. */
+export function startsLoad(schedule: LoadSchedule, schedules: readonly LoadSchedule[]): boolean {
+  const refreshOff = schedules.some(({ role, on }) => role === "refresh" && !on);
+  return schedule.on && !(isAudit(schedule) && refreshOff);
+}
+
 /** An enabled audit waits while its refresh is off. Other schedules run independently. */
 export function isScheduled({ schedules }: Load): boolean {
-  const refreshOff = schedules.some((schedule) => schedule.role === "refresh" && !schedule.on);
-  return schedules.some(
-    (schedule) => schedule.on && !(refreshOff && schedule.role?.endsWith("_audit") === true),
-  );
+  return schedules.some((schedule) => startsLoad(schedule, schedules));
 }
 
 /** A raw-data load may supply a dependency even if it only runs by hand. */

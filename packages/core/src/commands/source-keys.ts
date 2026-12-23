@@ -1,4 +1,5 @@
-// source.key.set and source.key.remove: a source's key (concept/connectors.md#the-key). Only the
+// source.key.list, source.key.set and source.key.remove: a source's key
+// (concept/connectors.md#the-key), for developers and for admins, whatever their role. Only the
 // form on the web sets one, so a key never passes through a conversation. Setting a key for a
 // source client.yaml turns on has Dagster load the code location again, so the source's load
 // appears. Removing one carries no key, so the chat may ask to, while no source client.yaml turns on
@@ -13,14 +14,14 @@ import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
+import { listKeys } from "../sources/key-list.ts";
 import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
-import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
-import { findPresetOrPipe, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
+import { KeySet, KeyStatus, SourceKeyList } from "../sources/schemas.ts";
+import { findKeyed, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
-
-const SourceName = Type.String({ description: "The source's name, as source.list gives it." });
+import { NamedSource } from "./sources.ts";
 
 /** What a key command acts on. */
 interface Keyed {
@@ -40,7 +41,7 @@ async function keyed(
   action: "set" | "remove",
 ): Promise<Keyed> {
   const all = await readLibrary(sourcesOf(context), { forKeyWrite: action === "set" });
-  const preset = await findPresetOrPipe(context, all, source);
+  const preset = await findKeyed(context, all, source);
   if (preset === undefined) {
     const left = action === "remove" ? await leftPipeKey(context, all, source) : undefined;
     const placement = placementOf(left ?? unknownSource(all, source), connection);
@@ -69,7 +70,7 @@ async function mustBeUnread(
   if (blocks.has(["pipes", pipe])) {
     throw new CommandError(
       "conflict",
-      `${placement.file} stays: client.yaml lists the pipe ${pipe}, which reads it. source.pipe.remove unpublishes it first.`,
+      `${placement.file} stays: client.yaml lists the pipe ${pipe}, which reads it. A developer unpublishes it first, with source.pipe.remove.`,
     );
   }
   const on = sharing.filter((each) => blocks.has(each.path)).map((each) => each.label);
@@ -77,7 +78,7 @@ async function mustBeUnread(
     const [reads, them] = on.length === 1 ? ["reads", "it"] : ["read", "them"];
     throw new CommandError(
       "conflict",
-      `${placement.file} stays: client.yaml turns on ${on.join(", ")}, which ${reads} it, and Dagster refuses to load the client while a source it turns on has no key. source.remove turns ${them} off first.`,
+      `${placement.file} stays: client.yaml turns on ${on.join(", ")}, which ${reads} it, and Dagster refuses to load the client while a source it turns on has no key. A developer turns ${them} off first, with source.remove.`,
     );
   }
 }
@@ -96,7 +97,7 @@ async function checkPublishedPipe(context: Context, { placement, library }: Keye
   if (clientBlocks(await readClientYaml(context)).has(["pipes", pipe])) {
     throw new CommandError(
       "conflict",
-      `${placement.file} is the key of the pipe ${pipe}, which client.yaml lists. source.pipe.remove unpublishes it first.`,
+      `${placement.file} is the key of the pipe ${pipe}, which client.yaml lists. A developer unpublishes it first, with source.pipe.remove.`,
     );
   }
 }
@@ -117,15 +118,29 @@ async function reloadFor(context: Context, placements: readonly Placement[]): Pr
   return (await reloadEach(runner, { locations, settled }, context.signal)).ok;
 }
 
+export const sourceKeyList = defineCommand({
+  name: "source.key.list",
+  description:
+    "Lists the keys the client's sources sign in with, for developers and admins: each one a source or a custom pipe in client.yaml reads, and each one that is set, with who set it, when, and the hosts it goes to, never the key. Also names the library's other sources a key can be entered for.",
+  guidance:
+    "Use when someone asks which keys are set or missing, or who entered one. source.key.form then shows the form for one.",
+  input: Type.Object({}, { additionalProperties: false }),
+  output: SourceKeyList,
+  effects: "read",
+  mcp: "developer",
+  role: "developer",
+  orAdmin: true,
+  run: async (_input, context) => ({ result: await listKeys(context) }),
+});
+
 export const sourceKeySet = defineCommand({
   name: "source.key.set",
   webSession: true,
   description:
-    "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Pipelines' settings folder from its form, for developers and admins. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
-      source: SourceName,
-      connection: Type.Optional(Connection),
+      ...NamedSource.properties,
       confirmed: Type.Object(
         { file: Type.String(), hosts: Type.Array(Type.String()) },
         {
@@ -144,6 +159,7 @@ export const sourceKeySet = defineCommand({
   mcp: false,
   agent: false,
   role: "developer",
+  orAdmin: true,
   run: async ({ source, connection, values, confirmed }, context) => {
     if (!signedIn(context.surface)) {
       throw new CommandError(
@@ -180,17 +196,15 @@ export const sourceKeySet = defineCommand({
 export const sourceKeyRemove = defineCommand({
   name: "source.key.remove",
   description:
-    "Deletes a source's key from Pipelines' settings folder, for developers: the settings file that every source reading it shares, and Dipper's note of who set it. It can't be undone; entering the key again takes its form. A client's own pipe's key stays after source.pipe.remove, and this deletes it too. Refused while client.yaml turns on a source that reads the file, since Dagster refuses to load a client whose source has no key, or lists the pipe that reads it. Returns that the key is no longer set.",
+    "Deletes a source's key from Pipelines' settings folder, for developers and admins: the settings file that every source reading it shares, and Dipper's note of who set it. It can't be undone; entering the key again takes its form. A client's own pipe's key stays after source.pipe.remove, and this deletes it too. Refused while client.yaml turns on a source that reads the file, since Dagster refuses to load a client whose source has no key, or lists the pipe that reads it. Returns that the key is no longer set.",
   guidance:
-    "Use when a developer asks to remove or forget a source's key, such as the last step of removing a source completely, once they confirm. When it's refused, offer source.remove for the sources it names first, or source.pipe.remove for a pipe.",
-  input: Type.Object(
-    { source: SourceName, connection: Type.Optional(Connection) },
-    { additionalProperties: false },
-  ),
+    "Use when a developer or an admin asks to remove or forget a source's key, such as the last step of removing a source completely, once they confirm. When it's refused, offer source.remove for the sources it names first, or source.pipe.remove for a pipe. Only a developer can run those.",
+  input: NamedSource,
   output: Type.Object({ source: Type.String(), key: KeyStatus }),
   effects: "write",
   mcp: "developer",
   role: "developer",
+  orAdmin: true,
   run: async ({ source, connection }, context) => {
     await withWriteLock(
       context.repoDir,

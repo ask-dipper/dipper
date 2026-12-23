@@ -7,13 +7,14 @@ import { changesWhoSees } from "../auto-allow.ts";
 import type { RoutineGrant } from "./schema.ts";
 
 /** The concrete resource target derived from an eligible command call. */
-export interface RoutineGrantTarget {
+interface RoutineGrantTarget {
   readonly target: string;
   readonly label: string;
 }
 
-type DeriveTarget = (input: unknown) => RoutineGrantTarget | undefined;
-type MatchTarget = (grantedTarget: string, input: unknown) => boolean;
+type Fields = Readonly<Record<string, unknown>>;
+type DeriveTarget = (fields: Fields) => RoutineGrantTarget | undefined;
+type MatchTarget = (grantedTarget: string, fields: Fields) => boolean;
 
 /** How a command behaves for standing routine permissions: never, or scoped to one target. */
 type RoutineGrantPolicy =
@@ -28,15 +29,15 @@ const NEVER: RoutineGrantPolicy = { allow: "never" };
 
 const ENCODED_TRAVERSAL = /%2e|%2f|%5c/i;
 
-function recordOf(input: unknown): Record<string, unknown> | undefined {
+function recordOf(input: unknown): Fields | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return undefined;
   }
   return Object.fromEntries(Object.entries(input));
 }
 
-function nonEmpty(record: Record<string, unknown>, key: string): string | undefined {
-  const value = record[key];
+function nonEmpty(fields: Fields, key: string): string | undefined {
+  const value = fields[key];
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
@@ -69,9 +70,8 @@ function normalizedPath(pathname: string): string {
   return trimmed === "" ? "/" : trimmed;
 }
 
-function webReadTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  const raw = record === undefined ? undefined : nonEmpty(record, "url");
+function webReadTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const raw = nonEmpty(fields, "url");
   const parsed = raw === undefined ? undefined : parsedWebUrl(raw);
   if (parsed === undefined) {
     return undefined;
@@ -84,11 +84,11 @@ function webReadTarget(input: unknown): RoutineGrantTarget | undefined {
     : { target: `${origin}${path}`, label: `Read ${host}${path}` };
 }
 
-function webReadMatches(grantedTarget: string, input: unknown): boolean {
+function webReadMatches(grantedTarget: string, fields: Fields): boolean {
   if (parsedWebUrl(grantedTarget) === undefined) {
     return false;
   }
-  const derived = webReadTarget(input);
+  const derived = webReadTarget(fields);
   if (derived === undefined) {
     return false;
   }
@@ -98,114 +98,67 @@ function webReadMatches(grantedTarget: string, input: unknown): boolean {
   return derived.target === grantedTarget || derived.target.startsWith(`${grantedTarget}/`);
 }
 
-function appSetTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  if (record === undefined) {
-    return undefined;
-  }
-  if (record["archived"] !== undefined) {
-    return undefined;
-  }
-  const app = nonEmpty(record, "app");
-  return app === undefined
-    ? undefined
-    : { target: `app:${app}`, label: `Update settings for app ${app}` };
-}
-
-function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  if (record === undefined) {
-    return undefined;
-  }
-  const kind = nonEmpty(record, "kind");
-  const name = nonEmpty(record, "name");
-  if (kind === undefined || name === undefined) {
-    return undefined;
-  }
-  return { target: `${kind}:${name}`, label: `Publish ${kind} ${name}` };
-}
-
-function singlePolicy(key: string, prefix: string, labelPrefix: string): RoutineGrantPolicy {
+/** A grant on the text fields named, all of which the call must give. */
+function onFields(
+  keys: readonly string[],
+  write: (...values: string[]) => RoutineGrantTarget,
+): RoutineGrantPolicy {
   return {
     allow: "target",
-    derive: (input) => {
-      const record = recordOf(input);
-      const value = record === undefined ? undefined : nonEmpty(record, key);
-      return value === undefined
-        ? undefined
-        : { target: `${prefix}${value}`, label: `${labelPrefix} ${value}` };
+    derive: (fields) => {
+      const values = keys.flatMap((key) => nonEmpty(fields, key) ?? []);
+      return values.length === keys.length ? write(...values) : undefined;
     },
   };
 }
 
-function constantPolicy(label: string): RoutineGrantPolicy {
-  return {
-    allow: "target",
-    derive: (input) => (recordOf(input) === undefined ? undefined : { target: "*", label }),
-  };
-}
-
-function pinAddTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  if (record === undefined) {
-    return undefined;
-  }
-  const app = nonEmpty(record, "app");
-  if (app !== undefined) {
-    return { target: `app:${app}`, label: `Pin app ${app}` };
-  }
-  const hub = nonEmpty(record, "hub");
-  return hub === undefined ? undefined : { target: `hub:${hub}`, label: `Pin hub ${hub}` };
-}
-
-function joinAddTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  if (record === undefined) {
-    return undefined;
-  }
-  const cube = nonEmpty(record, "cube");
-  const to = nonEmpty(record, "to");
-  return cube === undefined || to === undefined
-    ? undefined
-    : { target: `cube:${cube}->${to}`, label: `Add join from ${cube} to ${to}` };
+function singlePolicy(key: string, prefix: string, labelPrefix: string): RoutineGrantPolicy {
+  return onFields([key], (value) => ({
+    target: `${prefix}${value}`,
+    label: `${labelPrefix} ${value}`,
+  }));
 }
 
 function loadSchedulePolicy(
   makeLabel: (load: string, schedule: string) => string,
 ): RoutineGrantPolicy {
-  return {
-    allow: "target",
-    derive: (input) => {
-      const record = recordOf(input);
-      if (record === undefined) {
-        return undefined;
-      }
-      const load = nonEmpty(record, "load");
-      const schedule = nonEmpty(record, "schedule");
-      return load === undefined || schedule === undefined
-        ? undefined
-        : { target: `load:${load}:${schedule}`, label: makeLabel(load, schedule) };
-    },
-  };
+  return onFields(["load", "schedule"], (load, schedule) => ({
+    target: `load:${load}:${schedule}`,
+    label: makeLabel(load, schedule),
+  }));
 }
 
-function sourceConnection(record: Record<string, unknown>): string | null | undefined {
-  if (record["connection"] === undefined) {
-    return null;
+function constantPolicy(label: string): RoutineGrantPolicy {
+  return { allow: "target", derive: () => ({ target: "*", label }) };
+}
+
+function appSetTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const app = nonEmpty(fields, "app");
+  return app === undefined || fields["archived"] !== undefined
+    ? undefined
+    : { target: `app:${app}`, label: `Update settings for app ${app}` };
+}
+
+function pinAddTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const app = nonEmpty(fields, "app");
+  if (app !== undefined) {
+    return { target: `app:${app}`, label: `Pin app ${app}` };
   }
-  return nonEmpty(record, "connection");
+  const hub = nonEmpty(fields, "hub");
+  return hub === undefined ? undefined : { target: `hub:${hub}`, label: `Pin hub ${hub}` };
+}
+
+/** The connection named, null when the call names none, or undefined for one it can't name. */
+function sourceConnection(fields: Fields): string | null | undefined {
+  return fields["connection"] === undefined ? null : nonEmpty(fields, "connection");
 }
 
 function sourcePolicy(labelPrefix: string): RoutineGrantPolicy {
   return {
     allow: "target",
-    derive: (input) => {
-      const record = recordOf(input);
-      if (record === undefined) {
-        return undefined;
-      }
-      const source = nonEmpty(record, "source");
-      const connection = sourceConnection(record);
+    derive: (fields) => {
+      const source = nonEmpty(fields, "source");
+      const connection = sourceConnection(fields);
       if (source === undefined || connection === undefined) {
         return undefined;
       }
@@ -219,14 +172,10 @@ function sourcePolicy(labelPrefix: string): RoutineGrantPolicy {
   };
 }
 
-function sourceTableAddTarget(input: unknown): RoutineGrantTarget | undefined {
-  const record = recordOf(input);
-  if (record === undefined) {
-    return undefined;
-  }
-  const source = nonEmpty(record, "source");
-  const table = nonEmpty(record, "table");
-  const connection = sourceConnection(record);
+function sourceTableAddTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const source = nonEmpty(fields, "source");
+  const table = nonEmpty(fields, "table");
+  const connection = sourceConnection(fields);
   if (source === undefined || table === undefined || connection === undefined) {
     return undefined;
   }
@@ -242,14 +191,32 @@ function sourceTableAddTarget(input: unknown): RoutineGrantTarget | undefined {
  * Exhaustive grantability classification for web.read and every command whose asksFirst check can
  * return true. Enforced against the full registry by grants.test.ts.
  */
-const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
+export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "web.read": { allow: "target", derive: webReadTarget, match: webReadMatches },
+  // Outside services: what the chat may reach there, and with whose sign-in.
+  "mcp.server.add": NEVER,
+  "mcp.server.edit": NEVER,
+  "mcp.server.remove": NEVER,
+  "mcp.limit.set": NEVER,
+  "mcp.choice.set": NEVER,
+  "mcp.call": NEVER,
+  "mcp.signin.start": NEVER,
+  "mcp.signin.finish": NEVER,
+  "mcp.signout": NEVER,
+  "mcp.secret.set": NEVER,
+  "mcp.secret.remove": NEVER,
   "app.add_answer": NEVER,
   "app.summary": NEVER,
-  "draft.publish": { allow: "target", derive: draftPublishTarget },
+  "draft.publish": onFields(["kind", "name"], (kind, name) => ({
+    target: `${kind}:${name}`,
+    label: `Publish ${kind} ${name}`,
+  })),
   "draft.discard": NEVER,
   "cube.remove": NEVER,
-  "cube.join.add": { allow: "target", derive: joinAddTarget },
+  "cube.join.add": onFields(["cube", "to"], (cube, to) => ({
+    target: `cube:${cube}->${to}`,
+    label: `Add join from ${cube} to ${to}`,
+  })),
   "cube.join.remove": NEVER,
   "cube.organize": NEVER,
   "cube.change": singlePolicy("cube", "cube:", "Change cube"),
@@ -273,6 +240,13 @@ const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "app.workbook.edit": NEVER,
   "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
+  "usage.limits.set": NEVER,
+  "ai.models.set": NEVER,
+  "ai.model.test": NEVER,
+  "ai.key.set": NEVER,
+  "ai.key.remove": NEVER,
+  "ai.provider.save": NEVER,
+  "ai.provider.remove": NEVER,
   "app.discard": NEVER,
   "app.publish": singlePolicy("app", "app:", "Publish app"),
   "app.restore_version": NEVER,
@@ -333,12 +307,19 @@ const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "source.pipe.remove": NEVER,
 };
 
+/** The command's policy and the call's fields, when a grant may cover this call. */
+function grantableCall(command: string, input: unknown) {
+  const policy = ROUTINE_GRANT_POLICY[command];
+  const fields = recordOf(input);
+  return policy?.allow !== "target" || fields === undefined || changesWhoSees(command, input)
+    ? undefined
+    : { policy, fields };
+}
+
 /** Derives the concrete routine grant target and human label for a call, or undefined if disallowed. */
 export function grantTargetOf(command: string, input: unknown): RoutineGrantTarget | undefined {
-  const policy = ROUTINE_GRANT_POLICY[command];
-  return policy?.allow === "target" && !changesWhoSees(command, input)
-    ? policy.derive(input)
-    : undefined;
+  const call = grantableCall(command, input);
+  return call?.policy.derive(call.fields);
 }
 
 /** Whether an existing routine grant covers this command call without prompt. */
@@ -347,18 +328,14 @@ export function grantMatches(
   command: string,
   input: unknown,
 ): boolean {
-  if (grant.command !== command || changesWhoSees(command, input)) {
+  const call = grant.command === command ? grantableCall(command, input) : undefined;
+  if (call === undefined) {
     return false;
   }
-  const policy = ROUTINE_GRANT_POLICY[command];
-  if (policy?.allow !== "target") {
-    return false;
-  }
-  if (policy.match !== undefined) {
-    return policy.match(grant.target, input);
-  }
-  const derived = policy.derive(input);
-  return derived !== undefined && derived.target === grant.target;
+  const { policy, fields } = call;
+  return policy.match === undefined
+    ? policy.derive(fields)?.target === grant.target
+    : policy.match(grant.target, fields);
 }
 
 /**

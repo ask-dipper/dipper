@@ -20,6 +20,19 @@ type McpRequest = IncomingMessage & {
   readonly body?: unknown;
 };
 
+/** What mcpHandler takes besides who asks and the view, each described on it. */
+interface McpHandlerOptions {
+  readonly challenge?: string | undefined;
+  readonly stores?: Stores | undefined;
+  readonly report?: (error: unknown) => void;
+  readonly logError?: ((error: Error) => void) | undefined;
+  readonly capture?: Context["capture"] | undefined;
+  readonly aiCatalog?: Context["aiCatalog"] | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
+  readonly mcp?: Context["mcp"];
+  readonly tokens?: Context["tokens"];
+}
+
 /**
  * Builds the /mcp handler.
  *
@@ -28,6 +41,9 @@ type McpRequest = IncomingMessage & {
  * - `challenge`, when set, goes out as WWW-Authenticate on the 401 a request made as nobody gets,
  *   which tells the app how to sign in.
  * - `stores`, when set, records each tool's command call as a usage event.
+ * - `aiCatalog`, when set, says which AI models Dipper knows.
+ * - `mcp` and `tokens`, when set, let a command that takes someone out of access.yaml also delete
+ *   their sign-ins to MCP servers and their API tokens.
  * - `report` hears about draft files the draft list skipped.
  * - `logError` hears about the server's own failures, such as an access.yaml it can't read, which
  *   the host sees only as an internal error, and about requests the MCP SDK rejected.
@@ -40,19 +56,7 @@ export function mcpHandler<R extends McpRequest>(
   config: Config,
   personOf: (request: R) => Promise<McpPerson | undefined>,
   viewHtml: () => Promise<string>,
-  {
-    challenge,
-    stores,
-    report,
-    logError,
-    capture,
-  }: {
-    readonly challenge?: string | undefined;
-    readonly stores?: Stores | undefined;
-    readonly report?: (error: unknown) => void;
-    readonly logError?: ((error: Error) => void) | undefined;
-    readonly capture?: Context["capture"] | undefined;
-  } = {},
+  { challenge, logError, ...kept }: McpHandlerOptions = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
   const hostIsAllowed = hostHeaderValidation([...localhostAllowedHostnames(), ...ownHosts]);
@@ -77,8 +81,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, stores, report, viewHtml, capture };
+    const setup = { ...kept, config, person, viewHtml };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

@@ -2,22 +2,9 @@
 // report its op leaves as metadata, the same way as a dbt draft's check (checks.ts).
 import Type from "typebox";
 import { Value } from "typebox/value";
-import {
-  PIPE_CHECK_JOB,
-  PIPE_CHECK_TAGS,
-  type CheckedTable,
-  type PipeCheck,
-} from "../pipes/checks.ts";
+import { PIPE_CHECK_TAGS, type CheckedTable, type PipeCheck } from "../pipes/checks.ts";
 import { type CheckedRun, jsonOf, latestRun, reported, textOf } from "./checks.ts";
-
 import type { ReportEvent } from "./run-events.ts";
-
-/** The filter that finds a pipe's checks. */
-export function pipeCheckFilter(pipe: string): Record<string, unknown> {
-  return {
-    filter: { pipelineName: PIPE_CHECK_JOB, tags: [{ key: PIPE_CHECK_TAGS.pipe, value: pipe }] },
-  };
-}
 
 /** A table as Pipelines reports it. */
 const ReportedTable = Type.Object({

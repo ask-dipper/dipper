@@ -6,15 +6,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DIPPER, git } from "./git.ts";
+import type { RepoFile } from "./files.ts";
 
 /** What a scratch commit holds and who it is by. */
 export interface Scratch {
   /** Each file's path in the repo and its whole text. */
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   /** Files HEAD may hold that the commit leaves out, such as a pipe's Python it no longer has. */
   readonly without?: readonly string[];
-  /** The captured commit to build from; otherwise use the current HEAD at the start. */
-  readonly parent?: string;
   /** The person the commit is by, as an email. */
   readonly author: string;
   readonly message: string;
@@ -22,9 +21,9 @@ export interface Scratch {
   readonly branch: string;
 }
 
-/** Commits the pinned parent with the files replaced under the branch. */
+/** Commits HEAD as it is at the start, with the files replaced, under the branch. */
 export async function scratchCommit(repoDir: string, scratch: Scratch): Promise<string> {
-  const parent = scratch.parent ?? (await git(repoDir, ["rev-parse", "HEAD"])).trim();
+  const parent = (await git(repoDir, ["rev-parse", "HEAD"])).trim();
   const work = await mkdtemp(join(tmpdir(), "dipper-scratch-"));
   try {
     const index = { GIT_INDEX_FILE: join(work, "index") };

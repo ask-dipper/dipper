@@ -29,7 +29,7 @@ import {
 } from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
-import { focusLines, repaint } from "./repaint.ts";
+import { focusLines, repaint, type Api } from "./repaint.ts";
 import { repaintTabs } from "./repaint-tabs.ts";
 import { headerMenus } from "./line-events.ts";
 import {
@@ -40,8 +40,6 @@ import {
   type LineTarget,
   type SheetTab,
 } from "./structure.ts";
-
-export type { Focus } from "./structure.ts";
 
 interface EditorOptions {
   readonly move: (op: Move) => void;
@@ -85,7 +83,7 @@ function authored(book: FWorkbook): WorkbookSheet[] {
 /** The permission service initializes its defaults after creation. Keep selection and copy usable,
  * and stop editor and clipboard entry even during that first frame. */
 function permissions(
-  api: ReturnType<typeof createUniver>["univerAPI"],
+  api: Api,
   book: FWorkbook,
   options: EditorOptions,
   locked: ReadonlySet<string>,
@@ -121,11 +119,7 @@ function permissions(
 
 /** Pause a grid copy until this reader can still open every source. Replaying the original
  * command preserves the spreadsheet's clipboard formats and relative formulas. */
-function guardClipboard(
-  api: ReturnType<typeof createUniver>["univerAPI"],
-  book: FWorkbook,
-  options: EditorOptions,
-) {
+function guardClipboard(api: Api, book: FWorkbook, options: EditorOptions) {
   const { recheck } = options;
 
   let live = true;
@@ -170,7 +164,7 @@ function guardClipboard(
 // Letting the grid mutate first would save the result as plain cell edits and
 // leave workbook ranges, draft coordinates and references behind.
 function guardMoves(
-  api: ReturnType<typeof createUniver>["univerAPI"],
+  api: Api,
   book: FWorkbook,
   options: EditorOptions,
   locked: ReadonlySet<string>,
@@ -218,11 +212,7 @@ function preset(container: HTMLElement, editable: boolean, family: string) {
 
 /** Each tab gets a layout engine when first opened. Use a local measurement mutation,
  * so fitting the rows neither changes the saved document nor adds a step to Undo. */
-function fitRows(
-  api: ReturnType<typeof createUniver>["univerAPI"],
-  book: FWorkbook,
-  workbook: Workbook,
-) {
+function fitRows(api: Api, book: FWorkbook, workbook: Workbook) {
   const remaining = new Map(workbook.sheets.map((sheet) => [sheet.id, sheet]));
   let frame = 0;
   function measure() {
@@ -293,11 +283,7 @@ function rememberFocus(book: FWorkbook): Focus | undefined {
   return { ...focus, view: { startRow, endRow, startColumn, endColumn } };
 }
 
-function followSelection(
-  api: ReturnType<typeof createUniver>["univerAPI"],
-  book: FWorkbook,
-  options: EditorOptions,
-) {
+function followSelection(api: Api, book: FWorkbook, options: EditorOptions) {
   const highlight = () => {
     options.highlight(focusOf(book));
   };
@@ -374,11 +360,7 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
   };
 }
 
-function addNames(
-  api: ReturnType<typeof createUniver>["univerAPI"],
-  book: FWorkbook,
-  workbook: Workbook,
-) {
+function addNames(api: Api, book: FWorkbook, workbook: Workbook) {
   let names = workbook.ranges ?? [];
   for (const item of names) {
     const sheet = book.getSheetBySheetId(item.sheetId);

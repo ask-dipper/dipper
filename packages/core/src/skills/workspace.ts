@@ -9,7 +9,7 @@ import { skillFile } from "./file.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
 import { inspectSkill, selectedSkill, unavailable } from "./inspect.ts";
 import { personalSkills } from "./personal.ts";
-import { checkedMethod, changePersonalMethod, revisePersonal } from "./personal-writes.ts";
+import { checkedMethod, revisePersonal } from "./personal-writes.ts";
 import { switchedOff } from "./switch.ts";
 import type { EditSkill, SwitchSkill, SkillDetail, ReviewSkill } from "./personal-schema.ts";
 
@@ -108,7 +108,7 @@ export async function updateSkill(
       if ("enabled" in input) {
         revisePersonal(ctx, input, { enabled: input.enabled, pending: false });
       } else {
-        changePersonalMethod(ctx, input);
+        revisePersonal(ctx, input, { ...checkedMethod(input), pending: false });
       }
     } else if (s.kind === "built-in" && "enabled" in input) {
       await change("dipper.config.yaml", async (before) => ({

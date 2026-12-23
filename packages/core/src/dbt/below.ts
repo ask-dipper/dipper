@@ -2,8 +2,9 @@
 // the models, seeds, and snapshots its SQL names with ref(), and theirs in turn, all the way down.
 // A draft is checked, previewed, and published with them, so a chain of new nodes reaches main together.
 import type { Context } from "../command.ts";
-import { listDrafts, type Drafts, type Kept } from "../drafts/versioned.ts";
+import { clearPublished, listDrafts, type Drafts, type Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import type { Held } from "../repo/lock.ts";
 import type { StoredDbtDraft } from "./draft.ts";
 import { isDbtEditDraft } from "./edit-draft.ts";
 import { editDraftFiles } from "./edit-files.ts";
@@ -14,18 +15,24 @@ import type { StoredSnapshot } from "./snapshot.ts";
 import { snapshotFilesOf } from "./snapshot-files.ts";
 import { readSql } from "./sql.ts";
 import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "./stored.ts";
+import type { RepoFile } from "../repo/files.ts";
 
-type CarriedKind = "dbt" | "dbt.seed" | "dbt.snapshot";
+/** An open draft of one kind, and how to remove it once a publish has committed it. */
+interface Carried<K extends string, D extends object> {
+  readonly kind: K;
+  readonly kept: Kept<D>;
+  readonly clear: (context: Context, held: Held) => Promise<boolean>;
+}
 
 type CarriedDraft =
-  | { readonly kind: "dbt"; readonly kept: Kept<StoredDbtDraft> }
-  | { readonly kind: "dbt.seed"; readonly kept: Kept<SeedDraft> }
-  | { readonly kind: "dbt.snapshot"; readonly kept: Kept<StoredSnapshot> };
+  | Carried<"dbt", StoredDbtDraft>
+  | Carried<"dbt.seed", SeedDraft>
+  | Carried<"dbt.snapshot", StoredSnapshot>;
 
 /** A draft below another, by its name, kind, and version. */
 interface Below {
   readonly model: string;
-  readonly kind: CarriedKind;
+  readonly kind: CarriedDraft["kind"];
   readonly version: number;
 }
 
@@ -45,29 +52,26 @@ function carriedRefs(item: CarriedDraft): readonly string[] {
   return [];
 }
 
-async function listIfStored<D extends object>(
-  drafts: Drafts<D>,
+async function openOf<K extends string, D extends object>(
   context: Context,
-): Promise<Kept<D>[]> {
-  return drafts.store(context) === undefined ? [] : listDrafts(drafts, context);
+  kind: K,
+  drafts: Drafts<D>,
+): Promise<Carried<K, D>[]> {
+  const open = drafts.store(context) === undefined ? [] : await listDrafts(drafts, context);
+  return open.map((kept) => ({
+    kind,
+    kept,
+    clear: async (ctx, held) => clearPublished(drafts, ctx, kept, held),
+  }));
 }
 
 async function openBelow(context: Context, exclude: string): Promise<Map<string, CarriedDraft>> {
-  const [models, seeds, snapshots] = await Promise.all([
-    listIfStored(DBT_DRAFTS, context),
-    listIfStored(SEED_DRAFTS, context),
-    listIfStored(SNAPSHOT_DRAFTS, context),
+  const lists = await Promise.all([
+    openOf(context, "dbt", DBT_DRAFTS),
+    openOf(context, "dbt.seed", SEED_DRAFTS),
+    openOf(context, "dbt.snapshot", SNAPSHOT_DRAFTS),
   ]);
-  const open = new Map<string, CarriedDraft>();
-  for (const kept of models) {
-    open.set(kept.name, { kind: "dbt", kept });
-  }
-  for (const kept of seeds) {
-    open.set(kept.name, { kind: "dbt.seed", kept });
-  }
-  for (const kept of snapshots) {
-    open.set(kept.name, { kind: "dbt.snapshot", kept });
-  }
+  const open = new Map<string, CarriedDraft>(lists.flat().map((item) => [item.kept.name, item]));
   open.delete(exclude);
   return open;
 }
@@ -122,7 +126,7 @@ async function filesForCarried(
   repoDir: string,
   item: CarriedDraft,
   written: ReadonlyMap<string, string>,
-): Promise<readonly { readonly file: string; readonly text: string }[]> {
+): Promise<readonly RepoFile[]> {
   if (item.kind === "dbt") {
     return (await filesFor(repoDir, item.kept.definition, written)).files;
   }
@@ -140,7 +144,7 @@ export async function chainFiles(context: Context, draft: StoredDbtDraft): Promi
   const below = await draftsBelow(context, draft);
   const written = new Map<string, string>();
   for (const item of below) {
-    let lower: readonly { readonly file: string; readonly text: string }[];
+    let lower: readonly RepoFile[];
     try {
       lower = await filesForCarried(context.repoDir, item, written);
     } catch (error) {

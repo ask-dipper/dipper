@@ -41,21 +41,19 @@ it("leaves out both partially selected edge months, unless explicitly requested"
   expect(completeRows(rows, query, context, true).rows).toHaveLength(3);
 });
 it("names repeated periods, and only the first few of many missing ones", () => {
-  const query: CubeQuery = {
-    timeDimensions: [{ dimension: "orders.ordered_at", granularity: "week" }],
-  };
   const column = "orders.ordered_at.week";
+  const axis = { column, unit: "week" } as const;
   expect(() => {
-    checkSpacing(data(column, ["2026-09-07", "2026-09-07"]).rows, query, "The query");
+    checkSpacing(data(column, ["2026-09-07", "2026-09-07"]).rows, axis, "The query");
   }).toThrow(
     "The query has more than one row for 1 week period: 2026-09-07. Statistics needs one row per period.",
   );
   expect(() => {
-    checkSpacing(data(column, ["2026-08-03", "2026-09-28"]).rows, query, "The query");
+    checkSpacing(data(column, ["2026-08-03", "2026-09-28"]).rows, axis, "The query");
   }).toThrow(
     "The query has no row for 7 week periods: 2026-08-10, 2026-08-17, 2026-08-24, 2026-08-31, 2026-09-07, and 2 more.",
   );
   expect(() => {
-    checkSpacing(data(column, ["2026-09-07", "2026-09-14"]).rows, query, "The query");
+    checkSpacing(data(column, ["2026-09-07", "2026-09-14"]).rows, axis, "The query");
   }).not.toThrow();
 });

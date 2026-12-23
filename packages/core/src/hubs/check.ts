@@ -1,6 +1,7 @@
 // Checks a hub file's content without Cube or the file system: the schema and the references
 // between its apps and filters. What needs the apps' own files is in tabs.ts.
 import { Value } from "typebox/value";
+import { nameProblems } from "../apps/bindings.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems } from "../dates/expression.ts";
 import { describeErrors } from "../schema/describe.ts";
@@ -9,8 +10,6 @@ import { ALL, Hub, type HubApp, type HubFilter } from "./schema.ts";
 export type CheckedHub =
   | { readonly ok: true; readonly hub: Hub }
   | { readonly ok: false; readonly problems: readonly string[] };
-
-const NAME = /^[a-z][a-z0-9_]*$/;
 
 /** The app a tab names. */
 export function appOf(entry: HubApp): string {
@@ -56,12 +55,7 @@ function appProblems(hub: Hub): string[] {
 }
 
 function filterProblems(name: string, filter: HubFilter, weekStart: Weekday): string[] {
-  const problems =
-    NAME.test(name) && name.length <= 64
-      ? []
-      : [
-          `Filter name ${name} needs lowercase letters, digits, and underscores, starting with a letter.`,
-        ];
+  const problems = nameProblems("Filter", name);
   if (filter.type === "date_range" && filter.default !== undefined) {
     problems.push(
       ...dateRangeProblems(filter.default, weekStart).map((p) => `Filter ${name}: ${p}`),

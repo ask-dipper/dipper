@@ -10,5 +10,5 @@ rules apply here too. For visual changes or chart prototyping, follow
 - UI supplies the chart's data, labels, formatting, and theme. It owns any data fetching and
   product-specific chart behavior.
 - `LICENSE` carries the MIT notice from Bklit, on which some primitives are based.
-- The web client's chart integration tests live in `packages/ui/test/client/charts/` and
+- `packages/ui/src/client/stories.test.tsx` draws the web client's chart stories, which live in
   `packages/ui/src/client/components/`.

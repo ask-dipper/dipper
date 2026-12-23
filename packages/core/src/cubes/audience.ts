@@ -8,12 +8,12 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
-import { editPolicy, printPolicy } from "../model/member-edit.ts";
+import { editPolicy } from "../model/member-edit.ts";
+import { mustKnowGroups } from "../model/member-plan.ts";
 import {
   findCube,
   membersOf,
   readModel,
-  type Located,
   type ModelCube,
   type ModelMember,
   type PolicyEntry,
@@ -21,34 +21,18 @@ import {
 import { usesOfCube } from "../model-uses.ts";
 import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
+import { printPolicy } from "../model/write.ts";
 import type { AudienceDraft } from "./audience-draft.ts";
+import type { AudienceChange } from "./audience-preview.ts";
 import { checkOf } from "./change.ts";
-import { peersOf, readingOf } from "../model/reads.ts";
+import { peersAround } from "../model/reads.ts";
 
-/** One of the cube's members, with the groups that see it now and once published. */
-interface Seen {
-  readonly name: string;
-  readonly title: string;
-  readonly before: string[];
-  readonly after: string[];
-}
+type Seen = AudienceChange["members"][number];
 
 /** The change worked out and not yet made. */
-export interface AudiencePlan {
-  readonly name: string;
-  readonly file: string;
+export interface AudiencePlan extends AudienceChange {
   /** The file's text once changed. */
   readonly text: string;
-  /** The access policy as the file will hold it, in YAML. */
-  readonly policy: string;
-  readonly groups: string[];
-  /** The groups that see nothing of the cube now and will see some of it. */
-  readonly gains: string[];
-  /** The groups that see some of the cube now and will see nothing of it. */
-  readonly loses: string[];
-  readonly members: Seen[];
-  readonly warnings: string[];
-  readonly uses: string[];
   /** A query that makes Cube compile and run the cube, when it has a metric. */
   readonly check: CubeQuery | undefined;
 }
@@ -68,11 +52,7 @@ function groupsNow(cube: ModelCube): string[] {
 /** The groups asked for, once each. Throws when they change nothing or can't be as asked. */
 async function asked(context: Context, draft: AudienceDraft, now: string[]): Promise<string[]> {
   const groups = [...new Set(draft.groups)];
-  const every = listGroups(await readAccessFile(context.repoDir));
-  const unknown = groups.filter((group) => !every.includes(group));
-  if (unknown.length > 0) {
-    throw new CommandError("invalid_input", `access.yaml has no group ${unknown.join(", ")}.`);
-  }
+  mustKnowGroups(listGroups(await readAccessFile(context.repoDir)), groups);
   const added = groups.filter((group) => !now.includes(group));
   if (added.length === 0 && groups.length === now.length) {
     throw new CommandError(
@@ -205,19 +185,13 @@ function seenIn(before: ModelCube, after: ModelCube, groups: readonly string[]):
   }));
 }
 
-/** The cubes that read a mart this one reads. None for a cube with SQL of its own. */
-function othersOn(model: readonly Located[], cube: ModelCube): Peer[] {
-  const reading = readingOf(cube);
-  return reading === undefined ? [] : peersOf(model, reading);
-}
-
 /** The change that shows the cube to the groups asked for. Throws when it can't be as asked. */
 export async function planAudience(context: Context, draft: AudienceDraft): Promise<AudiencePlan> {
   const model = await readModel(context.repoDir);
   const { cube, file, text } = findCube(model, draft.cube);
   const now = groupsNow(cube);
   const groups = await asked(context, draft, now);
-  const others = othersOn(model, cube);
+  const others = peersAround(model, cube);
   const shown = groups
     .filter((group) => !now.includes(group))
     .map((group) => shownTo(group, cube, others));

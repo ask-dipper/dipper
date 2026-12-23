@@ -16,7 +16,7 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { AtOption } from "./at-menu.ts";
 import { CHIP_KINDS, ChipView, chipOf, type ChipKind } from "./chip-view.tsx";
-import type { Mentionable } from "./mentions.ts";
+import type { Mentionable } from "../page-chat.ts";
 import { TAGGED_WORDS } from "./metric-tag.tsx";
 import {
   definitionOf,

@@ -18,13 +18,10 @@ const cubeGroups =
   (words) => {
     const sections = list.sections ?? [];
     const headings = sectionTitles(sections);
-    const groups = new Map<string, ListedCube[]>();
-    for (const cube of matching(list.cubes, words)) {
-      const title = headings.get(cube.name) ?? "Other";
-      const group = groups.get(title) ?? [];
-      group.push(cube);
-      groups.set(title, group);
-    }
+    const groups = Map.groupBy(
+      matching(list.cubes, words),
+      ({ name }) => headings.get(name) ?? "Other",
+    );
     return [...groups].map(([label, cubes]) => ({
       ...(sections.length ? { label } : {}),
       items: cubes.map((each) => ({

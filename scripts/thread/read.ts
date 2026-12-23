@@ -77,25 +77,16 @@ const PYTHON_QUERY = [
   "print(json.dumps([dict(r) for r in conn.execute(sys.argv[2]).fetchall()]))",
 ].join("\n");
 
+/**
+ * The ssh arguments that run a command on another machine. BatchMode keeps ssh from waiting at a
+ * password prompt nobody can answer.
+ */
 function sshCommand(host: string, argv: readonly string[]): string[] {
   if (host === "" || host.startsWith("-")) {
     throw new Error(`"${host}" is not an ssh host.`);
   }
   const command = argv.map((word, index) => (index === 0 ? word : shellQuote(word))).join(" ");
   return ["-o", "BatchMode=yes", host, command];
-}
-
-/**
- * The ssh arguments that run the reader's query with sqlite3 on another machine. BatchMode keeps
- * ssh from waiting at a password prompt nobody can answer.
- */
-function sshArgs(host: string, dataDir: string, id: string): string[] {
-  return sshCommand(host, ["sqlite3", "-readonly", "-json", databaseOf(dataDir), threadSql(id)]);
-}
-
-/** The ssh arguments that run the same read-only query with python3's sqlite3 module. */
-function pythonSshArgs(host: string, dataDir: string, id: string): string[] {
-  return sshCommand(host, ["python3", "-c", PYTHON_QUERY, databaseOf(dataDir), threadSql(id)]);
 }
 
 function isMissingSqlite3(error: unknown): boolean {
@@ -119,20 +110,17 @@ async function runSsh(args: string[]): Promise<string> {
  * The thread's rows from a data folder on another machine, read with its sqlite3 over ssh, falling
  * back to python3's sqlite3 module when the sqlite3 CLI is not installed there.
  */
-export async function readRemote(
-  host: string,
-  dataDir: string,
-  id: string,
-  run: (args: string[]) => Promise<string> = runSsh,
-): Promise<Row[]> {
+export async function readRemote(host: string, dataDir: string, id: string): Promise<Row[]> {
+  const file = databaseOf(dataDir);
+  const sql = threadSql(id);
   let stdout: string;
   try {
-    stdout = await run(sshArgs(host, dataDir, id));
+    stdout = await runSsh(sshCommand(host, ["sqlite3", "-readonly", "-json", file, sql]));
   } catch (error) {
     if (!isMissingSqlite3(error)) {
       throw error;
     }
-    stdout = await run(pythonSshArgs(host, dataDir, id));
+    stdout = await runSsh(sshCommand(host, ["python3", "-c", PYTHON_QUERY, file, sql]));
   }
   // sqlite3 prints nothing at all for a query with no rows.
   return checkedRows(stdout.trim() === "" ? [] : JSON.parse(stdout));
@@ -145,8 +133,8 @@ export interface Stack {
 }
 
 /** The stacks `pnpm stack` and `pnpm web` keep on this machine: Acme, then each client. */
-export function localStacks(home = homedir()): Stack[] {
-  const root = join(home, ".dipper");
+export function localStacks(): Stack[] {
+  const root = join(homedir(), ".dipper");
   const clients = join(root, "clients");
   const names = existsSync(clients) ? readdirSync(clients).toSorted() : [];
   return [
@@ -156,6 +144,6 @@ export function localStacks(home = homedir()): Stack[] {
 }
 
 /** The data folder `pnpm web` uses for a client's name, as stack/client.sh picks it. */
-export function stackDataDir(name: string, home = homedir()): string {
-  return name === "acme" ? join(home, ".dipper", "acme") : join(home, ".dipper", "clients", name);
+export function stackDataDir(name: string): string {
+  return join(homedir(), ".dipper", name === "acme" ? "acme" : join("clients", name));
 }

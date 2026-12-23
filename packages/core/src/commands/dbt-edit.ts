@@ -3,9 +3,7 @@
 // 'dbt' draft store.
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { chainFiles } from "../dbt/below.ts";
-import { ModelName } from "../dbt/draft.ts";
-import { scratchName } from "../dbt/draft-checks.ts";
+import { ModelName, type StoredDbtDraft } from "../dbt/draft.ts";
 import { DbtEdit, type DbtEditDraft } from "../dbt/edit-draft.ts";
 import {
   editableDraftFiles,
@@ -15,15 +13,14 @@ import {
   type EditableModelFiles,
 } from "../dbt/edit-files.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
-import { runRules } from "../dbt/rules-check.ts";
 import { readSql } from "../dbt/sql.ts";
 import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
-import { saveDraft } from "../drafts/versioned.ts";
+import type { Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { DbtDraftOutput, mustReachStaging } from "./dbt.ts";
+import { DbtDraftOutput, saveModelDraft } from "./dbt.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const ModelFileView = Type.Object({
@@ -34,6 +31,12 @@ const ModelFileView = Type.Object({
   ),
   yaml: Type.Optional(Type.String({ description: "The YAML file's text." })),
 });
+
+/** The open draft as dbt.get shows it, without the hashes of the files it started from. */
+async function draftView(repoDir: string, kept: Kept<StoredDbtDraft>) {
+  const { sqlBase, yamlBase, ...files } = await editableDraftFiles(repoDir, kept);
+  return { ...files, version: kept.version, by: kept.by, at: kept.at };
+}
 
 export const dbtGet: Command = defineCommand({
   name: "dbt.get",
@@ -55,46 +58,23 @@ export const dbtGet: Command = defineCommand({
   ...FOR_AUTHORS,
   example: { name: "fct_orders" },
   run: async ({ name: model }, context) => {
-    const [published, stored] = await Promise.all([
+    const [published, { version, draft }] = await Promise.all([
       publishedModelFiles(context.repoDir, model),
       storeOf(DBT_DRAFTS.store(context)).get(model),
     ]);
-    if (published === undefined && stored.draft === undefined) {
+    if (published === undefined && draft === undefined) {
       throw new CommandError(
         "not_found",
         `No dbt model or open draft named ${model} was found in the client repo.`,
       );
     }
-    const open =
-      stored.draft === undefined
-        ? undefined
-        : {
-            ...(await editableDraftFiles(context.repoDir, {
-              version: stored.version,
-              ...stored.draft,
-            })),
-            version: stored.version,
-            by: stored.draft.by,
-            at: stored.draft.at,
-          };
-    const draftView =
-      open === undefined
-        ? undefined
-        : {
-            sqlFile: open.sqlFile,
-            sql: open.sql,
-            ...(open.yamlFile === undefined || open.yaml === undefined
-              ? {}
-              : { yamlFile: open.yamlFile, yaml: open.yaml }),
-            version: open.version,
-            by: open.by,
-            at: open.at,
-          };
     return {
       result: {
         model,
         ...(published === undefined ? {} : { published }),
-        ...(draftView === undefined ? {} : { draft: draftView }),
+        ...(draft === undefined
+          ? {}
+          : { draft: await draftView(context.repoDir, { version, ...draft }) }),
       },
     };
   },
@@ -125,16 +105,9 @@ async function startingFiles(
   return {
     expected,
     start: {
-      sqlFile: published.sqlFile,
-      sql: published.sql,
+      ...published,
       sqlBase: hashOf(published.sql),
-      ...(published.yamlFile === undefined || published.yaml === undefined
-        ? {}
-        : {
-            yamlFile: published.yamlFile,
-            yaml: published.yaml,
-            yamlBase: hashOf(published.yaml),
-          }),
+      ...(published.yaml === undefined ? {} : { yamlBase: hashOf(published.yaml) }),
     },
   };
 }
@@ -224,21 +197,6 @@ export const dbtEdit: Command = defineCommand({
       await mustBeFreshFile(context.repoDir, start.yamlFile, start.yamlBase);
     }
     const definition = buildEditedDraft(model, start, { sql, yaml });
-    const { files, reads, changes, with: below } = await chainFiles(context, definition);
-    await mustReachStaging(context, reads.sources);
-    const rules = await runRules(context, { model, name: scratchName(model), files });
-    const saved = await saveDraft(DBT_DRAFTS, context, { definition, expected });
-    return {
-      result: {
-        model,
-        changes,
-        files: [...files],
-        refs: [...reads.refs],
-        sources: [...reads.sources],
-        version: saved,
-        with: below,
-        ...(rules === undefined ? {} : { rules }),
-      },
-    };
+    return saveModelDraft(context, definition, { expected });
   },
 });

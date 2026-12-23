@@ -5,7 +5,7 @@
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
-import { byVersion, NIGHTLY, pinnedVersion, readReleases } from "../toolkit/releases.ts";
+import { newerThan, pinnedVersion, readReleases } from "../toolkit/releases.ts";
 import { PipelinesVersion } from "../toolkit/schema.ts";
 
 export const toolkitGet = defineCommand({
@@ -28,20 +28,20 @@ export const toolkitGet = defineCommand({
     if (toolkitNotes === undefined) {
       return { result: { pinned } };
     }
-    const { releases, unreleased } = await readReleases(toolkitNotes);
-    if (pinned === NIGHTLY) {
-      const latest = releases.at(-1)?.version;
-      return {
-        result: { pinned, ...(latest === undefined ? {} : { latest }), newer: [], unreleased },
-      };
+    const changelog = await readReleases(toolkitNotes);
+    if (changelog === undefined) {
+      throw new CommandError(
+        "not_set_up",
+        "The toolkit's release notes aren't where DIPPER_PIPELINES_CHANGELOG says they are.",
+      );
     }
-    if (!releases.some(({ version }) => version === pinned)) {
+    const result = newerThan(pinned, changelog);
+    if (result === undefined) {
       throw new CommandError(
         "not_set_up",
         `The toolkit's release notes have no version ${pinned}, the one this workspace pins, so they may be out of date.`,
       );
     }
-    const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
-    return { result: { pinned, latest: newer.at(-1)?.version ?? pinned, newer } };
+    return { result };
   },
 });

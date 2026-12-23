@@ -14,7 +14,7 @@ import {
 import { sheetPatch } from "./cells.ts";
 import type { Focus } from "./structure.ts";
 
-type Api = ReturnType<typeof createUniver>["univerAPI"];
+export type Api = ReturnType<typeof createUniver>["univerAPI"];
 
 function updateSheet(api: Api, unitId: string, before: WorkbookSheet, after: WorkbookSheet) {
   const target = { unitId, subUnitId: after.id };

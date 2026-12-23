@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import type { App, CustomTableSchema } from "@dipper/contracts";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
-import { CommandError } from "../../errors.ts";
+import { CommandError, required } from "../../errors.ts";
 import { readCustomPackage } from "./draft.ts";
+import type { CustomPackageView } from "./schema.ts";
 import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
 
 const MAX_PREF_BYTES = 32_000;
@@ -16,10 +17,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 type Column = CustomTableSchema["columns"][number];
 
 function requireStore(context: Context): CustomAppStateStore {
-  if (context.customState === undefined) {
-    throw new CommandError("not_set_up", "Custom app storage isn't configured in this process.");
-  }
-  return context.customState;
+  return required(context.customState, "Custom app storage isn't configured in this process.");
 }
 
 function scopeOf(draft: boolean | undefined): CustomStateScope {
@@ -33,14 +31,6 @@ function byteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
-async function loadPackage(context: Context, appId: string, draft: boolean | undefined) {
-  const pkg = await readCustomPackage(context, appId, draft === true, []);
-  if (pkg.app.custom === undefined) {
-    throw new CommandError("invalid_input", `${pkg.app.title} is not a custom app.`);
-  }
-  return pkg;
-}
-
 function requirePreferencesEnabled(app: App): void {
   if (app.custom?.capabilities.preferences !== true) {
     throw new CommandError(
@@ -51,7 +41,7 @@ function requirePreferencesEnabled(app: App): void {
 }
 
 function requireDeclaredTable(
-  pkg: Awaited<ReturnType<typeof loadPackage>>,
+  pkg: Pick<CustomPackageView, "app" | "tables">,
   tableName: string,
 ): CustomTableSchema {
   const declared = pkg.app.custom?.capabilities.tables ?? [];
@@ -101,10 +91,6 @@ const TYPE_CHECKS: Readonly<Record<Column["type"], (value: unknown) => boolean>>
   json: (value) => value !== undefined,
 };
 
-function isValidColumnType(type: Column["type"], value: unknown): boolean {
-  return TYPE_CHECKS[type](value);
-}
-
 function validateColumnValue(column: Column, value: unknown): void {
   if (value === null) {
     if (column.required === true) {
@@ -112,7 +98,7 @@ function validateColumnValue(column: Column, value: unknown): void {
     }
     return;
   }
-  if (!isValidColumnType(column.type, value)) {
+  if (!TYPE_CHECKS[column.type](value)) {
     throw new CommandError(
       "invalid_input",
       `Column ${column.name} must be a valid ${column.type}.`,
@@ -142,6 +128,13 @@ function assertKnownColumns(
   }
 }
 
+function withinRecordLimit(data: Record<string, unknown>): Record<string, unknown> {
+  if (byteLength(data) > MAX_RECORD_BYTES) {
+    throw new CommandError("invalid_input", "Record exceeds the 64 KB limit.");
+  }
+  return data;
+}
+
 function normalizeInsert(
   schema: CustomTableSchema,
   record: Readonly<Record<string, unknown>>,
@@ -161,10 +154,7 @@ function normalizeInsert(
     validateColumnValue(column, value);
     out[column.name] = value;
   }
-  if (byteLength(out) > MAX_RECORD_BYTES) {
-    throw new CommandError("invalid_input", "Record exceeds the 64 KB limit.");
-  }
-  return out;
+  return withinRecordLimit(out);
 }
 
 function normalizePatch(
@@ -183,10 +173,7 @@ function normalizePatch(
     validateColumnValue(column, value);
     merged[key] = value;
   }
-  if (byteLength(merged) > MAX_RECORD_BYTES) {
-    throw new CommandError("invalid_input", "Record exceeds the 64 KB limit.");
-  }
-  return merged;
+  return withinRecordLimit(merged);
 }
 
 function entityKeyOf(
@@ -206,62 +193,77 @@ function entityKeyOf(
   return null;
 }
 
+interface PreferenceInput {
+  readonly app: string;
+  readonly key: string;
+  readonly draft?: boolean | undefined;
+}
+
+/** The store and the signed-in person's key for one preference, once the app declares them. */
+async function openPreference(context: Context, input: PreferenceInput) {
+  const store = requireStore(context);
+  const { app } = await readCustomPackage(context, input.app, input.draft, []);
+  requirePreferencesEnabled(app);
+  const { key } = input;
+  const where = { appId: app.id, scope: scopeOf(input.draft), person: context.person.email, key };
+  return { store, where };
+}
+
 /** Reads one per-user preference for the signed-in person (or null when unset). */
 export async function getCustomPreference(
   context: Context,
-  input: { readonly app: string; readonly key: string; readonly draft?: boolean | undefined },
+  input: PreferenceInput,
 ): Promise<{ readonly key: string; readonly value: unknown }> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  requirePreferencesEnabled(pkg.app);
-  const value = await store.getPreference({
-    appId: pkg.app.id,
-    scope: scopeOf(input.draft),
-    person: context.person.email,
-    key: input.key,
-  });
-  return { key: input.key, value };
+  const { store, where } = await openPreference(context, input);
+  return { key: input.key, value: await store.getPreference(where) };
 }
 
 /** Saves (or clears when value is null) one per-user preference for the signed-in person. */
 export async function setCustomPreference(
   context: Context,
-  input: {
-    readonly app: string;
-    readonly key: string;
-    readonly value: unknown;
-    readonly draft?: boolean | undefined;
-  },
+  input: PreferenceInput & { readonly value: unknown },
 ): Promise<{ readonly key: string; readonly value: unknown }> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  requirePreferencesEnabled(pkg.app);
-  if (byteLength(input.value) > MAX_PREF_BYTES) {
+  const { store, where } = await openPreference(context, input);
+  const { key, value } = input;
+  if (byteLength(value) > MAX_PREF_BYTES) {
     throw new CommandError("invalid_input", "Preference value exceeds the 32 KB limit.");
   }
-  const key = {
-    appId: pkg.app.id,
-    scope: scopeOf(input.draft),
-    person: context.person.email,
-    key: input.key,
-  };
-  if (input.value === null) {
-    await store.deletePreference(key);
-    return { key: input.key, value: null };
+  if (value === null) {
+    await store.deletePreference(where);
+  } else {
+    await store.setPreference(where, value, context.now().toISOString());
   }
-  await store.setPreference(key, input.value, context.now().toISOString());
-  return { key: input.key, value: input.value };
+  return { key, value };
+}
+
+interface TableInput {
+  readonly app: string;
+  readonly table: string;
+  readonly draft?: boolean | undefined;
+}
+
+/** Opens a table the app declares. To write, the person must also pass the table's write policy. */
+async function openTable(context: Context, input: TableInput, use: "read" | "write") {
+  const store = requireStore(context);
+  const pkg = await readCustomPackage(context, input.app, input.draft, []);
+  const schema = requireDeclaredTable(pkg, input.table);
+  if (use === "write") {
+    assertWriteAccess(pkg.app, schema, context.person);
+  }
+  const where = { appId: pkg.app.id, scope: scopeOf(input.draft), table: schema.name };
+  return { store, schema, where };
+}
+
+function recordNotFound(id: string, table: string): CommandError {
+  return new CommandError("not_found", `Record ${id} wasn't found in ${table}.`);
 }
 
 /** Queries records from a declared custom app operational table with the viewer's app access. */
 export async function findCustomRecords(
   context: Context,
-  input: {
-    readonly app: string;
-    readonly table: string;
+  input: TableInput & {
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
     readonly limit?: number | undefined;
-    readonly draft?: boolean | undefined;
   },
 ): Promise<{
   readonly app: string;
@@ -269,42 +271,24 @@ export async function findCustomRecords(
   readonly scope: CustomStateScope;
   readonly records: CustomRecord[];
 }> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  const schema = requireDeclaredTable(pkg, input.table);
-  if (input.filter !== undefined) {
-    assertKnownColumns(columnMap(schema), input.filter, schema.name);
+  const { store, schema, where } = await openTable(context, input, "read");
+  const { filter, limit = 100 } = input;
+  if (filter !== undefined) {
+    assertKnownColumns(columnMap(schema), filter, schema.name);
   }
-  const scope = scopeOf(input.draft);
-  const records = await store.findRecords({
-    appId: pkg.app.id,
-    scope,
-    table: schema.name,
-    filter: input.filter,
-    limit: input.limit ?? 100,
-  });
-  return { app: pkg.app.id, table: schema.name, scope, records };
+  const records = await store.findRecords({ ...where, filter, limit });
+  return { app: where.appId, table: where.table, scope: where.scope, records };
 }
 
 /** Inserts one schema-checked record into a declared custom app operational table. */
 export async function insertCustomRecord(
   context: Context,
-  input: {
-    readonly app: string;
-    readonly table: string;
-    readonly record: Readonly<Record<string, unknown>>;
-    readonly draft?: boolean | undefined;
-  },
+  input: TableInput & { readonly record: Readonly<Record<string, unknown>> },
 ): Promise<CustomRecord> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  const schema = requireDeclaredTable(pkg, input.table);
-  assertWriteAccess(pkg.app, schema, context.person);
+  const { store, schema, where } = await openTable(context, input, "write");
   const data = normalizeInsert(schema, input.record);
   return store.insertRecord({
-    appId: pkg.app.id,
-    scope: scopeOf(input.draft),
-    table: schema.name,
+    ...where,
     id: randomUUID(),
     entityKey: entityKeyOf(schema, data),
     data,
@@ -316,49 +300,36 @@ export async function insertCustomRecord(
 /** Updates one schema-checked record, honoring optional optimistic concurrency version. */
 export async function updateCustomRecord(
   context: Context,
-  input: {
-    readonly app: string;
-    readonly table: string;
+  input: TableInput & {
     readonly id: string;
     readonly patch: Readonly<Record<string, unknown>>;
     readonly version?: number | undefined;
-    readonly draft?: boolean | undefined;
   },
 ): Promise<CustomRecord> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  const schema = requireDeclaredTable(pkg, input.table);
-  assertWriteAccess(pkg.app, schema, context.person);
-  const scope = scopeOf(input.draft);
-  const existing = await store.getRecord({
-    appId: pkg.app.id,
-    scope,
-    table: schema.name,
-    id: input.id,
-  });
+  const { store, schema, where } = await openTable(context, input, "write");
+  const { id, version } = input;
+  const existing = await store.getRecord({ ...where, id });
   if (existing === undefined) {
-    throw new CommandError("not_found", `Record ${input.id} wasn't found in ${schema.name}.`);
+    throw recordNotFound(id, schema.name);
   }
   const data = normalizePatch(schema, existing.data, input.patch);
   const updated = await store.updateRecord({
-    appId: pkg.app.id,
-    scope,
-    table: schema.name,
-    id: input.id,
+    ...where,
+    id,
     entityKey: entityKeyOf(schema, data),
     data,
     person: context.person.email,
     at: context.now().toISOString(),
-    expectedVersion: input.version,
+    expectedVersion: version,
   });
   if (updated.status === "conflict") {
     throw new CommandError(
       "conflict",
-      `Record ${input.id} in ${schema.name} changed since version ${String(input.version)}. Reload and try again.`,
+      `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
     );
   }
   if (updated.status === "not_found") {
-    throw new CommandError("not_found", `Record ${input.id} wasn't found in ${schema.name}.`);
+    throw recordNotFound(id, schema.name);
   }
   return updated.record;
 }
@@ -366,25 +337,11 @@ export async function updateCustomRecord(
 /** Deletes one record from a declared custom app operational table. */
 export async function deleteCustomRecord(
   context: Context,
-  input: {
-    readonly app: string;
-    readonly table: string;
-    readonly id: string;
-    readonly draft?: boolean | undefined;
-  },
+  input: TableInput & { readonly id: string },
 ): Promise<{ readonly deleted: true; readonly id: string }> {
-  const store = requireStore(context);
-  const pkg = await loadPackage(context, input.app, input.draft);
-  const schema = requireDeclaredTable(pkg, input.table);
-  assertWriteAccess(pkg.app, schema, context.person);
-  const removed = await store.deleteRecord({
-    appId: pkg.app.id,
-    scope: scopeOf(input.draft),
-    table: schema.name,
-    id: input.id,
-  });
-  if (!removed) {
-    throw new CommandError("not_found", `Record ${input.id} wasn't found in ${schema.name}.`);
+  const { store, schema, where } = await openTable(context, input, "write");
+  if (!(await store.deleteRecord({ ...where, id: input.id }))) {
+    throw recordNotFound(input.id, schema.name);
   }
   return { deleted: true, id: input.id };
 }

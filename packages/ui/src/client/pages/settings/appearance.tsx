@@ -7,7 +7,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { ACCENTS, useAccent, type Accent } from "../../theme/accent.ts";
 import { MODES, useMode, type Mode } from "../../theme/mode.ts";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 
 interface Choice {
   readonly name: string;
@@ -40,11 +40,10 @@ export function AppearanceSection(): ReactNode {
   const [mode, setMode] = useMode();
   const [accent, setAccent] = useAccent();
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Appearance"
-        intro="How Dipper looks in this browser. Chart palettes are the workspace’s, set by admins."
-      />
+    <SettingsPanel
+      title="Appearance"
+      intro="How Dipper looks in this browser. Chart palettes are the workspace’s, set by admins."
+    >
       <Section title="Mode">
         <RadioGroup.Root
           aria-label="Mode"
@@ -84,7 +83,7 @@ export function AppearanceSection(): ReactNode {
           ))}
         </RadioGroup.Root>
       </Section>
-    </div>
+    </SettingsPanel>
   );
 }
 

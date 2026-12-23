@@ -3,6 +3,8 @@
 // file/line budget in vendor-budget.json. Budgets only ratchet down via `pnpm fix`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { repoFiles, report, ROOT } from "./files.ts";
 
 const BUDGET_FILE = resolve(ROOT, "vendor-budget.json");
@@ -116,36 +118,15 @@ export function compareVendor(scan: VendorScan, budgets: VendorBudgets): string[
   return problems;
 }
 
-function parseEntry(lib: string, value: unknown): VendorUsage {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`vendor-budget.json: ${lib} must be { files, lines }.`);
-  }
-  const record: Record<string, unknown> = Object.fromEntries(Object.entries(value));
-  const files = record["files"];
-  const lines = record["lines"];
-  if (
-    typeof files !== "number" ||
-    !Number.isInteger(files) ||
-    files < 1 ||
-    typeof lines !== "number" ||
-    !Number.isInteger(lines) ||
-    lines < 1
-  ) {
-    throw new Error(`vendor-budget.json: ${lib} needs positive integer files and lines.`);
-  }
-  return { files, lines };
-}
+const Count = Type.Integer({ minimum: 1 });
+const BudgetFile = Type.Record(Type.String(), Type.Object({ files: Count, lines: Count }));
 
-function readBudgets(): Record<string, VendorUsage> {
+function readBudgets(): VendorBudgets {
   const parsed: unknown = JSON.parse(readFileSync(BUDGET_FILE, "utf8"));
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("vendor-budget.json must hold an object of library budgets.");
+  if (!Value.Check(BudgetFile, parsed)) {
+    throw new Error("vendor-budget.json must give each library whole files and lines above 0.");
   }
-  const budgets: Record<string, VendorUsage> = {};
-  for (const [lib, value] of Object.entries(parsed)) {
-    budgets[lib] = parseEntry(lib, value);
-  }
-  return budgets;
+  return parsed;
 }
 
 /** Lowers vendor budgets to what the code currently uses; never raises one. */

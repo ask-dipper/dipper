@@ -6,7 +6,7 @@ import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
-import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
+import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
 
 export const appCheck = defineCommand({
   name: "app.check",
@@ -37,9 +37,10 @@ export const appCheck = defineCommand({
   effects: "read",
   role: "viewer",
   run: async (input, context) => {
-    const app = await appToRead(context, input.app, input.draft);
+    const { app, files } = await appWithCode(context, input.app, input.draft);
     const request = {
       app,
+      files,
       inputs: input.inputs ?? {},
       components: input.components,
       expected: input.expected,

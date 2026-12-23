@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
 import { keptSpans, type Spans } from "../repo/spans.ts";
 import { lookOf, type App, type AppSummary } from "@dipper/contracts";
-import { appCan, type Shared } from "./permissions.ts";
+import { appCan } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
 
 /**
@@ -31,39 +31,24 @@ export async function fileTimes(
   return { createdAt: born.toISOString(), updatedAt: mtime.toISOString() };
 }
 
-/** The settings every summary of an app or a hub starts with. */
-function settingsSummary(
-  item: Shared & Pick<App, "id" | "title" | "description" | "icon" | "color">,
-): Pick<
-  AppSummary,
-  | "id"
-  | "title"
-  | "description"
-  | "icon"
-  | "color"
-  | "visibility"
-  | "groups"
-  | "owner"
-  | "locked"
-  | "archived"
-> {
-  const { id, title, description, owner, archived, access } = item;
+function settingsOf(app: App) {
+  const { id, title, description, owner, archived, access } = app;
   return {
     id,
     title,
     ...(description === undefined ? {} : { description }),
-    ...lookOf(item),
+    ...lookOf(app),
     visibility: access?.visibility ?? "restricted",
     groups: access?.groups ?? [],
     ...(owner === undefined ? {} : { owner }),
-    locked: item.locked ?? false,
+    locked: app.locked ?? false,
     ...(archived === undefined ? {} : { archived }),
   };
 }
 
 async function summaryOf(context: Context, app: App, spans: Spans): Promise<AppSummary> {
   return {
-    ...settingsSummary(app),
+    ...settingsOf(app),
     ...(app.workbook === undefined ? {} : { workbookRevision: app.workbook.revision }),
     ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
     components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
@@ -83,31 +68,17 @@ export async function summarize(context: Context, app: App): Promise<AppSummary>
  * see under Archived on the Apps page.
  */
 export async function listSummaries(context: Context, archived: boolean): Promise<AppSummary[]> {
-  return summariesOf(context, archived, { noun: "apps", visible: visibleApps, summaryOf });
-}
-
-/** How to list one kind of thing, apps or hubs, for the Apps page. */
-interface Listed<T extends Shared, S> {
-  /** Its plural name, "apps" or "hubs", which is also the client repo's folder for their files. */
-  readonly noun: "apps" | "hubs";
-  readonly visible: (context: Context) => Promise<T[]>;
-  readonly summaryOf: (context: Context, item: T, spans: Spans) => Promise<S>;
-}
-
-/** The live ones the person can see, or only the archived ones, which only editors see. */
-async function summariesOf<T extends Shared, S>(
-  context: Context,
-  archived: boolean,
-  { noun, visible, summaryOf: summary }: Listed<T, S>,
-): Promise<S[]> {
   if (archived && !hasRole(context.person, "editor")) {
-    throw new CommandError("forbidden", `Only editors see archived ${noun}.`);
+    throw new CommandError("forbidden", "Only editors see archived apps.");
   }
   // One read of the history for every file, not one git process for each.
-  const [items, spans] = await Promise.all([visible(context), keptSpans(context.repoDir, noun)]);
+  const [apps, spans] = await Promise.all([
+    visibleApps(context),
+    keptSpans(context.repoDir, "apps"),
+  ]);
   return Promise.all(
-    items
-      .filter((item) => (item.archived !== undefined) === archived)
-      .map(async (item) => summary(context, item, spans)),
+    apps
+      .filter((app) => (app.archived !== undefined) === archived)
+      .map(async (app) => summaryOf(context, app, spans)),
   );
 }

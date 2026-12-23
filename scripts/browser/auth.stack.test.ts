@@ -1,57 +1,57 @@
 // Browser E2E: real Better Auth magic-link sign-in flow and 401 session-expiry recovery dialog.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, onTestFinished, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readTestStack } from "@dipper/core";
 import { onFreePort } from "@dipper/server";
 import { startSignIn, startTestServer } from "@dipper/server/testing";
 import { openTestPage } from "../test/browser.ts";
+import { tempFolder } from "../test/temp-folder.ts";
 
 const SECRET = "a-browser-e2e-test-secret-at-least-32-chars";
 
+/** Starts Dipper with real sign-in for one listed person, who follows the emailed link to the path. */
+async function signInByLink(email: string, path = "/") {
+  const dataDir = await tempFolder();
+
+  const origin = await onFreePort("http://127.0.0.1:41000");
+  const sent = new Map<string, string>();
+  const signIn = await startSignIn({
+    secret: SECRET,
+    baseUrl: origin,
+    database: new DatabaseSync(":memory:"),
+    sendLink: async (to, link) => {
+      sent.set(to, link);
+      return Promise.resolve();
+    },
+    isListed: async (asked) => Promise.resolve(asked === email),
+  });
+
+  await startTestServer({ signIn }, { ...readTestStack(), dataDir, webUrl: origin });
+  const page = await openTestPage();
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+
+  // Unauthenticated visitor sees the real Sign in page.
+  await page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.getByRole("heading", { name: "Sign in to Dipper" }).waitFor({ timeout: 45_000 });
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await page.getByText(`Check ${email} for a link to sign in`).waitFor({ timeout: 20_000 });
+
+  const link = sent.get(email);
+  if (link === undefined) {
+    throw new Error("Expected a magic link to be sent.");
+  }
+  // Following the emailed link sets the real Better Auth cookie.
+  await page.goto(link, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  return { page, signIn, pageErrors };
+}
+
 describe("browser real magic-link sign-in and session expiry", () => {
   test("signs in via magic link and shows the signed-out recovery dialog after revocation", async () => {
-    const stack = readTestStack();
-    const dataDir = await mkdtemp(join(tmpdir(), "dipper-auth-e2e-"));
-    onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
-
-    const origin = await onFreePort("http://127.0.0.1:41000");
-    const sent = new Map<string, string>();
-    const signIn = await startSignIn({
-      secret: SECRET,
-      baseUrl: origin,
-      database: new DatabaseSync(":memory:"),
-      sendLink: async (email, link) => {
-        sent.set(email, link);
-        return Promise.resolve();
-      },
-      isListed: async (email) => Promise.resolve(email === "sam@acme.com"),
-    });
-
-    await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
-    const page = await openTestPage();
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => {
-      pageErrors.push(error.message);
-    });
-
-    // Unauthenticated visitor sees the real Sign in page.
-    await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await page.getByRole("heading", { name: "Sign in to Dipper" }).waitFor({ timeout: 45_000 });
-    await page.getByLabel("Email").fill("sam@acme.com");
-    await page.getByRole("button", { name: "Email me a link" }).click();
-    await page.getByText(/Check sam@acme\.com for a link to sign in/i).waitFor({ timeout: 20_000 });
-
-    const link = sent.get("sam@acme.com");
-    expect(link).toBeDefined();
-    if (link === undefined) {
-      throw new Error("Expected a magic link to be sent.");
-    }
-
-    // Following the emailed link sets the real Better Auth cookie and lands on Home.
-    await page.goto(link, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    const { page, signIn, pageErrors } = await signInByLink("sam@acme.com");
     const nav = page.getByRole("navigation", { name: "Pages" });
     await nav.waitFor({ timeout: 30_000 });
 
@@ -70,46 +70,7 @@ describe("browser real magic-link sign-in and session expiry", () => {
   }, 120_000);
 
   test("creates a personal API token, shows it once, and revokes it in Settings", async () => {
-    const stack = readTestStack();
-    const dataDir = await mkdtemp(join(tmpdir(), "dipper-tokens-e2e-"));
-    onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
-
-    const origin = await onFreePort("http://127.0.0.1:41100");
-    const sent = new Map<string, string>();
-    const signIn = await startSignIn({
-      secret: SECRET,
-      baseUrl: origin,
-      database: new DatabaseSync(":memory:"),
-      sendLink: async (email, link) => {
-        sent.set(email, link);
-        return Promise.resolve();
-      },
-      isListed: async (email) => Promise.resolve(email === "maya@acme.com"),
-    });
-
-    await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
-    const page = await openTestPage();
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => {
-      pageErrors.push(error.message);
-    });
-
-    // Sign in as Maya via real magic link.
-    await page.goto(`${origin}/settings/tokens`, {
-      waitUntil: "domcontentloaded",
-      timeout: 60_000,
-    });
-    await page.getByRole("heading", { name: "Sign in to Dipper" }).waitFor({ timeout: 45_000 });
-    await page.getByLabel("Email").fill("maya@acme.com");
-    await page.getByRole("button", { name: "Email me a link" }).click();
-    await page
-      .getByText(/Check maya@acme\.com for a link to sign in/i)
-      .waitFor({ timeout: 20_000 });
-    const link = sent.get("maya@acme.com");
-    if (link === undefined) {
-      throw new Error("Expected a magic link for maya@acme.com.");
-    }
-    await page.goto(link, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    const { page, pageErrors } = await signInByLink("maya@acme.com", "/settings/tokens");
 
     // Create a personal API token and confirm the secret is shown once.
     await page.getByLabel("Name").waitFor({ timeout: 30_000 });

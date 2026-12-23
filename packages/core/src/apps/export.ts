@@ -12,14 +12,8 @@ import { mayFillBuckets } from "./buckets.ts";
 import { csvReader, fullPageHeader, type CsvPage } from "./native-csv.ts";
 import type { ResolvedValue } from "./query.ts";
 import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
-import {
-  asRead,
-  findDataset,
-  loadRequest,
-  planDataset,
-  runDataset,
-  type DatasetRequest,
-} from "./run.ts";
+import { asRead, loadRequest, planDataset, runDataset, type DatasetRequest } from "./run.ts";
+import { findDataset } from "./run-find.ts";
 
 interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
   readonly period: Period;

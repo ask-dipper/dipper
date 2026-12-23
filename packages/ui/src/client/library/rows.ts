@@ -76,7 +76,7 @@ function isOwner(item: Item, email: string | null): boolean {
   return email !== null && appOf(item)?.owner?.toLowerCase() === email.toLowerCase();
 }
 
-function isPinned(item: Item, marks: Marks): boolean {
+export function isPinned(item: Item, marks: Pick<Marks, "pinned" | "pinnedHubs">): boolean {
   const pins = item.kind === "app" ? marks.pinned : marks.pinnedHubs;
   return pins?.has(summaryOf(item).id) === true;
 }

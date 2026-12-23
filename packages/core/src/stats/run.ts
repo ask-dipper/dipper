@@ -197,8 +197,11 @@ async function seriesRows(
     completeThrough(context, asOf),
     input.includeIncomplete === true,
   );
-  checkSpacing(result.rows, input.query, check.label);
-  checkValues(result.rows, input.query, check);
+  const axis = axisOf(input.query);
+  if (axis !== undefined) {
+    checkSpacing(result.rows, axis, check.label);
+    checkValues(result.rows, axis, check);
+  }
   return {
     rows: result.rows,
     warnings: summary ? [warning] : result.warnings,

@@ -33,33 +33,29 @@ const JOB_ENDING = /_(?:dlt_load|load|job)$/u;
 /** What a job's name says it loads, in the name's own words: `shopify_orders`. */
 const subjectOf = (job: string): string => job.replace(/^pipe_/u, "").replace(JOB_ENDING, "");
 
-/** `shopify_orders` as "Shopify Orders". */
-function titleCase(snake: string): string {
+/** `weekly_full_reload` as "Weekly full reload", or "Weekly Full Reload" with every word capitalized. */
+function inWords(snake: string, everyWord = false): string {
   return snake
     .split("_")
     .filter((word) => word !== "")
-    .map((word) => SPELLED[word] ?? `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
-    .join(" ");
-}
-
-/** `weekly_full_reload` as "Weekly full reload". */
-function inWords(snake: string): string {
-  const words = snake.split("_").filter((word) => word !== "");
-  return words
     .map(
       (word, at) =>
-        SPELLED[word] ?? (at === 0 ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : word),
+        SPELLED[word] ??
+        (everyWord || at === 0 ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : word),
     )
     .join(" ");
 }
 
 /** A connector's name for people, from the name Pipelines' contract gives it: "Google Sheets". */
-export const connectorTitle = (connector: string): string => titleCase(connector);
+export const connectorTitle = (connector: string): string => inWords(connector, true);
+
+/** A setting's name for people, such as "API token" for api_token. */
+export const settingTitle = (setting: string): string => inWords(setting);
 
 /** A load's name for people, from its Dagster job's name. */
 export function loadTitle(job: string): string {
   const subject = subjectOf(job);
-  return NAMED[job] ?? (subject === "" ? job : titleCase(subject));
+  return NAMED[job] ?? (subject === "" ? job : connectorTitle(subject));
 }
 
 /** A schedule's name for people: what is left of it without its load's name. */

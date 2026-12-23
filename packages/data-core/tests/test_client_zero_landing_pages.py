@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 import pytest
 from acme_seed.catalog import PRODUCTS
 from acme_seed.landing_pages import acme_landing_pages
-from acme_seed.load import ZONE
 from acme_seed.sessions import acme_sessions
 from acme_test_data import at, required_int, required_str
 
@@ -36,14 +35,14 @@ def totals(rows: list[JsonObject]) -> Counter[tuple[bool, str]]:
 
 @pytest.mark.parametrize(("day", "now"), DAYS)
 def test_each_days_pages_add_up_to_its_hourly_sessions(day: date, now: datetime) -> None:
-    pages = acme_landing_pages(day, ZONE, now)
+    pages = acme_landing_pages(day, now)
 
-    assert totals(pages) == totals(acme_sessions(day, ZONE, now))
+    assert totals(pages) == totals(acme_sessions(day, now))
 
 
 @pytest.mark.parametrize(("day", "now"), DAYS)
 def test_each_pages_counts_fit_inside_its_sessions(day: date, now: datetime) -> None:
-    for row in acme_landing_pages(day, ZONE, now):
+    for row in acme_landing_pages(day, now):
         sessions = required_int(row, "sessions")
         carts = required_int(row, "sessions_with_cart_additions")
         assert 0 < sessions <= required_int(row, "pageviews")
@@ -54,7 +53,7 @@ def test_each_pages_counts_fit_inside_its_sessions(day: date, now: datetime) -> 
 def test_people_land_only_on_products_already_launched() -> None:
     day = date(2025, 3, 4)
     launched = {f"/products/{product.handle}" for product in PRODUCTS if product.launched <= day}
-    paths = {required_str(row, "landing_page_path") for row in acme_landing_pages(day, ZONE, LATER)}
+    paths = {required_str(row, "landing_page_path") for row in acme_landing_pages(day, LATER)}
 
     products = {path for path in paths if path.startswith("/products/")}
     assert products

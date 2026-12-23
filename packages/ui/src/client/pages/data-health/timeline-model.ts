@@ -1,11 +1,10 @@
 // The run timeline's shape, worked out apart from how it is drawn: the window of time, a lane for
 // each job with its runs as bars as long as they took, and the axis's ticks
 // (concept/interface.md#data-health-page).
-import { loadTitle, type LoadList, type RunHistory } from "@dipper/core/browser";
+import { loadTitle, type OneLoad, type RunHistory } from "@dipper/core/browser";
 import { hourIn } from "../../data/clock.ts";
 
 export type PastRun = RunHistory["runs"][number];
-type OneLoad = LoadList["loads"][number];
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -55,7 +54,7 @@ export interface Bar {
 /** A wait shorter than this isn't drawn: every run waits a moment. */
 const WAIT_WORTH_SHOWING = MINUTE;
 
-const ms = (iso: string | undefined): number | undefined =>
+export const ms = (iso: string | undefined): number | undefined =>
   iso === undefined ? undefined : Date.parse(iso);
 
 /** The run's bars: its wait in the queue where that was long or isn't over, then the run itself. */

@@ -22,7 +22,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Kpi, kpiTitle, type Compared } from "../kpi.tsx";
 import { Sparkline } from "../sparkline.tsx";
 import { scrubWith, type Inspect } from "../sparkline-scrub.tsx";
-import { hasNoRows, loadedValue, useDataset } from "../dataset.ts";
+import { hasNoRows, loadedValue, numbersOf, useDataset } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
 
 type KpiComponent = Extract<Component, { type: "kpi" }>;
@@ -119,8 +119,8 @@ function KpiSparkline({ field, format, load }: KpiSparklineProps): ReactNode {
   return (
     <div data-slot="sparkline" className="flex h-10 min-h-0">
       <Sparkline
-        current={valuesOf(current.rows, field)}
-        previous={valuesOf(comparison?.rows ?? [], field)}
+        current={numbersOf(current.rows, field)}
+        previous={numbersOf(comparison?.rows ?? [], field)}
         className="h-full"
         wrap={scrubWith(inspectOf(load.value, field, format))}
       />
@@ -147,14 +147,6 @@ function inspectOf(
     };
   });
   return { label: columnLabel(column), points };
-}
-
-/** The field in each row, in the rows' order, which is the dates'. */
-function valuesOf(rows: DatasetResult["current"]["rows"], field: string): (number | null)[] {
-  return rows.map((row) => {
-    const value = row[field];
-    return typeof value === "number" ? value : null;
-  });
 }
 
 /** A KPI's states fit on two lines, and in a chat it is as tall as its number. */

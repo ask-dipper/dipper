@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: acme_staging
-    description: Pipelines 2.1.1 staging relations populated by acme_seed.
+    description: Pipelines 8.1.0 staging relations populated by acme_seed.
     schema: acme_staging
     tables:
       - name: stg_google_ads__ad_daily
@@ -47,6 +47,34 @@ sources:
             data_type: varchar
           - name: cpc_bid_amount
             data_type: decimal(38, 9)
+      - name: stg_google_ads__ad_network_daily
+        columns:
+          - name: customer_id
+            data_type: varchar
+          - name: ad_group_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: cost_amount
+            data_type: decimal(38, 9)
+          - name: conversions
+            data_type: decimal(38, 9)
+          - name: conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: all_conversions
+            data_type: decimal(38, 9)
+          - name: all_conversions_value_amount
+            data_type: decimal(38, 9)
+          - name: view_through_conversions
+            data_type: bigint
+          - name: ad_network_type
+            data_type: varchar
       - name: stg_google_ads__ads
         columns:
           - name: customer_id
@@ -215,6 +243,36 @@ sources:
             data_type: decimal(38, 9)
           - name: all_conversions_value_amount
             data_type: decimal(38, 9)
+      - name: stg_loop_returns__exchange_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: return_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: currency_code
+            data_type: varchar
+          - name: exchange_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: sku
+            data_type: varchar
+          - name: exchange_type
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: price_amount
+            data_type: decimal(38, 9)
+          - name: discount_amount
+            data_type: decimal(38, 9)
+          - name: tax_amount
+            data_type: decimal(38, 9)
+          - name: total_amount
+            data_type: decimal(38, 9)
       - name: stg_loop_returns__headers
         columns:
           - name: shop_id
@@ -243,6 +301,46 @@ sources:
             data_type: decimal(38, 9)
           - name: upsell_amount
             data_type: decimal(38, 9)
+      - name: stg_loop_returns__return_lines
+        columns:
+          - name: shop_id
+            data_type: varchar
+          - name: return_id
+            data_type: varchar
+          - name: order_id
+            data_type: varchar
+          - name: currency_code
+            data_type: varchar
+          - name: line_item_id
+            data_type: varchar
+          - name: shopify_line_item_id
+            data_type: varchar
+          - name: product_id
+            data_type: varchar
+          - name: variant_id
+            data_type: varchar
+          - name: sku
+            data_type: varchar
+          - name: title
+            data_type: varchar
+          - name: price_amount
+            data_type: decimal(38, 9)
+          - name: discount_amount
+            data_type: decimal(38, 9)
+          - name: tax_amount
+            data_type: decimal(38, 9)
+          - name: refund_amount
+            data_type: decimal(38, 9)
+          - name: returned_at
+            data_type: timestamp
+          - name: exchange_variant
+            data_type: varchar
+          - name: return_reason
+            data_type: varchar
+          - name: parent_return_reason
+            data_type: varchar
+          - name: barcode
+            data_type: varchar
       - name: stg_meta_ads_breakdowns__ad_insight_actions_by_age_gender
         columns:
           - name: ad_id
@@ -809,8 +907,6 @@ sources:
             data_type: boolean
           - name: title
             data_type: varchar
-          - name: company_contact_position
-            data_type: bigint
       - name: stg_shopify_customers__customers
         columns:
           - name: shop_id
@@ -2841,6 +2937,44 @@ sources:
             data_type: bigint
           - name: sessions_that_completed_checkout
             data_type: bigint
+      - name: stg_tiktok_ads__ad_age_gender_daily_report
+        columns:
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: age_band
+            data_type: varchar
+          - name: gender
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: conversions
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_views_2s
+            data_type: bigint
+          - name: video_views_6s
+            data_type: bigint
+          - name: video_views_p25
+            data_type: bigint
+          - name: video_views_p50
+            data_type: bigint
+          - name: video_views_p75
+            data_type: bigint
+          - name: video_views_p100
+            data_type: bigint
+          - name: average_play_seconds
+            data_type: decimal(38, 9)
       - name: stg_tiktok_ads__ad_daily_report
         columns:
           - name: advertiser_id
@@ -2863,13 +2997,31 @@ sources:
             data_type: bigint
           - name: video_plays
             data_type: bigint
+          - name: video_views_2s
+            data_type: bigint
+          - name: video_views_6s
+            data_type: bigint
+          - name: video_views_p25
+            data_type: bigint
+          - name: video_views_p50
+            data_type: bigint
+          - name: video_views_p75
+            data_type: bigint
           - name: video_views_p100
             data_type: bigint
+          - name: average_play_seconds
+            data_type: decimal(38, 9)
+          - name: average_play_seconds_per_user
+            data_type: decimal(38, 9)
           - name: ad_likes
             data_type: bigint
           - name: ad_comments
             data_type: bigint
           - name: ad_shares
+            data_type: bigint
+          - name: ad_follows
+            data_type: bigint
+          - name: profile_visits
             data_type: bigint
       - name: stg_tiktok_ads__ad_groups
         columns:
@@ -2909,6 +3061,124 @@ sources:
             data_type: timestamp
           - name: updated_at
             data_type: timestamp
+      - name: stg_tiktok_ads__ad_hourly_report
+        columns:
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: report_hour
+            data_type: bigint
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: conversions
+            data_type: bigint
+          - name: complete_payments
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_views_2s
+            data_type: bigint
+          - name: video_views_6s
+            data_type: bigint
+          - name: video_views_p25
+            data_type: bigint
+          - name: video_views_p50
+            data_type: bigint
+          - name: video_views_p75
+            data_type: bigint
+          - name: video_views_p100
+            data_type: bigint
+          - name: average_play_seconds
+            data_type: decimal(38, 9)
+      - name: stg_tiktok_ads__ad_images
+        columns:
+          - name: ad_id
+            data_type: varchar
+          - name: image_id
+            data_type: varchar
+          - name: image_position
+            data_type: bigint
+      - name: stg_tiktok_ads__ad_placement_daily_report
+        columns:
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: placement
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: conversions
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_views_2s
+            data_type: bigint
+          - name: video_views_6s
+            data_type: bigint
+          - name: video_views_p25
+            data_type: bigint
+          - name: video_views_p50
+            data_type: bigint
+          - name: video_views_p75
+            data_type: bigint
+          - name: video_views_p100
+            data_type: bigint
+          - name: average_play_seconds
+            data_type: decimal(38, 9)
+      - name: stg_tiktok_ads__ad_platform_daily_report
+        columns:
+          - name: advertiser_id
+            data_type: varchar
+          - name: ad_id
+            data_type: varchar
+          - name: report_date
+            data_type: date
+          - name: device_platform
+            data_type: varchar
+          - name: spend_amount
+            data_type: decimal(38, 9)
+          - name: impressions
+            data_type: bigint
+          - name: clicks
+            data_type: bigint
+          - name: reach
+            data_type: bigint
+          - name: conversions
+            data_type: bigint
+          - name: video_plays
+            data_type: bigint
+          - name: video_views_2s
+            data_type: bigint
+          - name: video_views_6s
+            data_type: bigint
+          - name: video_views_p25
+            data_type: bigint
+          - name: video_views_p50
+            data_type: bigint
+          - name: video_views_p75
+            data_type: bigint
+          - name: video_views_p100
+            data_type: bigint
+          - name: average_play_seconds
+            data_type: decimal(38, 9)
       - name: stg_tiktok_ads__ads
         columns:
           - name: ad_id
@@ -2932,6 +3202,12 @@ sources:
           - name: video_id
             data_type: varchar
           - name: identity_id
+            data_type: varchar
+          - name: identity_type
+            data_type: varchar
+          - name: identity_business_center_id
+            data_type: varchar
+          - name: spark_ad_post_id
             data_type: varchar
           - name: operation_status
             data_type: varchar
@@ -2959,6 +3235,108 @@ sources:
             data_type: varchar
           - name: secondary_status
             data_type: varchar
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_tiktok_ads__identities
+        columns:
+          - name: identity_id
+            data_type: varchar
+          - name: identity_type
+            data_type: varchar
+          - name: identity_business_center_id
+            data_type: varchar
+          - name: display_name
+            data_type: varchar
+          - name: profile_image_url
+            data_type: varchar
+          - name: available_status
+            data_type: varchar
+      - name: stg_tiktok_ads__images
+        columns:
+          - name: image_id
+            data_type: varchar
+          - name: material_id
+            data_type: varchar
+          - name: file_name
+            data_type: varchar
+          - name: file_format
+            data_type: varchar
+          - name: width_pixels
+            data_type: bigint
+          - name: height_pixels
+            data_type: bigint
+          - name: file_size_bytes
+            data_type: bigint
+          - name: file_md5
+            data_type: varchar
+          - name: image_url
+            data_type: varchar
+          - name: is_displayable
+            data_type: boolean
+          - name: created_at
+            data_type: timestamp
+          - name: updated_at
+            data_type: timestamp
+      - name: stg_tiktok_ads__spark_ad_posts
+        columns:
+          - name: spark_ad_post_id
+            data_type: varchar
+          - name: post_text
+            data_type: varchar
+          - name: post_status
+            data_type: varchar
+          - name: identity_id
+            data_type: varchar
+          - name: tiktok_name
+            data_type: varchar
+          - name: ad_auth_status
+            data_type: varchar
+          - name: authorized_from
+            data_type: timestamp
+          - name: authorized_until
+            data_type: timestamp
+          - name: invited_at
+            data_type: timestamp
+          - name: duration_seconds
+            data_type: decimal(38, 9)
+          - name: width_pixels
+            data_type: bigint
+          - name: height_pixels
+            data_type: bigint
+          - name: poster_url
+            data_type: varchar
+          - name: preview_url
+            data_type: varchar
+      - name: stg_tiktok_ads__videos
+        columns:
+          - name: video_id
+            data_type: varchar
+          - name: material_id
+            data_type: varchar
+          - name: file_name
+            data_type: varchar
+          - name: file_format
+            data_type: varchar
+          - name: duration_seconds
+            data_type: decimal(38, 9)
+          - name: width_pixels
+            data_type: bigint
+          - name: height_pixels
+            data_type: bigint
+          - name: bit_rate
+            data_type: bigint
+          - name: file_size_bytes
+            data_type: bigint
+          - name: file_md5
+            data_type: varchar
+          - name: video_cover_url
+            data_type: varchar
+          - name: preview_url
+            data_type: varchar
+          - name: is_displayable
+            data_type: boolean
           - name: created_at
             data_type: timestamp
           - name: updated_at

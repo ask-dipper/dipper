@@ -8,9 +8,11 @@ export interface PreviousRoutineRun {
   readonly summary: string;
 }
 
-/** Waiting can pause a recurring routine after seven days. Reaching the ceiling cannot. */
+/** Waiting can pause a recurring routine after seven days. Reaching a limit cannot. */
 export type RoutineWait = "busy" | "question" | "followed_run";
-export type RoutineSkipReason = RoutineWait | "ceiling";
+/** Which limit skipped a run: the workspace's, the host's for their AI keys, or the owner's. */
+export type RoutineLimit = "ceiling" | "host_limit" | "person_limit";
+export type RoutineSkipReason = RoutineWait | RoutineLimit;
 
 /** A skip or a failure before a turn started has no summary or AI spend. */
 export type RoutineNotStarted =
@@ -18,6 +20,8 @@ export type RoutineNotStarted =
       readonly outcome: "skipped";
       readonly conversation: string;
       readonly reason: RoutineSkipReason;
+      /** What an admin or the owner can do about it now. Left out, the reason's own words. */
+      readonly error?: string;
     }
   | {
       readonly outcome: "failed";

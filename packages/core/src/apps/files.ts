@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import { parsedFiles } from "../repo/parsed-files.ts";
 import { checkApp, type Checked } from "./check.ts";
-import { canSee, type Shared } from "./permissions.ts";
+import { canSee } from "./permissions.ts";
 import type { App, FoundApp } from "@dipper/contracts";
 
 /** The app file's path in the client repo, such as apps/weekly-sales/app.yaml. */
@@ -74,65 +74,43 @@ export async function listApps(context: Context, only?: ReadonlySet<string>): Pr
     );
 }
 
-/** How a person reaches one kind of thing, apps or hubs. */
-interface Lookups<T> {
-  /** The ones the person can see, archived ones too. Ones with problems are left out until they pass. */
-  readonly visible: (context: Context, only?: ReadonlySet<string>) => Promise<T[]>;
-  /**
-   * Finds one for the person, archived or not. A missing one, one hidden from the person, and one
-   * with problems get the same answer, so hidden ones can't be found by guessing. `dipper
-   * validate` lists the problems.
-   */
-  readonly find: (context: Context, id: string) => Promise<T>;
-  /**
-   * Opens one for the person, to show it or change it. An archived one answers `archived`, but
-   * only to someone who could see it: to anyone else it is missing, like any hidden one.
-   */
-  readonly open: (context: Context, id: string) => Promise<T>;
-}
-
-/** Reaches one kind of thing, by the ids in the repo and each one's file as it checks. */
-function lookups<T extends Shared>(
-  noun: string,
-  listIds: (repoDir: string, only?: ReadonlySet<string>) => Promise<string[]>,
-  read: (context: Context, id: string) => Promise<T | undefined>,
-): Lookups<T> {
-  const find = async (context: Context, id: string): Promise<T> => {
-    const item = await read(context, id);
-    if (item === undefined || !canSee(item, context.person)) {
-      throw new CommandError("not_found", `There is no ${noun} ${id}.`);
-    }
-    return item;
-  };
-  return {
-    visible: async (context, only) => {
-      const seen = (await listIds(context.repoDir, only)).map(async (id) =>
-        read(context, id).then((item): T[] =>
-          item !== undefined && canSee(item, context.person) ? [item] : [],
-        ),
-      );
-      return (await Promise.all(seen)).flat();
-    },
-    find,
-    open: async (context, id) => {
-      const item = await find(context, id);
-      if (item.archived !== undefined) {
-        throw new CommandError(
-          "archived",
-          `The ${noun} ${id} was archived by ${item.archived.by}.`,
-        );
-      }
-      return item;
-    },
-  };
-}
-
-const apps = lookups("app", listAppIds, async (context, id) => {
+/** The app's file as it checks. Undefined for a missing app, or one with problems. */
+async function readChecked(context: Context, id: string): Promise<App | undefined> {
   const checked = await readApp(context.repoDir, id, context.weekStart);
   return checked?.ok === true ? checked.app : undefined;
-});
+}
 
-export const { visible: visibleApps, find: findApp, open: openApp } = apps;
+/** The apps the person can see, archived ones too. Ones with problems are left out until they pass. */
+export async function visibleApps(context: Context, only?: ReadonlySet<string>): Promise<App[]> {
+  const ids = await listAppIds(context.repoDir, only);
+  const apps = await Promise.all(ids.map(async (id) => readChecked(context, id)));
+  return apps.filter((app): app is App => app !== undefined && canSee(app, context.person));
+}
+
+/**
+ * Finds an app for the person, archived or not. A missing one, one hidden from the person, and one
+ * with problems get the same answer, so hidden ones can't be found by guessing. `dipper validate`
+ * lists the problems.
+ */
+export async function findApp(context: Context, id: string): Promise<App> {
+  const app = await readChecked(context, id);
+  if (app === undefined || !canSee(app, context.person)) {
+    throw new CommandError("not_found", `There is no app ${id}.`);
+  }
+  return app;
+}
+
+/**
+ * Opens an app for the person, to show it or change it. An archived one answers `archived`, but
+ * only to someone who could see it: to anyone else it is missing, like any hidden one.
+ */
+export async function openApp(context: Context, id: string): Promise<App> {
+  const app = await findApp(context, id);
+  if (app.archived !== undefined) {
+    throw new CommandError("archived", `The app ${id} was archived by ${app.archived.by}.`);
+  }
+  return app;
+}
 
 async function isFile(path: string): Promise<boolean> {
   const info = await stat(path).catch(ifMissing(undefined));

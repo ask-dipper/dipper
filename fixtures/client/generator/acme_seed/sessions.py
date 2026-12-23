@@ -6,16 +6,14 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from acme_seed.dice import Dice
-from acme_seed.plans import HOURS, cyber_weekend, day_plans
-from acme_seed.rows import SHOP_ID, JsonObject, day_bounds, start_of, timestamp
+from acme_seed.plans import HOURS, OUTAGE_DAY, cyber_weekend, day_plans
+from acme_seed.rows import SHOP_ID, ZONE, JsonObject, day_bounds, start_of, timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from zoneinfo import ZoneInfo
 
 CONVERSION = 0.024
 CYBER_CONVERSION = 0.036
-OUTAGE_DAY = date(2026, 6, 10)
 OUTAGE_CONVERSION = 0.009
 CARTS, CHECKOUTS = 0.06, 0.016
 BOTS = 0.1
@@ -67,26 +65,24 @@ def _conversion_rate(day: date) -> float:
 
 def acme_sessions(
     day: date,
-    zone: ZoneInfo,
     now: datetime,
     *,
     web_orders: Counter[datetime] | None = None,
 ) -> list[JsonObject]:
-    """The report's rows for ``day`` in ``zone``, as Shopify would show them at ``now``."""
+    """The report's rows for ``day``, as Shopify would show them at ``now``."""
     if web_orders is None:
-        plans = list(day_plans(day, zone))
         web_orders = Counter(
             plan.created.replace(minute=0, second=0)
-            for plan in plans
+            for plan in day_plans(day)
             if plan.channel == "web" and plan.created <= now
         )
-    hour = start_of(day, zone)
-    end = min(start_of(day + timedelta(days=1), zone), now.astimezone(UTC))
+    hour = start_of(day)
+    end = min(start_of(day + timedelta(days=1)), now.astimezone(UTC))
     rate = _conversion_rate(day)
     report_meta: JsonObject = {
         "shop_id": SHOP_ID,
         "day": day.isoformat(),
-        **day_bounds(day, zone, now),
+        **day_bounds(day, now),
     }
     labeled_bots = day >= BOTS_LABELED_FROM
     total_hours = sum(HOURS)
@@ -94,7 +90,7 @@ def acme_sessions(
     while hour < end:
         hour_orders = web_orders[hour]
         dice = Dice(("sessions", hour))
-        local = hour.astimezone(zone)
+        local = hour.astimezone(ZONE)
         expected = sum(web_orders.values()) * HOURS[local.hour] / total_hours / rate
         visits = round(expected * dice.between("visits", 0.8, 1.2))
         rows.extend(_people(report_meta, hour, max(visits, hour_orders), hour_orders))
@@ -118,7 +114,7 @@ def _people(
     room = list(sessions)
     weights = [session * group.conversion for session, group in zip(sessions, GROUPS, strict=True)]
     done = (
-        _draw(dice, "orders", orders, weights) if orders and sum(weights) > 0 else [0] * len(GROUPS)
+        draw(dice, "orders", orders, weights) if orders and sum(weights) > 0 else [0] * len(GROUPS)
     )
     room = [left - n for left, n in zip(room, done, strict=True)]
     reach = max(0, round(visits * CHECKOUTS * dice.between("checkouts", 0.7, 1.3)) - orders)
@@ -146,10 +142,22 @@ def split(total: int, weights: Sequence[float]) -> list[int]:
     return parts
 
 
-def _draw(dice: Dice, what: str, count: int, weights: Sequence[float]) -> list[int]:
+def draw(
+    dice: Dice,
+    what: str,
+    count: int,
+    weights: Sequence[float],
+    limits: Sequence[int] | None = None,
+) -> list[int]:
+    """How many of ``count`` picks each bucket gets by ``weights``, within any ``limits``."""
     chosen = [0] * len(weights)
     for n in range(count):
-        chosen[dice.pick(f"{what} {n}", list(enumerate(weights)))] += 1
+        eligible = [
+            (i, weight)
+            for i, weight in enumerate(weights)
+            if limits is None or chosen[i] < limits[i]
+        ]
+        chosen[dice.pick(f"{what} {n}", eligible)] += 1
     return chosen
 
 

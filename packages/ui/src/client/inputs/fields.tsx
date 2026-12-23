@@ -23,6 +23,8 @@ interface ChoiceOption {
 
 interface ChoiceProps {
   readonly label: string;
+  /** What a screen reader calls it, when the label alone could be one of several. */
+  readonly name?: string;
   readonly value: string;
   readonly options: readonly ChoiceOption[];
   readonly onChange: (value: string) => void;
@@ -79,6 +81,7 @@ export function PillChoice(props: ChoiceProps): ReactNode {
 function ChoiceField(props: SelectProps & { readonly pill?: boolean }): ReactNode {
   const {
     label,
+    name = label,
     value,
     options,
     onChange,
@@ -101,7 +104,7 @@ function ChoiceField(props: SelectProps & { readonly pill?: boolean }): ReactNod
     >
       <Select.Trigger
         id={id}
-        aria-label={label}
+        aria-label={name}
         className={cn(
           PILL,
           "min-w-0 cursor-pointer text-left data-[state=open]:bg-hover disabled:cursor-default disabled:opacity-50",

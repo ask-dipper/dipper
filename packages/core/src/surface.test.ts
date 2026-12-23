@@ -10,8 +10,9 @@ import { readAccessFile } from "./access/file.ts";
 import type { Context, Surface } from "./command.ts";
 import { downloadDataset, runCommand } from "./registry.ts";
 import { contactsMaskedFor } from "./surface.ts";
-import type { TokenStore } from "./access/tokens.ts";
 import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./commands/client-repo.ts";
+import { testContext } from "./test/context.ts";
+import { memoryStore } from "./test/tokens.ts";
 
 let repoDir: string;
 let access: string;
@@ -21,35 +22,17 @@ beforeAll(async () => {
   access = await readAccessFile(repoDir);
 });
 
-/** A store that makes one fixed token and lists none. */
-const store: TokenStore = {
-  create: async (owner, name) =>
-    Promise.resolve({
-      id: "t1",
-      name,
-      start: "dipper_abcde",
-      owner,
-      createdAt: "2026-11-18T12:00:00.000Z",
-      expiresAt: "2026-11-25T12:00:00.000Z",
-      lastUsedAt: null,
-      token: "dipper_secret",
-    }),
-  list: async () => Promise.resolve([]),
-  revoke: async () => Promise.resolve(false),
-  revokeAll: async () => Promise.resolve(0),
-};
+/** No command in these tests reaches Cube. */
+const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
 function contextAs(email: string, surface: Surface): Context {
-  return {
+  return testContext({
     person: findPerson(access, email),
-    cube: { apiUrl: "http://localhost:1", secret: "test" },
-    timezone: "America/New_York",
-    weekStart: "monday",
+    cube: CUBE,
     repoDir,
-    now: () => new Date("2026-11-18T12:00:00Z"),
     surface,
-    tokens: store,
-  };
+    tokens: memoryStore(),
+  });
 }
 
 const CLI: Surface = { name: "cli" };
@@ -67,8 +50,6 @@ const unknown = (message: string) =>
 
 const NOT_SIGNED_IN = "Only someone signed in to Dipper's web app can see or change tokens.";
 const SIGN_IN = "Sign in to Dipper to change anything.";
-/** No command in these tests reaches Cube. */
-const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
 describe("on the web", () => {
   it("runs a write command for someone signed in or picked, never for a personal or render token", async () => {

@@ -9,7 +9,7 @@ import { extensionFiles } from "./extension.ts";
 
 const email = "support@dipper.dev";
 
-async function acme() {
+async function acme(replies: Parameters<typeof scriptedSupport>[0]) {
   const account = (headers: { cookie?: string | undefined }) =>
     headers.cookie?.includes("fixture=acme") === true;
   const signIn = fakeSignIn({
@@ -30,6 +30,7 @@ async function acme() {
   const context = await browser.newContext({ serviceWorkers: "block" });
   await context.addCookies([{ name: "fixture", value: "acme", url: origin, httpOnly: true }]);
   const page = await context.newPage();
+  await attachChat(page, { email, origin }, scriptedSupport(replies));
   return { page, origin, paths, context };
 }
 
@@ -98,33 +99,32 @@ async function attachChat(
     void toPi({type:"connect"});
   })()`,
   });
-  return session.close;
+  onTestFinished(session.close);
+}
+
+const hostedChat = (paths: string[]) => paths.filter((path) => path.startsWith("/api/chat"));
+
+async function say(page: Page, text: string) {
+  await page.locator('[contenteditable="true"]').first().click();
+  await page.keyboard.insertText(text);
+  await page.keyboard.press("Enter");
 }
 
 async function ask(page: Page) {
-  const editor = page.locator('[contenteditable="true"]').first();
-  await editor.click();
-  await page.keyboard.insertText("What commands can I use?");
-  await page.keyboard.press("Enter");
+  await say(page, "What commands can I use?");
   await page.getByText("From this Mac.", { exact: false }).first().waitFor();
 }
 
 test("Ask switches the theme from a starter and opens the tagged app in the same Pi chat", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport([
-      { tool: "run_command", args: { command: "view.set", input: { mode: "light" } } },
-      "Switched to light mode.",
-      {
-        tool: "run_command",
-        args: { command: "view.open", input: { page: "app", app: "weekly-sales" } },
-      },
-      "Opened the app.",
-    ]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths } = await acme([
+    { tool: "run_command", args: { command: "view.set", input: { mode: "light" } } },
+    "Switched to light mode.",
+    {
+      tool: "run_command",
+      args: { command: "view.open", input: { page: "app", app: "weekly-sales" } },
+    },
+    "Opened the app.",
+  ]);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(`${origin}/#dipper-pi`);
   const panel = page.getByRole("complementary", { name: "Ask Dipper" });
@@ -144,17 +144,15 @@ test("Ask switches the theme from a starter and opens the tagged app in the same
   await panel.getByText("Opened the app.").waitFor({ timeout: 5000 });
   expect(paths).toContain("/api/support/view.set");
   expect(paths).toContain("/api/support/view.open");
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("the same chat accepts Enter and Send, but a web page cannot initiate follow-ups", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport(["From this Mac.", "Keyboard follow-up.", "Button follow-up."]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths } = await acme([
+    "From this Mac.",
+    "Keyboard follow-up.",
+    "Button follow-up.",
+  ]);
   await page.goto(`${origin}/#dipper-pi`);
   await ask(page);
   const panel = page.getByRole("complementary", { name: "Ask Dipper" });
@@ -186,39 +184,24 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
   await page.keyboard.insertText("worked?");
   await panel.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Button follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("Try again resends a failed text message from the PI tab without using hosted chat", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport([{ error: "Test failure" }, "Answered on this Mac."]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths } = await acme([{ error: "Test failure" }, "Answered on this Mac."]);
   await page.goto(`${origin}/#dipper-pi`);
-  const editor = page.locator('[contenteditable="true"]').first();
-  await editor.click();
-  await page.keyboard.insertText("How many orders?");
-  await page.keyboard.press("Enter");
+  await say(page, "How many orders?");
   await page.getByRole("button", { name: "Try again" }).click({ timeout: 10_000 });
   await page.getByText("Answered on this Mac.").first().waitFor({ timeout: 5000 });
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
-  const { page, origin, paths, context } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport([
-      { tool: "run_command", args: { command: "command.describe", input: { name: "query.run" } } },
-      { tool: "run_command", args: { command: "token.create" } },
-      "From this Mac.",
-    ]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths, context } = await acme([
+    { tool: "run_command", args: { command: "command.describe", input: { name: "query.run" } } },
+    { tool: "run_command", args: { command: "token.create" } },
+    "From this Mac.",
+  ]);
   await page.goto(`${origin}/#dipper-pi`);
   await ask(page);
   expect(paths.filter((path) => path === "/api/support/command.describe")).toHaveLength(1);
@@ -234,13 +217,11 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
   await context.clearCookies();
   await page.evaluate(async () => window.fetch("/api/chat")).catch(() => undefined);
   await closed;
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("signing out closes the developer session without waiting for another question", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(page, { email, origin }, scriptedSupport([]));
-  onTestFinished(close);
+  const { page, origin, paths } = await acme([]);
   await page.route(new URL("/api/auth/sign-out", origin).href, async (route) =>
     route.fulfill({ json: { success: true } }),
   );
@@ -250,26 +231,17 @@ test("signing out closes the developer session without waiting for another quest
   await page.evaluate(async () => window.fetch("/api/auth/sign-out", { method: "POST" }));
   await closed;
   expect(page.isClosed()).toBe(true);
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("the actual Ask card runs the displayed change once and a page cannot answer it", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport([
-      { tool: "run_command", args: { command: "command.describe", input: { name: "pin.add" } } },
-      { tool: "run_command", args: { command: "pin.add", input: { app: "weekly-sales" } } },
-      "Pinned it.",
-    ]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths } = await acme([
+    { tool: "run_command", args: { command: "command.describe", input: { name: "pin.add" } } },
+    { tool: "run_command", args: { command: "pin.add", input: { app: "weekly-sales" } } },
+    "Pinned it.",
+  ]);
   await page.goto(`${origin}/#dipper-pi`);
-  const editor = page.locator('[contenteditable="true"]').first();
-  await editor.click();
-  await page.keyboard.insertText("Pin Weekly sales");
-  await page.keyboard.press("Enter");
+  await say(page, "Pin Weekly sales");
   const form = page.getByRole("form", { name: "The agent's questions" });
   await form.getByText("Pin Weekly sales?", { exact: true }).waitFor({ timeout: 5000 });
   const unsolicited = await form.evaluate(async (element) => {
@@ -299,17 +271,11 @@ test("the actual Ask card runs the displayed change once and a page cannot answe
     return body;
   });
   expect(pins).toMatchObject({ ok: true, result: [{ id: "weekly-sales" }] });
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);
 
 test("an image-only follow-up stays visible after the Pi tab reloads and never hits hosted chat", async () => {
-  const { page, origin, paths } = await acme();
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport(["From this Mac.", "I saw the image."]),
-  );
-  onTestFinished(close);
+  const { page, origin, paths } = await acme(["From this Mac.", "I saw the image."]);
   await page.goto(`${origin}/#dipper-pi`);
   await ask(page);
   const panel = page.getByRole("complementary", { name: "Ask Dipper" });
@@ -332,5 +298,5 @@ test("an image-only follow-up stays visible after the Pi tab reloads and never h
     undefined,
     { timeout: 5000 },
   );
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+  expect(hostedChat(paths)).toEqual([]);
 }, 60_000);

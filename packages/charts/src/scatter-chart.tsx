@@ -2,7 +2,7 @@
 
 import { type ReactNode, useMemo } from "react";
 import { seriesProps } from "./chart-children.ts";
-import { Scatter } from "./scatter.tsx";
+import { RADIUS, Scatter } from "./scatter.tsx";
 import { defaultScatterColors, type LineConfig } from "./chart-context.tsx";
 import { ScatterChartInner } from "./scatter-chart-shell.tsx";
 import {
@@ -13,17 +13,13 @@ import {
 
 /** The shared scale calculation uses the point radius as its stroke width. */
 function extractScatterConfigs(children: ReactNode): LineConfig[] {
-  return seriesProps(children, Scatter).map(
-    ({ dataKey, fill, stroke, radius, yAxisId }, index) => ({
-      dataKey,
-      stroke:
-        [fill, stroke].find((color) => color !== undefined && color !== "") ??
-        defaultScatterColors[index % defaultScatterColors.length] ??
-        defaultScatterColors[0],
-      strokeWidth: radius ?? 5,
-      yAxisId,
-    }),
-  );
+  return seriesProps(children, Scatter).map(({ dataKey, fill, yAxisId }, index) => ({
+    dataKey,
+    stroke:
+      fill ?? defaultScatterColors[index % defaultScatterColors.length] ?? defaultScatterColors[0],
+    strokeWidth: RADIUS,
+    yAxisId,
+  }));
 }
 
 function ChartInner(props: TimeSeriesChartInnerProps): ReactNode {

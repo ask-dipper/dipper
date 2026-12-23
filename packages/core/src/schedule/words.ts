@@ -4,7 +4,7 @@
 import { formatDateTime } from "@dipper/contracts";
 import { listed } from "../listed.ts";
 import { clockTime } from "./clock.ts";
-import { parseCron, type Cron } from "./cron.ts";
+import { readableCron, type Cron } from "./cron.ts";
 
 const DAY_NAMES = [
   "Sundays",
@@ -61,10 +61,8 @@ function timesOf({ hours, minute }: Cron): string | undefined {
 
 /** The schedule in words, in the client's time zone, or the schedule as written. */
 export function scheduleInWords(schedule: string): string {
-  let cron: Cron;
-  try {
-    cron = parseCron(schedule);
-  } catch {
+  const cron = readableCron(schedule);
+  if (cron === undefined) {
     // The words are for showing, and a schedule Dipper can't read shows as it is.
     return schedule;
   }
@@ -77,15 +75,6 @@ export function scheduleInWords(schedule: string): string {
     return times.charAt(0).toUpperCase() + times.slice(1);
   }
   return `${days} ${times}`;
-}
-
-/** Formats the time of day in a given time zone, such as "9:00 AM". */
-function formatTimeOfDay(at: Date, timezone: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(at);
 }
 
 /** Formats an ISO instant in the client's time zone, such as "Nov 19, 2026, 9:00 AM". */
@@ -105,33 +94,26 @@ export function formatScheduledTime(iso: string, timezone: string): string {
   return formatDateTime(format, at);
 }
 
-/** Formats a recurring routine's run divider, such as "Thursday, Nov 19 · 9:00 AM". */
-export function formatRoutineDivider(iso: string, timezone: string): string {
+/** A run's date and time of day, with its weekday where asked, or the timestamp as written. */
+function divider(iso: string, timezone: string, weekday: Intl.DateTimeFormatOptions): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) {
     return iso;
   }
-  const day = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  }).format(at);
-  return `${day} · ${formatTimeOfDay(at, timezone)}`;
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone, ...options }).format(at);
+  const day = format({ ...weekday, month: "short", day: "numeric" });
+  return `${day} · ${format({ hour: "numeric", minute: "2-digit" })}`;
+}
+
+/** Formats a recurring routine's run divider, such as "Thursday, Nov 19 · 9:00 AM". */
+export function formatRoutineDivider(iso: string, timezone: string): string {
+  return divider(iso, timezone, { weekday: "long" });
 }
 
 /** Formats a quiet recurring routine's divider, such as "Nov 19 · 9:00 AM · Nothing new". */
 export function formatQuietRoutineDivider(iso: string, timezone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) {
-    return `${iso} · Nothing new`;
-  }
-  const day = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    month: "short",
-    day: "numeric",
-  }).format(at);
-  return `${day} · ${formatTimeOfDay(at, timezone)} · Nothing new`;
+  return `${divider(iso, timezone, {})} · Nothing new`;
 }
 
 /** A one-off schedule in words, in the client's time zone, or the timestamp as written. */

@@ -60,6 +60,24 @@ export async function draftsRepo(
   };
 }
 
+/** Creates a custom app as omar, publishes it, and shares it with the workspace. */
+export async function shareCustomApp(
+  repo: DraftsRepo,
+  input: { readonly app: string; readonly [field: string]: unknown },
+): Promise<void> {
+  const { app } = input;
+  for (const [name, given] of [
+    ["app.custom.create", input],
+    ["app.publish", { app, version: 1 }],
+    ["app.set", { app, visibility: "workspace" }],
+  ] as const) {
+    const outcome = await repo.run("omar@acme.com", name, given);
+    if (!outcome.ok) {
+      throw new Error(`Setup ${name} failed: ${outcome.error.message}`);
+    }
+  }
+}
+
 /**
  * A fake Cube for the file's tests, as fakeCube starts one. Before each test, everyone sees
  * orders.count and finance sees orders.cogs.

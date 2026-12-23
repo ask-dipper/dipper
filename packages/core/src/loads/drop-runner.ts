@@ -24,7 +24,7 @@ export const DROPS = {
 
 export type Drop = (typeof DROPS)[keyof typeof DROPS];
 
-/** The drop jobs' names: startable in Dagster, and never loads. */
+/** The jobs that trim a source's history and check the client's dbt project for it. */
 export const TRIM_JOB = "source_history_trim" satisfies NonLoadJob;
 export const TRIM_CHECK_JOB = "dbt_history_trim_check" satisfies NonLoadJob;
 export const TRIM_WARNINGS = "dipper/trim-warnings";
@@ -43,7 +43,6 @@ interface TrimWork {
   readonly tags: Readonly<Record<string, string>>;
 }
 
-/** Starts Pipelines' drop jobs. Whoever builds a command's context hands one to commands. */
 export interface TrimRevisions {
   readonly warningsDigest?: string;
   readonly revision: string;
@@ -56,20 +55,22 @@ export interface FinishedTrimApply {
   readonly applyKey: string;
 }
 
-export interface Drops {
-  readonly finishedTrimApplies?: (signal?: AbortSignal) => AsyncIterable<FinishedTrimApply>;
-  /** The optional maintenance jobs in a toolkit that supports history trimming. */
-  readonly startTrim?: (work: TrimWork, signal?: AbortSignal) => Promise<LoadRun>;
-  readonly trimBuild?: (receipt: string, signal?: AbortSignal) => Promise<LoadRun | undefined>;
-  readonly latestTrim?: (
+/** Starts and reads Pipelines' history trims. */
+export interface HistoryTrims {
+  readonly finishedTrimApplies: (signal?: AbortSignal) => AsyncIterable<FinishedTrimApply>;
+  /** Throws not_set_up where Dagster has no such job. */
+  readonly startTrim: (work: TrimWork, signal?: AbortSignal) => Promise<LoadRun>;
+  readonly trimBuild: (receipt: string, signal?: AbortSignal) => Promise<LoadRun | undefined>;
+  readonly latestTrim: (
     source: string,
     cutoff: string,
     signal?: AbortSignal,
   ) => Promise<LoadRun | undefined>;
-  readonly trimRevisions?: (
-    run: string,
-    signal?: AbortSignal,
-  ) => Promise<TrimRevisions | undefined>;
+  readonly trimRevisions: (run: string, signal?: AbortSignal) => Promise<TrimRevisions | undefined>;
+}
+
+/** Starts Pipelines' drop jobs. Whoever builds a command's context hands one to commands. */
+export interface Drops {
   /** Starts the drop of what the name names. Throws not_set_up where Dagster has no such job. */
   readonly start: (
     drop: Drop,

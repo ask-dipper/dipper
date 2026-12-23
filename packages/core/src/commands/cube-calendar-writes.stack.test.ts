@@ -2,21 +2,17 @@
 // read through it in one view give the numbers each gives alone by its own date, and a cube dated
 // by a plain day joins it with no conversion. `pnpm test:stack` starts the stack first. Each test
 // removes what it published.
-import { Value } from "typebox/value";
 import { expect, it, onTestFinished } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
 import type { CubeDraft } from "../cubes/draft.ts";
-import { runCommand } from "../registry.ts";
+import { answer } from "../test/result.ts";
+import { runAs } from "../test/stack.ts";
 
-const config = readTestStack();
-const DEV = "dev@acme.com";
 const RANGE: [string, string] = ["2026-01-01", "2026-09-30"];
 const DAYS = 273;
 
 async function run(command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, DEV, { name: "cli" }));
+  return runAs("dev@acme.com", command, input);
 }
 
 /** The measure's value on each day of the range, by the day's date, as grouped by `date`. */
@@ -26,11 +22,7 @@ async function byDay(measure: string, date: string): Promise<Map<string, number>
     timeDimensions: [{ dimension: date, granularity: "day", dateRange: RANGE }],
     limit: 1000,
   };
-  const result = await run("query.run", query);
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
-  const { rows } = Value.Parse(QueryResult, result.result);
+  const { rows } = answer(QueryResult, await run("query.run", query));
   return new Map(
     rows.map((row) => [String(row[`${date}.day`]).slice(0, 10), Number(row[measure] ?? 0)]),
   );
@@ -85,12 +77,7 @@ it("reads sales and paid ads through the calendar with each cube's own daily num
     dimensions: [`${view}.day_of_week`],
     timeDimensions: [{ dimension: `${view}.day`, dateRange: RANGE }],
   });
-  if (!weekdays.ok) {
-    throw new Error(weekdays.error.message);
-  }
-  const names = Value.Parse(QueryResult, weekdays.result).rows.map(
-    (row) => row[`${view}.day_of_week`],
-  );
+  const names = answer(QueryResult, weekdays).rows.map((row) => row[`${view}.day_of_week`]);
   expect(names.map(String).toSorted((a, b) => a.localeCompare(b))).toEqual([
     "Friday",
     "Monday",

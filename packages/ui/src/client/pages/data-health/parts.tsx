@@ -1,13 +1,15 @@
-// Pieces the Data health page's cards share: the card with its heading, and a time written as
-// "As of" writes one.
+// Pieces the Data health page's cards share: the card with its heading, and what stands in its table.
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Clock } from "../../data/clock.ts";
-import { formatAsOf } from "../../data/as-of.ts";
 import type { Load } from "../../data/load.ts";
 import { Block } from "../../states/skeleton.tsx";
-import { Loaded } from "../../states/loaded.tsx";
+import { type Failed, Loaded } from "../../states/loaded.tsx";
 import { CARD } from "../../components/card-style.ts";
+
+/** Where the stack has no Dagster, load.list and run.history both fail with this code. Only
+ * load.list does for a toolkit whose contract Dipper can't read. */
+export const NOT_SET_UP = "not_set_up";
 
 interface HealthCardProps {
   /** The card's heading, which also names its region. */
@@ -34,15 +36,6 @@ export function HealthCard({ title, about, aside, children }: HealthCardProps): 
   );
 }
 
-/** A time as "9:00 AM" today, or "Nov 17, 12:00 AM" on another day. */
-export function When({ at, clock }: { readonly at: string; readonly clock: Clock }): ReactNode {
-  return (
-    <time dateTime={at} className="whitespace-nowrap tabular-nums">
-      {formatAsOf(at, clock.timezone, clock.now)}
-    </time>
-  );
-}
-
 /** One quiet line in place of a table: nothing to list, or nothing connected. */
 export function Quiet({ children }: { readonly children: ReactNode }): ReactNode {
   return <p className="py-2 text-[13.5px] text-fg-2">{children}</p>;
@@ -51,7 +44,7 @@ export function Quiet({ children }: { readonly children: ReactNode }): ReactNode
 const ROWS = ["first", "second", "third"];
 
 /** A few rows' worth of gray bars, while a card loads. */
-function RowsSkeleton({ label }: { readonly label: string }): ReactNode {
+export function RowsSkeleton({ label }: { readonly label: string }): ReactNode {
   return (
     <div role="status" aria-label={label} className="flex flex-col divide-y">
       {ROWS.map((row) => (
@@ -71,8 +64,8 @@ interface ReadyProps<T> {
   readonly clock: Clock | undefined;
   /** What the card lists, as its error and its skeleton name it, such as "the loads". */
   readonly what: string;
-  /** What to show in place of an error for a failure with this code, if anything. */
-  readonly instead?: (code: string | undefined) => ReactNode;
+  /** What to show in place of the error for this failure, if anything. */
+  readonly instead?: ((failure: Failed) => ReactNode) | undefined;
   readonly children: (value: T, clock: Clock) => ReactNode;
 }
 
@@ -80,12 +73,7 @@ interface ReadyProps<T> {
 export function Ready<T>({ load, clock, what, instead, children }: ReadyProps<T>): ReactNode {
   const skeleton = <RowsSkeleton label={`Loading ${what}`} />;
   return (
-    <Loaded
-      load={load}
-      skeleton={skeleton}
-      heading={`Couldn’t load ${what}.`}
-      failed={instead === undefined ? undefined : ({ code }): ReactNode => instead(code)}
-    >
+    <Loaded load={load} skeleton={skeleton} heading={`Couldn’t load ${what}.`} failed={instead}>
       {(value): ReactNode => (clock === undefined ? skeleton : children(value, clock))}
     </Loaded>
   );

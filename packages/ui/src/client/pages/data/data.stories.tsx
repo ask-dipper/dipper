@@ -1,9 +1,10 @@
 // The Data page, drawn from Acme's made-up cubes and rows through a fake API
 // (stories/sample-data.ts), as Sam sees them.
+import type { ListedCube } from "@dipper/core/browser";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import { PageChatProvider } from "../../page-chat.ts";
-import { CALENDAR, failing, never } from "../../../../test/client/fake-api.ts";
+import { failing, never } from "../../../../test/client/fake-api.ts";
 import {
   BIG_ORDERS_SEGMENT_PREVIEW,
   CUBE_DRAFTS,
@@ -43,7 +44,6 @@ const withDrafts = {
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
     previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
     keptDraftSummary: async () => Promise.resolve(null),
-    calendar: async () => Promise.resolve(CALENDAR),
   }),
 };
 
@@ -140,57 +140,23 @@ export const DefineANumber: Story = {
   decorators: [withEmptyChat],
 };
 
-interface Wordy {
-  readonly name: string;
-  readonly title: string;
-  readonly description: string;
-  readonly sql: string;
-  readonly calculated?: boolean;
-}
-
-const metric = ({ name, title, description, sql, calculated = false }: Wordy) =>
-  ({
-    name: `orders.${name}`,
-    kind: "metric",
-    title,
-    description,
-    type: "number",
-    calculation: { aggregation: calculated ? "number" : "sum", sql },
-  }) as const;
-
-/** A cube as a real model writes it: long descriptions, and metrics calculated from others. */
-const WORDY = {
+/** A cube as a real model writes it, with a long description and a metric calculated from others. */
+const WORDY: ListedCube = {
   ...ORDERS,
   columns: [
     ...ORDERS.columns,
-    metric({
-      name: "gross_sales",
-      title: "Gross sales",
-      description: "Product prices times quantities as placed, before discounts, shipping and tax.",
-      sql: "gross_sales_amount",
-    }),
-    metric({
-      name: "discounts",
-      title: "Discounts",
-      description: "Discounts on products as placed, as a positive number.",
-      sql: "-discounts_amount",
-    }),
-    metric({
-      name: "net_revenue",
+    {
+      name: "orders.net_revenue",
+      kind: "metric",
       title: "Net revenue",
       description:
         "Gross product sales less product discounts and total refunds recorded to date, plus shipping charged as placed after shipping discounts. Includes cancelled non-test orders and does not add tax collected. Refunds are attributed to the original order date and are not split by component.",
-      sql: "{gross_sales} - {discounts} - COALESCE({refunded_amount}, 0) + COALESCE({shipping_charged}, 0)",
-      calculated: true,
-    }),
-    metric({
-      name: "average_order_value",
-      title: "Average order value",
-      description:
-        "Net revenue per non-cancelled, non-test order: product sales after discounts, less total refunds to date, plus shipping charged at placement. Excludes cancelled orders from both dollars and order count.",
-      sql: "SUM(CASE WHEN NOT is_cancelled THEN net_sales_amount - COALESCE(refunded_amount, 0) + COALESCE(shipping_amount, 0) END) / NULLIF(COUNT(CASE WHEN NOT is_cancelled THEN 1 END), 0)",
-      calculated: true,
-    }),
+      type: "number",
+      calculation: {
+        aggregation: "number",
+        sql: "{gross_sales} - {discounts} - COALESCE({refunded_amount}, 0) + COALESCE({shipping_charged}, 0)",
+      },
+    },
   ],
 };
 

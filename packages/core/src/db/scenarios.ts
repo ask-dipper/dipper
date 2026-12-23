@@ -1,8 +1,10 @@
-// Shared store scenarios for pins, Home choices, and the marks on Home's things to do: unit tests check memory stores against them,
+// Shared store scenarios for pins, Home choices, the marks on Home's things to do, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
 import type { HomeOfferStore } from "../home/offer-store.ts";
 import type { HomeMetricStore } from "../home/metrics.ts";
 import type { PinnedApp, PinStore } from "../home/pins.ts";
+import type { McpChoiceStore } from "../mcp/choices.ts";
+import type { McpVault, VaultRow } from "../mcp/vault.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -118,4 +120,41 @@ export async function playOffers(store: HomeOfferStore): Promise<unknown> {
     sam: await store.list("sam@acme.com"),
     nobody: await store.list("lee@acme.com"),
   };
+}
+
+/** Two people's own settings for MCP servers' tools, one changed again, and one server removed. */
+export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
+  const uses = { reads: "allow", changes: "never", tools: { reply_ticket: "ask" } } as const;
+  const at = "2026-12-23T10:00:00.000Z";
+  await store.set(SAM, { server: "gorgias", uses, at });
+  await store.set(SAM, { server: "gmail", uses: { ...uses, tools: {} }, at });
+  await store.set(SAM, { server: "gorgias", uses: { ...uses, reads: "ask" }, at });
+  await store.set(MAYA, { server: "gorgias", uses, at });
+  const before = [...(await store.list(SAM))].toSorted(([a], [b]) => a.localeCompare(b));
+  await store.forget("gorgias");
+  return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
+}
+
+/** Sealed rows for two people and the workspace, one replaced, then removed by person and server. */
+export async function playMcpVault(vault: McpVault): Promise<unknown> {
+  const rows: VaultRow[] = [
+    { server: "gorgias", owner: SAM, kind: "tokens" },
+    { server: "gmail", owner: SAM, kind: "tokens" },
+    { server: "gorgias", owner: MAYA, kind: "tokens" },
+    { server: "gorgias", owner: "", kind: "client" },
+    { server: "gmail", owner: "", kind: "secret" },
+  ];
+  const read = async () => Promise.all(rows.map(async (row) => vault.get(row)));
+  for (const [index, row] of rows.entries()) {
+    await vault.set(row, `sealed-${String(index)}`);
+  }
+  await vault.set({ server: "gorgias", owner: SAM, kind: "tokens" }, "sealed-again");
+  const kept = await read();
+  // The workspace's owner is an empty name, which must not match everyone.
+  await vault.remove({ server: "gorgias", owner: "" });
+  const withoutClient = await read();
+  await vault.remove({ owner: SAM });
+  const withoutSam = await read();
+  await vault.remove({ server: "gorgias" });
+  return { kept, withoutClient, withoutSam, withoutServer: await read() };
 }

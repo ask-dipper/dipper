@@ -1,36 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { expect, it } from "bun:test";
 import { shownOf } from "./shown.ts";
 
-describe("shownOf for custom app drafts", () => {
-  it("extracts customPreview from app.custom.create and app.custom.edit results", () => {
-    const payload = JSON.stringify({
-      ok: true,
-      result: {
-        id: "bfcm-lab",
-        version: 2,
-        published: false,
-        path: "/apps/bfcm-lab",
-        app: { title: "BFCM Margin Lab" },
-      },
+it("shows a custom app's preview from the results that create or edit its draft", () => {
+  const draft = { version: 2, published: false, path: "/apps/bfcm-lab" };
+  const title = "BFCM Margin Lab";
+  const blocks = [
+    JSON.stringify({ ok: true, result: { id: "bfcm-lab", ...draft, app: { title } } }),
+  ];
+  for (const tool of ["app.custom.create", "app.custom.edit"]) {
+    expect(shownOf({ tool }, blocks)).toEqual({
+      customPreview: { app: "bfcm-lab", title, ...draft },
     });
-    expect(shownOf({ tool: "app.custom.create" }, [payload])).toEqual({
-      customPreview: {
-        app: "bfcm-lab",
-        title: "BFCM Margin Lab",
-        version: 2,
-        published: false,
-        path: "/apps/bfcm-lab",
-      },
-    });
-    expect(shownOf({ tool: "app.custom.edit" }, [payload])).toEqual({
-      customPreview: {
-        app: "bfcm-lab",
-        title: "BFCM Margin Lab",
-        version: 2,
-        published: false,
-        path: "/apps/bfcm-lab",
-      },
-    });
-    expect(shownOf({ tool: "app.edit" }, [payload])).toEqual({});
-  });
+  }
+  expect(shownOf({ tool: "app.edit" }, blocks)).toEqual({});
 });

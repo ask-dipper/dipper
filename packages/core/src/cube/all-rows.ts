@@ -12,10 +12,6 @@ import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 const SQL_READ_TIME_LIMIT_MS = 2 * 60_000;
 
 export interface SqlRead {
-  /** The most rows SQL reads. */
-  readonly maxRows?: number;
-  readonly pageSize?: number;
-  readonly timeLimitMs?: number;
   /** Also asks Cube how many rows the query has in all. */
   readonly total?: boolean;
   /** Shared by all of one query's date ranges, including pages already handed to DuckDB. */
@@ -79,14 +75,14 @@ export async function openForSql(
           throw new Error("The rows for this SQL query have already been opened.");
         }
         opened = true;
-        return everyPage(cube, request, options, columns);
+        return everyPage(cube, request, options.budget, columns);
       },
     },
   };
 }
 
 /**
- * Runs a query in Cube with the caller's groups, and returns at most maxRows rows, marked
+ * Runs a query in Cube with the caller's groups, and returns at most SQL_ROW_LIMIT rows, marked
  * truncated when the query has more. A query within the row limit of a page is read as a page
  * reads it, in one request and in Cube's own order.
  */
@@ -105,14 +101,13 @@ export async function loadForSql(
 
 /**
  * Reads a query known to have more rows than a page receives: its rows a page at a time in a
- * fixed order, until a short page, its own limit, or maxRows, marked truncated when it has more.
+ * fixed order, until a short page, its own limit, or SQL_ROW_LIMIT, marked truncated when it has more.
  */
 export async function loadEveryRow(
   cube: CubeConnection,
   request: LoadRequest,
-  options: SqlRead = {},
 ): Promise<QueryResult> {
-  return collected(everyPage(cube, request, options));
+  return collected(everyPage(cube, request));
 }
 
 /** App datasets and date ranges waiting their turn in DuckDB need their rows together. */
@@ -135,17 +130,16 @@ async function collected(
 async function* everyPage(
   cube: CubeConnection,
   request: LoadRequest,
-  options: SqlRead,
+  budget?: RowBudget,
   columns?: QueryResult["columns"],
 ): AsyncGenerator<SqlPage> {
-  const { timeLimitMs = SQL_READ_TIME_LIMIT_MS } = options;
-  const timeUp = AbortSignal.timeout(timeLimitMs);
+  const timeUp = AbortSignal.timeout(SQL_READ_TIME_LIMIT_MS);
   const signal = AbortSignal.any([timeUp, ...(request.signal ? [request.signal] : [])]);
   try {
-    yield* pagesUntil(cube, { ...request, signal }, options, columns);
+    yield* pagesUntil(cube, { ...request, signal }, budget, columns);
   } catch (error) {
     if (timeUp.aborted) {
-      const seconds = String(timeLimitMs / 1000);
+      const seconds = String(SQL_READ_TIME_LIMIT_MS / 1000);
       throw new CommandError(
         "upstream",
         `Reading the rows for the SQL took longer than ${seconds} seconds. Narrow the query, or group it more coarsely.`,
@@ -160,21 +154,21 @@ async function* everyPage(
 async function* pagesUntil(
   cube: CubeConnection,
   request: LoadRequest,
-  { maxRows = SQL_ROW_LIMIT, pageSize = PAGE_SIZE, budget }: SqlRead,
+  budget: RowBudget | undefined,
   expected: QueryResult["columns"] | undefined,
 ): AsyncGenerator<SqlPage> {
-  const end = Math.min(request.query.limit ?? Number.POSITIVE_INFINITY, maxRows + 1);
+  const end = Math.min(request.query.limit ?? Number.POSITIVE_INFINITY, SQL_ROW_LIMIT + 1);
   const { fixed, facts } = await checkedPaging(cube, request);
   let direct = columnReader(expected);
   let offset = 0;
   for (;;) {
-    const limit = Math.min(pageSize, end - offset);
+    const limit = Math.min(PAGE_SIZE, end - offset);
     const { columns, rows } = await load(cube, fixed, facts, { limit, offset }, direct);
     if (offset === 0 && expected === undefined) {
       direct = columnReader(columns);
     }
     const count = rows.length;
-    const page = limited(columns, rows, maxRows - offset, budget);
+    const page = limited(columns, rows, SQL_ROW_LIMIT - offset, budget);
     yield page;
     offset += count;
     if (page.truncated || count < limit || offset >= end) {

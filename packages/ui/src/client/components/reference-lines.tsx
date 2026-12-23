@@ -5,9 +5,9 @@ import { useChartStable, ReferenceLine } from "@dipper/charts";
 import type { ReferenceMark } from "../data/reference-lines.ts";
 
 /** The height a line's text needs, in pixels, so two texts never overlap. */
-const TEXT_HEIGHT = 14;
+export const TEXT_HEIGHT = 14;
 /** The gap between a line and its text, and between the text and the plot's right edge. */
-const GAP = 4;
+export const GAP = 4;
 
 /** The chart reads each line's level from its children to fit the y axis. */
 export function referenceLines(marks: readonly ReferenceMark[]): ReactNode[] {
@@ -38,20 +38,21 @@ function placed(
   return kept;
 }
 
-/** What each line is, at its right end, outlined in the card's color so it reads over the marks. */
-export function ReferenceLabels({
-  marks,
-}: {
-  readonly marks: readonly ReferenceMark[];
-}): ReactNode {
-  const { yScale, innerWidth } = useChartStable();
-  return placed(marks, yScale).map(({ mark, y }) => (
+interface MarkTextProps {
+  readonly mark: ReferenceMark;
+  readonly x: number;
+  readonly y: number;
+  readonly anchor: "start" | "end";
+}
+
+/** What a line is, outlined in the card's color so it reads over the marks. */
+export function MarkText({ mark, x, y, anchor }: MarkTextProps): ReactNode {
+  return (
     <text
-      key={mark.key}
-      data-reference-line={mark.key}
-      x={innerWidth - GAP}
+      data-reference-label={mark.key}
+      x={x}
       y={y}
-      textAnchor="end"
+      textAnchor={anchor}
       className="text-xs font-medium"
       fill={mark.color}
       stroke="var(--chart-background)"
@@ -63,6 +64,18 @@ export function ReferenceLabels({
       <title>{mark.hint}</title>
       {mark.text}
     </text>
+  );
+}
+
+/** What each line is, at its right end. */
+export function ReferenceLabels({
+  marks,
+}: {
+  readonly marks: readonly ReferenceMark[];
+}): ReactNode {
+  const { yScale, innerWidth } = useChartStable();
+  return placed(marks, yScale).map(({ mark, y }) => (
+    <MarkText key={mark.key} mark={mark} x={innerWidth - GAP} y={y} anchor="end" />
   ));
 }
 

@@ -24,7 +24,7 @@ async function dropped(kit: Kit, started: unknown, job: string): Promise<string>
   }
   await finished(kit, job, id);
   const input = { run: id, lines: 200 };
-  const log = await kit.ok({ as: kit.people.developer, command: "run.logs", input });
+  const log = await kit.ok({ command: "run.logs", input });
   const messages = listAt(log, "events").map((event) => textAt(event, "message") ?? "");
   const said = messages.find((message) => message.startsWith("Dropped"));
   if (said === undefined) {
@@ -38,7 +38,7 @@ function modelStep(model: string): Step {
     name: `Remove ${model} and drop its table`,
     run: async (kit) => {
       const input = { model };
-      const removed = await kit.ok({ as: kit.people.developer, command: "dbt.remove", input });
+      const removed = await kit.ok({ command: "dbt.remove", input });
       return dropped(kit, removed, "dbt_model_drop");
     },
   };
@@ -49,8 +49,7 @@ function unpublishStep(pipe: string, load: string): Step {
   return {
     name: "Unpublish the pipe",
     run: async (kit) => {
-      const as = kit.people.developer;
-      const removed = await kit.ok({ as, command: "source.pipe.remove", input: { pipe } });
+      const removed = await kit.ok({ command: "source.pipe.remove", input: { pipe } });
       const listed = await loadNamed(kit, load).then(
         () => true,
         () => false,
@@ -69,8 +68,7 @@ function dataStep(pipe: string): Step {
   return {
     name: "Delete the data the pipe loaded",
     run: async (kit) => {
-      const as = kit.people.developer;
-      const removed = await kit.ok({ as, command: "source.data.remove", input: { source: pipe } });
+      const removed = await kit.ok({ command: "source.data.remove", input: { source: pipe } });
       const said = await dropped(kit, removed, "source_drop");
       if (!said.includes(`raw_${pipe}`)) {
         throw new StepFailed(`source_drop didn't drop raw_${pipe}: ${said}`);
@@ -86,7 +84,7 @@ export function removalSteps({ pipe, load, cube, models }: Removal): Step[] {
     {
       name: `Remove the cube ${cube}`,
       run: async (kit) => {
-        await kit.ok({ as: kit.people.developer, command: "cube.remove", input: { cube } });
+        await kit.ok({ command: "cube.remove", input: { cube } });
         return `${cube} is gone from the model.`;
       },
     },
@@ -96,8 +94,7 @@ export function removalSteps({ pipe, load, cube, models }: Removal): Step[] {
     {
       name: "Remove the pipe's key",
       run: async (kit) => {
-        const as = kit.people.developer;
-        const removed = await kit.ok({ as, command: "source.key.remove", input: { source: pipe } });
+        const removed = await kit.ok({ command: "source.key.remove", input: { source: pipe } });
         if (at(removed, "key", "set") !== false) {
           throw new StepFailed("source.key.remove says the key is still set.");
         }

@@ -7,25 +7,20 @@ import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../drafts/
 import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts";
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import { actor } from "../loads/guard.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Held } from "../repo/lock.ts";
 import type { DbtCheck as Check } from "./checks.ts";
 import { checksOf, DBT_CHECKING } from "./draft-checks.ts";
 import type { Previewed } from "./previewed.ts";
 import { readersOf } from "./uses.ts";
 
-/** One file a draft writes: its path in the client repo and its new text. */
-interface Planned {
-  readonly file: string;
-  readonly text: string;
-}
-
 /** Each file as it is now and as publishing would write it, what reads it, and its check. */
 export async function previewed(
   context: Context,
-  { name, version, files }: { name: string; version: number; files: readonly Planned[] },
+  { name, version, files }: { name: string; version: number; files: readonly RepoFile[] },
 ): Promise<Static<typeof Previewed>> {
   const { repoDir } = context;
   const [readers, check, shown] = await Promise.all([
@@ -78,11 +73,7 @@ async function startBuild(
   if (context.loads === undefined) {
     return { buildProblem: "There is no Dagster here to build it. Set DIPPER_DAGSTER_URL." };
   }
-  const tags = {
-    "dipper/started-by": context.person.email,
-    "dipper/surface": context.surface.name,
-    ...tag,
-  };
+  const tags = { ...actor(context), ...tag };
   try {
     return {
       build: await context.loads.start({ load: DBT_BUILD_JOB, settings: {}, tags }, context.signal),
@@ -132,7 +123,7 @@ export interface Publishing<D extends object, F extends Writes = Writes> {
 
 /** What a kind's drafts write when published. */
 export interface Writes {
-  readonly files: readonly Planned[];
+  readonly files: readonly RepoFile[];
 }
 
 /**
@@ -163,7 +154,7 @@ async function publishChecked<D extends object, F extends Writes>(
       throw new CommandError("invalid_input", `The draft of ${name} writes no files.`);
     }
     // A check of another version of a draft below wrote other files, so this refuses it too.
-    await verifyCheckedFiles(context.repoDir, check, "draft.check", written.files);
+    await verifyCheckedFiles(context.repoDir, check, written.files);
     const committed = await change(first.file, () => ({
       text: first.text,
       message: `Publish ${noun} ${[name, ...carried.map((each) => each.name)].join(", ")}`,

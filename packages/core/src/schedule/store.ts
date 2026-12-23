@@ -17,12 +17,11 @@ export interface MemoryItemCrud<Stored, Hydrated, StateChange> {
   readonly create: (item: Stored) => Promise<void>;
   readonly get: (id: string) => Promise<Hydrated | undefined>;
   readonly listMatching: (match: (item: Stored) => boolean) => Promise<Hydrated[]>;
-  readonly update: (item: Stored) => Promise<void>;
   readonly setState: (id: string, change: StateChange, prev: string) => Promise<boolean>;
   readonly remove: (id: string) => Promise<void>;
 }
 
-/** Shared create/get/list/update/setState/remove over an in-memory map. */
+/** Shared create/get/list/setState/remove over an in-memory map. */
 export function memoryItemStore<
   Stored extends { readonly id: string; readonly createdAt: string; readonly updatedAt: string },
   Hydrated,
@@ -47,12 +46,6 @@ export function memoryItemStore<
           .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
           .map(spec.hydrate),
       ),
-    update: async (item) => {
-      if (items.has(item.id)) {
-        items.set(item.id, spec.normalize(item));
-      }
-      return Promise.resolve();
-    },
     setState: async (id, change, prev) => {
       const existing = items.get(id);
       const unchanged = existing?.updatedAt === isoInstant(prev);
@@ -72,7 +65,6 @@ export function memoryItemStore<
 interface SqlItemQueries {
   readonly create: string;
   readonly get: string;
-  readonly update: string;
   readonly setState: string;
   readonly remove: string;
   readonly forgetRuns: string;
@@ -93,13 +85,12 @@ interface SqlStateChange {
 export interface SqlItemCrud<Stored, Hydrated> {
   readonly create: (item: Stored) => Promise<void>;
   readonly get: (id: string) => Promise<Hydrated | undefined>;
-  readonly update: (item: Stored) => Promise<void>;
   readonly setState: (id: string, change: SqlStateChange, prev: string) => Promise<boolean>;
   readonly remove: (id: string) => Promise<void>;
   readonly forgetRuns: (before: string) => Promise<void>;
 }
 
-/** Shared create/get/update/setState/remove/forgetRuns against Postgres. */
+/** Shared create/get/setState/remove/forgetRuns against Postgres. */
 export function sqlItemStore<Stored, S extends TSchema>(
   sql: Sql,
   spec: SqlItemSpec<Stored, S>,
@@ -110,9 +101,6 @@ export function sqlItemStore<Stored, S extends TSchema>(
       await sql.query(queries.create, spec.paramsOf(item));
     },
     get: async (id) => rowsOf(spec.schema, (await sql.query(queries.get, [id])).rows)[0],
-    update: async (item) => {
-      await sql.query(queries.update, spec.paramsOf(item));
-    },
     setState: async (id, { state, pausedReason, updatedAt }, prev) => {
       const { rows } = await sql.query(queries.setState, [
         id,

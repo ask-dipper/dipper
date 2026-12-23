@@ -65,10 +65,20 @@ export class ImageRefused extends Error {
   }
 }
 
-/** A new message was refused because the month's AI model spend reached the client's ceiling. */
+/** A new message was refused because the workspace or the person reached a spending limit. */
 export class UsageCeilingReached extends Error {
   constructor(message: string) {
     super(message);
     this.name = "UsageCeilingReached";
+  }
+}
+
+/** No model can answer: the regular one's provider has no key, or the model is gone. */
+export class ModelNotReady extends Error {
+  constructor() {
+    super(
+      "Dipper's AI model can't answer yet: it needs a key, or another model. An admin can set both in Settings, under AI and API keys.",
+    );
+    this.name = "ModelNotReady";
   }
 }

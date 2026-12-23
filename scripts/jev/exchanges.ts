@@ -40,8 +40,8 @@ export type Exchange = Static<typeof Exchange>;
 
 const EXCHANGES_FILE = new URL("../../fixtures/jev/exchanges.json", import.meta.url);
 
-export async function readExchanges(file: URL = EXCHANGES_FILE): Promise<Exchange[]> {
-  const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+export async function readExchanges(): Promise<Exchange[]> {
+  const parsed: unknown = JSON.parse(await readFile(EXCHANGES_FILE, "utf8"));
   return Value.Parse(Type.Array(Exchange), parsed);
 }
 

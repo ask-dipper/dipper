@@ -3,6 +3,7 @@ import type { NewToken, TokenInfo } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Api, Session } from "../../api.ts";
+import { AI_SETTINGS, sampleAi, USAGE, USAGE_HOST_USED } from "../../../../stories/sample-ai.ts";
 import { MAYA, PICTURE, sampleApi, sampleSession } from "../../../../stories/sample.ts";
 import { SettingsPage } from "./settings.tsx";
 
@@ -47,19 +48,7 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
       ),
     createToken: async () => Promise.resolve(MADE),
     revokeToken: async () => Promise.resolve(),
-    usageStatus: async () =>
-      Promise.resolve({
-        month: "2026-11",
-        spentUsd: 62.5,
-        fairUseUsd: 50,
-        ceilingUsd: 150,
-        percentOfCeiling: 41.7,
-        overageUsd: 12.5,
-        people: [
-          { person: "sam@acme.com", costUsd: 40.25, runs: 31 },
-          { person: "maya@acme.com", costUsd: 22.25, runs: 12 },
-        ],
-      }),
+    ...sampleAi(),
     getStack: async () =>
       Promise.resolve({
         dipper: "0.0.7",
@@ -176,23 +165,47 @@ export const Usage: Story = {
   args: { section: "usage", session: MAYA, api: apiFor(MAYA) },
 };
 
-/** A client whose config sets no caps, early in a month nobody has asked the agent anything. */
+/** The host's limit is reached. */
+export const UsageHostLimitUsedUp: Story = {
+  args: {
+    section: "usage",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, sampleAi(AI_SETTINGS, USAGE_HOST_USED)),
+  },
+};
+
+/** Changing one person's limit in their row. */
+export const UsageEditingLimit: Story = {
+  args: { section: "usage", session: MAYA, api: apiFor(MAYA) },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: /^Limit for sam@acme.com/u }),
+    );
+  },
+};
+
+/** A client whose config sets no limits, early in a month nobody has asked the agent anything. */
 export const UsageNoCaps: Story = {
   args: {
     section: "usage",
     session: MAYA,
-    api: apiFor(MAYA, TOKENS, {
-      usageStatus: async () =>
-        Promise.resolve({
-          month: "2026-12",
-          spentUsd: 0,
-          fairUseUsd: null,
-          ceilingUsd: null,
-          percentOfCeiling: null,
-          overageUsd: 0,
-          people: [],
-        }),
-    }),
+    api: apiFor(
+      MAYA,
+      TOKENS,
+      sampleAi(AI_SETTINGS, {
+        ...USAGE,
+        month: "2026-12",
+        spentUsd: 0,
+        fairUseUsd: null,
+        ceilingUsd: null,
+        percentOfCeiling: null,
+        overageUsd: 0,
+        perPersonUsd: null,
+        yourLimitUsd: null,
+        host: null,
+        people: [],
+      }),
+    ),
   },
 };
 

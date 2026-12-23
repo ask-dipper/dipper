@@ -3,7 +3,6 @@ import {
   dueSince,
   inQuiet,
   isIntraday,
-  ISO_INSTANT,
   lastDue,
   LOOKBACK_MS,
   oneOffDue,
@@ -149,7 +148,6 @@ describe("inQuiet", () => {
 
 describe("parseInstant", () => {
   it("reads ISO 8601 instants with Z or a numeric offset", () => {
-    expect(ISO_INSTANT.test("2026-11-19T14:00:00Z")).toBe(true);
     expect(parseInstant("2026-11-19T14:00:00Z").toISOString()).toBe("2026-11-19T14:00:00.000Z");
     expect(parseInstant(" 2026-11-19T09:00:00-05:00 ").toISOString()).toBe(
       "2026-11-19T14:00:00.000Z",

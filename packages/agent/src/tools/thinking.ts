@@ -4,6 +4,7 @@
 import { ThinkingLevel } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
+import { said } from "../content/blocks.ts";
 import { adjustConversationThinking } from "../conversations/thinking.ts";
 import type { Runtime } from "../runtime.ts";
 
@@ -36,7 +37,7 @@ export function thinkingTool(runtime: Runtime): ToolRegistration {
       const harness = runtime.harness();
       const conversation = await harness.conversation(api.conversationId, context);
       if (conversation === undefined) {
-        return { output: [{ type: "text", text: "Conversation was not found." }] };
+        return said("Conversation was not found.");
       }
       const result = await adjustConversationThinking(
         harness,
@@ -45,20 +46,13 @@ export function thinkingTool(runtime: Runtime): ToolRegistration {
         args.level,
       );
       if (!result.ok) {
-        const text =
+        return said(
           result.reason === "pinned"
             ? "The person explicitly chose their thinking level for this conversation, so it was left unchanged."
-            : "This model does not support changing thinking levels.";
-        return { output: [{ type: "text", text }] };
+            : "This model does not support changing thinking levels.",
+        );
       }
-      return {
-        output: [
-          {
-            type: "text",
-            text: `Thinking level set to ${result.level} for the next steps of this turn.`,
-          },
-        ],
-      };
+      return said(`Thinking level set to ${result.level} for the next steps of this turn.`);
     },
   });
 }

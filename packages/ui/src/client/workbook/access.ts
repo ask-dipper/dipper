@@ -3,7 +3,17 @@ import { useCallback, useEffect, useRef } from "react";
 import { Value } from "typebox/value";
 import type { Api } from "../api.ts";
 import { useEvery } from "../data/refresh.ts";
+import { hasCode } from "../data/load.ts";
 import { ApiError } from "../response.ts";
+
+export const NO_ACCESS = {
+  message: "You no longer have access to this spreadsheet or its source data.",
+  affected: [],
+};
+
+export function accessLost(error: unknown): boolean {
+  return hasCode(error, "restricted") || hasCode(error, "not_found");
+}
 
 interface SourceAccess {
   readonly app: string;
@@ -74,10 +84,7 @@ export function useSourceAccess(
         error.code !== undefined &&
         error.code !== "upstream"
       ) {
-        unavailable({
-          message: "You no longer have access to this spreadsheet or its source data.",
-          affected: [],
-        });
+        unavailable(NO_ACCESS);
       }
     }
     return false;

@@ -87,6 +87,16 @@ describe("document apps and block ops", () => {
             problem.includes("Driver trees aren't supported inside documents"),
           ),
     ).toBe(true);
+
+    const withCode = parseDocument(DOC_YAML);
+    withCode.addIn(["document", "blocks"], {
+      id: "code_block",
+      type: "component",
+      component: { id: "ring", type: "custom", source: "components/ring/index.tsx" },
+    });
+    expect(JSON.stringify(checkApp(withCode.toJS(), "monday"))).toContain(
+      "Custom components aren't supported inside documents",
+    );
   });
 
   it("replaces the expected block list atomically and refuses stale selections", () => {

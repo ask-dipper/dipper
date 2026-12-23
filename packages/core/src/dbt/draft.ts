@@ -2,10 +2,9 @@
 // models, new or changed, as its SQL and the YAML that describes it. One select with safe dbt
 // Jinja: ref(), source(), this, config(), macros, is_incremental() blocks, and comments (sql.ts).
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { draftBody, Version } from "../drafts/schemas.ts";
 import { LoadRun } from "../loads/runner.ts";
-import { MODEL_NAME } from "../model/names.ts";
+import { COLUMN_NAME, MODEL_NAME } from "../model/names.ts";
 import { DbtEditDraft } from "./edit-draft.ts";
 
 /** A model's name, which is its table's name and its draft's. */
@@ -22,7 +21,7 @@ export const ColumnName = Type.String({ pattern: "^[a-z_][a-z0-9_]*$", maxLength
  * A model's column name as SQL takes it with no quotes, in any case, as cube.draft takes one: a
  * Snowflake project writes ORDER_ID. Kept as written.
  */
-const MODEL_COLUMN = { pattern: "^[A-Za-z_][A-Za-z0-9_]*$", maxLength: 60 };
+const MODEL_COLUMN = { pattern: COLUMN_NAME, maxLength: 60 };
 const ModelColumnName = Type.String(MODEL_COLUMN);
 
 /** A warehouse type's name in any case, such as bigint, VARCHAR, or NUMBER(38,2). */
@@ -206,7 +205,3 @@ export type KeptModelDraft = Static<typeof KeptModelDraft>;
 /** What dbt.cleanup returns about the table drop it started. */
 export const ModelCleanup = Type.Object({ model: Type.String(), drop: LoadRun });
 export type ModelCleanup = Static<typeof ModelCleanup>;
-
-export function isDbtDraft(value: unknown): value is DbtDraftBody {
-  return Value.Check(DbtDraftBody, value);
-}

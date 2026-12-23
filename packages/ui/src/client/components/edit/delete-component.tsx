@@ -4,27 +4,20 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { SendOp } from "../../data/app-edit.ts";
 
-function label(component: Component): string {
-  if (component.type === "section") {
-    return `Delete section ${component.title}`;
-  }
-  if (component.type === "markdown") {
-    return "Delete note";
-  }
-  if (component.type === "dynamic_summary") {
-    return "Delete dynamic summary";
-  }
-  if (component.type === "kpi") {
-    return "Delete KPI";
-  }
-  if (component.type === "table") {
-    return "Delete table";
-  }
-  if (component.type === "driver_tree") {
-    return "Delete driver tree";
-  }
-  return "Delete chart";
-}
+/** What each type is called. Every other type is a chart. */
+const NAMES: Partial<Record<Component["type"], string>> = {
+  markdown: "note",
+  dynamic_summary: "dynamic summary",
+  kpi: "KPI",
+  table: "table",
+  driver_tree: "driver tree",
+  custom: "component",
+};
+
+const label = (component: Component): string =>
+  component.type === "section"
+    ? `Delete section ${component.title}`
+    : `Delete ${NAMES[component.type] ?? "chart"}`;
 
 /** Only grid components can be removed. The draft's Undo restores the original placement. */
 export function DeleteComponent({

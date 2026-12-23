@@ -10,6 +10,7 @@ import type { Column } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import {
   columnLabel,
+  custom,
   formatCell,
   formatSingle,
   numberFormatOf,
@@ -42,6 +43,7 @@ import {
   totalText,
   type App,
   type Component,
+  type CustomComponent,
   type DataComponent,
   type Dataset,
   readsDataset,
@@ -54,6 +56,9 @@ import {
 } from "./kinds/driver-tree-math.ts";
 import { driverTreeNote } from "./kinds/driver-tree-hints.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
+import { customCards, filesIn, type CodeFiles } from "./components/code.ts";
+import { compileProblem } from "./components/draw.ts";
+import { cardProblems, codeNotes, unusedOptions } from "./components/review.ts";
 import { checkLayout } from "./layout-review.ts";
 import { checkPresentation } from "./presentation.ts";
 import type { Actual, AppCheck, Drawn, Expected } from "./check-result.ts";
@@ -343,6 +348,8 @@ function withProblem(
 
 export interface DrawRequest {
   readonly app: App;
+  /** The code of its custom components, to check it too. */
+  readonly files?: CodeFiles | undefined;
   /** The viewer's input values. Missing inputs take their defaults. */
   readonly inputs: Readonly<Record<string, unknown>>;
   /** The ids of the components to check. All of them when left out. */
@@ -350,11 +357,9 @@ export interface DrawRequest {
   readonly expected?: readonly Expected[] | undefined;
 }
 
-function collectResolvedNodes(node: ResolvedDriverNode, out: ResolvedDriverNode[]): void {
-  out.push(node);
-  for (const child of node.children) {
-    collectResolvedNodes(child, out);
-  }
+/** The node and every one below it, each before its children. */
+function resolvedNodes(node: ResolvedDriverNode): ResolvedDriverNode[] {
+  return [node, ...node.children.flatMap((child) => resolvedNodes(child))];
 }
 
 async function driverTreeSparklineProblem(
@@ -427,8 +432,7 @@ async function drawDriverTree(
     component.format,
     reads.app.datasets,
   );
-  const visible: ResolvedDriverNode[] = [];
-  collectResolvedNodes(resolved, visible);
+  const visible = resolvedNodes(resolved);
   const failedNode = visible.find((item) => item.status === "error");
   if (failedNode !== undefined) {
     const detail = failedNode.errorMessage ?? "Unknown error";
@@ -479,6 +483,85 @@ async function mapProblem(component: DataComponent, load: (name: string) => Prom
   return undefined;
 }
 
+/** The type checker's notes. It refuses the files that the compiler does, whose problem says why. */
+async function typeNotes(
+  { checkCode }: Context,
+  files: Readonly<Record<string, string>>,
+): Promise<readonly string[]> {
+  try {
+    return (await checkCode?.(files)) ?? [];
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/** Whether a custom component's settings suit its code and the code compiles, and what its author may want to change. */
+async function reviewCode(
+  context: Context,
+  { app, files }: Pick<DrawRequest, "app" | "files">,
+  component: CustomComponent,
+): Promise<{ readonly problem?: string | undefined; readonly warnings: string[] }> {
+  const card = customCards(app).find((each) => each.card.id === component.id);
+  if (files === undefined || card === undefined) {
+    return { warnings: [] };
+  }
+  const own = filesIn(files, card.folder);
+  const [setting] = cardProblems(app, card.card, own);
+  const [uncompiled, types] = await Promise.all([
+    compileProblem(context, app, card, files),
+    typeNotes(context, own),
+  ]);
+  return {
+    problem: setting ?? uncompiled,
+    warnings: [...unusedOptions(card.card, own), ...types, ...codeNotes(own)],
+  };
+}
+
+const CODE_NOTE =
+  "Its code compiles, and shows is the data the code is given. Only a picture says what it draws: view.screenshot with draft: true.";
+
+/** The rows a custom component's code is given. Only a picture says what it draws from them. */
+async function drawCustom(
+  context: Context,
+  request: DrawRequest,
+  component: CustomComponent,
+  load: (name: string) => Promise<Loaded>,
+): Promise<Drawn> {
+  const { id, type, dataset } = component;
+  const [review, ...loads] = await Promise.all([
+    reviewCode(context, request, component),
+    ...custom.datasets(component).map(load),
+  ]);
+  const warnings = review.warnings.length === 0 ? {} : { warnings: review.warnings };
+  const failed = loads.find((each) => "problem" in each);
+  const problem =
+    review.problem ?? (failed !== undefined && "problem" in failed ? failed.problem : undefined);
+  if (problem !== undefined) {
+    return { id, type, state: "failed", problem, ...warnings };
+  }
+  const [main] = loads;
+  if (dataset === undefined || main === undefined || "problem" in main) {
+    return { id, type, state: "drawn", note: CODE_NOTE, ...warnings };
+  }
+  const { rows } = main.result.current;
+  const columns = main.result.columns.slice(0, SAMPLE_COLUMNS);
+  const sample = rows
+    .slice(0, SAMPLE_ROWS)
+    .map((row) => columns.map((column) => formatCell(row[column.name], column)));
+  return {
+    id,
+    type,
+    state: "drawn",
+    note: CODE_NOTE,
+    rows: rows.length,
+    shows: [columns.map(columnLabel), ...sample],
+    ...warnings,
+  };
+}
+
 /** What each component would show, in the order asked for. */
 export async function drawComponents(context: Context, request: DrawRequest): Promise<AppCheck> {
   const { app, inputs, expected } = request;
@@ -519,6 +602,9 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     if (driverTree.is(component)) {
       return drawDriverTree(component, { load, context, app, inputs }, values);
     }
+    if (custom.is(component)) {
+      return drawCustom(context, request, component, load);
+    }
     if (!readsDataset(component)) {
       return { id, type, state: component.text.trim() === "" ? "empty" : "drawn" };
     }
@@ -528,15 +614,21 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     checkPresentation(await Promise.all(chosen(app, request.components).map(draw)), displays),
     app,
   );
-  if (expected === undefined || values === undefined) {
-    return { components };
-  }
+  return expected === undefined || values === undefined
+    ? { components }
+    : { components, verification: await verified(context, request, expected, components, values) };
+}
+
+async function verified(
+  context: Context,
+  { app, inputs }: DrawRequest,
+  expected: NonNullable<DrawRequest["expected"]>,
+  components: Drawn[],
+  values: Map<string, Actual[]>,
+): Promise<NonNullable<AppCheck["verification"]>> {
   return {
-    components,
-    verification: {
-      timezone: context.timezone,
-      ...(await problemOr(() => ({ inputs: inputValues(app, inputs, context.weekStart) }))),
-      checks: verifyValues(expected, components, values),
-    },
+    timezone: context.timezone,
+    ...(await problemOr(() => ({ inputs: inputValues(app, inputs, context.weekStart) }))),
+    checks: verifyValues(expected, components, values),
   };
 }

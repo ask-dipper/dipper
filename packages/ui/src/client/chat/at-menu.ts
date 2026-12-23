@@ -3,9 +3,8 @@
 // @. A pick becomes a chip, sent as a tag the agent reads as an exact choice.
 import { MENTION_PAGES, type MentionKind } from "@dipper/core/browser";
 import type { Places, Named } from "./chat-catalog.ts";
-export type { Named, Places } from "./chat-catalog.ts";
 import type { Metrics } from "../components/metric-card.tsx";
-import type { Mentionable } from "./mentions.ts";
+import type { Mentionable } from "../page-chat.ts";
 import { areaOf, areaTitle } from "../data/metric-area.ts";
 
 /** One row of the @ menu: what it names, and the word for its kind, with a metric's area. */
@@ -61,11 +60,9 @@ export function atOptions({ components, places, metrics }: AtSources, typed: str
   const metricList = [...metrics.values()].map(({ name, title }) => ({ id: name, title }));
   return [
     ...rows("component", components, components.length),
-    ...rows("note", places.notes ?? []),
     ...rows("app", places.apps),
     ...rows("hub", places.hubs),
     ...rows("metric", metricList),
-    ...rows("context", places.objects ?? []),
     ...rows("page", MENTION_PAGES),
   ];
 }

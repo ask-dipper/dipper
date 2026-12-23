@@ -1,6 +1,6 @@
 // How often a load's schedule runs, as load.cadence.preview and load.cadence.set describe a change
 // to it (concept/data-stack.md#changing-how-often-a-load-runs). The web app reads these too.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Load } from "./runner.ts";
 
 /**
@@ -60,6 +60,22 @@ export const CadenceChange = Type.Object({
     description: "Every cadence it may run at, fastest first.",
   }),
 });
+export type CadenceChange = Static<typeof CadenceChange>;
 
 /** What load.cadence.set answers: the change, and the load as Dagster now has it. */
 export const CadenceSet = Type.Object({ change: CadenceChange, load: Load });
+
+/** What load.cadence.preview and load.cadence.set take. */
+export const CadenceInput = Type.Object(
+  {
+    load: Type.String({ description: "The load's name, as load.list gives it." }),
+    schedule: Type.String({
+      description: "The schedule's name, as load.list gives it. Its cadence must be set.",
+    }),
+    cadence: Type.String({
+      description: "How often it should run: one of the schedule's cadence.allowed, such as daily.",
+    }),
+  },
+  { additionalProperties: false },
+);
+export type CadenceInput = Static<typeof CadenceInput>;

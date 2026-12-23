@@ -11,6 +11,7 @@ their returned email. Ask if a name is ambiguous or missing. For a new person co
 the exact email and intended role. Don't choose a role for them.
 
 Separate these decisions:
+
 - A role governs what someone can do. Admin is a separate flag. Only admins can
   change an admin or grant or revoke that flag. Don't change yourself or a support account.
 - Groups open shared apps and hubs and can be named in data policies. A new group

@@ -13,17 +13,17 @@ import {
 } from "@dipper/contracts";
 import { findPerson, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { canonical } from "../canonical.ts";
+import { canonical } from "../json.ts";
 import type { Context } from "../command.ts";
 import { loadMembers } from "../cube/client.ts";
 import { maskedMembers } from "../cube/personal.ts";
 import { cubeForRequest, visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { appToRead } from "./drafts/draft.ts";
-import { hashOf } from "./drafts/replay.ts";
 import { summarySources } from "./dynamic-sources.ts";
 import { inputValues, type InputValue } from "./inputs.ts";
 import { placedComponents } from "./tree.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 export interface SummaryTarget {
   readonly app: string;

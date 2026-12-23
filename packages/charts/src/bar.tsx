@@ -12,7 +12,7 @@ import { distinctKeys, type CategoryX } from "./x-model.ts";
 
 type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 
-type BarLineCap = "round" | "butt" | number;
+type BarLineCap = "round" | "butt";
 /** Fading the fill lets the browser paint all bars together, even during a transition. */
 const FADE = { transition: "fill-opacity 0.15s ease-in-out" };
 /** The most space between the bars of one group. */
@@ -64,10 +64,10 @@ function entranceFor(transition: Transition = DEFAULT_CHART_ENTER_TRANSITION): E
   return { transition };
 }
 
-interface AnimatedBarProps extends BarRect {
+interface AnimatedBarProps {
+  readonly rect: BarRect;
   readonly fill: string;
   readonly rx: number;
-  readonly ry: number;
   readonly index: number;
   readonly innerHeight: number;
   readonly staggerDelay: number;
@@ -77,13 +77,9 @@ interface AnimatedBarProps extends BarRect {
 }
 
 function AnimatedBar({
-  x,
-  y,
-  width,
-  height,
+  rect,
   fill,
   rx,
-  ry,
   index,
   innerHeight,
   staggerDelay,
@@ -91,6 +87,7 @@ function AnimatedBar({
   revealEpoch,
   isHorizontal,
 }: AnimatedBarProps): ReactNode {
+  const { x, y, width, height } = rect;
   const delay = index * staggerDelay;
   const key = `grow-${String(index)}-${String(revealEpoch)}`;
   const initial = isHorizontal
@@ -105,15 +102,7 @@ function AnimatedBar({
       "--bar-y": `${String(y)}px`,
     };
     return (
-      <rect
-        {...initial}
-        className="animate-bar-in"
-        fill={fill}
-        key={key}
-        rx={rx}
-        ry={ry}
-        style={style}
-      />
+      <rect {...initial} className="animate-bar-in" fill={fill} key={key} rx={rx} style={style} />
     );
   }
 
@@ -125,7 +114,6 @@ function AnimatedBar({
         initial={initial}
         key={key}
         rx={rx}
-        ry={ry}
         transition={{ ...entrance.transition, delay }}
       />
     </g>
@@ -164,33 +152,22 @@ function barRect({ rowIndex, layout }: BarRowItemProps, value: number): BarRect 
     : { x: across, y: start, width: barWidth, height: length };
 }
 
-function resolveCornerRadius(lineCap: BarLineCap, barWidth: number): number {
-  if (typeof lineCap === "number") {
-    return lineCap;
-  }
-  if (lineCap === "round" && barWidth > 0) {
-    return Math.min(barWidth / 2, 8);
-  }
-  return 0;
-}
-
 function computeBarGeometry(options: {
   readonly seriesCount: number;
   readonly seriesIndex: number;
   readonly bandWidth: number;
   readonly stacked: boolean;
-  readonly stackGap: number;
   readonly lineCap: BarLineCap;
 }): { readonly groupOffset: number; readonly barWidth: number; readonly rx: number } {
-  const { seriesCount, seriesIndex, bandWidth, stacked, stackGap, lineCap } = options;
+  const { seriesCount, seriesIndex, bandWidth, stacked, lineCap } = options;
   const effectiveGroupGap =
     seriesCount > 1 ? Math.min(GROUP_GAP, (bandWidth * 0.25) / (seriesCount - 1)) : 0;
   const unstackedWidth =
     seriesCount === 0 ? 0 : (bandWidth - effectiveGroupGap * (seriesCount - 1)) / seriesCount;
   const barWidth = seriesCount === 0 ? 0 : stacked ? bandWidth : unstackedWidth;
   const groupOffset = stacked ? 0 : seriesIndex * (barWidth + effectiveGroupGap);
-  const applyRounding = !stacked || stackGap > 0 || seriesIndex === seriesCount - 1;
-  return { groupOffset, barWidth, rx: applyRounding ? resolveCornerRadius(lineCap, barWidth) : 0 };
+  const rx = lineCap === "round" ? Math.min(barWidth / 2, 8) : 0;
+  return { groupOffset, barWidth, rx };
 }
 
 interface BarRowItemProps {
@@ -220,17 +197,13 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
       <AnimatedBar
         entrance={props.entrance}
         fill={fill}
-        height={rect.height}
         index={rowIndex}
         innerHeight={props.innerHeight}
         isHorizontal={layout.isHorizontal}
         revealEpoch={props.revealEpoch}
+        rect={rect}
         rx={rx}
-        ry={rx}
         staggerDelay={layout.staggerDelay}
-        width={rect.width}
-        x={rect.x}
-        y={rect.y}
       />
     );
   }
@@ -241,16 +214,12 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
       : undefined;
   return (
     <rect
+      {...rect}
       {...barActionProps(action)}
       data-bar-index={rowIndex}
       fill={fill}
-      height={rect.height}
       rx={rx}
-      ry={rx}
       style={FADE}
-      width={rect.width}
-      x={rect.x}
-      y={rect.y}
     />
   );
 }
@@ -273,7 +242,6 @@ function useBarSeriesLayout(
     seriesIndex,
     bandWidth,
     stacked,
-    stackGap,
     lineCap,
   });
   const totalAnim = chart.animationDuration > 0 ? chart.animationDuration : 1100;

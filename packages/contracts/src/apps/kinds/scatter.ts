@@ -10,7 +10,7 @@ import {
   columnOf,
   common,
   Field,
-  fieldFormatProblems,
+  fieldNamingProblems,
   format,
   formats,
   labels,
@@ -165,13 +165,7 @@ function bind(component: ScatterComponent): Bound<Static<typeof answer>> {
   return {
     fields,
     fieldProblems: [
-      ...fieldFormatProblems(component, written),
-      ...unshownProblems(
-        component.id,
-        "sets a label for",
-        Object.keys(component.labels ?? {}),
-        written,
-      ),
+      ...fieldNamingProblems(component, written),
       ...tooltipProblems(component),
       ...seriesLabelProblems(component),
       // With no group its points are one series, named by y. A group's values come and go.

@@ -4,17 +4,14 @@ import { motion, useSpring } from "motion/react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_TOOLTIP_BOX_SPRING } from "../animation.ts";
-import { usePortalContainer } from "../chart-context.tsx";
 
 export interface TooltipBoxProps {
   /** X position in pixels (relative to container) */
   readonly x: number;
   /** Y position in pixels (relative to container) */
   readonly y: number;
-  /** Whether the tooltip is visible */
-  readonly visible: boolean;
-  /** Container ref for portal rendering */
-  readonly containerRef: RefObject<HTMLDivElement | null>;
+  /** The element the tooltip is drawn in, outside the plot's own clipping. */
+  readonly container: HTMLElement;
   /** Container width for flip detection */
   readonly containerWidth: number;
   /** Container height for bounds clamping */
@@ -22,7 +19,7 @@ export interface TooltipBoxProps {
   /** Tooltip content */
   readonly children: ReactNode;
   /** Override top position (bypasses internal calculation) */
-  readonly top?: number | ReturnType<typeof useSpring> | undefined;
+  readonly top?: number | undefined;
   /** Half the height of the row at `y` to keep clear when flipped left over horizontal bars. */
   readonly rowClearance?: number | undefined;
 }
@@ -66,34 +63,6 @@ export function resolveTooltipLeft(
   return { left: Math.max(EDGE_MARGIN, Math.min(raw, maxLeft)), flipped };
 }
 
-function computeTarget(params: {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly containerWidth: number;
-  readonly containerHeight: number;
-  readonly rowClearance: number | undefined;
-}): { readonly left: number; readonly top: number; readonly flipped: boolean } {
-  const { left, flipped } = resolveTooltipLeft(params.x, params.width, params.containerWidth);
-  const top = resolveTop({
-    y: params.y,
-    height: params.height,
-    containerHeight: params.containerHeight,
-    flipped,
-    rowClearance: params.rowClearance,
-  });
-  return { left, top, flipped };
-}
-
-export function TooltipBox(props: TooltipBoxProps): ReactNode {
-  const container = usePortalContainer(props.containerRef);
-  if (container === null || !props.visible) {
-    return null;
-  }
-  return <TooltipBoxInner {...props} container={container} />;
-}
-
 interface MeasuredBox {
   readonly width: number;
   readonly height: number;
@@ -105,20 +74,15 @@ function measureBox(el: HTMLDivElement | null, fallback: MeasuredBox): MeasuredB
   return { width, height };
 }
 
-function targetForBox(props: Omit<TooltipBoxProps, "visible" | "containerRef">, box: MeasuredBox) {
-  return computeTarget({
-    x: props.x,
-    y: props.y,
-    width: box.width,
-    height: box.height,
-    containerWidth: props.containerWidth,
-    containerHeight: props.containerHeight,
-    rowClearance: props.rowClearance,
-  });
+function targetForBox(props: TooltipBoxProps, { width, height }: MeasuredBox) {
+  const { y, containerHeight, rowClearance } = props;
+  const { left, flipped } = resolveTooltipLeft(props.x, width, props.containerWidth);
+  const top = resolveTop({ y, height, containerHeight, flipped, rowClearance });
+  return { left, top, flipped };
 }
 
 function useTooltipBoxPosition(
-  props: Omit<TooltipBoxProps, "visible" | "containerRef">,
+  props: TooltipBoxProps,
   tooltipRef: RefObject<HTMLDivElement | null>,
 ) {
   const topOverride = props.top;
@@ -145,9 +109,7 @@ function useTooltipBoxPosition(
   return { target, finalLeft: animatedLeft, finalTop: topOverride ?? animatedTop };
 }
 
-function TooltipBoxInner(
-  props: Omit<TooltipBoxProps, "visible" | "containerRef"> & { readonly container: HTMLElement },
-): ReactNode {
+export function TooltipBox(props: TooltipBoxProps): ReactNode {
   const { container, children } = props;
   const tooltipRef = useRef<HTMLDivElement>(null);
   const { target, finalLeft, finalTop } = useTooltipBoxPosition(props, tooltipRef);
@@ -157,7 +119,6 @@ function TooltipBoxInner(
     <motion.div
       animate={{ opacity: 1 }}
       className="pointer-events-none absolute z-50"
-      exit={{ opacity: 0 }}
       initial={{ opacity: 0 }}
       ref={tooltipRef}
       style={{ left: finalLeft, top: finalTop }}

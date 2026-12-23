@@ -15,7 +15,9 @@ import type { Located, ModelCube } from "../model/model.ts";
 import { addJoin, dropJoin } from "../model/write.ts";
 import { CALENDAR, DATE_KEY, isCalendar, withCalendarCube } from "./calendar-file.ts";
 import { dayStartSql, isDateOnly, type DayZone } from "./day-sql.ts";
+import { isColumnName } from "../model/names.ts";
 import { columnsOf } from "../model/reads.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** A cube's calendar join as Dipper would write it, or why it writes none. */
 export type CalendarJoin =
@@ -29,8 +31,6 @@ export interface JoinSetting {
   readonly zone: DayZone;
 }
 
-const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 /** The one column the date's SQL reads, and whether it holds a plain day. Undefined for other SQL. */
 function columnOf(
   cube: ModelCube,
@@ -41,7 +41,7 @@ function columnOf(
   const sql = (dimension?.sql ?? "").trim();
   const columns = columnsOf(cube, marts)?.columns ?? [];
   const read = sql.replace(/^\{CUBE\}\./, "");
-  if (COLUMN.test(read)) {
+  if (isColumnName(read)) {
     return { column: read, day: columns.some((each) => each.name === read && isDateOnly(each)) };
   }
   // A date column as Dipper writes its time dimension: the instant its day began.
@@ -130,7 +130,7 @@ export interface Dated {
   /** The cube's file with its calendar join written, rewritten, or removed. */
   readonly text: string;
   /** The calendar cube's file, when the model lacks it and the cube now joins it. */
-  readonly beside: readonly { readonly file: string; readonly text: string }[];
+  readonly beside: readonly RepoFile[];
   /** Whether the cube now joins the calendar. */
   readonly joined: boolean;
   /** Why Dipper wrote no join, when the cube has a date and no join. */

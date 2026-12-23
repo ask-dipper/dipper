@@ -169,33 +169,54 @@ export function CardMapping({
   children: ReactNode;
 }): ReactNode {
   const mapping = useCoverage()?.mapping;
-  const rows = mapping?.targets.filter((row) => row.card === id) ?? [];
-  if (mapping?.editable !== true || !rows.length) {
-    return <>{children}</>;
-  }
-  const connected = rows.filter((row) => row.connected);
+  const rows = mapping?.editable === true ? mapping.targets.filter((row) => row.card === id) : [];
+  const open = mapping !== undefined && rows.length > 0;
+  // The boxes around the body stay, out of the layout, so the body keeps what the person did in it.
   return (
-    <div data-no-drag className="relative min-h-0 flex-1 [container-type:size]">
+    <div
+      data-no-drag={open || undefined}
+      className={open ? "relative min-h-0 flex-1 [container-type:size]" : "contents"}
+    >
       <div
-        inert
-        className="absolute inset-0 flex flex-col opacity-20 [@container(height<8rem)]:invisible"
+        inert={open}
+        className={
+          open
+            ? "absolute inset-0 flex flex-col opacity-20 [@container(height<8rem)]:invisible"
+            : "contents"
+        }
       >
         {children}
       </div>
-      <div className="absolute inset-0 flex flex-col overflow-auto">
-        <div className="m-auto w-full max-w-xs space-y-2 rounded-control bg-card p-2 text-[13px] wrap-anywhere">
-          {connected.length > 0 && connected.length < rows.length ? (
-            <p className="text-xs text-warning">
-              Only via {connected.map((t) => t.source).join(", ")}
-            </p>
-          ) : null}
-          {rows.map((row) => (
-            <div key={row.source} className="space-y-1">
-              {rows.length > 1 ? <p className="text-xs text-fg-3">{row.source}</p> : null}
-              <Source title={title} row={row} mapping={mapping} />
-            </div>
-          ))}
-        </div>
+      {open ? <Connections title={title} rows={rows} mapping={mapping} /> : null}
+    </div>
+  );
+}
+
+/** Which field connects the card's data to the filter, over its faded body. */
+function Connections({
+  title,
+  rows,
+  mapping,
+}: {
+  title: string;
+  rows: readonly Target[];
+  mapping: Mapping;
+}): ReactNode {
+  const connected = rows.filter((row) => row.connected);
+  return (
+    <div className="absolute inset-0 flex flex-col overflow-auto">
+      <div className="m-auto w-full max-w-xs space-y-2 rounded-control bg-card p-2 text-[13px] wrap-anywhere">
+        {connected.length > 0 && connected.length < rows.length ? (
+          <p className="text-xs text-warning">
+            Only via {connected.map((t) => t.source).join(", ")}
+          </p>
+        ) : null}
+        {rows.map((row) => (
+          <div key={row.source} className="space-y-1">
+            {rows.length > 1 ? <p className="text-xs text-fg-3">{row.source}</p> : null}
+            <Source title={title} row={row} mapping={mapping} />
+          </div>
+        ))}
       </div>
     </div>
   );

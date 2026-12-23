@@ -1,9 +1,8 @@
 // Reads a client's chart colors from its repo: the theme file that dipper.config.yaml names, and
 // colors.yaml. Both are optional; without them charts use the dipper palette and map nothing.
-import { readFile } from "node:fs/promises";
-import { join, normalize } from "node:path";
+import { normalize } from "node:path";
 import Type from "typebox";
-import { ifMissing, type FileReport } from "../repo/files.ts";
+import { repoText, type FileReport } from "../repo/files.ts";
 import { checkYaml, type Checked } from "../parse.ts";
 import { COLORS_FILE, parseColorsFile } from "./colors-file.ts";
 import type { SlotMap } from "./result.ts";
@@ -36,7 +35,7 @@ interface Parts {
 }
 
 async function readPalette(repoDir: string, theme: string): Promise<Checked<Palette>> {
-  const text = await readFile(join(repoDir, theme), "utf8").catch(ifMissing(undefined));
+  const text = await repoText(repoDir, theme);
   if (text === undefined) {
     return { problems: ["dipper.config.yaml names this theme file, but it doesn't exist."] };
   }
@@ -47,7 +46,9 @@ async function readPalette(repoDir: string, theme: string): Promise<Checked<Pale
 async function readParts(repoDir: string, theme: string | undefined): Promise<Parts> {
   const [palette, slotMap] = await Promise.all([
     theme === undefined ? resolvePalette() : readPalette(repoDir, theme),
-    readFile(join(repoDir, COLORS_FILE), "utf8").then(parseColorsFile, ifMissing(undefined)),
+    repoText(repoDir, COLORS_FILE).then((text) =>
+      text === undefined ? undefined : parseColorsFile(text),
+    ),
   ]);
   return { palette, slotMap };
 }

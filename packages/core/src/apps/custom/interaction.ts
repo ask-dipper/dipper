@@ -4,6 +4,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { describeErrors } from "../../schema/describe.ts";
 import { strict } from "../../strict.ts";
+import { parsedJson } from "../../json.ts";
 
 const Label = Type.String({ maxLength: 160, pattern: "\\S" });
 const Day = Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" });
@@ -46,13 +47,8 @@ export function parseInteraction(
   path: string,
   source: string,
 ): { steps: InteractionStep[] } | { problem: string } {
-  let data: unknown;
-  try {
-    data = JSON.parse(source);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
+  const data = parsedJson(source);
+  if (data === undefined) {
     return { problem: `${path}: expected JSON with a steps array.` };
   }
   if (!Value.Check(Saved, data)) {

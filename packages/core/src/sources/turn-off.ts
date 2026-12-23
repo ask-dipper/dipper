@@ -6,12 +6,9 @@
 // Dipper refuses while a client model reads those staging tables or raw tables, or a run of the
 // source's jobs is queued or running, and puts the block and the file back if Dagster can't load
 // the client without them.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { subjects, usesInput } from "../skills/delivered.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -20,7 +17,7 @@ import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
-import { declaredNameOf, sourceFile } from "./dbt-source.ts";
+import { declaredFile, declaredNameOf } from "./dbt-source.ts";
 import {
   blockText,
   clientBlocks,
@@ -34,6 +31,7 @@ import { readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 import type { RemovedSource } from "./schemas.ts";
 import { sourcesOf } from "./setup.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** What the person reads after the block leaves, besides whether Dagster has caught up. */
 const STAYS =
@@ -106,7 +104,7 @@ async function stagingReaders(
   models: readonly Model[],
   blocks: ClientBlocks,
 ): Promise<string[]> {
-  const bySource = (await readStaging(sourcesOf(context)))?.by_source ?? {};
+  const bySource = (await readStaging(sourcesOf(context))).by_source;
   const { preset, connection } = placement;
   // Pipelines names a staging folder after its source, or after the connection whose tables it
   // shapes, such as goodday for bigquery.goodday. A source's folder can also hold tables that
@@ -137,12 +135,8 @@ async function declaredFor(repoDir: string, loads: readonly Load[]): Promise<Dec
   const names = [...new Set(datasets.map(declaredNameOf))];
   const found = await Promise.all(
     names.map(async (name) => {
-      const file = await sourceFile(repoDir, name);
-      const text =
-        file === undefined
-          ? undefined
-          : await readFile(join(repoDir, file), "utf8").catch(ifMissing(undefined));
-      return file === undefined || text === undefined ? [] : [{ file, name, text }];
+      const declared = await declaredFile(repoDir, name);
+      return declared === undefined ? [] : [{ ...declared, name }];
     }),
   );
   return found.flat();
@@ -185,7 +179,7 @@ async function installedReasons(context: Context, placement: Placement): Promise
     readStaging(sourcesOf(context)),
   ]);
   const source = placement.preset.source;
-  const tables = Object.keys(staging?.by_source[placement.connection ?? source] ?? {});
+  const tables = Object.keys(staging.by_source[placement.connection ?? source] ?? {});
   return models
     .filter((m) => m.installed && usesInput(m, source, tables))
     .map((m) => `The installed ${m.title} data model depends on it.`);
@@ -224,7 +218,7 @@ export interface Leaving {
   /** The block's value, to put it back. */
   readonly block: unknown;
   /** Each file the same commit deletes, with what it holds, to put it back. */
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   /** What the person reads when Dipper puts it all back. */
   readonly restored: string;
   readonly checked?: string;

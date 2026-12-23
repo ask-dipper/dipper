@@ -154,33 +154,23 @@ export function driverNodeId(node: DriverNode, path: readonly number[]): string 
   return node.id ?? (path.length === 0 ? "root" : `node_${path.join("_")}`);
 }
 
-interface WalkCursor {
-  readonly node: DriverNode;
-  readonly depth: number;
-  readonly path: readonly number[];
-  readonly parentId?: string | undefined;
-  readonly parentRelation?: DriverRelation | undefined;
-}
+type WalkCursor = Omit<WalkedDriverNode, "id">;
 
 function collectWalked(cursor: WalkCursor, out: WalkedDriverNode[]): void {
-  const { node, depth, path, parentId, parentRelation } = cursor;
+  const { node, depth, path } = cursor;
   const id = driverNodeId(node, path);
-  out.push({ id, node, depth, parentId, parentRelation, path });
-  const children = node.children ?? [];
-  for (let index = 0; index < children.length; index += 1) {
-    const child = children[index];
-    if (child !== undefined) {
-      collectWalked(
-        {
-          node: child,
-          depth: depth + 1,
-          path: [...path, index],
-          parentId: id,
-          parentRelation: node.relation ?? "sum",
-        },
-        out,
-      );
-    }
+  out.push({ id, ...cursor });
+  for (const [index, child] of (node.children ?? []).entries()) {
+    collectWalked(
+      {
+        node: child,
+        depth: depth + 1,
+        path: [...path, index],
+        parentId: id,
+        parentRelation: node.relation ?? "sum",
+      },
+      out,
+    );
   }
 }
 
@@ -190,25 +180,23 @@ export function walkDriverNodes(root: DriverNode): WalkedDriverNode[] {
   return out;
 }
 
-export function defaultDriverExpandedIds(root: DriverNode): ReadonlySet<string> {
-  const expanded = new Set<string>();
-  for (const { id, node } of walkDriverNodes(root)) {
-    if ((node.children?.length ?? 0) > 0 && node.collapsed !== true) {
-      expanded.add(id);
-    }
-  }
-  return expanded;
+/** The nodes with children that `include` keeps. */
+function expandableIds(
+  root: DriverNode,
+  include: (node: DriverNode) => boolean,
+): ReadonlySet<string> {
+  return new Set(
+    walkDriverNodes(root)
+      .filter(({ node }) => (node.children?.length ?? 0) > 0 && include(node))
+      .map(({ id }) => id),
+  );
 }
 
-export function allDriverExpandableIds(root: DriverNode): ReadonlySet<string> {
-  const expandable = new Set<string>();
-  for (const { id, node } of walkDriverNodes(root)) {
-    if ((node.children?.length ?? 0) > 0) {
-      expandable.add(id);
-    }
-  }
-  return expandable;
-}
+export const defaultDriverExpandedIds = (root: DriverNode): ReadonlySet<string> =>
+  expandableIds(root, (node) => node.collapsed !== true);
+
+export const allDriverExpandableIds = (root: DriverNode): ReadonlySet<string> =>
+  expandableIds(root, () => true);
 
 function collectDatasets(
   node: DriverNode,
@@ -217,19 +205,11 @@ function collectDatasets(
   seen: Set<string>,
 ): void {
   seen.add(node.dataset);
-  const children = node.children ?? [];
-  if (children.length === 0) {
+  if (expandedIds !== undefined && !expandedIds.has(driverNodeId(node, path))) {
     return;
   }
-  const id = driverNodeId(node, path);
-  if (expandedIds !== undefined && !expandedIds.has(id)) {
-    return;
-  }
-  for (let index = 0; index < children.length; index += 1) {
-    const child = children[index];
-    if (child !== undefined) {
-      collectDatasets(child, [...path, index], expandedIds, seen);
-    }
+  for (const [index, child] of (node.children ?? []).entries()) {
+    collectDatasets(child, [...path, index], expandedIds, seen);
   }
 }
 

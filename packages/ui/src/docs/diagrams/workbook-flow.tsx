@@ -1,6 +1,6 @@
 // Conceptual diagram for spreadsheets.md: warehouse tabs, plan sheets, and protected results.
 import type { ReactNode } from "react";
-import { DiagramCanvas, InfoCard, type Tone } from "./primitives.tsx";
+import { DiagramCanvas, InfoCard, type InfoCardProps } from "./primitives.tsx";
 
 const CONNECTORS = [
   { d: "M 188 112 L 218 112" },
@@ -8,20 +8,7 @@ const CONNECTORS = [
   { d: "M 398 112 C 420 112, 418 164, 436 164", stroke: "var(--theme-warning)" },
 ] as const;
 
-const CARDS: readonly {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-  readonly badge: string;
-  readonly badgeWidth: number;
-  readonly tone?: Tone;
-  readonly accent?: Tone;
-  readonly title: string;
-  readonly note?: string;
-  readonly lines: readonly string[];
-  readonly lineStep?: number;
-}[] = [
+const CARDS: readonly InfoCardProps[] = [
   {
     x: 14,
     y: 46,

@@ -2,14 +2,13 @@
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Block, Shape } from "../../states/skeleton.tsx";
-import { CARD } from "../../components/card-style.ts";
 
 const FIELDS = ["w-40", "w-24", "w-52", "w-32"];
 
 /** The details: an icon and title, the description, and a few labeled lines. */
-export function DetailSkeleton({ framed = true }: { readonly framed?: boolean } = {}): ReactNode {
+export function DetailSkeleton(): ReactNode {
   return (
-    <Shape className={cn(framed ? CARD : undefined, "flex flex-col gap-4", framed ? "p-5" : "")}>
+    <Shape className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Block className="size-11 shrink-0 rounded-control" />
         <Block className="h-5 w-36" />

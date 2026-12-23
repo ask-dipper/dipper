@@ -61,7 +61,6 @@ export function sqlAlerts(sql: Sql): AlertStore {
     queries: {
       create: CREATE,
       get: GET,
-      update: UPDATE,
       setState: SET_STATE,
       remove: REMOVE,
       forgetRuns: FORGET_RUNS,
@@ -69,6 +68,9 @@ export function sqlAlerts(sql: Sql): AlertStore {
   });
   return {
     ...crud,
+    update: async (alert) => {
+      await sql.query(UPDATE, valuesOf(alert));
+    },
     list: async (owner) => rowsOf(Alert, (await sql.query(LIST, [owner ?? null])).rows),
     addRun: async (id, { at, outcome, row, asOf, error, sent }) => {
       const json = row === null ? null : JSON.stringify(row);

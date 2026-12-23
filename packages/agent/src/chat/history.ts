@@ -10,9 +10,9 @@ import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
-import { calledOf } from "./called.ts";
+import { calledOf, namesOf } from "./called.ts";
 import { messageText, textBlocks } from "../content/blocks.ts";
-import { phraseShown, shownOf, type Called } from "../conversations/shown.ts";
+import { shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
@@ -46,7 +46,7 @@ function historyOf(
 ): HistoryItem[] {
   switch (message.role) {
     case "user":
-      return [legacyPerson(message.content, images, ids.requestId)];
+      return [typedItem(legacyPerson(message.content, ids.requestId), images)];
     case "assistant": {
       // Failed attempts can include partial text and tool calls that never ran.
       if (message.stopReason === "error") {
@@ -60,7 +60,7 @@ function historyOf(
         }
         const called = calledOf(block);
         sources.set(block.id, called);
-        return [{ type: "tool" as const, callId: block.id, tool: called.tool }];
+        return [{ type: "tool" as const, callId: block.id, ...namesOf(called) }];
       });
       return [
         ...(text === "" ? [] : [{ type: "agent" as const, text, entryId: ids.entryId }]),
@@ -81,7 +81,7 @@ function historyOf(
 function phraseItems({ callId, command, reply, blocks }: SettledPhrase): HistoryItem[] {
   return [
     { type: "tool", callId, tool: command },
-    { type: "tool_result", callId, ok: true, ...phraseShown({ command, blocks }) },
+    { type: "tool_result", callId, ok: true, ...shownOf({ tool: command }, blocks) },
     { type: "agent", text: reply },
   ];
 }
@@ -201,8 +201,8 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
   }
   reading.items.push({
     type: "dipper",
-    text: info.text,
-    ...(info.ran && info.at !== undefined ? { at: info.at } : {}),
+    text: info.line,
+    ...(info.ran ? { at: info.at } : {}),
   });
   return true;
 }

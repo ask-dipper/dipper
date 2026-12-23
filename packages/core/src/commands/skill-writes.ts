@@ -3,12 +3,10 @@
 // publish with no approval. They manage every skill, even one whose access leaves them out. Each
 // change commits like a publish.
 import { checkPublication } from "../skills/publication.ts";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
@@ -46,10 +44,10 @@ export const skillPreview = defineCommand({
   mcp: "developer",
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
-    const own = await readFile(join(context.repoDir, file), "utf8").catch(ifMissing(null));
+    const own = await repoText(context.repoDir, file);
     const replaces = own ?? (await builtInText(skill));
     const saved = withEnding(text);
-    const warnings = await checkPublication(context, skill, saved, own === null);
+    const warnings = await checkPublication(context, skill, saved, own === undefined);
     return { result: { file, text: saved, replaces, warnings } };
   },
 });
@@ -66,26 +64,15 @@ export const skillPublish = defineCommand({
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
     const saved = withEnding(text);
-    let changed = false;
     return {
-      result: await changeRepoFile(
-        context,
-        file,
-        async (before) => {
-          changed = saved !== before;
-          return {
-            text: saved,
-            message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
-            result: {
-              file,
-              warnings: await checkPublication(context, skill, saved, before === undefined),
-            },
-          };
+      result: await changeRepoFile(context, file, async (before) => ({
+        text: saved,
+        message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
+        result: {
+          file,
+          warnings: await checkPublication(context, skill, saved, before === undefined),
         },
-        () => {
-          void changed;
-        },
-      ),
+      })),
     };
   },
 });

@@ -3,6 +3,7 @@
 import type { App, Input, Weekday } from "@dipper/contracts";
 import { isChoice } from "./filter-rule.ts";
 import { parseInput } from "./inputs.ts";
+import { parsedJson } from "../json.ts";
 
 /** Writes the values of the app's inputs. Values for names the app doesn't have are left out. */
 export function inputsToSearch(
@@ -97,15 +98,4 @@ function legacyValue(input: Input, text: string): unknown {
 function readList(text: string): unknown {
   const list = parsedJson(text);
   return Array.isArray(list) ? list : undefined;
-}
-
-function parsedJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
 }

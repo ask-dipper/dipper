@@ -3,6 +3,7 @@
 // tools, so a new skill doesn't change the tool list. A skill's inputs are the prompt's arguments,
 // so the host asks them first (concept/skills.md#inputs).
 import {
+  draft2020,
   escapeAttribute,
   escapeClosingTag,
   runCommand,
@@ -50,7 +51,7 @@ export async function addSkillPrompts(
     }
     server.registerPrompt(
       name,
-      { title: name, description, argsSchema: jsonSchema(argsOf(inputs)) },
+      { title: name, description, argsSchema: jsonSchema(draft2020(argsOf(inputs))) },
       async (args) => skillPrompt(name, context, answersOf(inputs, args)),
     );
   }

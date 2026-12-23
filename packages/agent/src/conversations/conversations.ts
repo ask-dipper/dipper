@@ -12,15 +12,20 @@ import {
   type ModelRef,
   type Tx,
 } from "@earendil-works/pi-durable";
-import { type ConversationInfo, ClockDoc, InfoDoc, OwnerIndexDoc, PageDoc } from "./docs.ts";
+import {
+  type ConversationInfo,
+  ClockDoc,
+  InfoDoc,
+  OwnerIndexDoc,
+  PageDoc,
+  without,
+} from "./docs.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
-
-export { ConversationNotFound };
 
 const context = BACKGROUND_CONTEXT;
 
@@ -56,8 +61,6 @@ export async function knownIds(harness: Harness): Promise<Map<string, Conversati
   } while (cursor !== undefined);
   return ids;
 }
-
-export { personKey };
 
 /** A conversation whose last run may not be recorded, with its owner and its last message's time. */
 export interface Kept {
@@ -202,6 +205,21 @@ export async function ownConversation(
   return conversation;
 }
 
+/** Changes what is kept of a conversation, checking in the commit that it is still the person's. */
+export async function changeOwn(
+  conversation: Conversation,
+  email: string,
+  change: (info: ConversationInfo, tx: Tx) => void | Promise<void>,
+): Promise<void> {
+  await conversation.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, conversation.id);
+    if (info.owner !== personKey(email)) {
+      throw new ConversationNotFound(String(conversation.id));
+    }
+    await change(info, tx);
+  }, context);
+}
+
 /** Read the waiting mark and the runs it describes together, even if a run ends mid-request. */
 export async function summaryWithRuns(
   store: Store,
@@ -311,9 +329,7 @@ export async function deleteConversation(
   await conversation.abort(context);
   await store.harness.commit(async (tx) => {
     const index = await tx.doc(OwnerIndexDoc, personKey(email), null);
-    index.conversations = Object.fromEntries(
-      Object.entries(index.conversations).filter(([key]) => key !== id),
-    );
+    index.conversations = without(index.conversations, id);
     await clearMark(tx, { id });
     await forgetFollowed(tx, id);
     await tx.retireDoc(InfoDoc, conversation.id);

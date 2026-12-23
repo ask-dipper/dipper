@@ -5,7 +5,7 @@
 // passes here isn't refused there for an import or for reaching into Python.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
@@ -17,6 +17,7 @@ import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { NamedPipe } from "../pipes/schema.ts";
+import { parsedJson } from "../json.ts";
 
 /** The most the saved pages may hold together, so a trial fits in a run. */
 const MAX_PAGES_BYTES = 1024 * 1024;
@@ -71,30 +72,11 @@ function scriptFor(trial: Readonly<Record<string, unknown>>): string {
 
 /** A trial's answer, parsed, or why the run has none. */
 function triedOf(answer: string | undefined): Static<typeof Tried> {
-  let value: unknown;
-  try {
-    value = JSON.parse(answer ?? "");
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-  }
+  const value = parsedJson(answer ?? "");
   if (!Value.Check(Tried, value)) {
     throw new CommandError("upstream", "The trial ended without saying what the code yielded.");
   }
   return value;
-}
-
-/** The modules Pipelines lets a pipe's code import, or why Python isn't run here. */
-async function importsOf(context: Context): Promise<readonly string[]> {
-  const rules = await readPipeCodeRules(sourcesOf(context));
-  if (rules === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "This Pipelines version runs a pipe's settings only, not Python.",
-    );
-  }
-  return rules.imports;
 }
 
 export const sourcePipeTest = defineCommand({
@@ -145,7 +127,7 @@ export const sourcePipeTest = defineCommand({
       pages,
       since: since ?? null,
       settings: python?.settings ?? [],
-      imports: await importsOf(context),
+      imports: (await readPipeCodeRules(sourcesOf(context))).imports,
     };
     const { done } = await converse(context.sandbox, {
       code: scriptFor(trial),

@@ -11,5 +11,5 @@ export interface Question {
   readonly timeoutMs?: number;
 }
 
-/** Asks Dagster one question and reads its reply as the schema says. */
+/** Asks Dagster one question and reads the data it replies with as the schema says. */
 export type Ask = <T extends TSchema>(question: Question, schema: T) => Promise<Static<T>>;

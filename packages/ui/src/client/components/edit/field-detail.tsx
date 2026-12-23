@@ -18,7 +18,7 @@ import { fieldLabel, sampleOf, type ShownField } from "./fields.ts";
 import { FormatField } from "./format-field.tsx";
 import { ownFormat, takesOf, wholeFormat } from "./field-summary.ts";
 import { MENU_BOX, TitleBox } from "./title-box.tsx";
-import { useTyped } from "./typed.ts";
+import { useKeptBox } from "./typed.ts";
 
 type TableComponent = Extract<Component, { type: "table" }>;
 
@@ -29,16 +29,6 @@ export interface FieldDetailProps {
   readonly shown: string;
   readonly result: DatasetResult | undefined;
   readonly edit: SendOp;
-}
-
-/** A small heading over one setting. */
-function Setting({ label, children }: { label: string; children: ReactNode }): ReactNode {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-fg-2">{label}</span>
-      {children}
-    </div>
-  );
 }
 
 export function FieldDetail(props: FieldDetailProps): ReactNode {
@@ -136,11 +126,20 @@ function widthOf(typed: string): number | undefined {
 
 /** The column's own width in pixels. Empty, it fits its values. */
 function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
   const { name } = field;
   const width = table.cells?.[name]?.width;
+  const box = useKeptBox({
+    text: width === undefined ? "" : String(width),
+    keep: (text): Promise<void> | undefined => {
+      const next = widthOf(text);
+      return next === width
+        ? undefined
+        : edit(update(table.id, { cells: withCellPart(table.cells, name, "width", next) }));
+    },
+  });
   return (
-    <Setting label="Width">
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-fg-2">Width</span>
       <div className="flex items-center gap-2">
         <input
           data-no-drag
@@ -148,28 +147,10 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
           aria-label={`Width of ${shown} in pixels`}
           className={cn(MENU_BOX, "w-20")}
           placeholder="Fit"
-          value={typed ?? (width === undefined ? "" : String(width))}
-          onChange={(event) => {
-            type(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.currentTarget.blur();
-            } else if (event.key === "Escape") {
-              putBack();
-            }
-          }}
-          onBlur={() => {
-            leave((text): Promise<void> | undefined => {
-              const next = widthOf(text);
-              return next === width
-                ? undefined
-                : edit(update(table.id, { cells: withCellPart(table.cells, name, "width", next) }));
-            });
-          }}
+          {...box}
         />
         <span className="text-xs text-fg-2">px, or empty to fit the values</span>
       </div>
-    </Setting>
+    </div>
   );
 }

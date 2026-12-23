@@ -2,15 +2,17 @@
 // started it, why it failed or why it waits, and Cancel for a run still in flight
 // (concept/data-stack.md#runs).
 import { Problem } from "../../states/problem.tsx";
+import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { inFlight } from "../../data/run-status.ts";
 import { scheduleTitle, type OneRun } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
+import { useLoad } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
-import { durationInWords, type PastRun } from "./timeline-model.ts";
+import { When } from "../../components/as-of-time.tsx";
+import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
 
 /** What the details read and do about one run. */
 export interface RunActions {
@@ -29,17 +31,15 @@ interface SampleRetry {
 }
 
 export const STATUS: Readonly<
-  Record<PastRun["status"], { readonly word: string; readonly tone: string }>
+  Record<PastRun["status"] | "canceling", { readonly word: string; readonly tone: string }>
 > = {
   succeeded: { word: "Succeeded", tone: "bg-good-bg text-good" },
   failed: { word: "Failed", tone: "bg-bad-bg text-bad" },
   running: { word: "Running", tone: "bg-info-bg text-info" },
   queued: { word: "Queued", tone: "bg-neutral-bg text-neutral" },
+  canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
   canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
 };
-
-const ms = (iso: string | undefined): number | undefined =>
-  iso === undefined ? undefined : Date.parse(iso);
 
 /** What started the run, in words. */
 function starterOf(run: PastRun): string | undefined {
@@ -118,72 +118,38 @@ export function Reason({
   );
 }
 
-/** Canceling one run: whether it is under way, and why it didn't work. */
-function useCancel(run: PastRun, actions: RunActions) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const cancel = async (cancelRun: (run: string) => Promise<unknown>) => {
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      await cancelRun(run.id);
-      actions.changed();
-    } catch (error) {
-      setProblem(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, problem, cancel };
-}
-
 /** Cancel, which asks once more: a running load stops partway. */
 function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: RunActions }) {
-  const [asking, setAsking] = useState(false);
-  const { busy, problem, cancel } = useCancel(run, actions);
+  const cancel = useAction({ again: true });
   const { cancelRun } = actions;
   if (cancelRun === undefined) {
     return null;
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <Problem text={problem} className="text-[12.5px] text-bad" />
-      {asking ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-auto text-[12.5px] text-fg-2">
-            {run.status === "running" ? "It stops where it is." : "It never starts."}
-          </span>
-          <Button
-            size="xs"
-            variant="destructive"
-            disabled={busy}
-            onClick={() => void cancel(cancelRun)}
-          >
-            {busy ? "Canceling…" : "Cancel run"}
+      <Problem text={cancel.problem} className="text-[12.5px] text-bad" />
+      <ConfirmAction
+        className="flex flex-wrap items-center gap-1.5"
+        size="xs"
+        confirm={cancel.busy ? "Canceling…" : "Cancel run"}
+        keep="Keep it"
+        busy={cancel.busy}
+        onConfirm={() => {
+          cancel.run(async () => {
+            await cancelRun(run.id);
+            actions.changed();
+          });
+        }}
+        trigger={(ask) => (
+          <Button size="xs" variant="ghost" className="self-start" onClick={ask}>
+            Cancel this run…
           </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setAsking(false);
-            }}
-          >
-            Keep it
-          </Button>
-        </div>
-      ) : (
-        <Button
-          size="xs"
-          variant="ghost"
-          className="self-start"
-          onClick={() => {
-            setAsking(true);
-          }}
-        >
-          Cancel this run…
-        </Button>
-      )}
+        )}
+      >
+        <span className="mr-auto text-[12.5px] text-fg-2">
+          {run.status === "running" ? "It stops where it is." : "It never starts."}
+        </span>
+      </ConfirmAction>
     </div>
   );
 }

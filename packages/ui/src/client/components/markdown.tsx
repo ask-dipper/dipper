@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { AltText } from "./alt-text.tsx";
 
 /** A file's first line when it is a heading in plain words, such as "# Notes", and the rest. */
 const HEADED = /^\s*#{1,6}[ \t]+([^\n*_`[\]<>]+?)[ \t]*#*[ \t]*(?:\n+|$)/;
@@ -28,11 +29,6 @@ export function titled(
     return { title, text };
   }
   return { title: title ?? heading.trim(), text: text.slice(whole.length) };
-}
-
-/** An image as its alt text alone. */
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
 }
 
 const COMPONENTS = { img: AltText };

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** The repository root. */
@@ -61,6 +61,19 @@ export function repoFiles(): string[] {
   return [...files].filter(
     (file) => file !== "" && !file.startsWith("prototypes/") && existsSync(resolve(ROOT, file)),
   );
+}
+
+/** The names of the root package's scripts. */
+export function packageScripts(): string[] {
+  const parsed: unknown = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
+  if (typeof parsed !== "object" || parsed === null || !("scripts" in parsed)) {
+    throw new Error("package.json has no scripts.");
+  }
+  const { scripts } = parsed;
+  if (typeof scripts !== "object" || scripts === null) {
+    throw new Error("package.json has no scripts.");
+  }
+  return Object.keys(scripts);
 }
 
 /** Prints each problem and sets a failing exit code. */

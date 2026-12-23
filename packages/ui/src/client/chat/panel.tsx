@@ -66,7 +66,7 @@ import {
   type Row,
   type TranscriptEntry,
 } from "./rows.ts";
-import type { ChatController } from "./use-chat.ts";
+import type { ChatController } from "./chat-controller.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, useWidth } from "./width.tsx";
 import { ResizeCorner, ResizeHandle } from "./resize-handle.tsx";
@@ -454,6 +454,7 @@ interface ComposerProps {
   readonly empty: boolean;
   readonly about: About | undefined;
   readonly expanded: boolean;
+  readonly hasPreview: boolean;
   readonly fresh: number;
   readonly now?: Date | undefined;
   /** Escape in the ask box with no menu open over it. */
@@ -511,6 +512,7 @@ function Composer({
   empty,
   about,
   expanded,
+  hasPreview,
   fresh,
   now,
   onEscape,
@@ -546,8 +548,8 @@ function Composer({
         said={said}
         about={about}
         // The panel is there to type in: opening, expanding, or docking it readies the box, and
-        // so does each ask for a new conversation.
-        focusOn={chord ? undefined : `${expanded ? "expanded" : "docked"} ${String(fresh)}`}
+        // so does opening or closing a preview, and each ask for a new conversation.
+        focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
         model={chat.model}
         thinking={chat.thinking}
@@ -727,18 +729,18 @@ function SplitBody({
   readonly onClosePreview: () => void;
   readonly onOpenFullPage: (path: string) => void;
 }): ReactNode {
-  if (activePreview === undefined) {
-    return conversationColumn;
-  }
+  // One wrapper with or without a preview, or React would mount the chat again and lose the draft.
   return (
     <div className="flex min-h-0 flex-1">
       {conversationColumn}
-      <CustomPreviewPane
-        preview={activePreview}
-        onClose={onClosePreview}
-        onOpenFullPage={onOpenFullPage}
-        {...(sandboxApi === undefined ? {} : { api: sandboxApi })}
-      />
+      {activePreview === undefined ? null : (
+        <CustomPreviewPane
+          preview={activePreview}
+          onClose={onClosePreview}
+          onOpenFullPage={onOpenFullPage}
+          {...(sandboxApi === undefined ? {} : { api: sandboxApi })}
+        />
+      )}
     </div>
   );
 }
@@ -750,12 +752,14 @@ function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
     dismissed !== undefined && dismissed.startsWith(prefix)
       ? dismissed.slice(prefix.length)
       : undefined;
-  const split = useMemo(() => splitActivePlan(rows, dismissedKey), [rows, dismissedKey]);
-  const dockedPlan = split.activePlan?.key === dismissedKey ? undefined : split.activePlan;
+  const { rows: transcriptRows, activePlan: dockedPlan } = useMemo(
+    () => splitActivePlan(rows, dismissedKey),
+    [rows, dismissedKey],
+  );
   const dismissPlan = (key: string) => {
     setDismissed(`${prefix}${key}`);
   };
-  return { transcriptRows: split.rows, dockedPlan, dismissPlan };
+  return { transcriptRows, dockedPlan, dismissPlan };
 }
 
 function ConversationColumn({
@@ -805,6 +809,7 @@ function ConversationColumn({
         empty={empty}
         about={about}
         expanded={expanded}
+        hasPreview={hasPreview}
         fresh={fresh ?? 0}
         now={now}
         onEscape={onEscape}

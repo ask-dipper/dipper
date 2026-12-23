@@ -21,15 +21,25 @@ export interface WritePreview {
   readonly title: string | undefined;
   readonly summary: string | undefined;
   readonly sheets?: ReadonlyMap<string, string>;
+  /** For a call to an MCP server, where it goes and as whom, in full. */
+  readonly server?: string;
 }
+
+/** What happens before an mcp.call: it runs as it is, asks the person, or is sent back. */
+export type McpCallFirst = "run" | "ask" | { readonly block: string };
 
 export interface PromptContent {
   readonly brand: () => Promise<string | undefined>;
   readonly skills: () => Promise<string | undefined>;
+  /** The workspace's MCP servers. Left out where the chat can't use them. */
+  readonly mcpServers?: () => Promise<string | undefined>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
-export type CallContext = Pick<Context, "origin" | "signal" | "chartResult" | "onCodeAsks">;
+export type CallContext = Pick<
+  Context,
+  "origin" | "signal" | "chartResult" | "onCodeAsks" | "confirmed"
+>;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
@@ -38,6 +48,8 @@ export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "ro
     readonly web?: Context["web"] | true;
     /** A signed-in workspace only returns notes the person asks for explicitly. */
     readonly notes?: "automatic" | "explicit";
+    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
+    readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (
       name: string,
@@ -71,7 +83,6 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
-  readonly conversationRemoved?: (email: string, id: string) => Promise<void>;
   /** The approved wording must match the workspace copy after contact masking. */
   readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
@@ -83,8 +94,6 @@ export interface Runtime {
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */
   readonly seesImages: boolean;
-  /** The turns a run may take before Dipper stops it. */
-  readonly maxTurns: number;
   /** Where the agent reports what the Cube model lacks. Left out, it has no tool to report with. */
   readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */
@@ -94,6 +103,11 @@ export interface Runtime {
    * the agent asks before every write (concept/commands.md).
    */
   readonly judge?: Judge | undefined;
+  /**
+   * Moves the conversation off a model that can no longer answer, so a run under way when an admin
+   * removed its provider goes on with the regular one.
+   */
+  readonly keepModel?: (conversationId: ConversationId) => Promise<void>;
   /**
    * Aborts the conversation's run without waiting, since a hook of the run itself asks: the run
    * can't end while its hook waits for it.

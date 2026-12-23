@@ -6,7 +6,7 @@
 // it, a change to a cube of the file, and a view made in Dipper that would break. Nothing is
 // written here.
 import { isDeepStrictEqual } from "node:util";
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type CubeConnection, type Meta } from "../cube/client.ts";
@@ -16,30 +16,19 @@ import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { usesOf, usesOfCube } from "../model-uses.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
+import type { FilePlan } from "../model/file-edit.ts";
 import { modelFiles, readModel, type Located } from "../model/model.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { checkYaml } from "../parse.ts";
 import { repoText } from "../repo/files.ts";
+import { Fields, nameOf, refuseInUse } from "./edit-diff.ts";
 import type { ViewEditDraft } from "./view-edit-draft.ts";
 
-const Fields = Type.Record(Type.String(), Type.Unknown());
-type Fields = Static<typeof Fields>;
 const ViewsFile = Type.Intersect([Fields, Type.Object({ views: Type.Array(Fields) })]);
 
 /** The draft worked out and not yet published. */
-export interface ViewEditPlan {
-  readonly name: string;
-  readonly file: string;
-  readonly text: string;
-  /** The published file, the cubes, and the groups the draft was checked against. */
-  readonly checkedInputs: string;
-  /** What the draft changes, one sentence for each kind of change. */
-  readonly changes: string[];
-  /** What uses each view the draft changes and keeps. */
-  readonly uses: string[];
-  /** What the person should know before publishing, which Dipper doesn't block. */
-  readonly warnings: string[];
+export interface ViewEditPlan extends FilePlan {
   /** What Cube runs: each field of each view the draft adds or changes. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
 }
@@ -52,8 +41,6 @@ type SeenBy = ReadonlyMap<string, Seen>;
 
 const NO_COMMAND =
   "A view written in JavaScript, or in a file with Jinja, is changed in the client repo: Dipper has no command for that yet.";
-
-const nameOf = (view: Fields): string => (typeof view["name"] === "string" ? view["name"] : "");
 
 /** The views a model file's text holds, by name, and the rest of the file. */
 function sideOf(file: string, text: string): { views: Map<string, Fields>; rest: Fields } {
@@ -122,6 +109,12 @@ function seenIn(meta: Meta, views: ReadonlySet<string>): Seen {
   );
 }
 
+/** The groups to ask Cube as, to see what one group sees. */
+export function asGroup(group: string): string[] {
+  // Everyone is also in each named group. The internal group isn't a signed-in person.
+  return group === EVERYONE || group === DIPPER_GROUP ? [group] : [EVERYONE, group];
+}
+
 /** What each group sees of the views, in the model this connection reads. */
 async function seenBy(
   context: Context,
@@ -131,9 +124,8 @@ async function seenBy(
 ): Promise<SeenBy> {
   const seen = await Promise.all(
     groups.map(async (group) => {
-      // Everyone is also in each named group. The internal group isn't a signed-in person.
-      const asked = group === EVERYONE || group === DIPPER_GROUP ? [group] : [EVERYONE, group];
-      return [group, seenIn(await loadMeta(cube, asked, context.signal), views)] as const;
+      const meta = await loadMeta(cube, asGroup(group), context.signal);
+      return [group, seenIn(meta, views)] as const;
     }),
   );
   return new Map(seen);
@@ -174,15 +166,7 @@ async function refuseUsed(context: Context, model: readonly Located[], gone: rea
   const used = await Promise.all(
     gone.map(async (name) => ({ name, uses: await usesOf(context, model, name) })),
   );
-  const said = used
-    .filter(({ uses }) => uses.length > 0)
-    .map(({ name, uses }) => `${name} can't be removed: it is used by ${uses.join(", ")}.`);
-  if (said.length > 0) {
-    throw new CommandError(
-      "conflict",
-      `${said.join(" ")} The draft stays as it was. Change what uses it first.`,
-    );
-  }
+  refuseInUse(used, "Change what uses it first.");
 }
 
 const short = (names: readonly string[]): string =>

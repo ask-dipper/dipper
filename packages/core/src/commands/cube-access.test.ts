@@ -9,7 +9,7 @@ import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "./client-repo.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
 
@@ -22,10 +22,7 @@ async function omar(): Promise<{ repoDir: string; who: Context }> {
 
 /** Cube, once it can run the cube's first metric. */
 function cubeRuns(): void {
-  fake.replies.push({
-    annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-    data: [{ "orders.count": 1 }],
-  });
+  fake.replies.push(cubeReply([{ "orders.count": 1 }]));
 }
 
 const text = (envelope: Envelope): string =>
@@ -242,12 +239,7 @@ describe("draft.publish of who sees a cube", () => {
           { ...named, groups: ["marketing"], version: 1 },
           who,
         );
-        response.end(
-          JSON.stringify({
-            annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
-            data: [],
-          }),
-        );
+        response.end(JSON.stringify(cubeReply([])));
         expect(revised).toMatchObject({ ok: true, result: { version: 2 } });
         expect(await publishing).toMatchObject({ ok: false, error: { code: "conflict" } });
         expect(await ordersIn(repoDir)).toBe(ORDERS);

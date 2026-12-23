@@ -1,9 +1,9 @@
 // view.screenshot's result as the AI model reads it (concept/chat.md#screenshots): what the
 // picture shows as text, then the picture as an image, never its bytes as text.
-import Type from "typebox";
 import { runAs } from "./run-as.ts";
+import { withText } from "../content/blocks.ts";
 import type { AgentContext } from "../runtime.ts";
-import { failure, Screenshot, type Envelope } from "@dipper/core";
+import { draftPicture, Screenshot, type Envelope } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 
@@ -38,44 +38,28 @@ export function screenshotOutput(
   };
 }
 
-const CustomWrite = Type.Object({ id: Type.String() });
-
-/** Keep the draft receipt and checks even if the optional visual review fails. */
+/** Adds a picture of what code drew, after an edit to it. Keep the draft receipt and checks even if the optional visual review fails. */
 export async function withDraftPicture(
-  name: string,
+  call: { readonly name: string; readonly input: unknown },
   envelope: Envelope,
   as: AgentContext,
   result: ToolExecutionResult,
 ): Promise<ToolExecutionResult> {
-  if (
-    (name !== "app.custom.create" && name !== "app.custom.edit") ||
-    !envelope.ok ||
-    !Value.Check(CustomWrite, envelope.result)
-  ) {
+  const picture = await draftPicture(
+    call,
+    envelope,
+    async (input) => runAs(SCREENSHOT, input, as),
+    as.signal,
+  );
+  if (picture === undefined) {
     return result;
   }
-  const shot = await runAs(SCREENSHOT, { app: envelope.result.id, draft: true }, as).catch(
-    (error: unknown) => {
-      if (as.signal?.aborted === true) {
-        throw error;
-      }
-      // A browser crash must not make the agent retry a write that already succeeded.
-      return failure("upstream", "The browser couldn't capture the draft.");
-    },
-  );
-  if (shot.ok && Value.Check(Screenshot, shot.result)) {
-    const { base64, mimeType } = shot.result;
-    return {
-      ...result,
-      output: [...(result.output ?? []), { type: "image", data: base64, mimeType }],
-    };
+  if (typeof picture === "string") {
+    return withText(result, picture);
   }
-  const reason = shot.ok ? "Invalid image result." : shot.error.message;
+  const { base64, mimeType } = picture;
   return {
     ...result,
-    output: [
-      ...(result.output ?? []),
-      { type: "text", text: `Draft screenshot unavailable: ${reason}` },
-    ],
+    output: [...(result.output ?? []), { type: "image", data: base64, mimeType }],
   };
 }

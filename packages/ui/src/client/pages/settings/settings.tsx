@@ -1,4 +1,4 @@
-// Settings (concept/settings.md): Your account for everyone and, for admins, Workspace, in a left
+// Settings (concept/settings.md): Your account for everyone and, for admins and developers, Workspace, in a left
 // list. `section` is the part of the address after /settings/, and /settings opens Profile. An
 // address the list doesn't offer this person shows that the page isn't here, inside Settings.
 import {
@@ -6,34 +6,55 @@ import {
   CircleUserIcon,
   GaugeIcon,
   KeyRoundIcon,
+  LogInIcon,
   PaletteIcon,
+  PlugIcon,
+  PlugZapIcon,
   ServerIcon,
   TagsIcon,
   UsersIcon,
+  type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { api as serverApi, type Session } from "../../api.ts";
+import { Rail } from "../../components/rail.tsx";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { AllAlertsSection } from "./alerts.tsx";
+import { ApiSettingsSection } from "./api/page.tsx";
+import type { ApiSettingsApi } from "./api/page-state.ts";
 import { AppearanceSection } from "./appearance.tsx";
 import type { AlertApi } from "../../alerts/table.tsx";
 import { GroupsSection } from "./groups.tsx";
-import { SettingsNav, type SectionLink } from "./nav.tsx";
+import { McpServersSection } from "./mcp-servers.tsx";
+import { McpSignInsSection } from "./mcp-sign-ins.tsx";
+import type { McpApi } from "./mcp-changes.ts";
 import { PeopleSection, type PeopleApi } from "./people.tsx";
 import { ProfileSection, type ProfileApi } from "./profile.tsx";
 import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
+type SettingsApi = ProfileApi &
+  TokenApi &
+  UsageApi &
+  AlertApi &
+  PeopleApi &
+  StackApi &
+  ApiSettingsApi &
+  McpApi;
 
 interface PanelProps {
   readonly session: Session;
   readonly api: SettingsApi;
 }
 
-interface SettingsSection extends SectionLink {
+interface SettingsSection {
+  /** The part of the address after /settings/. */
+  readonly id: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly half: "account" | "workspace";
   readonly offered: (session: Session) => boolean;
   readonly Panel: (props: PanelProps) => ReactNode;
 }
@@ -41,8 +62,8 @@ interface SettingsSection extends SectionLink {
 // Tokens belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
-const stackViewer = (session: Session): boolean =>
-  session.admin || session.role === "developer" || session.support === true;
+const manager = (session: Session): boolean => session.admin || session.role === "developer";
+const stackViewer = (session: Session): boolean => manager(session) || session.support === true;
 
 const SECTIONS: readonly SettingsSection[] = [
   {
@@ -70,6 +91,14 @@ const SECTIONS: readonly SettingsSection[] = [
     Panel: ({ api, session }) => <TokensSection api={api} admin={session.admin} />,
   },
   {
+    id: "mcp",
+    label: "MCP sign-ins",
+    icon: LogInIcon,
+    half: "account",
+    offered: () => true,
+    Panel: McpSignInsSection,
+  },
+  {
     id: "people",
     label: "People",
     icon: UsersIcon,
@@ -86,6 +115,14 @@ const SECTIONS: readonly SettingsSection[] = [
     Panel: GroupsSection,
   },
   {
+    id: "api",
+    label: "AI and API keys",
+    icon: PlugZapIcon,
+    half: "workspace",
+    offered: admin,
+    Panel: ApiSettingsSection,
+  },
+  {
     id: "all-tokens",
     label: "All tokens",
     icon: KeyRoundIcon,
@@ -100,6 +137,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: admin,
     Panel: AllAlertsSection,
+  },
+  {
+    id: "mcp-servers",
+    label: "MCP servers",
+    icon: PlugIcon,
+    half: "workspace",
+    offered: manager,
+    Panel: McpServersSection,
   },
   {
     id: "usage",
@@ -133,12 +178,27 @@ export function SettingsPage({
   const sections = SECTIONS.filter(({ offered }) => offered(session));
   const found = sections.find(({ id }) => id === section);
   usePageTitle(found === undefined ? "Settings" : `${found.label} · Settings`);
+  const half = (heading: string, which: SettingsSection["half"]) => {
+    const entries = sections
+      .filter((each) => each.half === which)
+      .map(({ id, label, icon }) => ({
+        href: `/settings/${id}`,
+        here: id === section,
+        label,
+        icon,
+      }));
+    return entries.length === 0 ? [] : [{ heading, entries }];
+  };
   const Panel = found?.Panel ?? NotHereInSettings;
   return (
     <main className="mx-auto grid w-full max-w-[1200px] items-start gap-8 px-6 pt-8 pb-16 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
       <div className="flex flex-col gap-5">
         <h1 className="px-2.5 text-[28px] font-bold tracking-tight text-foreground">Settings</h1>
-        <SettingsNav sections={sections} current={found?.id} />
+        <Rail
+          label="Settings"
+          className="gap-6"
+          sections={[...half("Your account", "account"), ...half("Workspace", "workspace")]}
+        />
       </div>
       <div className="min-w-0 pt-1">
         <Panel session={session} api={api} />

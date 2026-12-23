@@ -3,20 +3,16 @@
 import Type, { type Static, type TArray, type TString, type TUnion } from "typebox";
 import { MetricDraft } from "../metrics/draft.ts";
 import { ICON_NAME } from "@dipper/contracts";
-import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
+import { draftBody } from "../drafts/schemas.ts";
+import { COLUMN_NAME, MODEL_NAME, SOURCE_NAME, TABLE_NAME } from "../model/names.ts";
 import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
 import { WarehouseInput } from "../model/warehouse-input.ts";
 import { lookupsInput } from "../model/lookups.ts";
 
-/** A cube's, member's, or mart's name. */
-/** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */
-const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
-/** A table's name with what comes before it, such as lake.marts.fct_orders. */
 /** The name of something new in queries, which its author may leave out. */
 const nameIn = (description: string) =>
   Type.Optional(Type.String({ pattern: MODEL_NAME, maxLength: 60, description }));
 const Title = Type.String({ minLength: 1, maxLength: 80, description: "The name people see." });
-const TABLE = "^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$";
 
 const Groups = (what: string): ReturnType<typeof Type.Array<ReturnType<typeof Type.String>>> =>
   Type.Array(Type.String({ minLength: 1 }), {
@@ -28,7 +24,7 @@ const Dimension = Type.Object(
   {
     column: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The column the dimension reads: the mart's, as mart.get names it, or a lookup's, by its name in the cube. Give this or sql, not both.",
       }),
@@ -96,7 +92,7 @@ const Segment = Type.Object(
   { additionalProperties: false },
 );
 
-const JoinColumn = Type.String({ pattern: COLUMN });
+const JoinColumn = Type.String({ pattern: COLUMN_NAME });
 
 /** How many rows of the joined cube each row meets: one, from many rows or from one. */
 export const JoinRelationship = Type.Optional(
@@ -116,14 +112,14 @@ const Join = Type.Object(
     }),
     column: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The column of this cube's mart to join on. Defaults to the one dbt's relationships test names.",
       }),
     ),
     to_column: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The unique column of the joined cube's mart. Defaults to the one dbt's relationships test names.",
       }),
@@ -172,7 +168,7 @@ export const CubeDraft = Type.Object(
     ),
     date: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The time dimension the cube's metrics are counted by, by its name in the cube, such as refunded_at. It must be one of the dimensions, of type time. Without one, the metrics have no Home tiles.",
       }),
@@ -228,8 +224,8 @@ export type CubeDraft = Static<typeof CubeDraft>;
 export function keyInput(description: string): TUnion<[TString, TArray<TString>]> {
   return Type.Union(
     [
-      Type.String({ pattern: COLUMN }),
-      Type.Array(Type.String({ pattern: COLUMN }), { minItems: 1, maxItems: 6 }),
+      Type.String({ pattern: COLUMN_NAME }),
+      Type.Array(Type.String({ pattern: COLUMN_NAME }), { minItems: 1, maxItems: 6 }),
     ],
     { description },
   );
@@ -237,15 +233,9 @@ export function keyInput(description: string): TUnion<[TString, TArray<TString>]
 
 /** A mart's table as Cube reads it, with what comes before it, such as lake.marts.fct_orders. */
 export function tableInput(description: string): TString {
-  return Type.String({ pattern: TABLE, maxLength: 200, description });
+  return Type.String({ pattern: TABLE_NAME, maxLength: 200, description });
 }
 
 /** A cube's stored draft: its definition, and who last changed it and when. */
-export const CubeDraftBody = Type.Object({
-  /** The cube's name in queries, such as refunds, which the draft is kept by. */
-  name: Type.String(),
-  definition: CubeDraft,
-  by: Type.String({ description: "The email of whoever last changed the draft." }),
-  at: Type.String({ description: "When they did, as an ISO time." }),
-});
+export const CubeDraftBody = draftBody(CubeDraft);
 export type CubeDraftBody = Static<typeof CubeDraftBody>;

@@ -14,7 +14,14 @@ import type { SendOp } from "../data/app-edit.ts";
 import { counted } from "../data/format.ts";
 import type { Gaps } from "../data/use-gaps.ts";
 import { usePage } from "../page.ts";
-import { BADGE, Counts, placeholdersLeft, sketchCounts, sketchLabel } from "./sketch-bar.tsx";
+import {
+  BADGE,
+  Counts,
+  placeholdersLeft,
+  PromoteAll,
+  sketchCounts,
+  sketchLabel,
+} from "./sketch-bar.tsx";
 
 const CHIP =
   "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-border-strong px-2.5 py-0.5 text-xs text-fg-3 hover:text-fg-2 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
@@ -126,17 +133,7 @@ function Actions({ promoteAll, add, close }: ActionsProps): ReactNode {
   };
   return (
     <div className="flex flex-wrap gap-2">
-      {promoteAll === undefined ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          data-dipper-launch=""
-          onClick={then(promoteAll)}
-        >
-          Promote all
-        </Button>
-      )}
+      {promoteAll === undefined ? null : <PromoteAll onClick={then(promoteAll)} />}
       {add === undefined ? null : (
         <Button type="button" variant="outline" size="xs" onClick={then(add)}>
           <StickyNoteIcon />

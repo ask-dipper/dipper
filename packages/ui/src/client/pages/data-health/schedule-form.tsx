@@ -6,7 +6,7 @@ import {
   type CalendarRequest,
   type CalendarTiming,
   type CalendarWindow,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -150,8 +150,8 @@ function ResumeTime({
         <DayPopover
           day={form.day || undefined}
           defaultMonth={now}
-          startMonth={new Date(now.getFullYear(), 0, 1)}
-          endMonth={new Date(now.getFullYear() + 10, 11, 31)}
+          first={new Date(now.getFullYear(), 0, 1)}
+          last={new Date(now.getFullYear() + 10, 11, 31)}
           trigger={form.day || "Choose a day"}
           onChange={(day) => {
             update({ day });
@@ -233,7 +233,6 @@ function Shift({ form, update }: { readonly form: Fields; readonly update: Updat
   );
 }
 
-type OneLoad = LoadList["loads"][number];
 interface FormProps {
   readonly selected: Choice[];
   readonly loads: readonly OneLoad[];

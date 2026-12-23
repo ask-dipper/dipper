@@ -5,7 +5,7 @@ import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { addDays, addUnits, todayIn, Unit } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 
-interface Axis {
+export interface Axis {
   readonly column: string;
   readonly unit: Unit;
 }
@@ -50,7 +50,6 @@ export function completeRows(
     return { rows: data.rows, warnings: [] };
   }
   const today = todayIn(context.timezone, context.now());
-  const boundary = today;
   const rows = data.rows.toSorted((a, b) =>
     String(a[axis.column]).localeCompare(String(b[axis.column])),
   );
@@ -58,7 +57,7 @@ export function completeRows(
   checkRange(includeIncomplete, axis.unit, range);
   const complete = includeIncomplete
     ? rows
-    : rows.filter((row) => isComplete(dayOf(row, axis.column), axis.unit, boundary, range));
+    : rows.filter((row) => isComplete(dayOf(row, axis.column), axis.unit, today, range));
   return {
     rows: complete,
     warnings:
@@ -82,11 +81,7 @@ function dayOf(row: QueryResult["rows"][number], column: string): string {
  * Do not turn a lag into a different duration by silently dropping missing periods, and say which
  * periods of which query (`label`, such as "The baseline query") are the trouble.
  */
-export function checkSpacing(rows: QueryResult["rows"], query: CubeQuery, label: string): void {
-  const axis = axisOf(query);
-  if (axis === undefined) {
-    return;
-  }
+export function checkSpacing(rows: QueryResult["rows"], axis: Axis, label: string): void {
   const missing: string[] = [];
   const repeated: string[] = [];
   let previous: string | undefined;
@@ -121,13 +116,9 @@ export function checkSpacing(rows: QueryResult["rows"], query: CubeQuery, label:
 /** Name the periods where an analyzed column is empty, which the service would only refuse. */
 export function checkValues(
   rows: QueryResult["rows"],
-  query: CubeQuery,
+  axis: Axis,
   check: { readonly fields: readonly string[]; readonly label: string },
 ): void {
-  const axis = axisOf(query);
-  if (axis === undefined) {
-    return;
-  }
   for (const field of check.fields) {
     const empty = rows
       .filter((row) => (row[field] ?? null) === null)
@@ -173,10 +164,10 @@ export function candidateSeasons(query: CubeQuery): number[] {
 function isComplete(
   day: string,
   unit: Unit,
-  boundary: string,
+  today: string,
   range: string | [string, string] | undefined,
 ): boolean {
-  if (addUnits(day, 1, unit) > boundary) {
+  if (addUnits(day, 1, unit) > today) {
     return false;
   }
   if (!Array.isArray(range)) {

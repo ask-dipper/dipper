@@ -20,26 +20,18 @@ export function toolResult(envelope: Envelope): CallToolResult {
     const text = `${envelope.error.code}: ${envelope.error.message}`;
     return { isError: true, content: [{ type: "text", text }] };
   }
-  const { result } = envelope;
+  const { result, asOf } = envelope;
+  const dated = asOf === undefined ? {} : { asOf };
   if (Value.Check(Screenshot, result)) {
     const { base64, mimeType, ...shown } = result;
-    const body = {
-      result: { ...shown, picture: "The screenshot follows as an image." },
-      ...(envelope.asOf === undefined ? {} : { asOf: envelope.asOf }),
-    };
-    return {
-      content: [
-        { type: "text", text: JSON.stringify(body) },
-        { type: "image", data: base64, mimeType },
-      ],
-      structuredContent: body,
-    };
+    const body = { result: { ...shown, picture: "The screenshot follows as an image." }, ...dated };
+    return appendPicture(structured(body), { base64, mimeType });
   }
-  return structured(envelope.asOf === undefined ? { result } : { result, asOf: envelope.asOf });
+  return structured({ result, ...dated });
 }
 
-/** Appends a captured draft image or unavailability note while preserving structuredContent. */
-export function appendDraftPicture(
+/** Appends an image, or a note that there is none, while preserving structuredContent. */
+export function appendPicture(
   called: CallToolResult,
   picture: { readonly base64: string; readonly mimeType: string } | string,
 ): CallToolResult {
