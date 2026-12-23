@@ -55,14 +55,34 @@ export const stale = (id: string): CommandError =>
     `The draft of ${id} changed since you read it. Read it again, then make your change.`,
   );
 
+/**
+ * Throws when the draft isn't at the version the caller read. A caller that names none takes the
+ * draft as it is now.
+ */
+export function mustBeAt(
+  id: string,
+  stored: { readonly version: number; readonly draft: unknown },
+  expected: number | undefined,
+  options?: ConflictWording,
+): void {
+  if (expected !== undefined && !isVersion(stored, expected)) {
+    throw versionConflict(id, stored, expected, options);
+  }
+}
+
+/** What the caller was doing, and the command that reads the draft again. */
+interface ConflictWording {
+  readonly action?: "edit" | "publish" | "discard";
+  readonly readWith?: string;
+}
+
 /** Clear conflict message distinguishing closed drafts, existing drafts (expected 0), and stale versions. */
-export function versionConflict(
+function versionConflict(
   id: string,
   stored: { readonly version: number; readonly draft: unknown },
   expected: number,
-  options: { readonly action?: "edit" | "publish" | "discard"; readonly readWith?: string } = {},
+  { action = "edit", readWith = "draft.get" }: ConflictWording = {},
 ): CommandError {
-  const { action = "edit", readWith = "draft.get" } = options;
   if (stored.draft === undefined) {
     const suffix =
       action === "edit"

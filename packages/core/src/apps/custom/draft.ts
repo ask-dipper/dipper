@@ -15,7 +15,7 @@ import { parse, parseDocument, stringify, type Document } from "yaml";
 import { accessNames, hasRole } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
 import type { Context } from "../../command.ts";
-import { isVersion, stale, storeOf, versionConflict, type Stored } from "../../drafts/store.ts";
+import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
@@ -314,9 +314,7 @@ async function changeCustomDraft(
     async () => {
       const opened = await openCustom(context, id, { change: true });
       const { stored } = opened;
-      if (expected !== undefined && !isVersion(stored, expected)) {
-        throw versionConflict(id, stored, expected, { action, readWith: "app.draft.get" });
-      }
+      mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
       if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
         throw stale(id);
@@ -743,12 +741,7 @@ export async function publishCustomDraft(
   expected?: number,
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
-  if (expected !== undefined && !isVersion(checked.stored, expected)) {
-    throw versionConflict(id, checked.stored, expected, {
-      action: "publish",
-      readWith: "app.draft.get",
-    });
-  }
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const { draft, custom } = customDraftIn(checked);
   const evaluated = evaluateDraft(context, checked, draft, custom);
   if (evaluated.drift) {

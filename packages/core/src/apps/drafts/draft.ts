@@ -13,9 +13,9 @@ import { fileStore, type Report } from "../../drafts/file.ts";
 import {
   isVersion,
   memoryDrafts,
+  mustBeAt,
   stale,
   storeOf,
-  versionConflict,
   type Stored,
 } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
@@ -390,12 +390,7 @@ export async function changeAppDraft(
     context.repoDir,
     async () => {
       const opened = await openedAs(context, id, true, true);
-      if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw versionConflict(id, opened.stored, expected, {
-          action: "edit",
-          readWith: "app.draft.get",
-        });
-      }
+      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
       const draft = current(context, opened, id);
       if (draft === undefined) {
         throw new CommandError("not_found", `There is no app ${id}.`);
@@ -497,12 +492,7 @@ export async function publishAppDraft(
   expected?: number,
 ): Promise<PublishedApp> {
   const checked = await openAppDraft(context, id, { change: true });
-  if (expected !== undefined && !isVersion(checked.stored, expected)) {
-    throw versionConflict(id, checked.stored, expected, {
-      action: "publish",
-      readWith: "app.draft.get",
-    });
-  }
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
   const state = stateOf(context, checked, draft);
   const doc = state.doc.clone();
