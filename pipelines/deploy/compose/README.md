@@ -277,47 +277,50 @@ resuming schedules. Test recovery in a separate project.
 
 ## CI checks
 
-The repository's `.github/workflows/pipelines.yml` runs on GitHub's hosted `ubuntu-24.04` runner,
-which is free for a public repository. A manual run can choose Blacksmith's
-4-core ARM runner, `blacksmith-4vcpu-ubuntu-2404-arm`, with its `runner`
-input, for when GitHub's runners are unavailable; Blacksmith bills its own
-minutes. Both use the same Ubuntu image with Docker; each job installs
-Compose 5 for the machine's architecture ([`deploy/actions/setup-stack`](../actions/setup-stack/action.yml)).
+The repository's `.github/workflows/pipelines.yml` runs on GitHub's hosted
+`ubuntu-24.04` runner, which is free for a public repository. A manual run can
+choose Blacksmith's 4-core ARM runner, `blacksmith-4vcpu-ubuntu-2404-arm`, with
+its `runner` input, for when GitHub's runners are unavailable; Blacksmith bills
+its own minutes. Both use the same Ubuntu image with Docker; each job installs
+Compose 5 for the machine's architecture
+([`deploy/actions/setup-stack`](../actions/setup-stack/action.yml)).
 
 The `route` job scans the repository's full history for secrets with gitleaks,
-using the `.gitleaks.toml` at its root, and chooses the lanes. Each lane is a `gate` job on a
-machine of its own, side by side: a package (`ci check <package>`), the stack
-(`ci verify --stack-only`: the configuration checks, `ci up` and
-`ci smoke`), or the upgrade rehearsal (`ci upgrade`). Each checks out `pipelines/` alone,
-and the `alone` job runs the host checks on a copy of it in an empty
-repository ([`check-alone.sh`](../../scripts/check-alone.sh)). Only a push to
-`main` that changes `pipelines/` or the workflow starts it; a pushed branch or a pull request does not, to save
-runner minutes, so a change is checked on `main` after it merges, and a local
-check before that is optional. A push to `main` compares with the last
-push that passed on `main`, so the next run also checks the changes of a
-cancelled or failed run, and runs the lanes the change router selects with
-`--base`, or every lane when the workflow itself changed. Integration does not rerun unrelated package checks. A run started
-by hand, on any branch (`gh workflow run pipelines.yml --ref BRANCH`), runs every
+using the `.gitleaks.toml` at its root, and chooses the lanes. Each lane is a
+`gate` job on a machine of its own, side by side: a package (`ci check
+<package>`), the stack (`ci verify --stack-only`: the configuration checks, `ci
+up` and `ci smoke`), or the upgrade rehearsal (`ci upgrade`). Each checks out
+`pipelines/` alone, and the `alone` job runs the host checks on a copy of it in
+an empty repository ([`check-alone.sh`](../../scripts/check-alone.sh)). Only a
+push to `main` that changes `pipelines/` or the workflow starts it; a pushed
+branch or a pull request does not, to save runner minutes, so a change is
+checked on `main` after it merges, and a local check before that is optional. A
+push to `main` compares with the last push that passed on `main`, so the next
+run also checks the changes of a cancelled or failed run, and runs the lanes
+the change router selects with `--base`, or every lane when the workflow itself
+changed. Integration does not rerun unrelated package checks. A run started by
+hand, on any branch (`gh workflow run pipelines.yml --ref BRANCH`), runs every
 lane and every dbt test, unless its `scope` input is `changed`. Each run uses
 its own Compose project per lane, so cleanup removes its volumes.
 
-Pipelines has two channels
-([ADR 0083](../../docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md)).
-Once a push's lanes pass, the `nightly` job moves the `pipelines-nightly` tag and the
-"Pipelines nightly" prerelease to that commit, only ever forward. A newer
-push cancels an older push's run. Each night, and on a run started by hand on
-`main`, a `CHANGELOG.md` with entries under `## Unreleased` makes a stable
-release ([ADR 0082](../../docs/adrs/0082-release-every-passing-push-to-main.md)):
-the route refuses a change to `VERSION` or the sample pin since the last
-release that the release job did not make, every lane runs, and once all
-pass, the `release` job runs `scripts/release.py`, commits
-"Release Pipelines v<version>" to `main`, tags it `pipelines-v<version>` and
-publishes a GitHub release. When `pipelines/` or the workflow changed on `main`
-during the checks, it releases nothing, and the next stable run releases; a
-Dipper commit does not hold it back. A stable run is never cancelled, so a release is never cut off
-halfway. A night without entries runs only the upgrade rehearsal, unless
-Pipelines has not changed for a day. To retry a failed `release` or `nightly`
-job alone, re-run the run's failed jobs.
+Pipelines has two channels ([ADR
+0083](../../docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md)).
+Once a push's lanes pass, the `nightly` job moves the `pipelines-nightly` tag
+and the "Pipelines nightly" prerelease to that commit, only ever forward. A
+newer push cancels an older push's run. Each night, and on a run started by
+hand on `main`, a `CHANGELOG.md` with entries under `## Unreleased` makes a
+stable release ([ADR
+0082](../../docs/adrs/0082-release-every-passing-push-to-main.md)): the route
+refuses a change to `VERSION` or the sample pin since the last release that the
+release job did not make, every lane runs, and once all pass, the `release` job
+runs `scripts/release.py`, commits "Release Pipelines v<version>" to `main`,
+tags it `pipelines-v<version>` and publishes a GitHub release. When
+`pipelines/` or the workflow changed on `main` during the checks, it releases
+nothing, and the next stable run releases; a Dipper commit does not hold it
+back. A stable run is never cancelled, so a release is never cut off halfway. A
+night without entries runs only the upgrade rehearsal, unless Pipelines has not
+changed for a day. To retry a failed `release` or `nightly` job alone, re-run
+the run's failed jobs.
 
 Running the same checks locally is optional, for faster feedback while
 iterating. For package changes, start with

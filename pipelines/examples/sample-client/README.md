@@ -72,9 +72,9 @@ ADR 0036:
 
 To run the newest changes before their release, pin `TOOLKIT_VERSION=nightly`
 and build its images with `./scripts/platform local release nightly`, after
-the same fetch. Nightly passed only the checks its changes
-need, and its upgrade steps are the `## Unreleased` entries its prerelease
-lists. Build it again to move to a newer nightly.
+the same fetch. Nightly passed only the checks its changes need, and its
+upgrade steps are the `## Unreleased` entries its prerelease lists. Build it
+again to move to a newer nightly.
 
 Upgrade one client at a time. To roll back, redeploy the previous version.
 When a release notes that it changes stored data, fix forward instead.
