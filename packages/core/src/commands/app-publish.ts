@@ -5,8 +5,6 @@ import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Type from "typebox";
-import { Value } from "typebox/value";
-import { parse } from "yaml";
 import {
   changeAppDraft,
   openAppDraft,
@@ -26,11 +24,11 @@ import {
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
-import { canLock } from "../apps/permissions.ts";
+import { mustRestore } from "../apps/permissions.ts";
 import { fileAt, fileLog, isGitRoot } from "../repo/git.ts";
-import { AppId, type App } from "@dipper/contracts";
+import { AppId } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 
 export const appPublish = defineCommand({
@@ -100,28 +98,6 @@ async function versionAt(repoDir: string, id: string, commit: string): Promise<s
   return text;
 }
 
-/** The `access` an app file names, whether or not the rest of it still checks. */
-function accessIn(text: string): unknown {
-  const value: unknown = parse(text);
-  return typeof value === "object" && value !== null && "access" in value
-    ? value.access
-    : undefined;
-}
-
-/**
- * Throws unless the person may restore this version. A version shared with other people than the
- * app is now could show its old content to people who couldn't see it then, so only the app's
- * owner and admins restore one.
- */
-function mayRestore(app: App, text: string, context: Context): void {
-  if (!Value.Equal(accessIn(text), app.access) && !canLock(app, context.person)) {
-    throw new CommandError(
-      "forbidden",
-      "That version was shared with different people, so only the app's owner and admins can restore it.",
-    );
-  }
-}
-
 export const appRestoreVersion = defineCommand({
   name: "app.restore_version",
   description:
@@ -151,7 +127,7 @@ export const appRestoreVersion = defineCommand({
     // Who may edit the app comes first, so a locked app says so before any version is read.
     const { app } = await openAppDraft(context, id, { change: true });
     const text = await versionAt(context.repoDir, id, commit);
-    mayRestore(app, text, context);
+    mustRestore(app, text, context.person);
     const entry: DraftEntry = {
       kind: "restore",
       id: randomUUID(),

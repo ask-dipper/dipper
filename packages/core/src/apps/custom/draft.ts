@@ -10,10 +10,8 @@ import {
   type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
-import { Value } from "typebox/value";
-import { parse, parseDocument, stringify, type Document } from "yaml";
-import { accessNames, hasRole } from "../../access/access.ts";
-import { readAccessFile } from "../../access/file.ts";
+import { parseDocument, stringify, type Document } from "yaml";
+import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
@@ -21,19 +19,24 @@ import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
-import type { PublishedApp } from "../drafts/draft.ts";
-import { appIn, changedSince, formatted, hashOf, withSettings } from "../drafts/replay.ts";
+import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
+import {
+  appIn,
+  changedSince,
+  formatted,
+  hashOf,
+  SETTINGS,
+  withSettings,
+} from "../drafts/replay.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
-import { appCan, canLock, canSee, mustEdit } from "../permissions.ts";
+import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 
 type StoredDraft = Stored<DraftBody>;
-
-const RESTORE_SETTINGS: readonly string[] = ["id", "owner", "locked", "access", "archived"];
 
 function starterEntry(title: string): string {
   return `import { useEffect, useState } from "react";
@@ -133,12 +136,6 @@ function parseCheckedApp(
   }
   const folder = folderProblems(id, checked.app);
   return folder.length === 0 ? { app: checked.app, problems: [] } : { problems: folder };
-}
-
-async function cubeProblems(context: Context, app: App): Promise<string[]> {
-  const access = await readAccessFile(context.repoDir);
-  const { repoDir, cube, weekStart } = context;
-  return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
 }
 
 /** True when the app is a published custom app or has an unpublished custom app draft. */
@@ -673,7 +670,7 @@ export async function checkCustomPackage(
   draft = false,
 ): Promise<CustomCheckResult> {
   const pkg = await readCustomPackage(context, id, draft);
-  const cube = await cubeProblems(context, pkg.app);
+  const cube = await appCubeProblems(context, pkg.app);
   const problems = [...pkg.problems, ...cube];
   return { id, ok: problems.length === 0, draft, problems, review: pkg.review };
 }
@@ -711,13 +708,6 @@ function fileChangesForPublish(
   return changes;
 }
 
-function publishConflict(id: string): CommandError {
-  return new CommandError(
-    "conflict",
-    `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
-  );
-}
-
 async function clearPublishedDraft(
   context: Context,
   id: string,
@@ -750,7 +740,7 @@ export async function publishCustomDraft(
       `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
     );
   }
-  const cube = evaluated.app === undefined ? [] : await cubeProblems(context, evaluated.app);
+  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
   const problems = [...evaluated.problems, ...cube];
   if (evaluated.app === undefined || problems.length > 0) {
     throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
@@ -838,13 +828,6 @@ export async function discardCustomDraft(
   });
 }
 
-function accessIn(text: string): unknown {
-  const value: unknown = parse(text);
-  return typeof value === "object" && value !== null && "access" in value
-    ? value.access
-    : undefined;
-}
-
 function buildRestoredFiles(
   snapshotFiles: Readonly<Record<string, string>>,
   tables: Readonly<Record<string, unknown>>,
@@ -865,15 +848,7 @@ function prepareRestoredPackage(
   opened: OpenedCustom,
   snapshot: { readonly appYaml: string; readonly files: Record<string, string> },
 ): { readonly appYaml: string; readonly files: Record<string, string>; readonly summary: string } {
-  if (
-    !Value.Equal(accessIn(snapshot.appYaml), opened.app.access) &&
-    !canLock(opened.app, context.person)
-  ) {
-    throw new CommandError(
-      "forbidden",
-      "That version was shared with different people, so only the app's owner and admins can restore it.",
-    );
-  }
+  mustRestore(opened.app, snapshot.appYaml, context.person);
   const merged = mergePreservedTables(
     parseTablesIn(opened.publishedFiles ?? {}).tables,
     parseTablesIn(snapshot.files).tables,
@@ -887,7 +862,7 @@ function prepareRestoredPackage(
   const appYaml = withSettings(
     formatted(snapshot.appYaml),
     formatted(opened.publishedText ?? snapshot.appYaml),
-    RESTORE_SETTINGS,
+    SETTINGS,
   ).toString();
   const checked = parseCheckedApp(id, appYaml, context);
   if (checked.app === undefined || checked.app.custom === undefined) {

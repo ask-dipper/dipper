@@ -2,7 +2,9 @@
 // Members must exist, the app's `access` must be no wider than its members allow, and weekly
 // buckets need the client's custom week, as buckets of minutes need theirs (concept/access.md,
 // concept/datasets.md#dates).
-import type { AccessNames } from "../access/access.ts";
+import { accessNames, type AccessNames } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import type { Context } from "../command.ts";
 import { loadMeta, type CubeConnection, type Members } from "../cube/client.ts";
 import {
   incompatibleSplitProblems,
@@ -34,8 +36,10 @@ export async function validateApps(repo: Repo): Promise<FileReport[]> {
 }
 
 /** One app's checks that need Cube, as `dipper validate` runs them, for an app about to publish. */
-export async function appCubeProblems(app: App, repo: Repo): Promise<string[]> {
-  return cubeProblems(app, repo, lookupFor(repo.cube));
+export async function appCubeProblems(context: Context, app: App): Promise<string[]> {
+  const { repoDir, cube, weekStart } = context;
+  const names = accessNames(await readAccessFile(repoDir));
+  return cubeProblems(app, { repoDir, cube, weekStart, ...names }, lookupFor(cube));
 }
 
 /** What the app checks read from Cube, each read once for all the apps they check. */

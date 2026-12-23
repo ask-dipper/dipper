@@ -6,8 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { accessNames, hasRole } from "../../access/access.ts";
-import { readAccessFile } from "../../access/file.ts";
+import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { fileStore, type Report } from "../../drafts/file.ts";
 import {
@@ -437,12 +436,6 @@ export function withEntries(
   };
 }
 
-async function cubeProblems(context: Context, app: App): Promise<string[]> {
-  const access = await readAccessFile(context.repoDir);
-  const { repoDir, cube, weekStart } = context;
-  return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
-}
-
 async function writePublished(
   context: Context,
   file: string,
@@ -475,7 +468,8 @@ async function releaseDraft(
   return undefined;
 }
 
-function publishConflict(id: string): CommandError {
+/** The draft or the published file moved on while a publish was being checked. */
+export function publishConflict(id: string): CommandError {
   return new CommandError(
     "conflict",
     `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
@@ -500,7 +494,7 @@ export async function publishAppDraft(
   const problems =
     app === undefined || state.problems.length > 0
       ? state.problems
-      : await cubeProblems(context, app);
+      : await appCubeProblems(context, app);
   if (app === undefined || problems.length > 0) {
     throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
   }

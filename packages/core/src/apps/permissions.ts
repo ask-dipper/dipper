@@ -1,5 +1,7 @@
 // Who can see and change an app (concept/access.md, concept/edit-lifecycle.md). Every surface gets
 // these rules from the command layer, which also tells the page what to offer (AppCan).
+import { Value } from "typebox/value";
+import { parse } from "yaml";
 import { hasRole, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import type { App, AppCan } from "@dipper/contracts";
@@ -77,6 +79,28 @@ export function mustEdit(item: Titled, person: Person): void {
     throw new CommandError(
       "forbidden",
       `${item.title} is locked, so only its owner and admins can change it.`,
+    );
+  }
+}
+
+/** The `access` an app file names, whether or not the rest of it still checks. */
+function accessIn(text: string): unknown {
+  const value: unknown = parse(text);
+  return typeof value === "object" && value !== null && "access" in value
+    ? value.access
+    : undefined;
+}
+
+/**
+ * Throws unless the person may restore this version. A version shared with other people than the
+ * app is now could show its old content to people who couldn't see it then, so only the app's
+ * owner and admins restore one.
+ */
+export function mustRestore(app: Shared, text: string, person: Person): void {
+  if (!Value.Equal(accessIn(text), app.access) && !canLock(app, person)) {
+    throw new CommandError(
+      "forbidden",
+      "That version was shared with different people, so only the app's owner and admins can restore it.",
     );
   }
 }

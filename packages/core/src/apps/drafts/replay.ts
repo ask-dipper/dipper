@@ -35,7 +35,7 @@ export function appIn(doc: Document, weekStart: Weekday): App | undefined {
  * The parts of the app file a restore leaves as they are: its settings, which their own commands
  * change and commit (concept/interface.md#app-and-hub-pages), so a restore can't unlock an app.
  */
-const SETTINGS = ["id", "owner", "locked", "access", "archived"];
+export const SETTINGS = ["id", "owner", "locked", "access", "archived"];
 
 /**
  * The settings a draft never changes, which a publish takes from the published file as it is now,
