@@ -4,23 +4,19 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from acme_seed.catalog import CENT
 from acme_seed.dice import Dice
-from acme_seed.plans import CENT, OrderPlan
-from acme_seed.rows import SHOP_ID, StagedRow, gid, timestamp
+from acme_seed.rows import SHOP_ID, JsonObject, StagedRow, gid, timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from acme_seed.plans import OrderPlan
 
 HANDLING_FEE = Decimal("6.00")
 OPEN_WINDOW_DAYS = 5
 DECEMBER = 12
 LATE_DEC_EXCHANGE_DAY = 10
-
-
-def _line_net_amount(plan: OrderPlan, index: int) -> Decimal:
-    item = plan.items[index]
-    discount = plan.discount.of(item.total) if plan.discount else Decimal(0)
-    return (item.total - discount).quantize(CENT)
 
 
 def _return_state(created: datetime, now: datetime, dice: Dice) -> str:
@@ -29,32 +25,56 @@ def _return_state(created: datetime, now: datetime, dice: Dice) -> str:
     return "cancelled" if dice.chance("cancel_return", 0.04) else "closed"
 
 
+def _header(
+    plan: OrderPlan,
+    suffix: str,
+    state: str,
+    created: datetime,
+    updated: datetime,
+    amounts: JsonObject,
+) -> StagedRow:
+    """A return's header row. A money column that ``amounts`` leaves out is zero."""
+    return (
+        "stg_loop_returns__headers",
+        {
+            "shop_id": SHOP_ID,
+            "return_id": f"loop-{plan.number}-{suffix}",
+            "order_id": gid("Order", plan.number),
+            "return_state": state,
+            "created_at": timestamp(created),
+            "updated_at": timestamp(updated),
+            "currency_code": "USD",
+            "refund_amount": "0.00",
+            "handling_fee_amount": "0.00",
+            "gift_card_amount": "0.00",
+            "exchange_total_amount": "0.00",
+            "upsell_amount": "0.00",
+            **amounts,
+        },
+    )
+
+
 def _cash_or_credit_return(
     plan: OrderPlan, now: datetime, item_index: int, created: datetime
 ) -> StagedRow:
-    amount = _line_net_amount(plan, item_index)
+    item = plan.items[item_index]
+    amount = item.total - plan.discount_on(item)
     dice = Dice(("loop_cash", plan.number))
     to_gift_card = dice.chance("gift_card_save", 0.22)
     fee = Decimal(0) if to_gift_card or not dice.chance("fee", 0.45) else HANDLING_FEE
     refund = Decimal(0) if to_gift_card else max(Decimal(0), amount - fee)
     gift_card = amount if to_gift_card else Decimal(0)
-    updated = min(now, created + timedelta(days=3))
-    return (
-        "stg_loop_returns__headers",
+    return _header(
+        plan,
+        "1",
+        _return_state(created, now, dice),
+        created,
+        min(now, created + timedelta(days=3)),
         {
-            "shop_id": SHOP_ID,
-            "return_id": f"loop-{plan.number}-1",
-            "order_id": gid("Order", plan.number),
-            "return_state": _return_state(created, now, dice),
-            "created_at": timestamp(created),
-            "updated_at": timestamp(updated),
-            "currency_code": "USD",
             "return_total_amount": str(amount),
             "refund_amount": str(refund),
             "handling_fee_amount": str(fee),
             "gift_card_amount": str(gift_card),
-            "exchange_total_amount": "0.00",
-            "upsell_amount": "0.00",
         },
     )
 
@@ -81,27 +101,22 @@ def _exchange_return(plan: OrderPlan, now: datetime) -> StagedRow | None:
     created = plan.created + timedelta(days=wait_days)
     if created > now:
         return None
-    amount = _line_net_amount(plan, 0)
+    item = plan.items[0]
+    amount = item.total - plan.discount_on(item)
     is_gift_card = dice.chance("credit", 0.18)
     exchange_total = Decimal(0) if is_gift_card else amount
     gift_card = amount if is_gift_card else Decimal(0)
     upsell = Decimal(0)
     if not is_gift_card and dice.chance("upsell", 0.36):
         upsell = Decimal(str(round(dice.between("upsell_amt", 8, 26), 2))).quantize(CENT)
-    updated = min(now, created + timedelta(days=2))
-    return (
-        "stg_loop_returns__headers",
+    return _header(
+        plan,
+        "x",
+        _return_state(created, now, dice),
+        created,
+        min(now, created + timedelta(days=2)),
         {
-            "shop_id": SHOP_ID,
-            "return_id": f"loop-{plan.number}-x",
-            "order_id": gid("Order", plan.number),
-            "return_state": _return_state(created, now, dice),
-            "created_at": timestamp(created),
-            "updated_at": timestamp(updated),
-            "currency_code": "USD",
             "return_total_amount": str(amount),
-            "refund_amount": "0.00",
-            "handling_fee_amount": "0.00",
             "gift_card_amount": str(gift_card),
             "exchange_total_amount": str(exchange_total),
             "upsell_amount": str(upsell),

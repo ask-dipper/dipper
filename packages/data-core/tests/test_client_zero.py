@@ -4,27 +4,20 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from acme_seed.load import FIRST_DAY, ZONE, open_lake, seed
+from acme_seed.load import FIRST_DAY, open_lake, seed
 from acme_seed.orders import order_rows
 from acme_seed.plans import black_friday, day_plans, orders_on
 from acme_seed.sessions import acme_sessions
-from acme_test_data import at, required_int, required_str
+from acme_test_data import at, plans_from, required_int, required_str
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from acme_seed.plans import OrderPlan
     from acme_seed.rows import JsonObject
 
 
-def plans_from(first: date, last: date) -> list[OrderPlan]:
-    """Every order placed from ``first`` through ``last``."""
-    days = (last - first).days + 1
-    return [plan for n in range(days) for plan in day_plans(first + timedelta(n), ZONE)]
-
-
 def test_returns_only_appear_after_they_happen() -> None:
-    plan = next(plan for plan in day_plans(date(2025, 1, 2), ZONE) if plan.returned)
+    plan = next(plan for plan in day_plans(date(2025, 1, 2)) if plan.returned)
     assert plan.returned is not None
     returned = plan.returned[0]
     earlier = list(order_rows(plan, returned - timedelta(seconds=1)))
@@ -71,10 +64,10 @@ def test_each_seed_replaces_staging_and_updates_coverage(tmp_path: Path) -> None
 
 def test_each_hours_completed_checkouts_are_its_web_orders() -> None:
     day = date(2025, 3, 4)
-    rows = acme_sessions(day, ZONE, at("2025-04-01T00:00:00Z"))
+    rows = acme_sessions(day, at("2025-04-01T00:00:00Z"))
     web = Counter(
         plan.created.replace(minute=0, second=0).astimezone(UTC)
-        for plan in day_plans(day, ZONE)
+        for plan in day_plans(day)
         if plan.channel == "web"
     )
     completed = Counter[datetime]()
@@ -87,7 +80,7 @@ def test_each_hours_completed_checkouts_are_its_web_orders() -> None:
 
 def test_sessions_convert_like_a_store_and_more_over_cyber_weekend() -> None:
     def conversion(day: date) -> float:
-        rows = acme_sessions(day, ZONE, at("2026-01-01T00:00:00Z"))
+        rows = acme_sessions(day, at("2026-01-01T00:00:00Z"))
         people = [row for row in rows if row["is_bot"] is False]
         done = sum(required_int(row, "sessions_that_completed_checkout") for row in people)
         return done / sum(required_int(row, "sessions") for row in people)
@@ -98,8 +91,8 @@ def test_sessions_convert_like_a_store_and_more_over_cyber_weekend() -> None:
 
 def test_a_days_sessions_grow_as_its_hours_pass() -> None:
     day = date(2025, 3, 4)
-    midday = acme_sessions(day, ZONE, at("2025-03-04T17:30:00Z"))
-    whole = acme_sessions(day, ZONE, at("2025-03-06T00:00:00Z"))
+    midday = acme_sessions(day, at("2025-03-04T17:30:00Z"))
+    whole = acme_sessions(day, at("2025-03-06T00:00:00Z"))
 
     assert max(
         at(required_str(row, "hour_started_at")).replace(tzinfo=UTC) for row in midday
