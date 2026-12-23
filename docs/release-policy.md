@@ -54,7 +54,7 @@ your call, and decides the next version.
 
 The [check workflow](../.github/workflows/check.yml) runs after merge, not on pull requests.
 
-**Nightly, on each push to main.** The workflow runs checks and selects tests for everything
+**Nightly, on each push to main that changes Dipper's own files.** The workflow runs checks and selects tests for everything
 since the last passing push. A newer push cancels an older one and includes its changes. After
 the checks pass, the workflow advances the `nightly` tag and updates one GitHub prerelease with
 the tested commit and its `## Unreleased` entries, even if there are none. It never moves the tag
@@ -69,9 +69,11 @@ entries, even if the last push was days ago, the workflow:
 3. Commits `VERSION` and `CHANGELOG.md` to `main` as "Release v<version>", tags that commit
    `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
-A push does not cancel a stable run. If `main` moves during its checks, the next scheduled or
-manual run releases the changes together. With no pending entries there is no new version. The
-schedule still runs all unit tests if `main` changed in the past 25 hours.
+A push does not cancel a stable run. If Dipper's own files change on `main` during its checks, the
+next scheduled or manual run releases the changes together. A push that changed only `pipelines/`,
+such as a Pipelines release, doesn't hold Dipper's back: `scripts/release-push.sh` puts the release
+commit on `main` as it is then. With no pending entries there is no new version. The schedule still
+runs all unit tests if Dipper's own files changed in the past 25 hours.
 
 If a publishing job fails, re-run the failed jobs. When `VERSION` has a tag but no GitHub release,
 the next passing run on `main` also recovers the release from the tag's notes. Only the stable
