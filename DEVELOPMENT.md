@@ -112,6 +112,14 @@ run it, and an example when one is available. Add `--as <email>` to help to filt
 that person's role and account permissions. An app's own sharing and lock can still prevent a call.
 Run `pnpm dipper feedback-review` to read chat ratings and unanswered questions from the stack's database. It takes `--days`, not `--as`.
 
+`--as` runs a command on this machine's stack: through its web server when one is up, whichever port
+it took, and otherwise in the CLI's own process. Add `--local` to always use the CLI's process, such
+as to try a change to a command before you restart the server. To work on a hosted Dipper instead,
+run `pnpm dipper login <address>` and leave out `--as`
+([guide](docs/guide/terminal.md), [spec](concept/commands.md#the-cli)).
+
+`--out <path>` saves the file a command returns, and `--out -` writes it to stdout.
+
 For a longer command input, use `--input-file query.json` instead of inline JSON. Use
 `--input-file -` to read JSON piped from another command. In scripts, add `--json` so workspace
 calls write one JSON result even if the arguments, file, or workspace settings are invalid.

@@ -25,7 +25,7 @@ Open your account menu in the top right corner and choose **Settings**:
   pick an accent color (**Coral**, **Tangerine**, **Forest**, **Ocean**,
   **Grape** or **Graphite**). Appearance applies to your current browser only.
 - **Tokens:** Create read-only personal API tokens (lasting 7, 30 or 90 days)
-  for local tools like Claude Code, or revoke tokens you no longer need. Each
+  for local tools like Claude Code and [the `dipper` command in CI](terminal.md), or revoke tokens you no longer need. Each
   token is shown only once when you choose **Make token**, and can only read
   data you already have access to.
 

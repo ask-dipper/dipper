@@ -41,6 +41,7 @@ An MCP connection is on one of two profiles, which decides the commands it is of
 
 `dipper mcp --as <email>` serves the same tools over stdio to an agent on the developer's own machine, such as Claude Code, Cursor, or Claude Desktop. It is for building Dipper: a new command can be run and tested by an agent before any page exists for it.
 
+- **For a Dipper on another machine**, `dipper mcp` without `--as` carries the agent's messages to that Dipper's `/mcp` with the CLI's own sign-in ([the CLI](commands.md#the-cli)). What the agent may do is what that sign-in allows, so `--profile` and `--read-only` are refused there: sign in with `dipper login --read-only` instead. The rest of this list is about a stack on this machine.
 - It runs against the client the CLI does: `DIPPER_CLIENT_DIR`, or Acme. Like the CLI's `--as`, there is no sign-in: whoever starts the process names the person, and it refuses a person `access.yaml` doesn't list before it serves anything. So it is for a developer's machine, as the CLI is, and never listens on a network.
 - It is on the developer profile and may make changes unless told otherwise. `--profile analyst` offers exactly what Claude and ChatGPT get, and `--read-only` refuses every change and hides the tools that make them, so the analyst's experience can be tried locally.
 - Standard output carries only MCP messages. Warnings and errors go to standard error. Start it with `pnpm --silent dipper mcp`, since pnpm otherwise prints the script's name first.
