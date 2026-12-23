@@ -54,7 +54,11 @@ const KEY = `    dimensions:
 const CUBE = `${HEAD}${FIRST}${SECOND}${THIRD}${FOURTH}${KEY}${TYPE}${SIZE}${SKU}${TAIL}`;
 
 async function run(command: string, input: unknown): Promise<Envelope> {
-  return runCommand(command, input, await contextFor(config, "dev@acme.com", { name: "cli" }));
+  return runCommand(
+    command,
+    input,
+    await contextFor(config, "dev@acme.com", { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 /** Starts the cube's draft with these replacements, and gives the draft's version. */
@@ -113,7 +117,11 @@ it("adds a metric and one that reads it in one draft, which Cube then answers fo
     result: { changes: ["Adds the metrics base, twice."], version },
   });
   // Cube answers for both from the draft, before anything is published.
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const text = CUBE.replace(KEY, `${metric("base")}${twice}${KEY}`);
   const plan = await planCubeEdit(context, {
     cube: NAME,

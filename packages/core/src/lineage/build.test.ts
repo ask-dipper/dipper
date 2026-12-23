@@ -143,7 +143,7 @@ describe("buildLineage", () => {
 
     const context: Context = {
       person: findPerson(acmeAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",
@@ -459,7 +459,7 @@ groups: { finance: Finance, marketing: Marketing }
 
     const context: Context = {
       person: findPerson(restrictedAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",
@@ -550,7 +550,7 @@ groups: { finance: Finance, marketing: Marketing }
 
     const context: Context = {
       person: findPerson(acmeAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",

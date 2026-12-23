@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./browser": "./src/browser.ts"
+    "./browser": "./src/browser.ts",
+    "./device-request": "./src/access/device-request.ts",
+    "./operator-token": "./src/access/operator-token.ts"
   },
   "dependencies": {
     "@dipper/contracts": "workspace:*",

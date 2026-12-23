@@ -13,8 +13,16 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
   await makeAcmeRepo(config.repoDir);
-  const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
-  const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const maya = await contextFor(config, "maya@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
+  const sam = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   await seedDemo(maya);
   const app = "promotion-plan";
   const opened = await runCommand("app.get", { app }, sam);
@@ -61,8 +69,16 @@ test("demo resumes setup before preview or sharing and skips archived dashboards
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
   await makeAcmeRepo(config.repoDir);
-  const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
-  const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const maya = await contextFor(config, "maya@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
+  const sam = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const app = "promotion-plan";
   const title = "Setting up Acme promotion plan";
   expect(await runCommand("app.workbook.create", { app, title }, maya)).toMatchObject({ ok: true });

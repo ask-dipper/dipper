@@ -143,8 +143,12 @@ async function verify(folder: string, table: string) {
   ) {
     throw new Error("Wrong warehouse for this fixture.");
   }
-  const developer = await contextFor(config, DEVELOPER, { name: "cli" });
-  const viewer = await contextFor(config, VIEWER, { name: "cli" });
+  const developer = await contextFor(config, DEVELOPER, {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
+  const viewer = await contextFor(config, VIEWER, { name: "cli", via: "process", scope: "write" });
   await modeled(developer, viewer);
   await developerSql(table, developer, viewer);
 }

@@ -16,7 +16,11 @@ const COGS = "margins.cost_of_goods_sold";
 const AS_OF: unknown = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
 async function query(email: string, input: unknown) {
-  return runCommand("query.run", input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    "query.run",
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 describe("query.run against Cube", () => {

@@ -121,7 +121,7 @@ export const sourceKeySet = defineCommand({
   name: "source.key.set",
   webSession: true,
   description:
-    "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web and the CLI send it, never an AI model. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       source: SourceName,
@@ -148,7 +148,7 @@ export const sourceKeySet = defineCommand({
     if (!signedIn(context.surface)) {
       throw new CommandError(
         "forbidden",
-        "Sign in to Dipper’s web app and enter the key in its form.",
+        "Sign in to Dipper’s web app and enter the key in its form, or set it from the CLI.",
       );
     }
     // Keep a save and its host confirmation together with the draft and client.yaml

@@ -191,7 +191,12 @@ export function help(
       ? { text: local }
       : { error: "validate and feedback-review do not take --as." };
   }
-  return workspaceHelp(target, all, scoped ?? commandsOn({ name: "cli" }), editHelp);
+  return workspaceHelp(
+    target,
+    all,
+    scoped ?? commandsOn({ name: "cli", via: "process", scope: "write" }),
+    editHelp,
+  );
 }
 
 function localHelp(target: string | undefined): string | undefined {

@@ -20,5 +20,5 @@ export async function ownerContext(
   if (!people.some(({ email }) => email.toLowerCase() === owner.toLowerCase())) {
     return undefined;
   }
-  return contextFor(config, owner, { name: "cli" }, { stores });
+  return contextFor(config, owner, { name: "cli", via: "process", scope: "write" }, { stores });
 }

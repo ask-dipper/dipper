@@ -14,7 +14,7 @@ async function listed(email: string): Promise<CubeList> {
   const outcome = await runCommand(
     "cube.list",
     {},
-    await contextFor(config, email, { name: "cli" }),
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
   );
   if (!outcome.ok) {
     throw new Error(outcome.error.message);
@@ -52,7 +52,7 @@ describe("cube.list against Cube", () => {
     const outcome = await runCommand(
       "cube.list",
       {},
-      await contextFor(config, "sam@acme.com", { name: "cli" }),
+      await contextFor(config, "sam@acme.com", { name: "cli", via: "process", scope: "write" }),
     );
     expect(outcome).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });

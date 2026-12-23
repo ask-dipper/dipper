@@ -16,7 +16,11 @@ const RANGE: [string, string] = ["2026-01-01", "2026-09-30"];
 const DAYS = 273;
 
 async function run(command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, DEV, { name: "cli" }));
+  return runCommand(
+    command,
+    input,
+    await contextFor(config, DEV, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 /** The measure's value on each day of the range, by the day's date, as grouped by `date`. */

@@ -88,7 +88,7 @@ const FINANCE = "maya@acme.com";
 const MARKETING = "sam@acme.com";
 
 async function run(email: string, command: string, input: unknown) {
-  const context = await contextFor(config, email, { name: "cli" });
+  const context = await contextFor(config, email, { name: "cli", via: "process", scope: "write" });
   return runCommand(command, input, context);
 }
 

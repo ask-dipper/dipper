@@ -27,7 +27,11 @@ const BIG = {
 };
 
 async function run(email: string, command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    command,
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 const METRIC = { metric: "orders.stack_test_big_orders" };

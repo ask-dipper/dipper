@@ -10,7 +10,11 @@ import { runCommand } from "../registry.ts";
 const config = readTestStack();
 
 async function run(email: string, name: string, input: unknown) {
-  return runCommand(name, input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    name,
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 describe("Home's metrics against Cube", () => {

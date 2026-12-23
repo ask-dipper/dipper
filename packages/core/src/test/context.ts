@@ -8,7 +8,7 @@ export function testContext(parts: Parts): Context {
   return {
     timezone: "America/New_York",
     weekStart: "monday",
-    surface: { name: "cli" },
+    surface: { name: "cli", via: "process", scope: "write" },
     now: () => new Date("2026-11-18T14:00:00.000Z"),
     ...parts,
   };

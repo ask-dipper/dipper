@@ -301,7 +301,7 @@ function capsOf(usage: { fair_use: number; ceiling: number } | undefined): Caps 
 }
 
 /** What a surface hands contextFor beside the person: where to report bad drafts, stores, and services. */
-interface ContextOptions {
+export interface ContextOptions {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
@@ -316,6 +316,12 @@ interface ContextOptions {
   readonly routineRunner?: RoutineRunner | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** Writes dynamic summaries, with the agent's fast AI model. */
+  readonly summaryWriter?: Context["summaryWriter"];
+  /** Compiles custom apps for app.custom.bundle. */
+  readonly bundleCustomApp?: Context["bundleCustomApp"];
+  /** True when the web server builds the context. */
+  readonly served?: boolean | undefined;
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -349,17 +355,30 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
 
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, routineRunner }: ContextOptions,
-): Pick<Context, keyof CommandStores | "tokens" | "invites" | "web" | "routineRunner"> {
+  { stores, web, ...options }: ContextOptions,
+): Pick<
+  Context,
+  | keyof CommandStores
+  | "web"
+  | "tokens"
+  | "invites"
+  | "routineRunner"
+  | "summaryWriter"
+  | "bundleCustomApp"
+  | "served"
+> {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    ...(tokens === undefined ? {} : { tokens }),
-    ...(invites === undefined ? {} : { invites }),
     ...(reader === undefined ? {} : { web: reader }),
-    ...(routineRunner === undefined ? {} : { routineRunner }),
+    tokens: options.tokens,
+    invites: options.invites,
+    routineRunner: options.routineRunner,
+    summaryWriter: options.summaryWriter,
+    bundleCustomApp: options.bundleCustomApp,
+    served: options.served,
   };
 }
 

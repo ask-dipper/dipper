@@ -14,3 +14,21 @@ export function kept<Store>(store: Store | undefined, what: string): Store {
   }
   return store;
 }
+
+/**
+ * The refusal of a command whose work the web server does. In the web server itself (`served`)
+ * the setting it lacks is the reason, and `missing` says so. Anywhere else, such as the CLI in its
+ * own process, the server is what's missing, whatever the settings are.
+ */
+export function needsWebServer(
+  { served }: { readonly served?: boolean | undefined },
+  what: string,
+  missing: string,
+): CommandError {
+  return new CommandError(
+    "not_set_up",
+    served === true
+      ? missing
+      : `${what} needs Dipper's running web server. Start it, or run dipper login to use a hosted one.`,
+  );
+}

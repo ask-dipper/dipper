@@ -6,7 +6,11 @@ import { ModelRows } from "../marts/results.ts";
 import { runCommand } from "../registry.ts";
 
 it("samples a group through Cube with its text cut and its count still numeric", async () => {
-  const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const result = await runCommand(
     "mart.rows",
     {

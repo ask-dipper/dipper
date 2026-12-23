@@ -21,7 +21,11 @@ async function ordersBy(
   granularity: string,
   dimension = "orders.ordered_at",
 ): Promise<Record<string, unknown>[]> {
-  const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const context = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const run = await runCommand(
     "answer.show",
     {
@@ -68,7 +72,11 @@ describe("buckets shorter than a day, against Cube", () => {
   });
 
   it("refuses minutes a time dimension lacks, with the line to add", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const query = {
       measures: ["customers.count"],
       timeDimensions: [{ dimension: "customers.first_order_at", granularity: "minute_30" }],

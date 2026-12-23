@@ -19,7 +19,11 @@ const MARCH_1 = { operator: "between", start: "2025-03-01", end: "2025-03-01" };
 const AS_OF: unknown = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
 async function run(email: string, name: string, input: unknown) {
-  return runCommand(name, input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    name,
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 describe("app commands against Cube", () => {

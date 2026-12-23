@@ -8,7 +8,11 @@ import { Freshness } from "../sources/freshness.ts";
 import { runCommand } from "../registry.ts";
 
 it("lists Acme's sources, each with a time and the cubes that read it", async () => {
-  const context = await contextFor(readTestStack(), "maya@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "maya@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const outcome = await runCommand("freshness.list", {}, context);
   expect(outcome).toMatchObject({ ok: true });
   if (!outcome.ok || !Value.Check(Freshness, outcome.result)) {

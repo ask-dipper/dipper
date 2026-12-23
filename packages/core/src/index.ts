@@ -24,6 +24,13 @@ export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
+export {
+  DEVICE_CLIENT,
+  deviceScope,
+  readDeviceScope,
+  type DeviceRequest,
+} from "./access/device-request.ts";
+export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -44,6 +51,7 @@ export {
   isTimeZone,
   pagesUrlOf,
   readClientConfig,
+  type ContextOptions,
 } from "./context.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";

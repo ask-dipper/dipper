@@ -14,7 +14,7 @@ const context: Context = {
   weekStart: "monday",
   repoDir: "/nowhere",
   now: () => new Date("2026-11-18T12:00:00Z"),
-  surface: { name: "cli" },
+  surface: { name: "cli", via: "process", scope: "write" },
 };
 
 type Run = (text: string) => Promise<string>;

@@ -11,6 +11,7 @@ export {
   AccessList,
   AccessResult,
   AuthRedirect,
+  DeviceAuthorization,
   McpClient,
   Session,
   GroupInfo,
@@ -18,6 +19,7 @@ export {
   PersonInfo,
   ScopeMembers,
 } from "./access/result.ts";
+export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { AppCheck } from "./apps/check-result.ts";
 export {
   ANSWER,

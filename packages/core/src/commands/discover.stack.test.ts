@@ -21,7 +21,7 @@ describe("discover against Cube", () => {
     const found = await runCommand(
       "discover",
       { text: "AOV?" },
-      await contextFor(config, "sam@acme.com", { name: "cli" }),
+      await contextFor(config, "sam@acme.com", { name: "cli", via: "process", scope: "write" }),
     );
     expect(found).toMatchObject({
       ok: true,
@@ -36,7 +36,7 @@ describe("discover against Cube", () => {
     const found = await runCommand(
       "discover",
       { text: "What was the average order value in September?" },
-      await contextFor(config, "sam@acme.com", { name: "cli" }),
+      await contextFor(config, "sam@acme.com", { name: "cli", via: "process", scope: "write" }),
     );
     // The question's other words match more metrics, which come after the one it names.
     const definitions =

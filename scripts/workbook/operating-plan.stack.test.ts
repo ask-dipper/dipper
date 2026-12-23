@@ -331,7 +331,7 @@ async function published(settings: Config, app: string): Promise<Workbook> {
   const result = await runCommand(
     "app.get",
     { app },
-    await contextFor(settings, owner, { name: "cli" }),
+    await contextFor(settings, owner, { name: "cli", via: "process", scope: "write" }),
   );
   if (
     !result.ok ||
@@ -433,7 +433,11 @@ async function moveForecast(page: Page, settings: Config, app: string) {
     undo: [{ op: "moveLines", axis: "row", start: 3, count: 1, to: 2 }],
     draft: { outputs: ["web_revenue"] },
   });
-  const context = await contextFor(settings, owner, { name: "cli" });
+  const context = await contextFor(settings, owner, {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const pending = await runCommand("app.draft.get", { app }, context);
   expect(pending).toMatchObject({
     result: { app: { workbook: { ranges: [{ name: "web_revenue", range: "B3" }] } } },
@@ -507,7 +511,11 @@ async function reversed(settings: Config, app: string) {
   if (!warehouse) {
     throw new Error("Missing warehouse source");
   }
-  const context = await contextFor(settings, owner, { name: "cli" });
+  const context = await contextFor(settings, owner, {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const result = await runCommand(
     "app.workbook.preview",
     { app, revision: book.revision, source: warehouse.source },

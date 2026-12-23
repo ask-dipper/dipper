@@ -53,7 +53,7 @@ const sam: () => Context = () => ({
   weekStart: "monday",
   repoDir: fixtureDir,
   now: () => new Date("2026-11-18T14:00:00Z"),
-  surface: { name: "cli" },
+  surface: { name: "cli", via: "process", scope: "write" },
 });
 
 const count = (value: string) => ({

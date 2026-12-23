@@ -43,7 +43,11 @@ const CUBE_DRAFT = { kind: "cube", name: CUBE.cube };
 const VARIANTS = "stack_test_catalog.stack_test_variants";
 
 async function run(email: string, command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    command,
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 const lastCommit = async () => (await git(REPO, ["log", "-1", "--format=%s"])).trim();

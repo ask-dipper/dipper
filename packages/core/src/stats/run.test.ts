@@ -62,7 +62,7 @@ beforeEach(async () => {
       admin: false,
       support: false,
     },
-    surface: { name: "cli" },
+    surface: { name: "cli", via: "process", scope: "write" },
     cube: cube.cube,
     sandbox: statisticsSandbox(() => reply, received),
     timezone: "America/New_York",

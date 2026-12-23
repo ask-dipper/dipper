@@ -1,7 +1,7 @@
 // Starts a routine on demand and records its run through the scheduler's outcome handling.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { kept } from "../kept.ts";
+import { needsWebServer } from "../kept.ts";
 import { skipMessage } from "./decide.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import type { RoutineNotStarted } from "./runner.ts";
@@ -24,7 +24,14 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
       "A completed one-off routine cannot run again. Create a new routine instead.",
     );
   }
-  const runner = kept(context.routineRunner, "Running a routine now is");
+  const runner = context.routineRunner;
+  if (runner === undefined) {
+    throw needsWebServer(
+      context,
+      "Running a routine now",
+      "This Dipper has no AI model to run a routine with. Name one under models.primary in dipper.config.yaml, then restart the web server.",
+    );
+  }
   const store = routinesOf(context);
   const at = context.now();
   const requestId = `routine:${routine.id}:manual:${at.toISOString()}`;
