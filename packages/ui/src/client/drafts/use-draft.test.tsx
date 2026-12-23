@@ -49,5 +49,5 @@ it("sends an edit made as the page closes", () => {
   const { unmount } = render(<Page />);
   editApp.mockClear();
   unmount();
-  expect(editApp).toHaveBeenCalledWith("notes", OP);
+  expect(editApp).toHaveBeenCalledWith("notes", [OP]);
 });
