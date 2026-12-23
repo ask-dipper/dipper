@@ -26,8 +26,6 @@ function sampleChat(view: Partial<ChatView>): ChatController {
         unread: false,
       },
     ],
-    listed: true,
-    listFailure: undefined,
     current: "c1",
     view: { ...EMPTY_VIEW, ...view },
     send: none,

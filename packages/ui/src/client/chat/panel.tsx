@@ -727,18 +727,18 @@ function SplitBody({
   readonly onClosePreview: () => void;
   readonly onOpenFullPage: (path: string) => void;
 }): ReactNode {
-  if (activePreview === undefined) {
-    return conversationColumn;
-  }
+  // One wrapper with or without a preview, or React would mount the chat again and lose the draft.
   return (
     <div className="flex min-h-0 flex-1">
       {conversationColumn}
-      <CustomPreviewPane
-        preview={activePreview}
-        onClose={onClosePreview}
-        onOpenFullPage={onOpenFullPage}
-        {...(sandboxApi === undefined ? {} : { api: sandboxApi })}
-      />
+      {activePreview === undefined ? null : (
+        <CustomPreviewPane
+          preview={activePreview}
+          onClose={onClosePreview}
+          onOpenFullPage={onOpenFullPage}
+          {...(sandboxApi === undefined ? {} : { api: sandboxApi })}
+        />
+      )}
     </div>
   );
 }
