@@ -49,7 +49,7 @@ const SANDBOX = fakeApi({
       draft: true,
       runtime: "v1",
       hash: "h2",
-      nonce: "n",
+      scriptHash: "sha256-test",
       html: "<!doctype html><html><body></body></html>",
     }),
 });
