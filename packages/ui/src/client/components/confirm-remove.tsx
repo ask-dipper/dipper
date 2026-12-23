@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { useAction } from "../data/action.ts";
-import { Problem } from "../states/problem.tsx";
+import { ConfirmAction } from "./confirm-action.tsx";
 
 interface ConfirmRemoveProps {
   readonly name: string;
@@ -21,49 +21,35 @@ export function ConfirmRemove({
   beside,
   onConfirm,
 }: ConfirmRemoveProps): ReactNode {
-  const [asking, setAsking] = useState(false);
   const { busy, problem, run } = useAction({ again: true });
-  return asking ? (
-    <div className="inline-flex flex-wrap gap-2">
-      <Button
-        size="sm"
-        variant="destructive"
-        disabled={busy}
-        onClick={() => {
-          run(async () => {
-            await onConfirm();
-            setAsking(false);
-          });
-        }}
-      >
-        Yes, {action.toLowerCase()}
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={busy}
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Cancel
-      </Button>
-      <Problem text={problem} />
-    </div>
-  ) : (
-    <span className="inline-flex gap-2">
-      {beside}
-      <Button
-        size="sm"
-        variant={variant}
-        disabled={disabled}
-        aria-label={`${action} ${name}`}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        {action}
-      </Button>
-    </span>
+  return (
+    <ConfirmAction
+      className="inline-flex flex-wrap gap-2"
+      size="sm"
+      confirm={`Yes, ${action.toLowerCase()}`}
+      keep="Cancel"
+      busy={busy}
+      problem={problem}
+      onConfirm={(close) => {
+        run(async () => {
+          await onConfirm();
+          close();
+        });
+      }}
+      trigger={(ask) => (
+        <span className="inline-flex gap-2">
+          {beside}
+          <Button
+            size="sm"
+            variant={variant}
+            disabled={disabled}
+            aria-label={`${action} ${name}`}
+            onClick={ask}
+          >
+            {action}
+          </Button>
+        </span>
+      )}
+    />
   );
 }

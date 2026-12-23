@@ -49,7 +49,7 @@ PAGES = [
 ]
 
 
-def _try(code: str = CODE, **changes: object) -> dict[str, object]:
+def _spec(code: str = CODE, **changes: object) -> str:
     spec = {
         "code": code,
         "function": "tickets",
@@ -59,7 +59,11 @@ def _try(code: str = CODE, **changes: object) -> dict[str, object]:
         "imports": IMPORTS,
         **changes,
     }
-    found: dict[str, object] = json.loads(try_out(json.dumps(spec)))
+    return json.dumps(spec)
+
+
+def _try(code: str = CODE, **changes: object) -> dict[str, object]:
+    found: dict[str, object] = json.loads(try_out(_spec(code, **changes)))
     return found
 
 
@@ -134,19 +138,11 @@ def test_rows_that_are_not_dicts_are_refused() -> None:
 
 
 def test_a_trial_runs_as_the_script_dipper_sends_a_code_run(tmp_path: Path) -> None:
-    spec = {
-        "code": CODE,
-        "function": "tickets",
-        "pages": PAGES,
-        "since": "2026-01-01",
-        "settings": ["client_secret"],
-        "imports": IMPORTS,
-    }
     script = "\n".join(
         [
             "import dipper",
             "from dipper_data_core.sandbox.pipe_code import try_out",
-            f"dipper.answer(try_out({json.dumps(json.dumps(spec))}))",
+            f"dipper.answer(try_out({json.dumps(_spec())}))",
         ]
     )
     reader, writer = io.StringIO(json.dumps({"code": script}) + "\n"), io.StringIO()

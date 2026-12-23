@@ -74,12 +74,20 @@ export function columnOf(mart: Mart, name: string): MartColumn {
 
 type Keyed = Omit<Key, "dimension">;
 
-/** The columns the draft names as its key, or the one dbt tests as unique and never empty. */
-function keyColumns(mart: Mart, draft: CubeDraft, tested: readonly string[]): readonly string[] {
-  const { primary_key: asked } = draft;
-  if (asked !== undefined) {
-    return typeof asked === "string" ? [asked] : asked;
+/** The columns named as a key. Throws when one repeats or the mart lacks it. */
+export function keyColumnsOf(mart: Mart, asked: string | readonly string[]): readonly string[] {
+  const columns = typeof asked === "string" ? [asked] : asked;
+  const twice = columns.find((column, index) => columns.indexOf(column) !== index);
+  if (twice !== undefined) {
+    throw invalidInput(`primary_key names ${twice} twice.`);
   }
+  columns.forEach((column) => columnOf(mart, column));
+  return columns;
+}
+
+/** The one column dbt tests as unique and never empty. Throws when none or several are. */
+function testedKey(mart: Mart): string {
+  const tested = mart.columns.filter((c) => c.unique && c.notNull).map((c) => c.name);
   const [only, ...more] = tested;
   if (only === undefined) {
     throw invalidInput(
@@ -91,7 +99,7 @@ function keyColumns(mart: Mart, draft: CubeDraft, tested: readonly string[]): re
       `dbt tests ${tested.join(", ")} as unique and never empty. Name the cube's key with primary_key.`,
     );
   }
-  return [only];
+  return only;
 }
 
 /**
@@ -100,13 +108,7 @@ function keyColumns(mart: Mart, draft: CubeDraft, tested: readonly string[]): re
  * shows, unless dbt tests the columns together and each as never empty.
  */
 function keyOf(mart: Mart, draft: CubeDraft, warehouse: Warehouse | undefined): Keyed {
-  const tested = mart.columns.filter((c) => c.unique && c.notNull).map((c) => c.name);
-  const columns = keyColumns(mart, draft, tested);
-  const twice = columns.find((column, index) => columns.indexOf(column) !== index);
-  if (twice !== undefined) {
-    throw invalidInput(`primary_key names ${twice} twice.`);
-  }
-  columns.forEach((column) => columnOf(mart, column));
+  const columns = keyColumnsOf(mart, draft.primary_key ?? testedKey(mart));
   return {
     column: columns.join(", "),
     columns,
@@ -185,12 +187,15 @@ async function readDimension(
   return { draft, name: named(name, "dimension"), sql, columns: read.columns, refs: read.refs };
 }
 
+/** A dimension as a member that names it in braces reads it. */
+type Columned = Pick<ReadDimension, "name" | "columns" | "refs">;
+
 /**
  * Every column the members in braces read, through the dimensions they name in turn. Throws when
  * one isn't among the draft's dimensions, or leads back to the member it is read for.
  */
 function columnsThroughDimensions(
-  dimensions: readonly Pick<ReadDimension, "name" | "columns" | "refs">[],
+  dimensions: readonly Columned[],
   refs: readonly string[],
   seen: readonly string[],
 ): string[] {
@@ -301,25 +306,28 @@ interface Reading {
   /** The mart's columns that hold customer details. */
   readonly personal: ReadonlySet<string>;
   /** The draft's dimensions, which a metric's filter, or SQL of a type other than number, may name. */
-  readonly dimensions: readonly Readable[];
+  readonly dimensions: readonly Columned[];
   readonly warehouse: Warehouse | undefined;
 }
 
-/** What one metric reads. Throws when it names a column the mart lacks or one with customer details. */
-async function readMetric(
+/** The columns a member reads: its own, once checked, and those of the dimensions it names. */
+function allColumns(
   mart: Mart,
-  metric: CubeMetric,
-  { personal, dimensions, warehouse }: Reading,
-): Promise<Read> {
+  { dimensions }: Reading,
+  own: readonly string[],
+  refs: readonly string[],
+): string[] {
+  own.forEach((column) => columnOf(mart, column));
+  return [...new Set([...own, ...columnsThroughDimensions(dimensions, refs, [])])];
+}
+
+/** What one metric reads. Throws when it names a column the mart lacks or one with customer details. */
+async function readMetric(mart: Mart, metric: CubeMetric, reading: Reading): Promise<Read> {
   const short = named(nameOf(metric), "metric");
-  const read = await readSql(metric, warehouse);
-  read.columns.forEach((column) => columnOf(mart, column));
-  const asDimensions = dimensions.map(({ name, columns }) => ({ name, columns, refs: [] }));
-  const columns = [
-    ...new Set([...read.columns, ...columnsThroughDimensions(asDimensions, read.dimensions, [])]),
-  ];
+  const read = await readSql(metric, reading.warehouse);
+  const columns = allColumns(mart, reading, read.columns, read.dimensions);
   const refs = read.refs.filter((ref) => !read.dimensions.includes(ref));
-  const flagged = columns.filter((column) => personal.has(column));
+  const flagged = columns.filter((column) => reading.personal.has(column));
   if (flagged.length > 0) {
     throw new CommandError(
       "forbidden",
@@ -377,8 +385,12 @@ export async function membersOf(mart: Mart, drafted: Drafted): Promise<Members> 
     throw invalidInput("A cube needs at least one metric or dimension.");
   }
   const { dimensions, readable, key, personal } = await listDimensions(mart, drafted);
-  const dimensionsRead = readable.filter(({ what }) => what === "dimension");
-  const reading = { personal, dimensions: dimensionsRead, warehouse: drafted.zone.warehouse };
+  const reading = {
+    personal,
+    // Their columns already hold those of the dimensions they name.
+    dimensions: readable.map((each) => ({ name: each.name, columns: each.columns, refs: [] })),
+    warehouse: drafted.zone.warehouse,
+  };
   const reads = await Promise.all(
     draft.metrics.map(async (metric) => readMetric(mart, metric, reading)),
   );
@@ -418,14 +430,10 @@ export async function membersOf(mart: Mart, drafted: Drafted): Promise<Members> 
 
 /** The draft's segments as people may query them, with the columns each reads. */
 async function segmentsOf(mart: Mart, draft: CubeDraft, reading: Reading): Promise<Readable[]> {
-  const dimensions = reading.dimensions.map(({ name, columns }) => ({ name, columns, refs: [] }));
   return Promise.all(
     (draft.segments ?? []).map(async (segment) => {
       const read = await readExpression(segment.sql, "sql", "segment", reading.warehouse);
-      read.columns.forEach((column) => columnOf(mart, column));
-      const columns = [
-        ...new Set([...read.columns, ...columnsThroughDimensions(dimensions, read.refs, [])]),
-      ];
+      const columns = allColumns(mart, reading, read.columns, read.refs);
       if (columns.some((column) => reading.personal.has(column))) {
         throw invalidInput(`The segment ${segment.title} can't read personal data.`);
       }
@@ -452,17 +460,13 @@ function dateOf(
   const timeNames = new Set(
     dimensions.filter((each) => each["type"] === "time").map((each) => String(each["name"])),
   );
-  if (readable.some(({ name }) => name === draft.date)) {
-    if (timeNames.has(draft.date)) {
-      return draft.date;
-    }
-    throw invalidInput(
-      `The cube's date is ${draft.date}, so one of its dimensions must be a time dimension by that name.`,
-    );
+  if (timeNames.has(draft.date)) {
+    return draft.date;
   }
-  const byColumn = readable.filter(
-    ({ name, columns }) => columns[0] === draft.date && timeNames.has(name),
-  );
+  // A dimension by that very name is the one meant, though it isn't a time.
+  const byColumn = readable.some(({ name }) => name === draft.date)
+    ? []
+    : readable.filter(({ name, columns }) => columns[0] === draft.date && timeNames.has(name));
   const [only, ...more] = byColumn;
   if (only !== undefined && more.length === 0) {
     return only.name;

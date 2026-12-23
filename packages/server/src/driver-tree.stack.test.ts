@@ -3,11 +3,11 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextFor, readTestStack, runCommand, type Config } from "@dipper/core";
-import { DatasetResult, SplitDimensionsResult } from "@dipper/core/browser";
+import { contextFor, readTestStack, runCommand, Screenshot, type Config } from "@dipper/core";
+import { DatasetResult, ExportedFile, SplitDimensionsResult } from "@dipper/core/browser";
 import Type from "typebox";
-import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { resultOf } from "../test/envelope.ts";
 import { portOf } from "../test/http-harness.ts";
 import { startServer } from "./server.ts";
 
@@ -112,8 +112,6 @@ layout:
           field: sales.shipping
 `;
 
-const File = Type.Object({ filename: Type.String(), type: Type.String(), base64: Type.String() });
-const Shot = Type.Object({ mimeType: Type.Literal("image/jpeg"), base64: Type.String() });
 const AppCheck = Type.Object({
   components: Type.Array(
     Type.Object({
@@ -177,10 +175,8 @@ describe("driver_tree against live Cube and Chromium", () => {
       scope: "write",
     });
     const envelope = await runCommand("app.check", { app: "revenue-tree", inputs }, context);
-    if (!envelope.ok || !Value.Check(AppCheck, envelope.result)) {
-      throw new Error(`app.check failed: ${JSON.stringify(envelope)}`);
-    }
-    expect(envelope.result.components).toEqual<unknown>([
+    const result = resultOf(AppCheck, envelope);
+    expect(result.components).toEqual<unknown>([
       expect.objectContaining({ id: "rev_tree", type: "driver_tree", state: "drawn" }),
     ]);
   });
@@ -196,11 +192,9 @@ describe("driver_tree against live Cube and Chromium", () => {
       { app: "revenue-tree", dataset: "net_revenue", inputs, sparkline: true },
       context,
     );
-    if (!envelope.ok || !Value.Check(Sparkline, envelope.result)) {
-      throw new Error(`dataset.run failed: ${JSON.stringify(envelope)}`);
-    }
-    expect(envelope.result.current.rows.length).toBeGreaterThan(1);
-    expect(envelope.result.comparison.rows.length).toBeGreaterThan(0);
+    const result = resultOf(Sparkline, envelope);
+    expect(result.current.rows.length).toBeGreaterThan(1);
+    expect(result.comparison.rows.length).toBeGreaterThan(0);
   });
 
   it("discovers split dimensions and runs single and nested ad-hoc splits on Cube", async () => {
@@ -214,10 +208,8 @@ describe("driver_tree against live Cube and Chromium", () => {
       { app: "revenue-tree", dataset: "net_revenue" },
       context,
     );
-    if (!dimsEnvelope.ok || !Value.Check(SplitDimensionsResult, dimsEnvelope.result)) {
-      throw new Error(`dataset.dimensions failed: ${JSON.stringify(dimsEnvelope)}`);
-    }
-    const names = dimsEnvelope.result.dimensions.map((d) => d.name);
+    const split = resultOf(SplitDimensionsResult, dimsEnvelope);
+    const names = split.dimensions.map((d) => d.name);
     expect(names).toEqual<unknown>(
       expect.arrayContaining(["sales.sales_channel", "sales.product", "products.product_type"]),
     );
@@ -229,11 +221,9 @@ describe("driver_tree against live Cube and Chromium", () => {
       { app: "revenue-tree", dataset: "net_revenue", inputs, splitBy: "sales.sales_channel" },
       context,
     );
-    if (!channelEnvelope.ok || !Value.Check(DatasetResult, channelEnvelope.result)) {
-      throw new Error(`dataset.run splitBy failed: ${JSON.stringify(channelEnvelope)}`);
-    }
-    expect(channelEnvelope.result.current.rows.length).toBeGreaterThan(0);
-    expect(channelEnvelope.result.comparison?.rows.length).toBeGreaterThan(0);
+    const channel = resultOf(DatasetResult, channelEnvelope);
+    expect(channel.current.rows.length).toBeGreaterThan(0);
+    expect(channel.comparison?.rows.length).toBeGreaterThan(0);
 
     const nestedEnvelope = await runCommand(
       "dataset.run",
@@ -246,10 +236,8 @@ describe("driver_tree against live Cube and Chromium", () => {
       },
       context,
     );
-    if (!nestedEnvelope.ok || !Value.Check(DatasetResult, nestedEnvelope.result)) {
-      throw new Error(`dataset.run nested split failed: ${JSON.stringify(nestedEnvelope)}`);
-    }
-    expect(nestedEnvelope.result.current.rows.length).toBeGreaterThan(0);
+    const nested = resultOf(DatasetResult, nestedEnvelope);
+    expect(nested.current.rows.length).toBeGreaterThan(0);
   });
 
   it("renders the driver_tree app as a PNG and chat JPEG", async () => {
@@ -263,20 +251,16 @@ describe("driver_tree against live Cube and Chromium", () => {
       { app: "revenue-tree", inputs, format: "png" },
       cli,
     );
-    if (!pngEnvelope.ok || !Value.Check(File, pngEnvelope.result)) {
-      throw new Error(`export.app failed: ${JSON.stringify(pngEnvelope)}`);
-    }
-    const pngBytes = Buffer.from(pngEnvelope.result.base64, "base64");
-    expect(pngEnvelope.result).toMatchObject({ filename: "revenue-tree.png", type: "image/png" });
+    const png = resultOf(ExportedFile, pngEnvelope);
+    const pngBytes = Buffer.from(png.base64, "base64");
+    expect(png).toMatchObject({ filename: "revenue-tree.png", type: "image/png" });
     expect(pngBytes.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     expect(pngBytes.length).toBeGreaterThan(5_000);
 
     const chat = await contextFor(config, "sam@acme.com", { name: "chat" });
     const shotEnvelope = await runCommand("view.screenshot", { app: "revenue-tree", inputs }, chat);
-    if (!shotEnvelope.ok || !Value.Check(Shot, shotEnvelope.result)) {
-      throw new Error(`view.screenshot failed: ${JSON.stringify(shotEnvelope)}`);
-    }
-    const jpgBytes = Buffer.from(shotEnvelope.result.base64, "base64");
+    const shot = resultOf(Screenshot, shotEnvelope);
+    const jpgBytes = Buffer.from(shot.base64, "base64");
     expect(jpgBytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
     expect(jpgBytes.length).toBeLessThanOrEqual(1_500_000);
   }, 120_000);

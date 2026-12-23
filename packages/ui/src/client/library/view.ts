@@ -47,7 +47,8 @@ export function sorted(view: LibraryView, order: Order): LibraryView {
 
 const PATH = "/apps";
 const FILTERS: readonly QuickFilter[] = ["all", "pinned", "recent", "mine", "drafts"];
-const EDITOR_FILTERS: ReadonlySet<QuickFilter> = new Set(["mine", "drafts"]);
+/** Viewers don't make apps or see drafts, so these are for editors. */
+export const EDITOR_FILTERS: ReadonlySet<QuickFilter> = new Set(["mine", "drafts"]);
 const SORTS: readonly Sort[] = [
   "updated-desc",
   "updated-asc",

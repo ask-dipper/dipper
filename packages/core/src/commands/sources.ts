@@ -15,14 +15,16 @@ import {
 } from "../sources/client-yaml.ts";
 import { hostsOf, keyStatus } from "../sources/keys.ts";
 import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
-import { findPresetOrPipe } from "../pipes/keys.ts";
+import { findKeyed, findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { addSchedule } from "../sources/schedule.ts";
 import { AddedSchedule, AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
 import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
-const SourceName = Type.Object(
+/** A source, or one of its connections. */
+export const NamedSource = Type.Object(
   {
     source: Type.String({ description: "The source's name, as source.list gives it." }),
     connection: Type.Optional(Connection),
@@ -88,8 +90,7 @@ export const sourceList = defineCommand({
   input: Type.Object({}, { additionalProperties: false }),
   output: SourceList,
   effects: "read",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (_input, context) => {
     const setup = sourcesOf(context);
     const [presets, clientYaml] = await Promise.all([readLibrary(setup), readClientYaml(context)]);
@@ -104,25 +105,26 @@ async function placementFor(
   context: Context,
   source: string,
   connection: string | undefined,
+  find = findPresetOrPipe,
 ): Promise<{ placement: Placement; all: Preset[] }> {
   const all = await readLibrary(sourcesOf(context));
-  const preset = (await findPresetOrPipe(context, all, source)) ?? unknownSource(all, source);
+  const preset = (await find(context, all, source)) ?? unknownSource(all, source);
   return { placement: placementOf(preset, connection), all };
 }
 
 export const sourceKeyForm = defineCommand({
   name: "source.key.form",
   description:
-    "Shows the person a form for a source's key, for developers. The form names the hosts the key goes to, and what they enter goes straight to Pipelines' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
+    "Shows the person a form for a source's key, for developers and admins. The form names the hosts the key goes to, and what they enter goes straight to Pipelines' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
   guidance:
     "Use to get a source's key: never ask for a key, token, or password in the chat. The person fills in the form themselves.",
-  input: SourceName,
+  input: NamedSource,
   output: KeyForm,
   effects: "read",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
+  orAdmin: true,
   run: async ({ source, connection }, context) => {
-    const { placement, all } = await placementFor(context, source, connection);
+    const { placement, all } = await placementFor(context, source, connection, findKeyed);
     const { form } = placement.preset;
     if (form === undefined) {
       throw new CommandError(
@@ -157,7 +159,7 @@ export const sourceAdd = defineCommand({
     "Use after source.list, once the person has saved the source's key in its form. Ask for the cadence and, for ads and reports, where history starts. Ask the person for each setting source.list says it needs, such as Loop Returns' shop_id, a BigQuery connection's project, dataset, and tables, or a Google Sheets connection's tabs: never guess one. For a source with named connections, ask what to call each one: a client with three VeraCore systems adds three connections, each with its own key. For a source with a lookup, such as Google Sheets, run source.table.options with the connection first and give each table the settings it returns for the title the person named; offer daily_snapshots: true on a tab whose past days they want to keep. Once the source is on, source.table.add adds a table to it.",
   input: Type.Object(
     {
-      ...SourceName.properties,
+      ...NamedSource.properties,
       settings: Type.Optional(
         Type.Record(Type.String(), Type.Unknown(), {
           description:
@@ -185,8 +187,7 @@ export const sourceAdd = defineCommand({
   ),
   output: AddedSource,
   effects: "write",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
     return { result: await addSource(context, placement, input) };
@@ -202,7 +203,7 @@ export const sourceScheduleAdd = defineCommand({
     "Use when the person wants to schedule a manual source. Check firstSchedule in load.list for the source, connection and available cadences, or check source.list. The new schedule starts off. For an existing schedule use load.cadence.set for presets or load.schedule.preview for custom timing.",
   input: Type.Object(
     {
-      ...SourceName.properties,
+      ...NamedSource.properties,
       cadence: Type.String({
         description: "How often it should run: one of the source's cadences, such as daily.",
       }),
@@ -217,8 +218,7 @@ export const sourceScheduleAdd = defineCommand({
   ),
   output: AddedSchedule,
   effects: "write",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
     return { result: await addSchedule(context, placement, input) };

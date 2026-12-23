@@ -7,7 +7,7 @@ import {
   type WarehousePlacement,
 } from "@dipper/contracts";
 import type { Context } from "../../../command.ts";
-
+import { canonical } from "../../../json.ts";
 import type { Table } from "./layout.ts";
 
 export type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;
@@ -27,11 +27,6 @@ export function positions(
   table: Table,
 ): WarehousePlacement {
   const sign = signer(context);
-  const canonical = JSON.stringify(source, (_key, entry: unknown) =>
-    typeof entry === "object" && entry !== null && !Array.isArray(entry)
-      ? Object.fromEntries(Object.entries(entry).toSorted(([a], [b]) => a.localeCompare(b)))
-      : entry,
-  );
   const firstMetric =
     source.layout === "monthly"
       ? (source.dataset.dimensions?.length ?? 0) + 1
@@ -45,7 +40,7 @@ export function positions(
     ...(gaps.length ? { gaps } : {}),
     rows: table.rows.map((row) => sign(["row", row.key])),
     columns: table.columns.map((column) => sign(["column", column.key])),
-    preview: sign(["preview", canonical, table]),
+    preview: sign(["preview", canonical(source), table]),
     refreshedAt: context.now().toISOString(),
   };
 }

@@ -32,6 +32,7 @@ import { countKey } from "./key-count.ts";
 import { planReading, type ReadingChange } from "./reading-change.ts";
 import { tablesOf } from "../model/reads.ts";
 import { keyInput, tableInput } from "./draft.ts";
+import { Fields } from "./edit-diff.ts";
 
 /** What to change. A key left out stays as it is. */
 export const CubeChange = Type.Object(
@@ -88,7 +89,6 @@ export const CubeChange = Type.Object(
 );
 export type CubeChange = Static<typeof CubeChange>;
 
-const Fields = Type.Record(Type.String(), Type.Unknown());
 const Sources = Type.Array(Type.String());
 
 /** What the cube's meta says now. People write it by hand, so a key of another shape reads as none. */

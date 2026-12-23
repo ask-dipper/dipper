@@ -26,23 +26,15 @@ const usualSize = (type: Kind): Size => KINDS[type].usual ?? { w: COLUMNS, h: 22
 export const usualSizeOf = (component: Component): Size =>
   sparklineSource(component) === undefined ? usualSize(component.type) : TRENDED_KPI;
 
-/** One way a component is smaller than it can be drawn at, with the op that fixes it. */
+/** One way a component is smaller than it can be drawn at. */
 interface SizeProblem {
   readonly id: string;
-  readonly type: Kind;
   /** w for the width in columns, h for the height in rows. */
   readonly dimension: "w" | "h";
   /** The size the component has. */
   readonly supplied: number;
   /** The smallest its kind is drawn at. */
   readonly minimum: number;
-  /** The op that makes it large enough. */
-  readonly fix: {
-    readonly op: "layout.resize";
-    readonly id: string;
-    readonly w?: number;
-    readonly h?: number;
-  };
 }
 
 /** The sentence that says what is too small, and how to fix it. */
@@ -52,15 +44,8 @@ function describeSizeProblem({ id, dimension, supplied, minimum }: SizeProblem):
   return `${id} is ${has}, and needs ${needs} of at least ${String(minimum)}: set it with { op: layout.resize, id: ${id}, ${dimension}: ${String(minimum)} }.`;
 }
 
-/** What the size check reads of a component: its id, its kind, and its size. */
-interface Placed {
-  readonly id: string;
-  readonly type: Kind;
-  readonly at?: Size | undefined;
-}
-
 /** Every component narrower or shorter than its kind can be drawn at. */
-function sizeProblemsOf(layout: App["layout"] | readonly Placed[]): SizeProblem[] {
+function sizeProblemsOf(layout: App["layout"]): SizeProblem[] {
   const components = Array.isArray(layout) ? layout : [];
   return components.flatMap(({ id, type, at }): SizeProblem[] => {
     if (at === undefined) {
@@ -71,14 +56,9 @@ function sizeProblemsOf(layout: App["layout"] | readonly Placed[]): SizeProblem[
       .filter((dimension) => at[dimension] < least[dimension])
       .map((dimension) => ({
         id,
-        type,
         dimension,
         supplied: at[dimension],
         minimum: least[dimension],
-        fix:
-          dimension === "w"
-            ? { op: "layout.resize", id, w: least.w }
-            : { op: "layout.resize", id, h: least.h },
       }));
   });
 }
@@ -99,12 +79,9 @@ const cross = ({ w, h }: Size): string => `${String(w)} × ${String(h)}`;
 
 /** The kinds that share each size, such as "line, bar, table 3 × 12", in the order kinds/ lists them. */
 function bySize(sizeOf: (type: Kind) => Size): string {
-  const groups = new Map<string, Kind[]>();
-  for (const type of COMPONENT_TYPES) {
-    const size = cross(sizeOf(type));
-    groups.set(size, [...(groups.get(size) ?? []), type]);
-  }
-  return [...groups].map(([size, types]) => `${types.join(", ")} ${size}`).join("; ");
+  return [...Map.groupBy(COMPONENT_TYPES, (type) => cross(sizeOf(type)))]
+    .map(([size, types]) => `${types.join(", ")} ${size}`)
+    .join("; ");
 }
 
 /**

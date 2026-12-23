@@ -42,7 +42,7 @@ export const WithoutChat: Story = { args: { chat: false } };
 export const BuildFailed: Story = {
   args: {
     kind: "build",
-    message: 'Import "recharts" isn’t in Dipper’s curated catalog for custom apps.',
+    message: 'Import "left-pad" isn’t one of the packages Dipper supplies.',
   },
 };
 

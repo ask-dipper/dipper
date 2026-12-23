@@ -3,11 +3,11 @@
 // remove_people. The chat and the CLI run them, not the external MCP.
 import { listed } from "../listed.ts";
 import Type from "typebox";
-import { EVERYONE, parseAccess, type Access } from "../access/access.ts";
+import { EVERYONE, parseAccess } from "../access/access.ts";
 import { addGroup, addPeople, describeGroup, removePeople } from "../access/edit.ts";
 import { readAccessFile } from "../access/file.ts";
 import { AccessList } from "../access/result.ts";
-import { checkGroupOpen, checkMayChangeGroupsOf, listedPerson } from "../access/rules.ts";
+import { checkGroupOpen } from "../access/rules.ts";
 import { defineCommand } from "../command.ts";
 import { NOTHING } from "../strict.ts";
 import {
@@ -16,10 +16,12 @@ import {
   Email,
   GroupName,
   groupInfo,
+  listedEmails,
   MANAGERS,
   personInfo,
   scopeInfo,
   type AccessOp,
+  type Editor,
 } from "./access-change.ts";
 
 const GroupDescription = Type.String({
@@ -59,13 +61,21 @@ export const accessList = defineCommand({
   },
 });
 
-/** The people's emails as access.yaml spells them. Throws for anyone it doesn't list. */
-function listedEmails(access: Access, people: readonly string[]): string[] {
-  return people.map((email) => {
-    const person = listedPerson(access, email);
-    checkMayChangeGroupsOf(person);
-    return person.email;
-  });
+/** group.add_people or group.remove_people: the people's change to a group already there. */
+function members(change: typeof addPeople, says: (people: string, group: string) => string) {
+  return (
+      _context: unknown,
+      { group, people }: { group: string; people: readonly string[] },
+    ): Editor =>
+    (text, access) => {
+      checkGroupOpen(access, group);
+      const emails = listedEmails(access, people);
+      return {
+        text: change(text, group, emails),
+        message: says(listed(emails), group),
+        result: (after) => groupInfo(after, group),
+      };
+    };
 }
 
 /** group.create, group.describe, group.add_people, and group.remove_people. */
@@ -106,32 +116,12 @@ export const groupOps: readonly AccessOp[] = [
     about:
       "Puts listed people in a group, which opens the apps and hubs shared with it and gives them the scopes it carries. Someone already in it stays as they are. A scope, such as pii, is given with scope.give.",
     fields: { group: GroupName, people: People },
-    edit:
-      (_context, { group, people }) =>
-      (text, access) => {
-        checkGroupOpen(access, group);
-        const emails = listedEmails(access, people);
-        return {
-          text: addPeople(text, group, emails),
-          message: `Add ${listed(emails)} to ${group}`,
-          result: (after) => groupInfo(after, group),
-        };
-      },
+    edit: members(addPeople, (people, group) => `Add ${people} to ${group}`),
   }),
   editOp({
     name: "group.remove_people",
     about: "Takes people out of a group. Someone not in it stays as they are.",
     fields: { group: GroupName, people: People },
-    edit:
-      (_context, { group, people }) =>
-      (text, access) => {
-        checkGroupOpen(access, group);
-        const emails = listedEmails(access, people);
-        return {
-          text: removePeople(text, group, emails),
-          message: `Remove ${listed(emails)} from ${group}`,
-          result: (after) => groupInfo(after, group),
-        };
-      },
+    edit: members(removePeople, (people, group) => `Remove ${people} from ${group}`),
   }),
 ];

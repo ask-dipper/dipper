@@ -2,6 +2,7 @@
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
   ExportedFile,
+  parsedJson,
   Rated,
   type AnswerParts,
   type Metric,
@@ -12,7 +13,7 @@ import Type from "typebox";
 import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import { placesOf, type Places, type ReadMentions } from "./chat-catalog.ts";
+import { placesOf, type Places } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -25,10 +26,7 @@ import {
   type ApprovalMode,
   type Speed,
   type ThinkingLevel,
-  type ThinkingOptions,
 } from "@dipper/agent/browser";
-
-export type { Message } from "../page-chat.ts";
 
 interface OutgoingMessage extends Message {
   readonly page?: PageContext;
@@ -46,6 +44,12 @@ export interface Watcher {
    */
   readonly onDrop: (closed: boolean) => void;
 }
+
+/** One setting of a conversation to change. The server takes one at a time. */
+export type ConversationSetting =
+  | { readonly speed: Speed }
+  | { readonly thinking: ThinkingLevel }
+  | { readonly approval: ApprovalMode };
 
 /** A thumbs up or down, with what the person wrote about it. */
 interface NewRating {
@@ -66,16 +70,8 @@ export interface ChatApi extends Pick<
   | "removeRoutine"
   | "revokeRoutineGrant"
 > {
-  /** Whether chat is set up, with an AI model to answer. */
-  readonly available: () => Promise<boolean>;
-  /** Whether the AI model reads images. */
-  readonly images: () => Promise<boolean>;
-  /** The speeds a new conversation can have, slowest first. Empty when there is no choice. */
-  readonly speeds: () => Promise<readonly Speed[]>;
-  readonly models?: () => Promise<ChatStatus["models"]>;
-  readonly thinking: () => Promise<ThinkingOptions | undefined>;
-  /** The approval modes a new conversation can have, with the one it starts in. */
-  readonly approvals: () => Promise<ChatStatus["approvals"]>;
+  /** Whether chat is set up, and what a new conversation can have. */
+  readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
     readonly model?: string;
@@ -83,9 +79,7 @@ export interface ChatApi extends Pick<
     readonly thinking?: ThinkingLevel;
     readonly approval?: ApprovalMode;
   }) => Promise<ConversationSummary>;
-  readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
-  readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
-  readonly setApproval: (id: string, approval: ApprovalMode) => Promise<void>;
+  readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
   readonly getAnswer: (id: string, callId: string, signal?: AbortSignal) => Promise<ShownAnswer>;
@@ -109,8 +103,6 @@ export interface ChatApi extends Pick<
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
-  /** Accessible note and object titles, requested only when naming one. */
-  readonly mentions?: ReadMentions;
   /** The skills the person can run, for the ask box's / menu. */
   readonly skills: () => Promise<readonly SkillSummary[]>;
   /** A PNG of the answer a call made. */
@@ -130,36 +122,49 @@ const readStatus = async (): Promise<ChatStatus> =>
 let reading: Promise<ChatStatus> | undefined;
 
 /**
- * Whether chat is set up, reads images, and offers faster speeds, read once for the page and shared by
- * everything that asks: it changes only with a new page, as switching people loads one. A read
- * that failed is asked again.
+ * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
+ * that asks, until Settings changes it (`forgetStatus`) or a new page loads, as when switching
+ * people. A read that failed is asked again, and so is chat that was off, which an admin may have
+ * turned on elsewhere.
  */
 async function status(): Promise<ChatStatus> {
-  reading ??= readStatus().catch((error: unknown) => {
-    reading = undefined;
+  if (reading !== undefined) {
+    return reading;
+  }
+  const asked = readStatus();
+  reading = asked;
+  const forget = (): void => {
+    if (reading === asked) {
+      reading = undefined;
+    }
+  };
+  try {
+    const answer = await asked;
+    if (!answer.available) {
+      forget();
+    }
+    return answer;
+  } catch (error) {
+    forget();
     throw error;
-  });
-  return reading;
+  }
+}
+
+/** Has the next question about chat's status ask the server, after its models or keys changed. */
+export function forgetStatus(): void {
+  reading = undefined;
 }
 
 const path = (id: string, rest = ""): string =>
   `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
-
-/** The event's JSON. One the page can't read is skipped, like an event it doesn't know. */
-function jsonOf(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
 
 function watch(id: string, watcher: Watcher): () => void {
   return watchRoute(path(id, "/events"), {
     onOpen: watcher.onOpen,
     onDrop: watcher.onDrop,
     onMessage: (data) => {
-      const event = eventOf(typeof data === "string" ? jsonOf(data) : undefined);
+      // An event whose JSON the page can't read is skipped, like one it doesn't know.
+      const event = eventOf(typeof data === "string" ? parsedJson(data) : undefined);
       if (event !== undefined) {
         watcher.onEvent(event);
       }
@@ -177,31 +182,13 @@ export const chatApi: ChatApi = {
   runRoutine: api.runRoutine,
   removeRoutine: api.removeRoutine,
   revokeRoutineGrant: api.revokeRoutineGrant,
-  available: async () => (await status()).available,
-  images: async () => (await status()).images,
-  speeds: async () => (await status()).speeds ?? [],
-  models: async () => (await status()).models,
-  thinking: async () => (await status()).thinking,
-  approvals: async () => (await status()).approvals,
+  status,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
-  create: async (options = {}) => {
-    const body = {
-      ...(options.model === undefined ? {} : { model: options.model }),
-      ...(options.speed === undefined ? {} : { speed: options.speed }),
-      ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-      ...(options.approval === undefined ? {} : { approval: options.approval }),
-    };
-    return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
-  },
-  setSpeed: async (id, speed) => {
-    await callRoute(path(id), "PATCH", { speed });
-  },
-  setThinking: async (id, thinking) => {
-    await callRoute(path(id), "PATCH", { thinking });
-  },
-  setApproval: async (id, approval) => {
-    await callRoute(path(id), "PATCH", { approval });
+  create: async (options = {}) =>
+    parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", options)),
+  change: async (id, setting) => {
+    await callRoute(path(id), "PATCH", setting);
   },
   get: async (id, signal) =>
     parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),
@@ -242,7 +229,6 @@ export const chatApi: ChatApi = {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);
   },
-  mentions: async () => Promise.resolve({ notes: [], objects: [] }),
   skills: api.listSkills,
   answerPng: async (id, callId) =>
     parsed(

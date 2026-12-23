@@ -1,7 +1,7 @@
 // Unit tests for document block snapshot diffing used by Undo (Cmd+Z) and Redo (Cmd+Y).
 import type { DocumentBlock } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
-import { diffBlockOps, focusIdAfterHistory } from "./block-history.ts";
+import { diffBlockOps } from "./block-history.ts";
 
 describe("diffBlockOps", () => {
   it("emits a single update op for text or block-type changes", () => {
@@ -9,6 +9,14 @@ describe("diffBlockOps", () => {
     const to: DocumentBlock[] = [{ id: "b1", type: "text", text: "Title" }];
     expect(diffBlockOps(from, to)).toEqual([
       { op: "document.block.update", id: "b1", set: { type: "text", level: null } },
+    ]);
+  });
+
+  it("clears removed commentary with null", () => {
+    const component = { id: "c1", type: "table", dataset: "sales" } as const;
+    const plain: DocumentBlock = { id: "b1", type: "component", component };
+    expect(diffBlockOps([{ ...plain, aside: "East led." }], [plain])).toEqual([
+      { op: "document.block.update", id: "b1", set: { aside: null } },
     ]);
   });
 
@@ -35,8 +43,10 @@ describe("diffBlockOps", () => {
     const original: DocumentBlock[] = [b1, b2, b3];
     const reordered: DocumentBlock[] = [b3, b1, b2];
     expect(diffBlockOps(reordered, original)).toEqual([
-      { op: "document.block.move", id: "b1", position: 0 },
-      { op: "document.block.move", id: "b2", position: 1 },
+      { op: "document.block.move", id: "b3", position: 2 },
+    ]);
+    expect(diffBlockOps(original, reordered)).toEqual([
+      { op: "document.block.move", id: "b3", position: 0 },
     ]);
 
     const cleared: DocumentBlock[] = [{ id: "b4", type: "text", text: "" }];
@@ -46,6 +56,5 @@ describe("diffBlockOps", () => {
       { op: "document.block.add", position: 1, block: b2 },
       { op: "document.block.add", position: 2, block: b3 },
     ]);
-    expect(focusIdAfterHistory(cleared, original)).toBe("b1");
   });
 });

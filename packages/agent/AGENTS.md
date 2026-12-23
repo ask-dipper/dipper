@@ -35,7 +35,11 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 - `follow/` keeps the runs the agent starts with their conversation, reads them every 15 seconds,
   and tells the conversation when one ends (concept/chat.md#a-followed-run).
 - `attachments/` holds what a message carries: pasted images, CSV files, and a chart's bar.
-- `usage/` records AI model spend against the month's caps, and traces each run.
+- `models/` holds the AI settings an admin changes while the agent runs: `live-settings.ts` reads
+  them, `providers.ts` puts keys and addresses on pi-ai's providers, `keep-model.ts` moves a
+  conversation off a model that is gone, and `catalog.ts` answers the `ai.*` commands.
+- `usage/` records AI model spend against the month's limits, the workspace's and each person's,
+  and traces each run.
 - `test/` runs the agent on pi-ai's faux AI model (`fixtures.ts`); `scripted.ts` is the same,
   served to other packages' tests as `@dipper/agent/testing`.
 
@@ -51,7 +55,6 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 ## Tests
 
 - `src/test/fixtures.ts` runs the agent on pi-ai's faux AI model, which plays a script of
-  replies, over a copy of Acme and a fake Cube. `src/test/fixture-hooks.ts` shares one Cube, or
-  a repo and a Cube, across a file, and `openChat` closes a chat when its test ends.
+  replies, over a copy of Acme and a fake Cube.
 - A unit test sits beside its module. Chat behaviour tests are in `src/chat/`, named for what
-  they cover, such as `metric-chat.test.ts`.
+  they cover, such as `retry.test.ts`.

@@ -5,9 +5,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { EASE, REVEAL_MS, useReducedMotion } from "../motion.ts";
 
-/** Quick to start and soft to land. */
-export const REVEAL_EASE = EASE;
-
 /** Bklit spreads its bars' starts over 40% of its duration, past which the last one still grows. */
 const STAGGERED = 1.4;
 
@@ -20,8 +17,8 @@ interface Tween {
 }
 
 /** One tween over `ms` milliseconds, or undefined at 0, when nothing moves. */
-const tween = (ms: number): Tween | undefined =>
-  ms > 0 ? { type: "tween", duration: ms / 1000, ease: REVEAL_EASE } : undefined;
+export const tween = (ms: number): Tween | undefined =>
+  ms > 0 ? { type: "tween", duration: ms / 1000, ease: EASE } : undefined;
 
 /** The props a Bklit chart takes for its draw-in. */
 interface RevealMotion {
@@ -38,9 +35,6 @@ export function revealMotion(reveal: number, staggered = false): RevealMotion {
   const span = staggered ? reveal / STAGGERED : reveal;
   return { animationDuration: span, enterTransition: tween(span) };
 }
-
-/** How one mark is uncovered over the whole of `reveal` milliseconds, or undefined at 0. */
-export const uncover = (reveal: number): Tween | undefined => tween(reveal);
 
 interface Drawn {
   /** The charts that have drawn in, each by its scope's names and then its own. */

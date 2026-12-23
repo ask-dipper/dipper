@@ -60,9 +60,9 @@ the data it loaded stay until you remove them.
 - **Loads fail after publishing.** Ask Dipper to diagnose the connector. It
   reruns a test in the test area and reports what the tool replied. See
   [Troubleshoot a run](when-something-goes-wrong.md).
-- **The form won’t replace a published key.** The key form updates keys while
-  you’re working in a draft, and refuses to overwrite a published key if the
-  draft changes web addresses or the published connector has errors. Check the
+- **The form won’t replace a published key.** A published connector’s
+  key can be replaced in its form, with or without a draft. The form refuses if
+  your draft changes web addresses or the published connector has errors. Check the
   published connector first, or ask whoever hosts your workspace.
 - **There’s no freshness time.** Connectors you build don’t report
   [freshness](freshness.md) yet.

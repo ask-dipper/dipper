@@ -1,23 +1,17 @@
-// Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
-// Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
+// The document.block.* ops that save the change from one list of blocks to another, and the keys of
+// Undo and Redo.
 import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
+import { Value } from "typebox/value";
 
-function sameBlock(a: DocumentBlock, b: DocumentBlock): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function componentUpdateFields(
-  from: Extract<DocumentBlock, { type: "component" }>,
-  to: Extract<DocumentBlock, { type: "component" }>,
-): Record<string, unknown> | undefined {
-  const set: Record<string, unknown> = {};
-  if (JSON.stringify(from.component) !== JSON.stringify(to.component)) {
-    set["component"] = to.component;
-  }
-  if (from.aside !== to.aside) {
-    set["aside"] = to.aside ?? null;
-  }
-  return Object.keys(set).length > 0 ? set : undefined;
+/** The fields that turn `from` into `to`, with null for one that goes away. */
+function changedFields(from: DocumentBlock, to: DocumentBlock): Record<string, unknown> {
+  const before: Record<string, unknown> = { ...from };
+  const after: Record<string, unknown> = { ...to };
+  return Object.fromEntries(
+    Object.keys({ ...before, ...after })
+      .filter((key) => !Value.Equal(before[key], after[key]))
+      .map((key) => [key, after[key] ?? null]),
+  );
 }
 
 /** Classifies a keyboard event as an undo (Cmd/Ctrl+Z) or redo (Cmd/Ctrl+Y, Cmd/Ctrl+Shift+Z). */
@@ -38,40 +32,6 @@ export function historyShortcut(event: {
   return key === "y" && !event.shiftKey ? "redo" : undefined;
 }
 
-function textOf(block: DocumentBlock): string | undefined {
-  return "text" in block ? block.text : undefined;
-}
-
-function levelOf(block: DocumentBlock): number | undefined {
-  return block.type === "heading" ? block.level : undefined;
-}
-
-function proseUpdateFields(
-  from: DocumentBlock,
-  to: DocumentBlock,
-): Record<string, unknown> | undefined {
-  const set: Record<string, unknown> = {};
-  if (from.type !== to.type) {
-    set["type"] = to.type;
-  }
-  if (textOf(from) !== textOf(to)) {
-    set["text"] = textOf(to) ?? null;
-  }
-  if (levelOf(from) !== levelOf(to)) {
-    set["level"] = levelOf(to) ?? null;
-  }
-  return Object.keys(set).length > 0 ? set : undefined;
-}
-
-function updateFields(from: DocumentBlock, to: DocumentBlock): Record<string, unknown> | undefined {
-  if (from.type === "component" && to.type === "component") {
-    return componentUpdateFields(from, to);
-  }
-  return from.type === "component" || to.type === "component"
-    ? undefined
-    : proseUpdateFields(from, to);
-}
-
 function canUpdateInPlace(from: DocumentBlock, to: DocumentBlock): boolean {
   return (from.type === "component") === (to.type === "component");
 }
@@ -80,8 +40,17 @@ function syncTargetSlot(
   working: DocumentBlock[],
   target: DocumentBlock,
   index: number,
+  to: readonly DocumentBlock[],
   ops: AppOp[],
 ): void {
+  const ahead = working[index];
+  if (ahead !== undefined && working[index + 1]?.id === target.id) {
+    // One block moved down past this one, which is one op and not one for each block it passed.
+    const position = to.findIndex(({ id }) => id === ahead.id);
+    ops.push({ op: "document.block.move", id: ahead.id, position });
+    working.splice(index, 1);
+    working.splice(position, 0, ahead);
+  }
   const currentIndex = working.findIndex((item) => item.id === target.id);
   if (currentIndex === -1) {
     ops.push({ op: "document.block.add", position: index, block: target });
@@ -94,9 +63,9 @@ function syncTargetSlot(
     working.splice(currentIndex, 1);
     working.splice(index, 0, target);
   }
-  if (current !== undefined && !sameBlock(current, target)) {
-    const set = updateFields(current, target);
-    if (set !== undefined) {
+  if (current !== undefined) {
+    const set = changedFields(current, target);
+    if (Object.keys(set).length > 0) {
       ops.push({ op: "document.block.update", id: target.id, set });
     }
     working[index] = target;
@@ -126,7 +95,7 @@ export function diffBlockOps(
   for (let i = 0; i < to.length; i += 1) {
     const target = to[i];
     if (target !== undefined) {
-      syncTargetSlot(working, target, i, ops);
+      syncTargetSlot(working, target, i, to, ops);
     }
   }
   // Clear and its inverse can exceed app.edit's 100-op batch limit.
@@ -134,19 +103,4 @@ export function diffBlockOps(
     return [{ op: "document.block.replace", expected: from.map(({ id }) => id), blocks: [...to] }];
   }
   return ops;
-}
-
-/** Picks the best block id in `to` to focus after undoing or redoing from `from` to `to`. */
-export function focusIdAfterHistory(
-  from: readonly DocumentBlock[],
-  to: readonly DocumentBlock[],
-): string | undefined {
-  const fromById = new Map(from.map((block) => [block.id, block]));
-  for (const block of to) {
-    const prev = fromById.get(block.id);
-    if (prev === undefined || !sameBlock(prev, block)) {
-      return block.id;
-    }
-  }
-  return to[0]?.id;
 }

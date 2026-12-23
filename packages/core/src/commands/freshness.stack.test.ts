@@ -1,19 +1,12 @@
 // End to end: freshness.list reads Acme's Cube model and published coverage in the local stack
 // (compose.yaml). `pnpm test:stack` starts the stack first.
-import { readTestStack } from "../config.ts";
 import { Value } from "typebox/value";
 import { expect, it } from "bun:test";
-import { contextFor } from "../context.ts";
 import { Freshness } from "../sources/freshness.ts";
-import { runCommand } from "../registry.ts";
+import { runAs } from "../test/stack.ts";
 
 it("lists Acme's sources, each with a time and the cubes that read it", async () => {
-  const context = await contextFor(readTestStack(), "maya@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
-  const outcome = await runCommand("freshness.list", {}, context);
+  const outcome = await runAs("maya@acme.com", "freshness.list", {});
   expect(outcome).toMatchObject({ ok: true });
   if (!outcome.ok || !Value.Check(Freshness, outcome.result)) {
     throw new Error("freshness.list returned no sources.");

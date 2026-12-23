@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   fixtureRepo,
+  pagesUrlOf,
   RENDER_COOKIE,
   signOperatorToken,
   signRenderToken,
@@ -29,7 +30,7 @@ import {
   signInAs,
   type Started,
 } from "../test/sign-in-harness.ts";
-import { listedIn, signInBaseUrl } from "./sign-in.ts";
+import { listedIn } from "./sign-in.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -51,7 +52,7 @@ async function host(dir = repoDir): Promise<Hosted> {
   const config = testConfig({ publicUrl: ORIGIN, repoDir: dir, auth });
   const signIn = await startWithApp({
     secret,
-    baseUrl: signInBaseUrl(config) ?? "",
+    baseUrl: pagesUrlOf(config) ?? "",
     isListed: listedIn(dir),
   });
   const { port } = await startTestServer({ signIn: signIn.signIn }, config);

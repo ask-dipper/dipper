@@ -7,12 +7,14 @@ import {
   removeSummary,
   runCommand,
   type Context,
+  fieldsOf,
 } from "@dipper/core";
 import { CalendarPreview, WorkbookOps } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
+import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
-import { fieldsOf, writeTarget } from "./conversations/write-input.ts";
+import { writeTarget } from "./conversations/write-input.ts";
 import type { WritePreview } from "./runtime.ts";
 
 /** Use app and sheet names only when the person can see them. */
@@ -128,6 +130,9 @@ export async function writePreview(
     if (preview) {
       return preview;
     }
+  }
+  if (name.startsWith("mcp.")) {
+    return mcpPreview(as, name, input);
   }
   return {
     ...(await appNames(as, input)),

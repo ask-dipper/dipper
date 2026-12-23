@@ -12,10 +12,8 @@ export interface ChartRevealClipProps {
   readonly enterTransition?: Transition | undefined;
   /** Bumps when motion settings change to replay the reveal. */
   readonly revealEpoch: number;
-  /** Extra inset around the clip rect so edge glyphs are not cut off. */
-  readonly padding?: number | undefined;
   /** When false, clip stays at full width (no grow animation). */
-  readonly animating?: boolean | undefined;
+  readonly animating: boolean;
 }
 
 /**
@@ -27,17 +25,14 @@ export function ChartRevealClip({
   targetWidth,
   enterTransition,
   revealEpoch,
-  padding = 0,
-  animating = true,
+  animating,
 }: ChartRevealClipProps): ReactNode {
   const transition = clipRevealTransition(enterTransition);
-  const paddedWidth = Math.max(0, targetWidth + padding * 2);
-  const paddedHeight = height + padding * 2;
 
   if (!animating) {
     return (
       <clipPath id={clipPathId}>
-        <rect height={paddedHeight} width={paddedWidth} x={-padding} y={-padding} />
+        <rect height={height} width={targetWidth} />
       </clipPath>
     );
   }
@@ -45,14 +40,12 @@ export function ChartRevealClip({
   return (
     <clipPath id={clipPathId}>
       <motion.rect
-        animate={{ width: paddedWidth }}
-        height={paddedHeight}
+        animate={{ width: targetWidth }}
+        height={height}
         initial={{ width: 0 }}
         key={`reveal-${String(revealEpoch)}`}
         transition={transition}
-        width={paddedWidth}
-        x={-padding}
-        y={-padding}
+        width={targetWidth}
       />
     </clipPath>
   );

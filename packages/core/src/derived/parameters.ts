@@ -8,8 +8,6 @@ import {
 import { CommandError } from "../errors.ts";
 import type { SqlParameter, SqlParameters } from "@dipper/contracts";
 
-export type { SqlParameters } from "@dipper/contracts";
-
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/;

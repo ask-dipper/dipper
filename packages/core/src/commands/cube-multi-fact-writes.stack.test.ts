@@ -2,18 +2,15 @@
 import { existsSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Value } from "typebox/value";
 import { expect, it, onTestFinished } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
 import { ifMissing } from "../repo/files.ts";
-import { runCommand } from "../registry.ts";
+import { answer } from "../test/result.ts";
+import { runAs as run, stackConfig } from "../test/stack.ts";
 import { commitFiles, git } from "../repo/git.ts";
 
-const config = readTestStack();
 const SOURCE_FILE = "model/cubes/stack_test_multi_fact.yml";
-const FILE = join(config.repoDir, SOURCE_FILE);
+const FILE = join(stackConfig.repoDir, SOURCE_FILE);
 const VIEW = "stack_test_conversion";
 const ORDERS_CUBE = "stack_test_funnel_orders";
 const VISITS_CUBE = "stack_test_funnel_visits";
@@ -87,17 +84,8 @@ const DEV = "dev@acme.com";
 const FINANCE = "maya@acme.com";
 const MARKETING = "sam@acme.com";
 
-async function run(email: string, command: string, input: unknown) {
-  const context = await contextFor(config, email, { name: "cli", via: "process", scope: "write" });
-  return runCommand(command, input, context);
-}
-
 async function rows(query: QueryInput, email = MARKETING) {
-  const result = await run(email, "query.run", query);
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
-  return Value.Parse(QueryResult, result.result).rows;
+  return answer(QueryResult, await run(email, "query.run", query)).rows;
 }
 
 function fields(view: string) {
@@ -220,11 +208,11 @@ views:
 async function cleanupManagedView(viewFile: string) {
   const files = [viewFile, SOURCE_FILE];
   for (const file of files) {
-    await unlink(join(config.repoDir, file)).catch(ifMissing(undefined));
+    await unlink(join(stackConfig.repoDir, file)).catch(ifMissing(undefined));
   }
-  const tracked = (await git(config.repoDir, ["ls-files", "--", ...files])).trim();
+  const tracked = (await git(stackConfig.repoDir, ["ls-files", "--", ...files])).trim();
   if (tracked !== "") {
-    await commitFiles(config.repoDir, tracked.split("\n"), {
+    await commitFiles(stackConfig.repoDir, tracked.split("\n"), {
       author: "setup@acme.com",
       message: "Undo the managed multi-fact stack test",
     });
@@ -234,7 +222,7 @@ async function cleanupManagedView(viewFile: string) {
 it("publishes a managed conversion view for finance and protects both source joins", async () => {
   const named = { view: "stack_test_managed_conversion" };
   const file = `model/views/${named.view}.yml`;
-  const viewPath = join(config.repoDir, file);
+  const viewPath = join(stackConfig.repoDir, file);
   expect(existsSync(viewPath)).toBe(false);
   await writeFile(FILE, SOURCES, { flag: "wx" });
   onTestFinished(async () => cleanupManagedView(file));

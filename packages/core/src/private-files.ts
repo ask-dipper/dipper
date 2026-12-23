@@ -76,22 +76,6 @@ const sqliteFiles = ["", "-wal", "-shm", "-journal"].map((suffix) => ({
   flags: LOCAL | constants.O_RDWR | (suffix === "" ? constants.O_CREAT : 0),
 }));
 
-/** SQLite opens the file by name. Protect its directory and any recovered journal first. */
-export async function preparePrivateSqlite(path: string): Promise<void> {
-  await privateDirectory(dirname(path));
-  for (const { suffix, flags } of sqliteFiles) {
-    const opened = open(path + suffix, flags, 0o600);
-    const file = suffix === "" ? await opened : await opened.catch(ifMissing(undefined));
-    if (file !== undefined) {
-      try {
-        await restrict(file);
-      } finally {
-        await file.close();
-      }
-    }
-  }
-}
-
 function openPrivate(path: string, flags: number, optional: boolean): number | undefined {
   try {
     return openSync(path, flags, 0o600);
@@ -104,8 +88,11 @@ function openPrivate(path: string, flags: number, optional: boolean): number | u
   }
 }
 
-/** For synchronous transactions that open and close their own SQLite connection. */
-export function preparePrivateSqliteSync(path: string): void {
+/**
+ * SQLite opens the file by name. Protect its directory and any recovered journal first.
+ * Synchronous for the library's transactions, which open and close their own connection.
+ */
+export function preparePrivateSqlite(path: string): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const directory = openSync(dir, constants.O_DIRECTORY | LOCAL);

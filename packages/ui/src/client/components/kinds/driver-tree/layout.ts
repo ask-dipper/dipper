@@ -43,24 +43,21 @@ export interface TreeLayout {
   readonly bounds: { readonly width: number; readonly height: number };
 }
 
-function junctionOperator(node: ResolvedDriverNode): JunctionOperator {
-  const relation = node.node.relation ?? "sum";
-  if (relation === "product") {
-    return "×";
-  }
-  if (relation === "quotient") {
-    return "÷";
-  }
-  if (relation === "formula") {
-    return "ƒ";
-  }
-  if (relation === "directional") {
-    return "~";
-  }
-  if (relation === "signed_sum" && node.children.some((child) => child.node.sign === "subtract")) {
-    return "-";
-  }
-  return "+";
+const RELATION_OPERATOR: Readonly<
+  Record<NonNullable<ResolvedDriverNode["node"]["relation"]>, JunctionOperator>
+> = {
+  sum: "+",
+  signed_sum: "+",
+  product: "×",
+  quotient: "÷",
+  formula: "ƒ",
+  directional: "~",
+};
+
+function junctionOperator({ node, children }: ResolvedDriverNode): JunctionOperator {
+  return node.relation === "signed_sum" && children.some((child) => child.node.sign === "subtract")
+    ? "-"
+    : RELATION_OPERATOR[node.relation ?? "sum"];
 }
 
 interface LayoutCursor {

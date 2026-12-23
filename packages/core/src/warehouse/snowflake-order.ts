@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { quotedName } from "./sql-text.ts";
 
-const Identifier = Type.Object({
+export const Identifier = Type.Object({
   value: Type.String(),
   quote_style: Type.Optional(Type.Literal('"')),
 });

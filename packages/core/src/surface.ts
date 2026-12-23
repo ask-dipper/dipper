@@ -160,8 +160,7 @@ function readOnlyFor(surface: Surface): string {
  * credential that only reads doesn't reach them either, though its help lists every command.
  */
 function needsWritingCli(surface: Surface, command: Command): boolean {
-  const kept =
-    command.chatOnly === true || command.agentsOnly === true || command.webSession === true;
+  const kept = command.agentsOnly === true || command.webSession === true;
   return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
@@ -199,6 +198,26 @@ async function workspaceEmails({ person, repoDir }: Context): Promise<ReadonlySe
   return new Set(people.map(({ email }) => email.toLowerCase()));
 }
 
+interface Mask {
+  (value: string): string;
+  (value: unknown): unknown;
+}
+
+/**
+ * Masks what this person's model may not see, as forPerson does to every result. A command that
+ * shortens someone else's text masks it first, since a cut can leave half a contact, which no
+ * longer looks like one.
+ */
+export async function maskFor(context: Context): Promise<Mask> {
+  const keep = contactsMaskedFor(context) ? await workspaceEmails(context) : undefined;
+  function mask(value: string): string;
+  function mask(value: unknown): unknown;
+  function mask(value: unknown): unknown {
+    return keep === undefined ? value : maskContacts(value, keep);
+  }
+  return mask;
+}
+
 /**
  * The envelope as the person may see it. A result that goes to a model has its contact details
  * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-an-ai-model),
@@ -206,11 +225,8 @@ async function workspaceEmails({ person, repoDir }: Context): Promise<ReadonlySe
  * The external MCP and the in-app agent hand results to a model.
  */
 export async function forPerson(envelope: Envelope, context: Context): Promise<Envelope> {
-  if (!contactsMaskedFor(context)) {
-    return envelope;
-  }
-  const keep = await workspaceEmails(context);
+  const mask = await maskFor(context);
   return envelope.ok
-    ? { ...envelope, result: maskContacts(envelope.result, keep) }
-    : failure(envelope.error.code, maskContacts(envelope.error.message, keep));
+    ? { ...envelope, result: mask(envelope.result) }
+    : failure(envelope.error.code, mask(envelope.error.message));
 }

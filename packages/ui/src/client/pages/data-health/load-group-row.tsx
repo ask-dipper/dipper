@@ -2,13 +2,14 @@
 // how many of its loads have a schedule on, how their last runs went, and when the soonest next
 // runs. Its button opens the group to each load's own rows (concept/interface.md#data-health-page).
 // Also the mark a load from Pipelines' standard library carries.
+import { isAudit } from "@dipper/core/browser";
 import { BadgeCheckIcon, ChevronDownIcon, CircleCheckIcon, CircleXIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { CELL, type Column, type ColumnName } from "./load-columns.ts";
 import { summaryOf, titleInGroup, type LoadGroup } from "./load-groups.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 
 const LIBRARY = "From Dipper’s library: tested, and updated with each toolkit version.";
@@ -134,10 +135,7 @@ function inWords(
   }
   const title = titleInGroup(only, group);
   const failed = only.schedules.filter((s) => s.lastRun?.status === "failed");
-  if (
-    word === "failed" &&
-    failed.some((s) => s.role === "daily_audit" || s.role === "weekly_audit")
-  ) {
+  if (word === "failed" && failed.some(isAudit)) {
     return `${title} · ${failed.map((s) => s.title).join(", ")} failed`;
   }
   return `${title} ${word}`;

@@ -185,7 +185,12 @@ const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
      pnpm client:restart ${folder}
   3. Have a developer ask Dipper to build a reporting table and define its metrics.`;
 
-async function main(args: readonly string[]): Promise<void> {
+function refuse(message: string): 2 {
+  console.error(message);
+  return 2;
+}
+
+async function main(args: readonly string[]): Promise<number> {
   const { values, positionals, tokens } = parseArgs({
     args: [...args],
     allowPositionals: true,
@@ -201,9 +206,7 @@ async function main(args: readonly string[]): Promise<void> {
   });
   const folderToken = tokens.find((token) => token.kind === "positional");
   if (folderToken === undefined || positionals.length !== 1) {
-    console.error(USAGE);
-    process.exitCode = 2;
-    return;
+    return refuse(USAGE);
   }
   const folder = folderToken.value;
   const { "admin-role": adminRole, ...choices } = values;
@@ -212,20 +215,14 @@ async function main(args: readonly string[]): Promise<void> {
     await readToolkit(),
   );
   if (typeof client === "string") {
-    console.error(`${client}\n${USAGE}`);
-    process.exitCode = 2;
-    return;
+    return refuse(`${client}\n${USAGE}`);
   }
   const pin = pinProblem(client.dipper, releaseTag(`v${client.dipper}`));
   if (pin !== undefined) {
-    console.error(pin);
-    process.exitCode = 2;
-    return;
+    return refuse(pin);
   }
   if (!(await isEmptyOrMissing(resolve(folder)))) {
-    console.error(`${resolve(folder)} holds files already. Name a new or empty folder.`);
-    process.exitCode = 2;
-    return;
+    return refuse(`${resolve(folder)} holds files already. Name a new or empty folder.`);
   }
   const revision = git(["rev-parse", `refs/tags/v${client.dipper}^{commit}`]).trim();
   if (git(["rev-parse", "HEAD"]).trim() !== revision || git(["status", "--porcelain"]) !== "") {
@@ -233,13 +230,13 @@ async function main(args: readonly string[]): Promise<void> {
     const forwarded = args.map((arg, index) =>
       index === folderToken.index ? resolve(folder) : arg,
     );
-    process.exitCode = await generateAtRelease(ROOT, revision, forwarded);
-    return;
+    return generateAtRelease(ROOT, revision, forwarded);
   }
   await makeClientRepo(folder, client);
   console.log(NEXT(resolve(folder)));
+  return 0;
 }
 
 if (import.meta.main) {
-  await main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

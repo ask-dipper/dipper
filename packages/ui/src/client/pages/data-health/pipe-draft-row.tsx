@@ -56,10 +56,7 @@ function usePipeDraft(api: PipeDraftApi, name: string, ticks: number) {
   const check = useLoad(readCheck, {
     poll: {
       ticks,
-      busy: ({ check: latest }) => {
-        const status = latest?.run.status;
-        return inFlight(status);
-      },
+      busy: ({ check: latest }) => inFlight(latest?.run.status),
     },
   });
   return { kept, check };
@@ -110,7 +107,7 @@ function publishAction(
   };
 }
 
-export function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
+function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
   const { draft, api, clock, span, ticks, notify } = props;
   const { kept, check } = usePipeDraft(api, draft.name, ticks);
   const [marks, setMarks] = useState<Marks>({});
@@ -160,6 +157,24 @@ export function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
       </td>
     </tr>
   );
+}
+
+type DraftRowsProps = Pick<PipeDraftRowProps, "clock" | "ticks" | "notify"> & {
+  readonly api: PipeDraftApi | undefined;
+};
+
+/** The drafts' rows, given how many columns follow the pipe's name, or unset where there are none. */
+export function draftRows(
+  drafts: readonly ListedDraft[],
+  { api, ...rest }: DraftRowsProps,
+): ((span: number) => ReactNode) | undefined {
+  if (api === undefined || drafts.length === 0) {
+    return undefined;
+  }
+  return (span) =>
+    drafts.map((draft) => (
+      <PipeDraftRow key={draft.name} draft={draft} api={api} span={span} {...rest} />
+    ));
 }
 
 function checkText(check: Load<PipeCheckNow>, clock: Clock): string {

@@ -5,15 +5,18 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
+import type { Failed } from "../../states/loaded.tsx";
 import {
   hasCustomTiming,
   placeOfLoad,
   runsAt,
-  type ListedDraft,
   type LoadList,
+  type LoadSchedule,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
-import { errorMessage, type Load } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
+import { errorMessage, listOf, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
 import { useOpenHistory, type HistoryReads } from "./open-history.ts";
 import { startsOpen } from "./load-groups.ts";
@@ -23,11 +26,9 @@ import { rowKey, type LoadEdits } from "./way-cells.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
 import { useScheduleManager } from "./manage-schedules.tsx";
-import { HealthCard, Quiet, Ready } from "./parts.tsx";
-import { PipeDraftRow, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
+import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
+import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
-
-type OneLoad = LoadList["loads"][number];
 
 let loadOrder = 0;
 
@@ -54,13 +55,12 @@ interface LoadChanges extends HistoryChanges {
   readonly api: LoadCommands;
 }
 
-/** The code load.list fails with where the stack has no Dagster. */
-const NOT_SET_UP = "not_set_up";
-
 interface LoadsCardProps {
   readonly load: Load<LoadList & { readonly beganAt: number }>;
   /** Unset until the client's time zone is known. */
   readonly clock: Clock | undefined;
+  /** Whether the stack has a Dagster. Unset until the page knows. */
+  readonly hasDagster: boolean | undefined;
   /** Unset for someone who may not change schedules or start loads. */
   readonly changes?: LoadChanges | undefined;
   /** What the loads' History buttons and dialogs read, which anyone who sees loads may. */
@@ -70,18 +70,20 @@ interface LoadsCardProps {
 }
 
 export function LoadsCard(props: LoadsCardProps): ReactNode {
-  const { load, clock, changes, history, getRun } = props;
+  const { load, clock, hasDagster, changes, history, getRun } = props;
+  const { ticks } = history;
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const [said, say] = useState<string>();
   const { edits, problem, shown } = useChanged(changes, beganAt, say);
   const { open, setOpen, opened, reads } = useHistoryOpen(history);
   const drafts = usePipeDrafts(changes?.api);
-  const listed = drafts.state === "loaded" ? drafts.value : [];
+  const listed = listOf(drafts);
   const groups = useGroupToggles();
   const everyday =
     load.state === "loaded"
       ? shown(load.value.loads.filter((each) => placeOfLoad(each) !== undefined))
       : [];
+  const instead = notSetUp(hasDagster, changes !== undefined);
   const manager = useScheduleManager(everyday, changes, say);
   return (
     <HealthCard
@@ -93,7 +95,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
       />
-      <Ready load={load} clock={clock} what="the loads" instead={notConnected}>
+      <Ready load={load} clock={clock} what="the loads" instead={instead}>
         {(_, zone) =>
           everyday.length === 0 && listed.length === 0 ? (
             <Quiet>No loads can be started here yet.</Quiet>
@@ -105,8 +107,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
               history={{ reads, open: setOpen }}
               getRun={getRun}
               groups={groups}
-              hasDrafts={listed.length > 0}
-              drafts={draftsFor(zone, changes, { listed, notify: say, ticks: history.ticks })}
+              drafts={draftRows(listed, { api: changes?.api, clock: zone, ticks, notify: say })}
             />
           )
         }
@@ -151,29 +152,6 @@ function Notes({ problem, said }: { problem: string | undefined; said: string | 
   );
 }
 
-interface DraftRowsProps {
-  readonly listed: readonly ListedDraft[];
-  readonly api: PipeDraftApi;
-  readonly clock: Clock;
-  readonly span: number;
-  readonly ticks: number;
-  readonly notify: (text: string) => void;
-}
-
-function draftsFor(
-  clock: Clock,
-  changes: LoadChanges | undefined,
-  rows: Pick<DraftRowsProps, "listed" | "notify" | "ticks">,
-) {
-  return changes === undefined
-    ? undefined
-    : (span: number) => <DraftRows {...rows} span={span} api={changes.api} clock={clock} />;
-}
-
-function DraftRows({ listed, ...rest }: DraftRowsProps): ReactNode {
-  return listed.map((draft) => <PipeDraftRow key={draft.name} draft={draft} {...rest} />);
-}
-
 /** Groups open where one of their loads last failed, until the person opens or closes them. */
 function useGroupToggles(): GroupToggles {
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -186,9 +164,25 @@ function useGroupToggles(): GroupToggles {
   };
 }
 
-/** Where the stack has no Dagster, one quiet line stands in for the error. */
-const notConnected = (code: string | undefined): ReactNode =>
-  code === NOT_SET_UP ? <Quiet>Loads aren’t connected on this Dipper.</Quiet> : undefined;
+/**
+ * One quiet line in place of an error where loads aren't set up. The server's reason is written
+ * for whoever runs the stack, so only a developer reads it.
+ */
+function notSetUp(hasDagster: boolean | undefined, isDeveloper: boolean) {
+  return ({ code, message }: Failed): ReactNode => {
+    if (code !== NOT_SET_UP) {
+      return undefined;
+    }
+    if (hasDagster === undefined) {
+      return <RowsSkeleton label="Loading the loads" />;
+    }
+    if (!hasDagster) {
+      return <Quiet>Loads aren’t connected on this Dipper.</Quiet>;
+    }
+    const plain = "Loads can’t be shown until whoever hosts this workspace updates its setup.";
+    return <Quiet>{isDeveloper ? message : plain}</Quiet>;
+  };
+}
 
 interface ChangedLoad {
   readonly load: OneLoad;
@@ -210,8 +204,6 @@ function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits[
   };
 }
 
-type Schedule = OneLoad["schedules"][number];
-
 async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
   let list: LoadList;
   try {
@@ -229,7 +221,7 @@ async function verifyWrite(api: LoadCommands, name: string, error: unknown): Pro
   return load;
 }
 
-function active(schedule: Schedule, cadence: string) {
+function active(schedule: LoadSchedule, cadence: string) {
   return (
     schedule.cadence?.current === cadence &&
     !hasCustomTiming(schedule.calendar?.value, Date.now()) &&
@@ -241,7 +233,7 @@ function active(schedule: Schedule, cadence: string) {
 async function writeSchedule(
   api: LoadCommands,
   name: string,
-  schedule: Schedule,
+  schedule: LoadSchedule,
   edit: ScheduleEdit,
   keep: (load: OneLoad) => void,
 ): Promise<void> {
@@ -297,7 +289,7 @@ function useChanged(
   say: (text: string) => void,
 ) {
   const { keep, shown } = useSavedLoads(beganAt);
-  const [problem, setProblem] = useState<string>();
+  const { busy, problem, run } = useAction({ again: true });
   const [starting, setStarting] = useState<string>();
   const [schedules, setSchedules] = useState<LoadEdits["schedules"]>(new Map());
   const edits: LoadEdits | undefined =
@@ -329,19 +321,14 @@ function useChanged(
               );
             }
           },
-          start: async (name, schedule) => {
-            setProblem(undefined);
+          start: (name, schedule) => {
             setStarting(rowKey(name, schedule));
-            try {
+            run(async () => {
               await changes.api.startLoad(name, schedule);
               changes.started();
-            } catch (error) {
-              setProblem(errorMessage(error));
-            } finally {
-              setStarting(undefined);
-            }
+            });
           },
-          starting,
+          starting: busy ? starting : undefined,
         };
   return { edits, problem, shown };
 }

@@ -7,8 +7,7 @@ import type { FakeCube } from "../cube/fake.ts";
 import { openDraftStores } from "../commands/draft.ts";
 import type { DraftStores } from "../drafts/stores.ts";
 import { memoryDrafts } from "../drafts/store.ts";
-import { git } from "../repo/git.ts";
-import { clientRepo, contextIn, copyOfRepo } from "../commands/client-repo.ts";
+import { clientRepo, commitAll, contextIn, copyOfRepo } from "../commands/client-repo.ts";
 
 export const ORDERS = `# Acme's orders.
 cubes:
@@ -101,9 +100,7 @@ async function buildRepoWithModel(): Promise<string> {
   await writeFile(join(repoDir, "model", "cubes", "orders.yml"), ORDERS);
   await writeFile(join(repoDir, "model", "cubes", "products.yml"), PRODUCTS);
   await writeFile(join(repoDir, "model", "cubes", "visits.yml"), VISITS);
-  await git(repoDir, ["add", "."]);
-  const who = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
-  await git(repoDir, [...who, "commit", "--quiet", "--message=Add model"]);
+  await commitAll(repoDir, "Add model");
   return repoDir;
 }
 

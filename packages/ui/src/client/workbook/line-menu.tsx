@@ -19,13 +19,12 @@ import {
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
-import { useAction } from "../data/action.ts";
-import { Problem } from "../states/problem.tsx";
-import { limit, lineLabel, type LineTarget, type Manage } from "./structure.ts";
+import { limit, lineLabel, type LineTarget } from "./structure.ts";
 
 interface Props {
   readonly target: LineTarget;
-  readonly manage: Manage;
+  /** Closes the menu and makes the edit; the page shows a failure. */
+  readonly run: (op: WorkbookOp) => void;
   readonly close: () => void;
 }
 function describe({ axis, start, count }: LineTarget) {
@@ -39,7 +38,7 @@ function describe({ axis, start, count }: LineTarget) {
   return { what, range, selection, before, after, row };
 }
 
-function DeleteLines({ target, manage, close }: Props) {
+function DeleteLines({ target, run, close }: Props) {
   const { selection, range } = describe(target);
   const { axis, start, count, sheetId, name } = target;
   return (
@@ -49,14 +48,17 @@ function DeleteLines({ target, manage, close }: Props) {
       destructive
       submit={{ label: `Delete ${selection}`, busy: "Deleting…" }}
       onClose={close}
-      onSubmit={async () => manage({ op: "deleteLines", axis, start, count, sheetId })}
+      onSubmit={async () => {
+        run({ op: "deleteLines", axis, start, count, sheetId });
+        return Promise.resolve();
+      }}
     />
   );
 }
 
 interface Items {
   readonly target: LineTarget;
-  readonly choose: (op: WorkbookOp) => (event: Event) => void;
+  readonly choose: (op: WorkbookOp) => () => void;
 }
 function Inserts({ target, choose }: Items) {
   const { axis, start, count, sheetId } = target;
@@ -121,16 +123,14 @@ function Anchor({ target }: { readonly target: LineTarget }) {
   );
 }
 export function LineMenu(props: Props): ReactNode {
-  const { target, manage, close } = props;
+  const { target, run, close } = props;
   const [deleting, confirm] = useState(false);
-  const { run, busy, problem } = useAction();
   if (deleting) {
     return <DeleteLines {...props} />;
   }
   const { what, selection, range } = describe(target);
-  const choose = (op: WorkbookOp) => (event: Event) => {
-    event.preventDefault();
-    run(async () => manage(op).then(close));
+  const choose = (op: WorkbookOp) => () => {
+    run(op);
   };
   const title = `${selection.charAt(0).toUpperCase() + selection.slice(1)} ${range}`;
   return (
@@ -138,7 +138,7 @@ export function LineMenu(props: Props): ReactNode {
       open
       modal={false}
       onOpenChange={(open) => {
-        if (!open && !busy) {
+        if (!open) {
           close();
         }
       }}
@@ -163,7 +163,6 @@ export function LineMenu(props: Props): ReactNode {
         <DropdownMenuItem
           variant="destructive"
           className={MENU_ITEM}
-          disabled={busy}
           onSelect={(event) => {
             event.preventDefault();
             confirm(true);
@@ -172,7 +171,6 @@ export function LineMenu(props: Props): ReactNode {
           <Trash2Icon />
           Delete {what}…
         </DropdownMenuItem>
-        <Problem text={problem} className="px-2.5 py-1.5 text-xs text-destructive" />
       </DropdownMenuContent>
     </DropdownMenu>
   );

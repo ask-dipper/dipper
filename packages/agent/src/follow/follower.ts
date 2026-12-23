@@ -1,16 +1,16 @@
 // Dipper follows the runs the in-app agent started (concept/data-stack.md#runs, "Followed runs"):
 // every 15 seconds it reads each one as its conversation's owner, and once one ends it adds a line
 // to the conversation, marked as Dipper's, and the agent carries on from there. Five turns in a
-// row with no message from the person, or an owner over the month's ceiling, and Dipper adds the
-// line alone, without the AI model. An owner access.yaml no longer lists pauses following: the runs
+// row with no message from the person, an owner at a spending limit, or no AI model that can answer,
+// and Dipper adds the line alone. An owner access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
 import {
   CommandError,
   followedNow,
+  ifRefused,
   notFoundLine,
   type Context,
   type Followed,
-  type FollowedNow,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
@@ -38,28 +38,23 @@ const FOLLOW_EVERY_MS = 15_000;
 export interface Following {
   readonly store: Store;
   readonly contextOf: (email: string) => Promise<Context>;
-  /** Whether the owner's month is over the client's ceiling, so the AI model isn't called. */
-  readonly capped: (owner: string) => Promise<boolean>;
+  /** Whether the workspace or the owner is at a spending limit, so the AI model isn't called. */
+  readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
+  /** Whether an AI model can answer in the conversation, so a note doesn't start a run that fails. */
+  readonly canAnswer: (conversation: Conversation) => Promise<boolean>;
   /** Called before Dipper's note starts a run, and once it is sent, as for a person's message. */
   readonly beforeRun: (id: string) => Promise<void>;
   readonly afterRun: (owner: string, id: string, carries: boolean) => Promise<void>;
   readonly onError: (error: unknown) => void;
-  /** Reads how a run stands as the person. Left out, through run.get and load.history. */
-  readonly read?: (run: Followed, as: Context) => Promise<FollowedNow>;
-  readonly every?: number;
 }
 
 /**
  * What to announce, if the run ended or disappeared. Keep waiting while Dagster is down.
  * A run Dagster reports as not_found ends the follow so Dipper stops polling it.
  */
-async function whatToTell(
-  following: Following,
-  run: Followed,
-  as: Context,
-): Promise<Told | undefined> {
+async function whatToTell(run: Followed, as: Context): Promise<Told | undefined> {
   try {
-    const now = await (following.read ?? followedNow)(run, as);
+    const now = await followedNow(run, as);
     return now.ended ? { run, line: now.line, report: now.report } : undefined;
   } catch (error) {
     if (error instanceof CommandError) {
@@ -73,14 +68,7 @@ async function whatToTell(
 
 /** The owner's context, or undefined when access.yaml doesn't list them, which pauses following. */
 async function ownerContext(following: Following, owner: string): Promise<Context | undefined> {
-  try {
-    return await following.contextOf(owner);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return undefined;
-    }
-    throw error;
-  }
+  return following.contextOf(owner).catch(ifRefused(undefined, "forbidden"));
 }
 
 /**
@@ -97,8 +85,8 @@ async function tell(
   if (!(await stillFollowed(store.harness, kept.id, told.run))) {
     return false;
   }
-  const capped = await following.capped(kept.owner);
-  const carries = carriesOn(kept.quiet, capped);
+  const capped = await following.capped(kept.owner, conversation);
+  const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
   const instruction = carries ? saidFor(kept, told.run) : undefined;
@@ -146,7 +134,7 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
   }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const told = await whatToTell(following, run, as);
+    const told = await whatToTell(run, as);
     if (told !== undefined) {
       const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);
       quiet += carried ? 1 : 0;
@@ -174,7 +162,7 @@ export function startFollowing(following: Following): () => void {
   let timer: NodeJS.Timeout | undefined;
   const next = (): void => {
     if (!stopped) {
-      timer = setTimeout(tick, following.every ?? FOLLOW_EVERY_MS);
+      timer = setTimeout(tick, FOLLOW_EVERY_MS);
       timer.unref();
     }
   };

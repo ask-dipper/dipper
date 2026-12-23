@@ -1,6 +1,7 @@
 // Removing a cube (concept/metrics.md#removing-a-cube): only while nothing uses it. The file loses
 // the cube, or goes with it when it holds no other, Cube runs the model without it first, and the
 // change is committed as the person.
+import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
@@ -11,11 +12,12 @@ import { usesOfCube } from "../model-uses.ts";
 import { dropCube } from "../model/write.ts";
 
 /** What a removal tells whoever made it. */
-export interface RemovedCube {
-  readonly name: string;
-  readonly title: string;
-  readonly file: string;
-}
+export const RemovedCube = Type.Object({
+  name: Type.String({ description: "The cube's name in queries." }),
+  title: Type.String(),
+  file: Type.String({ description: "The cube file in the client repo that held it." }),
+});
+export type RemovedCube = Static<typeof RemovedCube>;
 
 /** The other cubes that join the cube or extend it. */
 function builtOn(model: readonly Located[], name: string): string[] {

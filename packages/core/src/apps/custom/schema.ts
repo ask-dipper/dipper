@@ -45,7 +45,7 @@ export const CustomBundleResult = Type.Object(
     draft: Type.Boolean({ description: "True when bundled from the shared draft." }),
     runtime: Type.Literal(CUSTOM_APP_RUNTIME),
     hash: Type.String(),
-    nonce: Type.String(),
+    scriptHash: Type.String({ description: "The hash of the page's one script." }),
     html: Type.String(),
   },
   strict,

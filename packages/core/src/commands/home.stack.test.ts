@@ -2,24 +2,12 @@
 // Acme's model and its dipper.config.yaml. `pnpm test:stack` starts the stack first.
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
 import { HomeMetricResult } from "../metrics/result.ts";
-import { runCommand } from "../registry.ts";
-
-const config = readTestStack();
-
-async function run(email: string, name: string, input: unknown) {
-  return runCommand(
-    name,
-    input,
-    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
-  );
-}
+import { runAs } from "../test/stack.ts";
 
 describe("Home's metrics against Cube", () => {
   it("lists Acme's four metrics for Home, which every group can query", async () => {
-    expect(await run("sam@acme.com", "home.metric.list", {})).toMatchObject({
+    expect(await runAs("sam@acme.com", "home.metric.list", {})).toMatchObject({
       ok: true,
       result: {
         metrics: [
@@ -33,7 +21,7 @@ describe("Home's metrics against Cube", () => {
   });
 
   it("reads a metric over the last 7 completed days, against the 7 days before", async () => {
-    const ran = await run("sam@acme.com", "home.metric.run", { metric: "sales.net_revenue" });
+    const ran = await runAs("sam@acme.com", "home.metric.run", { metric: "sales.net_revenue" });
     expect(ran).toMatchObject({
       ok: true,
       result: {
@@ -51,11 +39,11 @@ describe("Home's metrics against Cube", () => {
 
   it("refuses a metric of a cube only finance can query, and reads it for finance", async () => {
     const input = { metric: "margins.gross_margin" };
-    expect(await run("sam@acme.com", "home.metric.run", input)).toMatchObject({
+    expect(await runAs("sam@acme.com", "home.metric.run", input)).toMatchObject({
       ok: false,
       error: { code: "restricted" },
     });
-    expect(await run("maya@acme.com", "home.metric.run", input)).toMatchObject({
+    expect(await runAs("maya@acme.com", "home.metric.run", input)).toMatchObject({
       ok: true,
       result: { comparison: { compare: "previous_period" } },
     });
@@ -63,7 +51,7 @@ describe("Home's metrics against Cube", () => {
 
   it("refuses a metric whose cube names no date", async () => {
     expect(
-      await run("sam@acme.com", "home.metric.run", { metric: "customers.count" }),
+      await runAs("sam@acme.com", "home.metric.run", { metric: "customers.count" }),
     ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });

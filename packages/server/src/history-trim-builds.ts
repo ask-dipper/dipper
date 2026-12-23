@@ -18,16 +18,15 @@ export function startHistoryTrimBuilds(
   const stop = startMinuteSchedule(
     async () => {
       try {
-        return await pass(shutdown.signal);
+        await pass(shutdown.signal);
       } catch (error) {
         if (!shutdown.signal.aborted) {
           throw error;
         }
-        return 0;
       }
     },
     { alive: "history_trim_build_scheduler_ran", failed },
-    config,
+    config.client,
   );
   return async () => {
     shutdown.abort();

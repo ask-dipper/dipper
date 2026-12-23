@@ -31,8 +31,6 @@ export interface EdgeAttribution {
 export interface ReconciliationInfo {
   readonly status:
     "reconciled" | "adjusted" | "unreconciled" | "incomplete" | "directional" | "no_compare";
-  readonly residualCurrent: number | null;
-  readonly residualDelta: number | null;
   readonly message?: string | undefined;
 }
 
@@ -63,7 +61,6 @@ const MAX_AUTO_OTHER_SHARE = 0.05;
 
 export interface ParentSummary {
   readonly relation: DriverRelation;
-  readonly field: string;
   readonly formula?: string | undefined;
   readonly column?: Column | undefined;
   readonly format?: NumberFormat | undefined;
@@ -128,35 +125,17 @@ function modeledResidual(
   };
 }
 
-interface SyntheticOtherInput {
-  readonly parentId: string;
-  readonly depth: number;
-  readonly residualCurrent: number;
-  readonly residualPrior: number | null;
-  readonly residualDelta: number | null;
-  readonly treeFormat: NumberFormat | undefined;
-  readonly parentColumn?: Column | undefined;
-  readonly parentFormat?: NumberFormat | undefined;
-}
-
-function syntheticOtherNode(input: SyntheticOtherInput): ResolvedDriverNode {
-  const {
-    parentId,
-    depth,
-    residualCurrent,
-    residualPrior,
-    residualDelta,
-    treeFormat,
-    parentColumn,
-    parentFormat,
-  } = input;
+function syntheticOtherNode(
+  { nodeId, depth, parent }: ReconcileInput,
+  { residualCurrent, residualPrior, residualDelta }: ResidualReport,
+): ResolvedDriverNode {
   const hasPrior =
     residualDelta !== null && residualPrior !== null && Math.abs(residualPrior) > 1e-9;
   const pctChange = hasPrior ? residualDelta / Math.abs(residualPrior) : null;
   return {
-    id: `${parentId}__other`,
+    id: `${nodeId}__other`,
     node: {
-      id: `${parentId}__other`,
+      id: `${nodeId}__other`,
       label: "Other (unattributed)",
       subtitle: "Unmodeled residual",
       dataset: "",
@@ -170,8 +149,8 @@ function syntheticOtherNode(input: SyntheticOtherInput): ResolvedDriverNode {
     prior: residualPrior,
     delta: residualDelta,
     pctChange,
-    ...(parentColumn === undefined ? {} : { column: parentColumn }),
-    format: parentFormat ?? treeFormat,
+    column: parent.column,
+    format: parent.format,
     direction: "neutral",
     sentiment: "neutral",
     isPrimaryDriver: false,
@@ -206,9 +185,6 @@ export interface ReconcileInput {
   readonly parent: ParentSummary;
   readonly children: readonly ResolvedDriverNode[];
   readonly model: ParentModel;
-  readonly treeFormat: NumberFormat | undefined;
-  readonly parentColumn?: Column | undefined;
-  readonly parentFormat?: NumberFormat | undefined;
 }
 
 const UNRECONCILED: Readonly<Record<"additive" | "other", string>> = {
@@ -221,52 +197,26 @@ export function reconcileChildren(input: ReconcileInput): {
   readonly children: readonly ResolvedDriverNode[];
   readonly info: ReconciliationInfo;
 } {
-  const { nodeId, depth, parent, children, treeFormat, parentColumn, parentFormat } = input;
+  const { parent, children } = input;
   const residual = modeledResidual(parent, children, input.model);
-  if (!residual.complete || residual.residualCurrent === null) {
-    return { children, info: { status: "incomplete", residualCurrent: null, residualDelta: null } };
+  if (!residual.complete) {
+    return { children, info: { status: "incomplete" } };
   }
   if (withinZeroTolerance(parent, residual)) {
-    return {
-      children,
-      info: {
-        status: parent.prior === null ? "no_compare" : "reconciled",
-        residualCurrent: residual.residualCurrent,
-        residualDelta: residual.residualDelta,
-      },
-    };
+    return { children, info: { status: parent.prior === null ? "no_compare" : "reconciled" } };
   }
   if (withinAutoOtherTolerance(parent, residual)) {
-    const other = syntheticOtherNode({
-      parentId: nodeId,
-      depth,
-      residualCurrent: residual.residualCurrent,
-      residualPrior: residual.residualPrior,
-      residualDelta: residual.residualDelta,
-      treeFormat,
-      parentColumn,
-      parentFormat,
-    });
     return {
-      children: [...children, other],
-      info: {
-        status: "adjusted",
-        residualCurrent: residual.residualCurrent,
-        residualDelta: residual.residualDelta,
-        message: "Residual attributed to Other (unattributed).",
-      },
+      children: [...children, syntheticOtherNode(input, residual)],
+      info: { status: "adjusted", message: "Residual attributed to Other (unattributed)." },
     };
   }
+  const additive = parent.relation === "sum" || parent.relation === "signed_sum";
   return {
     children,
     info: {
       status: "unreconciled",
-      residualCurrent: residual.residualCurrent,
-      residualDelta: residual.residualDelta,
-      message:
-        parent.relation === "sum" || parent.relation === "signed_sum"
-          ? UNRECONCILED.additive
-          : UNRECONCILED.other,
+      message: additive ? UNRECONCILED.additive : UNRECONCILED.other,
     },
   };
 }

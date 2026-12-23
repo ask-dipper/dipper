@@ -67,3 +67,23 @@ export function fakeCube(setup?: (cube: FakeCube) => void): StartedCube {
     as: (email, repoDir) => contextIn(repoDir, email, fake().cube),
   };
 }
+
+/** A /load reply. Its members are named with their titles: each measure a number, each dimension a string. */
+export function cubeReply(
+  data: Record<string, unknown>[],
+  {
+    measures = {},
+    dimensions = {},
+  }: { measures?: Record<string, string>; dimensions?: Record<string, string> } = {},
+): Record<string, unknown> {
+  const typed = (titles: Record<string, string>, type: string) =>
+    Object.fromEntries(Object.entries(titles).map(([name, title]) => [name, { type, title }]));
+  return {
+    annotation: {
+      measures: typed(measures, "number"),
+      dimensions: typed(dimensions, "string"),
+      timeDimensions: {},
+    },
+    data,
+  };
+}

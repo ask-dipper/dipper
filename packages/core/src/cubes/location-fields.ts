@@ -3,16 +3,21 @@
 import { invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import type { ModelCube } from "../model/model.ts";
-import type { USLocation } from "./us-location.ts";
+import type { USLocation } from "./join-schema.ts";
+
+// The guards on a location join test a column's name by the same patterns.
+export const ZIP = /(?:^|_)(?:zip|postal)(?:_?code)?$/i;
+export const LATITUDE = /(?:^|_)(?:latitude|lat)$/i;
+export const LONGITUDE = /(?:^|_)(?:longitude|lon|lng|long)$/i;
 
 const roles: readonly [keyof USLocation, RegExp][] = [
   ["country", /(?:^|_)country(?:_code)?$/i],
   ["state", /(?:^|_)(?:state|province|region)(?:_code|_name|_fips)?$/i],
   ["city", /(?:^|_)(?:city|town|locality)(?:_name)?$/i],
   ["county_fips", /(?:^|_)county_(?:fips|code)$/i],
-  ["zip", /(?:^|_)(?:zip|postal)(?:_?code)?$/i],
-  ["latitude", /(?:^|_)(?:latitude|lat)$/i],
-  ["longitude", /(?:^|_)(?:longitude|lon|lng|long)$/i],
+  ["zip", ZIP],
+  ["latitude", LATITUDE],
+  ["longitude", LONGITUDE],
 ];
 
 function plainColumn(cube: ModelCube, name: string) {

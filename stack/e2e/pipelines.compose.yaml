@@ -4,12 +4,6 @@ services:
     networks:
       platform:
         aliases: [e2e-lake-catalog]
-  ingestion:
-    environment:
-      REQUESTS_CA_BUNDLE: /run/e2e/server.crt
-      SSL_CERT_FILE: /run/e2e/server.crt
-    volumes:
-      - ${E2E_TLS_DIR:?Generate the E2E certificate}/server.crt:/run/e2e/server.crt:ro
   petstore:
     # Reuse the same image as the Cube service for its Node runtime.
     image: cubejs/cube:v1.8.15
@@ -35,22 +29,18 @@ services:
           }
         }).listen(443);
     volumes:
-      - ${E2E_TLS_DIR:?Generate the E2E certificate}:/run/e2e:ro
+      - ${REHEARSAL_TLS_DIR:?Generate the E2E certificate}:/run/e2e:ro
     networks:
       platform:
         aliases: [petstore.e2e.test]
-  shopify-fixture:
-    image: ${INGESTION_IMAGE:?Build the synthetic ingestion image}
-    depends_on: [ingestion]
-    user: "0:0"
-    entrypoint: [python, -m, tests.history_trim_fixture]
-    working_dir: /fixture
-    volumes:
-      - ${E2E_TLS_DIR:?Generate the E2E certificate}:/run/e2e:ro
-      - ${E2E_SHOPIFY_TESTS:?Select the Pipelines fixtures}:/fixture/tests:ro
-    networks:
-      platform:
-        aliases: [fixture.myshopify.com]
+  transformations:
+    # Pipelines' rehearsal.yaml, which adds the Shopify fixture, takes this build out.
+    build:
+      context: ${CLIENT_DIR}
+      dockerfile: Dockerfile.transformations
+      args: { TOOLKIT_VERSION: local }
+      additional_contexts:
+        "analytics-transformations:local": "service:transformations-toolkit"
   webserver:
     image: ${ANALYTICS_PROJECT}-control-plane:local
     # Docker cannot publish a host port from an internal-only network.

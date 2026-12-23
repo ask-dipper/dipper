@@ -3,11 +3,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
-import { runCommand } from "../registry.ts";
-
-const config = readTestStack();
+import { runAs } from "../test/stack.ts";
 
 /** What these tests read of discover's answer. */
 const Found = Type.Object({
@@ -18,11 +14,7 @@ const Found = Type.Object({
 
 describe("discover against Cube", () => {
   it("reads aliases from the model and marks the metric a question names by one", async () => {
-    const found = await runCommand(
-      "discover",
-      { text: "AOV?" },
-      await contextFor(config, "sam@acme.com", { name: "cli", via: "process", scope: "write" }),
-    );
+    const found = await runAs("sam@acme.com", "discover", { text: "AOV?" });
     expect(found).toMatchObject({
       ok: true,
       result: {
@@ -33,11 +25,9 @@ describe("discover against Cube", () => {
   });
 
   it("names one metric for average order value, so the agent answers instead of asking", async () => {
-    const found = await runCommand(
-      "discover",
-      { text: "What was the average order value in September?" },
-      await contextFor(config, "sam@acme.com", { name: "cli", via: "process", scope: "write" }),
-    );
+    const found = await runAs("sam@acme.com", "discover", {
+      text: "What was the average order value in September?",
+    });
     // The question's other words match more metrics, which come after the one it names.
     const definitions =
       found.ok && Value.Check(Found, found.result) ? found.result.definitions : [];

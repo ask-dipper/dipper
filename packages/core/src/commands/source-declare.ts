@@ -6,6 +6,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import {
   declaredNameOf,
   piiInput,
@@ -56,7 +57,7 @@ async function mustNeedDeclaring(context: Context, load: string): Promise<void> 
     readStaging(context.sources),
   ]);
   const source = presetOfLoad(presets, load)?.source;
-  const [cleaned] = Object.keys(staging?.by_source[source ?? ""] ?? {}).toSorted();
+  const [cleaned] = Object.keys(staging.by_source[source ?? ""] ?? {}).toSorted();
   if (source !== undefined && cleaned !== undefined) {
     throw new CommandError(
       "invalid_input",
@@ -161,12 +162,7 @@ export const sourceDeclare = defineCommand({
   effects: "write",
   ...FOR_AUTHORS,
   run: async ({ load, pii }, context) => {
-    if (context.cubeDrafts === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "Reading a load's raw tables needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-      );
-    }
+    requireCubeDrafts(context, "Reading a load's raw tables");
     const dataset = await datasetOf(context, load);
     const name = declaredNameOf(dataset);
     const file = await sourceFile(context.repoDir, name);

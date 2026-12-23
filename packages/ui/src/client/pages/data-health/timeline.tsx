@@ -8,7 +8,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Segmented } from "../../components/segmented.tsx";
 import type { Load } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
-import { HealthCard, Quiet, Ready } from "./parts.tsx";
+import { HealthCard, NOT_SET_UP, Quiet, Ready } from "./parts.tsx";
 import { RunDetails, type RunActions } from "./run-details.tsx";
 import { InFlight } from "./timeline-in-flight.tsx";
 import { LaneRow } from "./timeline-lane.tsx";
@@ -23,9 +23,6 @@ import {
   type Tick,
   type Window,
 } from "./timeline-model.ts";
-
-/** The code run.history fails with where the stack has no Dagster. */
-const NOT_SET_UP = "not_set_up";
 
 interface RunsCardProps {
   readonly history: Load<RunHistory>;

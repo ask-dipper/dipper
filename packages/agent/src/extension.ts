@@ -50,7 +50,7 @@ export function dipperExtension(runtime: Runtime): Extension {
           const asked = await askBatch(runtime, call, labeled(call, result), { api, context });
           const offered = withCubeBatch(call, asked);
           const shown = await withSetRules(runtime, call, offered, { api, context });
-          return limited ? withLimitNotice(runtime, shown) : shown;
+          return limited ? withLimitNotice(shown) : shown;
         },
       }),
       hook(GenerationTask, {

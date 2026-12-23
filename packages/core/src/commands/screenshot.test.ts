@@ -1,22 +1,16 @@
 import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import type { Capture } from "../apps/render.ts";
-import { draftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube();
 const WEB = "http://127.0.0.1:5173";
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 
-it("keeps unpublished custom drafts private and draws the published version by default", async () => {
-  const captures: Capture[] = [];
-  const repo = await draftsRepo(fake.cube);
-  const owner = "omar@acme.com";
-  const app = "sales-lab";
-  expect(await repo.run(owner, "app.custom.create", { app, title: "Sales Lab" })).toMatchObject({
-    ok: true,
-  });
-  const draw = async (email: string, draft?: boolean) =>
+/** Draws the app as a person, and keeps what each drawing asks for. */
+const drawer =
+  (repo: DraftsRepo, app: string, captures: Capture[]) => async (email: string, draft?: boolean) =>
     runCommand(
       "view.screenshot",
       { app, ...(draft === true ? { draft } : {}) },
@@ -29,6 +23,16 @@ it("keeps unpublished custom drafts private and draws the published version by d
         },
       },
     );
+
+it("keeps unpublished custom drafts private and draws the published version by default", async () => {
+  const captures: Capture[] = [];
+  const repo = await draftsRepo(fake.cube);
+  const owner = "omar@acme.com";
+  const app = "sales-lab";
+  expect(await repo.run(owner, "app.custom.create", { app, title: "Sales Lab" })).toMatchObject({
+    ok: true,
+  });
+  const draw = drawer(repo, app, captures);
   expect(await draw("sam@acme.com", true)).toMatchObject({
     ok: false,
     error: { code: "forbidden" },
@@ -43,19 +47,7 @@ it("keeps unpublished custom drafts private and draws the published version by d
 it("draws a dashboard's draft for an editor, and the published app by default", async () => {
   const captures: Capture[] = [];
   const repo = await draftsRepo(fake.cube);
-  const draw = async (email: string, draft?: boolean) =>
-    runCommand(
-      "view.screenshot",
-      { app: "sales", ...(draft === true ? { draft } : {}) },
-      {
-        ...repo.as(email),
-        webUrl: WEB,
-        capture: async (capture) => {
-          captures.push(capture);
-          return Promise.resolve(JPEG);
-        },
-      },
-    );
+  const draw = drawer(repo, "sales", captures);
   expect(await draw("li@acme.com", true)).toMatchObject({
     ok: false,
     error: { code: "not_found", message: "Weekly sales has no draft." },

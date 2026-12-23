@@ -1,6 +1,6 @@
 """What users of the toolkit may rely on in the transformations code location:
-the jobs that may be started by hand, with each op's run settings, and which
-of them delete (ADR 0061).
+the jobs that may be started by hand, with each op's run settings, what a check
+of a draft reports, and which jobs delete (ADR 0061).
 
 This test keeps ``tests/fixtures/contract/jobs.json`` and
 ``tests/fixtures/contract/drop_jobs.json``, the reviewed records, equal to
@@ -21,7 +21,12 @@ from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
 
 from analytics_transformations.definitions import defs
-from analytics_transformations.defs import dbt_check_drop, dbt_model_drop
+from analytics_transformations.defs import (
+    dbt_check,
+    dbt_check_drop,
+    dbt_model_drop,
+    dbt_rules,
+)
 
 SNAPSHOT = Path(__file__).parent / "fixtures" / "contract" / "jobs.json"
 DROPS = SNAPSHOT.with_name("drop_jobs.json")
@@ -85,7 +90,14 @@ def test_only_the_project_build_is_offered_as_a_build() -> None:
 
 
 def test_the_jobs_record_matches_the_code() -> None:
-    record = {"tag": STARTABLE, "jobs": jobs()}
+    # A check reports the same labels whether it passes or fails.
+    report = dbt_check.Report(None, "", (), config_from_ref=False)
+    labels = list(report.metadata())
+    record = {
+        "tag": STARTABLE,
+        "metadata": {dbt_check.JOB_NAME: labels, dbt_rules.JOB_NAME: labels},
+        "jobs": jobs(),
+    }
     text = json.dumps(record, indent=2) + "\n"
     if os.environ.get("UPDATE_CONTRACT"):
         _ = SNAPSHOT.write_text(text)

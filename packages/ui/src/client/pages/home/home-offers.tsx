@@ -21,6 +21,8 @@ import {
   MousePointerClickIcon,
   PenLineIcon,
   PinIcon,
+  PlugIcon,
+  PlugZapIcon,
   RepeatIcon,
   SheetIcon,
   MapIcon,
@@ -77,6 +79,22 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
       sends:
         "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
     },
+    doneOnPress: true,
+  },
+  "ai-settings": {
+    title: "Choose your AI models",
+    about: "Use your own keys, pick the models Dipper answers with, and set spending limits.",
+    icon: PlugZapIcon,
+    action: "Open AI and API keys",
+    press: { goes: "/settings/api" },
+    doneOnPress: true,
+  },
+  "mcp-servers": {
+    title: "Use Gmail, Gorgias or Shopify in chat",
+    about: "Add a service your team uses, and say which of its tools run or ask first.",
+    icon: PlugIcon,
+    action: "Open MCP servers",
+    press: { goes: "/settings/mcp-servers" },
     doneOnPress: true,
   },
   "metro-map": {

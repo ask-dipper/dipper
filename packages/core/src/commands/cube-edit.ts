@@ -6,7 +6,8 @@
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { checkCubeEdit } from "../cubes/edit-check.ts";
-import { CubeEdit, CubeEditBody, hashOf, type CubeEditDraft } from "../cubes/edit-draft.ts";
+import { CubeEdit, CubeEditBody, type CubeEditDraft } from "../cubes/edit-draft.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { editNumbers } from "../cubes/edit-numbers.ts";
 import { liveOf, planCubeEdit } from "../cubes/edit-plan.ts";
 import { CubeEditPreviewResult, CubeEditTold } from "../cubes/edit-told.ts";

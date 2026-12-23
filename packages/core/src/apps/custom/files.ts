@@ -9,29 +9,47 @@ import { exitedWith, fileAt, git, GIT_FATAL, isGitRoot } from "../../repo/git.ts
 
 const PACKAGE_DIRS = ["src", "functions", "tables", "tests"] as const;
 
-async function collectDir(root: string, rel: string, out: Record<string, string>): Promise<void> {
+type IsPart = (path: string) => boolean;
+
+async function collectDir(
+  root: string,
+  rel: string,
+  isPart: IsPart,
+  out: Record<string, string>,
+): Promise<void> {
   const entries = await readdir(join(root, rel), { withFileTypes: true }).catch(ifMissing([]));
   for (const entry of entries) {
     const next = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
-      await collectDir(root, next, out);
-    } else if (entry.isFile() && Value.Check(CustomFilePath, next)) {
+      await collectDir(root, next, isPart, out);
+    } else if (entry.isFile() && isPart(next)) {
       out[next] = await readFile(join(root, next), "utf8");
     }
   }
 }
+
+/** The files in these folders of the app that are part of it, by their paths in its folder. */
+export async function filesUnder(
+  repoDir: string,
+  id: string,
+  folders: readonly string[],
+  isPart: IsPart,
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const folder of folders) {
+    await collectDir(join(repoDir, "apps", id), folder, isPart, out);
+  }
+  return out;
+}
+
+const isPackageFile: IsPart = (path) => Value.Check(CustomFilePath, path);
 
 /** Reads every valid custom app package file (src/, functions/, tables/, tests/) from disk. */
 export async function readCustomFiles(
   repoDir: string,
   id: string,
 ): Promise<Record<string, string>> {
-  const root = join(repoDir, "apps", id);
-  const out: Record<string, string> = {};
-  for (const dir of PACKAGE_DIRS) {
-    await collectDir(root, dir, out);
-  }
-  return out;
+  return filesUnder(repoDir, id, PACKAGE_DIRS, isPackageFile);
 }
 
 /** Deterministic content hash of a custom app's package files, for drift detection. */
@@ -69,20 +87,17 @@ export interface CustomTreeSnapshot {
   readonly files: Record<string, string>;
 }
 
-/** Reads app.yaml and every custom package file for apps/<id>/ at a git commit. */
-export async function customTreeAt(
+/** The app's files at a git commit that are part of it, or undefined when it wasn't there. */
+export async function filesAt(
   repoDir: string,
   id: string,
   commit: string,
-): Promise<CustomTreeSnapshot | undefined> {
+  isPart: IsPart,
+): Promise<Record<string, string> | undefined> {
   if (!(await isGitRoot(repoDir))) {
     return undefined;
   }
   const prefix = `apps/${id}/`;
-  const appYaml = await fileAt(repoDir, commit, `${prefix}app.yaml`);
-  if (appYaml === undefined) {
-    return undefined;
-  }
   let listed: string;
   try {
     listed = await git(repoDir, ["ls-tree", "-r", "--name-only", commit, "--", `apps/${id}`]);
@@ -93,18 +108,27 @@ export async function customTreeAt(
     throw error;
   }
   const files: Record<string, string> = {};
-  for (const repoPath of listed.split("\n").filter(Boolean)) {
-    if (!repoPath.startsWith(prefix)) {
-      continue;
-    }
+  for (const repoPath of listed.split("\n").filter((path) => path.startsWith(prefix))) {
     const rel = repoPath.slice(prefix.length);
-    if (!Value.Check(CustomFilePath, rel)) {
-      continue;
-    }
-    const text = await fileAt(repoDir, commit, repoPath);
+    const text = isPart(rel) ? await fileAt(repoDir, commit, repoPath) : undefined;
     if (text !== undefined) {
       files[rel] = text;
     }
   }
-  return { appYaml, files };
+  return files;
+}
+
+/** Reads app.yaml and every custom package file for apps/<id>/ at a git commit. */
+export async function customTreeAt(
+  repoDir: string,
+  id: string,
+  commit: string,
+): Promise<CustomTreeSnapshot | undefined> {
+  if (!(await isGitRoot(repoDir))) {
+    return undefined;
+  }
+  const appYaml = await fileAt(repoDir, commit, `apps/${id}/app.yaml`);
+  const files =
+    appYaml === undefined ? undefined : await filesAt(repoDir, id, commit, isPackageFile);
+  return appYaml === undefined || files === undefined ? undefined : { appYaml, files };
 }

@@ -23,18 +23,17 @@ function inviteMail({ to, from }: Invite, baseUrl: string): Mail {
   };
 }
 
-export interface InviteOptions {
+interface InviteOptions {
   readonly baseUrl: string;
   /** Unset where Dipper sends no email. */
   readonly sendMail: ((mail: Mail) => Promise<void>) | undefined;
   /** Whether an account exists for the email, which is so once its owner has signed in. */
   readonly hasAccount: (email: string) => Promise<boolean>;
-  readonly now?: () => number;
 }
 
 /** Invites sent through `sendMail`, at most one an hour to each person. */
-export function invitesFor({ baseUrl, sendMail, hasAccount, now }: InviteOptions): Invites {
-  const sendCapped = linkCap(1, HOUR_MS, now);
+export function invitesFor({ baseUrl, sendMail, hasAccount }: InviteOptions): Invites {
+  const sendCapped = linkCap(1, HOUR_MS);
   return {
     ...(sendMail === undefined
       ? {}

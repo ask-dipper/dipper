@@ -3,6 +3,7 @@ import type {
   DraftView,
   Workbook,
   WorkbookOp,
+  WorkbookSaved,
   WarehouseRefresh,
   OutputInfo,
   WorkbookSheet,
@@ -14,13 +15,13 @@ import { ApiError } from "../response.ts";
 import type { Api } from "../api.ts";
 import { beforePageChange } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
-import type { Editor, Focus } from "./editor.ts";
+import type { Editor } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
-import { hasWorkbookUpdate, useSourceAccess } from "./access.ts";
+import { accessLost, hasWorkbookUpdate, NO_ACCESS, useSourceAccess } from "./access.ts";
 import { useToast } from "../components/toast.tsx";
-import { errorMessage, hasCode } from "../data/load.ts";
+import { errorMessage } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
@@ -30,6 +31,7 @@ import {
   nextFocus,
   readOnly,
   selectedLines,
+  type Focus,
   type LineTarget,
   type SheetTab,
   type Manage,
@@ -325,11 +327,8 @@ function useWorkbookRefresh(
         if (ticket !== request.current) {
           return;
         }
-        if (hasCode(error, "restricted") || hasCode(error, "not_found")) {
-          unavailable({
-            message: "You no longer have access to this spreadsheet or its source data.",
-            affected: [],
-          });
+        if (accessLost(error)) {
+          unavailable(NO_ACCESS);
         } else {
           setUnconfirmed(true);
         }
@@ -548,12 +547,24 @@ async function ready(grid: Grid) {
   return { revision: writer.snapshot().revision, focus: editor.focus() };
 }
 
-async function commit(page: GridProps, grid: Grid, ops: WorkbookOp[], focus?: Focus) {
+/** Saves the edit, then shows the result. `after` says where to land and what undoes it. */
+async function commit(
+  page: GridProps,
+  grid: Grid,
+  ops: WorkbookOp[],
+  after: (focus: Focus | undefined, saved: WorkbookSaved) => RefreshOptions = (focus) => ({
+    focus,
+  }),
+  expected?: number,
+) {
   page.setRefreshing(true);
   try {
-    const selection = await ready(grid);
-    await page.api.editWorkbook(page.app, selection.revision, ops);
-    await grid.refresh({ focus: focus ?? selection.focus });
+    const { revision, focus } = await ready(grid);
+    if (expected !== undefined && expected !== revision) {
+      throw new ApiError("The sheet has changed since this edit.");
+    }
+    const saved = await page.api.editWorkbook(page.app, revision, ops);
+    await grid.refresh(after(focus, saved));
   } finally {
     page.setRefreshing(false);
   }
@@ -634,27 +645,13 @@ async function structureEdit(page: GridProps, grid: Grid, change: WorkbookOp | U
   if ("ops" in change && change.before) {
     return previewEdit(grid, { ...change, before: change.before });
   }
-  page.setRefreshing(true);
-  try {
-    const selection = await ready(grid);
-    const { revision, focus } = selection;
-    if ("ops" in change) {
-      if (change.revision !== revision) {
-        throw new ApiError("The sheet has changed since this edit.");
-      }
-      await page.api.editWorkbook(page.app, revision, change.ops);
-      await grid.refresh({ focus: change.focus });
-      return;
-    }
-    const saved = await page.api.editWorkbook(page.app, revision, [change]);
-    const target = nextFocus(grid.tabs, change, focus);
-    await grid.refresh({
-      focus: target,
-      undo: { revision: saved.revision, ops: saved.undo, focus },
-    });
-  } finally {
-    page.setRefreshing(false);
+  if ("ops" in change) {
+    return commit(page, grid, change.ops, () => ({ focus: change.focus }), change.revision);
   }
+  return commit(page, grid, [change], (focus, saved) => ({
+    focus: nextFocus(grid.tabs, change, focus),
+    undo: { revision: saved.revision, ops: saved.undo, focus },
+  }));
 }
 
 async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?: string) {
@@ -669,11 +666,8 @@ async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?
     }
     return result;
   } catch (error) {
-    if (hasCode(error, "restricted") || hasCode(error, "not_found")) {
-      page.unavailable({
-        message: "You no longer have access to this spreadsheet or its source data.",
-        affected: [],
-      });
+    if (accessLost(error)) {
+      page.unavailable(NO_ACCESS);
     }
     throw error;
   } finally {
@@ -697,7 +691,7 @@ function sheetActions(page: GridProps, grid: Grid) {
           { op: "addSheet", sheetId, name },
           { op: "setCells", sheetId, cells },
         ],
-        { name, sheetId, range: "A1" },
+        () => ({ focus: { name, sheetId, range: "A1" } }),
       );
     },
   };
@@ -718,7 +712,7 @@ function UndoEditButton({
   const [toast, show] = useToast();
   const undo = useCallback(() => {
     void structureEdit(page, grid, edit).catch((error: unknown) => {
-      show(errorMessage(error), { success: false });
+      show(errorMessage(error));
     });
   }, [edit, page, grid, show]);
   useEffect(() => {
@@ -845,11 +839,9 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
   if (sheet.kind === "warehouse") {
     const copy = async (name: string) => {
       const id = `sheet-${crypto.randomUUID()}`;
-      await commit(page, grid, [{ op: "snapshot", sheetId: sheet.id, name, id }], {
-        sheetId: id,
-        name,
-        range: "A1",
-      });
+      await commit(page, grid, [{ op: "snapshot", sheetId: sheet.id, name, id }], () => ({
+        focus: { sheetId: id, name, range: "A1" },
+      }));
     };
     const refresh = async (confirm?: string) => refreshTab(page, grid, sheet.id, confirm);
     return (
@@ -879,28 +871,19 @@ function StaleSources({
   readonly sheets: WorkbookSheet[];
   readonly active: string;
 }) {
-  return (
-    <>
-      {" "}
-      {sheets.map((sheet) => {
-        const stale =
-          sheet.kind === "warehouse" && sheet.id !== active
-            ? sheet.status?.stale
-            : sheet.kind === "output"
-              ? sheet.stale
-              : undefined;
-        return stale === undefined ? null : (
-          <p
-            key={sheet.id}
-            role="status"
-            className="border-b bg-muted/40 px-4 py-2 text-xs text-fg-2"
-          >
-            {sheet.name} · {stale}
-          </p>
-        );
-      })}
-    </>
-  );
+  return sheets.map((sheet) => {
+    const stale =
+      sheet.kind === "warehouse" && sheet.id !== active
+        ? sheet.status?.stale
+        : sheet.kind === "output"
+          ? sheet.stale
+          : undefined;
+    return stale === undefined ? null : (
+      <p key={sheet.id} role="status" className="border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+        {sheet.name} · {stale}
+      </p>
+    );
+  });
 }
 
 function SheetFooter({
@@ -913,30 +896,30 @@ function SheetFooter({
   readonly gridId: string;
 }) {
   const { editor, tabs, active, moveRef } = grid;
-  const [toast, show] = useToast();
-  useEffect(() => {
-    moveRef.current = (op) => {
+  const run = useCallback(
+    (op: WorkbookOp) => {
       void structureEdit(props, grid, op).catch((error: unknown) => {
-        show(errorMessage(error), { success: false });
+        grid.showEditError(errorMessage(error));
       });
-    };
+    },
+    [props, grid],
+  );
+  useEffect(() => {
+    moveRef.current = run;
     return () => {
       moveRef.current = undefined;
     };
-  }, [moveRef, props, grid, show]);
+  }, [moveRef, run]);
   const manage: Manage | undefined =
     props.editable && editor ? async (op) => structureEdit(props, grid, op) : undefined;
   return (
     <>
-      {toast}
       {manage && grid.target ? (
         <LineMenu
           target={grid.target}
-          manage={async (op) => {
+          run={(op) => {
             grid.menu(undefined);
-            await manage(op).catch((error: unknown) => {
-              show(errorMessage(error), { success: false });
-            });
+            run(op);
           }}
           close={() => {
             grid.menu(undefined);

@@ -2,10 +2,11 @@
 // controls (HistoryForm and ExtendHistory).
 import { ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useDayPicker, type DropdownProps, type Matcher } from "react-day-picker";
+import { useDayPicker, type DropdownProps } from "react-day-picker";
 import { Calendar } from "../../vendor/shadcn/calendar.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { formatDay } from "../data/format.ts";
 import { dayOf, localDateOf } from "./date-range.ts";
 import { Choice, PILL } from "./fields.tsx";
 
@@ -45,15 +46,15 @@ interface DayPopoverProps {
   readonly id?: string;
   /** The currently chosen day as YYYY-MM-DD, or undefined when none is chosen yet. */
   readonly day: string | undefined;
+  /** The first and last days someone may pick. */
+  readonly first: Date;
+  readonly last: Date;
   /** The month the calendar opens on when `day` is unset. */
-  readonly defaultMonth: Date;
-  readonly startMonth: Date;
-  readonly endMonth: Date;
-  readonly disabled?: Matcher | Matcher[];
-  readonly trigger: ReactNode;
+  readonly defaultMonth?: Date;
+  /** The pill's words, when they aren't the day or "Choose a date". */
+  readonly trigger?: ReactNode;
   /** Shows the day but does not open the calendar. */
   readonly locked?: boolean;
-  readonly className?: string;
   readonly onChange: (day: string) => void;
 }
 
@@ -61,13 +62,15 @@ interface DayPopoverProps {
 export function DayPopover({
   id,
   day,
-  defaultMonth,
-  startMonth,
-  endMonth,
-  disabled,
-  trigger,
+  first,
+  last,
+  defaultMonth = last,
+  trigger = day === undefined ? (
+    <span className="font-normal text-fg-3">Choose a date</span>
+  ) : (
+    formatDay(day)
+  ),
   locked = false,
-  className,
   onChange,
 }: DayPopoverProps): ReactNode {
   const [open, setOpen] = useState(false);
@@ -76,7 +79,7 @@ export function DayPopover({
       <PopoverTrigger
         id={id}
         disabled={locked}
-        className={cn(PILL, "tabular-nums disabled:opacity-60", className)}
+        className={cn(PILL, "tabular-nums disabled:opacity-60")}
       >
         {trigger}
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
@@ -89,9 +92,9 @@ export function DayPopover({
           className="p-0 [&_nav]:pointer-events-none [&_nav>button]:pointer-events-auto"
           selected={day === undefined ? undefined : localDateOf(day)}
           defaultMonth={day === undefined ? defaultMonth : localDateOf(day)}
-          startMonth={startMonth}
-          endMonth={endMonth}
-          disabled={disabled}
+          startMonth={first}
+          endMonth={last}
+          disabled={[{ before: first }, { after: last }]}
           onSelect={(date) => {
             if (date !== undefined) {
               onChange(dayOf(date));

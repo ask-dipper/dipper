@@ -191,11 +191,17 @@ export function matchesColumn(column: Column, name: string): boolean {
   return column.name === name || column.name.startsWith(`${name}.`);
 }
 
+/** The column a component names: the one with that exact name, or else a time dimension under its bucket. */
+export function namedColumn(columns: readonly Column[], name: string): Column | undefined {
+  return (
+    columns.find((column) => column.name === name) ??
+    columns.find((column) => matchesColumn(column, name))
+  );
+}
+
 /** The name of the column a grouping dimension came back as, or the dimension's own when none did. */
 export const columnOf = (columns: readonly Column[], name: string): string =>
-  columns.some((column) => column.name === name)
-    ? name
-    : (columns.find((column) => matchesColumn(column, name))?.name ?? name);
+  namedColumn(columns, name)?.name ?? name;
 
 /** The columns a chart over x buckets shows: its x and its measures, after its groups when it names no x. */
 export function chartShown(
@@ -216,6 +222,10 @@ export function chartShown(
 interface Formatted {
   readonly id: string;
   readonly formats?: Readonly<Record<string, unknown>> | undefined;
+}
+
+interface Named extends Formatted {
+  readonly labels?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -244,3 +254,12 @@ export const fieldFormatProblems = (
   shown: readonly string[] | undefined,
 ): string[] =>
   unshownProblems(component.id, "sets a format for", Object.keys(component.formats ?? {}), shown);
+
+/** The formats and then the labels a component sets for fields it doesn't show. */
+export const fieldNamingProblems = (
+  component: Named,
+  shown: readonly string[] | undefined,
+): string[] => [
+  ...fieldFormatProblems(component, shown),
+  ...unshownProblems(component.id, "sets a label for", Object.keys(component.labels ?? {}), shown),
+];

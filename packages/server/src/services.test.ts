@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   fixtureRepo,
   memoryStores,
+  openMcpServers,
   runCommand,
   signOperatorToken,
   type TokenStore,
@@ -64,12 +65,14 @@ async function serve() {
     start: startRoutine,
   };
   const running: { agent?: { routineRunner: typeof routineRunner } } = {};
+  const stores = memoryStores(() => undefined);
   const services = servicesFor(config, {
-    stores: memoryStores(() => undefined),
+    stores,
+    mcp: openMcpServers(config, stores.mcpVault),
     signIn,
-    agent: () => running.agent,
+    agent: async () => Promise.resolve(running.agent ?? {}),
   });
-  const { contextOf } = chatAgentOptions(config, services);
+  const { contextOf } = chatAgentOptions(config, stores, services);
   // As in main.ts, the agent opens after the services it is opened with.
   running.agent = { routineRunner };
   const { port } = await startTestServer({ signIn, services }, config);

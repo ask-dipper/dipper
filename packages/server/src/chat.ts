@@ -1,10 +1,12 @@
 // The chat's API (concept/chat.md): a person's conversations with the in-app agent, and each
 // conversation's events as server-sent events. Conversations are private, so someone else's answers
-// as if it didn't exist. Without an AI model, every route but the status says chat isn't set up.
+// as if it didn't exist. Until an admin chooses an AI model, every route but the status says chat
+// isn't set up.
 import { addAbortListener } from "node:events";
 import {
   ApprovalRefused,
   ConversationNotFound,
+  ModelNotReady,
   SpeedRefused,
   ThinkingLevelRefused,
   UsageCeilingReached,
@@ -42,7 +44,7 @@ const NO_CLI = "The CLI reaches conversations through its commands. Run dipper h
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 const NOT_SET_UP =
-  "Chat isn't set up. Name the agent's AI model in dipper.config.yaml as models.primary.";
+  "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.";
 
 const CreateConversation = Type.Object(
   {
@@ -133,18 +135,14 @@ export function chatRoutes(options: ChatOptions): Router {
   return router;
 }
 
-/** A body checked against its schema, or undefined once the reply says what's wrong. */
-function bodyOf<T extends TSchema>(
-  schema: T,
-  request: Request,
-  response: Response,
-): Static<T> | undefined {
+/** A request the route can't take, answered 400 with this message. */
+class BadRequest extends Error {}
+
+/** The request's body, checked against its schema. */
+function bodyOf<T extends TSchema>(schema: T, request: Request): Static<T> {
   const body: unknown = request.body ?? {};
   if (!Value.Check(schema, body)) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "The request's body isn't what it expects."));
-    return undefined;
+    throw new BadRequest("The request's body isn't what it expects.");
   }
   return body;
 }
@@ -159,12 +157,16 @@ function refusalOf(
   if (error instanceof SpeedRefused || error instanceof ApprovalRefused) {
     return { status: 403, body: failure("forbidden", error.message) };
   }
-  if (error instanceof ThinkingLevelRefused) {
+  if (error instanceof BadRequest || error instanceof ThinkingLevelRefused) {
     return { status: 400, body: failure("invalid_input", error.message) };
   }
-  // The month's AI model spend reached the client's ceiling: the panel shows why.
+  // The workspace or the person reached a spending limit: the panel shows why.
   if (error instanceof UsageCeilingReached) {
     return { status: 429, body: failure("forbidden", error.message) };
+  }
+  // An admin has a key or a model to set, which the message says.
+  if (error instanceof ModelNotReady) {
+    return { status: 503, body: failure("upstream", error.message) };
   }
   // An answer's PNG the headless browser couldn't draw.
   if (error instanceof CommandError) {
@@ -199,6 +201,12 @@ function credentialRefusal(
   return undefined;
 }
 
+/** The agent, while a model is chosen for it. An admin may have chosen one since the last request. */
+async function agentIfOn(agent: Agent | undefined): Promise<Agent | undefined> {
+  await agent?.refresh();
+  return agent?.available() === true ? agent : undefined;
+}
+
 /**
  * Run a conversation handler as the person. A personal API token only reads and
  * the agent can make changes. A render token may only read the answer it was minted to draw.
@@ -215,12 +223,13 @@ function route(options: ChatOptions, handler: Handler, { allowRender = false } =
       response.status(403).json(failure("forbidden", denied));
       return;
     }
-    if (options.agent === undefined) {
+    const agent = await agentIfOn(options.agent);
+    if (agent === undefined) {
       response.status(503).json(failure("upstream", NOT_SET_UP));
       return;
     }
     try {
-      await handler(options.agent, person.email, request, response);
+      await handler(agent, person.email, request, response);
     } catch (error) {
       const refusal = refusalOf(error);
       if (refusal === undefined || response.headersSent) {
@@ -416,37 +425,28 @@ function rateAnswer(feedback: FeedbackStore): Handler {
     const answers = history.filter((item) => item.type === "agent").length;
     const answer = feedbackAnswerIndex(String(request.params["answer"]), answers);
     if (answer === undefined) {
-      response.status(400).json(failure("invalid_input", "The conversation has no such answer."));
-      return;
+      throw new BadRequest("The conversation has no such answer.");
     }
-    const body = bodyOf(NewRating, request, response);
-    if (body === undefined) {
-      return;
-    }
-    await saveRating(feedback, email, id, answer, body);
+    await saveRating(feedback, email, id, answer, bodyOf(NewRating, request));
     done(response);
   };
 }
 
-/** The approval modes, for a person who can chat. */
-function approvalsFor(
-  agent: ChatOptions["agent"],
-  person: Awaited<ReturnType<ChatOptions["whoIs"]>> | undefined,
-): Pick<ChatStatus, "approvals"> {
-  return agent !== undefined && isInteractive(person) ? { approvals: agent.approvals() } : {};
-}
-
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
-  const { agent, whoIs } = options;
-  const person = agent === undefined ? undefined : await whoIs(request);
-  const speeds = isInteractive(person) ? ((await agent?.speeds(person.email)) ?? []) : [];
-  const thinking = agent?.thinking();
+  const agent = await agentIfOn(options.agent);
+  if (agent === undefined) {
+    return { available: false, images: false };
+  }
+  const person = await options.whoIs(request);
+  const chats = isInteractive(person);
+  const speeds = chats ? await agent.speeds(person.email) : [];
+  const thinking = agent.thinking();
   return {
-    available: agent !== undefined,
-    images: agent?.seesImages() ?? false,
+    available: true,
+    images: agent.seesImages(),
     ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),
-    ...approvalsFor(agent, person),
+    ...(chats ? { approvals: agent.approvals() } : {}),
   };
 }
 
@@ -455,11 +455,7 @@ const listConversations: Handler = async (agent, email, _request, response) => {
 };
 
 const createConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(CreateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
-  done(response, await agent.create(email, body));
+  done(response, await agent.create(email, bodyOf(CreateConversation, request)));
 };
 
 const getConversation: Handler = async (agent, email, request, response) => {
@@ -480,10 +476,7 @@ const checkSignIn: Handler = async (_agent, _email, _request, response) => {
 };
 
 const updateConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(UpdateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(UpdateConversation, request);
   const id = idOf(request);
   if ("speed" in body) {
     await agent.setSpeed(email, id, body.speed);
@@ -496,25 +489,16 @@ const updateConversation: Handler = async (agent, email, request, response) => {
 };
 
 const sendMessage: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(NewMessage, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(NewMessage, request);
   if (body.text === "" && (body.images ?? []).length + (body.files ?? []).length === 0) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "A message needs text, an image, or a file."));
-    return;
+    throw new BadRequest("A message needs text, an image, or a file.");
   }
   await agent.send(email, idOf(request), body);
   done(response);
 };
 
 const answerQuestions: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(Answers, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(Answers, request);
   const outcome = await agent.answer(email, idOf(request), body.questionsId, body.answers);
   if (outcome.ok) {
     done(response);

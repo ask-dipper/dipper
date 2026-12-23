@@ -5,7 +5,7 @@
 // any other address has no picker.
 import {
   failure,
-  listPeople,
+  accessLists,
   parseAccess,
   pickerIsOn,
   policyNamesOf,
@@ -61,10 +61,7 @@ async function renderClaimsOf(config: Config, request: Asked): Promise<RenderCla
   if (claims === undefined) {
     return undefined;
   }
-  const people = listPeople(await readAccessFile(config.repoDir));
-  return people.some((person) => person.toLowerCase() === claims.email.toLowerCase())
-    ? claims
-    : undefined;
+  return (await accessLists(config.repoDir, claims.email)) ? claims : undefined;
 }
 
 function decodePicker(value: string): string | undefined {

@@ -25,6 +25,8 @@ test("the grid preserves values, literal text, cross-sheet formulas and formatti
       A4: { text: "Use the next empty cell", wrap: "overflow" },
       AZ1000: { text: "Plan", wrap: "wrap", underline: true, color: "#123456", vertical: "middle" },
       D4: { bold: true },
+      A5: { text: "Region", align: "left", vertical: "top" },
+      B5: { text: "Total", align: "center", vertical: "bottom" },
     },
   };
   const sheet = sheetData(input, "Plus Jakarta Sans Variable");

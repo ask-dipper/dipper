@@ -10,8 +10,9 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { cubesIn } from "../model/model.ts";
 import { relationMart } from "../model/warehouse.ts";
 import { runCommand } from "../registry.ts";
+import { resultOf } from "../command.ts";
 import { authorIn, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
 const ask = { cube: "orders", to: "geo", column: "cbsa", to_column: "metro_code" };
@@ -19,6 +20,12 @@ const file = "model/cubes/geo.yml";
 
 const location = { country: "country", city: "city", state: "state", zip: "shipping_zip" };
 const match = { cube: "orders", to: "geo", us_location: location };
+
+const ORDERS = { "orders.count": "Orders" };
+/** Cube's count of the metro reference's rows and keys, which match. */
+const METRO_KEYS = cubeReply([{ "geo.dipper_rows": 387, "geo.dipper_keys": 387 }], {
+  measures: { "geo.dipper_rows": "Rows", "geo.dipper_keys": "Keys" },
+});
 
 async function locationRepo() {
   const repo = await repoWithModel();
@@ -50,45 +57,26 @@ it("keeps ZIPs inside reviewed source SQL, previews coverage, and adds the same 
   ]);
   const run = async (command: string) => {
     fake.replies.push(
-      {
-        annotation: {
-          measures: {
-            "geo.dipper_keys": { type: "number", title: "Keys" },
-            "geo.dipper_rows": { type: "number", title: "Rows" },
-          },
-          dimensions: {},
-          timeDimensions: {},
-        },
-        data: [{ "geo.dipper_rows": 387, "geo.dipper_keys": 387 }],
-      },
-      {
-        annotation: {
-          measures: { "orders.count": { type: "number", title: "Orders" } },
-          dimensions: { "geo.metro": { type: "string", title: "Metro" } },
-          timeDimensions: {},
-        },
-        data: [{ "orders.count": 3, "geo.metro": "Boston" }],
-      },
+      METRO_KEYS,
+      cubeReply([{ "orders.count": 3, "geo.metro": "Boston" }], {
+        measures: ORDERS,
+        dimensions: { "geo.metro": "Metro" },
+      }),
     );
     if (command === "cube.join.preview") {
-      fake.replies.push({
-        annotation: {
-          measures: { "orders.count": { type: "number", title: "Orders" } },
-          dimensions: { "orders.metro_match": { type: "string", title: "Status" } },
-          timeDimensions: {},
-        },
-        data: [
-          { "orders.count": 3, "orders.metro_match": "ZIP" },
-          { "orders.count": 1, "orders.metro_match": "Ambiguous" },
-        ],
-      });
+      fake.replies.push(
+        cubeReply(
+          [
+            { "orders.count": 3, "orders.metro_match": "ZIP" },
+            { "orders.count": 1, "orders.metro_match": "Ambiguous" },
+          ],
+          { measures: ORDERS, dimensions: { "orders.metro_match": "Status" } },
+        ),
+      );
     }
-    const result = await runCommand(command, match, who);
-    if (!result.ok) {
-      throw new Error(result.error.message);
-    }
-    expect(JSON.stringify(result.result)).not.toContain("shipping_zip");
-    return result.result;
+    const result = resultOf(await runCommand(command, match, who));
+    expect(JSON.stringify(result)).not.toContain("shipping_zip");
+    return result;
   };
   expect(await run("cube.join.preview")).toMatchObject({
     coverage: [
@@ -104,18 +92,8 @@ it("keeps ZIPs inside reviewed source SQL, previews coverage, and adds the same 
   expect(text).toContain("us_match: {version: 2,");
   expect(text).toContain("{CUBE}.dipper_metro_code = {geo}.metro_code");
   expect(text).not.toContain("name: shipping_zip");
-  fake.replies.push({
-    annotation: {
-      measures: { "orders.count": { type: "number", title: "Orders" } },
-      dimensions: {},
-      timeDimensions: {},
-    },
-    data: [{ "orders.count": 4 }],
-  });
-  const removed = await runCommand("cube.join.remove", { cube: "orders", to: "geo" }, who);
-  if (!removed.ok) {
-    throw new Error(removed.error.message);
-  }
+  fake.replies.push(cubeReply([{ "orders.count": 4 }], { measures: ORDERS }));
+  resultOf(await runCommand("cube.join.remove", { cube: "orders", to: "geo" }, who));
   const restored = await ordersIn(repo);
   expect(restored).not.toContain("metro_match");
   expect(restored).toContain("SELECT * FROM lake.marts.fct_orders WHERE active");
@@ -226,31 +204,14 @@ it("previews and installs the reference alongside the first explicit metro join"
   ]);
   for (const command of ["cube.join.preview", "cube.join.add"]) {
     fake.replies.push(
-      {
-        annotation: {
-          measures: {
-            "geo.dipper_rows": { type: "number", title: "Rows" },
-            "geo.dipper_keys": { type: "number", title: "Keys" },
-          },
-          dimensions: {},
-          timeDimensions: {},
-        },
-        data: [{ "geo.dipper_rows": 387, "geo.dipper_keys": 387 }],
-      },
-      {
-        annotation: {
-          measures: { "orders.count": { type: "number", title: "Orders" } },
-          dimensions: { "geo.metro": { type: "string", title: "Metro" } },
-          timeDimensions: {},
-        },
-        data: [{ "orders.count": 1, "geo.metro": "New York" }],
-      },
+      METRO_KEYS,
+      cubeReply([{ "orders.count": 1, "geo.metro": "New York" }], {
+        measures: ORDERS,
+        dimensions: { "geo.metro": "Metro" },
+      }),
     );
-    const response = await runCommand(command, ask, who);
-    if (!response.ok) {
-      throw new Error(response.error.message);
-    }
-    expect(JSON.stringify(response.result)).toContain("US metro");
+    const result = resultOf(await runCommand(command, ask, who));
+    expect(JSON.stringify(result)).toContain("US metro");
     expect(existsSync(target)).toBe(command === "cube.join.add");
   }
   expect(await ordersIn(repo)).toContain("{geo}.metro_code");
@@ -294,13 +255,8 @@ it("protects state and county keys even on the first automatic installation", as
 
 it("offers the metro readiness check to developers, not viewers without a join", async () => {
   const repo = await repoWithModel();
-  const list = async (email: string) => {
-    const response = await runCommand("home.offer.list", {}, authorIn(fake, email, repo));
-    if (!response.ok) {
-      throw new Error(response.error.message);
-    }
-    return JSON.stringify(response.result);
-  };
+  const list = async (email: string) =>
+    JSON.stringify(resultOf(await runCommand("home.offer.list", {}, authorIn(fake, email, repo))));
   expect(await list("sam@acme.com")).not.toContain("metro-map");
   expect(await list("omar@acme.com")).toContain("metro-map");
 });

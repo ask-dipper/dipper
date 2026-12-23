@@ -26,13 +26,7 @@ export const skillList = defineCommand({
   effects: "read",
   role: "viewer",
   run: async (_input, context) => ({
-    result: (await skillsFor(context)).map(({ name, kind, description, inputs, builds }) => ({
-      name,
-      kind,
-      description,
-      ...(inputs === undefined ? {} : { inputs: [...inputs] }),
-      ...(builds === undefined ? {} : { builds }),
-    })),
+    result: (await skillsFor(context)).map(summaryOf),
   }),
 });
 
@@ -50,20 +44,21 @@ export const skillGet = defineCommand({
   role: "viewer",
   run: async ({ name }, context) => {
     const skill = await findSkill(name, context);
-    const { kind, file, description, inputs, builds, instructions } = skill;
-    return {
-      result: {
-        name,
-        kind,
-        description,
-        ...(inputs === undefined ? {} : { inputs: [...inputs] }),
-        ...(builds === undefined ? {} : { builds }),
-        file,
-        instructions,
-      },
-    };
+    const { file, instructions } = skill;
+    return { result: { ...summaryOf(skill), file, instructions } };
   },
 });
+
+/** What skill.list and skill.get both say of a skill. */
+function summaryOf({ name, kind, description, inputs, builds }: Skill): SkillSummary {
+  return {
+    name,
+    kind,
+    description,
+    ...(inputs === undefined ? {} : { inputs: [...inputs] }),
+    ...(builds === undefined ? {} : { builds }),
+  };
+}
 
 /**
  * Who writes skills: developers, and admins whatever their role, since skills shape everyone's

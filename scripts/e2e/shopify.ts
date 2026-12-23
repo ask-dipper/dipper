@@ -7,7 +7,7 @@ export function shopifyPath(): Step[] {
     {
       name: "List Shopify orders without credentials",
       run: async (kit) => {
-        const listed = await kit.ok({ as: kit.people.developer, command: "source.list" });
+        const listed = await kit.ok({ command: "source.list" });
         const source = entryWith(listAt(listed, "sources"), "source", "shopify_orders");
         if (source === undefined) {
           throw new StepFailed("source.list has no shopify_orders.");

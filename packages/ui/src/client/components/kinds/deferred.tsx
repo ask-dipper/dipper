@@ -1,4 +1,9 @@
-import type { Component, DriverTreeComponent, DynamicSummary } from "@dipper/core/browser";
+import type {
+  Component,
+  CustomComponent,
+  DriverTreeComponent,
+  DynamicSummary,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { onDemand } from "../../states/on-demand.ts";
 import { KpiSkeleton, TableSkeleton } from "../../states/skeleton.tsx";
@@ -40,6 +45,15 @@ const { View: DriverTreeView } = onDemand(
 
 export const drawDriverTree = (component: DriverTreeComponent): Drawing => ({
   view: <DriverTreeView component={component} />,
+});
+
+const { View: CustomView } = onDemand(
+  async () => (await import("../../custom-component/custom-view.tsx")).CustomView,
+  PendingTile,
+);
+
+export const drawCustom = (component: CustomComponent): Drawing => ({
+  view: <CustomView component={component} />,
 });
 
 export const drawTable = (component: Extract<Component, { type: "table" }>): Drawing => ({

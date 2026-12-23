@@ -33,86 +33,6 @@ describe("memoryCustomState", () => {
     expect(await store.getPreference(mayaDraft)).toBeNull();
     expect(await store.getPreference(mayaLive)).toEqual({ dark: true });
   });
-
-  it("supports insert, exact-match find, optimistic concurrency update, delete, and draft isolation", async () => {
-    const store = memoryCustomState();
-    const first = await store.insertRecord({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      id: "n1",
-      entityKey: "cust_1",
-      data: { customer_key: "cust_1", stage: "outreach", note: "Called" },
-      person: "maya@acme.com",
-      at: "2026-04-01T10:00:00.000Z",
-    });
-    const draft = await store.insertRecord({
-      appId: "crm",
-      scope: "draft",
-      table: "notes",
-      id: "d1",
-      entityKey: "cust_1",
-      data: { customer_key: "cust_1", stage: "new", note: "Draft scratch" },
-      person: "maya@acme.com",
-      at: "2026-04-01T10:05:00.000Z",
-    });
-    expect(first.version).toBe(1);
-    expect(draft.id).toBe("d1");
-
-    const liveRows = await store.findRecords({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      filter: { stage: "outreach" },
-      limit: 50,
-    });
-    expect(liveRows).toHaveLength(1);
-    expect(liveRows[0]?.id).toBe("n1");
-
-    const conflict = await store.updateRecord({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      id: "n1",
-      entityKey: "cust_1",
-      data: { customer_key: "cust_1", stage: "replied", note: "Updated" },
-      person: "sam@acme.com",
-      at: "2026-04-01T10:10:00.000Z",
-      expectedVersion: 99,
-    });
-    expect(conflict).toEqual({ status: "conflict" });
-
-    const updated = await store.updateRecord({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      id: "n1",
-      entityKey: "cust_1",
-      data: { customer_key: "cust_1", stage: "replied", note: "Updated" },
-      person: "sam@acme.com",
-      at: "2026-04-01T10:10:00.000Z",
-      expectedVersion: 1,
-    });
-    expect(updated).toMatchObject({
-      status: "ok",
-      record: {
-        version: 2,
-        updatedBy: "sam@acme.com",
-        createdBy: "maya@acme.com",
-      },
-    });
-
-    await store.clearDraftScope("crm");
-    expect(
-      await store.findRecords({ appId: "crm", scope: "draft", table: "notes", limit: 10 }),
-    ).toEqual([]);
-    expect(
-      await store.deleteRecord({ appId: "crm", scope: "live", table: "notes", id: "n1" }),
-    ).toBe(true);
-    expect(
-      await store.deleteRecord({ appId: "crm", scope: "live", table: "notes", id: "n1" }),
-    ).toBe(false);
-  });
 });
 
 describe("sqlCustomState", () => {
@@ -159,7 +79,7 @@ describe("sqlCustomState", () => {
       }),
     ).toEqual({ discount: 15 });
 
-    const inserted = await store.insertRecord({
+    const record = {
       appId: "crm",
       scope: "live",
       table: "notes",
@@ -168,35 +88,12 @@ describe("sqlCustomState", () => {
       data: { note: "hi" },
       person: "maya@acme.com",
       at: "2026-04-01T10:00:00.000Z",
-    });
-    expect(inserted.id).toBe("r1");
-
-    const conflict = await store.updateRecord({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      id: "r1",
-      entityKey: "cust_1",
-      data: { note: "edited" },
-      person: "maya@acme.com",
-      at: "2026-04-01T10:01:00.000Z",
-      expectedVersion: 1,
-    });
-    expect(conflict).toEqual({ status: "conflict" });
-
+    } as const;
+    const edit = { ...record, data: { note: "edited" }, expectedVersion: 1 };
+    expect((await store.insertRecord(record)).id).toBe("r1");
+    expect(await store.updateRecord(edit)).toEqual({ status: "conflict" });
     existsOnSelect = false;
-    const missing = await store.updateRecord({
-      appId: "crm",
-      scope: "live",
-      table: "notes",
-      id: "r1",
-      entityKey: "cust_1",
-      data: { note: "edited" },
-      person: "maya@acme.com",
-      at: "2026-04-01T10:01:00.000Z",
-      expectedVersion: 1,
-    });
-    expect(missing).toEqual({ status: "not_found" });
+    expect(await store.updateRecord(edit)).toEqual({ status: "not_found" });
 
     await store.clearDraftScope("crm");
     expect(calls.some((c) => c.text.includes("DELETE FROM custom_apps.preference"))).toBe(true);

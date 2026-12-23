@@ -2,6 +2,7 @@
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import type { Ask } from "./ask.ts";
+import { Nullable } from "./reply.ts";
 import { Raised } from "./run-logs.ts";
 
 /** What Dipper reads of one entry of an event's metadata. */
@@ -16,28 +17,23 @@ export const ENTRY = `fragment Entry on MetadataEntry {
 export const Entry = Type.Object({
   label: Type.String(),
   text: Type.Optional(Type.String()),
-  intValue: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
+  intValue: Nullable(Type.Integer()),
   jsonString: Type.Optional(Type.String()),
 });
 
 /** What a job reported about a step's failure: its own words, and details by name. */
-const FailureMetadata = Type.Optional(
-  Type.Union([
-    Type.Null(),
-    Type.Object({
-      description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-      metadataEntries: Type.Array(Entry),
-    }),
-  ]),
+const FailureMetadata = Nullable(
+  Type.Object({
+    description: Nullable(Type.String()),
+    metadataEntries: Type.Array(Entry),
+  }),
 );
 
 const Event = Type.Object({
   __typename: Type.String(),
-  stepKey: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  stepKey: Nullable(Type.String()),
   error: Raised,
-  assetKey: Type.Optional(
-    Type.Union([Type.Null(), Type.Object({ path: Type.Array(Type.String()) })]),
-  ),
+  assetKey: Nullable(Type.Object({ path: Type.Array(Type.String()) })),
   metadataEntries: Type.Optional(Type.Array(Entry)),
   failureMetadata: FailureMetadata,
 });
@@ -76,12 +72,10 @@ export const EventPage = Type.Object({
 });
 
 const More = Type.Object({
-  data: Type.Object({
-    logsForRun: Type.Union([
-      Type.Object({ __typename: Type.Literal("EventConnection"), ...EventPage.properties }),
-      Type.Object({ __typename: Type.String() }),
-    ]),
-  }),
+  logsForRun: Type.Union([
+    Type.Object({ __typename: Type.Literal("EventConnection"), ...EventPage.properties }),
+    Type.Object({ __typename: Type.String() }),
+  ]),
 });
 
 /** The first page comes with the run. Read subsequent pages by that run's id. */
@@ -94,9 +88,7 @@ export async function* reportPages(
   yield page;
   for (let count = 1; page.hasMore && count < MAX_PAGES; count += 1) {
     const variables = { id: run.runId, after: page.cursor };
-    const {
-      data: { logsForRun },
-    } = await ask({ query: MORE, variables, signal }, More);
+    const { logsForRun } = await ask({ query: MORE, variables, signal }, More);
     if (!("events" in logsForRun)) {
       throw new CommandError(
         "upstream",

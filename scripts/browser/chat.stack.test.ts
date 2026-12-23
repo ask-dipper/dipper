@@ -1,7 +1,7 @@
 // Browser E2E: real chat panel -> SSE stream -> real server -> scripted agent -> live Acme Cube
 // query and write-confirmation flow, plus conversation persistence across reloads.
 import { describe, expect, test } from "bun:test";
-import { copyAcmeRepo, openBrowser } from "../test/browser.ts";
+import { copyAcmeRepo, openBrowser, openChat, sendChat } from "../test/browser.ts";
 
 describe("browser chat end-to-end", () => {
   test("an interrupted reply shows progress and only offers Try again after the last retry", async () => {
@@ -12,14 +12,11 @@ describe("browser chat end-to-end", () => {
     });
     await browser.goto("/");
     const { page } = browser;
-    await page.locator('button[title^="Ask Dipper ("]').click();
-    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
-    const composer = panel.getByRole("textbox");
+    const panel = await openChat(page);
     const progress = panel.getByText("Connection interrupted. Trying again…");
     const problem = panel.getByRole("alert");
 
-    await composer.fill("How many orders came in?");
-    await panel.getByRole("button", { name: "Send" }).click();
+    await sendChat(panel, "How many orders came in?");
     await progress.waitFor();
     expect(await panel.getByText("Thinking…").count()).toBe(0);
     expect(await problem.count()).toBe(0);
@@ -27,8 +24,7 @@ describe("browser chat end-to-end", () => {
     expect(await progress.count()).toBe(0);
     expect(await problem.count()).toBe(0);
 
-    await composer.fill("What about yesterday?");
-    await panel.getByRole("button", { name: "Send" }).click();
+    await sendChat(panel, "What about yesterday?");
     await progress.waitFor();
     expect(await problem.count()).toBe(0);
     await problem.getByRole("button", { name: "Try again" }).waitFor();
@@ -68,25 +64,15 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper ("]');
-    await ask.waitFor({ timeout: 45_000 });
-    await ask.click();
-
-    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
-    const composer = panel.getByRole("textbox");
-    await composer.waitFor({ timeout: 20_000 });
-    await composer.click();
-    await composer.fill("How many orders has Acme processed?");
-    await panel.getByRole("button", { name: "Send" }).click();
+    const panel = await openChat(page);
+    await sendChat(panel, "How many orders has Acme processed?");
 
     await panel
       .getByText("Acme has processed orders in the live Cube.")
       .waitFor({ timeout: 30_000 });
 
     // Second turn triggers a write command that requires explicit confirmation in the UI.
-    await composer.click();
-    await composer.fill("Rename Weekly sales to Sales by week.");
-    await panel.getByRole("button", { name: "Send" }).click();
+    await sendChat(panel, "Rename Weekly sales to Sales by week.");
 
     const questions = panel.getByRole("form", { name: "The agent's questions" });
     await questions.waitFor({ timeout: 30_000 });
@@ -98,7 +84,7 @@ describe("browser chat end-to-end", () => {
     // then reopen the saved conversation from Recent history.
     await browser.goto("/apps/weekly-sales");
     await page.getByRole("heading", { name: "Sales by week" }).waitFor({ timeout: 30_000 });
-    await ask.click();
+    await openChat(page);
     await panel.getByRole("button", { name: /^Recent/i }).click();
     await page
       .getByRole("group", { name: "Your conversations" })
@@ -136,16 +122,8 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper ("]');
-    await ask.waitFor({ timeout: 45_000 });
-    await ask.click();
-
-    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
-    const composer = panel.getByRole("textbox");
-    await composer.waitFor({ timeout: 20_000 });
-    await composer.click();
-    await composer.fill("Rename Weekly sales.");
-    await panel.getByRole("button", { name: "Send" }).click();
+    const panel = await openChat(page);
+    await sendChat(panel, "Rename Weekly sales.");
 
     const questions = panel.getByRole("form", { name: "The agent's questions" });
     await questions.waitFor({ timeout: 30_000 });
@@ -194,16 +172,8 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper ("]');
-    await ask.waitFor({ timeout: 45_000 });
-    await ask.click();
-
-    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
-    const composer = panel.getByRole("textbox");
-    await composer.waitFor({ timeout: 20_000 });
-    await composer.click();
-    await composer.fill("Chart monthly net revenue.");
-    await panel.getByRole("button", { name: "Send" }).click();
+    const panel = await openChat(page);
+    await sendChat(panel, "Chart monthly net revenue.");
 
     await panel.getByText("Monthly net revenue").first().waitFor({ timeout: 30_000 });
     const answer = panel.getByRole("region", { name: "Monthly net revenue" });

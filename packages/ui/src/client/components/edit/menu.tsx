@@ -90,26 +90,52 @@ interface CardMenuProps {
   readonly children: ReactNode;
 }
 
-/** The card with its Edit button, and its menu beside it while that is open. */
+/**
+ * The card with its Edit button, and its menu beside it while that is open. The card sits in the
+ * same place in the tree whether or not the layout is edited, so Edit and Done leave it as it is.
+ */
 export function CardMenu({ id, title, children }: CardMenuProps): ReactNode {
   const control = useContext(Menu);
   const component = useComponent(id);
-  if (control === undefined || component === undefined) {
-    return children;
-  }
-  const { opened, open } = control;
-  const place = opened?.id === id ? opened.place : undefined;
+  const place = control?.opened?.id === id ? control.opened.place : undefined;
   const side = place === "left" || place === "right" ? place : undefined;
   return (
     <Popover
       open={side !== undefined}
       onOpenChange={(on) => {
         if (!on) {
-          open(undefined);
+          control?.open(undefined);
         }
       }}
     >
       <PopoverAnchor asChild>{children}</PopoverAnchor>
+      {control === undefined || component === undefined ? null : (
+        <MenuParts
+          component={component}
+          title={title}
+          place={place}
+          side={side}
+          open={control.open}
+        />
+      )}
+    </Popover>
+  );
+}
+
+interface MenuPartsProps {
+  readonly component: Component;
+  readonly title: string;
+  /** Where this card's menu is open, or undefined while it is closed. */
+  readonly place: Place | undefined;
+  readonly side: "left" | "right" | undefined;
+  readonly open: MenuControl["open"];
+}
+
+/** The card's Edit button, and what its menu holds. */
+function MenuParts({ component, title, place, side, open }: MenuPartsProps): ReactNode {
+  const { id } = component;
+  return (
+    <>
       <button
         type="button"
         data-edit-menu={id}
@@ -149,19 +175,8 @@ export function CardMenu({ id, title, children }: CardMenuProps): ReactNode {
       >
         <MenuBody component={component} title={title} />
       </PopoverContent>
-    </Popover>
+    </>
   );
-}
-
-function sharedScaleEnd(
-  siblings: readonly (readonly [number | undefined, number | undefined])[],
-): AxisEnds | undefined {
-  const min = siblings.map(([lo]) => lo).find((v) => v !== undefined);
-  const max = siblings.map(([, hi]) => hi).find((v) => v !== undefined);
-  if (min === undefined && max === undefined) {
-    return undefined;
-  }
-  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
 }
 
 /** Ends set by other charts in the same `y_axis.scale`, so the Edit menu can show and respect them. */
@@ -171,15 +186,17 @@ function useScaleEnds(component: Component): AxisEnds | undefined {
   if (scale === undefined) {
     return undefined;
   }
-  const siblings = placedComponents(app)
-    .map((placed) => placed.component)
-    .filter(
-      (other) => other.id !== component.id && series.is(other) && other.y_axis?.scale === scale,
-    )
-    .map((other): readonly [number | undefined, number | undefined] =>
-      series.is(other) ? [other.y_axis?.min, other.y_axis?.max] : [undefined, undefined],
-    );
-  return sharedScaleEnd(siblings);
+  const axes = placedComponents(app).flatMap(({ component: other }) =>
+    other.id !== component.id && series.is(other) && other.y_axis?.scale === scale
+      ? [other.y_axis]
+      : [],
+  );
+  const min = axes.find((axis) => axis.min !== undefined)?.min;
+  const max = axes.find((axis) => axis.max !== undefined)?.max;
+  if (min === undefined && max === undefined) {
+    return undefined;
+  }
+  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
 }
 
 function MenuBody({ component, title }: { component: Component; title: string }): ReactNode {

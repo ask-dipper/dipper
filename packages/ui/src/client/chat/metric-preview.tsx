@@ -7,6 +7,7 @@
 // opens them.
 import type { MetricPreviewResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
+import { numbersOf } from "../components/dataset.ts";
 import { Sparkline } from "../components/sparkline.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { DraftCard, NoNumbers, Period } from "./draft-card.tsx";
@@ -71,10 +72,7 @@ function nowByMonth(preview: MetricPreviewResult, table: Table): (Row[string] | 
  * draft that changes a metric draws the metric as it is now dashed beneath.
  */
 function Trend({ preview, table }: { preview: MetricPreviewResult; table: Table }): ReactNode {
-  const values = table.rows.map((row) => {
-    const value = row[preview.name];
-    return typeof value === "number" ? value : null;
-  });
+  const values = numbersOf(table.rows, preview.name);
   const [first] = table.rows;
   const last = table.rows.at(-1);
   if (first === undefined || last === undefined || values.filter((v) => v !== null).length < 2) {

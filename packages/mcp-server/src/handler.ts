@@ -20,6 +20,13 @@ type McpRequest = IncomingMessage & {
   readonly body?: unknown;
 };
 
+/** What mcpHandler takes besides who asks and the view, each described on it. */
+interface McpHandlerOptions {
+  readonly challenge?: string | undefined;
+  readonly services?: (() => Promise<ContextOptions>) | undefined;
+  readonly logError?: ((error: Error) => void) | undefined;
+}
+
 /**
  * Builds the /mcp handler.
  *
@@ -40,15 +47,7 @@ export function mcpHandler<R extends McpRequest>(
   config: Config,
   personOf: (request: R) => Promise<McpPerson | undefined>,
   viewHtml: () => Promise<string>,
-  {
-    challenge,
-    services = () => ({}),
-    logError,
-  }: {
-    readonly challenge?: string | undefined;
-    readonly services?: (() => ContextOptions) | undefined;
-    readonly logError?: ((error: Error) => void) | undefined;
-  } = {},
+  { challenge, logError, services }: McpHandlerOptions = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
   const hostIsAllowed = hostHeaderValidation([...localhostAllowedHostnames(), ...ownHosts]);
@@ -73,8 +72,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, options: services(), viewHtml };
+    const setup = { config, person, viewHtml, options: services };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

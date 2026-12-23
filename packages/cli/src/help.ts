@@ -27,6 +27,12 @@ const MCP =
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
 
+/** The operator commands, which aren't in the registry. */
+const LOCAL = new Map<string | undefined, string>([
+  ["feedback-review", REVIEW],
+  ["validate", VALIDATE],
+]);
+
 const TASKS = [
   [
     "query",
@@ -158,17 +164,8 @@ function scopedIndex(catalog: readonly Command[]): string {
   return `Tasks for this person (use dipper help --as <email> <namespace>):\n${tasks.join("\n")}`;
 }
 
-function hasEditSelector(query: AppEditHelpQuery | undefined): boolean {
-  if (query === undefined) {
-    return false;
-  }
-  return (
-    query.op !== undefined ||
-    query.component !== undefined ||
-    query.dataset !== undefined ||
-    query.input !== undefined ||
-    query.schema === true
-  );
+function hasEditSelector(query: AppEditHelpQuery = {}): boolean {
+  return Object.values(query).some((value) => value !== undefined && value !== false);
 }
 
 export function help(
@@ -185,7 +182,7 @@ export function help(
   if (target === undefined && !all) {
     return { text: scoped === undefined ? index() : scopedIndex(scoped) };
   }
-  const local = localHelp(target);
+  const local = LOCAL.get(target);
   if (local !== undefined) {
     return scoped === undefined
       ? { text: local }
@@ -197,18 +194,6 @@ export function help(
     scoped ?? commandsOn({ name: "cli", via: "process", scope: "write" }),
     editHelp,
   );
-}
-
-function localHelp(target: string | undefined): string | undefined {
-  switch (target) {
-    case "feedback-review":
-      return REVIEW;
-    case "validate":
-      return VALIDATE;
-    case undefined:
-    default:
-      return undefined;
-  }
 }
 
 function workspaceHelp(

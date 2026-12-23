@@ -85,6 +85,17 @@ function updatedTiming(
   return { schedule: null, runAt, delivery: oneOffDelivery(delivery) };
 }
 
+/** The routine as the store now has it after an edit, or a conflict when the edit wasn't written. */
+async function reread(store: RoutineStore, written: boolean, changed: Routine): Promise<Routine> {
+  if (!written) {
+    throw new CommandError(
+      "conflict",
+      "This routine changed while you were editing it. Read it again and retry.",
+    );
+  }
+  return (await store.get(changed.id)) ?? changed;
+}
+
 export async function updateRoutine(
   context: Context,
   { id, ...changes }: RoutineUpdateInput,
@@ -111,10 +122,8 @@ export async function updateRoutine(
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
   const store = routinesOf(context);
-  if (!(await store.setSettings(id, settings, existing.updatedAt))) {
-    throw changedRoutine();
-  }
-  return (await store.get(id)) ?? { ...existing, ...settings };
+  const written = await store.setSettings(id, settings, existing.updatedAt);
+  return reread(store, written, { ...existing, ...settings });
 }
 
 async function setRoutineState(
@@ -128,10 +137,8 @@ async function setRoutineState(
     updatedAt: nextRoutineRevision(existing.updatedAt, context.now()),
   };
   const store = routinesOf(context);
-  if (!(await store.setState(existing.id, change, existing.updatedAt))) {
-    throw changedRoutine();
-  }
-  return (await store.get(existing.id)) ?? { ...existing, ...change };
+  const written = await store.setState(existing.id, change, existing.updatedAt);
+  return reread(store, written, { ...existing, ...change });
 }
 
 export async function createRoutine(context: Context, input: RoutineCreateInput): Promise<Routine> {
@@ -199,13 +206,6 @@ export async function removeRoutine(context: Context, id: string): Promise<{ id:
   return { id };
 }
 
-function changedRoutine(): CommandError {
-  return new CommandError(
-    "conflict",
-    "This routine changed while you were editing it. Read it again and retry.",
-  );
-}
-
 export async function revokeRoutineGrant(
   context: Context,
   id: string,
@@ -221,14 +221,10 @@ export async function revokeRoutineGrant(
   const grants = existing.grants.filter((grant) => grant.id !== grantId);
   const store = routinesOf(context);
   const at = context.now();
-  if (!(await store.setGrants(id, grants, existing.grants, at.toISOString()))) {
-    throw changedRoutine();
-  }
-  return (
-    (await store.get(id)) ?? {
-      ...existing,
-      grants,
-      updatedAt: nextRoutineRevision(existing.updatedAt, at),
-    }
-  );
+  const written = await store.setGrants(id, grants, existing.grants, at.toISOString());
+  return reread(store, written, {
+    ...existing,
+    grants,
+    updatedAt: nextRoutineRevision(existing.updatedAt, at),
+  });
 }

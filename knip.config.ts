@@ -19,9 +19,14 @@ const config: KnipConfig = {
     // The Vite plugin discovers index.html's script, but not the separate MCP view.html.
     "packages/ui": { entry: ["src/client/view/main.ts"] },
     "packages/server": { entry: ["src/main.ts"] },
+    // Code people write for custom apps and components imports this package's exports and
+    // dependencies. Dipper never does, so knip can't see their use. The `packages.ts` registry in
+    // contracts is the list, and custom-packages.test.ts in server checks this package matches it.
+    "packages/app-kit": { includeEntryExports: false, ignoreDependencies: [/.*/] },
     "packages/*": {},
   },
-  ignore: ["prototypes/**"],
+  // Dipper compiles and loads Acme's custom components while it runs, so nothing imports them.
+  ignore: ["prototypes/**", "fixtures/client/apps/*/components/**"],
   // A package's index.ts exports only what another package imports. Without this, knip treats
   // everything an entry file exports as public and never reports it unused.
   includeEntryExports: true,

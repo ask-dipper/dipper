@@ -3,15 +3,18 @@ import type { Context } from "../command.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { mayRaiseWorkspace } from "../ai/host-key.ts";
+import { readClientConfig } from "../context.ts";
 import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { needsWebServer } from "../kept.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
+import { credentialAllowsWrite } from "../surface.ts";
 import { within } from "../upstream.ts";
 import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
+import type { LimitReached } from "../usage/caps.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
-import { hashOf } from "./drafts/replay.ts";
 import { summaryData, summaryImages } from "./summary-evidence.ts";
 import { DynamicSummaryResult } from "./summary-result.ts";
 import { summaryDue } from "./summary-schedule.ts";
@@ -22,6 +25,7 @@ import {
   type SummaryView,
 } from "./summary-view.ts";
 import type { SummaryWriter } from "./summary-writer.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 // Keep only the last few filter combinations for each audience. Neither data rows nor images
 // go into the library, the draft, or the app's Git history.
@@ -37,6 +41,7 @@ type Entry = Static<typeof Entry>;
 const summaries = records("app-summary", Type.Array(Entry));
 const RETRY_MS = 5 * 60_000;
 const NO_FAST_MODEL = "A fast AI model isn't available for this summary.";
+const ONLY_READS = "This sign-in to Dipper only reads, so it can't write a summary.";
 const FAILED = "The summary couldn't refresh. Try again.";
 // Leave room for the 30s model call, booking, and the final access check before a web request times out.
 const PREPARE_MS = 105_000;
@@ -81,7 +86,7 @@ async function compose(job: Generation, data: string): Promise<string> {
   const contacts = seesContacts(ctx.person.scopes);
   const prompt = contacts ? view.summary.prompt : maskContacts(view.summary.prompt);
   const answer = await writer.generate({ prompt, data, images });
-  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer.usage);
+  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer);
   return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 6000);
 }
 
@@ -121,10 +126,45 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
   );
 }
 
-async function checkBudget({ ctx, ledger }: Generation) {
-  if (await atLimit(ctx, ledger)) {
-    throw new CommandError("not_set_up", "This month's AI limit has been reached.");
+const LIMITS: Readonly<Record<LimitReached, string>> = {
+  workspace:
+    "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
+  host: "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings.",
+  person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
+};
+
+const ONLY_HOST_RAISES =
+  "This workspace has reached its AI limit for this month. An admin can add the workspace's own AI key in Settings to raise it.";
+
+/** A refusal at a limit, which a shared summary keeps only when it stops everyone. */
+class LimitRefusal extends CommandError {
+  readonly reached: LimitReached;
+  constructor(reached: LimitReached, canRaise: boolean) {
+    super("not_set_up", reached === "workspace" && !canRaise ? ONLY_HOST_RAISES : LIMITS[reached]);
+    this.reached = reached;
   }
+}
+
+async function checkBudget({ ctx, ledger, writer }: Generation) {
+  const reached = await atLimit(ctx, ledger, writer.model);
+  if (reached !== undefined) {
+    const canRaise = await mayRaiseWorkspace(ctx, await readClientConfig(ctx.repoDir));
+    throw new LimitRefusal(reached, canRaise);
+  }
+}
+
+/** Whether it is one person's limit, which says nothing of the summary everyone else sees. */
+function isPersonal(error: unknown): error is LimitRefusal {
+  return error instanceof LimitRefusal && error.reached === "person";
+}
+
+/** Whether the caller hears of the failure and the saved summary doesn't. */
+function passesUp(error: unknown): boolean {
+  return (
+    isPersonal(error) ||
+    (error instanceof CommandError &&
+      !["upstream", "not_set_up", "invalid_input"].includes(error.code))
+  );
 }
 
 /** A failure can incur usage too. Only a new attempt, not a freshness check, advances this. */
@@ -180,10 +220,7 @@ async function generate(
     if (ctx.signal?.aborted === true) {
       throw callerStopped(ctx.signal.reason);
     }
-    if (
-      error instanceof CommandError &&
-      !["upstream", "not_set_up", "invalid_input"].includes(error.code)
-    ) {
+    if (passesUp(error)) {
       throw error;
     }
     const problem =
@@ -213,11 +250,26 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
     await checkSummaryView(ctx, target, view);
     return display(latest);
   }
-  return generate(job, latest, force);
+  try {
+    return await generate(job, latest, force);
+  } catch (error) {
+    if (!isPersonal(error)) {
+      throw error;
+    }
+    // The next person to open the app may still refresh it, so this isn't saved.
+    await checkSummaryView(ctx, target, view);
+    return display(latest, error.message);
+  }
 }
 
-/** What an app shows where nothing writes summaries. Asking for a new one is refused. */
+/** What an app shows where nothing writes summaries for this caller. Asking for a new one is refused. */
 function withoutWriter(context: Context, mode: "open" | "refresh" | "saved", previous?: Entry) {
+  if (!credentialAllowsWrite(context.surface)) {
+    if (mode === "refresh") {
+      throw new CommandError("forbidden", ONLY_READS);
+    }
+    return display(previous, ONLY_READS);
+  }
   if (mode === "refresh") {
     throw needsWebServer(context, "Writing a summary", NO_FAST_MODEL);
   }
@@ -247,7 +299,9 @@ export async function dynamicResult(
   if (view.sources.length === 0) {
     return display(undefined, "Add a data component to summarize.");
   }
-  const { summaryWriter: writer, libraryDir, ledger } = ctx;
+  const { libraryDir, ledger } = ctx;
+  // Writing one spends the workspace's AI money, which a credential that only reads can't.
+  const writer = credentialAllowsWrite(ctx.surface) ? ctx.summaryWriter : undefined;
   if (!writer) {
     return withoutWriter(context, mode, previous);
   }

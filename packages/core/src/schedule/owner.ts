@@ -1,7 +1,6 @@
 // The context an alert's check runs in when nobody is signed in (concept/alerts.md#access): its
 // owner's, with their role and groups as access.yaml has them now.
-import { parseAccess } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
+import { accessLists } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { contextFor } from "../context.ts";
@@ -16,8 +15,7 @@ export async function ownerContext(
   owner: string,
   stores: CommandStores,
 ): Promise<Context | undefined> {
-  const { people } = parseAccess(await readAccessFile(config.repoDir));
-  if (!people.some(({ email }) => email.toLowerCase() === owner.toLowerCase())) {
+  if (!(await accessLists(config.repoDir, owner))) {
     return undefined;
   }
   return contextFor(config, owner, { name: "cli", via: "process", scope: "write" }, { stores });

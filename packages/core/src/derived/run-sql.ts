@@ -1,18 +1,15 @@
 // SQL over rows (concept/datasets.md#derived-datasets, #queries): one SELECT, in its own in-memory
 // DuckDB that can't read or write files, reach the network, or change its settings. The SQL sees
 // only the tables it is given, so the metrics' definitions stay in Cube.
+import type { SqlParameters } from "@dipper/contracts";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { openDuckDB } from "../db/duckdb.ts";
 import { CommandError } from "../errors.ts";
 import { checkSqlColumns, type PagedQuery } from "../cube/all-rows.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
-import type { SqlParameters } from "./parameters.ts";
 import { loadTables, type LoadedTable, type SqlTable } from "./tables.ts";
 import { typedNulls } from "./typed-nulls.ts";
-
-export type { SqlParameters } from "./parameters.ts";
-export type { SqlTable } from "./tables.ts";
 
 export const TIME_LIMIT_MS = 30_000;
 

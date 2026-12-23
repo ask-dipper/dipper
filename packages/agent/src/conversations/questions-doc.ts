@@ -1,13 +1,7 @@
-import { defineDoc } from "@earendil-works/pi-durable";
+// Alone in its file so the import check can hold every change to questions-state.ts.
 import { Value } from "typebox/value";
-import { Questions, type QuestionsState } from "./docs.ts";
+import { latestDoc, Questions, type QuestionsState } from "./docs.ts";
 
-export const QuestionsDoc = defineDoc<QuestionsState>({
-  kind: "dipper.questions",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => Value.Create(Questions),
-  checkpointWhen: () => true,
-});
+export const QuestionsDoc = latestDoc<QuestionsState>("dipper.questions", "initial", () =>
+  Value.Create(Questions),
+);

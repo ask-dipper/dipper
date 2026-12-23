@@ -5,9 +5,6 @@ import type { Looked } from "../sources/table-option.ts";
 import { type CheckedRun, jsonOf, reported } from "./checks.ts";
 import { runOf } from "./job-runs.ts";
 
-/** The filter that finds one run by its id. */
-export const runFilter = (id: string): Record<string, unknown> => ({ filter: { runIds: [id] } });
-
 /** The lookup in Dipper's words, or undefined when Dagster has no such run. */
 export function lookedUp(checked: CheckedRun | undefined, entry: string): Looked | undefined {
   if (checked === undefined) {

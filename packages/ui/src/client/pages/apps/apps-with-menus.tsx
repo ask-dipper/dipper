@@ -1,7 +1,7 @@
 // The Apps page as the web app shows it: each row's "⋯" menu, and a hub's, holds the same items
 // as the top bar's menu on its own page (concept/interface.md, "Apps page").
 import type { ReactNode } from "react";
-import { api as dipperApi, type Api } from "../../api.ts";
+import { api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { pinIds, pinnedHubs, usePins } from "../../data/pins.ts";
 import { AppMenuProvider, useAppMenu } from "../../app-menu/context.tsx";
@@ -9,15 +9,15 @@ import { HubMenuItems } from "../../app-menu/hub-items.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
 import { AppsPage } from "./apps.tsx";
 
-export function AppsWithMenus({ api = dipperApi }: { readonly api?: Api }): ReactNode {
+export function AppsWithMenus(): ReactNode {
   return (
     <AppMenuProvider api={api}>
-      <ListWithMenus api={api} />
+      <ListWithMenus />
     </AppMenuProvider>
   );
 }
 
-function ListWithMenus({ api }: { readonly api: Api }): ReactNode {
+function ListWithMenus(): ReactNode {
   const { notify } = useAppMenu();
   const pins = usePins(api);
   const pinned = new Set(pinIds(pins).pinned);

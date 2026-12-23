@@ -33,38 +33,22 @@ while (($#)); do
       server_args+=("$1")
       shift
       ;;
-    --model)
+    --model|--thinking)
       if (($# < 2)) || [[ -z $2 || $2 == -* ]]; then
         echo "$1 needs a value." >&2
         exit 2
       fi
       server_args+=("$1" "$2")
-      has_model=1
+      if [[ $1 == --model ]]; then has_model=1; fi
       shift 2
       ;;
-    --model=*)
-      if [[ -z ${1#--model=} ]]; then
-        echo "--model needs a value." >&2
+    --model=*|--thinking=*)
+      if [[ -z ${1#*=} ]]; then
+        echo "${1%%=*} needs a value." >&2
         exit 2
       fi
       server_args+=("$1")
-      has_model=1
-      shift
-      ;;
-    --thinking)
-      if (($# < 2)) || [[ -z $2 || $2 == -* ]]; then
-        echo "$1 needs a value." >&2
-        exit 2
-      fi
-      server_args+=("$1" "$2")
-      shift 2
-      ;;
-    --thinking=*)
-      if [[ -z ${1#--thinking=} ]]; then
-        echo "--thinking needs a value." >&2
-        exit 2
-      fi
-      server_args+=("$1")
+      if [[ $1 == --model=* ]]; then has_model=1; fi
       shift
       ;;
     --help|-h)

@@ -6,7 +6,7 @@
 import Type, { type Static } from "typebox";
 import { NOTHING } from "../strict.ts";
 import { defineCommand, mayRun } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { SampleRows } from "../warehouse/sample-rows.ts";
@@ -131,12 +131,7 @@ export const warehouseQuery = defineCommand({
   role: "developer",
   mcp: "developer",
   run: async ({ sql }, context) => {
-    if (context.cubeDrafts === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "Querying the warehouse needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-      );
-    }
+    requireCubeDrafts(context, "Querying the warehouse");
     return { result: await queryWarehouse(context, sql) };
   },
 });

@@ -1,19 +1,24 @@
 // Dipper's web server. It listens on 127.0.0.1 only, until a stack is hosted.
 import { createServer, type Server } from "node:http";
 import {
+  openMcpServers,
   pickerIsOn,
   serverAddresses,
   signRenderToken,
   type Capture,
   type Config,
+  type McpServers,
   type Stores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
+import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
+import { mcpIconRoutes } from "./mcp-icon.ts";
+import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
@@ -44,7 +49,9 @@ export interface ServerOptions {
    * it, they are kept in memory while the server runs.
    */
   readonly stores?: Stores;
-  /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
+  /** The MCP servers the chat uses, which main.ts opens. Without them, the server opens its own. */
+  readonly mcp?: McpServers;
+  /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
   /** What this server does for commands, which main.ts shares with the agent. */
   readonly services?: Services | undefined;
@@ -100,7 +107,9 @@ function webApp() {
     // A page address can hold an invitation, a sign-in link, or dashboard filters.
     response.setHeader("referrer-policy", "no-referrer");
     response.setHeader("x-frame-options", "DENY");
-    response.setHeader("content-security-policy", "frame-ancestors 'none'");
+    // A custom app or component runs in a frame, which could otherwise open an outside address
+    // with the data in it. Pages with a policy of their own repeat frame-src.
+    response.setHeader("content-security-policy", "frame-ancestors 'none'; frame-src 'self'");
     next();
   });
   // A browser may change accounts between visits. Only static assets can be reused that way.
@@ -132,8 +141,10 @@ function mountMcp(
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly(), capture } = options;
-  const services =
-    options.services ?? servicesFor(config, { stores, signIn, agent: () => agent, capture });
+  const { mcp = openMcpServers(config, stores.mcpVault) } = options;
+  const {
+    services = servicesFor(config, { stores, mcp, signIn, agent: portsOf(agent), capture }),
+  } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
@@ -143,20 +154,22 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
+  app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
   const answers = {
     whoIs,
     feedback: stores.feedback,
     ...answerRendering(config, picker),
-    capture: options.capture,
+    capture,
   };
-  const { contextOf } = chatAgentOptions(config, services);
-  app.use(supportRoutes({ ...answers, contextOf }));
+  app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
+  app.use(
+    supportRoutes({ ...answers, contextOf: chatAgentOptions(config, stores, services).contextOf }),
+  );
   app.use(
     commandRoutes(config, whoIs, {
       signsIn: signIn !== undefined,
       services,
-      conversations: agent?.list.bind(agent),
     }),
   );
   app.use(

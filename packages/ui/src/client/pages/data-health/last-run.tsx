@@ -1,7 +1,7 @@
 // How a schedule's last run went, in the Loads table: an icon and a word unless it succeeded, and
 // when it ended or started. A failed run says why, from run.get, when the person points at it or
 // moves to it.
-import type { LoadList } from "@dipper/core/browser";
+import type { OneLoad } from "@dipper/core/browser";
 import {
   CircleCheckIcon,
   CircleSlashIcon,
@@ -14,10 +14,10 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { TagCard } from "../../components/metric-card.tsx";
 import { inFlight } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { Reason, type RunActions } from "./run-details.tsx";
 
-export type Run = NonNullable<LoadList["loads"][number]["lastRun"]>;
+export type Run = NonNullable<OneLoad["lastRun"]>;
 
 const STATUS: Readonly<
   Record<
@@ -38,13 +38,13 @@ const STATUS: Readonly<
 };
 
 interface LastRunProps {
-  readonly run: Run;
+  readonly run: Run | undefined;
   readonly clock: Clock;
   readonly getRun: RunActions["getRun"];
 }
 
 /** How the run went, as an icon and a word unless it succeeded, and when it ended or started. */
-function Status({ run, clock }: Omit<LastRunProps, "getRun">): ReactNode {
+function Status({ run, clock }: { readonly run: Run; readonly clock: Clock }): ReactNode {
   const { icon: Icon, tone, word, spins } = STATUS[run.status];
   const at = run.endedAt ?? run.startedAt;
   return (
@@ -76,8 +76,11 @@ function Status({ run, clock }: Omit<LastRunProps, "getRun">): ReactNode {
 
 const STATUS_LINE = "inline-flex h-7 items-center gap-1.5 align-top";
 
-/** The last run's status. A failed one is a button that says why on hover or focus. */
+/** The last run's status, if it ran. A failed one is a button that says why on hover or focus. */
 export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
+  if (run === undefined) {
+    return <span className="text-fg-3">Not run yet</span>;
+  }
   if (run.status !== "failed") {
     return (
       <span className={STATUS_LINE}>

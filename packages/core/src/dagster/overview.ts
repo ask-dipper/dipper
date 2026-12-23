@@ -7,10 +7,9 @@ import type { Ask } from "./ask.ts";
 import { ENTRY, Entry } from "./run-events.ts";
 import { instant, Run, runOf } from "./job-runs.ts";
 import { oneLine, Raised, raisedLine } from "./run-logs.ts";
-import { Tags } from "./schedules.ts";
+import { isStartable } from "./jobs.ts";
+import { Nullable, Tags } from "./reply.ts";
 
-/** The tag Pipelines puts on a job that is safe to start by hand. */
-const STARTABLE = "analytics/startable";
 /** Where one detail is cut. */
 const MAX_DETAIL = 1000;
 
@@ -64,15 +63,13 @@ const ASSETS = `query Assets {
 
 ${ENTRY}`;
 
-const Text = Type.Optional(Type.Union([Type.String(), Type.Null()]));
-
 const State = Type.Object({
   status: Type.String(),
   ticks: Type.Array(
     Type.Object({
       status: Type.String(),
       timestamp: Type.Number(),
-      skipReason: Text,
+      skipReason: Nullable(Type.String()),
       runIds: Type.Optional(Type.Array(Type.String())),
       error: Raised,
     }),
@@ -80,78 +77,69 @@ const State = Type.Object({
 });
 
 const Listed = Type.Object({
-  data: Type.Object({
-    repositoriesOrError: Type.Object({
-      __typename: Type.String(),
-      nodes: Type.Optional(
-        Type.Array(
-          Type.Object({
-            location: Type.Object({ name: Type.String() }),
-            pipelines: Type.Array(
-              Type.Object({
-                name: Type.String(),
-                description: Text,
-                tags: Tags,
-                runs: Type.Array(Run),
-              }),
-            ),
-            schedules: Type.Array(
-              Type.Object({
-                name: Type.String(),
-                pipelineName: Type.String(),
-                cronSchedule: Type.String(),
-                executionTimezone: Text,
-                description: Text,
-                scheduleState: State,
-              }),
-            ),
-            sensors: Type.Array(
-              Type.Object({
-                name: Type.String(),
-                description: Text,
-                sensorType: Type.String(),
-                minIntervalSeconds: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
-                targets: Type.Optional(
-                  Type.Union([
-                    Type.Null(),
-                    Type.Array(Type.Object({ pipelineName: Type.String() })),
-                  ]),
-                ),
-                sensorState: State,
-              }),
-            ),
-          }),
-        ),
+  repositoriesOrError: Type.Object({
+    __typename: Type.String(),
+    nodes: Type.Optional(
+      Type.Array(
+        Type.Object({
+          location: Type.Object({ name: Type.String() }),
+          pipelines: Type.Array(
+            Type.Object({
+              name: Type.String(),
+              description: Nullable(Type.String()),
+              tags: Tags,
+              runs: Type.Array(Run),
+            }),
+          ),
+          schedules: Type.Array(
+            Type.Object({
+              name: Type.String(),
+              pipelineName: Type.String(),
+              cronSchedule: Type.String(),
+              executionTimezone: Nullable(Type.String()),
+              description: Nullable(Type.String()),
+              scheduleState: State,
+            }),
+          ),
+          sensors: Type.Array(
+            Type.Object({
+              name: Type.String(),
+              description: Nullable(Type.String()),
+              sensorType: Type.String(),
+              minIntervalSeconds: Nullable(Type.Number()),
+              targets: Nullable(Type.Array(Type.Object({ pipelineName: Type.String() }))),
+              sensorState: State,
+            }),
+          ),
+        }),
       ),
-    }),
+    ),
   }),
 });
 
 const Key = Type.Object({ path: Type.Array(Type.String()) });
 
 const AssetNodes = Type.Object({
-  data: Type.Object({
-    assetNodes: Type.Array(
-      Type.Object({
-        assetKey: Key,
-        groupName: Text,
-        description: Text,
-        kinds: Type.Optional(Type.Array(Type.String())),
-        jobNames: Type.Array(Type.String()),
-        dependencyKeys: Type.Array(Key),
-        assetMaterializations: Type.Array(
-          Type.Object({
-            runId: Type.String(),
-            timestamp: Type.String(),
-            metadataEntries: Type.Array(Entry),
-          }),
-        ),
-      }),
-    ),
-  }),
+  assetNodes: Type.Array(
+    Type.Object({
+      assetKey: Key,
+      groupName: Nullable(Type.String()),
+      description: Nullable(Type.String()),
+      kinds: Type.Optional(Type.Array(Type.String())),
+      jobNames: Type.Array(Type.String()),
+      dependencyKeys: Type.Array(Key),
+      assetMaterializations: Type.Array(
+        Type.Object({
+          runId: Type.String(),
+          timestamp: Type.String(),
+          metadataEntries: Type.Array(Entry),
+        }),
+      ),
+    }),
+  ),
 });
 
-type Location = NonNullable<Static<typeof Listed>["data"]["repositoriesOrError"]["nodes"]>[number];
+type Location = NonNullable<Static<typeof Listed>["repositoriesOrError"]["nodes"]>[number];
 
 /** A field Dagster may leave null, kept only when it says something. */
 function said<K extends string>(
@@ -204,13 +192,12 @@ function jobsOf({ location, pipelines, schedules, sensors }: Location): DagsterJ
     .filter(({ name }) => !isOwn(name))
     .map(({ name, description, tags, runs }) => {
       const [last] = runs;
-      const byKey = Object.fromEntries(tags.map(({ key, value }) => [key, value]));
       return {
         name,
         location: location.name,
         ...said("description", description),
-        tags: byKey,
-        startable: byKey[STARTABLE] === "true",
+        tags: Object.fromEntries(tags.map(({ key, value }) => [key, value])),
+        startable: isStartable({ tags }),
         ...(last === undefined ? {} : { lastRun: runOf(last) }),
         schedules: schedules
           .filter((schedule) => schedule.pipelineName === name)
@@ -246,7 +233,7 @@ function sensorsOf({ location, sensors }: Location): DagsterSensor[] {
 
 const keyOf = ({ path }: Static<typeof Key>): string => path.join("/");
 
-function assetOf(node: Static<typeof AssetNodes>["data"]["assetNodes"][number]): DagsterAsset {
+function assetOf(node: Static<typeof AssetNodes>["assetNodes"][number]): DagsterAsset {
   const [built] = node.assetMaterializations;
   const details = built === undefined ? {} : detailsOf(built.metadataEntries);
   return {
@@ -273,7 +260,7 @@ function assetOf(node: Static<typeof AssetNodes>["data"]["assetNodes"][number]):
 export function readsThrough(ask: Ask): DagsterReads {
   return {
     jobs: async (signal) => {
-      const { repositoriesOrError: listed } = (await ask({ query: JOBS, signal }, Listed)).data;
+      const { repositoriesOrError: listed } = await ask({ query: JOBS, signal }, Listed);
       if (listed.nodes === undefined) {
         throw new CommandError(
           "upstream",
@@ -288,7 +275,7 @@ export function readsThrough(ask: Ask): DagsterReads {
       };
     },
     assets: async (signal) => {
-      const { assetNodes } = (await ask({ query: ASSETS, signal }, AssetNodes)).data;
+      const { assetNodes } = await ask({ query: ASSETS, signal }, AssetNodes);
       return assetNodes.map(assetOf).sort((one, other) => one.key.localeCompare(other.key));
     },
   };

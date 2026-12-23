@@ -3,6 +3,7 @@
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../../errors.ts";
 import type { AppOp } from "@dipper/contracts";
+import { setFields } from "./fields.ts";
 
 export type CalloutOp = Extract<AppOp, { op: `callout.${string}` }>;
 
@@ -45,12 +46,8 @@ function tidy(doc: Document): void {
   }
 }
 
-/** Applies a callout op. `setFields` is apply.ts's, so a change reads the same as anywhere. */
-export function editCallout(
-  doc: Document,
-  op: CalloutOp,
-  setFields: (doc: Document, node: YAMLMap, set: Readonly<Record<string, unknown>>) => void,
-): void {
+/** Applies a callout op. */
+export function editCallout(doc: Document, op: CalloutOp): void {
   switch (op.op) {
     case "callout.add": {
       const list = calloutList(doc, true);

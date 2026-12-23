@@ -4,15 +4,14 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from acme_seed.load import ZONE
 from acme_seed.plans import (
     BUDGET_END,
     BUDGET_FIRST,
     PREMIUM_END,
     PREMIUM_FIRST,
-    day_plans,
     orders_on,
 )
+from acme_test_data import plans_from
 from dipper_data_core.statistics import analyze
 from dipper_data_core.statistics.common import numbers
 from dipper_data_core.statistics.schema import Request, Row
@@ -40,10 +39,9 @@ def test_acmes_growth_and_black_friday_spike() -> None:
 def _customer_rows() -> dict[int, Row]:
     """Every 2025 customer's traits, as the customer mart would give them."""
     customers: defaultdict[int, list[OrderPlan]] = defaultdict(list)
-    for n in range(365):
-        for plan in day_plans(date(2025, 1, 1) + timedelta(days=n), ZONE):
-            if plan.cancelled is None:
-                customers[plan.customer].append(plan)
+    for plan in plans_from(date(2025, 1, 1), date(2025, 12, 31)):
+        if plan.cancelled is None:
+            customers[plan.customer].append(plan)
     return {
         customer: {
             "order_count": len(plans),

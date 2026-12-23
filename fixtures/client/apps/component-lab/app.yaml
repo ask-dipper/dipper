@@ -1,0 +1,159 @@
+# Cards drawn by code (concept/custom-components.md), one for each thing a custom component can do.
+id: component-lab
+title: Component lab
+icon: sparkles
+color: lavender
+# Like a starter app, it is for everyone who can sign in.
+access: { visibility: workspace }
+layout:
+  - {
+      id: goal,
+      type: custom,
+      at: { x: 0, y: 0, w: 5, h: 17 },
+      title: Revenue goal,
+      source: components/goal-tracker/index.tsx,
+      dataset: month,
+      options: { goal: 90000 },
+    }
+  - {
+      id: whatif,
+      type: custom,
+      at: { x: 5, y: 0, w: 7, h: 17 },
+      title: What if we changed…,
+      source: components/what-if/index.tsx,
+      dataset: pnl,
+    }
+  - {
+      id: cal,
+      type: custom,
+      at: { x: 0, y: 17, w: 12, h: 16 },
+      title: Sales by day,
+      source: components/sales-calendar/index.tsx,
+      dataset: days,
+      sets: [range],
+    }
+  - {
+      id: reorder,
+      type: custom,
+      at: { x: 0, y: 33, w: 12, h: 25 },
+      title: What to reorder,
+      source: components/reorder-planner/index.tsx,
+      dataset: stock,
+    }
+  - {
+      id: sun,
+      type: custom,
+      at: { x: 0, y: 58, w: 6, h: 24 },
+      title: Where sessions come from,
+      source: components/traffic-sunburst/index.tsx,
+      dataset: traffic,
+      sets: [marketing],
+    }
+  - {
+      id: sky,
+      type: custom,
+      at: { x: 6, y: 58, w: 6, h: 24 },
+      title: Top products in 3D,
+      source: components/product-skyline/index.tsx,
+      dataset: products,
+    }
+  - {
+      id: conv,
+      type: table,
+      at: { x: 0, y: 82, w: 12, h: 16 },
+      title: Conversion by channel,
+      dataset: sessions,
+    }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default:
+      operator: in_last
+      count: 90
+      unit: day
+      completed: true
+  marketing:
+    type: select
+    label: Marketing channel
+    options:
+      dimension: visits.marketing_channel
+datasets:
+  month:
+    measures:
+      - sales.net_revenue
+    timeDimension:
+      dimension: sales.happened_at
+      granularity: day
+      dateRange:
+        operator: in_current
+        unit: month
+  pnl:
+    measures:
+      - blended_performance.net_revenue
+      - blended_performance.gross_profit
+      - blended_performance.total_ad_spend
+    timeDimension:
+      dimension: blended_performance.day
+      dateRange: $range
+  days:
+    measures:
+      - sales.net_revenue
+    timeDimension:
+      dimension: sales.happened_at
+      granularity: day
+      dateRange:
+        operator: in_last
+        count: 180
+        unit: day
+        completed: true
+  stock:
+    measures:
+      - store_inventory.available_units
+      - store_inventory.units_sold_30d
+    dimensions:
+      - store_inventory.product_title
+    order:
+      - - store_inventory.units_sold_30d
+        - desc
+  traffic:
+    measures:
+      - visits.sessions
+    dimensions:
+      - visits.marketing_channel
+      - visits.device_type
+    timeDimension:
+      dimension: visits.visited_at
+      dateRange: $range
+    order:
+      - - visits.sessions
+        - desc
+  sessions:
+    measures:
+      - visits.sessions
+      - visits.conversion_rate
+    dimensions:
+      - visits.marketing_channel
+    timeDimension:
+      dimension: visits.visited_at
+      dateRange: $range
+    filters:
+      - member: visits.marketing_channel
+        operator: equals
+        values:
+          - $marketing
+    order:
+      - - visits.sessions
+        - desc
+  products:
+    measures:
+      - sales.net_revenue
+    dimensions:
+      - sales.product
+    timeDimension:
+      dimension: sales.happened_at
+      dateRange: $range
+    order:
+      - - sales.net_revenue
+        - desc
+    limit: 26

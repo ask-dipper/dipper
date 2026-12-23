@@ -5,9 +5,8 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import {
-  listPeople,
-  readAccessFile,
-  serverAddresses,
+  pagesUrlOf,
+  accessLists,
   type AuthConfig,
   type Config,
   type Invites,
@@ -72,6 +71,8 @@ export interface SignInOptions {
   readonly sendMail?: ((mail: Mail) => Promise<void>) | undefined;
   /** Whether access.yaml lets this email sign in. */
   readonly isListed: (email: string) => Promise<boolean>;
+  /** Forgets what else Dipper keeps for someone no longer listed, such as their MCP sign-ins. */
+  readonly forgetPerson?: ((email: string) => Promise<void>) | undefined;
   /** Fetches an MCP client's client file. Tests pass one that answers without the network. */
   readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
 }
@@ -103,20 +104,15 @@ export interface SignIn {
   readonly mcpChallenge: string;
 }
 
-/**
- * The address sign-in names in links, Google's callback, and the audience of every token it gives
- * an app for /mcp: the first of the server's addresses, the public one when there is one.
- */
-export function signInBaseUrl(config: Config): string | undefined {
-  return serverAddresses(config)[0];
-}
-
 /** Sign-in from the config, with sessions in its Postgres and links sent through Postmark. */
 export async function signInFor(
   config: Config,
   auth: AuthConfig,
+  forgetPerson?: (email: string) => Promise<void>,
 ): Promise<SignIn & { readonly close: () => Promise<void> }> {
-  const baseUrl = signInBaseUrl(config);
+  // Sign-in names it in links, in Google's callback, and as the audience of every token it gives an
+  // app for /mcp.
+  const baseUrl = pagesUrlOf(config);
   if (baseUrl === undefined) {
     throw new Error("Set DIPPER_WEB_URL, which sign-in links and Google's callback point to.");
   }
@@ -135,6 +131,7 @@ export async function signInFor(
             sendMail: postmarkMail(auth.email.postmarkToken, auth.email.from),
           }),
       isListed: listedIn(config.repoDir),
+      forgetPerson,
     });
     return { ...signIn, close: async () => database.end() };
   } catch (error) {
@@ -160,10 +157,7 @@ function sessionPool(databaseUrl: string): Pool {
 
 /** Whether access.yaml in the client repo lists the email, in any case. */
 export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
-  return async (email) => {
-    const people = listPeople(await readAccessFile(repoDir));
-    return people.some((person) => person.toLowerCase() === email.toLowerCase());
-  };
+  return async (email) => accessLists(repoDir, email);
 }
 
 type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;
@@ -253,12 +247,16 @@ function withAuthAddress(
  * A command that changes membership revokes the person's sign-ins immediately. For a hand
  * edit, do the same when first refusing an unlisted identity, across all of their browsers.
  */
-function listedIdentity(isListed: (email: string) => Promise<boolean>, tokens: TokenStore) {
+function listedIdentity(
+  { isListed, forgetPerson }: Pick<SignInOptions, "isListed" | "forgetPerson">,
+  tokens: TokenStore,
+) {
   return async (email: string | undefined) => {
     if (email === undefined || (await isListed(email))) {
       return email;
     }
     await tokens.revokeAll(email);
+    await forgetPerson?.(email.toLowerCase());
     return undefined;
   };
 }
@@ -347,7 +345,7 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     async (claims) => currentAccount(await auth.$context, claims),
   );
   const tokens = tokenStore(auth, isListed);
-  const listed = listedIdentity(isListed, tokens);
+  const listed = listedIdentity(options, tokens);
   const apiToken = apiTokenReader(auth);
   const readApiToken = async (authorization: string | undefined) =>
     listed(await apiToken(authorization));

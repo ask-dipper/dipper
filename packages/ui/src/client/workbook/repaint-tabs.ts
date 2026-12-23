@@ -1,5 +1,5 @@
 import type { Workbook } from "@dipper/core/browser";
-import { mergeWorksheetSnapshotWithDefault, type createUniver } from "@univerjs/presets";
+import { mergeWorksheetSnapshotWithDefault } from "@univerjs/presets";
 import {
   InsertSheetMutation,
   RemoveSheetMutation,
@@ -14,9 +14,8 @@ import {
   type ISetWorksheetDefaultStyleMutationParams,
 } from "@univerjs/preset-sheets-core";
 import { sheetData } from "./cells.ts";
+import type { Api } from "./repaint.ts";
 import { readOnly } from "./structure.ts";
-
-type Api = ReturnType<typeof createUniver>["univerAPI"];
 
 interface Grid {
   api: Api;

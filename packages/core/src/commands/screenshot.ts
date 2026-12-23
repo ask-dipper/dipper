@@ -2,12 +2,14 @@
 // the in-app agent to look at, drawn as the person sees it with their access and input values. The
 // agent's tool sends the picture to its AI model as an image, and the chat shows it too.
 import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import { pictureAfter, type Look } from "../apps/components/picture.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand, failure, type Context, type Envelope } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage, MAX_SCREENSHOT_BYTES } from "../apps/render.ts";
 import { appCaptureTarget, checkPlaced, pageTarget } from "../apps/capture-target.ts";
@@ -109,3 +111,30 @@ export const viewScreenshot = defineCommand({
     };
   },
 });
+
+/**
+ * A picture of what code drew after an edit to it, or a note of why there is none, and undefined
+ * when the edit's result says enough. `shoot` runs view.screenshot as the surface runs commands.
+ */
+export async function draftPicture(
+  { name, input }: { readonly name: string; readonly input: unknown },
+  written: Envelope,
+  shoot: (shot: Look & { readonly draft: true }) => Promise<Envelope>,
+  signal: AbortSignal | undefined,
+): Promise<Screenshot | string | undefined> {
+  const look = written.ok ? pictureAfter(name, input, written.result) : undefined;
+  if (look === undefined) {
+    return undefined;
+  }
+  const shot = await shoot({ ...look, draft: true }).catch((error: unknown) => {
+    if (signal?.aborted === true) {
+      throw error;
+    }
+    // A browser crash must not make the caller retry a write that already succeeded.
+    return failure("upstream", "The browser couldn't capture the draft.");
+  });
+  if (shot.ok && Value.Check(Screenshot, shot.result)) {
+    return shot.result;
+  }
+  return `Draft screenshot unavailable: ${shot.ok ? "Invalid image result." : shot.error.message}`;
+}

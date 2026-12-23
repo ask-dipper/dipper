@@ -4,20 +4,18 @@
 // client.yaml as the person and has Dagster read it again. If Dagster can't, Dipper puts
 // client.yaml back as it was. A table's rows stay in the warehouse until source.table.data.remove
 // (commands/source-table.ts). Nothing here names a source.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { isMap, isSeq, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadAll } from "../loads/reload.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
-import { declaredNameOf, sourceFile } from "./dbt-source.ts";
-import { ifMissing } from "../repo/files.ts";
+import { declaredFile, declaredNameOf } from "./dbt-source.ts";
 import { checkBlock, clientBlocks, type ClientBlocks } from "./client-yaml.ts";
 import { presetNamed, readLibrary } from "./library.ts";
 import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
@@ -90,13 +88,19 @@ export async function onSource(
 const find = (loads: readonly Load[], load: string): Load | undefined =>
   loads.find(({ name }) => name === load);
 
+/** Whether Dagster lists the load, or no longer does, as a change to the block should leave it. */
+const settledWhen =
+  (load: string, listed: boolean) =>
+  (now: readonly Load[]): boolean =>
+    (find(now, load) !== undefined) === listed;
+
 /** Has every code location read client.yaml again, and gives the load as Dagster lists it after. */
 async function reloaded(
   runner: LoadRunner,
   name: string,
   signal: AbortSignal | undefined,
 ): Promise<{ result: Load } | { reason: string }> {
-  const outcome = await reloadAll(runner, (now) => find(now, name) !== undefined, signal);
+  const outcome = await reloadAll(runner, settledWhen(name, true), signal);
   if (!outcome.ok) {
     return { reason: outcome.reason };
   }
@@ -150,12 +154,7 @@ async function mustBeNewTable(context: Context, on: OnSource, table: string): Pr
     );
   }
   const dataset = await datasetOf(context, on, sourceLoads(placement, blocks).owns);
-  if (context.cubeDrafts === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Checking the table is new needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-    );
-  }
+  requireCubeDrafts(context, "Checking the table is new");
   const held = await readRawTables(context, dataset);
   if (held.some(({ name }) => name.toLowerCase() === table.toLowerCase())) {
     throw new CommandError(
@@ -220,14 +219,7 @@ export async function addTable(
           undo: (now) => withoutTable(now, placement, table),
           message: `Take the table ${table} back out of ${placement.label}: Dagster couldn't load it`,
           reload: async (runner) =>
-            reloadAll(
-              runner,
-              (now) =>
-                perTable
-                  ? find(now, targetLoad) === undefined
-                  : find(now, targetLoad) !== undefined,
-              context.signal,
-            ),
+            reloadAll(runner, settledWhen(targetLoad, !perTable), context.signal),
           restored: "Dipper took the table back out of client.yaml.",
         },
       };
@@ -304,16 +296,12 @@ function withoutDeclared(text: string, raw: readonly string[]): string | undefin
 
 /** The dbt source file source.declare wrote for the load's tables, where it declares one of them. */
 async function declaredWith(context: Context, source: string, raw: readonly string[]) {
-  const file = await sourceFile(context.repoDir, source);
-  const text =
-    file === undefined
-      ? undefined
-      : await readFile(join(context.repoDir, file), "utf8").catch(ifMissing(undefined));
-  if (file === undefined || text === undefined) {
+  const declared = await declaredFile(context.repoDir, source);
+  if (declared === undefined) {
     return undefined;
   }
-  const after = withoutDeclared(text, raw);
-  return after === text ? undefined : { file, text, after };
+  const after = withoutDeclared(declared.text, raw);
+  return after === declared.text ? undefined : { ...declared, after };
 }
 
 /** What source.table.remove returns. */
@@ -359,9 +347,6 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
     throw new CommandError("conflict", `The table ${table} stays. ${reasons.join(" ")}`);
   }
   const declared = await declaredWith(context, source, raw);
-  const settledAfter = (now: readonly Load[]) =>
-    perTable ? find(now, targetLoad) === undefined : find(now, targetLoad) !== undefined;
-  const settledUndo = (now: readonly Load[]) => find(now, targetLoad) !== undefined;
   const load = await changeLoadConfiguration(
     context,
     (before) => ({
@@ -371,7 +356,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
       result: {
         undo: (now) => withTable(now, placement, { table, settings }),
         message: `Put the table ${table} back in ${placement.label}: Dagster couldn't load the client without it`,
-        reload: async (runner) => reloadAll(runner, settledUndo, context.signal),
+        reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, true), context.signal),
         restored: "Dipper put the table back in client.yaml.",
         ...(declared === undefined ? {} : { also: [{ file: declared.file, text: declared.text }] }),
       },
@@ -380,7 +365,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
       if (!perTable) {
         return reloaded(runner, targetLoad, context.signal);
       }
-      const outcome = await reloadAll(runner, settledAfter, context.signal);
+      const outcome = await reloadAll(runner, settledWhen(targetLoad, false), context.signal);
       return outcome.ok
         ? {
             result: loads.find(await runner.list(context.signal)),

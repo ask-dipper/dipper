@@ -17,33 +17,6 @@ export function IconTile({ name, large = false }: { name: string; large?: boolea
   );
 }
 
-/** A filter pill. The picked one is pale blue, as in the prototype. */
-export function Pill({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}): ReactNode {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
-        selected
-          ? "bg-selected font-semibold text-foreground"
-          : "border bg-card text-fg-2 hover:bg-hover hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 /** Items in a line, with a comma after each but the last. */
 export function CommaList({
   items,

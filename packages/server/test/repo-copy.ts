@@ -4,7 +4,7 @@ import { basename, relative } from "node:path";
 
 const DIPPER_TEMP_LOCK = /^dipper-[\w-]+\.lock\./;
 
-export function shouldCopyRepoPath(repoDir: string, source: string): boolean {
+function shouldCopyRepoPath(repoDir: string, source: string): boolean {
   const rel = relative(repoDir, source);
   if (rel === "") {
     return true;

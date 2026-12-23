@@ -20,8 +20,6 @@ export interface BandLineProps {
   readonly yAxisId?: string | number | undefined;
   /** Stroke color. Default: var(--chart-line-primary) */
   readonly stroke?: string | undefined;
-  /** Stroke width in pixels. Default: 2 */
-  readonly strokeWidth?: number | undefined;
   readonly curve?: Curve | undefined;
   /** Dash pattern for the whole line, such as "7 6". Without it the line is solid. */
   readonly dashArray?: string | undefined;
@@ -34,6 +32,9 @@ export interface BandLineProps {
   readonly reveal?: Transition | undefined;
 }
 
+/** The line's width in pixels. */
+const STROKE_WIDTH = 2;
+
 /** Room around the plot for a dot or a round line end on its edge. */
 const COVER_PAD = 8;
 
@@ -45,7 +46,6 @@ function BandLineDots({
   dots,
   hovered,
   stroke,
-  strokeWidth,
 }: {
   readonly data: readonly Row[];
   readonly defined: (d: Row) => boolean;
@@ -54,7 +54,6 @@ function BandLineDots({
   readonly dots: boolean;
   readonly hovered: number | undefined;
   readonly stroke: string;
-  readonly strokeWidth: number;
 }): ReactNode {
   const alone = (index: number): boolean => {
     const before = data[index - 1];
@@ -69,7 +68,7 @@ function BandLineDots({
         fill={stroke}
         // Two rows can share a label, so a dot is known by its row.
         key={index}
-        r={index === hovered ? 5 : strokeWidth + 2}
+        r={index === hovered ? 5 : STROKE_WIDTH + 2}
         stroke={chartCssVars.background}
         strokeWidth={2}
       />
@@ -114,7 +113,6 @@ function BandLineStrokes({
   y,
   curve,
   stroke,
-  strokeWidth,
   dashArray,
 }: {
   readonly data: Row[];
@@ -123,13 +121,12 @@ function BandLineStrokes({
   readonly y: (d: Row) => number;
   readonly curve: BandLineProps["curve"];
   readonly stroke: string;
-  readonly strokeWidth: number;
   readonly dashArray: string | undefined;
 }): ReactNode {
   const curveProp = curve === undefined ? {} : { curve };
   const strokes = [
-    { key: "halo", color: chartCssVars.background, width: strokeWidth + 3, dashes: undefined },
-    { key: "line", color: stroke, width: strokeWidth, dashes: dashArray },
+    { key: "halo", color: chartCssVars.background, width: STROKE_WIDTH + 3, dashes: undefined },
+    { key: "line", color: stroke, width: STROKE_WIDTH, dashes: dashArray },
   ];
   return strokes.map(({ key, color, width, dashes }) => (
     <LinePath
@@ -150,7 +147,7 @@ function BandLineStrokes({
 }
 
 function BandLineContent({ props, x: model }: BandLineContentProps): ReactNode {
-  const { dataKey, yAxisId, stroke = chartCssVars.linePrimary, strokeWidth = 2, curve } = props;
+  const { dataKey, yAxisId, stroke = chartCssVars.linePrimary, curve } = props;
   const { data, innerWidth, innerHeight, isLoaded } = useChartStable();
   const coverId = `band-line-${useId().replaceAll(":", "")}`;
   const fade = useSeriesFade(dataKey);
@@ -182,7 +179,6 @@ function BandLineContent({ props, x: model }: BandLineContentProps): ReactNode {
         data={data}
         defined={defined}
         stroke={stroke}
-        strokeWidth={strokeWidth}
         x={x}
         y={y}
       />
@@ -192,7 +188,6 @@ function BandLineContent({ props, x: model }: BandLineContentProps): ReactNode {
         dots={props.dots === true}
         hovered={tooltipData?.index}
         stroke={stroke}
-        strokeWidth={strokeWidth}
         x={x}
         y={y}
       />

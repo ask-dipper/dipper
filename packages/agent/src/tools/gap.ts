@@ -6,6 +6,7 @@
 import { builds, personKey } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
+import { said } from "../content/blocks.ts";
 import { callContext, type GapReports, type Runtime } from "../runtime.ts";
 
 const REPORT_GAP = "report_gap";
@@ -42,7 +43,7 @@ export function gapTool(runtime: Runtime, gaps: GapReports | undefined): ToolReg
     execute: async (args, api, context) => {
       const { person } = await callContext(runtime, api, context);
       if (builds(person) || gaps === undefined) {
-        return { output: [{ type: "text", text: THEIRS_TO_BUILD }] };
+        return said(THEIRS_TO_BUILD);
       }
       const { feedback, now } = gaps;
       await feedback.reportGap({
@@ -52,7 +53,7 @@ export function gapTool(runtime: Runtime, gaps: GapReports | undefined): ToolReg
         call: api.callId,
         missing: args.missing.trim(),
       });
-      return { output: [{ type: "text", text: REPORTED }] };
+      return said(REPORTED);
     },
   });
 }

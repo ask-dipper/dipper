@@ -2,7 +2,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
-import { skipMessage } from "./decide.ts";
+import { isLimit, skipMessage } from "./decide.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import type { RoutineNotStarted } from "./runner.ts";
 import type { RoutineRunStarted } from "./schema.ts";
@@ -10,8 +10,8 @@ import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
 
 function runFailure(result: RoutineNotStarted): CommandError {
   if (result.outcome === "skipped") {
-    const code = result.reason === "ceiling" ? "forbidden" : "conflict";
-    return new CommandError(code, skipMessage(result.reason));
+    const code = isLimit(result.reason) ? "forbidden" : "conflict";
+    return new CommandError(code, result.error ?? skipMessage(result.reason));
   }
   return new CommandError(result.fatal ? "not_found" : "upstream", result.error);
 }
@@ -29,7 +29,7 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
     throw needsWebServer(
       context,
       "Running a routine now",
-      "This Dipper has no AI model to run a routine with. Name one under models.primary in dipper.config.yaml, then restart the web server.",
+      "This Dipper has no AI model to run a routine with. An admin chooses one with ai.models.set, or in Settings under AI and API keys.",
     );
   }
   const store = routinesOf(context);

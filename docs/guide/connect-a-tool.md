@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove]
 ---
 
 # Connect a tool
@@ -17,7 +17,8 @@ covers the first. [How Dipper builds a pipeline](how-dipper-builds-a-pipeline.md
 shows all of them.
 
 **Who can do this:** Developers can check which sources are available,
-enter access keys and turn sources on.
+enter access keys and turn sources on. Admins can enter, replace and remove
+access keys too, whatever their role.
 
 ## Turn on a connector
 
@@ -30,7 +31,9 @@ enter access keys and turn sources on.
 2. Give Dipper access. Most tools need an access key, which you create in that
    tool’s admin settings. Ask Dipper to open the key form for that tool.
    The form shows which addresses the key will be sent to. Check them,
-   then enter the key. **Enter keys only in this form, never in a chat message.**
+   then enter the key. Admins can also do this in **Settings → AI and API
+   keys**, under **Data connections**. **Enter keys only in a form, never in a
+   chat message.**
 3. Ask Dipper to turn on the source. Dipper asks for the settings this tool
    needs, such as your shop ID, and shows how often the source can refresh.
    Check the settings and confirm.
@@ -62,7 +65,8 @@ shows whether a key is set, who set it and when. It never shows the key itself.
 - **The first load finishes with no rows.** The source’s start date may be in
   the future. Moving a start date later needs whoever hosts your workspace.
   To go earlier, [extend the history](load-history.md).
-- **You’re told to upgrade Pipelines first.** The connector needs a newer
-  version of the loading service. Ask whoever hosts your workspace to update it.
+- **You’re told your Pipelines toolkit is too old.** Dipper’s source and load
+  commands need a newer version of the loading service. Ask whoever hosts your
+  workspace to update it. Your queries and apps still work.
 - **You want to back out.** [Turn off or remove the source](remove-a-source.md).
   Turning it off keeps your data and the key.

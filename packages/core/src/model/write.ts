@@ -54,7 +54,7 @@ export function dropJoin(text: string, cubeName: string, to: string): string {
   return applySplices(text, [dropSplice(text, findItem(cubeNode(text, cubeName), "joins", to))]);
 }
 
-/** Remove a generated dimension along with the join that provided it. */
+/** The file's text without the cube's dimension of this name. */
 export function dropDimension(text: string, cubeName: string, name: string): string {
   return applySplices(text, [
     dropSplice(text, findItem(cubeNode(text, cubeName), "dimensions", name)),
@@ -206,7 +206,7 @@ function memberSplice(text: string, cube: YAMLMap, list: string, measure: Measur
 
 /** The splice that writes the cube's access policy as given. */
 export function policySplice(text: string, cube: YAMLMap, policy: readonly PolicyEntry[]): Splice {
-  const printed = policy.map(printEntry).join("");
+  const printed = printPolicy(policy);
   const existing = cube.get("access_policy", true);
   if (existing === undefined) {
     const indent = keyIndent(text, cube);
@@ -241,8 +241,12 @@ function isPlain(policy: YAMLSeq): boolean {
   });
 }
 
+/** The access policy as a cube file holds it, one line to a group. */
+export const printPolicy = (policy: readonly PolicyEntry[]): string =>
+  policy.map(printEntry).join("");
+
 /** One policy entry as a list item, written the way the model's files write them. */
-export function printEntry({ group = "", member_level: level }: PolicyEntry): string {
+function printEntry({ group = "", member_level: level }: PolicyEntry): string {
   const { includes = "*", excludes } = level ?? {};
   const parts = [
     `includes: ${includes === "*" ? '"*"' : `[${includes.map(scalar).join(", ")}]`}`,

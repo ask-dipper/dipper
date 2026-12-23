@@ -25,11 +25,6 @@ interface Ended {
   readonly run: FollowedEnd["report"];
 }
 
-export const pauseFor = async (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
 async function untilEnded(
   read: () => Promise<FollowedNow>,
   waiting: Waiting,

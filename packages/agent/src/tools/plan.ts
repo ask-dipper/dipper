@@ -7,6 +7,7 @@ import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { PlanStatus } from "../browser.ts";
+import { failed } from "../content/blocks.ts";
 import { checkedPlan, type RunLook } from "../plans/plan.ts";
 import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { PLAN } from "../command-runtime/command-names.ts";
@@ -78,7 +79,7 @@ export function planTool(runtime: Runtime): ToolRegistration {
       const as = await callContext(runtime, api, context);
       const { plan, notes, problems } = await checkedPlan(args, async (run) => lookAt(run, as));
       if (problems.length > 0) {
-        return { output: [{ type: "text", text: problems.join("\n") }], isError: true };
+        return failed(problems.join("\n"));
       }
       return {
         output: [

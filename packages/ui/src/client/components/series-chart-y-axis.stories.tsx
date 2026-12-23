@@ -1,8 +1,8 @@
-import type { AxisEnds, Column, DatasetResult, SeriesType, YAxis } from "@dipper/core/browser";
+import type { AxisEnds, DatasetResult, SeriesType, YAxis } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { chartData } from "../data/series.ts";
-import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
+import { RETURN_RATE, REVENUE, REVENUE_WEEKLY, WEEKLY_WITH_RATE } from "../../../stories/sample.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { SharedScalesProvider } from "./shared-scales.tsx";
 
@@ -96,22 +96,6 @@ export const FixedEnds: Story = {
   },
 };
 
-const RATE: Column = {
-  name: "sales.return_rate",
-  title: "Return Rate",
-  shortTitle: "Return Rate",
-  type: "number",
-  format: "percent",
-};
-
-const WITH_RATE: DatasetResult = resultOf(
-  [...WEEKS.columns, RATE],
-  WEEKS.current.rows.map((row, index) => ({
-    ...row,
-    [RATE.name]: 0.05 + ((index * 3) % 7) / 100,
-  })),
-);
-
 /** Dual-axis line chart with both left ($0–$60K) and right (0%–20%) axes pinned. */
 export const DualAxisPinned: Story = {
   args: {
@@ -119,9 +103,9 @@ export const DualAxisPinned: Story = {
       {
         id: "dual",
         kind: "line",
-        result: WITH_RATE,
-        y: [REVENUE.name, RATE.name],
-        right: [RATE.name],
+        result: WEEKLY_WITH_RATE,
+        y: [REVENUE.name, RETURN_RATE.name],
+        right: [RETURN_RATE.name],
         yAxis: { min: 0, max: 60_000 },
         rightAxis: { min: 0, max: 0.2 },
       },

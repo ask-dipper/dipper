@@ -9,8 +9,6 @@ import numpy as np
 from dipper_data_core.statistics.native import LIBRARY
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from dipper_data_core.statistics.common import Vector
 
 
@@ -62,28 +60,23 @@ class _Kendall(ctypes.Structure):
     variance: float = 0.0
 
 
-def _scorer() -> Callable[[Vector], tuple[float, float]]:
+def _score(group: Vector) -> tuple[float, float]:
     if LIBRARY is None:
-        return _numpy_score
+        return _numpy_score(group)
     native = LIBRARY.dipper_kendall
     native.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t]
     native.restype = _Kendall
-
-    def score(group: Vector) -> tuple[float, float]:
-        data = (ctypes.c_double * len(group)).from_buffer_copy(group.tobytes())
-        result: _Kendall = native(data, len(data))
-        if not math.isfinite(result.score):
-            msg = "Too many observations for a seasonal score."
-            raise ValueError(msg)
-        return result.score, result.variance
-
-    return score
+    data = (ctypes.c_double * len(group)).from_buffer_copy(group.tobytes())
+    result: _Kendall = native(data, len(data))
+    if not math.isfinite(result.score):
+        msg = "Too many observations for a seasonal score."
+        raise ValueError(msg)
+    return result.score, result.variance
 
 
 def seasonal_score(values: Vector, period: int) -> tuple[float, float]:
     """Pool the within-season scores and their tie-corrected null variances."""
-    score = _scorer()
-    scores = [score(values[offset::period]) for offset in range(period)]
+    scores = [_score(values[offset::period]) for offset in range(period)]
     return sum(s for s, _ in scores), sum(v for _, v in scores)
 
 

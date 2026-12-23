@@ -27,7 +27,6 @@ import {
 } from "../navigation/router.tsx";
 import type { SearchApi } from "./search/data.ts";
 import { SearchPalette } from "./search/palette.tsx";
-import { PinsProvider } from "./search/pins.ts";
 import type { Action } from "./search/results.ts";
 import { ShortcutsDialog } from "./shortcuts.tsx";
 import { DrawnProvider } from "../components/draw-in.tsx";
@@ -203,17 +202,16 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
           </TopBarSlotProvider>
         </WithChat>
       </ChatChordProvider>
-      <PinsProvider value={pins}>
-        <SearchPalette
-          open={open === "search"}
-          onOpenChange={close}
-          onClosed={giveBack}
-          api={api}
-          actions={actions}
-          onAsk={dock.ask}
-          top={searchTop(session)}
-        />
-      </PinsProvider>
+      <SearchPalette
+        open={open === "search"}
+        onOpenChange={close}
+        onClosed={giveBack}
+        api={api}
+        actions={actions}
+        pins={pins}
+        onAsk={dock.ask}
+        top={searchTop(session)}
+      />
       <ShortcutsDialog
         reach={reach}
         open={open === "shortcuts"}

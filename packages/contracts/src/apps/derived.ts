@@ -63,11 +63,19 @@ function sqlReads(sql: string): SqlReads {
   return { names, inputs };
 }
 
-function derivedAt(datasets: Datasets, name: string): { sql: string; index: number } | undefined {
-  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
+  return Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+}
+
+function derivedAt(datasets: Datasets, name: string) {
+  const dataset = datasetAt(datasets, name);
   return dataset === undefined || !isDerived(dataset)
     ? undefined
-    : { sql: dataset.sql, index: Object.keys(datasets).indexOf(name) };
+    : {
+        sql: dataset.sql,
+        sources: dataset.sources ?? {},
+        index: Object.keys(datasets).indexOf(name),
+      };
 }
 
 /**
@@ -85,23 +93,18 @@ export function upstreamTables(
   if (derived === undefined) {
     return [];
   }
+  const { sources } = derived;
   const { names } = sqlReads(derived.sql);
   const earlier = Object.keys(datasets).slice(0, derived.index);
-  const dataset = datasets[name];
-  const redirects = dataset && isDerived(dataset) ? dataset.sources : undefined;
   return earlier
     .filter((above) => names.has(above.toLowerCase()))
     .map((alias) => ({
       alias,
       source:
-        redirects && Object.hasOwn(redirects, alias) && earlier.includes(redirects[alias] ?? "")
-          ? (redirects[alias] ?? alias)
+        Object.hasOwn(sources, alias) && earlier.includes(sources[alias] ?? "")
+          ? (sources[alias] ?? alias)
           : alias,
     }));
-}
-
-function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
-  return Object.hasOwn(datasets, name) ? datasets[name] : undefined;
 }
 
 /** The dataset itself and its upstreams, in depth-first order, each once. */
@@ -158,23 +161,20 @@ export function sqlInputs(sql: string): string[] {
   return [...new Set(sqlReads(sql).inputs.map((input) => input.name))];
 }
 
-/** Why a derived dataset can't run, as sentences for the app's author. */
 function sourceProblems(
-  datasets: Datasets,
   name: string,
+  sources: Readonly<Record<string, string>>,
   names: ReadonlySet<string>,
-  earlier: string[],
-) {
-  const dataset = datasets[name];
-  if (!dataset || !isDerived(dataset)) {
-    return [];
-  }
-  return Object.entries(dataset.sources ?? {}).flatMap(([alias, source]) =>
+  earlier: readonly string[],
+): string[] {
+  return Object.entries(sources).flatMap(([alias, source]) =>
     names.has(alias) && earlier.includes(alias) && earlier.includes(source)
       ? []
       : [`Dataset ${name} must map a SQL table to an earlier dataset.`],
   );
 }
+
+/** Why a derived dataset can't run, as sentences for the app's author. */
 export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs): string[] {
   const derived = derivedAt(datasets, name);
   if (derived === undefined) {
@@ -182,6 +182,7 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
   }
   const reads = sqlReads(derived.sql);
   const declared = Object.keys(datasets);
+  const earlier = declared.slice(0, derived.index);
   const below = declared
     .slice(derived.index)
     .filter((other) => reads.names.has(other.toLowerCase()));
@@ -190,15 +191,12 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
       ? `Dataset ${name}'s SQL names ${name}, its own name. Rename the dataset, or the column or alias in the SQL.`
       : `Dataset ${name}'s SQL names ${other}, which is declared below it. A derived dataset reads only datasets declared above it; move ${other} up, or rename the column or alias in the SQL.`,
   );
-  if (
-    below.length === 0 &&
-    !declared.slice(0, derived.index).some((n) => reads.names.has(n.toLowerCase()))
-  ) {
+  if (below.length === 0 && !earlier.some((n) => reads.names.has(n.toLowerCase()))) {
     problems.push(
       `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it, by its name.`,
     );
   }
-  problems.push(...sourceProblems(datasets, name, reads.names, declared.slice(0, derived.index)));
+  problems.push(...sourceProblems(name, derived.sources, reads.names, earlier));
   const refs = new Map(reads.inputs.map((ref) => [writeRef(ref), ref]));
   for (const [text, ref] of refs) {
     const input = inputOf(inputs, ref.name);

@@ -5,18 +5,15 @@ import { DatabaseSync } from "node:sqlite";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
-import { preparePrivateSqliteSync } from "../private-files.ts";
+import { CommandError, required } from "../errors.ts";
+import { preparePrivateSqlite } from "../private-files.ts";
 
 export type Library = Pick<Context, "libraryDir">;
 
 function connection<T>(context: Library, work: (db: DatabaseSync) => T): T {
-  const dir = context.libraryDir;
-  if (dir === undefined) {
-    throw new CommandError("not_set_up", "Set Dipper’s data directory to keep this work.");
-  }
+  const dir = required(context.libraryDir, "Set Dipper’s data directory to keep this work.");
   const path = join(dir, "library.sqlite");
-  preparePrivateSqliteSync(path);
+  preparePrivateSqlite(path);
   const db = new DatabaseSync(path, { timeout: 5000 });
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS records (

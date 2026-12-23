@@ -3,11 +3,11 @@
 // A model with a draft carries the Draft mark, and shows the draft's columns and changes.
 import { BrushCleaningIcon, LayersIcon } from "lucide-react";
 import type { ListedDraft, ModelColumn, ModelRows, ModelSql } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DraftMark } from "../../components/draft-mark.tsx";
-import { useLoad, type Load } from "../../data/load.ts";
+import type { Load } from "../../data/load.ts";
+import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { TileError } from "../../states/tile-states.tsx";
 import { BrowseCard, LayerIconTile } from "./browse-card.tsx";
 import { ColumnsTable } from "./columns-table.tsx";
 import { GroupedPicker, type Groups, type PickerWords } from "./grouped-picker.tsx";
@@ -25,28 +25,23 @@ import {
 } from "./model-view.ts";
 import { SqlSource } from "./sql-source.tsx";
 import { Rows, ViewSwitch, type View } from "./rows-view.tsx";
+import { useReadOnceOpen } from "./use-read-once-open.ts";
 
 /** The columns, or what stands in for them. */
 function Body({ columns }: { columns: Load<readonly ModelColumn[]> }): ReactNode {
-  if (columns.state === "loading") {
-    return <TableSkeleton />;
-  }
-  if (columns.state === "failed") {
-    return (
-      <TileError
-        heading="Couldn’t load the columns."
-        message={columns.message}
-        onRetry={columns.retry}
-      />
-    );
-  }
-  return columns.value.length === 0 ? (
-    <p className="py-6 text-[13px] text-fg-2">
-      dbt doesn’t describe this model’s columns yet. Describe them in its YAML file and they show
-      here.
-    </p>
-  ) : (
-    <ColumnsTable columns={columns.value} />
+  return (
+    <Loaded load={columns} skeleton={<TableSkeleton />} heading="Couldn’t load the columns.">
+      {(listed) =>
+        listed.length === 0 ? (
+          <p className="py-6 text-[13px] text-fg-2">
+            dbt doesn’t describe this model’s columns yet. Describe them in its YAML file and they
+            show here.
+          </p>
+        ) : (
+          <ColumnsTable columns={listed} />
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -87,9 +82,6 @@ const picksOf =
       })),
     }));
 
-const NO_DRAFTS: readonly ListedDraft[] = [];
-const NO_LINEAGE_API: LineagePanelApi = {};
-
 interface ModelBrowseProps {
   /** The model on screen. */
   readonly model: Listed;
@@ -101,12 +93,12 @@ interface ModelBrowseProps {
   /** Reads the model's first rows from the warehouse. Run only when the person asks for rows. */
   readonly readRows: () => Promise<ModelRows>;
   readonly readSql: () => Promise<ModelSql>;
-  /** API for lazy lineage fetching when switched to the lineage view. */
-  readonly api?: LineagePanelApi | undefined;
+  /** What the lineage view reads besides the graph. */
+  readonly api: LineagePanelApi;
   /** The model's draft, when it has one: its columns and changes stand in for the published ones. */
   readonly draft?: DraftParts | undefined;
-  /** Every dbt draft, so the picker marks each model that has one. None unless given. */
-  readonly drafts?: readonly ListedDraft[];
+  /** Every dbt draft, so the picker marks each model that has one. */
+  readonly drafts: readonly ListedDraft[];
 }
 
 /** What a model's draft shows in its card (concept/interface.md#drafts-in-the-app). */
@@ -133,12 +125,7 @@ function ViewBody(
 ): ReactNode {
   const { view, draft, reads } = props;
   if (view === "lineage") {
-    return (
-      <LineagePanel
-        target={{ kind: "model", name: props.model.name }}
-        api={props.api ?? NO_LINEAGE_API}
-      />
-    );
+    return <LineagePanel target={{ kind: "model", name: props.model.name }} api={props.api} />;
   }
   if (view === "sql") {
     return <SqlSource source={reads.sql} fromPipelines={props.model.source !== undefined} />;
@@ -152,15 +139,6 @@ function ViewBody(
   return view === "changes" ? draft.changes : draft.columns;
 }
 
-/** What `read` gives, read the first time the view it's for opens, and kept as views change. */
-function useReadOnceOpen<T>(read: () => Promise<T>, open: boolean): Load<T> {
-  const [opened, setOpened] = useState(open);
-  if (open && !opened) {
-    setOpened(true);
-  }
-  return useLoad(opened ? read : undefined);
-}
-
 /** The model's first rows and its SQL, each read when its view first opens. */
 function useReads(view: View, { readRows, readSql }: ModelBrowseProps): Reads {
   return {
@@ -170,7 +148,7 @@ function useReads(view: View, { readRows, readSql }: ModelBrowseProps): Reads {
 }
 
 export function ModelBrowse(props: ModelBrowseProps): ReactNode {
-  const { model, listed, builtFrom, usedBy, columns, draft, drafts = NO_DRAFTS, api } = props;
+  const { model, listed, builtFrom, usedBy, columns, draft, drafts, api } = props;
   const about = aboutOf(model);
   const words = WORDS[model.layer];
   const validViews: readonly View[] =
@@ -178,13 +156,6 @@ export function ModelBrowse(props: ModelBrowseProps): ReactNode {
   const [view, setView] = useLineageView<View>("columns", validViews);
   const reads = useReads(view, props);
   const lineageView = view === "lineage";
-  const bar =
-    lineageView && draft === undefined ? undefined : (
-      <>
-        {draft?.bar}
-        {lineageView ? null : <Lineage builtFrom={builtFrom} usedBy={usedBy} />}
-      </>
-    );
 
   return (
     <BrowseCard
@@ -208,7 +179,12 @@ export function ModelBrowse(props: ModelBrowseProps): ReactNode {
         />
       }
       description={about}
-      bar={bar}
+      bar={
+        <>
+          {draft?.bar}
+          {lineageView ? null : <Lineage builtFrom={builtFrom} usedBy={usedBy} />}
+        </>
+      }
       fill={lineageView}
     >
       <ViewBody view={view} columns={columns} reads={reads} draft={draft} model={model} api={api} />

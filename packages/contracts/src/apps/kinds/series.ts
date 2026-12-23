@@ -10,7 +10,7 @@ import {
   colors,
   common,
   Field,
-  fieldFormatProblems,
+  fieldNamingProblems,
   format,
   formats,
   labels,
@@ -269,8 +269,7 @@ function bind(component: SeriesComponent): Bound<Static<typeof answer>> {
   return {
     fields,
     fieldProblems: [
-      ...fieldFormatProblems(component, y),
-      ...unshownProblems(component.id, "sets a label for", Object.keys(component.labels ?? {}), y),
+      ...fieldNamingProblems(component, y),
       ...horizontalProblems(component),
       ...percentProblems(component),
       ...rightAxisProblems(component),

@@ -15,7 +15,8 @@ name: check
 # the commit v<version> and publishes it. The workflow token's push starts no new run. If only
 # publishing failed, the next run on main can publish the notes from the tag.
 # Without entries the schedule still checks unit tests, unless main was idle all day.
-# A push that changed only Pipelines starts no run here, and never holds a release back.
+# A push that changed only Pipelines starts no run here, and never holds a release back: the
+# links from Dipper's docs into Pipelines are checked in contract.yml.
 # See docs/release-policy.md.
 on:
   push:
@@ -162,12 +163,13 @@ jobs:
           if [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
+      # check:links reads links into Pipelines, so contract.yml runs it, and check:docs reads the others.
       # Ordinary pushes select the affected Python tests here. Releases run them all in parallel below.
       - name: Run non-test checks
         env:
           RELEASE: ${{ needs.last-pass.outputs.channel == 'stable' }}
         run: |
-          pattern=$(node -e 'const skip = new Set(["check:test", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
+          pattern=$(node -e 'const skip = new Set(["check:test", "check:links", ...(process.env.RELEASE === "true" ? ["check:py-test"] : [])]); const s = Object.keys(JSON.parse(require("fs").readFileSync("package.json", "utf8")).scripts).filter((k) => k.startsWith("check:") && !skip.has(k)).map((k) => k.slice(6)); console.log("/^check:(" + s.join("|") + ")$/")')
           pnpm run --no-bail "$pattern"
 
   python:
@@ -202,6 +204,10 @@ jobs:
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: *without-pipelines
+          # Without a filter of its own, a sparse checkout fetches old files one at a time.
+          filter: blob:limit=1g
+      # Released contracts, which contract.test.ts reads up to a version it names. It fails without them.
+      - run: git fetch --quiet --no-tags --depth=1 origin 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
       - uses: ./.github/actions/setup-node-pnpm
       - name: Run the affected unit tests
         if: needs.last-pass.outputs.scope == 'related'

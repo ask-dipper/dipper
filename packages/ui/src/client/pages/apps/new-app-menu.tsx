@@ -1,5 +1,6 @@
 // The New app menu on the Apps page (concept/interface.md, "Apps page"): one menu for editors to
-// start a dashboard, a spreadsheet, a full-page driver tree, or a custom app.
+// start a dashboard, a document, a spreadsheet, a full-page driver tree, or a custom app.
+import { LONGEST_TITLE } from "@dipper/core/browser";
 import {
   AppWindowIcon,
   ChevronDownIcon,
@@ -10,7 +11,7 @@ import {
   SheetIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
   DropdownMenu,
@@ -18,37 +19,130 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { Input } from "../../../vendor/shadcn/input.tsx";
+import { Label } from "../../../vendor/shadcn/label.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import type { Api } from "../../api.ts";
+import { ActionDialog } from "../../components/action-dialog.tsx";
 import { MENU, MENU_ITEM } from "../../components/more-menu.tsx";
+import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
-import { NewDocument, NewDocumentDialog } from "./new-document.tsx";
-import { NewSpreadsheet, NewSpreadsheetDialog } from "./new-spreadsheet.tsx";
 
-const NEW_DASHBOARD = "I'd like to make a new dashboard. Ask me what it should show.";
-const NEW_DRIVER_TREE =
-  "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.";
-const NEW_CUSTOM_APP =
-  "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.";
+/** An app the person names and starts blank, with or without a chat. */
+interface Blank {
+  readonly kind: string;
+  /** A title to show in the empty name field. */
+  readonly example: string;
+  readonly create: "createDocument" | "createWorkbook";
+}
 
-interface MenuChoiceProps {
-  readonly prompt?: string;
+interface Choice {
   readonly icon: LucideIcon;
   readonly label: string;
   readonly description: string;
-  readonly onSelect: () => void;
+  /** What the agent is asked, or the blank app to name. */
+  readonly start: string | Blank;
+}
+
+const CHOICES: readonly Choice[] = [
+  {
+    icon: LayoutGridIcon,
+    label: "Dashboard",
+    description: "Charts and KPIs on a grid",
+    start: "I'd like to make a new dashboard. Ask me what it should show.",
+  },
+  {
+    icon: FileTextIcon,
+    label: "Document",
+    description: "Narrative review with live charts and text",
+    start: { kind: "document", example: "March business review", create: "createDocument" },
+  },
+  {
+    icon: SheetIcon,
+    label: "Spreadsheet",
+    description: "Formulas and live warehouse tabs",
+    start: { kind: "spreadsheet", example: "Revenue plan", create: "createWorkbook" },
+  },
+  {
+    icon: GitForkIcon,
+    label: "Driver tree",
+    description: "Break down a metric by its drivers",
+    start:
+      "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
+  },
+  {
+    icon: AppWindowIcon,
+    label: "Custom app",
+    description: "Interactive tool with custom code and state",
+    start:
+      "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
+  },
+];
+
+/** Two apps with the same title still have distinct URLs. */
+function appId(title: string, fallback: string): string {
+  const slug = title
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .slice(0, 50)
+    .replaceAll(/^-|-$/g, "");
+  return `${slug || fallback}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+/** The commands that create a blank app, each of which answers with its address. */
+type NewAppApi = Readonly<
+  Record<Blank["create"], (app: string, title: string) => Promise<{ readonly path: string }>>
+>;
+
+interface BlankDialogProps {
+  readonly api: NewAppApi;
+  readonly blank: Blank;
+  readonly onClose: () => void;
+}
+
+/** Dialog to name and create a blank app directly without chat. */
+function BlankDialog({ api, blank, onClose }: BlankDialogProps): ReactNode {
+  const { kind, example, create } = blank;
+  const [name, setName] = useState("");
+  const id = useId();
+  const title = name.trim();
+  return (
+    <ActionDialog
+      title={`New ${kind}`}
+      description="Only you and admins can see it until you share it."
+      disabled={title.length === 0}
+      submit={{ label: `Create ${kind}`, busy: "Creating…" }}
+      onClose={onClose}
+      onSubmit={async () => {
+        const { path } = await api[create](appId(title, kind), title);
+        navigate(path);
+      }}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor={id}>Name</Label>
+        <Input
+          id={id}
+          value={name}
+          maxLength={LONGEST_TITLE}
+          placeholder={example}
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+        />
+      </div>
+    </ActionDialog>
+  );
 }
 
 function MenuChoice({
-  prompt,
-  icon: Icon,
-  label,
-  description,
+  choice: { icon: Icon, label, description, start },
   onSelect,
-}: MenuChoiceProps): ReactNode {
+}: {
+  readonly choice: Choice;
+  readonly onSelect: () => void;
+}): ReactNode {
   return (
     <DropdownMenuItem
-      data-dipper-next={prompt}
+      data-dipper-next={typeof start === "string" ? start : undefined}
       className={cn(MENU_ITEM, "items-start py-2")}
       onSelect={onSelect}
     >
@@ -61,119 +155,78 @@ function MenuChoice({
   );
 }
 
-function NewAppChoices({
-  ask,
-  onDocument,
-  onSpreadsheet,
-}: {
-  readonly ask: (input: { readonly text: string }) => void;
-  readonly onDocument: () => void;
-  readonly onSpreadsheet: () => void;
-}): ReactNode {
+/** Plain buttons for the blank apps, when chat isn't available to build the other types. */
+function BlankButtons({ onPick }: { readonly onPick: (blank: Blank) => void }): ReactNode {
   return (
-    <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
-      <MenuChoice
-        icon={LayoutGridIcon}
-        label="Dashboard"
-        prompt={NEW_DASHBOARD}
-        description="Charts and KPIs on a grid"
-        onSelect={() => {
-          ask({ text: NEW_DASHBOARD });
-        }}
-      />
-      <MenuChoice
-        icon={FileTextIcon}
-        label="Document"
-        description="Narrative review with live charts and text"
-        onSelect={onDocument}
-      />
-      <MenuChoice
-        icon={SheetIcon}
-        label="Spreadsheet"
-        description="Formulas and live warehouse tabs"
-        onSelect={onSpreadsheet}
-      />
-      <MenuChoice
-        icon={GitForkIcon}
-        label="Driver tree"
-        prompt={NEW_DRIVER_TREE}
-        description="Break down a metric by its drivers"
-        onSelect={() => {
-          ask({ text: NEW_DRIVER_TREE });
-        }}
-      />
-      <MenuChoice
-        icon={AppWindowIcon}
-        label="Custom app"
-        prompt={NEW_CUSTOM_APP}
-        description="Interactive tool with custom code and state"
-        onSelect={() => {
-          ask({ text: NEW_CUSTOM_APP });
-        }}
-      />
-    </DropdownMenuContent>
+    <div className="flex items-center gap-2">
+      {CHOICES.map(({ icon: Icon, label, start }) =>
+        typeof start === "string" ? null : (
+          <Button
+            key={label}
+            size="sm"
+            type="button"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => {
+              onPick(start);
+            }}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            {`New ${start.kind}`}
+          </Button>
+        ),
+      )}
+    </div>
   );
 }
 
 /**
  * Single New app menu for editors. Dashboard, Driver tree, and Custom app start a conversation
- * with the agent; Document and Spreadsheet open dialogs to create blank drafts directly. Without a
- * chat, falls back to plain New document and New spreadsheet buttons.
+ * with the agent; Document and Spreadsheet open a dialog to create a blank draft directly. Without
+ * a chat, falls back to plain New document and New spreadsheet buttons.
  */
-export function NewAppMenu({
-  create,
-  createDocument,
-}: {
-  readonly create: Api["createWorkbook"];
-  readonly createDocument: Api["createDocument"];
-}): ReactNode {
+export function NewAppMenu({ api }: { readonly api: NewAppApi }): ReactNode {
   const ask = usePageChat()?.ask;
-  const [spreadsheetOpen, setSpreadsheetOpen] = useState(false);
-  const [documentOpen, setDocumentOpen] = useState(false);
-
-  if (ask === undefined) {
-    return (
-      <div className="flex items-center gap-2">
-        <NewDocument create={createDocument} />
-        <NewSpreadsheet create={create} />
-      </div>
-    );
-  }
-
+  const [blank, setBlank] = useState<Blank>();
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" className="gap-1.5">
-            <PlusIcon aria-hidden="true" className="size-4" />
-            New app
-            <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-75" />
-          </Button>
-        </DropdownMenuTrigger>
-        <NewAppChoices
-          ask={ask}
-          onDocument={() => {
-            setDocumentOpen(true);
-          }}
-          onSpreadsheet={() => {
-            setSpreadsheetOpen(true);
+      {ask === undefined ? (
+        <BlankButtons onPick={setBlank} />
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" className="gap-1.5">
+              <PlusIcon aria-hidden="true" className="size-4" />
+              New app
+              <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-75" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
+            {CHOICES.map((choice) => (
+              <MenuChoice
+                key={choice.label}
+                choice={choice}
+                onSelect={() => {
+                  if (typeof choice.start === "string") {
+                    ask({ text: choice.start });
+                  } else {
+                    setBlank(choice.start);
+                  }
+                }}
+              />
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {blank === undefined ? null : (
+        <BlankDialog
+          api={api}
+          blank={blank}
+          onClose={() => {
+            setBlank(undefined);
           }}
         />
-      </DropdownMenu>
-      <NewDocumentDialog
-        open={documentOpen}
-        onClose={() => {
-          setDocumentOpen(false);
-        }}
-        create={createDocument}
-      />
-      <NewSpreadsheetDialog
-        open={spreadsheetOpen}
-        onClose={() => {
-          setSpreadsheetOpen(false);
-        }}
-        create={create}
-      />
+      )}
     </>
   );
 }

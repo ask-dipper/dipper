@@ -35,6 +35,12 @@ const signIn = fakeSignIn({
     Promise.resolve(/^Bearer token:(.+)$/.exec(authorization ?? "")?.[1]),
 });
 
+/** A request from the headless browser that draws a page, with this render token. */
+const drawing = (token: string) => ({
+  query: {},
+  headers: { cookie: `${RENDER_COOKIE}=${token}` },
+});
+
 describe("identify", () => {
   const picked = { query: { as: "sam@acme.com" }, headers: { cookie: "session=maya@acme.com" } };
 
@@ -91,8 +97,7 @@ describe("identify", () => {
   it("keeps the signed answer and conversation together on a render request", async () => {
     const scope = { kind: "answer" as const, conversation: "weekly-review", callId: "a1" };
     const claims = { email: "sam@acme.com", scope };
-    const cookie = `${RENDER_COOKIE}=${signRenderToken(SECRET, claims)}`;
-    const person = await identify(hosted, signIn)({ query: {}, headers: { cookie } });
+    const person = await identify(hosted, signIn)(drawing(signRenderToken(SECRET, claims)));
     expect(person).toEqual({ via: "render", ...claims });
   });
 
@@ -106,12 +111,11 @@ describe("identify", () => {
       auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
     });
 
-    expect(
-      await identify(
-        hosted,
-        signIn,
-      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${valid}` } }),
-    ).toEqual({ email: "sam@acme.com", via: "render", scope });
+    expect(await identify(hosted, signIn)(drawing(valid))).toEqual({
+      email: "sam@acme.com",
+      via: "render",
+      scope,
+    });
 
     // A valid render cookie takes precedence over ?as= (e.g. an app input named `as`) and session.
     expect(
@@ -124,24 +128,9 @@ describe("identify", () => {
       }),
     ).toEqual({ email: "sam@acme.com", via: "render", scope });
 
-    expect(
-      await identify(
-        hosted,
-        signIn,
-      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${unlisted}` } }),
-    ).toBeUndefined();
-    expect(
-      await identify(
-        hosted,
-        signIn,
-      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${expired}` } }),
-    ).toBeUndefined();
-    expect(
-      await identify(
-        hosted,
-        signIn,
-      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=bad.token` } }),
-    ).toBeUndefined();
+    for (const token of [unlisted, expired, "bad.token"]) {
+      expect(await identify(hosted, signIn)(drawing(token))).toBeUndefined();
+    }
   });
 });
 
@@ -160,12 +149,7 @@ describe("identifyMcp", () => {
       email: "sam@acme.com",
       scope: { kind: "app", app: "weekly-sales" },
     });
-    expect(
-      await identifyMcp(
-        hosted,
-        signIn,
-      )({ query: {}, headers: { cookie: `${RENDER_COOKIE}=${render}` } }),
-    ).toBeUndefined();
+    expect(await identifyMcp(hosted, signIn)(drawing(render))).toBeUndefined();
   });
 
   it("takes the picked person only on this machine, who changes things as on the page", async () => {

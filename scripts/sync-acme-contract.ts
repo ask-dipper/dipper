@@ -50,51 +50,40 @@ export interface AcmeStagingContract {
 
 /** Extract `TOOLKIT_VERSION` from a Pipelines `toolkit.env` file. */
 export function parseToolkitVersion(toolkitEnv: string): string {
-  const match = /^TOOLKIT_VERSION=([^\s#]+)$/m.exec(toolkitEnv);
-  if (match === null || match[1] === undefined || match[1] === "") {
+  const version = /^TOOLKIT_VERSION=([^\s#]+)$/m.exec(toolkitEnv)?.[1];
+  if (version === undefined) {
     throw new Error("toolkit.env does not declare TOOLKIT_VERSION=<version>");
   }
-  return match[1];
+  return version;
 }
 
 /** Filter and validate the full Pipelines contract down to Acme's 15 sources. */
 export function buildAcmeStagingContract(
   rawContract: unknown,
   toolkitVersion: string,
-  sources: readonly string[] = ACME_SOURCES,
 ): AcmeStagingContract {
-  const parsed = Value.Parse(PipelinesContractSchema, rawContract);
-  const unsorted = collectSourceTables(parsed.staging.by_source, sources);
-  const staging: Record<string, AcmeColumn[]> = {};
-  for (const table of Object.keys(unsorted).toSorted()) {
-    staging[table] = unsorted[table] ?? [];
-  }
-  return {
-    toolkit_version: toolkitVersion,
-    staging,
-    coverage: parsed.coverage.columns.map(({ name, type }) => ({ name, type })),
-  };
-}
-
-function collectSourceTables(
-  bySource: Record<string, Record<string, AcmeColumn[]>>,
-  sources: readonly string[],
-): Record<string, AcmeColumn[]> {
-  const tables: Record<string, AcmeColumn[]> = {};
-  for (const source of sources) {
-    const sourceTables = bySource[source];
+  const { staging, coverage } = Value.Parse(PipelinesContractSchema, rawContract);
+  const tables = ACME_SOURCES.flatMap((source) => {
+    const sourceTables = staging.by_source[source];
     if (!sourceTables) {
       throw new Error(`Pipelines contract is missing staging source: ${source}`);
     }
-    for (const [tableName, columns] of Object.entries(sourceTables)) {
-      tables[tableName] = columns.map(({ name, type }) => ({ name, type }));
-    }
-  }
-  return tables;
+    return Object.entries(sourceTables);
+  });
+  return {
+    toolkit_version: toolkitVersion,
+    staging: Object.fromEntries(
+      tables
+        .toSorted(([a], [b]) => (a < b ? -1 : 1))
+        .map(([table, columns]) => [table, columns.map(nameAndType)]),
+    ),
+    coverage: coverage.columns.map(nameAndType),
+  };
 }
 
+const nameAndType = ({ name, type }: AcmeColumn): AcmeColumn => ({ name, type });
+
 export interface SyncResult {
-  changed: boolean;
   toolkitVersion: string;
   tableCount: number;
   driftedFiles: string[];
@@ -126,7 +115,6 @@ export async function syncAcmeContract(options: {
     Boolean(options.check),
   );
   return {
-    changed: driftedFiles.length > 0,
     toolkitVersion,
     tableCount: Object.keys(contract.staging).length,
     driftedFiles,
@@ -151,17 +139,19 @@ async function applyOrCheckFiles(
   return drifted;
 }
 
-async function main(argv: readonly string[]): Promise<number> {
-  const { values } = parseArgs({ args: [...argv], options: { check: { type: "boolean" } } });
-  const check = values.check === true;
+async function main(): Promise<number> {
+  const { check } = parseArgs({
+    options: { check: { type: "boolean", default: false } },
+  }).values;
   const result = await syncAcmeContract({ check });
-  if (check && result.changed) {
+  const drifted = result.driftedFiles.length > 0;
+  if (check && drifted) {
     console.error(
       `Acme contract drifted from Pipelines ${result.toolkitVersion}:\n${result.driftedFiles.join("\n")}`,
     );
     return 1;
   }
-  const verb = check ? "Verified" : result.changed ? "Synced" : "Up to date";
+  const verb = check ? "Verified" : drifted ? "Synced" : "Up to date";
   console.log(
     `${verb}: Pipelines ${result.toolkitVersion} (${String(result.tableCount)} staging tables)`,
   );
@@ -169,5 +159,5 @@ async function main(argv: readonly string[]): Promise<number> {
 }
 
 if (import.meta.main) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main();
 }

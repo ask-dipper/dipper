@@ -41,7 +41,8 @@ sets when:
 - **Auto:** Dipper makes a change without asking when your messages in this
   conversation already asked for it, and asks when it isn’t sure. To decide,
   Dipper sends your recent messages and the proposed change to TypeSafe. Your
-  workspace offers Auto only when it has set that up.
+  workspace offers Auto only once an admin has added
+  [a key for Jev](workspace-settings.md#choose-ai-models-and-enter-keys).
 - **Approve all:** Dipper makes changes without asking. The shield turns orange
   while this is on.
 
@@ -52,8 +53,11 @@ In every mode, Dipper still asks before:
 
 - deleting data in the warehouse
 - changing who can sign in, their roles or groups, tokens, or source keys
+- changing the workspace’s AI models or spending limits
 - changing who can see an app or a cube, or who owns or can edit an app
-- sending anything outside Dipper, including alerts
+- sending anything outside Dipper, including alerts, except with a tool of an
+  [outside service](mcp-servers.md) set to **Always allow**
+- adding or changing those services, or what their tools may do
 - changing a routine
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can
@@ -68,11 +72,13 @@ the list to see what ran.
 
 These settings belong to the conversation you’re in, including when you reopen it
 later. They never affect your other chats or anyone else’s. New chats start at
-Standard speed. Your workspace can set different thinking levels for the primary
-and fast models. Both default to high.
+Standard speed. An admin [chooses the AI models](workspace-settings.md#choose-ai-models-and-enter-keys)
+and can set a different thinking level for the regular and the fast one. Both
+default to high.
 
 Deeper thinking can use more of your workspace’s monthly AI allowance, and
-faster replies can use more of a Codex allowance. Neither setting raises a cap.
+faster replies can use more of a Codex allowance. Neither setting raises a
+[spending limit](workspace-settings.md#set-spending-limits).
 
 ## Good to know
 

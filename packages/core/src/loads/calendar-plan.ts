@@ -1,8 +1,8 @@
 // Plan the complete batch against one snapshot, including dependencies that
 // already exist but aren't changing. No write or Dagster mutation in this file.
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { fileAt, fileLog } from "../repo/git.ts";
 import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
@@ -18,7 +18,7 @@ import type {
   CalendarTiming,
 } from "./calendar.ts";
 import { listedLoads } from "./guard.ts";
-import { canPrecede, type Load, type LoadSchedule } from "./runner.ts";
+import { canPrecede, isAudit, type Load, type LoadSchedule, startsLoad } from "./runner.ts";
 
 const PREFIX = "Change load schedules: ";
 export const RESTORE = "Restore schedules after failed verification: ";
@@ -47,13 +47,6 @@ interface Target {
 export interface Planned extends Target {
   next: Calendar;
   skipAt?: number;
-}
-
-function eligible({ load, schedule }: Target): boolean {
-  const waiting =
-    schedule.role?.endsWith("_audit") === true &&
-    load.schedules.some((s) => s.role === "refresh" && !s.on);
-  return schedule.on && !waiting;
 }
 
 function find(
@@ -137,7 +130,7 @@ function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "
 }
 
 function skipNext(target: Target, now: Date) {
-  const { timing, schedule } = target;
+  const { load, timing, schedule } = target;
   const { value } = timing;
   // Without a calendar Dagster owns the clock, including its spring adjustment.
   const tick = schedule.nextRunAt;
@@ -145,7 +138,7 @@ function skipNext(target: Target, now: Date) {
     Object.keys(value).length === 0 && tick !== undefined && Date.parse(tick) > now.getTime()
       ? tick
       : possibleStarts(timing, now, 1)[0];
-  if (next === undefined || !eligible(target)) {
+  if (next === undefined || !startsLoad(schedule, load.schedules)) {
     throw invalid(`${schedule.name} has no upcoming timed start to skip.`);
   }
   const skipAt = Date.parse(next);
@@ -157,7 +150,7 @@ function regularInputs(loads: readonly Load[], plans: readonly Planned[]) {
   for (const load of loads.filter(canPrecede)) {
     const needs = new Set<string>();
     // Only regular runs can satisfy another load's dependency.
-    for (const schedule of load.schedules.filter((s) => s.role?.endsWith("_audit") !== true)) {
+    for (const schedule of load.schedules.filter((s) => !isAudit(s))) {
       const plan = plans.find((item) => item.schedule === schedule);
       const calendar = plan?.next ?? schedule.calendar?.value;
       for (const name of calendar?.after ?? []) {
@@ -223,9 +216,9 @@ function windowWarnings({ next, schedule, timing }: Planned): string[] {
 }
 
 function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): string[] {
-  const { next, timing } = plan;
+  const { next, timing, load, schedule } = plan;
   if (
-    !eligible(plan) ||
+    !startsLoad(schedule, load.schedules) ||
     next.pauseUntil === undefined ||
     Date.parse(next.pauseUntil) <= now.getTime()
   ) {
@@ -269,10 +262,7 @@ function warn(plan: Planned): string[] {
       "An audit waits while its refresh is off. Less frequent checks can delay corrections.",
     );
   }
-  if (
-    schedule.role === "refresh" &&
-    load.schedules.some((s) => s.role?.endsWith("_audit") === true && s.on)
-  ) {
+  if (schedule.role === "refresh" && load.schedules.some((s) => isAudit(s) && s.on)) {
     warnings.push(
       "Audit schedules keep their own timing. Select those too to pause the whole load.",
     );
@@ -294,7 +284,7 @@ function review(plan: Planned, now: Date): CalendarPreview["changes"][number] {
     hourCycle: "h23",
     timeZoneName: "shortOffset",
   });
-  const instants = eligible(plan) ? possibleStarts(after, now, 5) : [];
+  const instants = startsLoad(schedule, load.schedules) ? possibleStarts(after, now, 5) : [];
   return {
     load: load.name,
     schedule: schedule.name,
@@ -425,9 +415,7 @@ export async function calendarPlan(
     timing,
   ]);
   const reviewed = result.plans.map((plan) => review(plan, now));
-  const version = createHash("sha256")
-    .update(JSON.stringify([before, result.text, result.message, states, reviewed]))
-    .digest("hex");
+  const version = hashOf(JSON.stringify([before, result.text, result.message, states, reviewed]));
   const preview = { version, changes: reviewed };
   return { ...result, preview };
 }

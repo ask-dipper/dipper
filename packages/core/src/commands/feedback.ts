@@ -2,14 +2,11 @@
 // The text leaves this Dipper for GitHub, so the in-app agent asks the person before it is sent.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import type { IssueFiler } from "../feedback/issue-filer.ts";
 
 function filerOf(context: Context): IssueFiler {
-  if (context.issues === undefined) {
-    throw new CommandError("upstream", "Filing feedback isn't set up here.");
-  }
-  return context.issues;
+  return required(context.issues, "Filing feedback isn't set up here.", "upstream");
 }
 
 /**

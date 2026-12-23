@@ -11,18 +11,14 @@ import {
   takeScope,
   type ScopeHolders,
 } from "../access/edit.ts";
-import {
-  checkGroupOpen,
-  checkMayChangeGroupsOf,
-  checkScope,
-  listedPerson,
-} from "../access/rules.ts";
+import { checkGroupOpen, checkScope } from "../access/rules.ts";
 import { CommandError } from "../errors.ts";
 import {
   adding,
   editOp,
   Email,
   GroupName,
+  listedEmails,
   ScopeName,
   scopeInfo,
   type AccessOp,
@@ -54,11 +50,7 @@ const Groups = Type.Optional(
 
 /** The people as access.yaml spells them and the groups, checked. Throws for any it lacks. */
 function holders(access: Access, people: readonly string[], groups: readonly string[]) {
-  const emails = people.map((email) => {
-    const person = listedPerson(access, email);
-    checkMayChangeGroupsOf(person);
-    return person.email;
-  });
+  const emails = listedEmails(access, people);
   for (const group of groups) {
     checkGroupOpen(access, group);
   }
@@ -68,12 +60,6 @@ function holders(access: Access, people: readonly string[], groups: readonly str
 /** "sam@acme.com and the group finance", for a commit's line. */
 function namedIn({ people = [], groups = [] }: ScopeHolders): string {
   return listed([...people, ...groups.map((group) => `the group ${group}`)]);
-}
-
-/** The text with the scope's description changed. Throws when access.yaml lacks the scope. */
-function describedScope(text: string, scope: string, about: string, access: Access): string {
-  checkScope(access, scope);
-  return describeScope(text, scope, about);
 }
 
 /** scope.give or scope.take: the holders' change, refused when it names nobody. */
@@ -127,11 +113,14 @@ export const scopeOps: readonly AccessOp[] = [
     fields: { scope: ScopeName, description: ScopeDescription },
     edit:
       (_context, { scope, description }) =>
-      (text, access) => ({
-        text: describedScope(text, scope, description, access),
-        message: `Describe scope ${scope}`,
-        result: (after) => scopeInfo(after, scope),
-      }),
+      (text, access) => {
+        checkScope(access, scope);
+        return {
+          text: describeScope(text, scope, description),
+          message: `Describe scope ${scope}`,
+          result: (after) => scopeInfo(after, scope),
+        };
+      },
   }),
   editOp({
     name: "scope.give",

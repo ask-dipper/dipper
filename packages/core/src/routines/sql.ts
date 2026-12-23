@@ -20,11 +20,6 @@ const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, pr
     skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16)`;
 
-const UPDATE = `UPDATE routine SET owner = $2, name = $3, kind = $4, schedule = $5, run_at = $6,
-    prompt = $7, skill = $8, skill_inputs = $9::jsonb, delivery = $10, conversation = $11,
-    grants = $12::jsonb, state = $13, paused_reason = $14, created_at = $15, updated_at = $16
-  WHERE id = $1`;
-
 const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
@@ -102,7 +97,6 @@ export function sqlRoutines(sql: Sql): RoutineStore {
     queries: {
       create: CREATE,
       get: GET,
-      update: UPDATE,
       setState: SET_STATE,
       remove: REMOVE,
       forgetRuns: FORGET_RUNS,

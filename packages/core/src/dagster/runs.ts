@@ -24,13 +24,13 @@ import type {
 } from "../loads/run-reader.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { partitionRangeOf } from "./history-days.ts";
-import { instant, runOf } from "./job-runs.ts";
+import { instant, ListedRun, runOf, taggedRuns } from "./job-runs.ts";
 import { BACKFILL_TAG, factsOf, queueOf, type QueueLimits, type TagLimit } from "./queue.ts";
 import type { Ask } from "./ask.ts";
 import { ENTRY, EventPage, FIRST_EVENTS, reportPages, type ReportEvent } from "./run-events.ts";
 import { detailsOf } from "./overview.ts";
 import { oneLine, raisedLine, runLog } from "./run-logs.ts";
-import { Tags } from "./schedules.ts";
+import { Nullable, tagValue } from "./reply.ts";
 
 const RUN = "runId status jobName creationTime startTime endTime tags { key value }";
 
@@ -90,84 +90,61 @@ const CANCEL = `mutation Cancel($id: String!) {
   }
 }`;
 
-const Seconds = Type.Optional(Type.Union([Type.Number(), Type.Null()]));
-
-const Listed = Type.Object({
-  runId: Type.String(),
-  status: Type.String(),
-  jobName: Type.String(),
-  creationTime: Type.Number(),
-  startTime: Seconds,
-  endTime: Seconds,
-  tags: Tags,
-});
-
 const Succeeded = Type.Object({
-  data: Type.Object({
-    succeeded: Type.Object({
-      __typename: Type.String(),
-      results: Type.Optional(Type.Array(Type.Object({ startTime: Seconds, endTime: Seconds }))),
-    }),
+  succeeded: Type.Object({
+    __typename: Type.String(),
+    results: Type.Optional(
+      Type.Array(
+        Type.Object({ startTime: Nullable(Type.Number()), endTime: Nullable(Type.Number()) }),
+      ),
+    ),
   }),
 });
 
 const Flight = Type.Object({
-  data: Type.Object({
-    flight: Type.Object({
-      __typename: Type.String(),
-      results: Type.Optional(Type.Array(Listed)),
-    }),
-    instance: Type.Object({
-      runQueueConfig: Type.Optional(
-        Type.Union([
-          Type.Null(),
-          Type.Object({
-            maxConcurrentRuns: Type.Number(),
-            tagConcurrencyLimitsYaml: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-          }),
-        ]),
-      ),
-    }),
+  flight: Type.Object({
+    __typename: Type.String(),
+    results: Type.Optional(Type.Array(ListedRun)),
+  }),
+  instance: Type.Object({
+    runQueueConfig: Nullable(
+      Type.Object({
+        maxConcurrentRuns: Type.Number(),
+        tagConcurrencyLimitsYaml: Nullable(Type.String()),
+      }),
+    ),
   }),
 });
 
 const Window = Type.Object({
-  data: Type.Object({
-    runsOrError: Type.Object({
-      __typename: Type.String(),
-      results: Type.Optional(Type.Array(Listed)),
-    }),
+  runsOrError: Type.Object({
+    __typename: Type.String(),
+    results: Type.Optional(Type.Array(ListedRun)),
   }),
 });
 
 const Peek = Type.Object({
-  data: Type.Object({
-    runOrError: Type.Union([
-      Type.Object({ ...Listed.properties, __typename: Type.Literal("Run") }),
-      Type.Object({ __typename: Type.String() }),
-    ]),
-  }),
+  runOrError: Type.Union([
+    Type.Object({ ...ListedRun.properties, __typename: Type.Literal("Run") }),
+    Type.Object({ __typename: Type.String() }),
+  ]),
 });
 
 const One = Type.Object({
-  data: Type.Object({
-    runOrError: Type.Union([
-      Type.Object({
-        ...Listed.properties,
-        __typename: Type.Literal("Run"),
-        eventConnection: EventPage,
-      }),
-      Type.Object({ __typename: Type.String() }),
-    ]),
-  }),
+  runOrError: Type.Union([
+    Type.Object({
+      ...ListedRun.properties,
+      __typename: Type.Literal("Run"),
+      eventConnection: EventPage,
+    }),
+    Type.Object({ __typename: Type.String() }),
+  ]),
 });
 
 const Stopped = Type.Object({
-  data: Type.Object({
-    terminateRun: Type.Object({
-      __typename: Type.String(),
-      message: Type.Optional(Type.String()),
-    }),
+  terminateRun: Type.Object({
+    __typename: Type.String(),
+    message: Type.Optional(Type.String()),
   }),
 });
 
@@ -194,9 +171,7 @@ function tagLimitsOf(yaml: string | null | undefined): TagLimit[] {
   }));
 }
 
-function limitsOf(
-  config: Static<typeof Flight>["data"]["instance"]["runQueueConfig"],
-): QueueLimits {
+function limitsOf(config: Static<typeof Flight>["instance"]["runQueueConfig"]): QueueLimits {
   if (config === undefined || config === null) {
     return { tags: [] };
   }
@@ -209,9 +184,7 @@ function limitsOf(
 }
 
 async function usualSeconds(ask: Ask, job: string, signal: AbortSignal | undefined) {
-  const {
-    data: { succeeded },
-  } = await ask({ query: USUAL, variables: { job }, signal }, Succeeded);
+  const { succeeded } = await ask({ query: USUAL, variables: { job }, signal }, Succeeded);
   if (succeeded.results === undefined) {
     throw new CommandError(
       "upstream",
@@ -224,7 +197,7 @@ async function usualSeconds(ask: Ask, job: string, signal: AbortSignal | undefin
     : undefined;
 }
 
-function nextCursor(runs: readonly Static<typeof Listed>[], cursor: string | undefined) {
+function nextCursor(runs: readonly Static<typeof ListedRun>[], cursor: string | undefined) {
   const next = runs.length === FLIGHT_SIZE ? runs.at(-1)?.runId : undefined;
   if (next !== undefined && next === cursor) {
     throw new CommandError("upstream", "Dagster returned the same run cursor twice.");
@@ -233,20 +206,17 @@ function nextCursor(runs: readonly Static<typeof Listed>[], cursor: string | und
 }
 
 async function active(ask: Ask, signal: AbortSignal | undefined): Promise<RunList> {
-  const runs: Static<typeof Listed>[] = [];
+  const runs: Static<typeof ListedRun>[] = [];
   let cursor: string | undefined;
   let limits: QueueLimits;
   do {
     const variables = { cursor, limit: FLIGHT_SIZE };
-    const { data } = await ask({ query: FLIGHT, variables, signal }, Flight);
-    const { results } = data.flight;
+    const { flight, instance } = await ask({ query: FLIGHT, variables, signal }, Flight);
+    const { results } = flight;
     if (results === undefined) {
-      throw new CommandError(
-        "upstream",
-        `Dagster couldn't list its runs (${data.flight.__typename}).`,
-      );
+      throw new CommandError("upstream", `Dagster couldn't list its runs (${flight.__typename}).`);
     }
-    limits = limitsOf(data.instance.runQueueConfig);
+    limits = limitsOf(instance.runQueueConfig);
     runs.push(...results);
     cursor = nextCursor(results, cursor);
   } while (cursor !== undefined);
@@ -327,7 +297,7 @@ function foundRun<T extends { __typename: string; runId: string }>(
   throw new CommandError("upstream", `Dagster couldn't read the run (${run.__typename}).`);
 }
 
-function runDetails(run: Static<typeof Listed>): OneRun {
+function runDetails(run: Static<typeof ListedRun>): OneRun {
   return {
     ...runOf(run),
     job: run.jobName,
@@ -337,14 +307,14 @@ function runDetails(run: Static<typeof Listed>): OneRun {
 }
 
 async function peek(ask: Ask, id: string, signal: AbortSignal | undefined) {
-  const { data } = await ask({ query: PEEK, variables: { id }, signal }, Peek);
-  const run = foundRun(data.runOrError);
+  const { runOrError } = await ask({ query: PEEK, variables: { id }, signal }, Peek);
+  const run = foundRun(runOrError);
   return run === undefined ? undefined : runDetails(run);
 }
 
 async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
-  const { data } = await ask({ query: ONE, variables: { id }, signal }, One);
-  const run = foundRun(data.runOrError);
+  const { runOrError } = await ask({ query: ONE, variables: { id }, signal }, One);
+  const run = foundRun(runOrError);
   if (run === undefined) {
     return undefined;
   }
@@ -371,17 +341,32 @@ async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
 
 const seconds = (iso: string): number => new Date(iso).getTime() / 1000;
 
-function historyRunOf(run: Static<typeof Listed>): RunHistory["runs"][number] {
-  const backfillId = run.tags.find(({ key }) => key === BACKFILL_TAG)?.value;
+function historyRunOf(run: Static<typeof ListedRun>): RunHistory["runs"][number] {
+  const backfillId = tagValue(run.tags, BACKFILL_TAG);
   const partitionRange = partitionRangeOf(run.tags);
   return {
-    ...runOf(run),
-    job: run.jobName,
-    ...factsOf(run),
+    ...runDetails(run),
     ...(backfillId === undefined ? {} : { backfillId }),
     ...(partitionRange === undefined ? {} : { partitionRange }),
-    queuedAt: instant(run.creationTime),
   };
+}
+
+/** The runs WINDOW finds, newest first. `failure` says what a refusal means, from Dagster's name for it. */
+async function windowRuns(
+  ask: Ask,
+  variables: {
+    readonly filter: unknown;
+    readonly limit: number;
+    readonly cursor?: string | undefined;
+  },
+  failure: (typename: string) => string,
+  signal: AbortSignal | undefined,
+): Promise<Static<typeof ListedRun>[]> {
+  const { runsOrError } = await ask({ query: WINDOW, variables, signal }, Window);
+  if (runsOrError.results === undefined) {
+    throw new CommandError("upstream", failure(runsOrError.__typename));
+  }
+  return runsOrError.results;
 }
 
 /** The runs that changed since the window opened and were asked for before it closed. */
@@ -397,23 +382,23 @@ async function history(
   };
   // One more than the limit says whether the window holds more.
   const variables = { filter, limit: WINDOW_LIMIT + 1 };
-  const { runsOrError } = (await ask({ query: WINDOW, variables, signal }, Window)).data;
-  if (runsOrError.results === undefined) {
-    throw new CommandError(
-      "upstream",
-      `Dagster couldn't list its runs (${runsOrError.__typename}).`,
-    );
-  }
+  const runs = await windowRuns(
+    ask,
+    variables,
+    (typename) => `Dagster couldn't list its runs (${typename}).`,
+    signal,
+  );
   return {
-    runs: runsOrError.results.slice(0, WINDOW_LIMIT).map(historyRunOf),
-    truncated: runsOrError.results.length > WINDOW_LIMIT,
+    runs: runs.slice(0, WINDOW_LIMIT).map(historyRunOf),
+    truncated: runs.length > WINDOW_LIMIT,
   };
 }
 
 async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined): Promise<Canceled> {
-  const { terminateRun: stopped } = (
-    await ask({ query: CANCEL, variables: { id }, signal }, Stopped)
-  ).data;
+  const { terminateRun: stopped } = await ask(
+    { query: CANCEL, variables: { id }, signal },
+    Stopped,
+  );
   if (stopped.__typename === "TerminateRunSuccess") {
     return { canceled: true };
   }
@@ -426,7 +411,6 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined): Pr
   throw new CommandError("upstream", `Dagster didn't cancel the run (${stopped.__typename}).`);
 }
 
-/** Dagster's runs, asked through `ask`. */
 const Commit = Type.String({ pattern: "^[0-9a-f]{40}$" });
 
 function trimRevisionsOf(
@@ -452,9 +436,7 @@ export async function trimRevisions(
   id: string,
   signal?: AbortSignal,
 ): Promise<TrimRevisions | undefined> {
-  const {
-    data: { runOrError: run },
-  } = await ask({ query: ONE, variables: { id }, signal }, One);
+  const { runOrError: run } = await ask({ query: ONE, variables: { id }, signal }, One);
   if (run.__typename !== "Run" || !("eventConnection" in run) || run.status !== "SUCCESS") {
     return undefined;
   }
@@ -471,7 +453,7 @@ export async function trimRevisions(
       (event) => event.__typename === "ExecutionStepOutputEvent" && event.stepKey === step,
     );
     if (output !== undefined) {
-      return trimRevisionsOf(output, run.tags.find(({ key }) => key === TRIM_WARNINGS)?.value);
+      return trimRevisionsOf(output, tagValue(run.tags, TRIM_WARNINGS));
     }
   }
   return undefined;
@@ -489,13 +471,14 @@ export async function* finishedTrimApplies(
       limit: FLIGHT_SIZE,
       cursor,
     };
-    const { data } = await ask({ query: WINDOW, variables, signal }, Window);
-    const runs = data.runsOrError.results;
-    if (runs === undefined) {
-      throw new CommandError("upstream", "Dagster couldn't list completed history trims.");
-    }
+    const runs = await windowRuns(
+      ask,
+      variables,
+      () => "Dagster couldn't list completed history trims.",
+      signal,
+    );
     for (const run of runs) {
-      const applyKey = run.tags.find(({ key }) => key === TRIM_APPLY)?.value;
+      const applyKey = tagValue(run.tags, TRIM_APPLY);
       const { startedBy } = factsOf(run);
       if (applyKey !== undefined && startedBy !== undefined) {
         yield { id: run.runId, startedBy, applyKey };
@@ -511,16 +494,16 @@ export async function latestTaggedRun(
   tag: Readonly<{ key: string; value: string }>,
   signal?: AbortSignal,
 ): Promise<LoadRun | undefined> {
-  const variables = { filter: { pipelineName: job, tags: [tag] }, limit: 1 };
-  const { data } = await ask({ query: WINDOW, variables, signal }, Window);
-  const runs = data.runsOrError.results;
-  if (runs === undefined) {
-    throw new CommandError("upstream", `Dagster couldn't read the latest ${job} run.`);
-  }
-  const [found] = runs;
+  const [found] = await windowRuns(
+    ask,
+    { filter: taggedRuns(job, tag.key, tag.value), limit: 1 },
+    () => `Dagster couldn't read the latest ${job} run.`,
+    signal,
+  );
   return found === undefined ? undefined : runOf(found);
 }
 
+/** Dagster's runs, asked through `ask`. */
 export function runsThrough(ask: Ask): Runs {
   return {
     active: async (signal) => active(ask, signal),

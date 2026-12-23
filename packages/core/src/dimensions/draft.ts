@@ -2,11 +2,8 @@
 // becomes. A dimension is what metrics are split and filtered by. One added from Dipper reads one
 // column of the dbt mart its cube is on.
 import Type, { type Static } from "typebox";
-import { MODEL_NAME } from "../model/names.ts";
-
-/** A cube's or a dimension's name in the model. */
-/** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */
-const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
+import { draftBody } from "../drafts/schemas.ts";
+import { COLUMN_NAME, MODEL_NAME } from "../model/names.ts";
 
 export const DimensionDraft = Type.Object(
   {
@@ -16,7 +13,7 @@ export const DimensionDraft = Type.Object(
     }),
     column: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The column of the cube's dbt mart the dimension reads, as mart.get names it. The dbt project's YAML must describe it. Give this or sql, not both.",
       }),
@@ -84,15 +81,7 @@ export const shortName = (draft: Pick<DimensionDraft, "name" | "column">): strin
 export const fullName = (draft: DimensionDraft): string => `${draft.cube}.${shortName(draft)}`;
 
 /** A dimension's stored draft: its definition, and who last changed it and when. */
-export const DimensionDraftBody = Type.Object({
-  name: Type.String({
-    description:
-      "The dimension's name in queries, such as orders.channel, which the draft is kept by.",
-  }),
-  definition: DimensionDraft,
-  by: Type.String({ description: "The email of whoever last changed the draft." }),
-  at: Type.String({ description: "When they did, as an ISO time." }),
-});
+export const DimensionDraftBody = draftBody(DimensionDraft);
 export type DimensionDraftBody = Static<typeof DimensionDraftBody>;
 
 export const KeptDimensionDraft = Type.Object({
