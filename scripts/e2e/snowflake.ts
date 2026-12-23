@@ -29,13 +29,17 @@ function ordersIn(namespace: string) {
 
 export async function prepareSnowflake(folder: string, namespace: string): Promise<void> {
   const table = ordersIn(namespace);
-  const client = clientFrom({
-    folder,
-    warehouse: "snowflake",
-    timezone: "America/New_York",
-    admin: DEVELOPER,
-    offset: "7",
-  });
+  const client = clientFrom(
+    {
+      folder,
+      warehouse: "snowflake",
+      timezone: "America/New_York",
+      admin: DEVELOPER,
+      offset: "7",
+    },
+    // The drill runs no loads, so nothing builds or reads the toolkit it pins.
+    "0.0.0",
+  );
   if (typeof client === "string") {
     throw new Error(client);
   }

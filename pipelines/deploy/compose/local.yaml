@@ -1,0 +1,22 @@
+# Local (ADR 0029): manual live loads into per-source raw DuckDB files, which
+# local dbt reads. host.yaml adds the ports and the developer's credentials.
+services:
+  ingestion:
+    environment:
+      # dlt loads DuckDB insert statements in parallel by default; one at a
+      # time keeps a large live window inside the run's memory limit.
+      LOAD__WORKERS: "1"
+    volumes:
+      # source_drop removes this source's staging from the local dbt file.
+      - working:/var/lib/analytics/working
+
+  transformations:
+    environment:
+      # ADR 0029: dbt attaches each source's raw DuckDB file from ingestion
+      # state, read-only. Unset (CI, tests) reads the warehouse file alone.
+      DBT_RAW_ROOT: /var/lib/analytics/ingestion
+    volumes:
+      - type: volume
+        source: ingestion-state
+        target: /var/lib/analytics/ingestion
+        read_only: true

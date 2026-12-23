@@ -236,15 +236,17 @@ CUBEJS_DB_SNOWFLAKE_AUTHENTICATOR=SNOWFLAKE_JWT
 SNOWFLAKE_PRIVATE_KEY_BASE64=
 `;
 
-const DUCKLAKE_ENV = `# Start Pipelines' DuckLake stack first. Use its Compose project name for the lake and network.
+const DUCKLAKE_ENV = (
+  name: string,
+) => `# Pipelines' DuckLake stack for this client, as pnpm client:restart names it: analytics-${name}.
 # For bucket storage, replace the volume with DUCKLAKE_DATA_PATH and
 # DIPPER_LAKE_READER_SETTINGS_HOST_PATH, and set DIPPER_READY_QUERY below.
-DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake
-DIPPER_LAKE_NETWORK=analytics-pipelines-development_network
+DIPPER_LAKE_VOLUME=analytics-${name}_lake
+DIPPER_LAKE_NETWORK=analytics-${name}_network
 CUBEJS_DB_TYPE=duckdb
 CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres
 # Use Pipelines' container name, not the postgres service name shared with Dipper.
-PGHOST=analytics-pipelines-development-postgres-1
+PGHOST=analytics-${name}-postgres-1
 # Use the reader password from Pipelines, not the catalog owner's password.
 PGPORT=5432
 PGDATABASE=ducklake
@@ -266,11 +268,11 @@ CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=
 `;
 
 /** The warehouse's part of .env.example. */
-function warehouseEnv({ warehouse, database = "" }: NewClient): string {
+function warehouseEnv({ name, warehouse, database = "" }: NewClient): string {
   if (warehouse === "motherduck") {
     return MOTHERDUCK_ENV(database);
   }
-  return warehouse === "ducklake" ? DUCKLAKE_ENV : SNOWFLAKE_ENV;
+  return warehouse === "ducklake" ? DUCKLAKE_ENV(name) : SNOWFLAKE_ENV;
 }
 
 /** A note for the warehouse that needs one before Dipper starts. */
@@ -278,7 +280,7 @@ const WAREHOUSE_NOTE: Readonly<Record<NewClient["warehouse"], string>> = {
   ducklake:
     "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n",
   motherduck:
-    "\nThe data is in MotherDuck. Pin a Pipelines toolkit release that has the `motherduck` warehouse in\n`toolkit.env`, and give Cube a read scaling token in `.env`. Name each cube's table in full, starting\nwith the database.\n",
+    "\nThe data is in MotherDuck. Give Cube a read scaling token in `.env`, and Pipelines the database and\na token that can write in its own `pipelines.env`. Name each cube's table in full, starting with the\ndatabase.\n",
   snowflake: "",
 };
 
@@ -303,7 +305,8 @@ ${warehouseEnv(client)}
 DIPPER_PORT_OFFSET=${String(client.offset)}
 
 # Pipelines, for loads, schedules, and sources: its Dagster, the contract.json of the toolkit
-# version this client pins, and the folder its loaders read keys from.
+# version this client pins, and the folder its loaders read keys from. pnpm client:restart keeps the
+# contract in this client's data folder: <home>/.dipper/clients/${client.name}/toolkit/current/contract.json
 DIPPER_DAGSTER_URL=http://localhost:3000
 DIPPER_PIPELINES_CONTRACT=
 DIPPER_SOURCE_SETTINGS_DIR=
@@ -312,7 +315,7 @@ DIPPER_SOURCE_SETTINGS_DIR=
 const README = ({ name, warehouse }: NewClient) => `# ${name} on Dipper
 
 ${name}'s client repo for [Dipper](https://github.com/ask-dipper/dipper) and
-[Pipelines](https://github.com/ask-dipper/pipelines), made by Dipper's \`pnpm client:new\`.
+[Pipelines](https://github.com/ask-dipper/dipper/tree/main/pipelines), made by Dipper's \`pnpm client:new\`.
 
 Pipelines reads \`client.yaml\`, \`toolkit.env\`, and the dbt project in \`transform/\`. Dipper reads
 the same \`client.yaml\` and \`transform/\`, and \`dipper.config.yaml\`, \`access.yaml\`, \`cube.js\`, and

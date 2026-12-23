@@ -1,0 +1,255 @@
+x-service: &service
+  restart: on-failure:5
+  networks: [platform]
+  cpus: "1.0"
+  mem_limit: 1g
+  pids_limit: 256
+
+# Also runs the permissions helper, so the stack pulls no extra image for it.
+x-postgres-image: &postgres-image postgres:16.16-alpine3.23@sha256:9cd3f3bf488bc5b8baa92709d87b7dfd903e6f479bddc87052ffc34adcedfa06
+
+x-python-build: &python-build
+  context: ../..
+  dockerfile: deploy/compose/Dockerfile.python
+  target: runtime
+
+x-python-environment: &python-environment
+  ANALYTICS_ENVIRONMENT: ${ANALYTICS_ENVIRONMENT:?Select an environment}
+  DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:?Set metadata password}
+  ANALYTICS_MIGRATION_STATUS_FILE: /var/lib/analytics/artifacts/raw-migrations-pending.json
+  # The Dagster instance, which sets the runs at once. A DuckDB target runs
+  # one run that opens the warehouse at a time, since its runs share working
+  # files, and a rules check beside it; a warehouse that takes concurrent
+  # writers picks its own instance in its overlay (ADR 0057, ADR 0060).
+  # Every process that opens the instance reads it, runs included.
+  DAGSTER_HOME: /opt/dagster/instances/duckdb
+
+# The client's settings (ADR 0032), from the client repository in CLIENT_DIR.
+# scripts/platform sets CLIENT_DIR; it defaults to examples/sample-client.
+x-client-config: &client-config
+  type: bind
+  source: ${CLIENT_DIR:?Set the client repository folder}/client.yaml
+  target: /etc/analytics/client.yaml
+  read_only: true
+
+# A Dagster code-location server. Each one adds its image, command,
+# environment and mounts.
+x-code-location: &code-location
+  <<: *service
+  depends_on: &code-prerequisites
+    permissions: {condition: service_completed_successfully}
+    postgres: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD", "dagster", "api", "grpc-health-check", "-p", "4000"]
+    interval: 60s
+    timeout: 10s
+    retries: 3
+    start_period: 30s
+    start_interval: 1s
+
+# A package's offline check image (scripts/platform <target> check): the
+# package and its development tools, with no network and no secrets.
+x-check: &check
+  profiles: [checks]
+  network_mode: none
+  # Four test workers in ingestion and transformations.
+  mem_limit: 4g
+  # The lowest CPU share Docker allows: a check gets the CPUs a machine's
+  # real work leaves. scripts/platform sets 1024, Docker's default, for
+  # HEAVY_CHECKS_FULL_SPEED=1; HEAVY_CHECKS_CPUS caps the CPUs, 0 for none.
+  cpu_shares: ${ANALYTICS_CHECK_CPU_SHARES:-2}
+  cpus: ${HEAVY_CHECKS_CPUS:-0}
+
+x-control: &control
+  <<: *service
+  image: analytics-control-plane:local
+  build:
+    <<: *python-build
+    args: {PROJECT_DIR: deploy/dagster}
+  environment:
+    <<: *python-environment
+    ANALYTICS_NETWORK: ${ANALYTICS_PROJECT:?Set project name}_network
+  group_add: ["${DOCKER_SOCKET_GID:-0}"]
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    - artifacts:/var/lib/analytics/artifacts
+  depends_on:
+    permissions: {condition: service_completed_successfully}
+    postgres: {condition: service_healthy}
+    ingestion: {condition: service_healthy}
+    transformations: {condition: service_healthy}
+
+services:
+  permissions:
+    image: *postgres-image
+    user: "0:0"
+    # Every volume mounted under /state, including overlays' volumes.
+    command: ["sh", "-c", "chown 10001:10001 /state/*"]
+    volumes:
+      - artifacts:/state/artifacts
+      - ingestion-state:/state/ingestion
+      - working:/state/working
+      - docs:/state/docs
+      - docs-state:/state/docs-state
+    network_mode: none
+
+  postgres:
+    <<: *service
+    image: *postgres-image
+    environment:
+      POSTGRES_USER: dagster
+      POSTGRES_DB: dagster
+      POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:?Set metadata password}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dagster -d dagster"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      # Probe every second during start_period only, then use the normal interval.
+      start_period: 5s
+      start_interval: 1s
+
+  ingestion:
+    <<: *code-location
+    # The two code servers can race to create Dagster's run tables on a fresh
+    # Postgres volume. Start dbt first so standalone dbt never starts ingestion.
+    depends_on:
+      <<: *code-prerequisites
+      transformations: {condition: service_healthy}
+    image: ${INGESTION_IMAGE:-analytics-ingestion:local}
+    build:
+      <<: *python-build
+      args: {PROJECT_DIR: packages/ingestion}
+    command: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "4000", "-m", "analytics_ingestion.definitions"]
+    environment:
+      <<: *python-environment
+      DAGSTER_CURRENT_IMAGE: ${INGESTION_IMAGE:-analytics-ingestion:local}
+    volumes:
+      - *client-config
+      - ingestion-state:/var/lib/analytics/ingestion
+      - artifacts:/var/lib/analytics/artifacts
+
+  # The toolkit image that the client image builds FROM. It never runs
+  # here; building the client image builds it first (additional_contexts).
+  transformations-toolkit:
+    profiles: [toolkit]
+    image: analytics-transformations:local
+    build:
+      <<: *python-build
+      args: {PROJECT_DIR: packages/transformations}
+
+  # Transformations runs the client's image: the toolkit image plus the
+  # client's dbt project, as in a client deployment.
+  transformations:
+    <<: *code-location
+    image: ${TRANSFORMATIONS_IMAGE:-analytics-client-transformations:local}
+    build:
+      context: ${CLIENT_DIR}
+      dockerfile: Dockerfile.transformations
+      args: {TOOLKIT_VERSION: local}
+      additional_contexts:
+        "analytics-transformations:local": "service:transformations-toolkit"
+    command: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "4000", "-m", "analytics_transformations.definitions"]
+    environment:
+      <<: *python-environment
+      DAGSTER_CURRENT_IMAGE: ${TRANSFORMATIONS_IMAGE:-analytics-client-transformations:local}
+      # Each namespace's last successful dbt build, which later builds and
+      # checks compare with to build less (ADR 0079).
+      ANALYTICS_DBT_STATE_PATH: /var/lib/analytics/artifacts/dbt-state
+    volumes:
+      - *client-config
+      - artifacts:/var/lib/analytics/artifacts
+      - working:/var/lib/analytics/working
+      - docs:/var/lib/analytics/docs
+
+  webserver:
+    <<: *control
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/workspace.yaml"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/server_info', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+      start_interval: 1s
+
+  daemon:
+    <<: *control
+    command: ["dagster-daemon", "run", "-w", "/opt/dagster/workspace.yaml"]
+    healthcheck:
+      test: ["CMD", "dagster-daemon", "liveness-check"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  # dbt documentation site, started only where COMPOSE_PROFILES
+  # includes `docs`. It serves the docs volume read-only; see Caddyfile.
+  docs:
+    <<: *service
+    profiles: [docs]
+    image: caddy:2.11.7-alpine@sha256:24ec7b05bc532c7bb57f727030c5056e257ff7138b4b50460306819ff79362bd
+    user: "10001:10001"
+    read_only: true
+    mem_limit: 256m
+    environment:
+      # Empty values stop Caddy from loading rather than serving openly.
+      DOCS_SITE_ADDRESS: ${DOCS_SITE_ADDRESS:-}
+      DOCS_PASSWORD_HASH: ${DOCS_PASSWORD_HASH:-}
+      XDG_CONFIG_HOME: /data/config
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - docs:/srv/docs:ro
+      - docs-state:/data
+    depends_on:
+      permissions: {condition: service_completed_successfully}
+
+  client-config-check:
+    <<: *check
+    image: analytics-client-config-check:local
+    build:
+      <<: *python-build
+      target: checks
+      args: {PROJECT_DIR: packages/client-config}
+    environment: {FORBIDDEN_IMPORT: analytics_ingestion}
+    mem_limit: 1g
+
+  ingestion-check:
+    <<: *check
+    image: analytics-ingestion-check:local
+    build:
+      <<: *python-build
+      target: checks
+      args: {PROJECT_DIR: packages/ingestion}
+    environment:
+      FORBIDDEN_IMPORT: analytics_transformations
+      # Tiny offline fixtures do not benefit from parallel DuckDB queries.
+      DESTINATION__DUCKDB__CREDENTIALS__GLOBAL_CONFIG: '{"threads": 1}'
+
+  transformations-check:
+    <<: *check
+    image: analytics-transformations-check:local
+    build:
+      <<: *python-build
+      target: checks
+      args: {PROJECT_DIR: packages/transformations}
+    environment: {FORBIDDEN_IMPORT: analytics_ingestion}
+
+networks:
+  platform:
+    name: ${ANALYTICS_PROJECT}_network
+
+volumes:
+  postgres:
+  artifacts:
+    name: ${ANALYTICS_PROJECT}_artifacts
+  ingestion-state:
+    name: ${ANALYTICS_PROJECT}_ingestion-state
+  working:
+    name: ${ANALYTICS_PROJECT}_working
+  docs:
+    name: ${ANALYTICS_PROJECT}_docs
+  docs-state:
+    name: ${ANALYTICS_PROJECT}_docs-state

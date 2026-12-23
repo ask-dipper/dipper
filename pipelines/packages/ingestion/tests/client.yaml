@@ -1,0 +1,7 @@
+# The client configuration `dg check defs` and the definitions test load.
+# It lists no source: every source needs its settings file at definition load,
+# and Slack alerts need SLACK_WEBHOOK_PATH.
+version: 1
+client: toolkit-checks
+reporting_time_zone: UTC
+warehouse: snowflake

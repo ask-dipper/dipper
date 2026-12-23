@@ -2,8 +2,8 @@
 # Called by e2e.sh after checking that Docker is local. Only disposable fixture settings enter.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pipelines=$1
-revision=7d99122daba0db8ae180c9275aeb38de339a49bc
+# The toolkit commit whose loader it builds.
+revision=ee294d4be5e1fb9bde5b57ee901d63aead7d4edb
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXX")
 # Use the same physical path for Docker mounts and the local-run check.
 work=$(cd "$work" && pwd -P)
@@ -30,7 +30,7 @@ cleanup() {
 trap cleanup EXIT
 umask 077
 mkdir -p "$work/pipelines" "$work/cube-drafts" "$work/sources"
-git -C "$pipelines" archive "$revision" | tar -x -C "$work/pipelines"
+git -C "$root" archive "$revision:pipelines" | tar -x -C "$work/pipelines"
 if ! docker image inspect "$LOADER_IMAGE" >/dev/null 2>&1; then
   docker build --build-arg PROJECT_DIR=packages/ingestion --target runtime -t "$LOADER_IMAGE" \
     -f "$work/pipelines/deploy/compose/Dockerfile.python" "$work/pipelines"
