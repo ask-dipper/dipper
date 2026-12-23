@@ -15,6 +15,7 @@ import type { Located, ModelCube } from "../model/model.ts";
 import { addJoin, dropJoin } from "../model/write.ts";
 import { CALENDAR, DATE_KEY, isCalendar, withCalendarCube } from "./calendar-file.ts";
 import { dayStartSql, isDateOnly, type DayZone } from "./day-sql.ts";
+import { isColumnName } from "../model/names.ts";
 import { columnsOf } from "../model/reads.ts";
 
 /** A cube's calendar join as Dipper would write it, or why it writes none. */
@@ -29,8 +30,6 @@ export interface JoinSetting {
   readonly zone: DayZone;
 }
 
-const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 /** The one column the date's SQL reads, and whether it holds a plain day. Undefined for other SQL. */
 function columnOf(
   cube: ModelCube,
@@ -41,7 +40,7 @@ function columnOf(
   const sql = (dimension?.sql ?? "").trim();
   const columns = columnsOf(cube, marts)?.columns ?? [];
   const read = sql.replace(/^\{CUBE\}\./, "");
-  if (COLUMN.test(read)) {
+  if (isColumnName(read)) {
     return { column: read, day: columns.some((each) => each.name === read && isDateOnly(each)) };
   }
   // A date column as Dipper writes its time dimension: the instant its day began.

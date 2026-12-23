@@ -18,7 +18,7 @@ import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
 import { peersAround, personalMartColumns } from "../model/reads.ts";
-import { isModelName } from "../model/names.ts";
+import { isColumnName, isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 
 export interface Plan {
@@ -49,7 +49,6 @@ export interface Plan {
   readonly beside?: readonly DraftFile[];
 }
 
-const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NOTHING: Expression = { columns: [], refs: [] };
 
 /** What tells a new metric from a new segment, wherever the two are placed alike. */
@@ -213,7 +212,7 @@ function nameIn(draft: Drafted, { noun }: Kind): string {
 
 /** The columns, when each is a name Dipper can check against the model. Throws otherwise. */
 function plainColumns(columns: readonly string[]): string[] {
-  const odd = columns.filter((column) => !COLUMN.test(column));
+  const odd = columns.filter((column) => !isColumnName(column));
   if (odd.length > 0) {
     throw new CommandError(
       "invalid_input",
