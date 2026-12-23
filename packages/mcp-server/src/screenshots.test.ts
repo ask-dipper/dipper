@@ -170,7 +170,7 @@ describe("MCP screenshots and app tool descriptions", () => {
     ).toBe(true);
   });
 
-  it("documents app kinds clearly on get_app, create_app, edit_app, and publish_app", async () => {
+  it("documents app kinds clearly on get_app and run_write_command", async () => {
     const listed = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "tools/list", {});
     const text = JSON.stringify(listed.body);
     expect(text).toContain("app.custom.get");

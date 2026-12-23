@@ -249,6 +249,8 @@ export const ToolDisplay = Type.Object({
   script: Type.Optional(Script),
   answer: Type.Optional(ShownAnswer),
   query: Type.Optional(SavedQuery),
+  /** The queries a code run showed, for number tags, named after the run: q3f9a1-1, q3f9a1-2. */
+  shown: Type.Optional(Type.Array(SavedQuery)),
   /** A new metric's or segment's numbers, from its preview (concept/metrics.md#adding-a-metric). */
   preview: Type.Optional(DraftPreview),
   /** A new cube and its numbers, from draft.preview (concept/metrics.md#adding-a-cube). */

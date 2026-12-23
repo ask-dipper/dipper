@@ -44,3 +44,24 @@ test("a malformed row outside the display cap rejects the block and leaves later
     asOf: null,
   });
 });
+
+test("a script's shown queries are named after the run, and a chart can draw one", () => {
+  const query = (amount: number) => ({
+    result: { columns, rows: [{ amount, product: "Quilt" }], truncated: false },
+    asOf,
+  });
+  const result = {
+    label: "Analysis",
+    printed: "",
+    shown: [query(1), query(2)],
+    calls: [{ command: "query.run", ok: true }],
+    ms: 5,
+  };
+  const blocks = ['<tool-result source="code.run" name="q7abc">', JSON.stringify({ result })];
+  const { shown } = shownOf({ tool: "code.run", code: "pass" }, blocks);
+  expect(shown?.map(({ name }) => name)).toEqual(["q7abc-1", "q7abc-2"]);
+  expect(shown?.[1]).toMatchObject({ rows: [{ amount: 2 }], asOf });
+  expect(chartTableOf("code", blocks, 2)).toMatchObject({ table: { rows: [{ amount: 2 }] }, asOf });
+  expect(chartTableOf("code", blocks, 3)).toBeUndefined();
+  expect(chartTableOf("query", blocks, 1)).toBeUndefined();
+});

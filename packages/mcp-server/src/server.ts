@@ -24,7 +24,6 @@ interface ServerSetup {
   readonly profile: McpProfile;
   readonly stores: Stores | undefined;
   readonly report: ((error: unknown) => void) | undefined;
-  readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
 }
@@ -43,7 +42,7 @@ export function serverForStdio(setup: ServerSetup): () => Promise<McpServer> {
 }
 
 async function buildServer(
-  { config, person, profile, logError, viewHtml }: ServerSetup,
+  { config, person, profile, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
   const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
@@ -58,9 +57,10 @@ async function buildServer(
     "error" in opened
       ? undefined
       : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS);
-  const instructions = serverInstructions(brandContext, person?.scope, commandIndex);
+  const scripts = !("error" in opened) && opened.context.sandbox !== undefined;
+  const instructions = serverInstructions(brandContext, person?.scope, { commandIndex, scripts });
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, profile: effectiveProfile, context, logError, viewHtml });
+  registerTools(server, { person, profile: effectiveProfile, context, viewHtml });
   await addSkillPrompts(server, context);
   return server;
 }

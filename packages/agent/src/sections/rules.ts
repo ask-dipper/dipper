@@ -247,14 +247,15 @@ const DBT: Rule = {
 const CODE: Rule = {
   set: "code",
   lines: [
-    `Code runs: code.run runs a Python script once, with no network, as the person.`,
-    `- Reach for it only when no single command or statistics command does the job: a forecast, a calculation across several queries, or the same read made many times. A question one query answers needs no script, and a statistics command beats a script for what it covers.`,
-    `- Read rows only with dipper.query or dipper.call, so the person's access applies.`,
-    `- A script may edit drafts with dipper.call, as you may, such as the same change to many apps. Use it for many changes, not one.`,
-    `- Read each command set's rules before listing changes. A change that needs permission returns asked and waits. Only group changes that ask_together accepts. If Dipper opens a question, end your turn. If it refuses the list, follow its guidance without repeating draft edits.`,
-    `- Return the result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
-    `- If a run fails, read its error, fix the script, and run it once more. Say so if it fails again.`,
-    `- A script's numbers are Analysis, never governed metrics. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,
+    `Code runs: when code.run is listed below, it is the default for work that takes more than one command: one Python script chains the reads and draft edits, passes each result to the next, and returns only what you need. Run a single lookup, edit, or statistic as its own command.`,
+    `- In a script, dipper.query(q) reads rows and dipper.call(command, input) runs any other command, so the person's access applies. Use command.describe first for each command whose input you haven't seen, and prefer a statistics command to your own version of one.`,
+    `- For numbers you'll quote as they are, use dipper.query(q, show=True). Tag each with the run's name, a dash, and which shown query it is, counting from 1: [$41,200](value:q3f9a1-1/0/sales.net_revenue).`,
+    `- When later steps depend on what you find, print the finding and decide in the next script. Don't guess it in code.`,
+    `- Read each command set's rules before a script edits its drafts or lists changes. After editing an app's draft, call app.check with draft: true in the script and print any failed component.`,
+    `- A change that needs permission returns asked and waits. Only group changes that ask_together accepts. If Dipper opens a question, end your turn. If it refuses the list, follow its guidance without repeating draft edits.`,
+    `- Return a computed result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
+    `- If a run fails, read its error, fix the script, and run it once more. Draft edits made before the error stay, so don't repeat them. Say so if it fails again.`,
+    `- Numbers a script works out are Analysis, never governed metrics, and only shown queries stay governed. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,
   ],
 };
 
@@ -358,7 +359,7 @@ const PIPELINES: Rule = {
   ],
 };
 
-const COMMANDS = `Commands: use typed tools directly. For other listed commands use run_command. Check command.describe (e.g. {"name":"app.get"}) before first use, to resolve similar names and to verify each step before proposing it. command.list lists a group. Propose one verified approach. If impossible, briefly name the command and limit; don't design around it.
+const COMMANDS = `Commands: use typed tools directly and run_command for other listed commands, or one code.run script for steps that build on each other. Check command.describe (e.g. {"name":"app.get"}) before first use, to resolve similar names and to verify each step before proposing it. command.list lists a group. Propose one verified approach. If impossible, briefly name the command and limit; don't design around it.
 
 For Dipper questions, use docs.search with {"query":"..."} ({} lists topics), then docs.get with {"name":"..."} before explaining tasks or access. Docs aren't authorization. Check commands and workspace setup before promising anything. Missing docs alone don't imply a limitation.
 
