@@ -3,10 +3,10 @@
 // draft beside the client repo's history and says whether it is still the draft's, and how the
 // draft's checks, their branch, and their scratch build go with it once it is discarded or
 // published.
-import Type, { type Static, type TProperties, type TSchema } from "typebox";
+import Type, { type Static, type TProperties } from "typebox";
 import type { Context } from "../command.ts";
 import type { Drop } from "../loads/drop-runner.ts";
-import { dropDraft, mustBeVersion, readDraft, type Drafts } from "./versioned.ts";
+import { dropDraft, mustBeVersion, readDraft } from "./versioned.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import type { LoadRun } from "../loads/runner.ts";
@@ -15,7 +15,7 @@ import { withWaiting } from "../loads/waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { deleteScratch, scratchCommit } from "../repo/scratch.ts";
-import { keptKind, type KeptKind } from "./kind.ts";
+import { keptKind, type Kept, type KeptKind } from "./kind.ts";
 
 /**
  * How a kind's drafts are checked: the branch a check commits to, the drop job that deletes the
@@ -29,17 +29,12 @@ export interface Checking {
 }
 
 /** One kind of developer's draft, as draft.get, draft.list, and draft.discard take it. */
-interface Keeping<D extends { readonly description: string }> {
-  readonly approval: KeptKind["approval"];
-  readonly drafts: Drafts<D>;
+interface Keeping<D extends { readonly description: string }> extends Omit<
+  Kept<D>,
+  "key" | "orAdmin" | "listed"
+> {
   /** The input's key that names the draft, such as model. */
   readonly key: string;
-  readonly singular?: string;
-  readonly plural?: string;
-  readonly batchable?: "cube" | "dbt";
-  readonly unpreviewed?: string;
-  readonly Named: TSchema;
-  readonly Kept: TSchema;
   /** What a listing shows beyond the description, if anything. */
   readonly listing?: { readonly fields: TProperties; of(draft: D): object };
   readonly checking: Checking;
@@ -79,8 +74,8 @@ export const Cleared = Type.Object({
 });
 export type Cleared = Static<typeof Cleared>;
 
-/** Why the branch a draft's checks committed to stays, or undefined once it is gone. */
-async function branchProblem(context: Context, branch: string): Promise<string | undefined> {
+/** Deletes the branch a draft's checks committed to, or says why it stays. */
+async function clearBranch(context: Context, branch: string): Promise<Cleared> {
   const { repoDir } = context;
   try {
     if (await isGitRoot(repoDir)) {
@@ -88,11 +83,13 @@ async function branchProblem(context: Context, branch: string): Promise<string |
         signal: context.signal,
       });
     }
-    return undefined;
+    return {};
   } catch (error) {
     // The draft is gone already, so a lock that stayed busy or a git that refused is told, not thrown.
     if (error instanceof CommandError || exitedWith(error, GIT_FATAL) || exitedWith(error, 1)) {
-      return `The check's branch ${branch} wasn't deleted: ${error instanceof Error ? error.message : String(error)}`;
+      return {
+        dropProblem: `The check's branch ${branch} wasn't deleted: ${error instanceof Error ? error.message : String(error)}`,
+      };
     }
     throw error;
   }
@@ -110,12 +107,9 @@ export async function clearChecks(
   { branch, scratch }: Pick<Checking, "branch" | "scratch">,
   name: string,
 ): Promise<Cleared> {
-  const kept = await branchProblem(context, branch(name));
+  const cleared = await clearBranch(context, branch(name));
   const dropped = await dropAfter(context, scratch.drop, scratch.name(name));
-  const problems = [kept, "dropProblem" in dropped ? dropped.dropProblem : undefined].filter(
-    (each) => each !== undefined,
-  );
-  return problems.length === 0 ? {} : { dropProblem: problems.join(" ") };
+  return clearedAll([cleared, "dropProblem" in dropped ? dropped : {}]);
 }
 
 /** Every problem clearing several drafts' checks left, as one. */
@@ -154,26 +148,20 @@ export function developerKept<D extends { readonly description: string }>(
   };
 }
 
-/** The draft's version now, and its latest check, if any, with whether it read that version. */
-function checkedNow<C extends { readonly version: number }>(
-  version: number,
-  check: C | undefined,
-): { version: number; check?: C & { current: boolean } } {
-  return {
-    version,
-    ...(check === undefined ? {} : { check: { ...check, current: check.version === version } }),
-  };
-}
-
-/** As checkedNow, with why the check's run waits while it is queued behind other runs. */
+/**
+ * The draft's version now, and its latest check, if any, with whether it read that version and why
+ * its run waits while it is queued behind other runs.
+ */
 export async function checkedWaiting<C extends { readonly version: number; readonly run: LoadRun }>(
   context: Context,
   version: number,
   latest: C | undefined,
 ): Promise<{ version: number; check?: C & { current: boolean } }> {
-  const check =
-    latest === undefined ? undefined : { ...latest, run: await withWaiting(context, latest.run) };
-  return checkedNow(version, check);
+  if (latest === undefined) {
+    return { version };
+  }
+  const run = await withWaiting(context, latest.run);
+  return { version, check: { ...latest, run, current: latest.version === version } };
 }
 
 /** A draft's files, committed for its check, and the run's own tags. */

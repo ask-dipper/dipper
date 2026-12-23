@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { commitFile, git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 
 const FILE = "model/cubes/orders.yml";
@@ -49,7 +49,7 @@ let before: string | undefined;
 afterEach(async () => {
   if (before !== undefined && (await fileNow()) !== before) {
     await writeFile(join(REPO, FILE), before);
-    await commitFile(REPO, FILE, { author: "setup@acme.com", message: "Undo the stack test" });
+    await commitFiles(REPO, [FILE], { author: "setup@acme.com", message: "Undo the stack test" });
   }
   before = undefined;
   // A draft a test left, such as one Cube couldn't run. One that was published is gone already.

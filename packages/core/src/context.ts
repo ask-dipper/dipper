@@ -356,10 +356,10 @@ function servicesOf(
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    ...(tokens === undefined ? {} : { tokens }),
-    ...(invites === undefined ? {} : { invites }),
-    ...(reader === undefined ? {} : { web: reader }),
-    ...(routineRunner === undefined ? {} : { routineRunner }),
+    tokens,
+    invites,
+    web: reader,
+    routineRunner,
   };
 }
 

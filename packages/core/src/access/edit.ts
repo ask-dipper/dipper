@@ -32,9 +32,7 @@ export interface PersonChange {
 
 function documentOf(text: string): Document {
   const doc = parseDocument(text);
-  if (!isMap(doc.contents)) {
-    throw new CommandError("invalid_file", "access.yaml isn't a map of people and groups.");
-  }
+  mapOf(doc);
   return doc;
 }
 
@@ -68,19 +66,19 @@ function peopleOf(doc: Document): YAMLSeq {
   return people;
 }
 
-/** The groups map, made when the file has none. */
-function groupsOf(doc: Document): YAMLMap {
+/** The groups or scopes map, made when the file has none. */
+function mapUnder(doc: Document, key: "groups" | "scopes"): YAMLMap {
   const root = mapOf(doc);
-  const groups = root.get("groups", true);
-  if (isMap(groups)) {
-    return groups;
+  const map = root.get(key, true);
+  if (isMap(map)) {
+    return map;
   }
   // `groups:` with nothing after it reads as a null scalar, and is made like no groups at all.
-  if (groups !== undefined && !(isScalar(groups) && groups.value === null)) {
-    throw new CommandError("invalid_file", "access.yaml's groups aren't a map of descriptions.");
+  if (map !== undefined && !(isScalar(map) && map.value === null)) {
+    throw new CommandError("invalid_file", `access.yaml's ${key} aren't a map of descriptions.`);
   }
   const made = new YAMLMap();
-  root.set("groups", made);
+  root.set(key, made);
   return made;
 }
 
@@ -112,7 +110,20 @@ function listOf(doc: Document, entry: YAMLMap, key: "groups" | "scopes"): YAMLSe
   return made;
 }
 
-const groupListOf = (doc: Document, entry: YAMLMap): YAMLSeq => listOf(doc, entry, "groups");
+/** The names in the entry's list under `key`, or none when it has no such list. */
+function namesUnder(entry: YAMLMap, key: "groups" | "scopes"): string[] {
+  const list = entry.get(key, true);
+  return isSeq(list)
+    ? list.items.map((item) => (isScalar(item) ? String(item.value) : String(item)))
+    : [];
+}
+
+/** Puts the name in the entry's list under `key`, unless it is there already. */
+function addName(doc: Document, entry: YAMLMap, key: "groups" | "scopes", name: string): void {
+  if (!namesUnder(entry, key).includes(name)) {
+    listOf(doc, entry, key).add(doc.createNode(name));
+  }
+}
 
 /** Takes the name out of the entry's list under `key`, and the key with it when nothing is left. */
 function dropFrom(entry: YAMLMap, key: "groups" | "scopes", name: string): void {
@@ -126,27 +137,12 @@ function dropFrom(entry: YAMLMap, key: "groups" | "scopes", name: string): void 
   }
 }
 
-/** The scopes map, made when the file has none. */
-function scopesOf(doc: Document): YAMLMap {
-  const root = mapOf(doc);
-  const scopes = root.get("scopes", true);
-  if (isMap(scopes)) {
-    return scopes;
-  }
-  if (scopes !== undefined && !(isScalar(scopes) && scopes.value === null)) {
-    throw new CommandError("invalid_file", "access.yaml's scopes aren't a map of descriptions.");
-  }
-  const made = new YAMLMap();
-  root.set("scopes", made);
-  return made;
-}
-
 /**
  * The group's own map, with what it is for under `about`. A group written as one line of
  * description becomes a map, so it can carry scopes.
  */
 function groupMapOf(doc: Document, group: string): YAMLMap {
-  const groups = groupsOf(doc);
+  const groups = mapUnder(doc, "groups");
   const value = groups.get(group, true);
   if (isMap(value)) {
     return value;
@@ -162,9 +158,6 @@ function groupMapOf(doc: Document, group: string): YAMLMap {
   return made;
 }
 
-const namesIn = (list: YAMLSeq): string[] =>
-  list.items.map((item) => (isScalar(item) ? String(item.value) : String(item)));
-
 /** The text with a new group, after the others, and its first people. */
 export function addGroup(
   text: string,
@@ -173,7 +166,7 @@ export function addGroup(
   people: readonly string[] = [],
 ): string {
   const doc = documentOf(text);
-  const groups = groupsOf(doc);
+  const groups = mapUnder(doc, "groups");
   if (groups.has(group)) {
     throw new CommandError("conflict", `access.yaml already has the group ${group}.`);
   }
@@ -185,7 +178,7 @@ export function addGroup(
 /** The text with the group's description changed. Throws not_found when the file lacks it. */
 export function describeGroup(text: string, group: string, description: string): string {
   const doc = documentOf(text);
-  const groups = groupsOf(doc);
+  const groups = mapUnder(doc, "groups");
   if (!groups.has(group)) {
     throw new CommandError("not_found", `access.yaml has no group ${group} to describe.`);
   }
@@ -206,7 +199,7 @@ export function addScope(
   holders: ScopeHolders = {},
 ): string {
   const doc = documentOf(text);
-  const scopes = scopesOf(doc);
+  const scopes = mapUnder(doc, "scopes");
   if (scopes.has(scope)) {
     throw new CommandError("conflict", `access.yaml already has the scope ${scope}.`);
   }
@@ -218,28 +211,16 @@ export function addScope(
 /** The text with the scope's description changed, built-in scopes included. */
 export function describeScope(text: string, scope: string, description: string): string {
   const doc = documentOf(text);
-  scopesOf(doc).set(scope, description);
+  mapUnder(doc, "scopes").set(scope, description);
   return printed(doc);
-}
-
-/** The names in the entry's list under `key`, or none when it has no such list. */
-function namesUnder(entry: YAMLMap, key: "groups" | "scopes"): string[] {
-  const list = entry.get(key, true);
-  return isSeq(list) ? namesIn(list) : [];
 }
 
 function give(doc: Document, scope: string, { people = [], groups = [] }: ScopeHolders): void {
   for (const email of people) {
-    const entry = entryOf(doc, email);
-    if (!namesUnder(entry, "scopes").includes(scope)) {
-      listOf(doc, entry, "scopes").add(doc.createNode(scope));
-    }
+    addName(doc, entryOf(doc, email), "scopes", scope);
   }
   for (const group of groups) {
-    const carried = groupMapOf(doc, group);
-    if (!namesUnder(carried, "scopes").includes(scope)) {
-      listOf(doc, carried, "scopes").add(doc.createNode(scope));
-    }
+    addName(doc, groupMapOf(doc, group), "scopes", scope);
   }
 }
 
@@ -258,11 +239,10 @@ export function takeScope(
 ): string {
   const doc = documentOf(text);
   for (const email of people) {
-    const entry = entryOf(doc, email);
-    dropFrom(entry, "scopes", scope);
+    dropFrom(entryOf(doc, email), "scopes", scope);
   }
   for (const group of groups) {
-    const value = groupsOf(doc).get(group, true);
+    const value = mapUnder(doc, "groups").get(group, true);
     if (isMap(value)) {
       dropFrom(value, "scopes", scope);
     }
@@ -272,10 +252,7 @@ export function takeScope(
 
 function addTo(doc: Document, group: string, people: readonly string[]): void {
   for (const email of people) {
-    const list = groupListOf(doc, entryOf(doc, email));
-    if (!namesIn(list).includes(group)) {
-      list.add(doc.createNode(group));
-    }
+    addName(doc, entryOf(doc, email), "groups", group);
   }
 }
 

@@ -6,12 +6,9 @@
 // Dipper refuses while a client model reads those staging tables or raw tables, or a run of the
 // source's jobs is queued or running, and puts the block and the file back if Dagster can't load
 // the client without them.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { subjects, usesInput } from "../skills/delivered.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -20,7 +17,7 @@ import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
-import { declaredNameOf, sourceFile } from "./dbt-source.ts";
+import { declaredFile, declaredNameOf } from "./dbt-source.ts";
 import {
   blockText,
   clientBlocks,
@@ -137,12 +134,8 @@ async function declaredFor(repoDir: string, loads: readonly Load[]): Promise<Dec
   const names = [...new Set(datasets.map(declaredNameOf))];
   const found = await Promise.all(
     names.map(async (name) => {
-      const file = await sourceFile(repoDir, name);
-      const text =
-        file === undefined
-          ? undefined
-          : await readFile(join(repoDir, file), "utf8").catch(ifMissing(undefined));
-      return file === undefined || text === undefined ? [] : [{ file, name, text }];
+      const declared = await declaredFile(repoDir, name);
+      return declared === undefined ? [] : [{ ...declared, name }];
     }),
   );
   return found.flat();

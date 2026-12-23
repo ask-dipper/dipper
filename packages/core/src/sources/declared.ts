@@ -8,7 +8,7 @@ import { ColumnYaml, piiOf } from "../dbt/watched.ts";
 import { CommandError } from "../errors.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { checkDbtFile } from "../dbt/declarations.ts";
-import { ifMissing } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
 
 const SourceTable = Type.Object({
   name: Type.String(),
@@ -96,10 +96,7 @@ function sourcesIn(file: string, text: string): DeclaredSourceEntry[] {
  * Returns an empty list when the repo has no dbt project.
  */
 export async function readDeclaredSources(repoDir: string): Promise<DeclaredSourceEntry[]> {
-  const project = await readFile(join(repoDir, "transform/dbt_project.yml"), "utf8").catch(
-    ifMissing(undefined),
-  );
-  if (project === undefined) {
+  if ((await repoText(repoDir, "transform/dbt_project.yml")) === undefined) {
     return [];
   }
   const { files } = await projectFiles(repoDir);

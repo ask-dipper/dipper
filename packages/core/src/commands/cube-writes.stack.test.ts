@@ -11,7 +11,7 @@ import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { QueryResult } from "../cube/schema.ts";
 import type { CubeDraft } from "../cubes/draft.ts";
-import { commitFile, git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 
 const FILE = "model/cubes/stack_test_catalog.yml";
@@ -51,7 +51,7 @@ const lastCommit = async () => (await git(REPO, ["log", "-1", "--format=%s"])).t
 afterEach(async () => {
   if (existsSync(join(REPO, FILE))) {
     await unlink(join(REPO, FILE));
-    await commitFile(REPO, FILE, { author: "setup@acme.com", message: "Undo the stack test" });
+    await commitFiles(REPO, [FILE], { author: "setup@acme.com", message: "Undo the stack test" });
   }
   // A draft a test left, such as one Cube refused. One that was published is gone already.
   await run("dev@acme.com", "draft.discard", { kind: "cube", name: CUBE.cube });
@@ -194,7 +194,7 @@ describe("cube.join on a composite key against Cube", () => {
   afterEach(async () => {
     if (existsSync(join(REPO, VIEW_FILE))) {
       await unlink(join(REPO, VIEW_FILE));
-      await commitFile(REPO, VIEW_FILE, {
+      await commitFiles(REPO, [VIEW_FILE], {
         author: "setup@acme.com",
         message: "Undo the stack view",
       });
@@ -204,7 +204,10 @@ describe("cube.join on a composite key against Cube", () => {
       const file = `model/cubes/${cube}.yml`;
       if (existsSync(join(REPO, file))) {
         await unlink(join(REPO, file));
-        await commitFile(REPO, file, { author: "setup@acme.com", message: "Undo the stack test" });
+        await commitFiles(REPO, [file], {
+          author: "setup@acme.com",
+          message: "Undo the stack test",
+        });
       }
       await run("dev@acme.com", "draft.discard", { kind: "cube", name: cube });
     }

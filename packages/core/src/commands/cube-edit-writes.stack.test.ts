@@ -13,7 +13,7 @@ import { hashOf } from "../cubes/edit-draft.ts";
 import { planCubeEdit } from "../cubes/edit-plan.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
-import { commitFile, git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 
 const config = readTestStack();
@@ -82,14 +82,14 @@ function expectDoubled(answer: string): void {
 
 beforeEach(async () => {
   await writeFile(join(REPO, FILE), CUBE);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
 });
 
 afterEach(async () => {
   await run("draft.discard", KIND);
   if (existsSync(join(REPO, FILE))) {
     await unlink(join(REPO, FILE));
-    await commitFile(REPO, FILE, { ...SETUP, message: "Undo the stack test" });
+    await commitFiles(REPO, [FILE], { ...SETUP, message: "Undo the stack test" });
   }
 });
 
@@ -210,7 +210,7 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
   // The key leaves out `public`, so Cube would refuse a query that names it.
   const hidden = KEY.replace("        public: false\n", "");
   await writeFile(join(REPO, FILE), CUBE.replace(KEY, hidden));
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   const first = await edit([
     [
       "        primary_key: true\n",
@@ -223,7 +223,7 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
   // Only the key can be queried, so the segment runs with it.
   const closed = `${HEAD}${metric("first", "        type: count\n        public: false\n")}${KEY.replace("public: false", "public: true")}${TAIL}`;
   await writeFile(join(REPO, FILE), closed);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   const segment = `    segments:\n      - name: stack_test_sized\n        sql: "{CUBE}.size is not null"\n`;
   const second = await edit([[TAIL, `${segment}${TAIL}`]]);
   expect(await run("draft.publish", { ...KIND, version: second })).toMatchObject({
@@ -241,7 +241,7 @@ const JOIN = `    joins:
 it("changes a join and the access policy in one publish, and says it does", async () => {
   const joined = CUBE.replace(TAIL, `${JOIN}${TAIL}`);
   await writeFile(join(REPO, FILE), joined);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   const edits = [
     ["relationship: many_to_one", "relationship: one_to_one"],
     ['member_level: { includes: "*" }', 'member_level: { includes: "*", excludes: [fourth] }'],
@@ -291,7 +291,7 @@ const READER = `  - name: ${NAME}_reader
 it("refuses to remove a dimension only another cube's join reads, which Cube would compile", async () => {
   const both = `${CUBE}${READER}`;
   await writeFile(join(REPO, FILE), both);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   // The join works as published: Cube answers a query that crosses it.
   const across = { measures: [`${NAME}_reader.read`], dimensions: [`${NAME}.type`], limit: 1 };
   expect(await run("query.run", across)).toMatchObject({ ok: true });
@@ -309,7 +309,7 @@ it("refuses to remove a dimension only another cube's join reads, which Cube wou
 it("runs a member added to another cube of the file, and publishes nothing when Cube can't", async () => {
   const both = `${CUBE}${READER}`;
   await writeFile(join(REPO, FILE), both);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   // The file compiles with it: only a query that names it reaches the column that isn't there.
   const broken = `      - name: broken\n        sql: no_such_column\n        type: sum\n`;
   const at = "      - name: read\n";
@@ -335,7 +335,7 @@ it("refuses a saved draft, at preview and at publish, once another file's join r
   const version = await edit([[SKU, ""]]);
   const other = `model/cubes/${NAME}_reader.yml`;
   await writeFile(join(REPO, other), `cubes:\n${READER}`);
-  await commitFile(REPO, other, SETUP);
+  await commitFiles(REPO, [other], SETUP);
   try {
     const head = await git(REPO, ["rev-parse", "HEAD"]);
     for (const outcome of [
@@ -355,14 +355,14 @@ it("refuses a saved draft, at preview and at publish, once another file's join r
     });
   } finally {
     await unlink(join(REPO, other));
-    await commitFile(REPO, other, { ...SETUP, message: "Undo the stack test" });
+    await commitFiles(REPO, [other], { ...SETUP, message: "Undo the stack test" });
   }
 });
 
 it("publishes a change to another cube of the file and a view beside them, which Cube answers for", async () => {
   const both = `${CUBE}${READER}`;
   await writeFile(join(REPO, FILE), both);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
   const at = "      - name: read\n";
   const sized = `      - name: sized\n        sql: size\n        type: count\n`;
   const view = `views:\n  - name: ${NAME}_view\n    cubes:\n      - join_path: ${NAME}\n        includes: [first, type]\n`;
