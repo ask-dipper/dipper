@@ -15,15 +15,15 @@ import {
   type Reply,
 } from "./io.ts";
 import { inputOf } from "./input.ts";
-import { KEY_COMMAND, keyInput } from "./key-prompt.ts";
 import { writeHeldFile, writePieces } from "./out-file.ts";
+import { withSecret } from "./secret-input.ts";
 import { ServerError } from "./remote/errors.ts";
 import { allSucceeded, waitOnRuns } from "./wait.ts";
 
 /** A command to run, and what to do with its result. */
 interface CommandCall {
   readonly name: string;
-  /** Its input as typed. source.key.set asks for the rest. */
+  /** Its input as typed. A command that takes a secret asks for it. */
   readonly input: unknown;
   /** Whether the input is on the command line, where the shell's history keeps it. */
   readonly inArgument: boolean;
@@ -97,7 +97,7 @@ function codeOf(error: unknown): string | undefined {
 
 async function runAndPrint(call: CommandCall, caller: Caller, io: Output): Promise<number> {
   const { name, out, wait } = call;
-  const input = name === KEY_COMMAND ? await keyInput(call, caller, io) : call.input;
+  const input = await withSecret(call, caller, io);
   if (name === EXPORT_DATASET && out !== undefined) {
     return saveDataset(input, out, caller, io);
   }

@@ -7,6 +7,8 @@ envelope as JSON. The repo's [AGENTS.md](../../AGENTS.md) rules apply here too.
   a Dipper on another machine: sign-in, HTTP, its help, and the MCP bridge. `src/local.ts` runs a
   command on this machine's stack, on its web server or in this process. `src/execute.ts` prints the
   result either way ([concept/commands.md](../../concept/commands.md#the-cli)).
+- `src/secret-input.ts` lists the commands that take a secret, and asks for it hidden at a terminal.
+  A new command that takes one gets an entry there.
 - `src/cli.ts` is the CLI in this repo, and `src/main.ts` only wires it to the process. Tests call
   `main` in `cli.ts` through `test/fake-host.ts`, since a process per test is slow.
 - `src/remote-main.ts` is the client people install, which the web server bundles into one file

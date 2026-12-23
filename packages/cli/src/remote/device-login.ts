@@ -1,13 +1,16 @@
 // Signs in with a device code (RFC 8628) through Better Auth's device authorization: the CLI asks
 // for a code, the person approves it in a browser where they are signed in, and the CLI polls until
 // it is given a credential.
+import { DEVICE_CLIENT } from "@dipper/core";
 import {
-  DEVICE_CLIENT,
+  DeviceCode,
+  DeviceError,
+  DeviceToken,
   deviceScope,
+  fits,
   readDeviceScope,
   type DeviceRequest,
-} from "@dipper/core/device-request";
-import { DeviceCode, DeviceError, DeviceToken, fits } from "@dipper/core/browser";
+} from "@dipper/core/browser";
 import { CallError } from "../io.ts";
 import { ServerError } from "./errors.ts";
 import { jsonOf, send, type HttpReply } from "./http.ts";

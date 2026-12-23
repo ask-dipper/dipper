@@ -14,6 +14,28 @@ export interface Terminal {
 /** Whether someone can type at this stdin. */
 export const isTerminal = (input: Readable): boolean => "isTTY" in input && input.isTTY === true;
 
+/** Asks for a secret until one is typed. It never shows. */
+export async function askSecret(terminal: Terminal, label: string): Promise<string> {
+  for (;;) {
+    const typed = (await ask(terminal, `${label} (hidden): `)).trim();
+    terminal.show("\n");
+    if (typed !== "") {
+      return typed;
+    }
+    terminal.show(`${label} is required.\n`);
+  }
+}
+
+/** Says what is about to be saved, and stops the command unless the person types yes. */
+export async function confirmSave(terminal: Terminal, what: string): Promise<void> {
+  terminal.show(`\n${what}\n`);
+  const yes = (await ask(terminal, "Save it? Type yes: ")).trim().toLowerCase();
+  terminal.show(`${yes}\n`);
+  if (yes !== "yes" && yes !== "y") {
+    throw new CallError("invalid_input", "Stopped. Nothing was saved.");
+  }
+}
+
 /** Asks one question, and gives what was typed. Ctrl-C and Ctrl-D stop the command. */
 export async function ask({ input, show }: Terminal, question: string): Promise<string> {
   // Readline turns off the terminal's own echo and echoes here instead, so nothing typed shows.

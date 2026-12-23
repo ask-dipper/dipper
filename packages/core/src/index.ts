@@ -50,7 +50,7 @@ export {
   type ContextOptions,
 } from "./context.ts";
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
-export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
+export { aiKeysOf, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
 export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
@@ -65,7 +65,13 @@ export {
   type ConfiguredModel,
 } from "./ai/settings-file.ts";
 export type { AiNetwork } from "./ai/network.ts";
-export { TYPESAFE, type AiApi, type AiKeyStatus, type AiModel } from "./ai/schemas.ts";
+export {
+  TYPESAFE,
+  TYPESAFE_ORIGIN,
+  type AiApi,
+  type AiKeyStatus,
+  type AiModel,
+} from "./ai/schemas.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {

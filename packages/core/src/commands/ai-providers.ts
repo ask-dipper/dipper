@@ -9,7 +9,7 @@ import { checkKey, type KeyCheck } from "../ai/catalog.ts";
 import { removeProvider, ROLE_WORDS, saveProvider, unknownProvider } from "../ai/edit-settings.ts";
 import { checkReturn, forgetHeldOnHost, withoutSaved } from "../ai/host-key.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
-import { cannotKeepKeys, cleanKey, TYPESAFE_ORIGIN, type AiKeys } from "../ai/keys.ts";
+import { cannotKeepKeys, cleanKey, type AiKeys } from "../ai/keys.ts";
 import { PUBLIC_ONLY } from "../ai/network.ts";
 import { resolveProvider } from "../ai/providers.ts";
 import {
@@ -20,6 +20,7 @@ import {
   AiSettings,
   ProviderId,
   TYPESAFE,
+  TYPESAFE_ORIGIN,
 } from "../ai/schemas.ts";
 import { aiSettings, keyStatusOf, providerIdOf, roleModels, rolesOf } from "../ai/settings.ts";
 import { defineCommand, type Context } from "../command.ts";

@@ -1,36 +1,17 @@
 // Help for the commands of a Dipper on another machine, from that server's own catalog, so a
 // newer or older Dipper than this CLI is described as it is. It lists what the person may run.
 import type { Arguments } from "../arguments.ts";
-import type { Caller } from "../caller.ts";
-import { argumentError, CallError, outputEnvelope, type Output, type Reply } from "../io.ts";
+import { readOf, type Caller } from "../caller.ts";
+import { argumentError, CallError, complain, outputEnvelope, type Output } from "../io.ts";
 import { USAGE } from "../usage.ts";
-import { fits, RemoteCommand, RemoteCommands, RemoteGroups } from "@dipper/core/browser";
+import { RemoteCommand, RemoteCommands, RemoteGroups } from "@dipper/core/browser";
 
-function resultOf(reply: Reply): unknown {
-  if (!reply.ok) {
-    throw new CallError(reply.error.code, reply.error.message);
-  }
-  return reply.result;
-}
-
-function unreadable(name: string): CallError {
-  return new CallError("upstream", `The server's ${name} answered in a form this CLI can't read.`);
-}
-
-async function groupsOf(caller: Caller) {
-  const result = resultOf(await caller.call("command.list", {}));
-  if (!fits(RemoteGroups, result)) {
-    throw unreadable("command.list");
-  }
-  return result.groups;
-}
+const groupsOf = async (caller: Caller) =>
+  (await readOf(caller, "command.list", {}, RemoteGroups)).groups;
 
 async function groupLines(caller: Caller, group: string): Promise<string[]> {
-  const result = resultOf(await caller.call("command.list", { group }));
-  if (!fits(RemoteCommands, result)) {
-    throw unreadable("command.list");
-  }
-  return result.commands.map(
+  const { commands } = await readOf(caller, "command.list", { group }, RemoteCommands);
+  return commands.map(
     ({ name, about, effects }) =>
       `  ${name}${effects === undefined ? "" : `  (${effects})`}\n    ${about}`,
   );
@@ -92,16 +73,16 @@ function selectors({ op, component, input, dataset, schema }: Arguments["values"
 
 async function aboutOne(caller: Caller, target: string, values: Arguments["values"]) {
   const selected = selectors(values);
-  const answer = await caller.call("command.describe", { name: target, ...selected });
-  if (answer.ok && fits(RemoteCommand, answer.result)) {
-    return described(answer.result);
-  }
-  // A name with no dot can be a namespace, such as app, or a command, such as discover.
-  if (!answer.ok && answer.error.code === "not_found" && !target.includes(".")) {
+  try {
+    const input = { name: target, ...selected };
+    return described(await readOf(caller, "command.describe", input, RemoteCommand));
+  } catch (error) {
+    // A name with no dot can be a namespace, such as app, or a command, such as discover.
+    if (!(error instanceof CallError) || error.code !== "not_found" || target.includes(".")) {
+      throw error;
+    }
     return (await groupLines(caller, target)).join("\n");
   }
-  resultOf(answer);
-  throw unreadable("command.describe");
 }
 
 /** Prints help from the server's catalog. */
@@ -131,7 +112,7 @@ export async function remoteHelp(
     if (io.json) {
       return outputEnvelope(io, { ok: false, error: { code: error.code, message: error.message } });
     }
-    io.err(`dipper: ${error.message}`);
+    complain(io, error);
     return 1;
   }
 }

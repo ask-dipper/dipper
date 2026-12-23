@@ -1,14 +1,14 @@
 // A saved sign-in as the server sees it: whose it is, and ending it.
-import { fits, Whose } from "@dipper/core/browser";
+import { fits, Whose, type Static } from "@dipper/core/browser";
 import type { Caller } from "../caller.ts";
 import { send, textOf } from "./http.ts";
 
 const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
 /** Whose sign-in it is, or undefined on a server too old to say. Throws when it has ended. */
-export async function emailOf(caller: Caller): Promise<string | undefined> {
+export async function whoseIs(caller: Caller): Promise<Static<typeof Whose> | undefined> {
   const answer = await caller.call("whoami", {});
-  return answer.ok && fits(Whose, answer.result) ? answer.result.email : undefined;
+  return answer.ok && fits(Whose, answer.result) ? answer.result : undefined;
 }
 
 /** Ends the sign-in on the server. Says whether the server answered that it did. */

@@ -26,5 +26,8 @@ export const DeviceError = Type.Object({
   error_description: Type.Optional(Type.String()),
 });
 
-/** The part of whoami's answer that says whose sign-in a credential is. */
-export const Whose = Type.Object({ email: Type.String() });
+/** The part of whoami's answer that says whose sign-in a credential is, and whether it may write. */
+export const Whose = Type.Object({
+  email: Type.String(),
+  connection: Type.Optional(Type.Object({ write: Type.Boolean() })),
+});

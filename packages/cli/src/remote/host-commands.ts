@@ -27,7 +27,7 @@ import { deviceLogin } from "./device-login.ts";
 import { ServerError } from "./errors.ts";
 import { openPage } from "./open-page.ts";
 import { serverCaller } from "./server.ts";
-import { emailOf, endSession, serverVersion } from "./session.ts";
+import { endSession, serverVersion, whoseIs } from "./session.ts";
 import { addressOf, settingsOf, type RemoteHost, targetOf } from "./target.ts";
 
 const NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
@@ -52,7 +52,7 @@ function showApproval(settings: ClientSettings, io: Output) {
 /** Whose sign-in it is. A connection that breaks here loses the name and keeps the sign-in. */
 async function emailAt(caller: Caller, io: Output): Promise<string | undefined> {
   try {
-    return await emailOf(caller);
+    return (await whoseIs(caller))?.email;
   } catch (error) {
     if (!(error instanceof ServerError) || !error.passing) {
       throw error;
@@ -201,21 +201,30 @@ async function status(args: Arguments, io: Output): Promise<number> {
   if (!answer.ok) {
     return outputEnvelope(io, answer);
   }
-  const email = (await emailOf(caller)) ?? host.email;
+  const whose = await whoseIs(caller);
+  const email = whose?.email ?? host.email;
   return outputEnvelope(io, {
     ok: true,
     result: {
       url: host.url,
       via: host.via,
       ...(email === undefined ? {} : { email }),
-      scope: await scopeOf(host, io),
+      scope: await scopeOf(host, whose?.connection, io),
       ...(server === undefined ? {} : { serverVersion: server }),
       cliVersion: version,
     },
   });
 }
 
-async function scopeOf({ url, via }: RemoteHost, io: Output): Promise<"read" | "write"> {
+/** Whether the credential only reads: as the server says, or on an older one as it was at sign-in. */
+async function scopeOf(
+  { url, via }: RemoteHost,
+  said: { readonly write: boolean } | undefined,
+  io: Output,
+): Promise<"read" | "write"> {
+  if (said !== undefined) {
+    return said.write ? "write" : "read";
+  }
   const { hosts: saved } = await readHosts(settingsOf(io).configDir);
   return via === "token" ? "read" : (saved.find((each) => each.url === url)?.scope ?? "read");
 }

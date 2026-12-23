@@ -1,7 +1,7 @@
 ---
 title: Use Dipper from your terminal or an agent
 for: everyone
-commands: [command.list, command.describe, query.run, app.list, export.dataset, view.screenshot, source.key.set]
+commands: [command.list, command.describe, query.run, app.list, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set]
 ---
 
 # Use Dipper from your terminal or an agent
@@ -31,7 +31,7 @@ These examples use `https://dipper.example`. Put your own Dipper address in its 
    ```
 
    Dipper opens a page in your browser. Check that it shows the same code as your
-   terminal, then approve it. On a computer with no browser, open the address it
+   terminal, then [allow it](sign-in.md#allow-the-dipper-cli). On a computer with no browser, open the address it
    prints on another one.
 
 3. Try it:
@@ -104,15 +104,18 @@ dipper hosts use acme
 dipper --host acme app.list
 ```
 
-`dipper logout` ends your sign-in and removes it from your computer. Do this before
+`dipper logout` ends your sign-in and removes it from your computer. A sign-in you don’t use for seven days ends by itself. Do this before
 you give a computer away.
 
 ## Give Dipper a key
 
-A developer can add a source’s key without it showing on the screen:
+You can add a key without it showing on the screen. Developers add a source’s key,
+admins an AI provider’s, and either adds one for an outside MCP server:
 
 ```sh
 dipper source.key.set '{"source":"shopify"}'
+dipper ai.key.set '{"provider":"openai"}'
+dipper mcp.secret.set '{"server":"slack"}'
 ```
 
 Dipper asks for each part, shows where the key will go, and asks you to confirm. Do

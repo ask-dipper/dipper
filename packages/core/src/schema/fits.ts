@@ -3,5 +3,7 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 
+export type { Static, TSchema };
+
 export const fits = <S extends TSchema>(schema: S, value: unknown): value is Static<S> =>
   Value.Check(schema, value);

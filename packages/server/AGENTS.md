@@ -16,6 +16,8 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
   *(advice)*
 - `src/person.ts` decides who is asking: a sign-in, a token, or `?as=` on this machine.
   `src/sign-in.ts` and `src/oauth.ts` hold Better Auth, invites, and email. *(advice)*
+- `src/cli-download.ts` bundles the CLI people install from `packages/cli` and serves it at `/cli/`.
+  It finds the package by its path beside this one. *(advice)*
 - `src/client.ts` serves the client from `packages/ui`: Vite while developing, or the built files
   in `packages/ui/dist`. `src/view.ts` reads the built `view.html` that MCP hosts draw results in.
   Both find `packages/ui` by its path beside this package. *(advice)*
