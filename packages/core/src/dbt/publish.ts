@@ -160,7 +160,7 @@ async function publishChecked<D extends object, F extends Writes>(
       throw new CommandError("invalid_input", `The draft of ${name} writes no files.`);
     }
     // A check of another version of a draft below wrote other files, so this refuses it too.
-    await verifyCheckedFiles(context.repoDir, check, "draft.check", written.files);
+    await verifyCheckedFiles(context.repoDir, check, written.files);
     const committed = await change(first.file, () => ({
       text: first.text,
       message: `Publish ${noun} ${[name, ...carried.map((each) => each.name)].join(", ")}`,

@@ -54,17 +54,13 @@ function spansOf(places: readonly number[]): Places[] {
   return spans;
 }
 
-/** The places of the days that are loaded, or that aren't. */
-const placesWhere = (loaded: readonly boolean[], want: boolean): number[] =>
-  loaded.flatMap((each, at) => (each === want ? [at] : []));
-
 /** The load's days as load.history gives them. */
 export function daysOf(
   keys: readonly string[],
   loaded: readonly boolean[],
   perRun: number,
 ): NonNullable<LoadHistory["days"]> {
-  const missing = placesWhere(loaded, false);
+  const missing = loaded.flatMap((each, at) => (each ? [] : [at]));
   return {
     first: keys[0] ?? "",
     last: keys.at(-1) ?? "",

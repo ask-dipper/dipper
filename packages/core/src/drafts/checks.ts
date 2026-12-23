@@ -238,10 +238,9 @@ async function matchesFile(
 export async function verifyCheckedFiles(
   repoDir: string,
   { commit }: { readonly commit?: string },
-  command: string,
   files: readonly PublishFile[],
 ): Promise<void> {
-  const again = `Run ${command} again before publishing.`;
+  const again = "Run draft.check again before publishing.";
   if (
     commit === undefined ||
     !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(commit) ||

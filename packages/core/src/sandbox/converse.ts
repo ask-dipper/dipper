@@ -33,10 +33,10 @@ export interface Finished {
 const stopped = (why: string) => new CommandError("invalid_input", `The run stopped: ${why}`);
 
 /** The last characters the container wrote on stderr, which say why it couldn't start. */
-function tailOf(stream: Readable, keep = 2000): () => string {
+function tailOf(stream: Readable): () => string {
   let tail = "";
   stream.on("data", (chunk: Buffer) => {
-    tail = (tail + chunk.toString("utf8")).slice(-keep);
+    tail = (tail + chunk.toString("utf8")).slice(-2000);
   });
   return () => tail.trim();
 }

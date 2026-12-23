@@ -46,14 +46,11 @@ export async function updateSchema(
  * Rejects if the database can't be reached, no web server has updated it, or it is behind the
  * code. A newer database is fine, so an older command still runs after a server updates it.
  */
-export async function checkSchema(
-  sql: Queries,
-  changes: readonly (readonly string[])[] = CHANGES,
-): Promise<void> {
+export async function checkSchema(sql: Queries): Promise<void> {
   const version = await versionOf(sql);
-  if (version < changes.length) {
+  if (version < CHANGES.length) {
     throw new Error(
-      `The database is at version ${String(version)} and this code needs version ${String(changes.length)}. Start the web server to update it.`,
+      `The database is at version ${String(version)} and this code needs version ${String(CHANGES.length)}. Start the web server to update it.`,
     );
   }
 }

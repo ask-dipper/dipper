@@ -529,14 +529,14 @@ export function planJoinIn(
   };
 }
 
-/** Build a new starter model with the same reference SQL and access checks as
+/** Build a new starter model's orders cube with the same reference SQL and access checks as
  * cube.join.add. Only for initial generation, before the repo has a live Cube. */
 export async function starterMetroJoin(
   repoDir: string,
-  cube: string,
   location: Required<Pick<USLocation, "city" | "state" | "country">> & USLocation,
 ): Promise<DraftFile> {
   const [model, marts] = await Promise.all([readModel(repoDir), optionalMarts(repoDir)]);
+  const cube = "orders";
   let home = findCube(model, cube);
   for (const to of ["geo", "geo_states", "geo_counties", "geo_cities"]) {
     const { file, text } = planJoinIn(

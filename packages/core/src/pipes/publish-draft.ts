@@ -107,7 +107,7 @@ export const sourcePipePublish: DraftStep = {
       const text = pipeText(current.definition);
       // The Python file goes with the pipe, and is removed once no resource names a function.
       const code = { file: pipeCodeFile(pipe), text: current.definition.code };
-      await verifyCheckedFiles(context.repoDir, check, "draft.check", [{ file, text }, code]);
+      await verifyCheckedFiles(context.repoDir, check, [{ file, text }, code]);
       // The dbt source is derived from the checked tables and the publish's pii decisions.
       const dbtSource = await dbtSourceOf(context, current, pii, check);
       return {

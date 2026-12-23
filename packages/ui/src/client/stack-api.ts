@@ -320,8 +320,8 @@ function healthCommands(run: Run) {
       await run("load.start", { load, schedule }, LoadStarted);
     },
     /** A load's days, which of them are loaded, and its newest history loads. */
-    loadHistory: async (load: string, signal?: AbortSignal): Promise<LoadHistory> =>
-      run("load.history", { load }, LoadHistory, signal),
+    loadHistory: async (load: string): Promise<LoadHistory> =>
+      run("load.history", { load }, LoadHistory),
     /** Extends which past days a load covers. */
     extendHistory: async (load: string, from: string): Promise<void> => {
       await run("load.history.extend", { load, from }, LoadHistory);
