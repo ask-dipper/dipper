@@ -149,12 +149,11 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      ...shared,
+      routineRunner: agent?.routineRunner,
     }),
   );
   const bundleCustomApp = createCustomBundler();
@@ -162,7 +161,8 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     commandRoutes(config, whoIs, {
       signIn,
       stores,
-      ...shared,
+      conversations: agent?.list.bind(agent),
+      routineRunner: agent?.routineRunner,
       summaryWriter: agent?.summaryWriter,
       bundleCustomApp,
     }),

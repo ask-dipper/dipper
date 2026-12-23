@@ -3,6 +3,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet } from "jose";
 import { afterEach, describe, expect, it, vi, setSystemTime } from "bun:test";
+import type { McpPerson } from "@dipper/mcp-server";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { tokenReader } from "./oauth.ts";
 import {
@@ -18,12 +19,19 @@ import {
   revoke,
   startWithApp,
 } from "../test/oauth-harness.ts";
-import { call, closeServers, signInAs } from "../test/sign-in-harness.ts";
+import { call, closeServers, signInAs, type Started } from "../test/sign-in-harness.ts";
 
 afterEach(() => {
   closeServers();
   setSystemTime();
 });
+
+/** What /mcp reads from a token that only reads. */
+const SAM: McpPerson = { email: "sam@acme.com", scope: "read", via: "app" };
+
+/** Who /mcp reads the access token as. */
+const readAs = async (started: Started, token: string) =>
+  started.signIn.mcpPersonOf(`Bearer ${token}`);
 
 const ISSUER = "https://dipper.example";
 
@@ -59,13 +67,7 @@ describe("signing key cache", () => {
     const read = tokenReader(ISSUER, keys, async ({ sub }) => Promise.resolve(sub === "sam"));
     const reads = [read(signed.bearer), read(signed.bearer), read(signed.bearer)];
     firstLoad.resolve({ keys: [signed.key] });
-    expect(await Promise.all(reads)).toEqual(
-      Array.from({ length: 3 }, () => ({
-        email: "sam@acme.com",
-        scope: "read",
-        via: "app",
-      })),
-    );
+    expect(await Promise.all(reads)).toEqual(Array.from({ length: 3 }, () => SAM));
     expect(await read(signed.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(1);
 
@@ -89,7 +91,7 @@ describe("signing key cache", () => {
 
     const results = await Promise.all([read(rotated.bearer), read(rotated.bearer)]);
     for (const result of results) {
-      expect(result).toEqual({ email: "sam@acme.com", scope: "read", via: "app" });
+      expect(result).toEqual(SAM);
     }
     expect(keys).toHaveBeenCalledTimes(2);
 
@@ -134,25 +136,25 @@ it("revoking one refresh grant also stops its unexpired MCP access, not the pers
   const started = await startWithApp();
   const { token, refresh, cookie } = await connect(started);
   const other = await connect(started, { cookie, asked: "read write offline_access" });
-  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
+  expect(await readAs(started, token)).toMatchObject({ scope: "read" });
   const result = await revoke(started, refresh);
   expect(result.status).toBe(200);
-  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  expect(await readAs(started, token)).toBeUndefined();
   expect(await started.signIn.emailOf({ cookie })).toBe("sam@acme.com");
-  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+  expect(await readAs(started, other.token)).toMatchObject({
     scope: "write",
   });
   const refused = await refreshToken(started, refresh);
   expect(refused.status).toBe(400);
   expect(JSON.parse(refused.body)).toMatchObject({ error: "invalid_grant" });
-  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+  expect(await readAs(started, other.token)).toMatchObject({
     scope: "write",
   });
   const later = await connect(started, { cookie, asked: "read write developer offline_access" });
-  expect(await started.signIn.mcpPersonOf(`Bearer ${later.token}`)).toMatchObject({
+  expect(await readAs(started, later.token)).toMatchObject({
     profile: "developer",
   });
-  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  expect(await readAs(started, token)).toBeUndefined();
 });
 
 it("a repeated revoke and old refresh attempts after rotation leave the other grant usable", async () => {
@@ -177,7 +179,7 @@ it("a repeated revoke and old refresh attempts after rotation leave the other gr
     expect((await refreshToken(started, value)).status).toBe(400);
   }
   expect((await refreshToken(started, other.refresh)).status).toBe(200);
-  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+  expect(await readAs(started, other.token)).toMatchObject({
     scope: "write",
   });
 });
@@ -206,7 +208,7 @@ it("accepts a read-only code exchange that never asked for a refresh grant", asy
   const reply: unknown = JSON.parse(result.body);
   expect(field(reply, "refresh_token")).toBe("");
   const token = field(reply, "access_token");
-  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
+  expect(await readAs(started, token)).toMatchObject({ scope: "read" });
 });
 
 describe("an MCP client signing in as a person", () => {
@@ -232,52 +234,38 @@ describe("an MCP client signing in as a person", () => {
   it("asks once to allow the app, and then gives it a token /mcp reads as the person", async () => {
     const started = await startWithApp();
     const { cookie, token } = await connect(started);
-    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "read",
-      via: "app",
-    });
+    expect(await readAs(started, token)).toEqual(SAM);
 
     const again = await call(started.port, authorizePath(started), undefined, { cookie });
     expect(next(again).origin + next(again).pathname).toBe(CALLBACK);
   });
 
-  it("lets an app write when the person allows what it asked for, and only read when they allow reading only", async () => {
-    const asked = "read write offline_access";
-    const writer = await startWithApp();
-    const { token } = await connect(writer, { asked });
-    expect(await writer.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "write",
-      via: "app",
-    });
-    const reader = await startWithApp();
-    const narrowed = await connect(reader, { asked, granted: "read offline_access" });
-    expect(await reader.signIn.mcpPersonOf(`Bearer ${narrowed.token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "read",
-      via: "app",
-    });
-  });
-
-  it("grants the developer profile when approved and narrows back to analyst without developer scope", async () => {
-    const asked = "read write developer offline_access";
-    const full = await startWithApp();
-    const { token } = await connect(full, { asked });
-    expect(await full.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "write",
-      via: "app",
-      profile: "developer",
-    });
-    const analyst = await startWithApp();
-    const narrowed = await connect(analyst, { asked, granted: "read write offline_access" });
-    expect(await analyst.signIn.mcpPersonOf(`Bearer ${narrowed.token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "write",
-      via: "app",
-    });
-  });
+  it.each([
+    ["write", "read write offline_access", undefined, { scope: "write" }],
+    ["reading only", "read write offline_access", "read offline_access", { scope: "read" }],
+    [
+      "the developer profile",
+      "read write developer offline_access",
+      undefined,
+      { scope: "write", profile: "developer" },
+    ],
+    [
+      "write without the developer profile",
+      "read write developer offline_access",
+      "read write offline_access",
+      { scope: "write" },
+    ],
+  ] as const)(
+    "gives an app %s when the person allows it",
+    async (_what, asked, granted, expected) => {
+      const started = await startWithApp();
+      const { token } = await connect(started, {
+        asked,
+        ...(granted === undefined ? {} : { granted }),
+      });
+      expect(await readAs(started, token)).toEqual({ ...SAM, ...expected });
+    },
+  );
 
   it("names the app for the consent page from its client file", async () => {
     const started = await startWithApp();
@@ -301,25 +289,17 @@ describe("an MCP client signing in as a person", () => {
     const reply = await refreshToken(started, refresh);
     expect(reply.status).toBe(200);
     const token = field(JSON.parse(reply.body), "access_token");
-    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "read",
-      via: "app",
-    });
+    expect(await readAs(started, token)).toEqual(SAM);
   });
 
   it("stops reading the token once access.yaml no longer lists the person", async () => {
     const started = await startWithApp();
     const { token } = await connect(started);
-    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
-      email: "sam@acme.com",
-      scope: "read",
-      via: "app",
-    });
+    expect(await readAs(started, token)).toEqual(SAM);
     started.listed.delete("sam@acme.com");
-    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+    expect(await readAs(started, token)).toBeUndefined();
     started.listed.add("sam@acme.com");
-    expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+    expect(await readAs(started, token)).toBeUndefined();
   });
 
   it("does not revive a former app's access after a new sign-in and consent", async () => {
@@ -329,11 +309,7 @@ describe("an MCP client signing in as a person", () => {
     await signIn.tokens.revokeAll("sam@acme.com");
     expect(await signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
     const current = await connect(started);
-    expect(await signIn.mcpPersonOf(`Bearer ${current.token}`)).toEqual({
-      email: "sam@acme.com",
-      via: "app",
-      scope: "read",
-    });
+    expect(await signIn.mcpPersonOf(`Bearer ${current.token}`)).toEqual(SAM);
     expect(await signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
     const session = await call(started.port, "/api/auth/get-session", undefined, {
       cookie: current.cookie,

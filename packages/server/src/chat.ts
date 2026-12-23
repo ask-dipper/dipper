@@ -132,18 +132,14 @@ export function chatRoutes(options: ChatOptions): Router {
   return router;
 }
 
-/** A body checked against its schema, or undefined once the reply says what's wrong. */
-function bodyOf<T extends TSchema>(
-  schema: T,
-  request: Request,
-  response: Response,
-): Static<T> | undefined {
+/** A request the route can't take, answered 400 with this message. */
+class BadRequest extends Error {}
+
+/** The request's body, checked against its schema. */
+function bodyOf<T extends TSchema>(schema: T, request: Request): Static<T> {
   const body: unknown = request.body ?? {};
   if (!Value.Check(schema, body)) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "The request's body isn't what it expects."));
-    return undefined;
+    throw new BadRequest("The request's body isn't what it expects.");
   }
   return body;
 }
@@ -158,7 +154,7 @@ function refusalOf(
   if (error instanceof SpeedRefused || error instanceof ApprovalRefused) {
     return { status: 403, body: failure("forbidden", error.message) };
   }
-  if (error instanceof ThinkingLevelRefused) {
+  if (error instanceof BadRequest || error instanceof ThinkingLevelRefused) {
     return { status: 400, body: failure("invalid_input", error.message) };
   }
   // The month's AI model spend reached the client's ceiling: the panel shows why.
@@ -412,37 +408,27 @@ function rateAnswer(feedback: FeedbackStore): Handler {
     const answers = history.filter((item) => item.type === "agent").length;
     const answer = feedbackAnswerIndex(String(request.params["answer"]), answers);
     if (answer === undefined) {
-      response.status(400).json(failure("invalid_input", "The conversation has no such answer."));
-      return;
+      throw new BadRequest("The conversation has no such answer.");
     }
-    const body = bodyOf(NewRating, request, response);
-    if (body === undefined) {
-      return;
-    }
-    await saveRating(feedback, email, id, answer, body);
+    await saveRating(feedback, email, id, answer, bodyOf(NewRating, request));
     done(response);
   };
 }
 
-/** The approval modes, for a person who can chat. */
-function approvalsFor(
-  agent: ChatOptions["agent"],
-  person: Awaited<ReturnType<ChatOptions["whoIs"]>> | undefined,
-): Pick<ChatStatus, "approvals"> {
-  return agent !== undefined && isInteractive(person) ? { approvals: agent.approvals() } : {};
-}
-
-async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
-  const { agent, whoIs } = options;
-  const person = agent === undefined ? undefined : await whoIs(request);
-  const speeds = isInteractive(person) ? ((await agent?.speeds(person.email)) ?? []) : [];
-  const thinking = agent?.thinking();
+async function chatStatus({ agent, whoIs }: ChatOptions, request: Request): Promise<ChatStatus> {
+  if (agent === undefined) {
+    return { available: false, images: false };
+  }
+  const person = await whoIs(request);
+  const chats = isInteractive(person);
+  const speeds = chats ? await agent.speeds(person.email) : [];
+  const thinking = agent.thinking();
   return {
-    available: agent !== undefined,
-    images: agent?.seesImages() ?? false,
+    available: true,
+    images: agent.seesImages(),
     ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),
-    ...approvalsFor(agent, person),
+    ...(chats ? { approvals: agent.approvals() } : {}),
   };
 }
 
@@ -451,11 +437,7 @@ const listConversations: Handler = async (agent, email, _request, response) => {
 };
 
 const createConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(CreateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
-  done(response, await agent.create(email, body));
+  done(response, await agent.create(email, bodyOf(CreateConversation, request)));
 };
 
 const getConversation: Handler = async (agent, email, request, response) => {
@@ -476,10 +458,7 @@ const checkSignIn: Handler = async (_agent, _email, _request, response) => {
 };
 
 const updateConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(UpdateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(UpdateConversation, request);
   const id = idOf(request);
   if ("speed" in body) {
     await agent.setSpeed(email, id, body.speed);
@@ -492,25 +471,16 @@ const updateConversation: Handler = async (agent, email, request, response) => {
 };
 
 const sendMessage: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(NewMessage, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(NewMessage, request);
   if (body.text === "" && (body.images ?? []).length + (body.files ?? []).length === 0) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "A message needs text, an image, or a file."));
-    return;
+    throw new BadRequest("A message needs text, an image, or a file.");
   }
   await agent.send(email, idOf(request), body);
   done(response);
 };
 
 const answerQuestions: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(Answers, request, response);
-  if (body === undefined) {
-    return;
-  }
+  const body = bodyOf(Answers, request);
   const outcome = await agent.answer(email, idOf(request), body.questionsId, body.answers);
   if (outcome.ok) {
     done(response);

@@ -22,8 +22,8 @@ import {
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { Router, type Request, type Response } from "express";
-import { refuseNobody, type RequestPerson } from "./person.ts";
+import { Router, type NextFunction, type Request, type Response } from "express";
+import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
@@ -45,7 +45,7 @@ async function contextOf(
     routineRunner,
   });
   const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
-  if (person.via !== "session" && person.via !== "picker") {
+  if (!isInteractive(person)) {
     return base;
   }
   return {
@@ -79,30 +79,11 @@ interface Kept {
   readonly bundleCustomApp?: CustomBundler | undefined;
 }
 
-/** Resolves the signed-in caller's command context, or writes the refusal and returns undefined. */
-async function resolvePersonContext(
+type PersonHandler = (
+  asked: { readonly person: RequestPerson; readonly context: Context },
   request: Request,
   response: Response,
-  config: Config,
-  whoIs: (request: Request) => Promise<RequestPerson | undefined>,
-  kept: Kept,
-): Promise<{ readonly person: RequestPerson; readonly context: Context } | undefined> {
-  const person = await whoIs(request);
-  if (person === undefined) {
-    refuseNobody(response, kept.signIn !== undefined);
-    return undefined;
-  }
-  try {
-    const context = await contextOf(config, person, kept);
-    return { person, context };
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      response.json(failure("forbidden", error.message));
-      return undefined;
-    }
-    throw error;
-  }
-}
+) => Promise<void>;
 
 /** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
 export function commandRoutes(
@@ -111,63 +92,59 @@ export function commandRoutes(
   kept: Kept,
 ): Router {
   const router = Router();
-  const personContext = async (request: Request, response: Response) =>
-    resolvePersonContext(request, response, config, whoIs, kept);
-  router.post("/api/commands/:name", async (request, response) => {
-    const { name } = request.params;
-    // A CSV in one JSON string can pass the longest string Node allows (issue #9).
-    if (name === "export.dataset") {
-      response.json(failure("invalid_input", DOWNLOAD_ONLY));
-      return;
-    }
-    const resolved = await personContext(request, response);
-    if (resolved === undefined || response.destroyed) {
-      return;
-    }
-    const { person, context } = resolved;
-    const input: unknown = request.body ?? {};
-    if (refuseRenderCommand(person, name, input, response)) {
-      return;
-    }
-    // A normal write may have a committed change to finish. Summaries can stop until
-    // generation starts, then finish booking and saving the paid result.
-    const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
-    const running = canStop ? stopOnClose(context, response) : context;
-    const answer = await runCommand(name, input, running);
-    if (!response.closed) {
-      await sendReply(request, response, name, answer);
-    }
-  });
-  router.post("/api/downloads/dataset", async (request, response) => {
-    const resolved = await personContext(request, response);
-    if (resolved === undefined || response.destroyed) {
-      return;
-    }
-    if (resolved.person.via === "render") {
-      response.status(403).json(failure("forbidden", RENDER_DOWNLOAD_REFUSAL));
-      return;
-    }
-    await sendDataset(request, response, stopOnClose(resolved.context, response));
-  });
-  router.get("/api/custom-apps/:id/frame", async (request, response) => {
-    const resolved = await personContext(request, response);
-    if (resolved === undefined || response.destroyed) {
-      return;
-    }
-    if (
-      refuseRenderCommand(
-        resolved.person,
-        "app.custom.bundle",
-        { app: request.params.id },
-        response,
-      )
-    ) {
-      return;
-    }
-    await sendCustomAppFrame(request, response, stopOnClose(resolved.context, response));
-  });
+  /** Runs the handler with the caller's command context, or writes the refusal. */
+  const asPerson =
+    (handler: PersonHandler) =>
+    async (request: Request, response: Response): Promise<void> => {
+      const person = await whoIs(request);
+      if (person === undefined) {
+        refuseNobody(response, kept.signIn !== undefined);
+        return;
+      }
+      let context: Context;
+      try {
+        context = await contextOf(config, person, kept);
+      } catch (error) {
+        if (error instanceof CommandError && error.code === "forbidden") {
+          response.json(failure("forbidden", error.message));
+          return;
+        }
+        throw error;
+      }
+      if (!response.destroyed) {
+        await handler({ person, context }, request, response);
+      }
+    };
+  router.post("/api/commands/:name", refuseExport, asPerson(sendCommand));
+  router.post("/api/downloads/dataset", asPerson(sendDataset));
+  router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
   return router;
 }
+
+/** A CSV in one JSON string can pass the longest string Node allows (issue #9). */
+function refuseExport(request: Request, response: Response, next: NextFunction): void {
+  if (request.params["name"] === "export.dataset") {
+    response.json(failure("invalid_input", DOWNLOAD_ONLY));
+    return;
+  }
+  next();
+}
+
+const sendCommand: PersonHandler = async ({ person, context }, request, response) => {
+  const name = String(request.params["name"]);
+  const input: unknown = request.body ?? {};
+  if (refuseRenderCommand(person, name, input, response)) {
+    return;
+  }
+  // A normal write may have a committed change to finish. Summaries can stop until
+  // generation starts, then finish booking and saving the paid result.
+  const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
+  const running = canStop ? stopOnClose(context, response) : context;
+  const answer = await runCommand(name, input, running);
+  if (!response.closed) {
+    await sendReply(request, response, name, answer);
+  }
+};
 
 /** Allow only data rows, metric definitions, and custom app bundles. Other commands can return credentials. */
 const COMPRESSIBLE = new Set([
@@ -229,10 +206,7 @@ function refuseRenderCommand(
   input: unknown,
   response: Response,
 ): boolean {
-  if (person.via !== "render") {
-    return false;
-  }
-  if (renderAllowsCommand(person.scope, name, input)) {
+  if (person.via !== "render" || renderAllowsCommand(person.scope, name, input)) {
     return false;
   }
   response.status(403).json(failure("forbidden", RENDER_SCOPE_REFUSAL));
@@ -294,9 +268,13 @@ const DOWNLOAD_ONLY =
  * back as JSON, like any command's. One after it cuts the connection, so the browser sees a
  * download that failed instead of a CSV with rows missing.
  */
-async function sendDataset(request: Request, response: Response, context: Context): Promise<void> {
+const sendDataset: PersonHandler = async ({ person, context }, request, response) => {
+  if (person.via === "render") {
+    response.status(403).json(failure("forbidden", RENDER_DOWNLOAD_REFUSAL));
+    return;
+  }
   const input: unknown = request.body ?? {};
-  const opened = await downloadDataset(input, context);
+  const opened = await downloadDataset(input, stopOnClose(context, response));
   if (!opened.ok) {
     response.json(opened);
     return;
@@ -305,7 +283,7 @@ async function sendDataset(request: Request, response: Response, context: Contex
   response.setHeader("content-type", "text/csv; charset=utf-8");
   response.setHeader("content-disposition", `attachment; filename="${filename}"`);
   await sendData(request, response, pieces);
-}
+};
 
 function frameErrorStatus(code: string): number {
   if (code === "forbidden") {
@@ -319,18 +297,17 @@ function frameErrorStatus(code: string): number {
  * (sandbox allow-scripts; script-src 'nonce-...'; connect-src 'none'; frame-ancestors 'self'),
  * so the built client's stricter page CSP never blocks the app's nonce script.
  */
-async function sendCustomAppFrame(
-  request: Request,
-  response: Response,
-  context: Context,
-): Promise<void> {
+const sendCustomAppFrame: PersonHandler = async ({ person, context }, request, response) => {
   const app = request.params["id"];
+  if (refuseRenderCommand(person, "app.custom.bundle", { app }, response)) {
+    return;
+  }
   const rawDraft = request.query["draft"];
   const draft = rawDraft === "1" || rawDraft === "true";
   const answer = await runCommand(
     "app.custom.bundle",
     { app, ...(draft ? { draft: true } : {}) },
-    context,
+    stopOnClose(context, response),
   );
   if (response.closed) {
     return;
@@ -350,4 +327,4 @@ async function sendCustomAppFrame(
   response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.nonce));
   response.setHeader("content-type", "text/html; charset=utf-8");
   response.send(answer.result.html);
-}
+};
