@@ -252,7 +252,7 @@ export const ICON: Readonly<Record<Icon, LucideIcon>> = {
 };
 
 /** A tile's fill and its icon's color. */
-const TINT: Readonly<Record<Color, string>> = {
+export const TINT: Readonly<Record<Color, string>> = {
   sky: "bg-look-sky/15 text-look-sky",
   honey: "bg-look-honey/15 text-look-honey",
   sage: "bg-look-sage/15 text-look-sage",

@@ -47,22 +47,37 @@ export function useExports(): {
   return { problem, working, run };
 }
 
+/** Why the last export failed, and what the exports running say. */
+export function ExportFeedback({
+  problem,
+  working,
+}: {
+  readonly problem: string | undefined;
+  readonly working: ReadonlySet<string>;
+}): ReactNode {
+  return (
+    <>
+      {problem === undefined ? null : (
+        <span role="alert" className="text-[12.5px] text-destructive">
+          {problem}
+        </span>
+      )}
+      {working.size > 0 ? (
+        <span role="status" className="text-[12.5px] text-fg-3">
+          {[...working].join(" ")}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /** The app's download button that opens its exports, with what a running one says beside it. */
 export function DownloadMenu({ items }: { readonly items: readonly Download[] }): ReactNode {
   const { problem, working, run } = useExports();
   const busy = working.size > 0;
   return (
     <div className="flex items-center gap-2">
-      {problem === undefined ? null : (
-        <span role="alert" className="text-[12.5px] text-destructive">
-          {problem}
-        </span>
-      )}
-      {busy ? (
-        <span role="status" className="text-[12.5px] text-fg-3">
-          {[...working].join(" ")}
-        </span>
-      ) : null}
+      <ExportFeedback problem={problem} working={working} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

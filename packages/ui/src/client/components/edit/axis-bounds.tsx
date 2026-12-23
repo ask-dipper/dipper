@@ -10,14 +10,13 @@ import {
   type SeriesComponent,
   type YAxis,
 } from "@dipper/core/browser";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import type { ShownField } from "./fields.ts";
 import { kindOf } from "./field-summary.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
-import { MENU_BOX } from "./title-box.tsx";
-import { useTyped } from "./typed.ts";
+import { MENU_BOX, TypedInput } from "./title-box.tsx";
 
 export type BoundedComponent = SeriesComponent | ComboComponent;
 
@@ -95,43 +94,25 @@ function BoundInput({
   percent,
   onCommit,
 }: BoundInputProps): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
-  const shown = formatAxisBound(value, percent);
-  const onKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === "Enter") {
-      event.currentTarget.blur();
-    } else if (event.key === "Escape") {
-      putBack();
+  const keep = (text: string): Promise<void> | undefined => {
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      return value === undefined ? undefined : onCommit(undefined);
     }
+    const parsed = parseAxisBound(trimmed, percent);
+    return parsed === undefined || parsed === value ? undefined : onCommit(parsed);
   };
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-xs text-fg-2">{label}</span>
       <div className="relative">
-        <input
-          data-no-drag
+        <TypedInput
           inputMode="decimal"
           aria-label={ariaLabel}
           className={cn(MENU_BOX, percent && "pr-7")}
           placeholder={placeholder}
-          value={typed ?? shown}
-          onChange={(event) => {
-            type(event.target.value);
-          }}
-          onKeyDown={onKey}
-          onBlur={() => {
-            leave((text): Promise<void> | undefined => {
-              const trimmed = text.trim();
-              if (trimmed === "") {
-                return value === undefined ? undefined : onCommit(undefined);
-              }
-              const parsed = parseAxisBound(trimmed, percent);
-              if (parsed === undefined || parsed === value) {
-                return undefined;
-              }
-              return onCommit(parsed);
-            });
-          }}
+          value={formatAxisBound(value, percent)}
+          keep={keep}
         />
         {percent ? (
           <span
@@ -146,6 +127,18 @@ function BoundInput({
   );
 }
 
+/** The scale the axis shares, with the ends other charts set on it. */
+interface SharedScale {
+  readonly name: string;
+  readonly ends: AxisEnds;
+}
+
+const sharedScale = (
+  name: string | undefined,
+  ends: AxisEnds | undefined,
+): SharedScale | undefined =>
+  name === undefined || ends === undefined ? undefined : { name, ends };
+
 interface AxisRowProps {
   readonly heading?: string | undefined;
   readonly ariaPrefix: string;
@@ -158,17 +151,16 @@ interface AxisRowProps {
 function scaleConflict(
   end: "min" | "max",
   candidate: number | undefined,
-  scale: string | undefined,
-  scaleEnds: AxisEnds | undefined,
+  shared: SharedScale | undefined,
   percent: boolean,
 ): string | undefined {
-  if (scale === undefined || candidate === undefined) {
+  const sibling = shared?.ends[end];
+  if (shared === undefined || sibling === undefined || candidate === undefined) {
     return undefined;
   }
-  const sibling = scaleEnds?.[end];
-  return sibling !== undefined && candidate !== sibling
-    ? `Scale ${scale} sets ${end} to ${scaleEndLabel(sibling, percent)}.`
-    : undefined;
+  return candidate === sibling
+    ? undefined
+    : `Scale ${shared.name} sets ${end} to ${scaleEndLabel(sibling, percent)}.`;
 }
 
 const crossedEnds = (min: number | undefined, max: number | undefined): boolean =>
@@ -179,31 +171,28 @@ function boundError(
   end: "min" | "max",
   nextMin: number | undefined,
   nextMax: number | undefined,
-  scale: string | undefined,
-  scaleEnds: AxisEnds | undefined,
+  shared: SharedScale | undefined,
   percent: boolean,
 ): string | undefined {
   const candidate = end === "min" ? nextMin : nextMax;
-  const conflict = scaleConflict(end, candidate, scale, scaleEnds, percent);
+  const conflict = scaleConflict(end, candidate, shared, percent);
   if (conflict !== undefined) {
     return conflict;
   }
-  const shared = scale === undefined ? undefined : scaleEnds;
-  return crossedEnds(nextMin ?? shared?.min, nextMax ?? shared?.max)
+  return crossedEnds(nextMin ?? shared?.ends.min, nextMax ?? shared?.ends.max)
     ? "Min must be less than max."
     : undefined;
 }
 
 function boundPlaceholder(
   end: "min" | "max",
-  scale: string | undefined,
-  scaleEnds: AxisEnds | undefined,
+  shared: SharedScale | undefined,
   percent: boolean,
 ): string {
-  const sibling = scaleEnds?.[end];
-  return scale !== undefined && sibling !== undefined
-    ? `From ${scale}: ${scaleEndLabel(sibling, percent)}`
-    : "Auto";
+  const sibling = shared?.ends[end];
+  return shared === undefined || sibling === undefined
+    ? "Auto"
+    : `From ${shared.name}: ${scaleEndLabel(sibling, percent)}`;
 }
 
 interface AxisRowHeaderProps {
@@ -238,6 +227,11 @@ function AxisRowHeader({ heading, ariaPrefix, hasEnd, onReset }: AxisRowHeaderPr
   );
 }
 
+const ENDS = [
+  ["min", "Min"],
+  ["max", "Max"],
+] as const;
+
 function AxisRow({
   heading,
   ariaPrefix,
@@ -248,12 +242,13 @@ function AxisRow({
 }: AxisRowProps): ReactNode {
   const [error, setError] = useState<string | undefined>(undefined);
   const scale = axis !== undefined && "scale" in axis ? axis.scale : undefined;
+  const shared = sharedScale(scale, scaleEnds);
   const hasEnd = axis?.min !== undefined || axis?.max !== undefined;
 
   const commit = (end: "min" | "max", value: number | undefined): Promise<void> | undefined => {
     const nextMin = end === "min" ? value : axis?.min;
     const nextMax = end === "max" ? value : axis?.max;
-    const problem = boundError(end, nextMin, nextMax, scale, scaleEnds, percent);
+    const problem = boundError(end, nextMin, nextMax, shared, percent);
     if (problem !== undefined) {
       setError(problem);
       return undefined;
@@ -274,22 +269,17 @@ function AxisRow({
         }}
       />
       <div className="flex items-start gap-2">
-        <BoundInput
-          label="Min"
-          ariaLabel={`${ariaPrefix} min`}
-          value={axis?.min}
-          placeholder={boundPlaceholder("min", scale, scaleEnds, percent)}
-          percent={percent}
-          onCommit={(value): Promise<void> | undefined => commit("min", value)}
-        />
-        <BoundInput
-          label="Max"
-          ariaLabel={`${ariaPrefix} max`}
-          value={axis?.max}
-          placeholder={boundPlaceholder("max", scale, scaleEnds, percent)}
-          percent={percent}
-          onCommit={(value): Promise<void> | undefined => commit("max", value)}
-        />
+        {ENDS.map(([end, label]) => (
+          <BoundInput
+            key={end}
+            label={label}
+            ariaLabel={`${ariaPrefix} ${end}`}
+            value={axis?.[end]}
+            placeholder={boundPlaceholder(end, shared, percent)}
+            percent={percent}
+            onCommit={(value): Promise<void> | undefined => commit(end, value)}
+          />
+        ))}
       </div>
       {error === undefined ? null : (
         <p role="alert" className="text-xs text-destructive">

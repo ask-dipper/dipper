@@ -17,12 +17,12 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Problem } from "../../states/problem.tsx";
 import type { AlertCommands } from "../../stack-api.ts";
-import { errorMessage } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { cronOf, DEFAULT_TIMING, ScheduleChoices, type Timing } from "./schedule.tsx";
 
-export type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
+type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
 /** The schedule in words, whose cron parser loads the first time the form shows. */
 const ScheduleWords = lazy(async () => {
@@ -86,24 +86,6 @@ function previewWords({ triggered, row }: CheckResult): string {
   return values.length === 0 ? `${verdict}.` : `${verdict}: ${values.join(", ")}.`;
 }
 
-/** Runs one thing at a time, and keeps why the last one failed. */
-function useWork() {
-  const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const run = (work: () => Promise<void>) => {
-    setBusy(true);
-    setProblem(undefined);
-    void work()
-      .catch((error: unknown) => {
-        setProblem(errorMessage(error));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
-  return { problem, busy, run };
-}
-
 const FIRST: Omit<Draft, "measure"> = {
   comparison: "above",
   threshold: "",
@@ -115,7 +97,7 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
   const [preview, setPreview] = useState<string>();
   const [made, setMade] = useState<AlertView>();
-  const { problem, busy, run } = useWork();
+  const { problem, busy, run } = useAction({ again: true });
   const change = (changes: Partial<Draft>) => {
     setDraft({ ...draft, ...changes });
     setPreview(undefined);
