@@ -63,8 +63,7 @@ function sqlReads(sql: string): SqlReads {
   return { names, inputs };
 }
 
-/** The app's own dataset of that name, never what every object has, such as constructor. */
-export function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
+function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
   return Object.hasOwn(datasets, name) ? datasets[name] : undefined;
 }
 

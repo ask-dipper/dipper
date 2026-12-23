@@ -10,7 +10,6 @@ import {
   type DriverNode,
   type DriverRelation,
   type DatasetResult,
-  datasetAt,
 } from "@dipper/contracts";
 import {
   evaluateFormula,
@@ -94,7 +93,8 @@ function extractMetricValues(node: DriverNode, result: DatasetResult): MetricVal
 // A limit can hide all but one group. Derived datasets can also return multiple
 // rows without declaring a grouping, so check the results of both periods.
 function scalarPeriods(name: string, datasets: App["datasets"], result: DatasetResult): boolean {
-  const dataset = datasetAt(datasets ?? {}, name);
+  const dataset =
+    datasets !== undefined && Object.hasOwn(datasets, name) ? datasets[name] : undefined;
   if (dataset !== undefined && datasetGrouping(dataset).length > 0) {
     return false;
   }

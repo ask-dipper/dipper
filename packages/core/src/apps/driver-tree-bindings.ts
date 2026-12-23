@@ -13,7 +13,6 @@ import {
   type Dataset,
   type Input,
   groupedOf,
-  datasetAt,
 } from "@dipper/contracts";
 import { MAX_FORMULA_CHILDREN, parseFormula } from "./kinds/driver-tree-formula.ts";
 
@@ -101,7 +100,7 @@ function bindingProblem(
   datasets: Readonly<Record<string, Dataset>>,
 ): string[] {
   const { id, node } = item;
-  const dataset = datasetAt(datasets, node.dataset);
+  const dataset = Object.hasOwn(datasets, node.dataset) ? datasets[node.dataset] : undefined;
   if (dataset === undefined) {
     return [
       `${componentId}'s node ${id} reads dataset ${node.dataset}, which the app doesn't declare.`,
@@ -142,7 +141,8 @@ function comparingDateInput(
   inputs: Readonly<Record<string, Input>>,
 ): string | undefined {
   for (const dsName of [name, ...datasetsRead(datasets, name)]) {
-    const inputName = dateInputOf(datasetAt(datasets, dsName));
+    const dataset = Object.hasOwn(datasets, dsName) ? datasets[dsName] : undefined;
+    const inputName = dateInputOf(dataset);
     if (
       inputName !== undefined &&
       Object.hasOwn(inputs, inputName) &&

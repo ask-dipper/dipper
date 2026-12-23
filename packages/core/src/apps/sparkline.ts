@@ -14,7 +14,6 @@ import {
   type Component,
   type CubeDataset,
   type Dataset,
-  datasetAt,
 } from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
@@ -91,7 +90,7 @@ export function sparklineProblems(app: App): string[] {
 function kpiSparklineProblems(component: KpiComponent, datasets: Datasets): string[] {
   const { id } = component;
   const source = sparklineSource(component);
-  const own = datasetAt(datasets, component.dataset);
+  const own = Object.hasOwn(datasets, component.dataset) ? datasets[component.dataset] : undefined;
   if (source === undefined || own === undefined) {
     return [];
   }
@@ -100,7 +99,7 @@ function kpiSparklineProblems(component: KpiComponent, datasets: Datasets): stri
     return problem === undefined ? [] : [`${id} has sparkline: true, but ${problem}`];
   }
   const name = source.dataset;
-  const named = datasetAt(datasets, name);
+  const named = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
   if (named === undefined) {
     return [`${id}'s sparkline reads dataset ${name}, which the app doesn't declare.`];
   }
