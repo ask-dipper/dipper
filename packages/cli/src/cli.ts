@@ -33,7 +33,9 @@ async function showHelp(
   let scoped;
   try {
     if (email !== undefined) {
-      const context = await contextFor((await localConfig(io)).config, email, { name: "cli" });
+      const { config } = await localConfig(io);
+      const surface = { name: "cli", via: "process", scope: "write" } as const;
+      const context = await contextFor(config, email, surface);
       scoped = commandsFor(context);
     }
   } catch (error) {

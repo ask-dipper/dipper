@@ -1,7 +1,9 @@
 // Signing in to a hosted Dipper with a device code, and the sign-ins kept on the person's computer.
 import { readFile, stat } from "node:fs/promises";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
+import { deviceScope } from "@dipper/core";
 import {
   closeHosts,
   deviceRoutes,
@@ -13,7 +15,7 @@ import {
 
 afterEach(closeHosts);
 
-const GRANTED = { scope: "read write" };
+const GRANTED = { scope: "write machine:sams-laptop" };
 
 describe("dipper login", () => {
   test("waits for the approval, keeps the sign-in private, and never prints it", async () => {
@@ -37,7 +39,8 @@ describe("dipper login", () => {
     const file = join(home, ".config/dipper/credentials.json");
     expect(await readFile(file, "utf8")).toContain("session-token");
     expect((await stat(file)).mode & 0o777).toBe(0o600);
-    expect(host.got[0]?.body).toEqual({ client_id: "dipper-cli", scope: "read write" });
+    const machine = { scope: "write", machine: hostname() } as const;
+    expect(host.got[0]?.body).toEqual({ client_id: "dipper-cli", scope: deviceScope(machine) });
     expect(host.got[1]?.body).toEqual({
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code: "device-code",
@@ -73,14 +76,16 @@ describe("dipper login", () => {
     expect(printed(await run(["login", reads.url, "--read-only"]))).toMatchObject({
       result: { scope: "read" },
     });
-    expect(reads.got[0]?.body).toEqual({ client_id: "dipper-cli", scope: "read" });
+    expect(reads.got[0]?.body).toMatchObject({
+      scope: deviceScope({ scope: "read", machine: hostname() }),
+    });
     const writes = await startHost(deviceRoutes([GRANTED]));
     const login = await run(["login", writes.url, "--read-only"]);
     expect(login.code).toBe(1);
     expect(login.err).toContain("not the read-only one asked for");
   });
 
-  test("the person can narrow the sign-in to reading as they approve it", async () => {
+  test("believes a server that gives less than was asked", async () => {
     const host = await startHost(deviceRoutes([{ scope: "read" }]));
     const { run } = await laptop();
     expect(printed(await run(["login", host.url]))).toMatchObject({ result: { scope: "read" } });

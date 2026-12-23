@@ -1,20 +1,23 @@
-// What the CLI on the stack's own machine sends the stack's web server to run a command as a
-// person it names with --as (concept/commands.md). Whoever holds DIPPER_AUTH_SECRET can already
-// act as anyone, so the token proves only that, for one minute. Its key is derived for this purpose
-// alone, so no other signed token can stand in for it, nor it for another.
-import { createHmac, timingSafeEqual } from "node:crypto";
-import Type, { type Static } from "typebox";
+// The operator credential: how a CLI on the server's own machine calls the running web server as
+// a person (concept/hosting.md#the-cli-and-the-web-server). Whoever can read DIPPER_AUTH_SECRET
+// already runs the stack, so the token proves that and names the person. It lasts one minute, and
+// its key, prefix and audience are its own, so no render token, access token, session or personal
+// token can stand in for it, nor it for them. Its own module, `@dipper/core/operator-token`, so
+// the CLI can sign one without loading the rest of core.
+import Type from "typebox";
 import { Value } from "typebox/value";
+import { openBody, signBody } from "./signed-body.ts";
 
-const LIFETIME_S = 60;
+/** Long enough for a slow start of the request, and too short to be worth keeping. */
+export const OPERATOR_TOKEN_LIFETIME_S = 60;
 
-/** How far this machine's clock may step back between signing and checking. */
-const CLOCK_STEP_S = 5;
-
-const KEY_DOMAIN = "dipper:operator-token:v1";
+const PURPOSE = "dipper:operator-token:v1";
+const PREFIX = "dipperop";
+const AUDIENCE = "dipper:web-server";
 
 const Payload = Type.Object(
   {
+    aud: Type.Literal(AUDIENCE),
     email: Type.String({ minLength: 1 }),
     iat: Type.Integer(),
     exp: Type.Integer(),
@@ -22,53 +25,35 @@ const Payload = Type.Object(
   { additionalProperties: false },
 );
 
-function digestOf(secret: string, body: string): Buffer {
-  const key = createHmac("sha256", secret).update(KEY_DOMAIN).digest();
-  return createHmac("sha256", key).update(body).digest();
+/**
+ * Signs a one-minute credential to call the web server as this person, sent as
+ * `Authorization: Bearer <token>`.
+ */
+export function signOperatorToken(
+  secret: string,
+  email: string,
+  now: () => Date = () => new Date(),
+): string {
+  const iat = Math.floor(now().getTime() / 1000);
+  const claims = { aud: AUDIENCE, email, iat, exp: iat + OPERATOR_TOKEN_LIFETIME_S };
+  return `${PREFIX}.${signBody({ secret, purpose: PURPOSE }, claims)}`;
 }
 
-const seconds = (at: Date): number => Math.floor(at.getTime() / 1000);
-
-/** Signs a token that lets the CLI act as this email for a minute. */
-export function signOperatorToken(secret: string, email: string, now: Date): string {
-  const iat = seconds(now);
-  const payload: Static<typeof Payload> = { email, iat, exp: iat + LIFETIME_S };
-  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${body}.${digestOf(secret, body).toString("base64url")}`;
-}
-
-function payloadOf(body: string): Static<typeof Payload> | undefined {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    return Value.Check(Payload, parsed) ? parsed : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/** Whether the signature is this body's own, in its one spelling. */
-function isSigned(secret: string, body: string, signature: string): boolean {
-  const expected = digestOf(secret, body);
-  const actual = Buffer.from(signature, "base64url");
-  return (
-    actual.length === expected.length &&
-    actual.toString("base64url") === signature &&
-    timingSafeEqual(expected, actual)
-  );
-}
-
-const isCurrent = ({ iat, exp }: Static<typeof Payload>, at: number): boolean =>
-  at < exp && iat <= at + CLOCK_STEP_S && exp - iat === LIFETIME_S;
-
-/** The email the token names, or undefined when it is forged, malformed, or out of date. */
-export function verifyOperatorToken(secret: string, token: string, now: Date): string | undefined {
-  const [body = "", signature = "", ...rest] = token.split(".");
-  if (rest.length > 0 || !isSigned(secret, body, signature)) {
+/** The person an operator credential names, or undefined when it isn't valid now. */
+export function verifyOperatorToken(
+  secret: string,
+  token: string,
+  now: () => Date = () => new Date(),
+): { readonly email: string } | undefined {
+  const claims = token.startsWith(`${PREFIX}.`)
+    ? openBody({ secret, purpose: PURPOSE }, token.slice(PREFIX.length + 1))
+    : undefined;
+  const seconds = Math.floor(now().getTime() / 1000);
+  if (!Value.Check(Payload, claims) || seconds >= claims.exp || claims.iat > seconds + 5) {
     return undefined;
   }
-  const payload = payloadOf(body);
-  return payload !== undefined && isCurrent(payload, seconds(now)) ? payload.email : undefined;
+  // A longer life than Dipper signs is no token of Dipper's.
+  return claims.exp - claims.iat === OPERATOR_TOKEN_LIFETIME_S
+    ? { email: claims.email }
+    : undefined;
 }

@@ -1,19 +1,14 @@
 // A saved sign-in as the server sees it: whose it is, and ending it.
-import { fits, SignedInAs } from "@dipper/core/browser";
-import { ServerError } from "./errors.ts";
-import { jsonOf, send, textOf } from "./http.ts";
+import { fits, Whose } from "@dipper/core/browser";
+import type { Caller } from "../caller.ts";
+import { send, textOf } from "./http.ts";
 
 const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
-/** Whose sign-in it is, or undefined when the server no longer knows it. */
-export async function emailOf(origin: string, token: string): Promise<string | undefined> {
-  const url = new URL("/api/auth/get-session", origin);
-  const reply = await send(url, { method: "GET", headers: bearer(token) });
-  const value = await jsonOf(url, reply);
-  if (reply.status >= 500 || reply.status === 404) {
-    throw new ServerError("unexpected", `${origin} answered ${String(reply.status)}.`);
-  }
-  return fits(SignedInAs, value) ? value.user.email : undefined;
+/** Whose sign-in it is, or undefined on a server too old to say. Throws when it has ended. */
+export async function emailOf(caller: Caller): Promise<string | undefined> {
+  const answer = await caller.call("whoami", {});
+  return answer.ok && fits(Whose, answer.result) ? answer.result.email : undefined;
 }
 
 /** Ends the sign-in on the server. Says whether the server answered that it did. */

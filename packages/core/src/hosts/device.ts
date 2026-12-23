@@ -26,5 +26,5 @@ export const DeviceError = Type.Object({
   error_description: Type.Optional(Type.String()),
 });
 
-/** GET /api/auth/get-session, which says whose sign-in a credential is. */
-export const SignedInAs = Type.Object({ user: Type.Object({ email: Type.String() }) });
+/** The part of whoami's answer that says whose sign-in a credential is. */
+export const Whose = Type.Object({ email: Type.String() });

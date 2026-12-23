@@ -31,14 +31,18 @@ afterAll(async () => {
 
 /** Runs a command as the person, with the mirror or without it. */
 async function run(email: string, name: string, input: unknown, mirrored: boolean) {
-  const context = await contextFor(config, email, { name: "cli" });
+  const context = await contextFor(config, email, { name: "cli", via: "process", scope: "write" });
   return runCommand(name, input, { ...context, homeChoices, ...(mirrored ? { homeMirror } : {}) });
 }
 
 describe("the Home mirror against Cube", () => {
   it("reads each of Acme's metrics for Home, for the default days and a person's own", async () => {
     await homeChoices.setRange("priya@acme.com", { unit: "week", count: 4, current: false }, "");
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const refreshed = await refreshHomeMirror({ ...context, homeChoices, homeMirror });
     // Four metrics over the last 7 completed days, and again over Priya's 4 weeks.
     expect(refreshed).toEqual({ tiles: 8, failed: 0 });

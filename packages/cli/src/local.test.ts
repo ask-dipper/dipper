@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "bun:test";
-import { signOperatorToken, verifyOperatorToken, writeServerAddress } from "@dipper/core";
+import { verifyOperatorToken, writeServerAddress } from "@dipper/core";
 import { closeHosts, json, laptop, printed, startHost } from "../test/fake-host.ts";
 
 afterEach(closeHosts);
@@ -51,7 +51,7 @@ describe("--as", () => {
     expect(printed(await run([...AS_SAM, "calendar.get"]))).toEqual(FORWARDED);
     const [scheme, token = ""] = (host.got[0]?.headers.authorization ?? "").split(" ");
     expect(scheme).toBe("Bearer");
-    expect(verifyOperatorToken(SECRET, token, new Date())).toBe("sam@acme.com");
+    expect(verifyOperatorToken(SECRET, token)).toEqual({ email: "sam@acme.com" });
   });
 
   test("picks the person on a stack without sign-in", async () => {
@@ -134,10 +134,4 @@ test("help lists the registry's commands without a sign-in", async () => {
   expect((await run(["help", "nothing.here"])).code).toBe(1);
   expect((await run(["--version"])).out).toMatch(/^\d+\.\d+\.\d+/);
   expect((await run(["calendar.get", "--nope"])).code).toBe(1);
-});
-
-test("an operator token lasts a minute", () => {
-  const at = new Date("2026-03-01T12:00:00Z");
-  const token = signOperatorToken(SECRET, "sam@acme.com", at);
-  expect(verifyOperatorToken(SECRET, token, new Date("2026-03-01T12:01:01Z"))).toBeUndefined();
 });

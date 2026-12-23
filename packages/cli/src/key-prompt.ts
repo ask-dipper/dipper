@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fits, KeyForm, publicHostField } from "@dipper/core/browser";
 import type { Caller } from "./caller.ts";
-import { CallError, say, type Output } from "./io.ts";
+import { CallError, complain, type Output } from "./io.ts";
 import { ask, isTerminal, type Terminal } from "./prompt.ts";
 
 export const KEY_COMMAND = "source.key.set";
@@ -116,7 +116,7 @@ export async function keyInput(
   }
   if ("values" in input) {
     if (inArgument) {
-      say(
+      complain(
         io,
         "the key is in this command line, so your shell's history has it. Leave out values to type it hidden, or use --input-file.",
       );

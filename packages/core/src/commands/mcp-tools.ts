@@ -228,7 +228,8 @@ async function toolsNow(context: Context, id: string): Promise<ServerTools> {
   return { server, tools, ...(await mcpUsesOf(context, server)) };
 }
 
-function refuseUse(use: McpUse, server: McpServer, { confirmed }: Context): void {
+/** On the CLI the person runs the call themselves, as they do any write, so nobody is left to ask. */
+function refuseUse(use: McpUse, server: McpServer, { confirmed, surface }: Context): void {
   if (use === "never") {
     throw new CommandError(
       "forbidden",
@@ -241,7 +242,7 @@ function refuseUse(use: McpUse, server: McpServer, { confirmed }: Context): void
       "The MCP server's address or sign-in changed since the person was asked, so nothing was sent. Ask again.",
     );
   }
-  if (use === "ask" && confirmed === undefined) {
+  if (use === "ask" && confirmed === undefined && surface.name !== "cli") {
     throw new CommandError("forbidden", "This tool asks first, and the person hasn't allowed it.");
   }
 }

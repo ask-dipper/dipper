@@ -1,7 +1,7 @@
 // Runs a call on a Dipper on another machine: a command, its help, or `dipper mcp`.
 import type { Arguments } from "../arguments.ts";
 import { runCall } from "../execute.ts";
-import { argumentError, reportFailure, say, type Output } from "../io.ts";
+import { argumentError, complain, reportFailure, type Output } from "../io.ts";
 import { callerAt } from "./host-commands.ts";
 import { remoteHelp } from "./help.ts";
 import { bridgeMcp } from "./mcp.ts";
@@ -21,7 +21,7 @@ async function runMcpOn(host: RemoteHost, { values, positionals }: Arguments, io
   if (io.streams === undefined) {
     return reportFailure(io, "not_set_up", "dipper mcp needs stdin and stdout.");
   }
-  say(io, `MCP is connected to ${host.url}.`);
+  complain(io, `MCP is connected to ${host.url}.`);
   const { credential, url } = host;
   await bridgeMcp({
     ...io.streams,
@@ -31,7 +31,7 @@ async function runMcpOn(host: RemoteHost, { values, positionals }: Arguments, io
       signInHint: `Your sign-in to ${url} has ended or can't be used here. Run dipper login ${url}.`,
     },
     say: (text) => {
-      say(io, text);
+      complain(io, text);
     },
   });
   return 0;

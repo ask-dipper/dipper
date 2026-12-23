@@ -19,6 +19,13 @@ export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { accessLists, readAccessFile } from "./access/file.ts";
+export {
+  DEVICE_CLIENT,
+  deviceScope,
+  readDeviceScope,
+  type DeviceRequest,
+} from "./access/device-request.ts";
+export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -35,7 +42,13 @@ export {
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export {
+  contextFor,
+  isTimeZone,
+  pagesUrlOf,
+  readClientConfig,
+  type ContextOptions,
+} from "./context.ts";
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
 export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
@@ -139,7 +152,6 @@ export {
   type FollowedNow,
   type ReadsCommand,
 } from "./loads/following.ts";
-export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { readServerAddress, writeServerAddress } from "./web/server-address.ts";
 export {
   readHosts,

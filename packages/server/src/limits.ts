@@ -33,7 +33,16 @@ export function authAddress(
 export const RATE_LIMIT = {
   enabled: true,
   storage: "memory",
-  customRules: { "/sign-in/magic-link": { window: 60, max: 3 } },
+  customRules: {
+    "/sign-in/magic-link": { window: 60, max: 3 },
+    // Asking for a code needs no sign-in, and adds a row until it expires.
+    "/device/code": { window: 60, max: 10 },
+    // The CLI asks every 5 seconds, so this leaves room for two at one address.
+    "/device/token": { window: 60, max: 30 },
+    "/device": { window: 60, max: 10 },
+    "/device/approve": { window: 60, max: 10 },
+    "/device/deny": { window: 60, max: 10 },
+  },
 } satisfies BetterAuthOptions["rateLimit"];
 
 /** The most links one email gets in an hour. */

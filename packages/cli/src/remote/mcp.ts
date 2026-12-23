@@ -4,18 +4,16 @@
 // Stdout carries only JSON-RPC, one message a line.
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
+import { isRecord, parsedJson } from "@dipper/core";
 import { messageOf } from "../io.ts";
 import { piecesOf, send, textOf, type HttpReply } from "./http.ts";
 import { headersFor, type Server } from "./server.ts";
 
 type Fields = Readonly<Record<string, unknown>>;
 
-const isFields = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const fieldsAt = (value: Fields, key: string): Fields => {
   const found = value[key];
-  return isFields(found) ? found : {};
+  return isRecord(found) ? found : {};
 };
 
 const textAt = (value: Fields, key: string): string | undefined => {
@@ -25,15 +23,8 @@ const textAt = (value: Fields, key: string): string | undefined => {
 
 /** The JSON on a line, or undefined for a line that isn't an MCP message. */
 function messageIn(line: string): Fields | undefined {
-  try {
-    const value: unknown = JSON.parse(line);
-    return isFields(value) ? value : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  const value = parsedJson(line);
+  return isRecord(value) ? value : undefined;
 }
 
 /** Header values hold visible ASCII. The MCP spec sends any other text as base64 in a marker. */

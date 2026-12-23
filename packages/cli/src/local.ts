@@ -67,7 +67,12 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
     const report = (error: unknown) => {
       complain(io, error);
     };
-    return contextFor(config, email, { name: "cli" }, { report, stores });
+    return contextFor(
+      config,
+      email,
+      { name: "cli", via: "process", scope: "write" },
+      { report, stores },
+    );
   };
   const context = async (): Promise<Context> => {
     opened ??= open();
@@ -104,7 +109,7 @@ function operatorCaller(config: Config, server: URL, email: string): Caller {
     url: server.origin,
     ...(auth === undefined
       ? { as: email }
-      : { credential: () => signOperatorToken(auth.secret, email, new Date()) }),
+      : { credential: () => signOperatorToken(auth.secret, email) }),
     signInHint: `${server.origin} doesn't take commands from this CLI.`,
   });
 }

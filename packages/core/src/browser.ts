@@ -22,7 +22,7 @@ export {
 export { CommandEnvelope } from "./command-envelope.ts";
 export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
 export { fits } from "./schema/fits.ts";
-export { DeviceCode, DeviceError, DeviceToken, SignedInAs } from "./hosts/device.ts";
+export { DeviceCode, DeviceError, DeviceToken, Whose } from "./hosts/device.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { parsedJson } from "./json.ts";
@@ -31,6 +31,7 @@ export {
   AccessList,
   AccessResult,
   AuthRedirect,
+  DeviceAuthorization,
   McpClient,
   Session,
   GroupInfo,
@@ -38,6 +39,7 @@ export {
   PersonInfo,
   ScopeMembers,
 } from "./access/result.ts";
+export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { AppCheck } from "./apps/check-result.ts";
 export {
   ANSWER,

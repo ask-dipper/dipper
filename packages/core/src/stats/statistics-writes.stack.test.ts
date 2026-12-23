@@ -35,7 +35,11 @@ async function freezeCustomers(repo: string): Promise<void> {
 it("runs all six statistics commands against Acme's planted cases", async () => {
   const config = readTestStack();
   await freezeCustomers(config.repoDir);
-  const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const context = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const query = {
     measures: ["orders.count", "orders.order_value"],
     timeDimensions: [

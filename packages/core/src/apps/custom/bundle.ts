@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
+import { needsWebServer } from "../../kept.ts";
 import type { CustomBundleOutput } from "./bundler.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomBundleResult } from "./schema.ts";
@@ -109,9 +110,10 @@ export async function bundleCustomPackage(
 ): Promise<CustomBundleResult> {
   const bundler = context.bundleCustomApp;
   if (bundler === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Custom app bundling isn't configured on this surface. Open the app in Dipper's web server.",
+    throw needsWebServer(
+      context,
+      "Compiling a custom app",
+      "This web server has nothing to compile custom apps with.",
     );
   }
   const pkg = await readCustomPackage(context, id, draft);

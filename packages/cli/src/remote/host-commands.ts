@@ -49,6 +49,19 @@ function showApproval(settings: ClientSettings, io: Output) {
   };
 }
 
+/** Whose sign-in it is. A connection that breaks here loses the name and keeps the sign-in. */
+async function emailAt(caller: Caller, io: Output): Promise<string | undefined> {
+  try {
+    return await emailOf(caller);
+  } catch (error) {
+    if (!(error instanceof ServerError) || !error.passing) {
+      throw error;
+    }
+    complain(io, `you are signed in, but Dipper didn't say as whom: ${error.message}`);
+    return undefined;
+  }
+}
+
 /** Ends a sign-in the CLI no longer needs. The new one works either way. */
 async function endOld(url: string, token: string, io: Output): Promise<void> {
   try {
@@ -80,13 +93,18 @@ async function login({ values, positionals }: Arguments, io: Output): Promise<nu
   const settings = settingsOf(io);
   const url = originOf(typed);
   const before = (await readHosts(settings.configDir)).hosts.find((host) => host.url === url);
-  const granted = await deviceLogin(url, values["read-only"] === true ? "read" : "write", {
-    pause: io.pause ?? delay,
-    now: Date.now,
-    show: showApproval(settings, io),
-    userAgent: userAgent(),
-  });
-  const email = await emailOf(url, granted.token);
+  const scope = values["read-only"] === true ? "read" : "write";
+  const granted = await deviceLogin(
+    url,
+    { scope, machine: hostname() },
+    {
+      pause: io.pause ?? delay,
+      now: Date.now,
+      show: showApproval(settings, io),
+      userAgent: userAgent(),
+    },
+  );
+  const email = await emailAt(callerAt({ url, credential: granted.token, via: "signin" }), io);
   const signedInAt = new Date().toISOString();
   const host = named({ url, ...granted, signedInAt }, values.name ?? before?.name, email);
   await saveHost(settings.configDir, host);
@@ -178,16 +196,18 @@ async function status(args: Arguments, io: Output): Promise<number> {
   const { host } = target;
   const server = await serverVersion(host.url);
   // Any read proves the credential, and every server has this one.
-  const answer = await callerAt(host).call("command.list", {});
+  const caller = callerAt(host);
+  const answer = await caller.call("command.list", {});
   if (!answer.ok) {
     return outputEnvelope(io, answer);
   }
+  const email = (await emailOf(caller)) ?? host.email;
   return outputEnvelope(io, {
     ok: true,
     result: {
       url: host.url,
       via: host.via,
-      ...(host.email === undefined ? {} : { email: host.email }),
+      ...(email === undefined ? {} : { email }),
       scope: await scopeOf(host, io),
       ...(server === undefined ? {} : { serverVersion: server }),
       cliVersion: version,

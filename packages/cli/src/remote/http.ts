@@ -4,6 +4,7 @@
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { Socket } from "node:net";
+import { parsedJson } from "@dipper/core";
 import { ServerError } from "./errors.ts";
 
 /** How long an address may take to accept a connection. The reply itself may take minutes. */
@@ -138,14 +139,5 @@ export async function textOf(url: URL, reply: HttpReply): Promise<string> {
 
 /** The reply as JSON, or undefined when it isn't JSON, such as a proxy's error page. */
 export async function jsonOf(url: URL, reply: HttpReply): Promise<unknown> {
-  const text = await textOf(url, reply);
-  try {
-    const value: unknown = JSON.parse(text);
-    return value;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return parsedJson(await textOf(url, reply));
 }

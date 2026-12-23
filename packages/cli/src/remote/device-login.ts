@@ -1,19 +1,24 @@
 // Signs in with a device code (RFC 8628) through Better Auth's device authorization: the CLI asks
 // for a code, the person approves it in a browser where they are signed in, and the CLI polls until
 // it is given a credential.
+import {
+  DEVICE_CLIENT,
+  deviceScope,
+  readDeviceScope,
+  type DeviceRequest,
+} from "@dipper/core/device-request";
 import { DeviceCode, DeviceError, DeviceToken, fits } from "@dipper/core/browser";
 import { CallError } from "../io.ts";
 import { ServerError } from "./errors.ts";
 import { jsonOf, send, type HttpReply } from "./http.ts";
 
-const CLIENT_ID = "dipper-cli";
 const GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
 /** RFC 8628's pace when the server names none, and how much slower to go each time it asks. */
 const DEFAULT_INTERVAL_S = 5;
 const SLOWER_S = 5;
 
-export type Scope = "read" | "write";
+type Scope = DeviceRequest["scope"];
 
 export interface Granted {
   readonly token: string;
@@ -99,28 +104,31 @@ const expired = (origin: string): CallError =>
     `The code expired before it was approved. Run dipper login ${origin} again.`,
   );
 
-/** The scope granted. The person can narrow it as they approve, and never widen it. */
+/** What the server says the sign-in may do: at most what was asked. A server that says nothing gave that. */
 function grantedScope(asked: Scope, said: string | undefined): Scope {
-  const scopes = (said ?? "").split(" ").filter((scope) => scope !== "");
-  if (asked === "write") {
-    return scopes.length === 0 || scopes.includes("write") ? "write" : "read";
+  const given = said === undefined || said === "" ? asked : readDeviceScope(said)?.scope;
+  if (given === undefined) {
+    throw new CallError(
+      "upstream",
+      "The server didn't say what this sign-in may do, so the CLI didn't keep it.",
+    );
   }
-  if (scopes.includes("write")) {
+  if (asked === "read" && given === "write") {
     throw new CallError(
       "upstream",
       "The server gave a sign-in that can make changes, not the read-only one asked for, so the CLI didn't keep it.",
     );
   }
-  return "read";
+  return given;
 }
 
 /** Signs in, and gives the credential. Throws a CallError when it is denied or expires. */
 export async function deviceLogin(
   origin: string,
-  scope: Scope,
+  request: DeviceRequest,
   { pause, now, show, userAgent }: LoginSteps,
 ): Promise<Granted> {
-  const asked = { client_id: CLIENT_ID, scope: scope === "read" ? "read" : "read write" };
+  const asked = { client_id: DEVICE_CLIENT, scope: deviceScope(request) };
   const started = await post(origin, "/api/auth/device/code", asked, userAgent);
   const code = started.value;
   if (started.reply.status !== 200 || !fits(DeviceCode, code)) {
@@ -129,7 +137,7 @@ export async function deviceLogin(
   show(approvalPage(origin, code), code.user_code);
   const ends = now() + code.expires_in * 1000;
   let interval = code.interval ?? DEFAULT_INTERVAL_S;
-  const poll = { grant_type: GRANT, device_code: code.device_code, client_id: CLIENT_ID };
+  const poll = { grant_type: GRANT, device_code: code.device_code, client_id: DEVICE_CLIENT };
   while (now() < ends) {
     await pause(interval * 1000);
     try {
@@ -139,7 +147,7 @@ export async function deviceLogin(
       );
       if ("granted" in found) {
         const { token, scope: said } = found.granted;
-        return { token, scope: grantedScope(scope, said) };
+        return { token, scope: grantedScope(request.scope, said) };
       }
       interval += found.slower;
     } catch (error) {

@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
+import type { Surface } from "../command.ts";
 import { aiAdmin, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
 import { ACCESS, failed, logOf } from "./client-repo.ts";
 
@@ -86,11 +87,20 @@ describe("ai.key.set", () => {
     expect(fake.asked).toHaveLength(before);
   });
 
-  it("takes one only from an admin signed in on the web, never with the key in an error", async () => {
+  it("takes one from an admin on the CLI, unless their sign-in only reads", async () => {
+    const admin = await aiAdmin(gateway());
+    const from = async (surface: Surface) => admin.run("ai.key.set", theKey(), { surface });
+    expect(await from({ name: "cli", via: "signin", scope: "read" })).toMatchObject(
+      code("forbidden"),
+    );
+    expect(await from({ name: "cli", via: "signin", scope: "write" })).toMatchObject({ ok: true });
+  });
+
+  it("takes one only from an admin who signed in, never with the key in an error", async () => {
     const admin = await aiAdmin(gateway());
     const refused = [
       await admin.run("ai.key.set", theKey(), { surface: { name: "web", via: "picker" } }),
-      await admin.run("ai.key.set", theKey(), { surface: { name: "cli" } }),
+      await admin.run("ai.key.set", theKey(), { surface: { name: "web", via: "token" } }),
       await admin.run("ai.key.set", theKey(), { surface: { name: "chat" } }),
       await admin.run("ai.key.set", theKey(), {
         person: findPerson(ACCESS, "omar@acme.com"),

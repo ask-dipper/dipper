@@ -142,13 +142,8 @@ export function deviceRoutes(
       const token = { access_token: "session-token", token_type: "Bearer", expires_in: 604_800 };
       json(response, { ...token, ...answer });
     },
-    "/api/auth/get-session": ({ headers }, response) => {
-      json(
-        response,
-        headers.authorization === "Bearer session-token"
-          ? { session: { id: "s" }, user: { email: "sam@acme.com" } }
-          : null,
-      );
+    "/api/commands/whoami": (_got, response) => {
+      json(response, { ok: true, result: { email: "sam@acme.com", role: "viewer" } });
     },
     "/api/auth/sign-out": (_got, response) => {
       json(response, { success: true });

@@ -31,6 +31,20 @@ page works on its own.
 If your session expires while you’re looking at an app, signing in again brings
 you back to the same page with your filters intact.
 
+## Allow the Dipper CLI
+
+When you run `dipper login` in a terminal, or an agent on your computer runs it for you, it shows a
+code and a link.
+
+1. Open the link in the browser where you’re signed in to Dipper.
+2. Check that the page shows the **same code** as your terminal, and the name of your computer. Only
+   carry on if you just started this yourself. If someone sent you the link, choose **Don’t allow**.
+3. Read what the CLI may do, then choose **Allow reading and changes** or, after
+   `dipper login --read-only`, **Allow reading only**.
+
+The CLI then works as you, with your role and groups. It stays signed in until you run
+`dipper logout` or go seven days without using it.
+
 ## Troubleshooting
 
 - **“Dipper works on bigger screens!”** You opened the web app on a phone.

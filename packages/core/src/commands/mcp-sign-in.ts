@@ -1,6 +1,6 @@
 // Signing in to MCP servers, and the shared keys and client secrets admins save
-// (concept/mcp-servers.md#sign-ins-and-keys). All of it happens in the web app's Settings, so no
-// secret or sign-in passes through a model.
+// (concept/mcp-servers.md#sign-ins-and-keys). All of it happens in the web app's Settings or on
+// the CLI, so no secret or sign-in passes through a model.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -17,25 +17,25 @@ import {
 import {
   connectsAs,
   MCP_MANAGERS,
-  mcpInWebApp,
+  mcpInPerson,
   mcpPerson,
   mcpServer,
   refuseSignInClient,
 } from "./mcp-access.ts";
 
-const WEB_ONLY = { mcp: false, agent: false, webSession: true } as const;
+const IN_PERSON = { mcp: false, agent: false, webSession: true } as const;
 
 export const mcpSignInStart = defineCommand({
   name: "mcp.signin.start",
   description:
-    "Starts signing you in to an MCP server as yourself, and gives the provider's page to open.",
+    "Starts signing you in to an MCP server as yourself, and gives the provider's page to open in the browser where you are signed in to Dipper, which finishes it.",
   input: Type.Object({ server: McpServerId, page: McpPage }, { additionalProperties: false }),
   output: McpSignInStarted,
   effects: "write",
   role: "viewer",
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async ({ server: id, page }, context) => {
-    const mcp = mcpInWebApp(context);
+    const mcp = mcpInPerson(context);
     const server = await mcpServer(context, id);
     if (server.signIn !== "person") {
       throw new CommandError("invalid_input", `People don't sign in to ${server.title}.`);
@@ -62,9 +62,9 @@ export const mcpSignInFinish = defineCommand({
   output: McpSignedIn,
   effects: "write",
   role: "viewer",
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async (back, context) => {
-    const { server, page } = await mcpInWebApp(context).finishSignIn(mcpPerson(context), back);
+    const { server, page } = await mcpInPerson(context).finishSignIn(mcpPerson(context), back);
     return { result: { server: server.id, title: server.title, page } };
   },
 });
@@ -77,9 +77,9 @@ export const mcpSignOut = defineCommand({
   output: McpChanged,
   effects: "write",
   role: "viewer",
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async ({ server: id }, context) => {
-    await mcpInWebApp(context).signOut(await mcpServer(context, id), mcpPerson(context));
+    await mcpInPerson(context).signOut(await mcpServer(context, id), mcpPerson(context));
     return { result: { server: id } };
   },
 });
@@ -92,9 +92,9 @@ export const mcpProviderGet = defineCommand({
   output: McpProvider,
   effects: "read",
   ...MCP_MANAGERS,
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async ({ server: id }, context) => {
-    const mcp = mcpInWebApp(context);
+    const mcp = mcpInPerson(context);
     return { result: { host: await mcp.provider(await mcpServer(context, id)) } };
   },
 });
@@ -135,9 +135,9 @@ export const mcpSecretSet = defineCommand({
   output: McpChanged,
   effects: "write",
   ...MCP_MANAGERS,
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async ({ server: id, secret, provider, ...saw }, context) => {
-    const mcp = mcpInWebApp(context);
+    const mcp = mcpInPerson(context);
     const server = await serverAsSeen(context, id, saw);
     if (server.signIn === "none") {
       throw new CommandError("invalid_input", `${server.title} takes no key.`);
@@ -163,9 +163,9 @@ export const mcpSecretRemove = defineCommand({
   output: McpChanged,
   effects: "write",
   ...MCP_MANAGERS,
-  ...WEB_ONLY,
+  ...IN_PERSON,
   run: async ({ server: id }, context) => {
-    await mcpInWebApp(context).removeSecret(await mcpServer(context, id));
+    await mcpInPerson(context).removeSecret(await mcpServer(context, id));
     return { result: { server: id } };
   },
 });
