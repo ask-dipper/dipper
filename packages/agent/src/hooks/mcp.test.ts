@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { CommandError, contextFor, fixtureRepo, type McpServers, type McpUse } from "@dipper/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it } from "bun:test";
+import { mcpPreview } from "../mcp-servers.ts";
 import { testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
+import { MCP_WORDINGS } from "./mcp-wording.ts";
 
 const MAYA = "maya@acme.com";
 
@@ -41,6 +43,8 @@ function helpdesk() {
     signOut: unused,
     forgetPerson: unused,
     forgetServer: unused,
+    removeUnused: unused,
+    endSignIns: () => undefined,
   };
   return { mcp, sent };
 }
@@ -185,4 +189,36 @@ it("tells the agent to try again when the tools can't be read, and never runs th
   // The command would have read them a third time.
   expect(reads).toBe(2);
   await agent.close();
+});
+
+it("says which Google client a new server gets, and that a removed one leaves it", async () => {
+  const repoDir = await fixtureRepo();
+  const drive = "https://drivemcp.googleapis.com/mcp/v1";
+  const gmail = "https://gmailmcp.googleapis.com/mcp/v1self";
+  const entry = (id: string, url: string) =>
+    `${id}:\n  title: ${id}\n  url: ${url}\n  sign_in: person\n  client_id: agent-app\n`;
+  await writeFile(join(repoDir, "mcp.yaml"), entry("gmail", gmail));
+  const saved: { by: string; at: string }[] = [];
+  const mcp = { ...helpdesk().mcp, secret: async () => Promise.resolve(saved[0]) };
+  const cube = { apiUrl: "http://localhost:1", secret: "test" };
+  const context = await contextFor({ repoDir, cube }, MAYA, { name: "chat" }, { mcp });
+  const shown = async (name: string, input: object) =>
+    MCP_WORDINGS[name]?.(input, await mcpPreview(context, name, input)).allowing;
+  const line = "Client ID: agent-app, which gmail uses too";
+  const add = "mcp.server.add";
+  expect(await shown(add, { server: "google-drive" })).toContain(`${drive}\n${line}`);
+  expect(await shown(add, { server: "google-drive", url: drive })).toContain(line);
+  expect(await shown(add, { server: "files", title: "Files", url: drive })).toContain(line);
+  expect(await shown(add, { server: "google-drive", clientId: "other" })).not.toContain(line);
+  expect(await shown(add, { server: "slack" })).not.toContain(line);
+  expect(await shown("mcp.server.remove", { server: "gmail" })).toContain("deletes its key");
+  await writeFile(join(repoDir, "mcp.yaml"), entry("gmail", gmail) + entry("drive", drive));
+  expect(await shown("mcp.server.remove", { server: "gmail" })).not.toContain("secret stays");
+  const edit = { server: "gmail", clientId: "other" };
+  expect(await shown("mcp.server.edit", edit)).not.toContain("only for the old client ID");
+  saved.push({ by: MAYA, at: "2026-12-23T12:00:00Z" });
+  expect(await shown("mcp.server.edit", edit)).toContain("only for the old client ID");
+  const kept = await shown("mcp.server.remove", { server: "gmail" });
+  expect(kept).toContain("Its client secret stays, for drive.");
+  expect(kept).not.toContain("deletes its key");
 });

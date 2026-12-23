@@ -16,7 +16,7 @@ import {
 import { failureOf, MCP_SIGN_INS, refusedSignIn } from "./failures.ts";
 import type { McpServer } from "./file.ts";
 import { findIcon, type McpIcon, type McpSelf } from "./icon.ts";
-import { KNOWN_MCP_SERVERS } from "./known.ts";
+import { KNOWN_MCP_SERVERS, sharedProvider, withClientOf } from "./known.ts";
 import {
   askToSignIn,
   type Answer,
@@ -62,6 +62,8 @@ export interface McpServers {
   readonly reachable: boolean;
   /** The address providers send people back to, for an admin to register. */
   readonly redirectUrl?: string | undefined;
+  /** The client people sign in to Dipper with, which no server may use. */
+  readonly signInClientId?: string | undefined;
   readonly status: (server: McpServer, person: string) => Promise<McpStatus>;
   /** The picture to show beside its name, if one is found. */
   readonly icon: (server: McpServer) => Promise<McpIcon | undefined>;
@@ -73,6 +75,13 @@ export interface McpServers {
   readonly provider: (server: McpServer) => Promise<string>;
   readonly saveSecret: (server: McpServer, saved: NewSecret) => Promise<void>;
   readonly removeSecret: (server: McpServer) => Promise<void>;
+  /**
+   * Deletes the client secret a server shared, once none of the servers given uses that client.
+   * Once none uses any client of the provider's, all its secrets go, so none outlives its servers.
+   */
+  readonly removeUnused: (server: McpServer, servers: readonly McpServer[]) => Promise<void>;
+  /** Ends the sign-ins to a server that are in progress, as when it gets another client. */
+  readonly endSignIns: (id: string) => void;
   /** The provider's page to send the person to. */
   readonly startSignIn: (server: McpServer, from: SignInStart) => Promise<string>;
   /** The person came back from the provider. */
@@ -114,10 +123,18 @@ export interface McpServersOptions {
   readonly fetch: FetchLike | undefined;
   /** Unset where people have no address to come back to. */
   readonly addresses: McpAddresses | undefined;
+  readonly signInClientId?: string | undefined;
   readonly now?: () => Date;
 }
 
-function needsClient(server: McpServer, secret: SecretRecord | undefined): boolean {
+function needsClient(
+  server: McpServer,
+  secret: SecretRecord | undefined,
+  signInClientId: string | undefined,
+): boolean {
+  if (server.clientId !== undefined && server.clientId === signInClientId) {
+    return true;
+  }
   const known = KNOWN_MCP_SERVERS.find(({ url }) => url === server.url);
   return known?.needsClient === true && (server.clientId === undefined || secret === undefined);
 }
@@ -145,6 +162,7 @@ interface Remembered {
 
 class LiveMcpServers implements McpServers {
   readonly redirectUrl: string | undefined;
+  readonly signInClientId: string | undefined;
   readonly reachable: boolean;
   readonly #records: McpRecords;
   readonly #fetch: FetchLike | undefined;
@@ -158,7 +176,9 @@ class LiveMcpServers implements McpServers {
   /** How often each person was forgotten, so a sign-in that ends just after isn't kept. */
   readonly #forgotten = new Map<string, number>();
 
-  constructor({ records, fetch, addresses, now = () => new Date() }: McpServersOptions) {
+  constructor(options: McpServersOptions) {
+    const { records, fetch, addresses, signInClientId, now = () => new Date() } = options;
+    this.signInClientId = signInClientId;
     this.redirectUrl = addresses?.redirectUrl;
     this.reachable = fetch !== undefined;
     this.#records = records;
@@ -182,7 +202,7 @@ class LiveMcpServers implements McpServers {
     if (signIn !== undefined) {
       return { state: "ready", since: signIn.at };
     }
-    return { state: needsClient(server, secret) ? "needs_client" : "sign_in" };
+    return { state: needsClient(server, secret, this.signInClientId) ? "needs_client" : "sign_in" };
   }
 
   async icon(server: McpServer): Promise<McpIcon | undefined> {
@@ -286,8 +306,25 @@ class LiveMcpServers implements McpServers {
   }
 
   async removeSecret(server: McpServer): Promise<void> {
-    await this.#records.remove({ server: server.id, kind: "secret" });
+    await this.#records.removeSecret(server);
     this.#forgetTools(server.id);
+  }
+
+  async removeUnused(server: McpServer, servers: readonly McpServer[]): Promise<void> {
+    const provider = sharedProvider(server);
+    const users = withClientOf(server, servers);
+    if (provider === undefined || users.some(({ clientId }) => clientId === server.clientId)) {
+      return;
+    }
+    if (users.length === 0) {
+      await this.#records.removeShared(provider);
+    } else if (server.clientId !== undefined) {
+      await this.#records.removeSecret(server);
+    }
+  }
+
+  endSignIns(id: string): void {
+    this.#dropAttempts(({ attempt }) => attempt.server.id === id);
   }
 
   async startSignIn(server: McpServer, { person, page }: SignInStart): Promise<string> {
@@ -297,7 +334,7 @@ class LiveMcpServers implements McpServers {
       throw new CommandError("not_set_up", message);
     }
     const secret = await this.#records.secret(server);
-    if (needsClient(server, secret)) {
+    if (needsClient(server, secret, this.signInClientId)) {
       const message = `An admin has to register Dipper with ${server.title} first, in Settings → MCP servers.`;
       throw new CommandError("not_set_up", message);
     }
@@ -367,7 +404,7 @@ class LiveMcpServers implements McpServers {
   }
 
   async forgetServer(id: string): Promise<void> {
-    this.#dropAttempts(({ attempt }) => attempt.server.id === id);
+    this.endSignIns(id);
     await this.#records.remove({ server: id });
     this.#forgetTools(id);
   }

@@ -1,6 +1,6 @@
 // MCP servers, where developers and admins add the outside servers the chat can use, save their
 // keys, and set what their tools may do for everyone (concept/mcp-servers.md).
-import type { McpServerList, McpServerView } from "@dipper/core/browser";
+import { listed, type McpServerList, type McpServerView } from "@dipper/core/browser";
 import { KeyRoundIcon, PencilLineIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -109,6 +109,12 @@ function Servers({ list: { servers }, ...props }: ServersProps): ReactNode {
   );
 }
 
+/** Which other servers have the same client, since its secret is saved or removed for all of them. */
+function sharedNote({ setup }: McpServerView): string {
+  const { sharedWith = [] } = setup ?? {};
+  return sharedWith.length === 0 ? "" : `. Same client as ${listed(sharedWith)}`;
+}
+
 function noteOf(server: McpServerView, clock: Clock | undefined): string {
   const secret = server.setup?.secret;
   const saved =
@@ -117,7 +123,7 @@ function noteOf(server: McpServerView, clock: Clock | undefined): string {
       : `, saved by ${secret.by} on ${dayOf(secret.at, clock.now, clock.timezone)}`;
   switch (server.signIn) {
     case "person":
-      return `Each person signs in${saved === "" ? "" : `. Client secret${saved}`}`;
+      return `Each person signs in${saved === "" ? "" : `. Client secret${saved}`}${sharedNote(server)}`;
     case "key":
       return `One shared key${saved}`;
     case "none":
@@ -138,6 +144,10 @@ function missingFrom(server: McpServerView): {
   }
   if (state !== "needs_client") {
     return { words: "Dipper can’t reach this server’s tools." };
+  }
+  if (server.setup?.usesSignInClient === true) {
+    const words = "People sign in to Dipper with this client. Google wants another for AI agents.";
+    return { words, label: "Change client ID", kind: "edit" };
   }
   return server.setup?.clientId === undefined
     ? { words: "Add the client ID you registered first.", label: "Add client ID", kind: "edit" }
@@ -274,6 +284,22 @@ function Dialogs({ open, list, api, adding, onOpen, onChanged }: DialogsProps): 
   );
 }
 
+function forgetText({ title, setup }: McpServerView): string {
+  const { sharedWith = [] } = setup ?? {};
+  return sharedWith.length === 0
+    ? "The chat can’t use this server’s tools until someone saves a new one."
+    : `${listed([title, ...sharedWith])} share it. People can’t sign in to them, or stay signed in for long, until someone saves a new one.`;
+}
+
+function removeText({ title, setup }: McpServerView): string {
+  const { sharedWith = [] } = setup ?? {};
+  const also =
+    sharedWith.length === 0 || setup?.secret === undefined
+      ? "Dipper also deletes its key, everyone’s sign-ins to it, and what its tools may do."
+      : `Dipper also deletes everyone’s sign-ins to it, and what its tools may do. Its client secret stays, for ${listed(sharedWith)}.`;
+  return `The chat can’t use it any more. ${also} Nothing changes in ${title} itself.`;
+}
+
 interface ServerDialogProps {
   readonly kind: Exclude<Open["kind"], "add">;
   readonly server: McpServerView;
@@ -296,7 +322,7 @@ function ServerDialog({ kind, list, ...props }: ServerDialogProps): ReactNode {
       return (
         <ActionDialog
           title={`Remove the ${name} for ${server.title}?`}
-          description="The chat can’t use this server’s tools until someone saves a new one."
+          description={forgetText(server)}
           submit={{ label: `Remove ${name}`, busy: "Removing…" }}
           destructive
           onSubmit={async () => api.removeMcpSecret(server.id).then(onChanged)}
@@ -308,7 +334,7 @@ function ServerDialog({ kind, list, ...props }: ServerDialogProps): ReactNode {
       return (
         <ActionDialog
           title={`Remove ${server.title}?`}
-          description={`The chat can’t use it any more. Dipper also deletes its key, everyone’s sign-ins to it, and what its tools may do. Nothing changes in ${server.title} itself.`}
+          description={removeText(server)}
           submit={{ label: `Remove ${server.title}`, busy: "Removing…" }}
           destructive
           onSubmit={async () => api.removeMcpServer(server.id).then(onChanged)}

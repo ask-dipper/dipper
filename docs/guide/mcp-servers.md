@@ -55,23 +55,39 @@ you change it.
 
 People sign in to Gmail on Google’s own page, with their own account. Before
 that page opens for Dipper, Google wants an admin to register Dipper once, in
-your own Google Cloud account. Nobody else has to do this.
-These steps are for Gmail. Google Drive and Google Calendar work the same way.
+your own Google Cloud account. Nobody else has to do this, and Google Drive and
+Google Calendar then use the same registration.
 
-1. In Google Cloud, open or create a project. Turn on both the **Gmail API** and
-   the **Gmail MCP API**.
-2. Set up the project’s consent screen, and add the two permissions Dipper asks
-   for: `gmail.readonly` and `gmail.compose`.
-3. Create an OAuth client of type **Web application**.
+1. In Google Cloud, open the project your team’s Google sign-in to Dipper uses,
+   if you have one. Any other project works too.
+2. Turn on both the **Gmail API** and the **Gmail MCP API**.
+3. On the project’s consent screen, add the two permissions Dipper asks for:
+   `gmail.readonly` and `gmail.compose`. Set its audience to **Internal** if you
+   can: then only people in your Google Workspace can sign in. The audience holds
+   for the whole project, your Google sign-in to Dipper included, so if anyone
+   outside your company signs in to Dipper with Google, such as an agency, use a
+   separate project for this. In **Testing**, Google ends each sign-in to Gmail
+   after seven days.
 4. In Dipper, open **Settings → MCP servers**, select **Add server**, then
    **Gmail**. Copy the redirect address shown there, which ends in
-   `/connect/mcp`. Add it to the client as an authorized redirect URI.
-5. Select **Use this client for an AI-powered agent**. Without it, Google refuses
-   Dipper’s calls.
+   `/connect/mcp`.
+5. In Google Cloud, create a new OAuth client of type **Web application**. Add
+   the address you copied as an authorized redirect URI, and select **Use this
+   client for an AI-powered agent**. Without that, Google refuses Dipper’s calls.
 6. Back in Dipper, enter the client’s ID and add the server. The ID isn’t secret.
 7. Save the client’s secret in **Settings → MCP servers**. Check the address it
    says the secret will go to: for Google, one that ends in `googleapis.com`.
    Never paste the secret in chat.
+
+**Create a new client even if you already have one.** Google asks for one client
+for people signing in to Dipper and another for AI agents, and Dipper refuses the
+first one here.
+
+To add **Google Drive** or **Google Calendar** later, turn on its API and its
+MCP API in the same project and add the permissions Dipper shows. Then add it in
+Dipper, which fills in the client and already has the secret. Each person signs
+in to each service separately. If you replace or remove the secret for one, that
+holds for all of them.
 
 Dipper can search and read mail and write drafts. It can’t send mail: open the
 draft in Gmail and send it yourself.

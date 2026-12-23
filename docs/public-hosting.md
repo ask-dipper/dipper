@@ -37,7 +37,7 @@ Keep the operator inventory, accounts, addresses in actual use and private evide
    Set `DIPPER_GOOGLE_CLIENT_ID` and `DIPPER_GOOGLE_CLIENT_SECRET`, or `DIPPER_POSTMARK_TOKEN`
    and `DIPPER_EMAIL_FROM`, or both. Register the exact Google **web** redirect URI
    `https://acme.askdipper.com/api/auth/callback/google`. This is Google's return to Dipper,
-   not the MCP client's callback. For email, verify the sender and test delivery. Use a private
+   not the MCP client's callback. Gmail, Google Drive and Google Calendar in chat need [a second client](guide/mcp-servers.md#set-up-gmail-and-other-google-services), marked for an AI agent, in the same project or another. For email, verify the sender and test delivery. Use a private
    credential store or owner-only service files outside the checkout and Cube mounts. Never put
    secrets in arguments, terminal output, agent prompts, shell history or logs.
 5. Allow only approved identities in `access.yaml`. Do not publish a copy of the development

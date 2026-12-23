@@ -5,6 +5,7 @@ import type { StoredOAuthClientInformation, StoredOAuthTokens } from "@modelcont
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { McpServer } from "./file.ts";
+import { sharedProvider } from "./known.ts";
 import type { Seal } from "./seal.ts";
 import { WORKSPACE, type McpVault, type VaultRow } from "./vault.ts";
 
@@ -84,6 +85,9 @@ export interface McpRecords {
     server: McpServer,
     saved: Pick<SecretRecord, "secret" | "by" | "at">,
   ) => Promise<void>;
+  readonly removeSecret: (server: McpServer) => Promise<void>;
+  /** Deletes every client secret the provider's servers share. */
+  readonly removeShared: (provider: Provider) => Promise<void>;
   readonly remove: McpVault["remove"];
 }
 
@@ -92,6 +96,25 @@ const useOf = (server: McpServer): SecretRecord["use"] =>
 
 const clientOf = (server: McpServer): string | undefined =>
   useOf(server) === "client" ? server.clientId : undefined;
+
+type Provider = NonNullable<ReturnType<typeof sharedProvider>>;
+
+/** What rows shared by a provider's servers have for a server. No server's ID can hold an @. */
+const sharedRows = (provider: Provider): string => `@${provider}`;
+
+/**
+ * Where a server's secret is kept, and the address it is for. One provider's servers that use the
+ * same client share its secret, each at an address Dipper knows to be the provider's (known.ts).
+ */
+function secretPlace(server: McpServer): { readonly row: VaultRow; readonly url: string } {
+  const provider = sharedProvider(server);
+  return provider === undefined || server.clientId === undefined
+    ? { row: { server: server.id, owner: WORKSPACE, kind: "secret" }, url: server.url }
+    : {
+        row: { server: sharedRows(provider), owner: `client:${server.clientId}`, kind: "secret" },
+        url: sharedRows(provider),
+      };
+}
 
 /** What a secret was saved for. It counts only while the server still has the same. */
 const pick = ({ url, use, clientId }: SecretRecord) => ({ url, use, clientId });
@@ -135,20 +158,24 @@ export function mcpRecords(vault: McpVault, seal: Seal): McpRecords {
       await write(rowOf(server, "client"), ClientRecord, { url: server.url, redirectUrl, client });
     },
     secret: async (server) => {
-      const record = await read(SecretRecord, rowOf(server, "secret"));
-      const current = { url: server.url, use: useOf(server), clientId: clientOf(server) };
+      const { row, url } = secretPlace(server);
+      const record = await read(SecretRecord, row);
+      const current = { url, use: useOf(server), clientId: clientOf(server) };
       return record !== undefined && Value.Equal(pick(record), current) ? record : undefined;
     },
     saveSecret: async (server, saved) => {
+      const { row, url } = secretPlace(server);
       const clientId = clientOf(server);
       const record = {
-        url: server.url,
+        url,
         use: useOf(server),
         ...(clientId === undefined ? {} : { clientId }),
         ...saved,
       };
-      await write(rowOf(server, "secret"), SecretRecord, record);
+      await write(row, SecretRecord, record);
     },
+    removeSecret: async (server) => vault.remove(secretPlace(server).row),
+    removeShared: async (provider) => vault.remove({ server: sharedRows(provider) }),
     remove: vault.remove,
   };
 }

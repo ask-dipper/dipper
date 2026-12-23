@@ -1,3 +1,4 @@
+import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it, onTestFinished, spyOn } from "bun:test";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,10 +6,12 @@ import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import type { Context, Envelope, Surface } from "../command.ts";
 import { memoryMcpChoices } from "../mcp/choices.ts";
+import { readMcpServers, serverNamed } from "../mcp/file.ts";
 import { mcpAddresses } from "../mcp/oauth.ts";
 import { mcpRecords } from "../mcp/records.ts";
 import { sealWith } from "../mcp/seal.ts";
-import { liveMcpServers } from "../mcp/service.ts";
+import { McpServerList } from "../mcp/schema.ts";
+import { liveMcpServers, type McpServersOptions } from "../mcp/service.ts";
 import { memoryMcpVault } from "../mcp/vault.ts";
 import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
@@ -36,7 +39,7 @@ beforeEach(async () => {
 });
 
 /** A workspace with a helpdesk to reach, and its people's contexts. */
-function workspace(options: HelpdeskOptions = {}) {
+function workspace(options: HelpdeskOptions = {}, live: Partial<McpServersOptions> = {}) {
   const desk = new Helpdesk(options);
   const vault = memoryMcpVault();
   const mcp = liveMcpServers({
@@ -44,6 +47,7 @@ function workspace(options: HelpdeskOptions = {}) {
     fetch: desk.fetch,
     addresses: mcpAddresses("https://dipper.acme.com"),
     now: () => clock,
+    ...live,
   });
   const mcpChoices = memoryMcpChoices();
   const as = (email: string, surface: Surface = WEB, more: Partial<Context> = {}): Context =>
@@ -780,4 +784,217 @@ it("takes only names a tool can have, so none reads as a line of the question", 
   const change = { server: "helpdesk", tools };
   const answer = await runCommand("mcp.limit.set", change, desk.as("maya@acme.com"));
   expect(refusal(answer)).toMatch(/^invalid_input: /u);
+});
+
+describe("Google's servers", () => {
+  const CLIENT = { id: "agent-app", secret: "agent-secret-1" };
+  const GOOGLE = {
+    gmail: "https://gmailmcp.googleapis.com/mcp/v1self",
+    "google-drive": "https://drivemcp.googleapis.com/mcp/v1",
+  };
+
+  /** A workspace where the helpdesk answers at Google's addresses, and so signs people in there. */
+  const google = () => {
+    const desk = new Helpdesk({ client: CLIENT });
+    const records = mcpRecords(
+      memoryMcpVault(),
+      sealWith("a secret only this test uses, 32 chars"),
+    );
+    let waiting: (() => Promise<unknown>) | undefined;
+    const fetch: typeof desk.fetch = async (url, init) => {
+      const work = waiting;
+      waiting = undefined;
+      await work?.();
+      const at = String(url);
+      const server = Object.values(GOOGLE).find((each) => new URL(each).host === new URL(at).host);
+      if (server === undefined) {
+        return desk.fetch(url, init);
+      }
+      const { pathname } = new URL(server);
+      const reply = await desk.fetch(
+        at.replace(new URL(server).origin, new URL(HELPDESK).origin).replace(pathname, "/mcp"),
+        init,
+      );
+      const { status, headers } = reply;
+      const asks = headers.get("www-authenticate");
+      if (asks !== null) {
+        headers.set(
+          "www-authenticate",
+          asks
+            .replace(new URL(HELPDESK).origin, new URL(server).origin)
+            .replace("resource/mcp", `resource${pathname}`),
+        );
+      }
+      const said = (await reply.text()).replaceAll(HELPDESK, server);
+      return new Response(status === 202 || said === "" ? null : said, { status, headers });
+    };
+    const made = workspace({}, { records, fetch, signInClientId: "people-app" });
+    /** Does this while Dipper next waits for Google. */
+    const midway = (work: () => Promise<unknown>): void => {
+      waiting = work;
+    };
+    return { ...made, desk, records, midway };
+  };
+  type Google = ReturnType<typeof google>;
+  const maya = ({ as }: Google) => as("maya@acme.com");
+  const addOne = async (desk: Google, server: string, more: object = {}) =>
+    result("mcp.server.add", { server, ...more }, maya(desk));
+  const save = async (desk: Google, server: keyof typeof GOOGLE, secret = CLIENT.secret) =>
+    runCommand(
+      "mcp.secret.set",
+      {
+        server,
+        secret,
+        url: GOOGLE[server],
+        signIn: "person",
+        clientId: CLIENT.id,
+        provider: "login.helpdesk.example",
+      },
+      maya(desk),
+    );
+  const states = async (desk: Google) => {
+    const { servers } = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    return Object.fromEntries(servers.map(({ id, status }) => [id, status.state]));
+  };
+
+  it("share one client and its secret, saved once", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    const before = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    expect(before.known.find(({ id }) => id === "google-drive")?.clientId).toBe(CLIENT.id);
+    expect(before.known.find(({ id }) => id === "slack")?.clientId).toBeUndefined();
+    await addOne(desk, "google-drive");
+    expect(await readFile(join(repoDir, "mcp.yaml"), "utf8")).toMatch(
+      /google-drive:[^]*client_id: agent-app/u,
+    );
+    expect(await states(desk)).toEqual({ gmail: "needs_client", "google-drive": "needs_client" });
+    expect((await save(desk, "gmail")).ok).toBe(true);
+    expect(await states(desk)).toEqual({ gmail: "sign_in", "google-drive": "sign_in" });
+    const start = { server: "google-drive", page: "mcp" };
+    const page = pageOf(await result("mcp.signin.start", start, maya(desk)));
+    await result("mcp.signin.finish", desk.desk.agree(page), maya(desk));
+    expect(desk.desk.provider.secrets).toEqual([CLIENT.secret]);
+    // One sign-in is for one server, whatever they share.
+    expect(await states(desk)).toEqual({ gmail: "sign_in", "google-drive": "ready" });
+    const { servers } = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    expect(servers.map(({ setup }) => setup?.sharedWith)).toEqual([["Google Drive"], ["Gmail"]]);
+  });
+
+  it("keep the secret until the last server that uses it goes", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await save(desk, "gmail");
+    await addOne(desk, "google-drive");
+    await result("mcp.server.remove", { server: "gmail" }, maya(desk));
+    expect(await states(desk)).toEqual({ "google-drive": "sign_in" });
+    await result("mcp.server.remove", { server: "google-drive" }, maya(desk));
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    expect(await states(desk)).toEqual({ gmail: "needs_client" });
+  });
+
+  it("all lose the secret when it is removed from one", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await addOne(desk, "google-drive");
+    await save(desk, "google-drive");
+    await result("mcp.secret.remove", { server: "gmail" }, maya(desk));
+    expect(await states(desk)).toEqual({ gmail: "needs_client", "google-drive": "needs_client" });
+  });
+
+  it("never share the secret with another address or another client", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await save(desk, "gmail");
+    const other = { title: "Copy", url: "https://gmailmcp.googleapis.example/mcp/v1self" };
+    await addOne(desk, "copy", { ...other, clientId: CLIENT.id });
+    await addOne(desk, "google-drive", { clientId: "agent-app-2" });
+    const { servers } = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    expect(servers.map(({ setup }) => setup?.secret?.by)).toEqual([
+      "maya@acme.com",
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("forget the secret of a client none of them uses any more", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await save(desk, "gmail");
+    const start = { server: "gmail", page: "mcp" };
+    const page = pageOf(await result("mcp.signin.start", start, maya(desk)));
+    await result("mcp.server.edit", { server: "gmail", clientId: "agent-app-2" }, maya(desk));
+    const back = await runCommand("mcp.signin.finish", desk.desk.agree(page), maya(desk));
+    expect(refusal(back)).toMatch(/^conflict: This sign-in ran out/u);
+    await result("mcp.server.edit", { server: "gmail", clientId: CLIENT.id }, maya(desk));
+    expect(await states(desk)).toEqual({ gmail: "needs_client" });
+  });
+
+  it("keep the secret through an edit while another uses the client", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await save(desk, "gmail");
+    await addOne(desk, "google-drive");
+    await result("mcp.server.edit", { server: "gmail", clientId: "agent-app-2" }, maya(desk));
+    expect(await states(desk)).toEqual({ gmail: "needs_client", "google-drive": "sign_in" });
+  });
+
+  it("leave a server's own shared key alone", async () => {
+    const desk = google();
+    await addOne(desk, "google-drive", { clientId: CLIENT.id });
+    const mail = { title: "Mail", url: GOOGLE.gmail, signIn: "key" };
+    await addOne(desk, "mail", mail);
+    const saw = { server: "mail", secret: "k", url: mail.url, signIn: "key" };
+    await result("mcp.secret.set", saw, maya(desk));
+    await result("mcp.server.edit", { server: "mail", signIn: "person" }, maya(desk));
+    await result("mcp.server.edit", { server: "mail", signIn: "key" }, maya(desk));
+    expect((await states(desk))["mail"]).toBe("ready");
+  });
+
+  it("start afresh after the last one was taken out of the file by hand", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    await save(desk, "gmail");
+    await writeFile(join(repoDir, "mcp.yaml"), "");
+    await addOne(desk, "google-drive", { clientId: CLIENT.id });
+    expect(await states(desk)).toEqual({ "google-drive": "needs_client" });
+  });
+
+  it("don't keep a secret saved as its server is removed", async () => {
+    const desk = google();
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    desk.midway(async () => result("mcp.server.remove", { server: "gmail" }, maya(desk)));
+    expect(refusal(await save(desk, "gmail"))).toMatch(/^not_found/u);
+    await writeFile(
+      join(repoDir, "mcp.yaml"),
+      `gmail:\n  title: Gmail\n  url: ${GOOGLE.gmail}\n  sign_in: person\n  client_id: ${CLIENT.id}\n`,
+    );
+    expect(await states(desk)).toEqual({ gmail: "needs_client" });
+  });
+
+  it("sign nobody in with the client for Dipper that is already in the file", async () => {
+    const desk = google();
+    await writeFile(
+      join(repoDir, "mcp.yaml"),
+      `gmail:\n  title: Gmail\n  url: ${GOOGLE.gmail}\n  sign_in: person\n  client_id: people-app\n`,
+    );
+    const server = serverNamed(await readMcpServers(repoDir), "gmail");
+    await desk.records.saveSecret(server, { secret: "s", by: "maya@acme.com", at: "now" });
+    expect(await states(desk)).toEqual({ gmail: "needs_client" });
+    const list = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
+    expect(list.servers[0]?.setup?.usesSignInClient).toBe(true);
+    expect(list.known.find(({ id }) => id === "google-drive")?.clientId).toBeUndefined();
+    const start = { server: "gmail", page: "mcp" };
+    expect(refusal(await runCommand("mcp.signin.start", start, maya(desk)))).toMatch(
+      /^not_set_up/u,
+    );
+  });
+
+  it("don't take the client people sign in to Dipper with", async () => {
+    const desk = google();
+    const input = { server: "gmail", clientId: "people-app" };
+    const why = /^invalid_input: .*another one for an AI agent/u;
+    expect(refusal(await runCommand("mcp.server.add", input, maya(desk)))).toMatch(why);
+    await addOne(desk, "gmail", { clientId: CLIENT.id });
+    expect(refusal(await runCommand("mcp.server.edit", input, maya(desk)))).toMatch(why);
+  });
 });

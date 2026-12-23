@@ -2,8 +2,9 @@
 // (concept/mcp-servers.md#sign-ins-and-keys). All of it happens in the web app's Settings, so no
 // secret or sign-in passes through a model.
 import Type from "typebox";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { readMcpServers, type McpServer } from "../mcp/file.ts";
 import {
   McpChanged,
   McpPage,
@@ -13,7 +14,14 @@ import {
   McpSignedIn,
   McpSignInStarted,
 } from "../mcp/schema.ts";
-import { MCP_MANAGERS, mcpInWebApp, mcpPerson, mcpServer } from "./mcp-access.ts";
+import {
+  connectsAs,
+  MCP_MANAGERS,
+  mcpInWebApp,
+  mcpPerson,
+  mcpServer,
+  refuseSignInClient,
+} from "./mcp-access.ts";
 
 const WEB_ONLY = { mcp: false, agent: false, webSession: true } as const;
 
@@ -91,10 +99,26 @@ export const mcpProviderGet = defineCommand({
   },
 });
 
+/** The server, unless it changed since the admin saw it. */
+async function serverAsSeen(
+  context: Context,
+  id: string,
+  saw: Parameters<typeof connectsAs>[1],
+): Promise<McpServer> {
+  const server = await mcpServer(context, id);
+  if (!connectsAs(server, saw)) {
+    throw new CommandError(
+      "conflict",
+      `Someone changed how Dipper connects to ${server.title}. Reload the page and check it first.`,
+    );
+  }
+  return server;
+}
+
 export const mcpSecretSet = defineCommand({
   name: "mcp.secret.set",
   description:
-    "Saves the key everyone shares for an MCP server, or the secret of the OAuth client an admin registered for it. Nobody can read it again.",
+    "Saves the key everyone shares for an MCP server, or the secret of the OAuth client an admin registered for it. Google's servers with the same client share its secret. Nobody can read it again.",
   input: Type.Object(
     {
       server: McpServerId,
@@ -114,25 +138,27 @@ export const mcpSecretSet = defineCommand({
   ...WEB_ONLY,
   run: async ({ server: id, secret, provider, ...saw }, context) => {
     const mcp = mcpInWebApp(context);
-    const server = await mcpServer(context, id);
-    const { url, signIn, clientId } = server;
-    if (url !== saw.url || signIn !== saw.signIn || clientId !== saw.clientId) {
-      throw new CommandError(
-        "conflict",
-        `Someone changed how Dipper connects to ${server.title}. Reload the page and check it first.`,
-      );
-    }
-    if (signIn === "none") {
+    const server = await serverAsSeen(context, id, saw);
+    if (server.signIn === "none") {
       throw new CommandError("invalid_input", `${server.title} takes no key.`);
     }
+    refuseSignInClient(context, server.clientId);
     await mcp.saveSecret(server, { secret, by: context.person.email, provider });
+    // Asking the provider takes a while, in which the server may have gone or got another client.
+    const servers = await readMcpServers(context.repoDir);
+    if (!servers.some((each) => each.id === id)) {
+      await mcp.forgetServer(id);
+    }
+    await mcp.removeUnused(server, servers);
+    await serverAsSeen(context, id, saw);
     return { result: { server: id } };
   },
 });
 
 export const mcpSecretRemove = defineCommand({
   name: "mcp.secret.remove",
-  description: "Removes an MCP server's shared key, or the secret of its OAuth client.",
+  description:
+    "Removes an MCP server's shared key, or the secret of its OAuth client, for every server that shares it.",
   input: Type.Object({ server: McpServerId }, { additionalProperties: false }),
   output: McpChanged,
   effects: "write",

@@ -15,6 +15,26 @@ export async function mcpServer(context: Context, id: string): Promise<McpServer
   return serverNamed(await readMcpServers(context.repoDir), id);
 }
 
+/**
+ * Google asks for one client for people and another for agents, and a company that blocks agents
+ * would otherwise block its people's sign-in to Dipper with them.
+ */
+export function refuseSignInClient({ mcp }: Context, clientId: string | null | undefined): void {
+  if (typeof clientId === "string" && clientId === mcp?.signInClientId) {
+    throw new CommandError(
+      "invalid_input",
+      "People sign in to Dipper with that client. Google wants another one for an AI agent: create it in the same project.",
+    );
+  }
+}
+
+/** Whether a server is reached the same way, so a secret or a sign-in for one is for the other. */
+export const connectsAs = (
+  server: Pick<McpServer, "url" | "signIn" | "clientId">,
+  other: Pick<McpServer, "url" | "signIn" | "clientId">,
+): boolean =>
+  server.url === other.url && server.signIn === other.signIn && server.clientId === other.clientId;
+
 /** Names the person in the stores. */
 export const mcpPerson = (context: Context): string => context.person.email.toLowerCase();
 

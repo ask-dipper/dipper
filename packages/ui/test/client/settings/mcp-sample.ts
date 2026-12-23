@@ -80,7 +80,10 @@ const KNOWN: readonly KnownMcpServer[] = [
     url: "https://drivemcp.googleapis.com/mcp/v1",
     signIn: "person",
     needsClient: true,
-    note: "In Google Cloud, turn on the product’s API and its MCP API, then create a Web application OAuth client.",
+    provider: "google",
+    scopes: ["https://www.googleapis.com/auth/drive.readonly"],
+    clientNote:
+      "In Google Cloud, turn on the product’s API and its MCP API. Then create a new Web application OAuth client for an AI-powered agent.",
   },
   {
     id: "google-calendar",
@@ -88,6 +91,7 @@ const KNOWN: readonly KnownMcpServer[] = [
     url: "https://calendarmcp.googleapis.com/mcp/v1",
     signIn: "person",
     needsClient: true,
+    provider: "google",
   },
   {
     id: "slack",
@@ -95,7 +99,7 @@ const KNOWN: readonly KnownMcpServer[] = [
     url: "https://mcp.slack.com/mcp",
     signIn: "person",
     needsClient: true,
-    note: "Create an internal Slack app for your workspace first.",
+    clientNote: "Create an internal Slack app for your workspace first.",
   },
   { id: "notion", title: "Notion", url: "https://mcp.notion.com/mcp", signIn: "person" },
   { id: "linear", title: "Linear", url: "https://mcp.linear.app/mcp", signIn: "person" },
@@ -173,7 +177,12 @@ export function mcpApi(
     servers = servers.map((each) => (each.id === id ? edit(each) : each));
     return Promise.resolve();
   };
-  const known = () => KNOWN.filter(({ id }) => !servers.some((each) => each.id === id));
+  const known = () => {
+    const clientId = servers.find(({ id }) => id === "gmail")?.setup?.clientId;
+    return KNOWN.filter(({ id }) => !servers.some((each) => each.id === id)).map((each) =>
+      each.provider === undefined || clientId === undefined ? each : { ...each, clientId },
+    );
+  };
   return {
     listMcpServers: async () =>
       Promise.resolve({ servers: [...servers], known: known(), redirectUrl: REDIRECT_URL }),

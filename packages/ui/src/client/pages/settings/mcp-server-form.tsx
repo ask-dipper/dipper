@@ -44,7 +44,7 @@ const SIGN_INS: readonly { readonly value: McpSignIn; readonly label: string; ab
 ];
 
 const ANOTHER = "another";
-type Tile = Pick<KnownMcpServer, "id" | "title" | "needsClient" | "note"> & {
+type Tile = Pick<KnownMcpServer, "id" | "title" | "needsClient" | "clientId" | "note"> & {
   readonly url?: string;
 };
 const OTHER: Tile = {
@@ -53,9 +53,12 @@ const OTHER: Tile = {
 };
 
 /** What it takes before people can use it. A note without a client to register is about approval. */
-function wayIn({ url, needsClient, note }: Tile): string {
+function wayIn({ url, needsClient, clientId, note }: Tile): string {
   if (url === undefined) {
     return "Any https address";
+  }
+  if (clientId !== undefined) {
+    return "Uses the client you have";
   }
   if (needsClient === true) {
     return "One-time setup, then sign in";
@@ -107,6 +110,11 @@ const isComplete = ({ title, url }: Typed): boolean => title.trim() !== "" && is
 const knownFields = ({ needsClient }: KnownMcpServer, { clientId }: Typed): McpServerFields =>
   needsClient === true ? { clientId: clientId.trim() } : {};
 
+/** Whether the client's secret is saved, for a server that shares it. */
+const hasSecret = ({ servers }: McpServerList, clientId: string | null | undefined): boolean =>
+  typeof clientId === "string" &&
+  servers.some(({ setup }) => setup?.secret !== undefined && setup.clientId === clientId);
+
 /** Adds a server, and says so when it needs a key or a client secret next. */
 export function AddServer({
   api,
@@ -128,7 +136,8 @@ export function AddServer({
   const add = async (): Promise<void> => {
     const fields = known === undefined ? fieldsOf(typed) : knownFields(known, typed);
     await api.addMcpServer(id, fields);
-    onAdded(id, fields.clientId !== undefined || (known ?? fields).signIn === "key");
+    const saved = fields.clientId === known?.clientId && hasSecret(list, fields.clientId);
+    onAdded(id, !saved && (fields.clientId !== undefined || (known ?? fields).signIn === "key"));
   };
   return (
     <ActionDialog
@@ -144,7 +153,8 @@ export function AddServer({
         picked={picked}
         onPick={(next) => {
           setPicked(next);
-          setTyped(EMPTY);
+          const shared = list.known.find((each) => each.id === next)?.clientId;
+          setTyped({ ...EMPTY, clientId: shared ?? "" });
         }}
       />
       {known === undefined ? null : (
@@ -221,18 +231,46 @@ function KnownFields({
   readonly clientId: string;
   readonly onClientId: (clientId: string) => void;
 }): ReactNode {
+  // Another client than the one the provider's other servers use has to be registered first.
+  const shares = known.clientId !== undefined && clientId.trim() === known.clientId;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1 text-[13px] text-fg-2">
         <p className="wrap-anywhere">{known.url}</p>
         {known.note === undefined ? null : <p>{known.note}</p>}
+        {shares ? (
+          <p>
+            It uses the Google client you already set up. In that client’s Google Cloud project,
+            turn on the API and the MCP API of {known.title}.
+          </p>
+        ) : null}
+        {shares || known.clientNote === undefined ? null : <p>{known.clientNote}</p>}
       </div>
       {known.needsClient === true ? (
         <>
-          <RedirectAddress url={redirectUrl} title={known.title} />
-          <ClientId value={clientId} onValue={onClientId} required />
+          <Permissions scopes={known.scopes} />
+          {shares ? null : <RedirectAddress url={redirectUrl} title={known.title} />}
+          <ClientId value={clientId} onValue={onClientId} required shares={shares} />
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** What to add to the provider's consent screen, for a server whose scopes Dipper names. */
+function Permissions({
+  scopes = [],
+}: {
+  readonly scopes?: readonly string[] | undefined;
+}): ReactNode {
+  return scopes.length === 0 ? null : (
+    <div className={LABEL}>
+      <span>Permissions to add to the consent screen</span>
+      <ul className="flex flex-col gap-1 rounded-control bg-sunken px-3 py-2 font-mono text-[12px] font-normal break-all">
+        {scopes.map((scope) => (
+          <li key={scope}>{scope}</li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -241,21 +279,23 @@ function ClientId({
   value,
   onValue,
   required = false,
+  shares = false,
 }: {
   readonly value: string;
   readonly onValue: (value: string) => void;
   readonly required?: boolean;
+  /** It is the client other servers use, whose secret they share. */
+  readonly shares?: boolean;
 }): ReactNode {
+  const asked = shares
+    ? "Your other Google servers use this client, and share its secret."
+    : "The provider gives you this, with a client secret you save next.";
   return (
     <TextField
       label={required ? "Client ID" : "Client ID (optional)"}
       value={value}
       onValue={onValue}
-      hint={
-        required
-          ? "The provider gives you this, with a client secret you save next."
-          : "Only for a provider that has you register Dipper yourself."
-      }
+      hint={required ? asked : "Only for a provider that has you register Dipper yourself."}
     />
   );
 }
@@ -500,6 +540,12 @@ function changesTo(server: McpServerView, typed: Typed): McpServerFields {
   return Object.fromEntries(changed.map((key) => [key, after[key] ?? null]));
 }
 
+/** A client secret is no use with another client, so a new client ID needs its own. */
+const secretNote = ({ setup }: McpServerView, { clientId }: { clientId?: unknown }): string =>
+  clientId !== undefined && setup?.clientId !== undefined && setup.secret !== undefined
+    ? " The client secret saved now is only for the old client ID."
+    : "";
+
 export function EditServer({
   api,
   list,
@@ -517,7 +563,7 @@ export function EditServer({
   return (
     <ActionDialog
       title={`Edit ${server.title}`}
-      description="If you change the address, saved keys and sign-ins stop working, so people sign in again."
+      description={`If you change the address, saved keys and sign-ins stop working, so people sign in again.${secretNote(first, changes)}`}
       submit={{ label: "Save", busy: "Saving…" }}
       disabled={!isComplete(typed) || Object.keys(changes).length === 0}
       onSubmit={async () => {

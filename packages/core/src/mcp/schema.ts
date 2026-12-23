@@ -107,6 +107,10 @@ const McpSetup = Type.Object({
   keyHeader: Type.Optional(Type.String()),
   /** The shared key, or the OAuth client's secret. */
   secret: Type.Optional(McpSaved),
+  /** The other servers that use the same client and secret, by title. */
+  sharedWith: Type.Optional(Type.Array(Type.String())),
+  /** Its client is the one people sign in to Dipper with, which no server may use. */
+  usesSignInClient: Type.Optional(Type.Literal(true)),
 });
 
 export const McpServerView = Type.Object({
@@ -131,6 +135,12 @@ export const KnownMcpServer = Type.Object({
   signIn: McpSignIn,
   /** The provider takes no new apps by itself, so an admin registers one and enters its client ID. */
   needsClient: Type.Optional(Type.Literal(true)),
+  /** Its servers can all use one client, which an admin registers once. */
+  provider: Type.Optional(Type.Literal("google")),
+  /** How to register that client. */
+  clientNote: Type.Optional(Type.String()),
+  /** The client another of the provider's servers uses here, which this one uses too if added. */
+  clientId: Type.Optional(Type.String()),
   scopes: Type.Optional(Type.Array(Type.String())),
   /** The product's own website, for its icon where the server gives none. */
   site: Type.Optional(Type.String()),

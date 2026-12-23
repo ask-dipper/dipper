@@ -5,10 +5,13 @@ import {
   escapeClosingTag,
   hasContactMask,
   KNOWN_MCP_SERVERS,
+  listed,
   mcpUseOf,
   readMcpServers,
   whereOf,
+  withClientOf,
   type Context,
+  type McpServer,
 } from "@dipper/core";
 import { fieldsOf } from "./conversations/write-input.ts";
 import type { McpCallFirst, WritePreview } from "./runtime.ts";
@@ -63,17 +66,84 @@ async function kindLine(as: Context, server: string, tool: unknown): Promise<str
   }
 }
 
+/** The client Dipper gives a new server when the call names none, picked as the command does. */
+async function sharedLine(
+  as: Context,
+  fields: ReadonlyMap<string, unknown>,
+  url: unknown,
+): Promise<string | undefined> {
+  const signIn = fields.get("signIn") ?? "person";
+  if (typeof url !== "string" || signIn !== "person" || fields.has("clientId")) {
+    return undefined;
+  }
+  const first = withClientOf({ url, signIn }, await serversOf(as)).find(
+    ({ clientId }) => clientId !== as.mcp?.signInClientId,
+  );
+  return first && `Client ID: ${first.clientId}, which ${first.title} uses too`;
+}
+
+async function addPreview(
+  as: Context,
+  fields: ReadonlyMap<string, unknown>,
+): Promise<WritePreview> {
+  const known = KNOWN_MCP_SERVERS.find((each) => each.id === fields.get("server"));
+  const lines = [
+    fields.has("url") ? undefined : known?.url,
+    await sharedLine(as, fields, fields.get("url") ?? known?.url),
+  ];
+  return { title: known?.title, summary: lines.filter(Boolean).join("\n") || undefined };
+}
+
+/** Says a saved client secret is no use with the new client. */
+async function newClientLine(
+  as: Context,
+  server: McpServer,
+  clientId: unknown,
+): Promise<string | undefined> {
+  const same = clientId === undefined || clientId === server.clientId;
+  return same || server.clientId === undefined || (await as.mcp?.secret(server)) === undefined
+    ? undefined
+    : "The client secret saved now is only for the old client ID.";
+}
+
+/** Says a removed server's client secret stays, when other servers use it. */
+async function keptLine(as: Context, server: McpServer): Promise<string | undefined> {
+  const users = withClientOf(server, await serversOf(as)).filter(
+    ({ id, clientId }) => id !== server.id && clientId === server.clientId,
+  );
+  return users.length === 0 || (await as.mcp?.secret(server)) === undefined
+    ? undefined
+    : `Its client secret stays, for ${listed(users.map(({ title }) => title))}.`;
+}
+
+/** What a change to a server does with its client secret, when that isn't plain. */
+async function changeLine(
+  as: Context,
+  name: string,
+  { server, fields }: { server: McpServer; fields: ReadonlyMap<string, unknown> },
+): Promise<string | undefined> {
+  switch (name) {
+    case "mcp.server.remove":
+      return keptLine(as, server);
+    case "mcp.server.edit":
+      return newClientLine(as, server, fields.get("clientId"));
+    default:
+      return undefined;
+  }
+}
+
 /** What a question about the server says beside the call's input. */
 export async function mcpPreview(as: Context, name: string, input: unknown): Promise<WritePreview> {
   const fields = fieldsOf(input);
   const server = (await serversOf(as)).find((each) => each.id === fields.get("server"));
   if (server === undefined) {
     const known = KNOWN_MCP_SERVERS.find((each) => each.id === fields.get("server"));
-    const adding = name === "mcp.server.add" && !fields.has("url");
-    return { title: known?.title, summary: adding ? known?.url : undefined };
+    return name === "mcp.server.add"
+      ? addPreview(as, fields)
+      : { title: known?.title, summary: undefined };
   }
   if (name !== "mcp.call") {
-    return { title: server.title, summary: undefined };
+    return { title: server.title, summary: await changeLine(as, name, { server, fields }) };
   }
   const lines = [
     AS_WHOM[server.signIn](as.person.email),

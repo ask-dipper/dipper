@@ -1,7 +1,7 @@
 // The dialog that saves an MCP server's shared key, or the secret of the OAuth client an admin
 // registered (concept/mcp-servers.md#sign-ins-and-keys). The secret goes from the field to the
 // command. It is never kept in the page's state, and nobody can read it again.
-import type { McpServerView } from "@dipper/core/browser";
+import { listed, type McpServerView } from "@dipper/core/browser";
 import { useCallback, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { ActionDialog } from "../../components/action-dialog.tsx";
@@ -16,6 +16,10 @@ export function secretName({ signIn, setup }: McpServerView): string | undefined
   }
   return signIn === "person" && setup?.clientId !== undefined ? "client secret" : undefined;
 }
+
+/** Whose secret it also is. */
+const sharedText = ({ setup }: McpServerView): string =>
+  setup?.sharedWith === undefined ? "" : `, and ${listed(setup.sharedWith)} will use it too`;
 
 /** Where the secret goes: a key to the server, and a client secret only to its provider. */
 interface Goes {
@@ -86,7 +90,7 @@ export function SaveSecret({
       description={
         name === "key"
           ? "Everyone here uses this one key. Dipper keeps it encrypted, and nobody can read it again."
-          : "It goes with the client ID you registered. Dipper keeps it encrypted, and nobody can read it again."
+          : `It goes with the client ID you registered${sharedText(server)}. Dipper keeps it encrypted, and nobody can read it again.`
       }
       submit={{ label: `Save ${name}`, busy: "Saving…" }}
       disabled={goes.state !== "loaded"}

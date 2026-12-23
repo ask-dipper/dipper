@@ -119,7 +119,7 @@ const addWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Add the MCP server ${nameOf(input, shown)}?`,
   allowing: [
     ...settingLines(input),
-    ...(shown?.summary === undefined ? [] : [shown.summary]),
+    ...(shown?.summary?.split("\n").map((line) => line.replaceAll(UNSEEN, escaped)) ?? []),
     "Everyone in the workspace can use it in chat. Tools that only read run without asking, and all others ask first.",
   ].join("\n"),
 });
@@ -131,6 +131,7 @@ const editWording = (input: unknown, shown?: WritePreview): Wording => ({
     ...(fieldsOf(input).has("url")
       ? ["Saved keys and sign-ins stop working, so people sign in again."]
       : []),
+    ...(shown?.summary === undefined ? [] : [shown.summary]),
     "Takes effect straight away.",
   ].join("\n"),
 });
@@ -138,7 +139,9 @@ const editWording = (input: unknown, shown?: WritePreview): Wording => ({
 const removeWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Remove the MCP server ${nameOf(input, shown)}?`,
   allowing:
-    "The chat can’t use it any more. This also deletes its key, everyone’s sign-ins to it, and what its tools may do.",
+    shown?.summary === undefined
+      ? "The chat can’t use it any more. This also deletes its key, everyone’s sign-ins to it, and what its tools may do."
+      : `The chat can’t use it any more. This also deletes everyone’s sign-ins to it, and what its tools may do. ${shown.summary}`,
 });
 
 export const MCP_WORDINGS: Readonly<

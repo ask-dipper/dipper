@@ -89,19 +89,29 @@ With `sign_in: person`, each person signs in to the server's provider as themsel
 - **Where.** Only in the web app, in Settings → MCP sign-ins. The chat, scripts, the CLI, and personal tokens can't sign anyone in or out.
 - **How.** Dipper sends the person to the provider's page. The provider sends them back to `/connect/mcp` on Dipper's address, and Dipper trades the answer for a sign-in. Only the person who started a sign-in can finish it, once, within 10 minutes. Sign-ins in progress live in the web server's memory, so a restart ends them and the person starts again.
 - **How Dipper is known to the provider.** The first of these that fits:
-  1. **A client an admin registers** with the provider. Its ID goes in `client_id` and its secret is saved in Settings. Google, Slack, and HubSpot need this: people still sign in on the provider's own page, but the provider first wants to know the app that sends them there. The admin gives the provider the redirect address that Settings shows, which is Dipper's address followed by `/connect/mcp`.
+  1. **A client an admin registers** with the provider. Its ID goes in `client_id` and its secret is saved in Settings. Google, Slack, and HubSpot need this: people still sign in on the provider's own page, but the provider first wants to know the app that sends them there. One client serves all of Google's servers ([below](#google)). The admin gives the provider the redirect address that Settings shows, which is Dipper's address followed by `/connect/mcp`.
   2. **Dipper's own page,** `/connect/mcp-client.json`, which gives Dipper's name and redirect address and nothing private. Some providers read it in place of a registration. Only a workspace at a public https address has one, and Shopify takes nothing else.
   3. **Dynamic registration,** where the provider lets Dipper register itself. Dipper keeps that registration for everyone.
 - **Where to sign in** comes from the server, at the standard addresses or in how it refuses a request.
 - **Scopes.** Dipper asks for the scopes in `mcp.yaml`. With none there, it asks for what the server suggests, which can be everything the server offers. The limits above hold either way.
 - **Renewal.** When a server refuses a sign-in that ran out, Dipper renews it once and sends the call again. If the provider won't renew it, Dipper forgets it and asks the person to sign in again. If the provider refuses the client an admin registered, the sign-ins stay, and Dipper says an admin has to save its secret again.
 
+### Google
+
+Gmail, Google Drive, and Google Calendar share one client, which an admin registers once. It can sit in the same Google Cloud project as the client people sign in to Dipper with, under the same consent screen, but it has to be a client of its own. Google takes calls to these servers only from a client marked for an AI-powered agent, and asks apps to keep that client apart from the one people sign in with. A company that blocks agents then doesn't block its people's sign-in to Dipper.
+
+- **Set up once.** The first Google server takes the client's ID, and its secret is saved in Settings. Each one added after that uses the same client unless it is given another, so what is left is to turn on its API and MCP API in the project, add its scopes to the consent screen, and have people sign in to it.
+- **`mcp.yaml` still names the client under each server,** so a change shows in git. To move to another client, change the ID on each.
+- **One secret.** Saving, replacing, or removing it counts for every Google server with that client. It is deleted once none of them uses that client any more, after an edit or a removal in Settings or in chat, and going back to that client asks for it again.
+- **Only at Google's own addresses.** Dipper shares the secret between the exact addresses it knows for these three. A server at any other address, or with another client ID, never gets it.
+- **Never the sign-in client.** Dipper refuses the ID of the client people sign in to Dipper with (`DIPPER_GOOGLE_CLIENT_ID`), and signs nobody in with it if it is already in the file.
+
 ## Sign-ins and keys
 
 - **A shared key** is one an admin or a developer saves in Settings, for a server with `sign_in: key`. Everyone in the workspace then acts as one account in that service, viewers included, and the service can't tell them apart. The limits are what hold them back.
 - **Sealed.** Sign-ins, shared keys, and client secrets are kept in the stack's Postgres, encrypted with AES-256-GCM under a key made from Dipper's sign-in secret (`DIPPER_AUTH_SECRET`). A copy of the database alone opens none of them. If the secret changes, nothing kept can be opened: people sign in again, and an admin saves each key and client secret again.
 - **Never shown.** Nobody can read one back, and none reaches an AI model. Settings shows only who saved a key and when. Keys go only in the form in Settings, never in chat.
-- **Tied to the server's address.** Each counts only for the address it was made for, so an edit to `mcp.yaml` can't send one somewhere else. If the address is changed back, it counts again. Saving a key is refused when the address changed since the page was opened.
+- **Tied to the server's address.** Each counts only for the address it was made for, apart from the one secret [Google's servers](#google) share, so an edit to `mcp.yaml` can't send one somewhere else. If the address is changed back, it counts again. Saving a key is refused when the address changed since the page was opened.
 - **A client secret is tied to its provider too.** Before it is saved, Settings shows the host it will be sent to, and Dipper never sends it to another, even if the server later names one. It is sent only with the client it was saved for, and isn't copied into anyone's sign-in, so once an admin removes it or registers another client, it isn't sent again. Sign-ins made with it then can't be renewed until the secret is back, or the person signs in again.
 - **When they are forgotten.**
   - Signing out deletes the person's sign-in from Dipper. It doesn't end it at the provider, where the person removes Dipper from their account's apps.

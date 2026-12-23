@@ -1,10 +1,11 @@
 // Servers whose address and sign-in Dipper knows, so adding one is a click (concept/mcp-servers.md).
 // Any other server is added by its address. Browser-safe.
-import type { KnownMcpServer } from "./schema.ts";
+import type { KnownMcpServer, McpSignIn } from "./schema.ts";
 
 const GOOGLE = "https://www.googleapis.com/auth";
-const GOOGLE_NOTE =
-  "In Google Cloud, turn on the product’s API and its MCP API, then create a Web application OAuth client for an AI-powered agent.";
+/** One Google client serves every Google server, but never people's sign-in to Dipper as well. */
+const GOOGLE_CLIENT =
+  "In Google Cloud, use the project that people’s Google sign-in to Dipper is in, or any other. Turn on the product’s API and its MCP API there. Then create a new Web application OAuth client for an AI-powered agent. Google doesn’t let an agent share the client people sign in to Dipper with.";
 
 export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
   {
@@ -31,7 +32,9 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     signIn: "person",
     needsClient: true,
     scopes: [`${GOOGLE}/gmail.readonly`, `${GOOGLE}/gmail.compose`],
-    note: `${GOOGLE_NOTE} This server writes drafts and doesn’t send mail.`,
+    provider: "google",
+    clientNote: GOOGLE_CLIENT,
+    note: "This server writes drafts and doesn’t send mail.",
   },
   {
     id: "google-drive",
@@ -41,7 +44,8 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     signIn: "person",
     needsClient: true,
     scopes: [`${GOOGLE}/drive.readonly`],
-    note: GOOGLE_NOTE,
+    provider: "google",
+    clientNote: GOOGLE_CLIENT,
   },
   {
     id: "google-calendar",
@@ -55,7 +59,8 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
       `${GOOGLE}/calendar.events.readonly`,
       `${GOOGLE}/calendar.events.freebusy`,
     ],
-    note: GOOGLE_NOTE,
+    provider: "google",
+    clientNote: GOOGLE_CLIENT,
   },
   {
     id: "klaviyo",
@@ -72,7 +77,7 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     site: "https://slack.com",
     signIn: "person",
     needsClient: true,
-    note: "Create an internal Slack app for your workspace first.",
+    clientNote: "Create an internal Slack app for your workspace first.",
   },
   {
     id: "notion",
@@ -95,7 +100,7 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     site: "https://www.hubspot.com",
     signIn: "person",
     needsClient: true,
-    note: "Create an MCP connector in HubSpot’s Development settings first.",
+    clientNote: "Create an MCP connector in HubSpot’s Development settings first.",
   },
   {
     id: "stripe",
@@ -105,3 +110,30 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     signIn: "person",
   },
 ];
+
+/** What decides which provider's client a server uses. */
+interface ClientUser {
+  readonly url: string;
+  readonly signIn: McpSignIn;
+  readonly clientId?: string | undefined;
+}
+
+/**
+ * The provider whose servers can all use one client and its secret, for a server at one of the
+ * exact addresses above. Any other address is anyone's, so it never gets another server's secret.
+ */
+export const sharedProvider = ({ url, signIn }: ClientUser): KnownMcpServer["provider"] =>
+  signIn === "person" ? KNOWN_MCP_SERVERS.find((known) => known.url === url)?.provider : undefined;
+
+/** The servers that already use a client of the same provider, in their order. */
+export function withClientOf<T extends ClientUser>(
+  server: ClientUser,
+  servers: readonly T[],
+): (T & { readonly clientId: string })[] {
+  const provider = sharedProvider(server);
+  return servers.flatMap((each) =>
+    provider !== undefined && each.clientId !== undefined && sharedProvider(each) === provider
+      ? [{ ...each, clientId: each.clientId }]
+      : [],
+  );
+}

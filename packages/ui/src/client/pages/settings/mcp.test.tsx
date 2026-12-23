@@ -186,6 +186,55 @@ it("asks for a client ID where the provider needs one, then for its secret", asy
   ).toBeDefined();
 });
 
+it("reuses the client the workspace's other Google servers have, whose secret is saved", async () => {
+  const shared = "1234-acme.apps.googleusercontent.com";
+  const secret = { by: "maya@acme.com", at: "2026-10-28T15:00:00.000Z" };
+  const api = mcpApi([{ ...GMAIL, setup: { scopes: [], clientId: shared, secret } }]);
+  const addMcpServer = vi.fn(api.addMcpServer);
+  show("mcp-servers", { ...api, addMcpServer });
+  await press("Add server");
+  fireEvent.click(screen.getByRole("radio", { name: "Google Drive" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Client ID").value).toBe(shared);
+  expect(screen.getByText("https://www.googleapis.com/auth/drive.readonly")).toBeDefined();
+  expect(screen.queryByText("https://dipper.acme.com/connect/mcp")).toBeNull();
+  // Another client has to be registered, so how to do that shows.
+  type("Client ID", "5678-acme.apps.googleusercontent.com");
+  expect(screen.getByText("https://dipper.acme.com/connect/mcp")).toBeDefined();
+  type("Client ID", shared);
+  await press("Add Google Drive");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(addMcpServer.mock.calls).toEqual([["google-drive", { clientId: shared }]]);
+});
+
+it("says which servers lose a secret they share", async () => {
+  const setup = {
+    scopes: [],
+    clientId: "1234",
+    secret: { by: "maya@acme.com", at: "2026-10-28T15:00:00.000Z" },
+    sharedWith: ["Google Drive"],
+  };
+  const gmail = { ...GMAIL, status: { state: "sign_in" as const }, setup };
+  show("mcp-servers", mcpApi([gmail]), [gmail]);
+  expect(await screen.findByText(/Same client as Google Drive/u)).toBeDefined();
+  fireEvent.keyDown(screen.getByRole("button", { name: "More for Gmail" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove client secret…" }));
+  expect(await screen.findByText(/Gmail and Google Drive share it/u)).toBeDefined();
+  await press("Cancel");
+  fireEvent.keyDown(screen.getByRole("button", { name: "More for Gmail" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove server…" }));
+  expect(await screen.findByText(/Its client secret stays, for Google Drive/u)).toBeDefined();
+});
+
+it("asks for another client where a server has the one for signing in to Dipper", async () => {
+  const setup = { scopes: [], clientId: "1234", usesSignInClient: true as const };
+  const gmail = { ...GMAIL, status: { state: "needs_client" as const }, setup };
+  show("mcp-servers", mcpApi([gmail]), [gmail]);
+  await press("Change client ID for Gmail");
+  expect(await screen.findByRole("dialog", { name: "Edit Gmail" })).toBeDefined();
+});
+
 it("adds another server from its name, address, and way of signing in", async () => {
   const api = mcpApi();
   const addMcpServer = vi.fn(api.addMcpServer);

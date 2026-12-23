@@ -22,5 +22,6 @@ export function openMcpServers(config: Config, vault: McpVault): McpServers {
     ),
     fetch: outboundProxyUrl === undefined ? undefined : proxyFetch(outboundProxyUrl),
     addresses: origin === undefined ? undefined : mcpAddresses(origin),
+    signInClientId: config.auth?.google?.clientId,
   });
 }

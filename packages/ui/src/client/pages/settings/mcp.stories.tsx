@@ -81,6 +81,12 @@ export const AddingAServerWithAClient: Story = {
   },
 };
 
+/** Another Google server, once one has a client. */
+export const AddingAServerThatSharesAClient: Story = {
+  args: { api: apiFor([GMAIL]) },
+  play: AddingAServerWithAClient.play ?? press(),
+};
+
 export const AddingAnotherServer: Story = {
   args: { api: apiFor([]) },
   play: async (context) => {

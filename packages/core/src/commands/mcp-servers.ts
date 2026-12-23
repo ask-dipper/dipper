@@ -13,7 +13,7 @@ import {
 } from "../mcp/edit.ts";
 import { type McpServer, readMcpServers } from "../mcp/file.ts";
 import type { McpIcon } from "../mcp/icon.ts";
-import { KNOWN_MCP_SERVERS } from "../mcp/known.ts";
+import { KNOWN_MCP_SERVERS, withClientOf } from "../mcp/known.ts";
 import { changedUses, looserThan, NEW_LIMITS, NO_CHOICES } from "../mcp/policy.ts";
 import {
   McpChanged,
@@ -29,23 +29,42 @@ import {
 } from "../mcp/schema.ts";
 import type { McpServers } from "../mcp/service.ts";
 import { NOTHING } from "../strict.ts";
-import { MCP_MANAGERS, mcpChoicesOf, mcpPerson, mcpServer } from "./mcp-access.ts";
+import {
+  connectsAs,
+  MCP_MANAGERS,
+  mcpChoicesOf,
+  mcpPerson,
+  mcpServer,
+  refuseSignInClient,
+} from "./mcp-access.ts";
 
 async function setupOf(
   context: Context,
   server: McpServer,
+  servers: readonly McpServer[],
 ): Promise<NonNullable<McpServerView["setup"]>> {
   const { scopes, clientId, keyHeader } = server;
   const secret = await context.mcp?.secret(server);
+  const sharedWith = withClientOf(server, servers)
+    .filter((each) => each.clientId === clientId && each.id !== server.id)
+    .map((each) => each.title);
   return {
     scopes: [...scopes],
     ...(clientId === undefined ? {} : { clientId }),
     ...(keyHeader === undefined ? {} : { keyHeader }),
     ...(secret === undefined ? {} : { secret }),
+    ...(sharedWith.length === 0 ? {} : { sharedWith }),
+    ...(clientId !== undefined && clientId === context.mcp?.signInClientId
+      ? { usesSignInClient: true as const }
+      : {}),
   };
 }
 
-async function viewOf(context: Context, server: McpServer, mine: McpUses): Promise<McpServerView> {
+async function viewOf(
+  context: Context,
+  server: McpServer,
+  { servers, mine }: { readonly servers: readonly McpServer[]; readonly mine: McpUses },
+): Promise<McpServerView> {
   const { id, title, url, signIn, limits } = server;
   return {
     id,
@@ -55,8 +74,22 @@ async function viewOf(context: Context, server: McpServer, mine: McpUses): Promi
     limits,
     mine,
     status: (await context.mcp?.status(server, mcpPerson(context))) ?? { state: "unavailable" },
-    ...(mayRun(context.person, MCP_MANAGERS) ? { setup: await setupOf(context, server) } : {}),
+    ...(mayRun(context.person, MCP_MANAGERS)
+      ? { setup: await setupOf(context, server, servers) }
+      : {}),
   };
+}
+
+/** The client a new server uses, where another of the same provider's servers has one. */
+function clientFor(
+  { mcp }: Context,
+  server: Pick<McpServer, "url" | "signIn">,
+  servers: readonly McpServer[],
+): { readonly clientId?: string } {
+  const first = withClientOf(server, servers).find(
+    ({ clientId }) => clientId !== mcp?.signInClientId,
+  );
+  return first === undefined ? {} : { clientId: first.clientId };
 }
 
 export const mcpList = defineCommand({
@@ -79,10 +112,14 @@ export const mcpList = defineCommand({
     return {
       result: {
         servers: await Promise.all(
-          servers.map(async (each) => viewOf(context, each, choices.get(each.id) ?? NO_CHOICES)),
+          servers.map(async (each) =>
+            viewOf(context, each, { servers, mine: choices.get(each.id) ?? NO_CHOICES }),
+          ),
         ),
         known: manages
-          ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url))
+          ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map(
+              (known) => ({ ...known, ...clientFor(context, known, servers) }),
+            )
           : [],
         ...(redirectUrl === undefined ? {} : { redirectUrl }),
       },
@@ -141,7 +178,11 @@ function knownFields(input: Static<typeof NewServer>): Partial<McpServerFields> 
 }
 
 /** What to add: what the caller gave, over what Dipper knows of the server. */
-function newServer(input: Static<typeof NewServer>): McpServerFields {
+function newServer(
+  context: Context,
+  input: Static<typeof NewServer>,
+  servers: readonly McpServer[],
+): McpServerFields {
   const { title, url, signIn = "person", ...rest } = { ...knownFields(input), ...input };
   if (title === undefined || url === undefined) {
     const ids = KNOWN_MCP_SERVERS.map(({ id }) => id).join(", ");
@@ -150,13 +191,19 @@ function newServer(input: Static<typeof NewServer>): McpServerFields {
       `Dipper doesn't know a server ${input.server}, so give its title and url. It knows ${ids}.`,
     );
   }
-  return { ...rest, title, url, signIn };
+  return { ...clientFor(context, { url, signIn }, servers), ...rest, title, url, signIn };
 }
 
-/** Forgets the sign-ins, the key, and everyone's own settings for a server. */
-async function forgetServer(context: Context, id: string): Promise<void> {
+/**
+ * Forgets the sign-ins, the key, and everyone's own settings for a server. A client secret it
+ * shares stays while another server uses it.
+ */
+async function forgetServer(context: Context, server: McpServer): Promise<void> {
+  const { id } = server;
   await context.mcp?.forgetServer(id);
   await context.mcpChoices?.forget(id);
+  const others = (await readMcpServers(context.repoDir)).filter((each) => each.id !== id);
+  await context.mcp?.removeUnused(server, others);
 }
 
 export const mcpServerAdd = defineCommand({
@@ -164,16 +211,18 @@ export const mcpServerAdd = defineCommand({
   description:
     "Adds an MCP server for the workspace's chat to use, in mcp.yaml. Give a server Dipper knows by its ID alone, such as gorgias, or any other with a title and address. New tools that only read run without asking, and all others ask first.",
   guidance:
-    "Use when a developer or admin wants the chat to reach another service through MCP. Read mcp.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
+    "Use when a developer or admin wants the chat to reach another service through MCP. Read mcp.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. Google's servers share one client: where known gives a clientId, leave clientId out and Dipper uses that one. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
   example: { server: "gorgias" },
   input: NewServer,
   output: McpChanged,
   effects: "write",
   ...MCP_MANAGERS,
   run: async (input, context) => {
-    await addMcpServer(context, input.server, newServer(input));
+    const fields = newServer(context, input, await readMcpServers(context.repoDir));
+    refuseSignInClient(context, fields.clientId);
+    await addMcpServer(context, input.server, fields);
     // One of the same ID may have been taken out by hand, which leaves its sign-ins and key.
-    await forgetServer(context, input.server);
+    await forgetServer(context, await mcpServer(context, input.server));
     return { result: { server: input.server } };
   },
 });
@@ -197,9 +246,16 @@ export const mcpServerEdit = defineCommand({
   output: McpChanged,
   effects: "write",
   ...MCP_MANAGERS,
-  run: async ({ server, ...fields }, context) => {
-    await editMcpServer(context, server, fields);
-    return { result: { server } };
+  run: async ({ server: id, ...fields }, context) => {
+    refuseSignInClient(context, fields.clientId);
+    const before = await mcpServer(context, id);
+    await editMcpServer(context, id, fields);
+    const servers = await readMcpServers(context.repoDir);
+    if (!servers.some((each) => each.id === id && connectsAs(each, before))) {
+      context.mcp?.endSignIns(id);
+    }
+    await context.mcp?.removeUnused(before, servers);
+    return { result: { server: id } };
   },
 });
 
@@ -211,10 +267,11 @@ export const mcpServerRemove = defineCommand({
   output: McpChanged,
   effects: "write",
   ...MCP_MANAGERS,
-  run: async ({ server }, context) => {
-    await removeMcpServer(context, server);
+  run: async ({ server: id }, context) => {
+    const server = await mcpServer(context, id);
+    await removeMcpServer(context, id);
     await forgetServer(context, server);
-    return { result: { server } };
+    return { result: { server: id } };
   },
 });
 

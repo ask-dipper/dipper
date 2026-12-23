@@ -27,6 +27,15 @@ it("keeps a tool's name on its own line", () => {
   );
 });
 
+it("shows each line of what Dipper fills in, with nothing hidden", () => {
+  const summary =
+    "https://drivemcp.googleapis.com/mcp/v1\nClient ID: 12\u202e34, which Gmail uses too";
+  const shown = { title: "Google Drive", summary };
+  expect(
+    MCP_WORDINGS["mcp.server.add"]?.({ server: "google-drive" }, shown).allowing.split("\n"),
+  ).toContain(String.raw`Client ID: 12\u202e34, which Gmail uses too`);
+});
+
 it("says what applies once a server's scopes or key header are cleared", () => {
   for (const scopes of [null, []]) {
     const said = allowing("mcp.server.edit", { server: "gorgias", scopes, keyHeader: null });
