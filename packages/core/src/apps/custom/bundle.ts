@@ -11,7 +11,7 @@ import type { CustomBundleResult } from "./schema.ts";
  * one script Dipper wrote, by its hash. A nonce won't do: the app's code can read it, and import()
  * carries it along, so either would load a script from any address and take data out in its URL.
  */
-export const sandboxFrameCsp = (scriptHash: string): string =>
+const sandboxFrameCsp = (scriptHash: string): string =>
   [
     "sandbox allow-scripts",
     "default-src 'none'",
@@ -25,6 +25,16 @@ export const sandboxFrameCsp = (scriptHash: string): string =>
     "base-uri 'none'",
     "frame-ancestors 'self'",
   ].join("; ");
+
+/**
+ * What the frame's address answers with, to keep its code off the network. The CSP covers requests.
+ * The allowlist covers opening a connection without a request, as a preconnect link does, which no
+ * CSP stops and which names an address the code chose. Only some browsers follow it yet.
+ */
+export const sandboxFrameHeaders = (scriptHash: string): Record<string, string> => ({
+  "content-security-policy": sandboxFrameCsp(scriptHash),
+  "connection-allowlist": "(response-origin)",
+});
 
 /** Meta CSP subset allowed inside <meta http-equiv="Content-Security-Policy">. */
 const metaCsp = (scriptHash: string): string =>
@@ -53,7 +63,7 @@ export function sandboxDocument({ code, css }: Pick<CustomBundleOutput, "code" |
   const safeCss =
     css === undefined || css === ""
       ? ""
-      : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
+      : `<style>${css.replace(/<\/(style)/gi, "<\\/$1")}</style>`;
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -84,12 +94,19 @@ const NO_PEERS =
  * endings and null characters it would replace are gone, and nothing in it can end the script
  * early or hide where it ends.
  */
-const inlineScript = (code: string): string =>
-  code
+function inlineScript(code: string): string {
+  const script = code
     .replace(/\r\n?/gu, "\n")
     .replaceAll("\0", "\\x00")
-    .replace(/<\/script/giu, "<\\/script")
-    .replaceAll("<!--", "\\x3C!--");
+    .replace(/<\/(script)/giu, "<\\/$1");
+  // Only a comment's start with a script tag after it can hide the end, so other code stays as it
+  // is. An escaped one, as in the pattern /\<!--/, loses its backslash.
+  return /<script/iu.test(script)
+    ? script.replace(/(\\*)<!--/gu, (_, slashes: string) =>
+        slashes.slice(slashes.length % 2).concat("\\x3C!--"),
+      )
+    : script;
+}
 
 /** Validates, compiles, and wraps a custom app (published or draft) for an isolated iframe. */
 export async function bundleCustomPackage(

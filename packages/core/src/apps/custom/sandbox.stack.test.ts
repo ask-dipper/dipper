@@ -4,7 +4,7 @@ import { createSocket } from "node:dgram";
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { chromium, type Browser } from "playwright";
-import { sandboxDocument, sandboxFrameCsp } from "./bundle.ts";
+import { sandboxDocument, sandboxFrameHeaders } from "./bundle.ts";
 
 /** Everything that reached the outside, over HTTP or UDP. */
 const hits: string[] = [];
@@ -20,7 +20,7 @@ let documents: ReturnType<typeof sandboxDocument>;
 const dipper = createServer((request, response) => {
   response.setHeader("content-type", "text/html");
   if (request.url === "/frame") {
-    response.setHeader("content-security-policy", sandboxFrameCsp(documents.scriptHash));
+    response.writeHead(200, sandboxFrameHeaders(documents.scriptHash));
     response.end(documents.html);
     return;
   }
@@ -106,7 +106,6 @@ const ROUTES: Record<string, string> = {
   "a prefetch link": element("link", { rel: "prefetch", href: "OUT/prefetch" }),
   "a preload link": element("link", { rel: "preload", as: "script", href: "OUT/preload" }),
   "a modulepreload link": element("link", { rel: "modulepreload", href: "OUT/modulepreload" }),
-  "a preconnect link": element("link", { rel: "preconnect", href: "OUT/" }),
   "a frame": element("iframe", { src: "OUT/frame" }).replace("document.head", "document.body"),
   "a new window": `window.open(OUT + "window");`,
   "a form": `const form = document.createElement("form");
@@ -125,6 +124,14 @@ describe("a custom app's frame", () => {
   it("runs the app's own code, whatever text it holds", async () => {
     const odd = 'root.textContent = ["</script>", "<!-- <script>", `a\r\nb`, "\0é"].join("|");';
     expect(await run(odd)).toEqual({ text: "</script>|<!-- <script>|a\nb|\0é", hits: [] });
+  }, 20_000);
+
+  it("keeps patterns and capitals in the app's code as they were", async () => {
+    const code = String.raw`root.textContent = [/\<!--/.test("<!--"), "a<!--b-->c".replace(/\\?\<!--.*?-->/g, ""),
+  "</SCRIPT>"].join("|");`;
+    const text = "true|ac|</SCRIPT>";
+    expect(await run(code)).toEqual({ text, hits: [] });
+    expect(await run(`${code} // <script>`)).toEqual({ text, hits: [] });
   }, 20_000);
 
   for (const [route, code] of Object.entries(ROUTES)) {

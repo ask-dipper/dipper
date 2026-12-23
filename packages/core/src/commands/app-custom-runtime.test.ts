@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { sandboxFrameCsp } from "../apps/custom/bundle.ts";
+import { sandboxFrameHeaders } from "../apps/custom/bundle.ts";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
@@ -76,7 +76,10 @@ describe("app.custom.bundle", () => {
     const script = /<script>(.*?)<\/script>/su.exec(html)?.[1] ?? "";
     expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
     expect(html).toContain(`script-src '${scriptHash}'`);
-    expect(sandboxFrameCsp(scriptHash)).toContain(`script-src '${scriptHash}'`);
+    // Only a full Chromium shows this one at work: the headless shell never preconnects.
+    const headers = sandboxFrameHeaders(scriptHash);
+    expect(headers["connection-allowlist"]).toBe("(response-origin)");
+    expect(headers["content-security-policy"]).toContain(`script-src '${scriptHash}'`);
     expect(html).not.toContain("nonce"); // The app's code could read one and use it.
   });
 

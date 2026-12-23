@@ -11,7 +11,7 @@ import {
   downloadDataset,
   failure,
   runCommand,
-  sandboxFrameCsp,
+  sandboxFrameHeaders,
   type Config,
   type Context,
   type CustomBundler,
@@ -347,7 +347,7 @@ async function sendCustomAppFrame(
     return;
   }
   response.setHeader("x-frame-options", "SAMEORIGIN");
-  response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.scriptHash));
+  response.set(sandboxFrameHeaders(answer.result.scriptHash));
   response.setHeader("content-type", "text/html; charset=utf-8");
   response.send(answer.result.html);
 }
