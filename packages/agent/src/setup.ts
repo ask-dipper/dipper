@@ -19,7 +19,7 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
     return new MemoryStorage();
   }
   const file = join(dataDir, "agent", "pi.sqlite");
-  await preparePrivateSqlite(file);
+  preparePrivateSqlite(file);
   const storage = await openNodeSqliteStorage(file);
   try {
     recoverStreams(file);

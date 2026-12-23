@@ -9,8 +9,8 @@ import {
   maskContacts,
   type Command,
   type Envelope,
+  fieldsOf,
 } from "@dipper/core";
-import { fieldsOf } from "../conversations/write-input.ts";
 import { CommandEnvelope } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";

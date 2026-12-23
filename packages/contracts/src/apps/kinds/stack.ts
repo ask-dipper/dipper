@@ -1,17 +1,10 @@
 // Shared stacking eligibility, split detection, and 100% stack rules used by both the browser
 // chart renderer and server-side app.check.
 import type { Column } from "../../cube/schema.ts";
-import { matchesColumn } from "./parts.ts";
+import { namedColumn } from "./parts.ts";
 
 /** The model's aggregations whose parts add up. A distinct count's don't: its parts overlap. */
 const ADDITIVE = new Set(["sum", "count"]);
-
-function namedColumn(columns: readonly Column[], name: string): Column | undefined {
-  return (
-    columns.find((column) => column.name === name) ??
-    columns.find((column) => matchesColumn(column, name))
-  );
-}
 
 /**
  * Whether a series chart's dataset splits its measures by a second grouping dimension besides x.

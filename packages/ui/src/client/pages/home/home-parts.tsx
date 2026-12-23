@@ -3,8 +3,7 @@
 import { pathOf, type AppSummary } from "@dipper/core/browser";
 import { MessageCircleIcon, PinOffIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "../../../vendor/shadcn/utils.ts";
-import { LOADING_BLOCK } from "../../states/skeleton.tsx";
+import { Block, Shape } from "../../states/skeleton.tsx";
 import { UnreadDot } from "../../chat/unread.tsx";
 import { WaitingMark } from "../../chat/waiting.tsx";
 import { Tile } from "../../components/look.tsx";
@@ -54,27 +53,6 @@ export function Callout({ children }: { readonly children: ReactNode }): ReactNo
     </div>
   );
 }
-
-interface TileIconProps {
-  readonly small?: boolean;
-  readonly children: ReactNode;
-}
-
-function TileIcon({ small = false, children }: TileIconProps): ReactNode {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-chip bg-hover text-fg-2",
-        small ? "size-7 [&_svg]:size-3.5" : "size-9 [&_svg]:size-4",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-const href = (app: AppSummary): string => pathOf({ page: "app", app: app.id });
 
 interface AppCardProps {
   readonly app: Pick<AppSummary, "id" | "title" | "description" | "icon" | "color">;
@@ -138,7 +116,7 @@ export function RecentRow({ app, openedAt, ago }: RecentRowProps): ReactNode {
   return (
     <li>
       <Link
-        href={href(app)}
+        href={pathOf({ page: "app", app: app.id })}
         className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-hover"
       >
         <Tile look={app} small />
@@ -182,9 +160,12 @@ export function ConversationRow({
         onClick={onOpen}
         className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-hover"
       >
-        <TileIcon small>
+        <span
+          aria-hidden="true"
+          className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-hover text-fg-2 [&_svg]:size-3.5"
+        >
           <MessageCircleIcon />
-        </TileIcon>
+        </span>
         <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground">
           {title}
         </span>
@@ -207,26 +188,22 @@ export function RowList({ children }: { readonly children: ReactNode }): ReactNo
   );
 }
 
-function Block({ className }: { readonly className: string }): ReactNode {
-  return <span aria-hidden="true" className={cn(LOADING_BLOCK, "block rounded-md", className)} />;
-}
-
 const THREE = [0, 1, 2];
 
 /** The greeting and the date, while the client's time zone loads. */
 export function GreetingSkeleton(): ReactNode {
   return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-2.5 py-1">
+    <Shape className="flex flex-col gap-2.5 py-1">
       <Block className="h-8 w-64" />
       <Block className="h-4 w-40" />
-    </div>
+    </Shape>
   );
 }
 
 /** Three cards. */
 export function CardsSkeleton(): ReactNode {
   return (
-    <div role="status" aria-label="Loading" className={CARD_GRID}>
+    <Shape className={CARD_GRID}>
       {THREE.map((card) => (
         <div key={card} className="flex items-center gap-3 rounded-card bg-card p-4 shadow-card">
           <Block className="size-9 shrink-0" />
@@ -236,18 +213,14 @@ export function CardsSkeleton(): ReactNode {
           </div>
         </div>
       ))}
-    </div>
+    </Shape>
   );
 }
 
 /** Three rows. */
 export function RowsSkeleton(): ReactNode {
   return (
-    <div
-      role="status"
-      aria-label="Loading"
-      className="flex flex-col divide-y rounded-card bg-card shadow-card"
-    >
+    <Shape className="flex flex-col divide-y rounded-card bg-card shadow-card">
       {THREE.map((row) => (
         <div key={row} className="flex items-center gap-3 px-4 py-3">
           <Block className="size-7 shrink-0" />
@@ -255,6 +228,6 @@ export function RowsSkeleton(): ReactNode {
           <Block className="ml-auto h-3 w-20" />
         </div>
       ))}
-    </div>
+    </Shape>
   );
 }

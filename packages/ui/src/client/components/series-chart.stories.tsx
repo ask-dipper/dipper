@@ -34,9 +34,9 @@ function chartOf(
   kind: SeriesType,
   result: DatasetResult,
   y = [REVENUE.name],
-  right?: string[],
+  more: Omit<Parameters<typeof chartData>[0], "y"> = {},
 ): SeriesChartProps {
-  const data = chartData({ y, right }, result, {});
+  const data = chartData({ y, ...more }, result, {});
   if (data === null) {
     throw new Error("The sample data is too large for a chart.");
   }
@@ -46,23 +46,6 @@ function chartOf(
     data,
     comparisonLabel: comparison === null ? undefined : datesLabel(comparison.dates),
   };
-}
-
-/** A chart of the result's revenue by channel with colors and strokes of its own. */
-function styled(result: DatasetResult): SeriesChartProps["data"] {
-  const data = chartData(
-    {
-      y: [REVENUE.name],
-      colors: { "Online store": 5 },
-      strokes: { Wholesale: "dashed", Marketplace: "dotted" },
-    },
-    result,
-    {},
-  );
-  if (data === null) {
-    throw new Error("The sample data is too large for a chart.");
-  }
-  return data;
 }
 
 const ALONE: DatasetResult = { ...REVENUE_WEEKLY, comparison: null };
@@ -87,7 +70,7 @@ const WITH_ORDERS = (result: DatasetResult): DatasetResult => ({
 
 /** Revenue in dollars on the left axis, and orders, a count far smaller, on the right. */
 export const LineWithRightAxis: Story = {
-  args: chartOf("line", WITH_ORDERS(ALONE), [REVENUE.name, ORDERS.name], [ORDERS.name]),
+  args: chartOf("line", WITH_ORDERS(ALONE), [REVENUE.name, ORDERS.name], { right: [ORDERS.name] }),
 };
 
 /** The brand's events above their weeks: a launch, a sale and an outage on one week, and press. */
@@ -131,10 +114,10 @@ export const LinePerChannel: Story = { args: chartOf("line", PER_CHANNEL) };
  * store in the palette's fifth color, with the others in the colors left.
  */
 export const LineWithSeriesStyles: Story = {
-  args: {
-    kind: "line",
-    data: styled(PER_CHANNEL),
-  },
+  args: chartOf("line", PER_CHANNEL, [REVENUE.name], {
+    colors: { "Online store": 5 },
+    strokes: { Wholesale: "dashed", Marketplace: "dotted" },
+  }),
 };
 
 /** Each week's revenue as a stack of its channels. The tooltip adds the week's total. */

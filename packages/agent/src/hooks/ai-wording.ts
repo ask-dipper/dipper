@@ -1,7 +1,7 @@
 // What the agent asks before it changes the workspace's AI models
 // (concept/models-and-usage.md#providers-and-keys): each model and setting as it becomes, with the
 // price the agent gives for a model Dipper doesn't know, since limits count spend with it.
-import { fieldsOf } from "../conversations/write-input.ts";
+import { fieldsOf } from "@dipper/core";
 import type { Wording } from "./approval.ts";
 
 function priceWords(details: unknown): string {

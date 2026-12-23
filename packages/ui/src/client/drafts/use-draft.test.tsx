@@ -8,24 +8,21 @@ import { useDraft, type DraftCalls } from "./use-draft.ts";
 
 const OP: AppOp = { op: "document.block.remove", id: "b1" };
 
-it("sends a batch of one as a single edit, and says when it is refused", async () => {
+it("sends a batch of one, and says when it is refused", async () => {
   const refuse = async (): Promise<never> => Promise.reject(new ApiError("Not allowed."));
-  const editAppBatch = vi.fn(refuse);
   const api: DraftCalls = {
     getDraft: refuse,
     undoChange: refuse,
     editApp: vi.fn(refuse),
     publishDraft: refuse,
     discardDraft: refuse,
-    editAppBatch,
   };
   const options = { api, app: "notes", start: undefined, editor: false, onEnd: () => undefined };
   const { result } = renderHook(() => useDraft(options));
   await act(async () => {
-    expect(await result.current.actions.editBatch?.([OP])).toBe(false);
+    expect(await result.current.actions.editBatch([OP])).toBe(false);
   });
-  expect(api.editApp).toHaveBeenCalledWith("notes", OP);
-  expect(editAppBatch).not.toHaveBeenCalled();
+  expect(api.editApp).toHaveBeenCalledWith("notes", [OP]);
   expect(result.current.actions.problem).toBe("Not allowed.");
 });
 
@@ -52,5 +49,5 @@ it("sends an edit made as the page closes", () => {
   const { unmount } = render(<Page />);
   editApp.mockClear();
   unmount();
-  expect(editApp).toHaveBeenCalledWith("notes", OP);
+  expect(editApp).toHaveBeenCalledWith("notes", [OP]);
 });

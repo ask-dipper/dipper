@@ -12,12 +12,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
+import { ApiError } from "../api.ts";
 import { focusBack } from "../components/action-dialog.tsx";
 import { Loaded } from "../states/loaded.tsx";
+import { useAction } from "../data/action.ts";
 import { counted } from "../data/format.ts";
 import { dayOf } from "../data/when.ts";
 import { useClock, type Clock } from "../data/clock.ts";
-import { errorMessage, hasCode, useLoad } from "../data/load.ts";
+import { hasCode, useLoad } from "../data/load.ts";
 import type { DialogProps } from "./types.ts";
 
 interface VersionsProps {
@@ -41,8 +43,9 @@ function Versions({ versions, busy, onRestore, clock }: VersionsProps): ReactNod
               {by} · <time dateTime={at}>{clock && dayOf(at, clock.now, clock.timezone)}</time>
             </p>
           </div>
-          {index === 0 ? <span className="text-[12px] text-fg-3">Published now</span> : null}
-          {index === 0 ? null : (
+          {index === 0 ? (
+            <span className="text-[12px] text-fg-3">Published now</span>
+          ) : (
             <Button
               type="button"
               size="sm"
@@ -64,15 +67,12 @@ function Versions({ versions, busy, onRestore, clock }: VersionsProps): ReactNod
 
 /** Restoring a version: the restore itself, and the question a draft with changes raises first. */
 function useRestore({ app, api, callbacks, notify, onClose }: DialogProps) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const { busy, problem, run } = useAction({ again: true });
   /** The restore that would drop the draft's changes, waiting for a yes. */
   const [replacing, setReplacing] = useState<Replacing>();
   /** Restores the version. `over` is the draft the person agreed to drop, when they were asked. */
   const restore = (commit: string, over?: Replacing): void => {
-    setBusy(true);
-    setProblem(undefined);
-    const restored = async (): Promise<void> => {
+    run(async () => {
       try {
         const draft = await api.restoreVersion(app.id, commit, over?.version);
         callbacks.onDraft?.(draft);
@@ -86,16 +86,11 @@ function useRestore({ app, api, callbacks, notify, onClose }: DialogProps) {
         }
         const { version, changes } = await api.getDraft(app.id);
         setReplacing({ commit, version, changes: changes.length });
-        setProblem(over === undefined ? undefined : "The draft changed since you looked.");
+        if (over !== undefined) {
+          throw new ApiError("The draft changed since you looked.");
+        }
       }
-    };
-    restored()
-      .catch((error: unknown) => {
-        setProblem(errorMessage(error));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    });
   };
   return { busy, problem, replacing, setReplacing, restore };
 }

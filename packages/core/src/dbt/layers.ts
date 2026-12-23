@@ -5,7 +5,7 @@
 // layer's section, and publishing the model commits both.
 import { parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 
 const PROJECT_FILE = "transform/dbt_project.yml";
@@ -44,7 +44,7 @@ export async function layerSection(
   repoDir: string,
   path: readonly string[],
   written: ReadonlyMap<string, string> = new Map(),
-): Promise<{ file: string; text: string } | undefined> {
+): Promise<RepoFile | undefined> {
   const [layer = ""] = path;
   const section = path.length > 1 ? SECTIONS[layer] : undefined;
   const [text, client] = await Promise.all([

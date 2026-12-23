@@ -11,13 +11,9 @@ import {
   type PersonSpend,
   type UsageLedger,
 } from "./ledger.ts";
+import { isoInstant } from "../schedule/store.ts";
 import { dayOf, firstNamedDay } from "./rollup.ts";
 import type { UsageStore } from "./store.ts";
-
-/** An instant in the one form the stores answer with, so instants compare as text. */
-function instant(at: string): string {
-  return new Date(at).toISOString();
-}
 
 /** Orders text by its characters, as Postgres does under the C collation. */
 function order(a: string, b: string): number {
@@ -33,14 +29,14 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
   return {
     events: () => events,
     insert: async (event) => {
-      events.push({ ...event, at: instant(event.at) });
+      events.push({ ...event, at: isoInstant(event.at) });
       return Promise.resolve();
     },
     opened: async (person, since) => {
       const last = new Map<string, string>();
       for (const { at, app, ...event } of events) {
         const opens = event.command === OPEN_COMMAND && event.ok && event.person === person;
-        if (opens && app !== null && at >= instant(since) && at > (last.get(app) ?? "")) {
+        if (opens && app !== null && at >= isoInstant(since) && at > (last.get(app) ?? "")) {
           last.set(app, at);
         }
       }
@@ -81,7 +77,7 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
     lasts: false,
     runs: () => runs,
     add: async (run) => {
-      runs.push({ ...run, at: instant(run.at) });
+      runs.push({ ...run, at: isoInstant(run.at) });
       return Promise.resolve();
     },
     // Reading and writing with no await between them, so no other record comes in between.
@@ -95,7 +91,7 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
         person: costOf(own),
       };
       const booked = bookedAround(before, rows);
-      runs.push(...rows.map((row) => ({ ...row, at: instant(row.at) })));
+      runs.push(...rows.map((row) => ({ ...row, at: isoInstant(row.at) })));
       return Promise.resolve(booked);
     },
     spend: async (month) => {

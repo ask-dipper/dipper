@@ -12,6 +12,7 @@ import type {
   ThemeResult,
 } from "@dipper/core/browser";
 import { api, ApiError, type Api } from "../../src/client/api.ts";
+import type { DraftActions } from "../../src/client/drafts/use-draft.ts";
 
 /** A theme that sets no colors. */
 export const THEME: ThemeResult = { chart: { light: {}, dark: {} }, colors: {} };
@@ -82,6 +83,20 @@ export function draftView(app: App, more: Partial<DraftView> = {}): DraftView {
     ...more,
   };
 }
+
+const ignore = (): void => undefined;
+
+/** A draft's buttons that change nothing. */
+export const DRAFT_ACTIONS: DraftActions = {
+  busy: false,
+  problem: undefined,
+  undo: ignore,
+  undoLast: ignore,
+  edit: async () => Promise.resolve(),
+  editBatch: async () => Promise.resolve(),
+  publish: ignore,
+  discard: ignore,
+};
 
 const unexpected = new Map(
   Object.keys(api).map((name) => [

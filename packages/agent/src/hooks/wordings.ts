@@ -11,6 +11,7 @@ import {
   draftsIn,
   listed,
   type RunAsk,
+  fieldsOf,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import { Audience, audienceText } from "@dipper/core/browser";
@@ -24,7 +25,7 @@ import {
   warehouseRequests,
 } from "./workbook-wording.ts";
 import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
-import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
+import { writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { modelsWording } from "./ai-wording.ts";
 import { limitsWording } from "./limits-wording.ts";
@@ -247,8 +248,8 @@ const VERBS: Readonly<Record<string, string>> = {
   "routine.grant.revoke": "Revoke a permission from",
 };
 
-/** What a draft.* question calls the thing a kind of draft is of, such as Cube view. */
-const DRAFTED: ReadonlyMap<string, string> = new Map(
+/** What a question calls the thing a kind of draft is of, such as Cube view. */
+export const DRAFTED: ReadonlyMap<string, string> = new Map(
   DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
 );
 

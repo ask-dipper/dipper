@@ -2,7 +2,7 @@
 // images shrunk and files read, and held until the message is sent or the person removes them.
 import { useChatCatalog } from "./chat-catalog.ts";
 import { useCallback } from "react";
-import { imageType, shrinkImage, type Shrink } from "./shrink-image.ts";
+import { imageType, shrinkImage } from "./shrink-image.ts";
 import { useCsvFiles } from "./use-csv-files.ts";
 import { useHeld } from "./use-held.ts";
 import { MAX_IMAGES, type Attachment, type CsvFile } from "@dipper/agent/browser";
@@ -29,8 +29,8 @@ export interface Attachments {
   readonly clear: () => void;
 }
 
-export function useAttachments(shrink?: Shrink): Attachments {
-  const images = useImages(shrink);
+export function useAttachments(): Attachments {
+  const images = useImages();
   const csv = useCsvFiles();
   const { add: addImages, clear: clearImages } = images;
   const { add: addFiles, clear: clearFiles } = csv;
@@ -66,7 +66,7 @@ function progressOf(shrinking: boolean, reading: boolean): string | undefined {
 }
 
 /** The images waiting in the box. */
-function useImages(shrink: Shrink = shrinkImage) {
+function useImages() {
   const sees = useChatCatalog().seesImages;
   const held = useHeld<Attachment>(UNREADABLE);
   const { left, prepare, setNote } = held;
@@ -82,10 +82,10 @@ function useImages(shrink: Shrink = shrinkImage) {
       }
       const room = found.slice(0, left(MAX_IMAGES));
       setNote(room.length < found.length ? TOO_MANY : undefined);
-      prepare(room, shrink);
+      prepare(room, shrinkImage);
       return true;
     },
-    [sees, shrink, left, prepare, setNote],
+    [sees, left, prepare, setNote],
   );
   return { ...held, add };
 }

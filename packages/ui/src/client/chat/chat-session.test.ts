@@ -145,13 +145,17 @@ it("says which setting it couldn't change, and keeps the one in force", async ()
 it("starts a chat with the settings picked before it, and the model's own thinking", async () => {
   const created: unknown[] = [];
   const { session, saves, shown, disconnect } = await opened({
-    speeds: async () => Promise.resolve(["standard", "fast"]),
-    approvals: async () => Promise.resolve({ default: "manual", modes: ["manual", "auto"] }),
-    models: async () =>
-      Promise.resolve([
-        { id: "gpt-6.2-sol", thinking: { default: "medium", levels: ["low", "medium", "high"] } },
-        { id: "gpt-6.3-astra", thinking: { default: "medium", levels: ["low", "medium"] } },
-      ]),
+    status: async () =>
+      Promise.resolve({
+        available: true,
+        images: false,
+        speeds: ["standard", "fast"],
+        approvals: { default: "manual", modes: ["manual", "auto"] },
+        models: [
+          { id: "gpt-6.2-sol", thinking: { default: "medium", levels: ["low", "medium", "high"] } },
+          { id: "gpt-6.3-astra", thinking: { default: "medium", levels: ["low", "medium"] } },
+        ],
+      }),
     create: async (options) => {
       created.push(options);
       return fakeChatApi().get("c1");

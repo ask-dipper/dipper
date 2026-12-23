@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { mayRun } from "../command.ts";
 import { memoryDrafts } from "../drafts/store.ts";
-import type { PipeDraft } from "../pipes/draft.ts";
+import type { PipeDraft } from "../pipes/schema.ts";
 import { pipeText } from "../pipes/draft.ts";
 import { commands, runCommand } from "../registry.ts";
 import { answer } from "../test/result.ts";

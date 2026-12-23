@@ -50,7 +50,6 @@ const UPSTREAM = "Pins are kept in the stack's database, and this Dipper has non
 function homeApi(commands: Partial<Api> = {}): Api {
   return sampleApi({
     listApps: async () => Promise.resolve(APPS),
-    calendar: async () => Promise.resolve({ weekStart: "monday", timezone: "America/New_York" }),
     listPins: async () => Promise.resolve(pinned("weekly-sales", "daily-pulse", "returns")),
     recentApps: async () => Promise.resolve(RECENT),
     unpinApp: async (app) =>
@@ -209,27 +208,6 @@ const LONG_HOME_METRICS = {
   ),
 };
 
-export const LongNames: Story = {
-  args: {
-    api: homeApi({
-      listApps: async () => Promise.resolve([LONG, ...APPS]),
-      listPins: async () => Promise.resolve(pinned("q4-wholesale", "weekly-sales", "returns")),
-      recentApps: async () => Promise.resolve([opened("q4-wholesale", 5), ...RECENT]),
-      listHomeMetrics: async () => Promise.resolve(LONG_HOME_METRICS),
-    }),
-  },
-};
-
-/** No database behind the server: no pins or recent apps, so every app the person can open. */
-export const PinsUnavailable: Story = {
-  args: {
-    api: homeApi({
-      listPins: failing(UPSTREAM, "not_set_up"),
-      recentApps: failing(UPSTREAM, "not_set_up"),
-    }),
-  },
-};
-
 const LONG_METRICS: MetricList = {
   ...ACME_METRICS,
   metrics: ACME_METRICS.metrics.map((metric, index) =>
@@ -242,12 +220,25 @@ const LONG_METRICS: MetricList = {
   ),
 };
 
-/** Long metric titles wrap to two lines on the tiles and inside the Metrics picker. */
-export const LongMetricTitles: Story = {
+/** Long app names, and long metric titles, which wrap to two lines on the tiles and in the picker. */
+export const LongNames: Story = {
   args: {
     api: homeApi({
+      listApps: async () => Promise.resolve([LONG, ...APPS]),
+      listPins: async () => Promise.resolve(pinned("q4-wholesale", "weekly-sales", "returns")),
+      recentApps: async () => Promise.resolve([opened("q4-wholesale", 5), ...RECENT]),
       listMetrics: async () => Promise.resolve(LONG_METRICS),
       listHomeMetrics: async () => Promise.resolve(LONG_HOME_METRICS),
+    }),
+  },
+};
+
+/** No database behind the server: no pins or recent apps, so every app the person can open. */
+export const PinsUnavailable: Story = {
+  args: {
+    api: homeApi({
+      listPins: failing(UPSTREAM, "not_set_up"),
+      recentApps: failing(UPSTREAM, "not_set_up"),
     }),
   },
 };

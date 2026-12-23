@@ -1,7 +1,8 @@
 // What the chat shows of one conversation: its stored history, and the run in progress built up from
 // the agent's events. The history is the truth once a run ends, so the run's own part is dropped
 // whenever a fresh history arrives after it.
-import type { ConversationSetting, Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
+import type { ConversationSetting } from "./chat-api.ts";
 import {
   toolDisplayOf,
   type StreamEvent,

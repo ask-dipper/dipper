@@ -4,7 +4,7 @@ import {
   intersectHistorySpans,
   type HistoryDays,
   type HistoryLoad,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { LoaderCircleIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -15,19 +15,9 @@ import { skipsWords } from "./history-form.tsx";
 import { counted, formatCount, spanWords } from "../../data/format.ts";
 import { spansWords } from "./history-days.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
+import { STATUS } from "./run-details.tsx";
 import { durationInWords } from "./timeline-model.ts";
-
-type OneLoad = LoadList["loads"][number];
-type Status = HistoryLoad["status"];
-
-const STATUS: Readonly<Record<Status, { readonly word: string; readonly tone: string }>> = {
-  running: { word: "Running", tone: "bg-info-bg text-info" },
-  canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
-  succeeded: { word: "Succeeded", tone: "bg-good-bg text-good" },
-  failed: { word: "Failed", tone: "bg-bad-bg text-bad" },
-  canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
-};
 
 /** How far a history load has come: loaded days, then failed ones, of the days asked. */
 function ProgressBar({ run }: { readonly run: HistoryLoad }): ReactNode {

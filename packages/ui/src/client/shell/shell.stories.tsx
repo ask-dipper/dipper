@@ -22,7 +22,6 @@ const NOW = new Date("2026-11-06T19:20:00.000Z");
 
 const api = sampleApi({
   signOut: async () => Promise.resolve(),
-  calendar: async () => Promise.resolve({ weekStart: "monday", timezone: "America/New_York" }),
   listApps: async () =>
     Promise.resolve([
       appSummary("weekly-sales", "Weekly sales", {

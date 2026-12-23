@@ -7,6 +7,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
+import { actor } from "../loads/guard.ts";
 import { Load, LoadRun } from "../loads/runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { checkDataset, PIPE_CHECK_TAGS, PipeCheckNow, PUBLISHED_VERSION } from "../pipes/checks.ts";
@@ -160,8 +161,7 @@ export const sourcePipeDiagnose = defineCommand({
     const tags = {
       [PIPE_CHECK_TAGS.pipe]: pipe,
       [PIPE_CHECK_TAGS.version]: String(PUBLISHED_VERSION),
-      "dipper/started-by": context.person.email,
-      "dipper/surface": context.surface.name,
+      ...actor(context),
     };
     const started = await checks.start({ ref: commit, name: pipe, tags }, context.signal);
     const run = await withWaiting(context, started);

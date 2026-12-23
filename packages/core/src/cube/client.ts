@@ -10,7 +10,6 @@ import {
   ROW_LIMIT,
   type Column,
   type CubeQuery,
-  type Filter,
   type LoadQuery,
   type QueryResult,
 } from "./schema.ts";
@@ -21,7 +20,7 @@ import { withFixedOrder } from "./fixed-order.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
-import { translatedJoinError } from "./join-error.ts";
+import { collectFilterMembers, splitMember, translatedJoinError } from "./join-error.ts";
 import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
 
 /** The warehouses Cube reads for Dipper's clients (concept/data-stack.md#warehouse). */
@@ -519,19 +518,12 @@ export function membersOf(query: CubeQuery): string[] {
  */
 function probedMembers(query: CubeQuery): string[] {
   return [
-    ...(query.filters ?? []).flatMap(filterMembers),
+    ...(query.filters ?? []).flatMap(collectFilterMembers),
     ...(query.order ?? []).map(([member]) => memberOf(member)),
     ...(query.timeDimensions ?? [])
       .filter((time) => time.dateRange !== undefined)
       .map((time) => time.dimension),
   ];
-}
-
-function filterMembers(filter: Filter): string[] {
-  if ("or" in filter) {
-    return filter.or.flatMap(filterMembers);
-  }
-  return "and" in filter ? filter.and.flatMap(filterMembers) : [filter.member];
 }
 
 /** The model has the members, but the caller's groups can't query them. */
@@ -543,39 +535,29 @@ function refusal(members: readonly string[]): CommandError {
   );
 }
 
-function cubeDateHint(cube: Meta["cubes"][number], cubeName: string): string | undefined {
-  const timeDims = cube.dimensions.filter((d) => d.type === "time").map((d) => d.name);
-  if (timeDims.length === 0) {
-    return undefined;
+function cubeDateHint({ name, meta, dimensions }: Meta["cubes"][number]): string[] {
+  const times = dimensions.filter(({ type }) => type === "time").map((time) => time.name);
+  if (times.length === 0) {
+    return [];
   }
-  const primary = cube.meta?.date === undefined ? undefined : `${cubeName}.${cube.meta.date}`;
-  if (primary === undefined || !timeDims.includes(primary)) {
-    return `${cubeName}'s time dimensions: ${timeDims.join(", ")}.`;
+  const primary = meta?.date === undefined ? undefined : `${name}.${meta.date}`;
+  if (primary === undefined || !times.includes(primary)) {
+    return [`${name}'s time dimensions: ${times.join(", ")}.`];
   }
-  const others = timeDims.filter((d) => d !== primary);
+  const others = times.filter((time) => time !== primary);
   const more = others.length > 0 ? ` Other time dimensions: ${others.join(", ")}.` : "";
-  return `${cubeName}'s date is ${primary}.${more}`;
+  return [`${name}'s date is ${primary}.${more}`];
 }
 
 function dateHintsFor(members: readonly string[], query: CubeQuery, meta: Meta): string[] {
   const timeMembers = new Set((query.timeDimensions ?? []).map((time) => time.dimension));
-  const cubeNames = [
-    ...new Set(
-      members
-        .filter((member) => timeMembers.has(member))
-        .map((member) => member.split(".")[0])
-        .filter((name): name is string => name !== undefined),
-    ),
-  ];
-  const hints: string[] = [];
-  for (const cubeName of cubeNames) {
-    const cube = meta.cubes.find((each) => each.name === cubeName);
-    const hint = cube === undefined ? undefined : cubeDateHint(cube, cubeName);
-    if (hint !== undefined) {
-      hints.push(hint);
-    }
-  }
-  return hints;
+  const cubeNames = new Set(
+    members.filter((member) => timeMembers.has(member)).map((member) => splitMember(member)[0]),
+  );
+  return [...cubeNames].flatMap((name) => {
+    const cube = meta.cubes.find((each) => each.name === name);
+    return cube === undefined ? [] : cubeDateHint(cube);
+  });
 }
 
 function notInModel(members: readonly string[], query: CubeQuery, meta: Meta): CommandError {

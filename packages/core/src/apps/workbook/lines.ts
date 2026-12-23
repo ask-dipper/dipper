@@ -13,6 +13,15 @@ import { CommandError } from "../../errors.ts";
 
 export type LineOp = Extract<WorkbookOp, { axis: "row" | "column" }>;
 
+/** The zero-based index of a row or column label, such as 0 for "1" and "A". */
+export function lineIndex(axis: LineOp["axis"], label: string): number {
+  return axis === "row" ? Number(label) - 1 : position(`${label}1`).column;
+}
+
+export function lineLabel(axis: LineOp["axis"], index: number): string {
+  return axis === "row" ? String(index + 1) : addressOf(0, index).slice(0, -1);
+}
+
 // Commands are one-based. The same zero-based transformation moves authored
 // cells, manual sizes, formula references and named ranges.
 export class LineChange {
@@ -141,18 +150,13 @@ export class LineChange {
     return addressOf(cell.row, cell.column);
   }
 
-  private sizeKey(index: number) {
-    return this.axis === "row" ? String(index + 1) : addressOf(0, index).slice(0, -1);
-  }
-
   sizes(sizes: NonNullable<WorkbookSheet["sizes"]>): NonNullable<WorkbookSheet["sizes"]> {
     const key = this.axis === "row" ? "rows" : "columns";
     const changed: Record<string, number> = {};
     for (const [label, size] of Object.entries(sizes[key])) {
-      const index = this.axis === "row" ? Number(label) - 1 : position(`${label}1`).column;
-      const next = this.destination(index, `${this.axis} ${label}`);
+      const next = this.destination(lineIndex(this.axis, label), `${this.axis} ${label}`);
       if (next !== undefined) {
-        changed[this.sizeKey(next)] = size;
+        changed[lineLabel(this.axis, next)] = size;
       }
     }
     return { ...sizes, [key]: changed };

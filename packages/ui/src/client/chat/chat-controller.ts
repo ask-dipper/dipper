@@ -7,7 +7,7 @@ import type {
   ThinkingLevel,
 } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
 import type { ChatView } from "./state.ts";
 
 export interface SpeedControl {

@@ -10,11 +10,13 @@ import {
   hasCustomTiming,
   placeOfLoad,
   runsAt,
-  type ListedDraft,
   type LoadList,
+  type LoadSchedule,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
-import { errorMessage, type Load } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
+import { errorMessage, listOf, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
 import { useOpenHistory, type HistoryReads } from "./open-history.ts";
 import { startsOpen } from "./load-groups.ts";
@@ -25,10 +27,8 @@ import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
 import { useScheduleManager } from "./manage-schedules.tsx";
 import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
-import { PipeDraftRow, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
+import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
-
-type OneLoad = LoadList["loads"][number];
 
 let loadOrder = 0;
 
@@ -71,12 +71,13 @@ interface LoadsCardProps {
 
 export function LoadsCard(props: LoadsCardProps): ReactNode {
   const { load, clock, hasDagster, changes, history, getRun } = props;
+  const { ticks } = history;
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const [said, say] = useState<string>();
   const { edits, problem, shown } = useChanged(changes, beganAt, say);
   const { open, setOpen, opened, reads } = useHistoryOpen(history);
   const drafts = usePipeDrafts(changes?.api);
-  const listed = drafts.state === "loaded" ? drafts.value : [];
+  const listed = listOf(drafts);
   const groups = useGroupToggles();
   const everyday =
     load.state === "loaded"
@@ -106,8 +107,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
               history={{ reads, open: setOpen }}
               getRun={getRun}
               groups={groups}
-              hasDrafts={listed.length > 0}
-              drafts={draftsFor(zone, changes, { listed, notify: say, ticks: history.ticks })}
+              drafts={draftRows(listed, { api: changes?.api, clock: zone, ticks, notify: say })}
             />
           )
         }
@@ -150,29 +150,6 @@ function Notes({ problem, said }: { problem: string | undefined; said: string | 
       )}
     </>
   );
-}
-
-interface DraftRowsProps {
-  readonly listed: readonly ListedDraft[];
-  readonly api: PipeDraftApi;
-  readonly clock: Clock;
-  readonly span: number;
-  readonly ticks: number;
-  readonly notify: (text: string) => void;
-}
-
-function draftsFor(
-  clock: Clock,
-  changes: LoadChanges | undefined,
-  rows: Pick<DraftRowsProps, "listed" | "notify" | "ticks">,
-) {
-  return changes === undefined
-    ? undefined
-    : (span: number) => <DraftRows {...rows} span={span} api={changes.api} clock={clock} />;
-}
-
-function DraftRows({ listed, ...rest }: DraftRowsProps): ReactNode {
-  return listed.map((draft) => <PipeDraftRow key={draft.name} draft={draft} {...rest} />);
 }
 
 /** Groups open where one of their loads last failed, until the person opens or closes them. */
@@ -227,8 +204,6 @@ function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits[
   };
 }
 
-type Schedule = OneLoad["schedules"][number];
-
 async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
   let list: LoadList;
   try {
@@ -246,7 +221,7 @@ async function verifyWrite(api: LoadCommands, name: string, error: unknown): Pro
   return load;
 }
 
-function active(schedule: Schedule, cadence: string) {
+function active(schedule: LoadSchedule, cadence: string) {
   return (
     schedule.cadence?.current === cadence &&
     !hasCustomTiming(schedule.calendar?.value, Date.now()) &&
@@ -258,7 +233,7 @@ function active(schedule: Schedule, cadence: string) {
 async function writeSchedule(
   api: LoadCommands,
   name: string,
-  schedule: Schedule,
+  schedule: LoadSchedule,
   edit: ScheduleEdit,
   keep: (load: OneLoad) => void,
 ): Promise<void> {
@@ -314,7 +289,7 @@ function useChanged(
   say: (text: string) => void,
 ) {
   const { keep, shown } = useSavedLoads(beganAt);
-  const [problem, setProblem] = useState<string>();
+  const { busy, problem, run } = useAction({ again: true });
   const [starting, setStarting] = useState<string>();
   const [schedules, setSchedules] = useState<LoadEdits["schedules"]>(new Map());
   const edits: LoadEdits | undefined =
@@ -346,19 +321,14 @@ function useChanged(
               );
             }
           },
-          start: async (name, schedule) => {
-            setProblem(undefined);
+          start: (name, schedule) => {
             setStarting(rowKey(name, schedule));
-            try {
+            run(async () => {
               await changes.api.startLoad(name, schedule);
               changes.started();
-            } catch (error) {
-              setProblem(errorMessage(error));
-            } finally {
-              setStarting(undefined);
-            }
+            });
           },
-          starting,
+          starting: busy ? starting : undefined,
         };
   return { edits, problem, shown };
 }

@@ -18,7 +18,6 @@ import {
   CustomActionRunResult,
   ComponentBundleResult,
   CustomBundleResult,
-  CustomCheckResult,
   CustomPackageView,
   CustomPythonResult,
   CustomRecord,
@@ -206,7 +205,10 @@ function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true 
   return envelope;
 }
 
-/** Runs a command and checks its result against the command's schema. */
+/**
+ * Runs a command and checks its result against the command's schema. The input goes as JSON, which
+ * leaves out a key whose value is undefined.
+ */
 export async function run<T extends TSchema>(
   name: string,
   input: object,
@@ -310,11 +312,7 @@ async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
 async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promise<DatasetCsv> {
   const response = await fetchOrFail(
     "/api/downloads/dataset",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ app, dataset, inputs }),
-    },
+    { method: "POST", ...jsonBody({ app, dataset, inputs }) },
     DOWNLOAD_TIMEOUT_MS,
     true,
   );
@@ -332,10 +330,9 @@ async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promis
 export type Inputs = Readonly<Record<string, unknown>>;
 
 /**
- * A dataset's result. `asOf` is the time up to which its data is known to be complete, as an ISO
- * instant: null when that isn't known, and left out where the surface doesn't say.
+ * The time up to which a result's data is known to be complete, as an ISO instant: null when that
+ * isn't known, and left out where the surface doesn't say.
  */
-/** The time a result's data is complete up to, when its command said. Null is unknown. */
 interface AsOf {
   readonly asOf?: string | null;
 }
@@ -383,11 +380,7 @@ interface AppExport {
 
 /** Better Auth's routes (packages/server/src/sign-in.ts). */
 async function auth(path: string, body: object): Promise<unknown> {
-  return getJson(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return getJson(`/api/auth/${path}`, { method: "POST", ...jsonBody(body) });
 }
 
 interface SummaryRequest {
@@ -410,6 +403,9 @@ interface Sharing {
 
 const setApp = async (app: string, settings: object): Promise<AppSummary> =>
   run("app.set", { app, ...settings }, AppSettingsResult);
+
+/** One value a custom app keeps for the person. */
+const CustomPref = Type.Object({ key: Type.String(), value: Type.Unknown() });
 
 const PINS = Type.Array(PinnedApp);
 
@@ -490,8 +486,6 @@ export const api = {
     ),
   getCustomApp: async (app: string, draft?: boolean): Promise<CustomPackageView> =>
     run("app.custom.get", { app, ...from(draft) }, CustomPackageView),
-  checkCustomApp: async (app: string, draft?: boolean): Promise<CustomCheckResult> =>
-    run("app.custom.check", { app, ...from(draft) }, CustomCheckResult),
   bundleCustomApp: async (
     app: string,
     draft?: boolean,
@@ -535,7 +529,7 @@ export const api = {
   ): Promise<CustomPythonResult> =>
     run(
       "app.python.run",
-      { app, fn, ...(input === undefined ? {} : { input }), ...from(options?.draft) },
+      { app, fn, input, ...from(options?.draft) },
       CustomPythonResult,
       options?.signal,
     ),
@@ -553,26 +547,14 @@ export const api = {
   ): Promise<CustomActionRunResult> =>
     run("app.custom.action.run", { app, command, input, confirmed: true }, CustomActionRunResult),
   getCustomPref: async (app: string, key: string, draft?: boolean): Promise<unknown> =>
-    (
-      await run(
-        "app.custom.pref.get",
-        { app, key, ...from(draft) },
-        Type.Object({ key: Type.String(), value: Type.Unknown() }),
-      )
-    ).value,
+    (await run("app.custom.pref.get", { app, key, ...from(draft) }, CustomPref)).value,
   setCustomPref: async (
     app: string,
     key: string,
     value: unknown,
     draft?: boolean,
   ): Promise<unknown> =>
-    (
-      await run(
-        "app.custom.pref.set",
-        { app, key, value, ...from(draft) },
-        Type.Object({ key: Type.String(), value: Type.Unknown() }),
-      )
-    ).value,
+    (await run("app.custom.pref.set", { app, key, value, ...from(draft) }, CustomPref)).value,
   findAppRecords: async (
     app: string,
     table: string,
@@ -588,8 +570,8 @@ export const api = {
         {
           app,
           table,
-          ...(options?.filter === undefined ? {} : { filter: options.filter }),
-          ...(options?.limit === undefined ? {} : { limit: options.limit }),
+          filter: options?.filter,
+          limit: options?.limit,
           ...from(options?.draft),
         },
         Type.Object({
@@ -616,14 +598,7 @@ export const api = {
   ): Promise<CustomRecord> =>
     run(
       "app.table.update",
-      {
-        app,
-        table,
-        id,
-        patch,
-        ...(options?.version === undefined ? {} : { version: options.version }),
-        ...from(options?.draft),
-      },
+      { app, table, id, patch, version: options?.version, ...from(options?.draft) },
       CustomRecord,
     ),
   deleteAppRecord: async (
@@ -680,12 +655,9 @@ export const api = {
   getDraft: async (app: string): Promise<DraftView> => run("app.draft.get", { app }, DraftView),
   /** Undoes the change with this id, or the person's own most recent change without one. */
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
-    run("app.draft.undo", change === undefined ? { app } : { app, change }, DraftView),
-  /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
-  editApp: async (app: string, op: AppOp): Promise<DraftView> =>
-    run("app.edit", { app, ops: [op] }, EditedApp),
-  /** Applies several ops atomically in one app.edit call. */
-  editAppBatch: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+    run("app.draft.undo", { app, change }, DraftView),
+  /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
+  editApp: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>

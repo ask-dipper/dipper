@@ -206,23 +206,13 @@ function fromStyle(s: IStyleData): WorkbookCell {
   if (wrap !== undefined) {
     cell.wrap = wrap;
   }
-  if (s.ht === horizontal.left) {
-    cell.align = "left";
+  const align = (["left", "center", "right"] as const).find((key) => horizontal[key] === s.ht);
+  if (align !== undefined) {
+    cell.align = align;
   }
-  if (s.ht === horizontal.center) {
-    cell.align = "center";
-  }
-  if (s.ht === horizontal.right) {
-    cell.align = "right";
-  }
-  if (s.vt === vertical.top) {
-    cell.vertical = "top";
-  }
-  if (s.vt === vertical.middle) {
-    cell.vertical = "middle";
-  }
-  if (s.vt === vertical.bottom) {
-    cell.vertical = "bottom";
+  const side = (["top", "middle", "bottom"] as const).find((key) => vertical[key] === s.vt);
+  if (side !== undefined) {
+    cell.vertical = side;
   }
   return cell;
 }

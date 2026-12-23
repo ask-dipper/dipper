@@ -1,13 +1,11 @@
 // Applies client-repo edits after checking model impact, then commits them as the person
 // (concept/edit-lifecycle.md).
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { Person } from "./access/access.ts";
 import type { Context } from "./command.ts";
 import { CommandError } from "./errors.ts";
 import { refuseBrokenViews } from "./model/view-check.ts";
 import { applyRepoChanges } from "./repo/change.ts";
-import { ifMissing } from "./repo/files.ts";
+import { repoText, type RepoChange } from "./repo/files.ts";
 import { withWriteLock, type Held } from "./repo/lock.ts";
 
 /**
@@ -24,7 +22,7 @@ export interface Edited<T> {
    * Other files the change writes in the same commit, each with its new text, or undefined to
    * remove it: a metric's publish removes the term the metric replaces.
    */
-  readonly also?: readonly { readonly file: string; readonly text: string | undefined }[];
+  readonly also?: readonly RepoChange[];
 }
 
 /**
@@ -62,12 +60,13 @@ export async function withRepoChange<T>(
     context.repoDir,
     async (held) =>
       prepare(async (file, edit) => {
-        const read = async (each: string): Promise<string | undefined> =>
-          readFile(join(context.repoDir, each), "utf8").catch(ifMissing(undefined));
-        const before = await read(file);
+        const before = await repoText(context.repoDir, file);
         const { text, message, result, also = [], requireClean = false } = await edit(before);
         const others = await Promise.all(
-          also.map(async (other) => ({ ...other, before: await read(other.file) })),
+          also.map(async (other) => ({
+            ...other,
+            before: await repoText(context.repoDir, other.file),
+          })),
         );
         const changes = [{ file, before, text }, ...others].filter(
           (change) => change.text !== change.before,

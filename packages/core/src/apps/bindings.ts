@@ -110,7 +110,8 @@ function customProblems(component: CustomComponent, app: App): string[] {
   ];
 }
 
-function nameProblems(kind: string, name: string): string[] {
+/** What's wrong with the name of an input, a dataset, or a hub filter. */
+export function nameProblems(kind: string, name: string): string[] {
   return NAME.test(name) && name.length <= NAME_LENGTH
     ? []
     : [

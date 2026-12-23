@@ -3,13 +3,13 @@
 import {
   commandsOn,
   draft2020,
+  draftPicture,
   failure,
-  pictureAfter,
   replyForModel,
   runCommand,
-  Screenshot,
   shortInput,
   type Context,
+  type Envelope,
   type McpProfile,
 } from "@dipper/core";
 import {
@@ -22,8 +22,8 @@ import type {
   McpServer,
   StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server";
-import Type, { type TSchema } from "typebox";
-import { appendDraftPicture, toolResult, withQueryContext } from "./result.ts";
+import Type from "typebox";
+import { appendPicture, toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
 /** The commands the external MCP reaches on a profile, which the command layer decides. */
@@ -51,7 +51,8 @@ export interface McpPerson {
   readonly via: "app" | "token" | "picker" | "local";
   /**
    * The MCP command profile this connection may reach. Defaults to "analyst". Only an OAuth app
-   * granted the `developer` scope alongside `read` and `write` gets "developer" on /mcp.
+   * granted the `developer` scope alongside `read` and `write` gets "developer" on /mcp, and
+   * `dipper mcp` names its own.
    */
   readonly profile?: McpProfile;
 }
@@ -118,19 +119,15 @@ interface ResolvedTool extends CommandTool {
  * The tools with their commands, which throws on a command the MCP server doesn't offer. It runs
  * when the module loads, so a wrong name fails every test that imports it, not each request.
  */
-function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTool[] {
-  return table.map((entry) => {
-    const command = offered.find(({ name }) => name === entry.command);
-    if (command === undefined) {
-      throw new Error(
-        `The MCP tool ${entry.tool} names ${entry.command}, which the MCP server doesn't offer.`,
-      );
-    }
-    return { ...entry, description: command.description, input: shortInput(offered, command) };
-  });
-}
-
-const TOOLS = commandTools();
+const TOOLS: readonly ResolvedTool[] = COMMAND_TOOLS.map((entry) => {
+  const command = offered.find(({ name }) => name === entry.command);
+  if (command === undefined) {
+    throw new Error(
+      `The MCP tool ${entry.tool} names ${entry.command}, which the MCP server doesn't offer.`,
+    );
+  }
+  return { ...entry, description: command.description, input: shortInput(offered, command) };
+});
 
 /** The command that runs each tool's scripts. */
 const SCRIPT_COMMAND = { read: "code.read", write: "code.run" } as const;
@@ -160,6 +157,8 @@ const RunInput = Type.Object(
   },
   { additionalProperties: false },
 );
+
+const RUN_INPUT = jsonSchema(draft2020(RunInput));
 
 type Run = (name: string, input: unknown) => Promise<CallToolResult>;
 
@@ -198,7 +197,7 @@ function registerCommandTools(
   for (const { tool, command, hint, view, adds, description, input } of TOOLS) {
     const registration = {
       description: hint === undefined ? description : `${description} ${hint}`,
-      inputSchema: standardJsonSchema(() => input),
+      inputSchema: jsonSchema(input),
       annotations: ANNOTATIONS.read,
     };
     const callback = async (args: unknown) => {
@@ -271,7 +270,7 @@ function registerRunTool(
     `run_${effects}_command`,
     {
       description: RUN_DESCRIPTIONS[effects],
-      inputSchema: jsonSchema(RunInput),
+      inputSchema: RUN_INPUT,
       annotations: ANNOTATIONS[effects],
     },
     async (args: unknown) => {
@@ -300,52 +299,17 @@ function registerRunTool(
  * Wraps a JSON Schema 2020-12 object for the MCP SDK. The command checks its input when it runs,
  * with clearer messages than the SDK's, so the SDK passes the arguments through unchanged.
  */
-function standardJsonSchema(
-  json: () => Record<string, unknown>,
+export function jsonSchema(
+  schema: Record<string, unknown>,
 ): StandardSchemaWithJSON<unknown, unknown> {
   return {
     "~standard": {
       version: 1,
       vendor: "dipper",
       validate: (value) => ({ value }),
-      jsonSchema: { input: json, output: json },
+      jsonSchema: { input: () => schema, output: () => schema },
     },
   };
-}
-
-/**
- * Hands the host the command's own schema. The command checks its input when it runs, with
- * clearer messages than the SDK's, so the SDK passes the arguments through unchanged.
- */
-export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unknown> {
-  return standardJsonSchema(() => draft2020(schema));
-}
-
-/** Attach a picture of what custom code drew after an edit to it, without ever failing the write itself. */
-async function withMcpDraftPicture(
-  look: NonNullable<ReturnType<typeof pictureAfter>>,
-  context: Context,
-  called: CallToolResult,
-): Promise<CallToolResult> {
-  if (context.webUrl === undefined) {
-    return appendDraftPicture(
-      called,
-      "Draft screenshot unavailable: Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
-    );
-  }
-  const shot = await runCommand("view.screenshot", { ...look, draft: true }, context).catch(
-    (error: unknown) => {
-      if (context.signal?.aborted === true) {
-        throw error;
-      }
-      return failure("upstream", "The browser couldn't capture the draft.");
-    },
-  );
-  if (shot.ok && Value.Check(Screenshot, shot.result)) {
-    return appendDraftPicture(called, shot.result);
-  }
-  const reason = shot.ok ? "Invalid image result." : shot.error.message;
-  return appendDraftPicture(called, `Draft screenshot unavailable: ${reason}`);
 }
 
 /**
@@ -363,6 +327,14 @@ async function runAs(
   }
   const envelope = await runCommand(name, input, opened.context);
   const called = toolResult(replyForModel(name, envelope));
-  const look = envelope.ok ? pictureAfter(name, input, envelope.result) : undefined;
-  return look === undefined ? called : withMcpDraftPicture(look, opened.context, called);
+  const { webUrl, signal } = opened.context;
+  const shoot = async (shot: object): Promise<Envelope> =>
+    webUrl === undefined
+      ? failure(
+          "not_set_up",
+          "Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
+        )
+      : runCommand("view.screenshot", shot, opened.context);
+  const picture = await draftPicture({ name, input }, envelope, shoot, signal);
+  return picture === undefined ? called : appendPicture(called, picture);
 }

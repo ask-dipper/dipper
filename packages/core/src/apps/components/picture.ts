@@ -9,7 +9,7 @@ import { customCards } from "./code.ts";
 const CustomWrite = Type.Object({ id: Type.String() });
 const Ops = Type.Object({ ops: Type.Array(AppOp) });
 
-interface Look {
+export interface Look {
   readonly app: string;
   /** One card, when the edit changed only that one's drawing. */
   readonly component?: string;

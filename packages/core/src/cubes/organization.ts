@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { CubeOrganization, type CubeSection } from "./listed.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 export const SECTION_FILE = "cube-sections.json";
 
@@ -79,9 +79,7 @@ export function organized<T extends Named>(
   const rank = new Map(names.map((name, i) => [name, i]));
   const position = (item: T) => rank.get(item.name) ?? names.length;
   const cubes = names.length ? items.toSorted((a, b) => position(a) - position(b)) : items;
-  const version = names.length
-    ? createHash("sha256").update(JSON.stringify(sections)).digest("hex")
-    : "initial";
+  const version = names.length ? hashOf(JSON.stringify(sections)) : "initial";
   return { cubes, sections, version };
 }
 

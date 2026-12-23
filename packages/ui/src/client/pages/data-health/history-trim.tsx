@@ -5,7 +5,8 @@ import { Problem } from "../../states/problem.tsx";
 import { formatAsOf } from "../../data/as-of.ts";
 import type { Clock } from "../../data/clock.ts";
 import { formatCount, formatDay } from "../../data/format.ts";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
+import { useLoad } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { inFlight } from "../../data/run-status.ts";
@@ -59,28 +60,15 @@ function useTrimProgress(api: TrimHistoryCommands, work: Work | undefined, chang
     again,
     poll: { ticks, busy: moving, idleEvery: 2 },
   });
-  const refresh = useCallback(() => {
-    setAgain((before) => before + 1);
-    changed();
-  }, [changed]);
-  return { progress, refresh };
-}
-
-function useTrimRebuild(api: TrimHistoryCommands, changed: () => void) {
-  const [problem, setProblem] = useState<string>();
-  const rebuild = useCallback(
-    async (id: string, retry: boolean) => {
-      setProblem(undefined);
-      try {
-        await api.rebuild(id, retry);
-        changed();
-      } catch (error) {
-        setProblem(errorMessage(error));
-      }
-    },
-    [api, changed],
-  );
-  return { rebuild, problem };
+  const { problem, run } = useAction({ again: true });
+  const rebuild = (id: string) => {
+    run(async () => {
+      await api.rebuild(id, true);
+      setAgain((before) => before + 1);
+      changed();
+    });
+  };
+  return { progress, rebuild, rebuildProblem: problem };
 }
 
 function useTrimSelection({ retainFrom, pending, trimRun }: Props) {
@@ -97,53 +85,50 @@ function useTrimSelection({ retainFrom, pending, trimRun }: Props) {
 function useTrimWork(props: Props) {
   const { api, load, changed } = props;
   const { cutoff, work, setDay, setWork } = useTrimSelection(props);
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const { progress, refresh } = useTrimProgress(api, work, changed);
+  const { busy: working, problem, run, clear } = useAction({ again: true });
+  const { progress, rebuild, rebuildProblem } = useTrimProgress(api, work, changed);
   const now = progress.state === "loaded" ? progress.value : undefined;
-  const build = useTrimRebuild(api, refresh);
-  async function act(next: () => Promise<Work>) {
-    setProblem(undefined);
-    setWorking(true);
-    try {
-      setWork(await next());
-    } catch (error) {
-      setProblem(errorMessage(error));
-      setWork(undefined);
-    } finally {
-      changed();
-      setWorking(false);
-    }
+  function act(next: () => Promise<Work>) {
+    run(async () => {
+      try {
+        setWork(await next());
+      } catch (error) {
+        setWork(undefined);
+        throw error;
+      } finally {
+        changed();
+      }
+    });
   }
   function edit(next: string) {
     setDay(next);
     setWork(undefined);
-    setProblem(undefined);
+    clear();
   }
   function preview() {
-    void act(async () => ({
+    act(async () => ({
       step: "review",
       cutoff,
       preview: await api.preview({ load, cutoff }),
     }));
   }
   function apply(review: Extract<Work, { step: "review" }>) {
-    void act(async () => {
-      const { run } = await api.apply({
+    act(async () => {
+      const { run: applied } = await api.apply({
         load,
         cutoff: review.cutoff,
         preview: review.preview.run.id,
         projectCheck: review.preview.projectCheck.id,
       });
-      return { step: "applied", id: run.id };
+      return { step: "applied", id: applied.id };
     });
   }
   return {
-    ...build,
+    rebuild,
     cutoff,
     work,
     working,
-    problem: problem ?? build.problem,
+    problem: problem ?? rebuildProblem,
     progress,
     now,
     edit,
@@ -226,19 +211,10 @@ function CutoffPicker(props: CutoffPickerProps): ReactNode {
     <DayPopover
       id={id}
       day={cutoff === "" ? undefined : cutoff}
-      defaultMonth={last}
-      startMonth={first}
-      endMonth={last}
-      disabled={[{ before: first }, { after: last }]}
+      first={first}
+      last={last}
       locked={locked || pending === true}
       onChange={onPick}
-      trigger={
-        cutoff === "" ? (
-          <span className="font-normal text-fg-3">Choose a date</span>
-        ) : (
-          formatDay(cutoff)
-        )
-      }
     />
   );
 }
@@ -265,7 +241,7 @@ function TrimProgress({
           disabled={state.working}
           apply={state.apply}
           retry={() => {
-            void state.rebuild(now.trim.run.id, true);
+            state.rebuild(now.trim.run.id);
           }}
         />
       )}

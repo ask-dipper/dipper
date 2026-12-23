@@ -9,7 +9,7 @@ import { useClock } from "../../../data/clock.ts";
 import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
-import { PanelHeader, Section } from "../parts.tsx";
+import { SettingsPanel, Section } from "../parts.tsx";
 import { ConnectionsSection } from "./connections.tsx";
 import { useFresh } from "./fresh.ts";
 import { JevSection } from "./jev.tsx";
@@ -77,11 +77,10 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
   const settings = load.state === "loaded" ? load.value : undefined;
   useJump(load.state === "loaded" && usage.load.state !== "loading" && reader !== undefined);
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="AI and API keys"
-        intro="The AI models Dipper answers with, the keys it uses, and how much it may spend."
-      />
+    <SettingsPanel
+      title="AI and API keys"
+      intro="The AI models Dipper answers with, the keys it uses, and how much it may spend."
+    >
       {reader === undefined ? (
         <LoadingAi />
       ) : (
@@ -114,7 +113,7 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
         </>
       )}
       {shown}
-    </div>
+    </SettingsPanel>
   );
 }
 

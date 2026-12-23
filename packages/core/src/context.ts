@@ -295,11 +295,11 @@ function servicesOf(
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    ...(tokens === undefined ? {} : { tokens }),
-    ...(invites === undefined ? {} : { invites }),
-    ...(reader === undefined ? {} : { web: reader }),
-    ...(mcp === undefined ? {} : { mcp }),
-    ...(routineRunner === undefined ? {} : { routineRunner }),
+    tokens,
+    invites,
+    web: reader,
+    mcp,
+    routineRunner,
   };
 }
 

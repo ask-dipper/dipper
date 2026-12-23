@@ -91,12 +91,6 @@ export interface SeriesDrawing {
 /** A comparison series' color: the series' own color, faded. */
 export const faded = (color: string): string => `color-mix(in oklab, ${color} 40%, transparent)`;
 
-/** Bklit's chart, drawn in over `reveal` milliseconds (draw-in.tsx), at the height its box gives. */
-const motionOf = (reveal: number, staggered = false) => ({
-  aspectRatio: "",
-  ...revealMotion(reveal, staggered),
-});
-
 type Marks = SeriesDrawing["marks"];
 
 const bars: Marks = ({ key, color, comparisonKey, fills }, _index, _all, drawIn) => {
@@ -189,20 +183,36 @@ function bands({ key, color }: ChartSeries): ReactNode[] {
   ];
 }
 
+const linesIn =
+  (Chart: typeof LineChart | typeof AreaChart): SeriesDrawing["chart"] =>
+  ({ reveal, ...plot }, children) => (
+    <Chart {...plot} {...revealMotion(reveal)} xLabelKey="label" style={{ height: "100%" }}>
+      {children}
+    </Chart>
+  );
+
 /** Bklit's line chart with zero always on its y axis, which an area fills from. */
-const areaChart: SeriesDrawing["chart"] = ({ reveal, ...plot }, children) => (
-  <AreaChart {...plot} {...motionOf(reveal)} xLabelKey="label" style={{ height: "100%" }}>
-    {children}
-  </AreaChart>
-);
+const areaChart = linesIn(AreaChart);
+
+const barsIn =
+  (Chart: typeof BarChart | typeof HorizontalBarChart, stacked: boolean): SeriesDrawing["chart"] =>
+  ({ reveal, data, margin, domainLines }, children) => (
+    <Chart
+      data={data}
+      margin={margin}
+      domainLines={domainLines}
+      {...revealMotion(reveal, true)}
+      xDataKey="label"
+      className="h-full"
+      stacked={stacked}
+    >
+      {children}
+    </Chart>
+  );
 
 export const SERIES_DRAWINGS: Readonly<Record<SeriesType, SeriesDrawing>> = {
   line: {
-    chart: ({ reveal, ...plot }, children) => (
-      <LineChart {...plot} {...motionOf(reveal)} xLabelKey="label" style={{ height: "100%" }}>
-        {children}
-      </LineChart>
-    ),
+    chart: linesIn(LineChart),
     marks: lines,
     skeleton: <LinePlot />,
   },
@@ -226,34 +236,10 @@ export const SERIES_DRAWINGS: Readonly<Record<SeriesType, SeriesDrawing>> = {
 /** A bar chart, its bars side by side or stacked; the two share their axes and margins. */
 function barDrawing(stacked: boolean): SeriesDrawing {
   return {
-    chart: ({ reveal, data, margin, domainLines }, children) => (
-      <BarChart
-        data={data}
-        margin={margin}
-        domainLines={domainLines}
-        {...motionOf(reveal, true)}
-        xDataKey="label"
-        className="h-full"
-        stacked={stacked}
-      >
-        {children}
-      </BarChart>
-    ),
+    chart: barsIn(BarChart, stacked),
     marks: stacked ? segments : bars,
     skeleton: <BarsPlot />,
     ...(stacked ? { stacks: true } : {}),
-    horizontal: ({ reveal, data, margin, domainLines }, children) => (
-      <HorizontalBarChart
-        data={data}
-        margin={margin}
-        domainLines={domainLines}
-        {...motionOf(reveal, true)}
-        xDataKey="label"
-        className="h-full"
-        stacked={stacked}
-      >
-        {children}
-      </HorizontalBarChart>
-    ),
+    horizontal: barsIn(HorizontalBarChart, stacked),
   };
 }

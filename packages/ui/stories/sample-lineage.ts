@@ -9,6 +9,12 @@ const stagingPath = (name: string): string => modelPath({ name, layer: "staging"
 
 const martPath = (name: string): string => modelPath({ name, layer: "models" });
 
+type Edge = LineageGraph["edges"][number];
+
+/** The links one tool reports, each [from, to]. */
+const edges = (origin: Edge["origin"], links: readonly (readonly [string, string])[]): Edge[] =>
+  links.map(([from, to]) => ({ id: `${from}->${to}`, from, to, origin }));
+
 export const SAMPLE_LINEAGE: LineageGraph = {
   dagsterConnected: true,
   nodes: [
@@ -80,7 +86,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
 
     // Staging
     {
-      id: "staging:shopify_orders:stg_shopify_orders__orders",
+      id: "model:stg_shopify_orders__orders",
       name: "stg_shopify_orders__orders",
       title: "stg_shopify_orders__orders",
       layer: "staging",
@@ -91,7 +97,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_orders:stg_shopify_orders__order_lines",
+      id: "model:stg_shopify_orders__order_lines",
       name: "stg_shopify_orders__order_lines",
       title: "stg_shopify_orders__order_lines",
       layer: "staging",
@@ -102,7 +108,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_orders:stg_shopify_orders__refunds",
+      id: "model:stg_shopify_orders__refunds",
       name: "stg_shopify_orders__refunds",
       title: "stg_shopify_orders__refunds",
       layer: "staging",
@@ -113,7 +119,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_costs:stg_shopify_costs__sale_costs",
+      id: "model:stg_shopify_costs__sale_costs",
       name: "stg_shopify_costs__sale_costs",
       title: "stg_shopify_costs__sale_costs",
       layer: "staging",
@@ -287,101 +293,37 @@ export const SAMPLE_LINEAGE: LineageGraph = {
     },
   ],
   edges: [
-    // Raw -> Staging
-    {
-      id: "e1",
-      from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__orders",
-      origin: "dagster",
-    },
-    {
-      id: "e2",
-      from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__order_lines",
-      origin: "dagster",
-    },
-    {
-      id: "e3",
-      from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__refunds",
-      origin: "dagster",
-    },
-    {
-      id: "e4",
-      from: "raw:raw/shopify_costs/sale_costs",
-      to: "staging:shopify_costs:stg_shopify_costs__sale_costs",
-      origin: "dagster",
-    },
-
-    // Staging -> Intermediate / Marts
-    {
-      id: "e5",
-      from: "staging:shopify_orders:stg_shopify_orders__order_lines",
-      to: "model:int_order_economics",
-      origin: "dbt",
-    },
-    {
-      id: "e6",
-      from: "staging:shopify_costs:stg_shopify_costs__sale_costs",
-      to: "model:int_order_economics",
-      origin: "dbt",
-    },
-    {
-      id: "e7",
-      from: "staging:shopify_orders:stg_shopify_orders__orders",
-      to: "model:fct_orders",
-      origin: "dbt",
-    },
-    {
-      id: "e8",
-      from: "model:int_order_economics",
-      to: "model:fct_sales",
-      origin: "dbt",
-    },
-    {
-      id: "e9",
-      from: "staging:shopify_orders:stg_shopify_orders__orders",
-      to: "model:fct_sales",
-      origin: "dbt",
-    },
-    {
-      id: "e10",
-      from: "model:fct_sales",
-      to: "model:fct_orders",
-      origin: "dbt",
-    },
-    {
-      id: "e11",
-      from: "model:fct_orders",
-      to: "model:dim_customers",
-      origin: "dbt",
-    },
-    {
-      id: "e12",
-      from: "staging:shopify_orders:stg_shopify_orders__refunds",
-      to: "model:fct_returns",
-      origin: "dbt",
-    },
-
-    // Marts -> Cubes
-    { id: "e13", from: "model:fct_orders", to: "cube:orders", origin: "cube" },
-    { id: "e14", from: "model:fct_sales", to: "cube:sales", origin: "cube" },
-    { id: "e15", from: "model:fct_sales", to: "cube:margins", origin: "cube" },
-    {
-      id: "e16",
-      from: "raw:raw/shopify_sessions/sessions",
-      to: "cube:visits",
-      origin: "cube",
-    },
-
-    // Cubes -> Consumers
-    { id: "e17", from: "cube:orders", to: "consumer:home", origin: "consumer" },
-    { id: "e18", from: "cube:sales", to: "consumer:home", origin: "consumer" },
-    { id: "e19", from: "cube:orders", to: "consumer:app:daily-pulse", origin: "consumer" },
-    { id: "e20", from: "cube:sales", to: "consumer:app:daily-pulse", origin: "consumer" },
-    { id: "e21", from: "cube:margins", to: "consumer:app:contribution-margin", origin: "consumer" },
-    { id: "e22", from: "cube:sales", to: "consumer:app:returns", origin: "consumer" },
-    { id: "e23", from: "cube:sales", to: "consumer:alert:morning-revenue", origin: "consumer" },
+    ...edges("dagster", [
+      ["raw:raw/shopify_orders/orders", "model:stg_shopify_orders__orders"],
+      ["raw:raw/shopify_orders/orders", "model:stg_shopify_orders__order_lines"],
+      ["raw:raw/shopify_orders/orders", "model:stg_shopify_orders__refunds"],
+      ["raw:raw/shopify_costs/sale_costs", "model:stg_shopify_costs__sale_costs"],
+    ]),
+    ...edges("dbt", [
+      ["model:stg_shopify_orders__order_lines", "model:int_order_economics"],
+      ["model:stg_shopify_costs__sale_costs", "model:int_order_economics"],
+      ["model:stg_shopify_orders__orders", "model:fct_orders"],
+      ["model:int_order_economics", "model:fct_sales"],
+      ["model:stg_shopify_orders__orders", "model:fct_sales"],
+      ["model:fct_sales", "model:fct_orders"],
+      ["model:fct_orders", "model:dim_customers"],
+      ["model:stg_shopify_orders__refunds", "model:fct_returns"],
+    ]),
+    ...edges("cube", [
+      ["model:fct_orders", "cube:orders"],
+      ["model:fct_sales", "cube:sales"],
+      ["model:fct_sales", "cube:margins"],
+      ["raw:raw/shopify_sessions/sessions", "cube:visits"],
+    ]),
+    ...edges("consumer", [
+      ["cube:orders", "consumer:home"],
+      ["cube:sales", "consumer:home"],
+      ["cube:orders", "consumer:app:daily-pulse"],
+      ["cube:sales", "consumer:app:daily-pulse"],
+      ["cube:margins", "consumer:app:contribution-margin"],
+      ["cube:sales", "consumer:app:returns"],
+      ["cube:sales", "consumer:alert:morning-revenue"],
+    ]),
   ],
 };
 

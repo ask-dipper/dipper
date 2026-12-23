@@ -48,8 +48,6 @@ export interface AppViewProps {
   readonly edit?: SendOp | undefined;
   /** Sends several ops in one atomic app.edit call, such as copying a component with its datasets. */
   readonly editBatch?: SendBatch | undefined;
-  /** What sits before the exports in the filter bar, such as the button that turns editing on. */
-  readonly actions?: ReactNode;
   /**
    * True on the web page, whose top bar names the app. The title then shows only in a PNG of the
    * app, which captures [data-app] alone and reveals [data-export-title] (core's render.ts).
@@ -66,7 +64,6 @@ export interface AppViewProps {
   readonly canEdit?: boolean | undefined;
 }
 
-/** What the app's components and inputs share (page.ts), with its datasets and events loading. */
 function displayedApp(app: App): App {
   const { layout } = app;
   if (!Array.isArray(layout)) {
@@ -80,6 +77,8 @@ function displayedApp(app: App): App {
   const fixed = standardSections(blocks, sections);
   return blocks === fixed ? app : { ...app, layout: withBlocks(layout, fixed) };
 }
+
+/** What the app's components and inputs share (page.ts), with its datasets and events loading. */
 function useAppPage(props: AppViewProps, inputs: Inputs): Page {
   const { theme, weekStart, timezone, api, changed, canEdit } = props;
   const app = useMemo(() => displayedApp(props.app), [props.app]);
@@ -102,16 +101,6 @@ function useAppPage(props: AppViewProps, inputs: Inputs): Page {
       canEdit,
     }),
     [app, inputs, api, slotMap, datasets, weekStart, timezone, events, gaps, changed, canEdit],
-  );
-}
-
-/** The filter bar's buttons: the exports, after the page's own. A view in a chat has none. */
-function pageTools(api: AppApi, actions: ReactNode): ReactNode {
-  return api.exportApp === undefined && actions === undefined ? undefined : (
-    <>
-      {actions}
-      <AppActions />
-    </>
   );
 }
 
@@ -264,30 +253,30 @@ function useReportedApp(app: App, state: InputState): (focus: DocumentFocus | un
   return setDocumentFocus;
 }
 
+/** The filter bar's buttons: a document's modes, and the exports, which go while editing. */
 function filterBarTools(
   app: App,
   api: AppApi,
-  actions: ReactNode,
   editable: boolean,
   docMode: DocumentViewMode,
   onDocModeChange: (next: DocumentViewMode) => void,
 ): ReactNode {
-  // While editing, the exports go.
-  const baseTools = editable ? (actions ?? null) : pageTools(api, actions);
+  // A view in a chat has no exports.
+  const exporting = editable || api.exportApp === undefined ? undefined : <AppActions />;
   if (app.document === undefined) {
-    return baseTools;
+    return exporting;
   }
   return (
     <>
       <DocumentModeToggle mode={docMode} editable={editable} onSelect={onDocModeChange} />
-      {baseTools}
+      {exporting}
     </>
   );
 }
 
 /** The app drawn with input values kept by whoever draws it. */
 export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
-  const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
+  const { app, theme, timezone, edit, titleInTopBar = false, heading, state } = props;
   const { inputs, change, hub, notes } = state;
   const setDocumentFocus = useReportedApp(app, state);
   const page = useAppPage(props, inputs);
@@ -303,7 +292,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   const { code } = props;
   const cards = useMemo(() => ({ change, code, chart }), [change, code, chart]);
   const [docMode, setDocMode] = useDocumentMode(edit !== undefined);
-  const tools = filterBarTools(app, page.api, actions, edit !== undefined, docMode, setDocMode);
+  const tools = filterBarTools(app, page.api, edit !== undefined, docMode, setDocMode);
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>

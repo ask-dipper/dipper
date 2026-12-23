@@ -5,9 +5,8 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import {
-  listPeople,
-  readAccessFile,
-  serverAddresses,
+  pagesUrlOf,
+  accessLists,
   type AuthConfig,
   type Config,
   type Invites,
@@ -97,21 +96,15 @@ export interface SignIn {
   readonly mcpChallenge: string;
 }
 
-/**
- * The address sign-in names in links, Google's callback, and the audience of every token it gives
- * an app for /mcp: the first of the server's addresses, the public one when there is one.
- */
-export function signInBaseUrl(config: Config): string | undefined {
-  return serverAddresses(config)[0];
-}
-
 /** Sign-in from the config, with sessions in its Postgres and links sent through Postmark. */
 export async function signInFor(
   config: Config,
   auth: AuthConfig,
   forgetPerson?: (email: string) => Promise<void>,
 ): Promise<SignIn & { readonly close: () => Promise<void> }> {
-  const baseUrl = signInBaseUrl(config);
+  // Sign-in names it in links, in Google's callback, and as the audience of every token it gives an
+  // app for /mcp.
+  const baseUrl = pagesUrlOf(config);
   if (baseUrl === undefined) {
     throw new Error("Set DIPPER_WEB_URL, which sign-in links and Google's callback point to.");
   }
@@ -156,10 +149,7 @@ function sessionPool(databaseUrl: string): Pool {
 
 /** Whether access.yaml in the client repo lists the email, in any case. */
 export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
-  return async (email) => {
-    const people = listPeople(await readAccessFile(repoDir));
-    return people.some((person) => person.toLowerCase() === email.toLowerCase());
-  };
+  return async (email) => accessLists(repoDir, email);
 }
 
 type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;

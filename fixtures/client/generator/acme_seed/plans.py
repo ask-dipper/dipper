@@ -16,16 +16,15 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from acme_seed.borrowed import GAP_BUCKETS, GAP_SHARES
-from acme_seed.catalog import BY_NUMBER, OPENED, on_sale, partners
+from acme_seed.catalog import BY_NUMBER, CENT, OPENED, on_sale, partners
 from acme_seed.dice import Dice
+from acme_seed.rows import ZONE
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from zoneinfo import ZoneInfo
 
     from acme_seed.catalog import Product
 
-CENT = Decimal("0.01")
 # Sales grow from here, so a day's orders don't depend on where the generated history starts.
 GROWTH_START = date(2024, 1, 1)
 ORDERS_A_DAY = 20
@@ -136,6 +135,10 @@ class OrderPlan:
     cancelled: datetime | None = None
     returned: tuple[datetime, int] | None = None
 
+    def discount_on(self, item: Item) -> Decimal:
+        """What the order's code takes off ``item``."""
+        return self.discount.of(item.total) if self.discount else Decimal(0)
+
 
 def black_friday(year: int) -> date:
     """The day after the fourth Thursday in November."""
@@ -195,10 +198,29 @@ def day_multiplier(day: date) -> float:
     return month_factor * _promo_multiplier(day)
 
 
+def _growth(day: date, yearly: float) -> float:
+    years: float = (day - GROWTH_START).days / 365.25
+    return yearly**years
+
+
+def ad_spend_multiplier(
+    day: date, *, damping: float, gear_guide: float = 1.15, yearly_growth: float = YEARLY_GROWTH
+) -> float:
+    """How an ad platform's spend on ``day`` compares with its baseline.
+
+    ``damping`` is the share of the store's seasonal swing the spend follows. ``gear_guide``
+    replaces that swing while the Gear Guide feature brings organic orders, which don't raise spend.
+    """
+    in_gear_guide = GEAR_GUIDE_START <= day <= GEAR_GUIDE_END
+    season = gear_guide if in_gear_guide else day_multiplier(day)
+    return _growth(day, yearly_growth) * (1.0 + (season - 1.0) * damping)
+
+
 def orders_on(day: date) -> int:
     """How many orders Acme gets on ``day``."""
-    years = (day - GROWTH_START).days / 365.25
-    count = ORDERS_A_DAY * YEARLY_GROWTH**years * WEEKDAY[day.weekday()] * day_multiplier(day)
+    count = (
+        ORDERS_A_DAY * _growth(day, YEARLY_GROWTH) * WEEKDAY[day.weekday()] * day_multiplier(day)
+    )
     return round(count * Dice(("orders", day)).between("noise", 0.85, 1.15))
 
 
@@ -207,16 +229,16 @@ def order_number(day: date, nth: int) -> int:
     return int(f"{day:%Y%m%d}{nth:04d}")
 
 
-def day_plans(day: date, zone: ZoneInfo) -> Iterator[OrderPlan]:
-    """Every order placed on ``day`` in ``zone``."""
+def day_plans(day: date) -> Iterator[OrderPlan]:
+    """Every order placed on ``day``."""
     for nth in range(1, orders_on(day) + 1):
-        yield plan_order(day, nth, zone)
+        yield plan_order(day, nth)
 
 
-def plan_order(day: date, nth: int, zone: ZoneInfo) -> OrderPlan:
+def plan_order(day: date, nth: int) -> OrderPlan:
     """The ``nth`` order on ``day``."""
     dice = Dice((day, nth))
-    created = _placed(dice, day, zone)
+    created = _placed(dice, day)
     channel = dice.pick("channel", CHANNELS)
     items = basket(dice, day.replace(day=1), channel)
     buyer = customer(day, nth)
@@ -302,10 +324,10 @@ def _after(dice: Dice, what: str, low: int, high: int) -> timedelta:
     return timedelta(seconds=int(dice.between(what, low, high)))
 
 
-def _placed(dice: Dice, day: date, zone: ZoneInfo) -> datetime:
+def _placed(dice: Dice, day: date) -> datetime:
     hour = dice.pick("hour", list(enumerate(HOURS)))
     second = int(dice.roll("second") * 3600)
-    local = datetime.combine(day, time(hour, second // 60, second % 60), zone)
+    local = datetime.combine(day, time(hour, second // 60, second % 60), ZONE)
     return local.astimezone(UTC)
 
 

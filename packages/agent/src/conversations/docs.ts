@@ -1,10 +1,51 @@
 // The documents Dipper keeps beside each transcript in Pi Durable. Each is committed atomically
 // with the work that changes it, so a restart finds them as they were.
-import { defineDoc, defineDocFamily } from "@earendil-works/pi-durable";
+import {
+  defineDoc,
+  defineDocFamily,
+  type ConversationDocToken,
+  type JsonObject,
+} from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { ApprovalMode, FollowedRun, Speed } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
+
+/**
+ * A document kept once per conversation. `fork` says whether a copied conversation starts with
+ * the current one.
+ */
+export function latestDoc<T extends JsonObject>(
+  kind: string,
+  fork: "initial" | "current",
+  initial: () => T,
+): ConversationDocToken<T> {
+  return defineDoc<T>({
+    kind,
+    version: 1,
+    scope: "conversation",
+    history: "latest",
+    fork,
+    initial,
+    checkpointWhen: () => true,
+  });
+}
+
+/** Documents kept by key for the whole storage, across conversations. */
+function sessionFamily<T extends JsonObject>(kind: string, initial: () => T) {
+  return defineDocFamily<T, null>({
+    kind,
+    version: 1,
+    scope: "session",
+    family: true,
+    initial,
+    checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 50,
+  });
+}
+
+/** The record with one key taken out. */
+export const without = <T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([each]) => each !== key));
 
 const Listing = Type.Object({
   title: Type.String(),
@@ -47,29 +88,19 @@ const Info = Type.Object({
 export type ConversationInfo = Static<typeof Info>;
 
 /** Who a conversation belongs to, and what it is called. */
-export const InfoDoc = defineDoc<ConversationInfo>({
-  kind: "dipper.conversation",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => Value.Create(Info),
-  checkpointWhen: () => true,
-});
+export const InfoDoc = latestDoc<ConversationInfo>("dipper.conversation", "initial", () =>
+  Value.Create(Info),
+);
 
 const OwnerIndex = Type.Object({
   conversations: Type.Record(Type.String(), Listing),
 });
 
 /** A person's conversations by ID, so listing them reads one document. */
-export const OwnerIndexDoc = defineDocFamily<Static<typeof OwnerIndex>, null>({
-  kind: "dipper.owner-conversations",
-  version: 1,
-  scope: "session",
-  family: true,
-  initial: () => Value.Create(OwnerIndex),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 50,
-});
+export const OwnerIndexDoc = sessionFamily<Static<typeof OwnerIndex>>(
+  "dipper.owner-conversations",
+  () => Value.Create(OwnerIndex),
+);
 
 const Unrecorded = Type.Object({
   /** By conversation ID: its owner, and when the message that started its last run came. */
@@ -83,14 +114,10 @@ const Unrecorded = Type.Object({
  * The conversations whose last run's use may not be in the usage ledger yet: marked as a message
  * starts a run, cleared once the run is recorded. One document, under the key UNRECORDED.
  */
-export const UnrecordedDoc = defineDocFamily<Static<typeof Unrecorded>, null>({
-  kind: "dipper.unrecorded-runs",
-  version: 1,
-  scope: "session",
-  family: true,
-  initial: () => Value.Create(Unrecorded),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 50,
-});
+export const UnrecordedDoc = sessionFamily<Static<typeof Unrecorded>>(
+  "dipper.unrecorded-runs",
+  () => Value.Create(Unrecorded),
+);
 
 export const UNRECORDED = "all";
 
@@ -106,15 +133,7 @@ const Page = Type.Object({
 /** The page the person is looking at, as their last message described it. */
 export type PageState = Static<typeof Page>;
 
-export const PageDoc = defineDoc<PageState>({
-  kind: "dipper.page",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "current",
-  initial: () => Value.Create(Page),
-  checkpointWhen: () => true,
-});
+export const PageDoc = latestDoc<PageState>("dipper.page", "current", () => Value.Create(Page));
 
 const Clock = Type.Object({
   /** When the person last wrote or a scheduled routine started, as an ISO time, or "" before either. */
@@ -122,15 +141,9 @@ const Clock = Type.Object({
 });
 
 /** The time the AI model is told (clock.ts). */
-export const ClockDoc = defineDoc<Static<typeof Clock>>({
-  kind: "dipper.clock",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "current",
-  initial: () => Value.Create(Clock),
-  checkpointWhen: () => true,
-});
+export const ClockDoc = latestDoc<Static<typeof Clock>>("dipper.clock", "current", () =>
+  Value.Create(Clock),
+);
 
 const Call = Type.Object({
   command: Type.String(),
@@ -262,15 +275,9 @@ const SetRules = Type.Object({
  * The command sets whose rules the conversation's context holds. A compaction may summarize them
  * away, so it empties this, and the rules come again on the next call about each set.
  */
-export const SetRulesDoc = defineDoc<Static<typeof SetRules>>({
-  kind: "dipper.set-rules",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "current",
-  initial: () => Value.Create(SetRules),
-  checkpointWhen: () => true,
-});
+export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules", "current", () =>
+  Value.Create(SetRules),
+);
 
 const Followed = Type.Object({
   /**
@@ -299,13 +306,8 @@ export type FollowedState = Static<typeof Followed>;
  * (concept/data-stack.md#runs, "Followed runs"), committed with the call that started them, so a
  * restart finds them. One document, under the key FOLLOWED.
  */
-export const FollowedDoc = defineDocFamily<FollowedState, null>({
-  kind: "dipper.followed-runs",
-  version: 1,
-  scope: "session",
-  family: true,
-  initial: () => Value.Create(Followed),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 50,
-});
+export const FollowedDoc = sessionFamily<FollowedState>("dipper.followed-runs", () =>
+  Value.Create(Followed),
+);
 
 export const FOLLOWED = "all";

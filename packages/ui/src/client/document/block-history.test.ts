@@ -12,6 +12,14 @@ describe("diffBlockOps", () => {
     ]);
   });
 
+  it("clears removed commentary with null", () => {
+    const component = { id: "c1", type: "table", dataset: "sales" } as const;
+    const plain: DocumentBlock = { id: "b1", type: "component", component };
+    expect(diffBlockOps([{ ...plain, aside: "East led." }], [plain])).toEqual([
+      { op: "document.block.update", id: "b1", set: { aside: null } },
+    ]);
+  });
+
   it("reverses a split-on-enter and redoes it cleanly", () => {
     const before: DocumentBlock[] = [{ id: "b1", type: "text", text: "Hello world" }];
     const after: DocumentBlock[] = [

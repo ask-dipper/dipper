@@ -9,13 +9,7 @@ import { onlyMe, type Share, type Versioned } from "../library/share-schema.ts";
 import { checkSteps } from "./file.ts";
 import { inspectSkill, selectedSkill, unavailable, checkVersion } from "./inspect.ts";
 import { personalSkills } from "./personal.ts";
-import type {
-  CreateSkill,
-  CopySkill,
-  PersonalSkill,
-  SkillDetail,
-  EditSkill,
-} from "./personal-schema.ts";
+import type { CreateSkill, CopySkill, PersonalSkill, SkillDetail } from "./personal-schema.ts";
 
 export function checkedMethod(
   input: Pick<CreateSkill, "title" | "description" | "instructions">,
@@ -87,15 +81,14 @@ export async function createPersonal(
   );
 }
 
+type Patch = Partial<
+  Pick<PersonalSkill, "title" | "description" | "instructions" | "pending" | "enabled" | "audience">
+>;
+
 export function revisePersonal(
   ctx: Context,
   input: Versioned,
-  patch: Partial<
-    Pick<
-      PersonalSkill,
-      "title" | "description" | "instructions" | "pending" | "enabled" | "audience"
-    >
-  >,
+  patch: Patch,
   decline = false,
 ): void {
   changeLibrary(ctx, (db) => {
@@ -107,29 +100,12 @@ export function revisePersonal(
     personalSkills.put(db, input.id, { ...prev, ...patch, version: prev.version + 1 });
   });
 }
-export function changePersonalMethod(ctx: Context, input: EditSkill): void {
-  revisePersonal(ctx, input, { ...checkedMethod(input), pending: false });
-}
 
-export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
-  return withWriteLock(
-    ctx.repoDir,
-    async () => {
-      const s = await selectedSkill(ctx, input);
-      if (!s.sharing) {
-        throw unavailable();
-      }
-      const audience = await checkAudience(ctx, input.audience);
-      revisePersonal(ctx, input, { audience });
-      return inspectSkill(ctx, s.id);
-    },
-    { signal: ctx.signal },
-  );
-}
-export async function requestReview(
+/** One change an owner makes to sharing their skill or sending it for review, under the repo's lock. */
+async function changeOwn(
   ctx: Context,
   input: Versioned,
-  pending: boolean,
+  patchFor: (skill: SkillDetail) => Patch | Promise<Patch>,
 ): Promise<SkillDetail> {
   return withWriteLock(
     ctx.repoDir,
@@ -138,17 +114,33 @@ export async function requestReview(
       if (!s.sharing) {
         throw unavailable();
       }
-      if (s.pending === pending || (pending && !s.enabled)) {
-        throw new CommandError(
-          "conflict",
-          "Only an enabled skill can be submitted once. Check its current approval status.",
-        );
-      }
-      revisePersonal(ctx, input, { pending });
+      revisePersonal(ctx, input, await patchFor(s));
       return inspectSkill(ctx, s.id);
     },
     { signal: ctx.signal },
   );
+}
+
+export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
+  return changeOwn(ctx, input, async () => ({
+    audience: await checkAudience(ctx, input.audience),
+  }));
+}
+
+export async function requestReview(
+  ctx: Context,
+  input: Versioned,
+  pending: boolean,
+): Promise<SkillDetail> {
+  return changeOwn(ctx, input, (s) => {
+    if (s.pending === pending || (pending && !s.enabled)) {
+      throw new CommandError(
+        "conflict",
+        "Only an enabled skill can be submitted once. Check its current approval status.",
+      );
+    }
+    return { pending };
+  });
 }
 
 export async function deletePersonal(ctx: Context, input: Versioned): Promise<{ id: string }> {

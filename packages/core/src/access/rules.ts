@@ -60,8 +60,11 @@ export function checkScope(access: Access, scope: string): void {
   }
 }
 
-/** Throws when the person is Dipper's own support account, which Dipper never changes. */
-function checkNotSupport(target: Person): void {
+/**
+ * Throws unless Dipper may change the target's groups: anyone's but those of its own support
+ * account, which it never changes.
+ */
+export function checkMayChangeGroupsOf(target: Person): void {
   if (target.support) {
     throw new CommandError(
       "forbidden",
@@ -70,17 +73,12 @@ function checkNotSupport(target: Person): void {
   }
 }
 
-/** Throws unless the actor may change the target's groups: anyone but a support account. */
-export function checkMayChangeGroupsOf(target: Person): void {
-  checkNotSupport(target);
-}
-
 /**
  * Throws unless the actor may change or remove the target: never themselves or a support account,
  * and an admin only when the actor is one.
  */
 export function checkMayChange(actor: Person, target: Person): void {
-  checkNotSupport(target);
+  checkMayChangeGroupsOf(target);
   if (same(actor.email, target.email)) {
     throw new CommandError(
       "forbidden",

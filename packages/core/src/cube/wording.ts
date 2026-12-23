@@ -38,6 +38,16 @@ export function titleOf(member: MetaMember): string {
   return shortTitle;
 }
 
+/** The member as a list names it. */
+export function titledMember(member: MetaMember): {
+  name: string;
+  title: string;
+  description?: string;
+} {
+  const { name, description } = member;
+  return { name, title: titleOf(member), ...(description === undefined ? {} : { description }) };
+}
+
 /** Reads the wording in a member's meta. Never the agent's note, which only the agent reads. */
 export function wordingOf(meta: unknown): Wording {
   const fields = validFields.Check(meta) ? meta : {};

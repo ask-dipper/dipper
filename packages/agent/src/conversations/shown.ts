@@ -18,8 +18,6 @@ import {
   queryPreview,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
-import type { McpToolUsed } from "../browser.ts";
-import { Value } from "typebox/value";
 import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
 import {
   resultNameIn,
@@ -27,10 +25,11 @@ import {
   tableKindOf,
   type TableKind,
 } from "../command-runtime/result-label.ts";
-import { resultIn } from "../content/blocks.ts";
+import { fits, resultIn } from "../content/blocks.ts";
 import {
   Plan,
   type CustomAppPreview,
+  type McpToolUsed,
   type SavedQuery,
   type Script,
   type ShownAnswer,
@@ -44,53 +43,44 @@ const SHOWS = new Set(["answer.show", "answer.chart", "answer.from_app"]);
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
 const SAVED_ROWS = 500;
 
-const isAnalysis = (value: unknown): value is AnalysisResult => Value.Check(AnalysisResult, value);
-const isAnswer = (value: unknown): value is Answer => Value.Check(Answer, value);
 // Query previews may already have validated and discarded the rows past the display cap.
 const queryRows = Compile(QueryResult);
 const isQuery = (value: unknown): value is QueryResult => queryRows.Check(value);
-const isPreview = (value: unknown): value is DraftPreview => Value.Check(DraftPreview, value);
 
 /** The command whose result the chat draws as a card, by the result's shape: a metric's or segment's numbers, or a cube's. */
 const PREVIEW = "draft.preview";
 
 function previewOf(tool: string, blocks: readonly string[]): { preview?: DraftPreview } {
-  const found = tool === PREVIEW ? resultIn(blocks, isPreview) : undefined;
+  const found = tool === PREVIEW ? resultIn(blocks, fits(DraftPreview)) : undefined;
   return found === undefined ? {} : { preview: found.result };
 }
-
-const isCubePreview = (value: unknown): value is CubePreviewResult =>
-  Value.Check(CubePreviewResult, value);
 
 /** A new cube's preview, which the chat draws as a card too. */
 function cubePreviewOf(
   tool: string,
   blocks: readonly string[],
 ): { cubePreview?: CubePreviewResult } {
-  const found = tool === PREVIEW ? resultIn(blocks, isCubePreview) : undefined;
+  const found = tool === PREVIEW ? resultIn(blocks, fits(CubePreviewResult)) : undefined;
   return found === undefined ? {} : { cubePreview: found.result };
 }
-
-const isKeyForm = (value: unknown): value is KeyForm => Value.Check(KeyForm, value);
 
 /**
  * A source's key form (concept/connectors.md#the-key), which the chat draws for the person to fill
  * in. What they enter goes from the form to the settings folder, never back through the agent.
  */
 function keyFormOf(tool: string, blocks: readonly string[]): { keyForm?: KeyForm } {
-  const found = tool === "source.key.form" ? resultIn(blocks, isKeyForm) : undefined;
+  const found = tool === "source.key.form" ? resultIn(blocks, fits(KeyForm)) : undefined;
   return found === undefined ? {} : { keyForm: found.result };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: AnalysisResult } {
-  const found = tableKindOf(tool) === "analysis" ? resultIn(blocks, isAnalysis) : undefined;
+  const found =
+    tableKindOf(tool) === "analysis" ? resultIn(blocks, fits(AnalysisResult)) : undefined;
   return found === undefined ? {} : { analysis: found.result };
 }
 
-const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
-
 function priorChart(blocks: readonly string[]): ChartResult | undefined {
-  const found = resultIn(blocks, isAnswer);
+  const found = resultIn(blocks, fits(Answer));
   if (found === undefined || found.result.analysis === undefined) {
     return undefined;
   }
@@ -101,7 +91,7 @@ function priorChart(blocks: readonly string[]): ChartResult | undefined {
 
 /** A code run's table: its answer's, or the nth query it showed. */
 function codeTable(blocks: readonly string[], shown?: number): ChartResult | undefined {
-  const run = resultIn(blocks, isCode)?.result;
+  const run = resultIn(blocks, fits(CodeResult))?.result;
   if (shown !== undefined) {
     const query = run?.shown?.[shown - 1];
     return query === undefined ? undefined : { table: query.result, asOf: query.asOf };
@@ -131,7 +121,7 @@ export function chartTableOf(
   if (kind === "chart") {
     return priorChart(blocks);
   }
-  const found = resultIn(blocks, isAnalysis);
+  const found = resultIn(blocks, fits(AnalysisResult));
   return found === undefined
     ? undefined
     : {
@@ -150,14 +140,15 @@ export interface Called {
 }
 
 function scriptOf({ tool, code }: Called, blocks: readonly string[]): { script?: Script } {
-  const found = tool === CODE_RUN && code !== undefined ? resultIn(blocks, isCode) : undefined;
+  const found =
+    tool === CODE_RUN && code !== undefined ? resultIn(blocks, fits(CodeResult)) : undefined;
   return found === undefined || code === undefined
     ? {}
     : { script: { code, result: found.result } };
 }
 
 function answerOf(tool: string, blocks: readonly string[]): { answer?: ShownAnswer } {
-  const found = SHOWS.has(tool) ? resultIn(blocks, isAnswer) : undefined;
+  const found = SHOWS.has(tool) ? resultIn(blocks, fits(Answer)) : undefined;
   return found === undefined ? {} : { answer: { ...found.result, asOf: found.asOf } };
 }
 
@@ -180,7 +171,7 @@ function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery 
 /** The queries a script showed, which number tags point into as they do into a query's rows. */
 function shownQueriesOf(tool: string, blocks: readonly string[]): { shown?: SavedQuery[] } {
   const name = resultNameIn(blocks);
-  const queries = tool === CODE_RUN ? resultIn(blocks, isCode)?.result.shown : undefined;
+  const queries = tool === CODE_RUN ? resultIn(blocks, fits(CodeResult))?.result.shown : undefined;
   if (name === undefined || queries === undefined) {
     return {};
   }
@@ -204,21 +195,13 @@ const CustomDraftResult = Type.Object({
   app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
 });
 
-const isCustomDraftResult = (
-  value: unknown,
-): value is {
-  id: string;
-  version: number;
-  published: boolean;
-  path: string;
-  app: { title: string } | null;
-} => Value.Check(CustomDraftResult, value);
-
 function customPreviewOf(
   tool: string,
   blocks: readonly string[],
 ): { customPreview?: CustomAppPreview } {
-  const found = CUSTOM_DRAFT_TOOLS.has(tool) ? resultIn(blocks, isCustomDraftResult) : undefined;
+  const found = CUSTOM_DRAFT_TOOLS.has(tool)
+    ? resultIn(blocks, fits(CustomDraftResult))
+    : undefined;
   if (found === undefined) {
     return {};
   }
@@ -228,10 +211,8 @@ function customPreviewOf(
   };
 }
 
-const isPlan = (value: unknown): value is Plan => Value.Check(Plan, value);
-
 function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
-  const found = tool === PLAN ? resultIn(blocks, isPlan) : undefined;
+  const found = tool === PLAN ? resultIn(blocks, fits(Plan)) : undefined;
   return found === undefined ? {} : { plan: found.result };
 }
 
@@ -255,15 +236,3 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
     ...planOf(tool, blocks),
   };
 }
-
-/**
- * What the chat shows for a phrase Dipper settled itself (concept/agent-runtime.md#phrases), the
- * same when it streams and when the history is read back.
- */
-export const phraseShown = ({
-  command,
-  blocks,
-}: {
-  command: string;
-  blocks: readonly string[];
-}): Omit<ToolDisplay, "image"> => shownOf({ tool: command }, blocks);

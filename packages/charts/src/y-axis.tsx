@@ -1,9 +1,8 @@
 "use client";
 
 import { memo, type ReactNode, useMemo } from "react";
-import { createPortal } from "react-dom";
 import { AXIS_TWEEN_MS, CHART_TWEEN_EASE } from "./animation.ts";
-import { useChartStable, usePortalContainer, useYScale } from "./chart-context.tsx";
+import { ChartOverlay, useChartStable, useYScale } from "./chart-context.tsx";
 import type { YAxisOrientation } from "./y-axis-scales.ts";
 import { resolveYAxisTicks, Y_AXIS_DEFAULT_TICK_COUNT } from "./y-axis-ticks.ts";
 
@@ -54,12 +53,11 @@ function buildYAxisTicks(
 }
 
 export function YAxis(props: YAxisProps): ReactNode {
-  const { containerRef } = useChartStable();
-  const container = usePortalContainer(containerRef);
-  if (container === null) {
-    return null;
-  }
-  return <YAxisInner {...props} container={container} />;
+  return (
+    <ChartOverlay>
+      <YAxisInner {...props} />
+    </ChartOverlay>
+  );
 }
 
 function YAxisTickLabel({
@@ -84,10 +82,8 @@ function YAxisTickLabel({
   );
 }
 
-const YAxisInner = memo(function YAxisInnerImpl(
-  props: YAxisProps & { readonly container: HTMLDivElement },
-) {
-  const { yAxisId, orientation = "left", numTicks, tickValues, formatValue, container } = props;
+const YAxisInner = memo(function YAxisInnerImpl(props: YAxisProps) {
+  const { yAxisId, orientation = "left", numTicks, tickValues, formatValue } = props;
   const { margin } = useChartStable();
   const yScale = useYScale(yAxisId);
   const isLeft = orientation === "left";
@@ -98,18 +94,15 @@ const YAxisInner = memo(function YAxisInnerImpl(
   );
   const transition = `top ${String(AXIS_TWEEN_MS)}ms cubic-bezier(${CHART_TWEEN_EASE.join(", ")})`;
 
-  return createPortal(
-    <div className="pointer-events-none absolute inset-0">
-      <div
-        className="absolute top-0 bottom-0"
-        style={isLeft ? { left: 0, width: margin.left } : { right: 0, width: margin.right }}
-      >
-        {ticks.map((tick) => (
-          <YAxisTickLabel isLeft={isLeft} key={tick.value} tick={tick} transition={transition} />
-        ))}
-      </div>
-    </div>,
-    container,
+  return (
+    <div
+      className="absolute top-0 bottom-0"
+      style={isLeft ? { left: 0, width: margin.left } : { right: 0, width: margin.right }}
+    >
+      {ticks.map((tick) => (
+        <YAxisTickLabel isLeft={isLeft} key={tick.value} tick={tick} transition={transition} />
+      ))}
+    </div>
   );
 });
 

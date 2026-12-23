@@ -235,12 +235,12 @@ function requiredConnection(env: Env) {
 export function readConfig(env: Env = process.env, { development = true } = {}): Config {
   const { repoDir, apiUrl, secret } = requiredConnection(env);
   const origins = {
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
+    ...optional(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
+    ...optional(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
   };
   const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
-  const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
+  const dagster = optional(env, "DIPPER_DAGSTER_URL", "dagsterUrl", httpUrl);
   const sampleDataHealth =
     env["DIPPER_SAMPLE_DATA_HEALTH"] === "1" && dagster.dagsterUrl === undefined;
   const cubeSql: Warehouse | undefined = warehouse.kind === "snowflake" ? "snowflake" : undefined;
@@ -253,16 +253,17 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     },
     ...origins,
     ...authSettings(env),
-    ...deploymentSettings(env),
+    ...optional(env, "DIPPER_CLIENT", "client"),
+    ...optional(env, "DIPPER_RELEASE", "release"),
     ...agentSettings(env, local),
-    ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
+    ...optional(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl", httpUrl),
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
     ...feedbackSettings(env),
     ...decisionSettings(env),
     ...aiSettings(env, local),
     ...sourceSettings(env, repoDir),
-    ...changelogSettings(env),
+    ...optional(env, "DIPPER_PIPELINES_CHANGELOG", "pipelinesChangelog"),
     ...sandboxSettings(env, local),
     warehouse,
   };
@@ -318,22 +319,6 @@ function sourceSettings(env: Env, repoDir: string): Pick<Config, "sources"> {
   return { sources: { contract, settingsDir, repoDir } };
 }
 
-/** Pipelines' release notes, left out when unset. */
-function changelogSettings(env: Env): Pick<Config, "pipelinesChangelog"> {
-  const pipelinesChangelog = env["DIPPER_PIPELINES_CHANGELOG"] ?? "";
-  return pipelinesChangelog === "" ? {} : { pipelinesChangelog };
-}
-
-/** The client this stack serves and its deployed version, each left out when unset. */
-function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
-  const client = env["DIPPER_CLIENT"] ?? "";
-  const release = env["DIPPER_RELEASE"] ?? "";
-  return {
-    ...(client === "" ? {} : { client }),
-    ...(release === "" ? {} : { release }),
-  };
-}
-
 /** A private CLI can have no web address. A public address rules out local development defaults. */
 function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
   return (
@@ -346,10 +331,9 @@ function agentSettings(
   env: Env,
   personal: boolean,
 ): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
-  const dataDir = env["DIPPER_DATA_DIR"] ?? "";
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
-    ...(dataDir === "" ? {} : { dataDir }),
+    ...optional(env, "DIPPER_DATA_DIR", "dataDir"),
     ...(personal && piAuthFile !== "" ? { piAuthFile } : {}),
     ...(personal && env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
@@ -552,17 +536,17 @@ function publicOrigin(name: string, value: string): string {
   return url.origin;
 }
 
-/** The setting as an http or https URL under the key, or nothing when it is unset. */
-function optionalUrl<K extends string>(
+/** The setting under the key, as `parse` reads it, or nothing when it is unset. */
+function optional<K extends string>(
   env: Env,
   name: string,
   key: K,
-  parse = httpUrl,
+  parse = (_name: string, value: string): string => value,
 ): Partial<Record<K, string>> {
-  const url = env[name] ?? "";
+  const value = env[name] ?? "";
   const set: Partial<Record<K, string>> = {};
-  if (url !== "") {
-    set[key] = parse(name, url);
+  if (value !== "") {
+    set[key] = parse(name, value);
   }
   return set;
 }

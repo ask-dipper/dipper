@@ -11,27 +11,17 @@ import {
   readModel,
   runnableMemberOf,
   type Located,
-  type ModelCube,
-  type ModelMember,
 } from "../model/model.ts";
-import {
-  allMembersOf,
-  renameCubeInSql,
-  renameCubeInText,
-  textUsesCube,
-  type CubeTarget,
-} from "../model/refs.ts";
+import { allMembersOf, cubeRefs, renameInSql, renameInText, textUses } from "../model/refs.ts";
 import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
 import type { Rewritten } from "../model-uses.ts";
 import { applySplices, swap, type Splice } from "../model/write.ts";
 import { draftedOn, hasNamedDraft } from "../model/open-drafts.ts";
 
-/** A cube's name before and after, with the members that are named through it. */
+/** A cube's name before and after. */
 interface CubeRename {
   readonly from: string;
   readonly to: string;
-  readonly cube: ModelCube;
-  readonly members?: readonly ModelMember[];
 }
 
 /** Where one cube of a model file names the cube: as itself, as what it extends, or in a join. */
@@ -76,11 +66,6 @@ function renameCubeInViewSql(text: string, { from, to }: CubeRename): string {
   return applySplices(text, braced(text, new RegExp(String.raw`\{${from}(?=\.)`, "g"), to));
 }
 
-/** A file outside the model with each of the cube's members under the cube's new name. */
-function renameCubeIn(text: string, { from, to, cube, members }: CubeRename): string {
-  return renameCubeInText(text, { cube: from, members: members ?? membersOf(cube) }, to);
-}
-
 /** Throws unless the new name is free and nothing is drafted on the cube. */
 async function mustBeFree(context: Context, model: readonly Located[], rename: CubeRename) {
   const { from, to } = rename;
@@ -115,13 +100,7 @@ function modelFiles(model: readonly Located[], home: string, rename: CubeRename)
 async function planRename(context: Context, from: string, to: string): Promise<RenamePlan> {
   const model = await readModel(context.repoDir);
   const home = findCube(model, from);
-  const members = allMembersOf(model, home.cube);
-  const rename: CubeRename = {
-    from,
-    to,
-    cube: home.cube,
-    ...(members === undefined ? {} : { members }),
-  };
+  const rename: CubeRename = { from, to };
   await mustBeFree(context, model, rename);
   const [own, ...rest] = modelFiles(model, home.file, rename);
   if (own === undefined) {
@@ -131,18 +110,22 @@ async function planRename(context: Context, from: string, to: string): Promise<R
   if (renamed === undefined) {
     throw new CommandError("invalid_file", `${home.file} couldn't be rewritten with ${to}.`);
   }
-  const target: CubeTarget = members === undefined ? { cube: from } : { cube: from, members };
+  const members = allMembersOf(model, home.cube);
+  const refs = cubeRefs({ cube: from, members: members ?? membersOf(home.cube) }, to);
+  // A cube that extends one the model doesn't have may be named by members Dipper can't list. Any
+  // name is found then, but text changes only for the cube's own.
+  const anyRefs = members === undefined ? cubeRefs({ cube: from }, to) : refs;
   return {
     noun: "cube",
     was: from,
     name: to,
     title: home.cube.title ?? from,
     modelFiles: [own, ...rest],
-    matches: (text) => textUsesCube(text, target),
+    matches: (text) => textUses(text, anyRefs),
     view: { cube: from, to, rest: (text) => renameCubeInViewSql(text, rename) },
     check: runnableMemberOf(renamed.cube),
-    swap: (text) => renameCubeIn(text, rename),
-    swapSql: (sql, sqlContext) => renameCubeInSql(sql, target, to, sqlContext),
+    swap: (text) => renameInText(text, refs),
+    swapSql: (sql, sqlContext) => renameInSql(sql, anyRefs, sqlContext),
     metrics: (home.cube.measures ?? []).map(({ name }) => [`${from}.${name}`, `${to}.${name}`]),
   };
 }

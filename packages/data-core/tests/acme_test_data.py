@@ -3,13 +3,24 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from acme_seed.plans import day_plans
+from acme_seed.rows import days
+
 if TYPE_CHECKING:
+    from datetime import date
+
+    from acme_seed.plans import OrderPlan
     from acme_seed.rows import JsonObject
 
 
 def at(value: str) -> datetime:
     """Parse an ISO instant."""
     return datetime.fromisoformat(value)
+
+
+def plans_from(first: date, last: date) -> list[OrderPlan]:
+    """Every order placed from ``first`` through ``last``."""
+    return [plan for day in days(first, last) for plan in day_plans(day)]
 
 
 def required_int(row: JsonObject, key: str) -> int:

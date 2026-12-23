@@ -10,16 +10,11 @@ import {
   jevModel,
   readClientConfig,
   type Config,
-  type Context,
-  type FeedbackStore,
-  type RoutineStore,
   type ThinkingLevel,
-  type UsageLedger,
 } from "@dipper/core";
-import type { Agent } from "./agent.ts";
+import type { Agent, AgentSetup } from "./agent.ts";
 import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
-import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 
 export type { Agent } from "./agent.ts";
 export { supportOperation } from "./support/operations.ts";
@@ -37,12 +32,25 @@ export {
   UsageCeilingReached,
 } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
-export type { AgentEvent, CommandRun, UsageAlert, UsageTotals } from "./types.ts";
+export type { AgentEvent, CommandRun } from "./types.ts";
 
 /** The pinned Pi Durable version, which an eval report names (concept/evals.md). */
 export const piDurableVersion: string = agentPackage.dependencies["@earendil-works/pi-durable"];
 
-export interface AgentOptions {
+export interface AgentOptions extends Partial<
+  Pick<
+    AgentSetup,
+    | "experimentInstructions"
+    | "contextOf"
+    | "ledger"
+    | "feedback"
+    | "onAlert"
+    | "onError"
+    | "tracer"
+    | "onCommand"
+    | "routines"
+  >
+> {
   /**
    * The AI model, as provider/model, such as openai-codex/gpt-6.2-sol on a developer's machine.
    * Left out, the client's primary model from dipper.config.yaml, as it is at each message.
@@ -53,47 +61,10 @@ export interface AgentOptions {
    * dipper.config.yaml's models.thinking, or high.
    */
   readonly thinking?: ThinkingLevel;
-  /** An extra prompt section for controlled Acme experiments only. */
-  readonly experimentInstructions?: string;
   /** Use only installed model definitions in Acme experiments. */
   readonly installedModelsOnly?: boolean;
   /** The server can observe connection failures on hosted OpenAI responses. */
   readonly observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch;
-  /** A person's command context. Left out, built from the config as the CLI builds it. */
-  readonly contextOf?: (email: string) => Promise<Context>;
-  /**
-   * The usage ledger each run's AI model use is written to, such as the stack's stores' ledger.
-   * Left out, nothing is recorded and no spending limit applies.
-   */
-  readonly ledger?: UsageLedger;
-  /**
-   * Where the agent reports a question the Cube model can't answer, such as the stack's stores'
-   * feedback. Left out, the agent has no tool to report with.
-   */
-  readonly feedback?: Pick<FeedbackStore, "reportGap">;
-  /**
-   * Told when the month's spend crosses 80% or 100% of fair use, or a limit, for the host to
-   * log and report. The package itself prints nothing.
-   */
-  readonly onAlert?: (alert: UsageAlert) => void;
-  /**
-   * Where a failure in the background goes, such as a run that couldn't be recorded, for the host
-   * to log and report. Left out, it is thrown on its own, which ends a process that doesn't catch
-   * it.
-   */
-  readonly onError?: (error: unknown) => void;
-  /**
-   * Where each run's steps go as a trace, in whatever backend the host adds: the run, its AI model
-   * calls, and its tool calls, never their words. Left out, nowhere.
-   */
-  readonly tracer?: StepTracer | undefined;
-  /**
-   * Told of each command the agent ran, with its input and result, as the evals check them
-   * (concept/evals.md). They hold the person's data, so a host never logs or keeps them.
-   */
-  readonly onCommand?: (run: CommandRun) => void;
-  /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
-  readonly routines?: RoutineStore | undefined;
 }
 
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */

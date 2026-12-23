@@ -18,11 +18,16 @@ export interface DriverNodeSelectionContext {
   readonly inputs: Inputs;
   readonly root: ResolvedDriverNode;
   readonly datasetStates: ReadonlyMap<string, DriverDatasetState>;
-  readonly origins?: ReadonlyMap<string, DriverNodeOrigin> | undefined;
+  readonly origins: ReadonlyMap<string, DriverNodeOrigin>;
 }
 
 type AuthoredDataset = NonNullable<App["datasets"]>[string];
-type ReadyDatasetState = Extract<DriverDatasetState, { readonly status: "ready" }>;
+
+/** A dataset as the app defines it, with its answer. */
+interface ReadyDataset {
+  readonly authored: AuthoredDataset;
+  readonly result: DatasetResult;
+}
 
 interface Ancestry {
   readonly parent: ResolvedDriverNode | undefined;
@@ -61,23 +66,20 @@ function parentMeta(
   };
 }
 
-function selectableDataset(
-  authored: AuthoredDataset | undefined,
-  dsState: DriverDatasetState | undefined,
-): dsState is ReadyDatasetState {
-  if (authored === undefined || dsState?.status !== "ready") {
-    return false;
-  }
-  return authored.source === "derived" || chartCanSelect(authored);
+function readyDataset(context: DriverNodeSelectionContext, name: string): ReadyDataset | undefined {
+  const authored = context.app.datasets?.[name];
+  const state = context.datasetStates.get(name);
+  return authored !== undefined && state?.status === "ready" && chartCanSelect(authored)
+    ? { authored, result: state.result }
+    : undefined;
 }
 
 function createSelection(
   node: ResolvedDriverNode,
   ancestry: Ancestry,
-  resolved: { readonly authored: AuthoredDataset; readonly result: DatasetResult },
+  { authored, result }: ReadyDataset,
   context: DriverNodeSelectionContext,
 ): DriverNodeSelection {
-  const { authored, result } = resolved;
   const title = nodeTitle(node);
   const subtitle = node.node.subtitle;
   const parent = parentMeta(node, ancestry.parent);
@@ -102,21 +104,16 @@ function createSelection(
 
 function visitSelections({ node, ancestry, out, context }: VisitArgs): void {
   const pathLabels = [...ancestry.pathLabels, nodeTitle(node)];
-  const isAdHoc = context.origins?.get(node.id)?.isAdHoc === true;
-  if (!isAdHoc && node.status === "ready" && node.isSynthetic !== true) {
-    const authored = context.app.datasets?.[node.node.dataset];
-    const dsState = context.datasetStates.get(node.node.dataset);
-    if (authored !== undefined && selectableDataset(authored, dsState)) {
-      out.set(
-        node.id,
-        createSelection(
-          node,
-          { parent: ancestry.parent, pathLabels },
-          { authored, result: dsState.result },
-          context,
-        ),
-      );
-    }
+  const askable =
+    context.origins.get(node.id)?.isAdHoc !== true &&
+    node.status === "ready" &&
+    node.isSynthetic !== true;
+  const dataset = askable ? readyDataset(context, node.node.dataset) : undefined;
+  if (dataset !== undefined) {
+    out.set(
+      node.id,
+      createSelection(node, { parent: ancestry.parent, pathLabels }, dataset, context),
+    );
   }
   for (const child of node.children) {
     visitSelections({ node: child, ancestry: { parent: node, pathLabels }, out, context });

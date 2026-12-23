@@ -3,14 +3,17 @@
 import {
   DEFAULT_THINKING_LEVEL,
   mayRaiseWorkspace,
+  personKey,
   readClientConfig,
   type AiCatalog,
   type Context,
   type FeedbackStore,
+  type LedgerTotals,
   type RoutineRunner,
   type RoutineStore,
   type SummaryWriter,
   type ThinkingLevel,
+  type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -34,7 +37,6 @@ import {
   conversationHomes,
   markUnread,
   ownConversation,
-  personKey,
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
@@ -86,7 +88,6 @@ import { saveRoutineGrant } from "./routines/routine-grants.ts";
 import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
-import { MAX_TURNS } from "./hooks/run-limits.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
 import {
   checkLimits,
@@ -97,28 +98,26 @@ import {
 } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
-  ApprovalMode,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
-  Speed,
   ThinkingOptions,
 } from "./browser.ts";
 import type {
   AgentEvent,
   AnswerOutcome,
   CommandRun,
-  CreateConversationOptions,
   StepTracer,
-  UsageAlert,
-  UsageTotals,
   WithdrawOutcome,
 } from "./types.ts";
 
 const context = BACKGROUND_CONTEXT;
 
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
-export interface Agent {
+export interface Agent
+  extends
+    Pick<SpeedConversations, "create" | "speeds" | "setSpeed">,
+    Pick<ApprovalConversations, "approvals" | "setApproval"> {
   readonly modelChoices?: ChatStatus["models"];
   /**
    * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
@@ -132,15 +131,6 @@ export interface Agent {
   readonly summaryWriter: SummaryWriter | undefined;
   /** What Dipper knows of AI models. Left out by a chat with models of its own. */
   readonly aiCatalog?: AiCatalog;
-  create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
-  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
-  speeds(email: string): Promise<readonly Speed[]>;
-  /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
-  setSpeed(email: string, id: string, speed: Speed): Promise<void>;
-  /** The approval modes a person can choose, with the one a new conversation starts in. */
-  approvals(): { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
-  /** Changes a conversation's approval mode. Throws ApprovalRefused when it isn't offered. */
-  setApproval(email: string, id: string, mode: ApprovalMode): Promise<void>;
   /** The default thinking level and choices for new conversations, or undefined when there is none. */
   thinking(): ThinkingOptions | undefined;
   /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
@@ -182,7 +172,7 @@ export interface Agent {
     listener: (event: AgentEvent) => void,
   ): Promise<() => Promise<void>>;
   /** The conversation's AI model use so far. */
-  usage(email: string, id: string): Promise<UsageTotals>;
+  usage(email: string, id: string): Promise<LedgerTotals>;
   /** Runs scheduled routine turns in conversations (concept/routines.md). */
   readonly routineRunner: RoutineRunner;
   close(): Promise<void>;
@@ -200,29 +190,38 @@ interface CommonSetup extends ModelSettings {
   readonly modelIds?: readonly string[] | undefined;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
   readonly ultrafast?: boolean;
-  readonly maxTurns?: number;
   readonly now?: () => Date;
-  /** Where a failure in the background goes, such as stopping a run. Left out, it is thrown. */
+  /**
+   * Where a failure in the background goes, such as stopping or recording a run, for the host to
+   * log and report. Left out, it is thrown on its own, which ends a process that doesn't catch it.
+   */
   readonly onError?: (error: unknown) => void;
   /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
   readonly feedback?: Pick<FeedbackStore, "reportGap">;
-  /** Told when the month's spend crosses 80% or 100% of fair use, or a limit. */
-  readonly onAlert?: (alert: UsageAlert) => void;
-  /** Where each run's steps go as a trace. Left out, nowhere. */
-  readonly tracer?: StepTracer | undefined;
-  /** Told of each command the agent ran, with its input and result. Left out, nothing is. */
-  readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /**
-   * How Dipper follows the runs the agent starts: how often, and what reads a run. Left out, every
-   * 15 seconds, through run.get and load.history.
+   * Told when the month's spend crosses 80% or 100% of fair use, or a limit, for the host to
+   * log and report. The package itself prints nothing.
    */
-  readonly follow?: Pick<Following, "every" | "read"> | undefined;
+  readonly onAlert?: (alert: UsageAlert) => void;
+  /**
+   * Where each run's steps go as a trace, in whatever backend the host adds: the run, its AI model
+   * calls, and its tool calls, never their words. Left out, nowhere.
+   */
+  readonly tracer?: StepTracer | undefined;
+  /**
+   * Told of each command the agent ran, with its input and result, as the evals check them
+   * (concept/evals.md). They hold the person's data, so a host never logs or keeps them.
+   */
+  readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
   readonly routines?: RoutineStore | undefined;
 }
 
 export interface AgentSetup extends CommonSetup {
-  /** The command context of a person in the client repo. The agent sets the surface. */
+  /**
+   * The command context of a person in the client repo. The agent sets the surface. openAgent
+   * builds it from the config, as the CLI does, when it is left out there.
+   */
   readonly contextOf: (email: string) => Promise<Context>;
   /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
   readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
@@ -295,7 +294,6 @@ function runtimeOf(
             deps.late,
           ),
     harness: harnessOf,
-    maxTurns: setup.maxTurns ?? MAX_TURNS,
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
@@ -419,7 +417,6 @@ export async function startAgent(setup: Setup): Promise<Agent> {
       ultrafast: setup.ultrafast === true,
     }),
     beforeRun: before.take,
-    follow: setup.follow,
     routines: setup.routines,
     late,
   });
@@ -474,7 +471,6 @@ interface Accounts {
   readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
-  readonly follow: AgentSetup["follow"];
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
 }
@@ -488,7 +484,6 @@ function followFor(
 ): () => void {
   const { spending, keeper, onError } = accounts;
   return startFollowing({
-    ...accounts.follow,
     store,
     contextOf,
     capped: async (owner, conversation) =>
@@ -687,9 +682,7 @@ async function prepareTurn(
     },
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
-  if (record !== undefined) {
-    accounts.routingByConversation.set(args.id, record);
-  }
+  accounts.routingByConversation.set(args.id, record);
 }
 
 async function sendChatMessage(
@@ -828,7 +821,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     list: async (email) => listConversations(store, email),
     get: async (email, id) =>
       detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
-    remove: removeFor(store, runtime, accounts),
+    remove: removeFor(store, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
@@ -939,12 +932,11 @@ function openingHarness() {
   return { opened, harnessOf };
 }
 
-function removeFor(store: Store, runtime: Runtime, accounts: Accounts) {
+function removeFor(store: Store, accounts: Accounts) {
   return async (email: string, id: string) => {
     const removed = await deleteConversation(store, email, id);
     if (removed) {
       accounts.routingByConversation.delete(id);
-      await runtime.backend.conversationRemoved?.(email, id);
       await pauseConversationRoutines(accounts.routines, email, id, store.now());
     }
     return removed;

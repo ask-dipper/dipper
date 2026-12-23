@@ -6,20 +6,19 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
-import { CodeResult, mayRun, type RunAsk } from "@dipper/core";
-import { resultIn } from "../content/blocks.ts";
+import { CodeResult, mayRun, type RunAsk, fieldsOf } from "@dipper/core";
+import { fits, resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
 import {
   ASK_TOGETHER,
   CODE_RUN,
-  RUN_COMMAND,
   inputOf,
   sourceOf,
   type Call,
 } from "../command-runtime/command-names.ts";
-import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
+import { isPipeDraft } from "../conversations/write-input.ts";
 import { chatWrite, TogetherInput } from "./write-checks.ts";
 
 const DESCRIBE = "command.describe";
@@ -30,14 +29,9 @@ function block(set: string, rules: string): string {
 }
 
 /** The set a call's command is in, if any. A pipe's draft is in the loads set, which teaches pipes. */
-function setOfCommand(command: string | undefined, input: unknown): string | undefined {
-  if (command === undefined) {
-    return undefined;
-  }
+function setOfCommand(command: string, input: unknown): string | undefined {
   return isPipeDraft(command, input) ? "loads" : setOf(command);
 }
-
-const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
 
 /** The sets a call touched: its command's, and those of the commands a script called. */
 function setsTouched(call: Call, result: ToolExecutionResult): (string | undefined)[] {
@@ -46,7 +40,7 @@ function setsTouched(call: Call, result: ToolExecutionResult): (string | undefin
     return [set];
   }
   const texts = (result.output ?? []).flatMap((item) => (item.type === "text" ? [item.text] : []));
-  const called = resultIn(texts, isCode)?.result.calls ?? [];
+  const called = resultIn(texts, fits(CodeResult))?.result.calls ?? [];
   return [set, ...called.map(({ command }) => setOf(command))];
 }
 
@@ -117,16 +111,9 @@ export async function withSetRules(
     api,
     context,
   );
-  if (owing.length === 0) {
-    return result;
-  }
-  return {
-    ...result,
-    output: [
-      ...(result.output ?? []),
-      ...owing.map(({ set, rules }) => ({ type: "text" as const, text: block(set, rules) })),
-    ],
-  };
+  return owing.length === 0
+    ? result
+    : withText(result, ...owing.map(({ set, rules }) => block(set, rules)));
 }
 
 /** Forgets every set's rules once a compaction summarizes the context that held them. */
@@ -140,38 +127,24 @@ export async function forgetSetRules(
   }, context);
 }
 
-/** The set of a write the person may run, if it is in one. */
-async function writeSet(
+/** The sets the person may write to with these calls, in the order the agent asked. */
+async function setsWritten(
   runtime: Runtime,
-  call: ToolHookCall,
+  asks: readonly RunAsk[],
   api: HookApi,
   context: PiContext,
-): Promise<string | undefined> {
-  const command = chatWrite(call);
-  const set = setOfCommand(command?.name, inputOf(call));
-  if (set === undefined || command === undefined) {
-    return undefined;
-  }
-  const as = await ownerContext(runtime, api, api.conversationId, context);
-  return mayRun(as.person, command) ? set : undefined;
-}
-
-/** The sets the person may write to in this batch, in the order the agent asked. */
-async function setsAskedTogether(
-  runtime: Runtime,
-  asked: readonly RunAsk[],
-  api: HookApi,
-  context: PiContext,
-): Promise<(string | undefined)[]> {
-  if (asked.length === 0) {
+): Promise<string[]> {
+  const writes = asks.flatMap(({ command: name, input }) => {
+    const command = chatWrite(name);
+    const set = setOfCommand(name, input);
+    return command === undefined || set === undefined ? [] : [{ command, set }];
+  });
+  // This runs before every tool call, so a read never loads the owner.
+  if (writes.length === 0) {
     return [];
   }
-  const as = await ownerContext(runtime, api, api.conversationId, context);
-  return asked.map(({ command, input }) => {
-    const found = chatWrite({ name: RUN_COMMAND, arguments: { command } });
-    const may = found !== undefined && mayRun(as.person, found);
-    return may ? setOfCommand(command, input) : undefined;
-  });
+  const { person } = await ownerContext(runtime, api, api.conversationId, context);
+  return writes.flatMap(({ command, set }) => (mayRun(person, command) ? [set] : []));
 }
 
 /** Refuses a write or batch with every set's rules that haven't come yet. */
@@ -187,10 +160,8 @@ export async function checkSetRules(
     (call.name === ASK_TOGETHER && Value.Check(TogetherInput, call.arguments)
       ? call.arguments.calls.map(({ command, input = {} }) => ({ command, input }))
       : undefined);
-  const sets =
-    asked !== undefined
-      ? await setsAskedTogether(runtime, asked, api, context)
-      : [await writeSet(runtime, call, api, context)];
+  const asks = asked ?? [{ command: sourceOf(call), input: inputOf(call) }];
+  const sets = await setsWritten(runtime, asks, api, context);
   const owing = await deliverRules(runtime, { sets, callId: call.id, on: "refusal" }, api, context);
   if (owing.length === 0) {
     return undefined;

@@ -8,6 +8,7 @@ import {
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
+  inlineMetricDatasets,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -18,7 +19,6 @@ import {
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppApi, DatasetAnswer, Inputs } from "../api.ts";
-import { inlineMetricDatasets } from "../document/inline-metrics.ts";
 import { datasetInputsKey } from "./dataset-key.ts";
 import { LOADING, settle, type Load } from "./load.ts";
 
@@ -65,26 +65,13 @@ function readsOf(component: Component): string[] {
   return [component.dataset, ...more.filter((name) => name !== undefined)];
 }
 
+/** Every read a component could make, its collapsed branches included. */
+const allReadsOf = (component: Component): string[] =>
+  driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
+
 /** Includes collapsed branches and secondary reads such as comparisons and sparklines. */
 export function cardDatasets(component: Component): string[] {
-  const reads = driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
-  return [...new Set(reads.map((name) => readOf(name).dataset))];
-}
-
-function addDatasetKey(
-  keys: Map<string, string>,
-  app: App,
-  datasets: Readonly<Record<string, NonNullable<App["datasets"]>[string]>>,
-  inputs: Inputs,
-  name: string,
-): void {
-  if (keys.has(name)) {
-    return;
-  }
-  const { dataset } = readOf(name);
-  if (Object.hasOwn(datasets, dataset)) {
-    keys.set(name, `${name}:${datasetInputsKey(app, [dataset], inputs)}`);
-  }
+  return [...new Set(allReadsOf(component).map((name) => readOf(name).dataset))];
 }
 
 /**
@@ -92,16 +79,16 @@ function addDatasetKey(
  * missing from the URL takes its default, so it stays out of the key, apart from one cleared to null.
  */
 function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
-  const keys = new Map<string, string>();
   const datasets = app.datasets ?? {};
-  for (const { component } of placedComponents(app)) {
-    for (const name of readsOf(component)) {
-      addDatasetKey(keys, app, datasets, inputs, name);
-    }
-  }
-  if (app.document !== undefined) {
-    for (const name of inlineMetricDatasets(app.document.blocks)) {
-      addDatasetKey(keys, app, datasets, inputs, name);
+  const names = new Set([
+    ...placedComponents(app).flatMap(({ component }) => readsOf(component)),
+    ...(app.document === undefined ? [] : inlineMetricDatasets(app.document.blocks)),
+  ]);
+  const keys = new Map<string, string>();
+  for (const name of names) {
+    const { dataset } = readOf(name);
+    if (Object.hasOwn(datasets, dataset)) {
+      keys.set(name, `${name}:${datasetInputsKey(app, [dataset], inputs)}`);
     }
   }
   return keys;
@@ -115,7 +102,7 @@ type Results = ReadonlyMap<string, Load<DatasetAnswer>>;
  * collapsed branches too, since another tile might already have read their datasets.
  */
 export function tileDatasets(component: Component): (all: Results) => Results {
-  const names = driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
+  const names = allReadsOf(component);
   let selected: Results = new Map();
   return (all) => {
     if (names.some((name) => selected.get(name) !== all.get(name))) {

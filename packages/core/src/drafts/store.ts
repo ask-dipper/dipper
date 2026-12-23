@@ -1,7 +1,7 @@
 // Where drafts live between changes (concept/edit-lifecycle.md). The spec keeps them in a Pi
 // Durable document; until then a file per draft (file.ts) or memory (memoryDrafts, below) stands
 // in behind the same small interface, which knows nothing of files or what a draft holds.
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 
 /**
  * A draft as the store holds it. `version` counts every change to the draft, a discard and a
@@ -31,13 +31,10 @@ export interface Store<B> {
 
 /** The store drafts live in. Throws where the surface has none. */
 export function storeOf<B>(store: Store<B> | undefined): Store<B> {
-  if (store === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Drafts need somewhere to live: set DIPPER_DATA_DIR to a folder Dipper can write to.",
-    );
-  }
-  return store;
+  return required(
+    store,
+    "Drafts need somewhere to live: set DIPPER_DATA_DIR to a folder Dipper can write to.",
+  );
 }
 
 /** Whether a draft is still the version the caller read: 0 for no draft. */
@@ -55,14 +52,34 @@ export const stale = (id: string): CommandError =>
     `The draft of ${id} changed since you read it. Read it again, then make your change.`,
   );
 
+/**
+ * Throws when the draft isn't at the version the caller read. A caller that names none takes the
+ * draft as it is now.
+ */
+export function mustBeAt(
+  id: string,
+  stored: { readonly version: number; readonly draft: unknown },
+  expected: number | undefined,
+  options?: ConflictWording,
+): void {
+  if (expected !== undefined && !isVersion(stored, expected)) {
+    throw versionConflict(id, stored, expected, options);
+  }
+}
+
+/** What the caller was doing, and the command that reads the draft again. */
+interface ConflictWording {
+  readonly action?: "edit" | "publish" | "discard";
+  readonly readWith?: string;
+}
+
 /** Clear conflict message distinguishing closed drafts, existing drafts (expected 0), and stale versions. */
-export function versionConflict(
+function versionConflict(
   id: string,
   stored: { readonly version: number; readonly draft: unknown },
   expected: number,
-  options: { readonly action?: "edit" | "publish" | "discard"; readonly readWith?: string } = {},
+  { action = "edit", readWith = "draft.get" }: ConflictWording = {},
 ): CommandError {
-  const { action = "edit", readWith = "draft.get" } = options;
   if (stored.draft === undefined) {
     const suffix =
       action === "edit"

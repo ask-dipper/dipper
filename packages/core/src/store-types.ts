@@ -53,16 +53,8 @@ export interface OpenStores extends Stores {
   readonly close: () => Promise<void>;
 }
 
-interface ExtraStoreFields {
-  readonly feedback?: unknown;
-  readonly mcpVault?: unknown;
-  readonly rollUp?: unknown;
-  readonly settled?: unknown;
-  readonly close?: unknown;
-}
-
 /** Keeps only the command-facing stores, leaving out feedback, the MCP vault, and process lifecycle methods. */
-export function commandStoresOf(stores: CommandStores & ExtraStoreFields): CommandStores {
+export function commandStoresOf(stores: CommandStores & Partial<OpenStores>): CommandStores {
   const { feedback, mcpVault, rollUp, settled, close, ...rest } = stores;
   return rest;
 }

@@ -7,23 +7,18 @@ export { maskContacts } from "./privacy/mask.ts";
 export {
   failure,
   mayRun,
+  resultOf,
   type Command,
   type Context,
   type Envelope,
   type McpProfile,
   type Surface,
 } from "./command.ts";
-export {
-  listPeople,
-  parseAccess,
-  policyNamesOf,
-  type Access,
-  type Person,
-} from "./access/access.ts";
+export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
-export { readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -71,13 +66,7 @@ export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";
-export {
-  addRoutineGrant,
-  grantMatches,
-  grantTargetOf,
-  isGrantable,
-  type RoutineGrantTarget,
-} from "./routines/grants.ts";
+export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineNotStarted,
@@ -102,7 +91,7 @@ export {
   removeSummary,
   unreadVersion,
 } from "./commands/approvals.ts";
-export { CommandError } from "./errors.ts";
+export { CommandError, ifRefused } from "./errors.ts";
 export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
@@ -110,7 +99,7 @@ export type {
   CustomBundleOutput,
   CustomBundler,
 } from "./apps/custom/bundler.ts";
-export { JoinInput } from "./commands/cube-joins.ts";
+export { JoinInput } from "./cubes/join-schema.ts";
 export {
   COMMAND_GROUPS,
   commandGroup,
@@ -120,7 +109,6 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
-export { pictureAfter } from "./apps/components/picture.ts";
 export { replyForModel } from "./apps/drafts/reply.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
 export {
@@ -168,10 +156,8 @@ export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
-export type { Sandbox } from "./sandbox/sandbox.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
-export type { SourceSetup } from "./sources/library.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
@@ -190,12 +176,12 @@ export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
-export type { Caps } from "./command.ts";
 export {
   alertsCrossed,
   hostKeysUsedUp,
   limitCheck,
   limitMessage,
+  type Caps,
   type HostKeyLimits,
   type LimitReached,
   type UsageAlert,
@@ -215,6 +201,7 @@ export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
+export { draftPicture } from "./commands/screenshot.ts";
 export {
   APP_PACKAGES,
   importProblem,
@@ -226,7 +213,7 @@ export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
 export { DEFAULT_HOME_DAYS } from "./home/range.ts";
-export { canonical } from "./canonical.ts";
+export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";

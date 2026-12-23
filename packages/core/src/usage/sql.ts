@@ -12,7 +12,7 @@ import {
   type LedgerRun,
   type UsageLedger,
 } from "./ledger.ts";
-import { firstNamedDay, startOf, type DailyTotal } from "./rollup.ts";
+import { DailyTotal, firstNamedDay, startOf } from "./rollup.ts";
 import type { UsageStore } from "./store.ts";
 
 /** A UTC day of usage_event, to group by. Filters compare `at` itself, so its index serves them. */
@@ -54,19 +54,9 @@ const TOTALS = `SELECT to_char(day, 'YYYY-MM-DD') AS day, command, surface, app,
   WHERE day >= $1::date AND day < $2::date
   ORDER BY day, command COLLATE "C", surface COLLATE "C", app COLLATE "C"`;
 
-const Total = Type.Object({
-  day: Type.String(),
-  command: Type.String(),
-  surface: Type.String(),
-  app: Type.String(),
-  calls: Type.Integer(),
-  failures: Type.Integer(),
-  people: Type.Integer(),
-});
-
 /** Reads the daily totals the nightly rollup keeps. */
 export async function readTotals(sql: Sql, from: string, to: string): Promise<DailyTotal[]> {
-  return rowsOf(Total, (await sql.query(TOTALS, [from, to])).rows);
+  return rowsOf(DailyTotal, (await sql.query(TOTALS, [from, to])).rows);
 }
 
 /**

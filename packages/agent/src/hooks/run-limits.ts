@@ -7,18 +7,19 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ConversationId, HookApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import { withText } from "../content/blocks.ts";
 import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
 /** A run stops after this many turns, so one looping conversation can't use up the month. */
-export const MAX_TURNS = 25;
+const MAX_TURNS = 25;
 
 type MessageRole = Pick<Message, "role">;
 
 /** Count only the model's turns since the person last wrote. Older messages do not matter. */
-function atLimit(messages: readonly MessageRole[], maxTurns: number): boolean {
+function atLimit(messages: readonly MessageRole[]): boolean {
   let turns = 0;
-  for (let i = messages.length - 1; i >= 0 && turns < maxTurns; i -= 1) {
+  for (let i = messages.length - 1; i >= 0 && turns < MAX_TURNS; i -= 1) {
     const role = messages[i]?.role;
     if (role === "user") {
       break;
@@ -27,12 +28,12 @@ function atLimit(messages: readonly MessageRole[], maxTurns: number): boolean {
       turns += 1;
     }
   }
-  return turns >= maxTurns;
+  return turns >= MAX_TURNS;
 }
 
 /** A final answer on the last allowed turn is still a normal finish. */
-export function stoppedAtLimit(messages: readonly MessageRole[], maxTurns: number): boolean {
-  return messages.at(-1)?.role === "toolResult" && atLimit(messages, maxTurns);
+export function stoppedAtLimit(messages: readonly MessageRole[]): boolean {
+  return messages.at(-1)?.role === "toolResult" && atLimit(messages);
 }
 
 /** The same turn boundary controls the tool notice and the end of a round. */
@@ -43,16 +44,13 @@ export async function runAtLimit(
 ): Promise<boolean> {
   const conversation = await runtime.harness().conversation(conversationId, context);
   const messages = conversation === undefined ? [] : (await conversation.context(context)).messages;
-  return atLimit(messages, runtime.maxTurns);
+  return atLimit(messages);
 }
 
 /** Tell the model why the run will end. Only afterRound stops it. */
-export function withLimitNotice(
-  runtime: Runtime,
-  result: ToolExecutionResult,
-): ToolExecutionResult {
-  const notice = `Dipper stopped this run after ${String(runtime.maxTurns)} turns. Tell the person what you found so far when they write again.`;
-  return { ...result, output: [...(result.output ?? []), { type: "text", text: notice }] };
+export function withLimitNotice(result: ToolExecutionResult): ToolExecutionResult {
+  const notice = `Dipper stopped this run after ${String(MAX_TURNS)} turns. Tell the person what you found so far when they write again.`;
+  return withText(result, notice);
 }
 
 /** Whether the run has to stop after this round. */

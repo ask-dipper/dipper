@@ -1,9 +1,9 @@
 // Directed join reachability across cubes and views (both managed and hand-written).
 import Type, { type Static } from "typebox";
 import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
-import { CommandError } from "../errors.ts";
+import { ifRefused } from "../errors.ts";
 import { checkYaml } from "../parse.ts";
-import { modelFiles, readModel, type ModelCube, type ModelEdits } from "./model.ts";
+import { modelFiles, readModel, type Located, type ModelCube, type ModelEdits } from "./model.ts";
 import { relationshipOf } from "./relationship.ts";
 
 const LooseInclude = Type.Union([
@@ -69,24 +69,14 @@ function hasPath(
   from: string,
   to: string,
 ): boolean {
-  if (from === to) {
-    return true;
-  }
-  const visited = new Set<string>([from]);
-  const queue: string[] = [from];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (current === undefined) {
-      continue;
+  // A Set visits what is added while it is read.
+  const seen = new Set([from]);
+  for (const each of seen) {
+    if (each === to) {
+      return true;
     }
-    for (const next of graph.get(current) ?? []) {
-      if (next === to) {
-        return true;
-      }
-      if (!visited.has(next)) {
-        visited.add(next);
-        queue.push(next);
-      }
+    for (const next of graph.get(each) ?? []) {
+      seen.add(next);
     }
   }
   return false;
@@ -95,7 +85,8 @@ function hasPath(
 const MEASURE_TOKEN = /\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\}/g;
 
 interface ParsedViewMembers {
-  readonly directMeasures: Map<string, Set<string>>;
+  /** The cube each measure a path includes is counted in. */
+  readonly measures: Map<string, ReadonlySet<string>>;
   readonly dimensions: Map<string, ViewDimension>;
 }
 
@@ -116,7 +107,7 @@ function addViewMember(
   out: ParsedViewMembers,
 ): void {
   if (ctx.measureNames.has(sourceName)) {
-    out.directMeasures.set(publicName, new Set([ctx.rootCube]));
+    out.measures.set(publicName, new Set([ctx.rootCube]));
   } else if (ctx.dimensionNames.has(sourceName)) {
     out.dimensions.set(publicName, { sourceCube: ctx.sourceCube, path: ctx.segments });
   }
@@ -166,11 +157,8 @@ function addIncludedPath(
     return;
   }
   const excluded = new Set(path.excludes ?? []);
-  if (path.includes === "*") {
-    addWildcardMembers(ctx, excluded, out);
-    return;
-  }
-  for (const item of path.includes ?? []) {
+  const items = path.includes === "*" ? ["*"] : (path.includes ?? []);
+  for (const item of items) {
     if (item === "*") {
       addWildcardMembers(ctx, excluded, out);
     } else if (typeof item === "string") {
@@ -182,7 +170,6 @@ function addIncludedPath(
 }
 
 interface DerivedState {
-  readonly directMeasures: ReadonlyMap<string, ReadonlySet<string>>;
   readonly derivedSql: ReadonlyMap<string, string>;
   readonly resolved: Map<string, ReadonlySet<string>>;
   readonly visiting: Set<string>;
@@ -200,7 +187,7 @@ function tokenFacts(
 }
 
 function resolveDerivedFacts(name: string, state: DerivedState): ReadonlySet<string> {
-  const existing = state.resolved.get(name) ?? state.directMeasures.get(name);
+  const existing = state.resolved.get(name);
   if (existing !== undefined) {
     return existing;
   }
@@ -220,27 +207,12 @@ function resolveDerivedFacts(name: string, state: DerivedState): ReadonlySet<str
   return facts;
 }
 
-function pathReachable(
-  fact: string,
-  path: readonly string[],
-  canReach: (from: string, to: string) => boolean,
-): boolean {
-  const [first] = path;
-  if (first === undefined || !canReach(fact, first)) {
-    return false;
-  }
-  return path.slice(0, -1).every((from, index) => {
-    const to = path[index + 1];
-    return to !== undefined && canReach(from, to);
-  });
-}
-
 function buildViewReach(
   view: LooseView,
   cubesByName: ReadonlyMap<string, ModelCube>,
   canReach: (fact: string, target: string) => boolean,
 ): ViewReach {
-  const members: ParsedViewMembers = { directMeasures: new Map(), dimensions: new Map() };
+  const members: ParsedViewMembers = { measures: new Map(), dimensions: new Map() };
   const sourceCubes = new Set<string>();
   for (const path of view.cubes ?? []) {
     for (const segment of path.join_path.split(".")) {
@@ -251,40 +223,31 @@ function buildViewReach(
     addIncludedPath(path, cubesByName, members);
   }
   const derivedSql = new Map((view.measures ?? []).map(({ name, sql }) => [name, sql ?? ""]));
-  const resolved = new Map<string, ReadonlySet<string>>(members.directMeasures);
-  const state: DerivedState = {
-    directMeasures: members.directMeasures,
-    derivedSql,
-    resolved,
-    visiting: new Set(),
-  };
+  // A measure the paths include keeps its own cube over a calculation by the same name.
+  const resolved = members.measures;
+  const state: DerivedState = { derivedSql, resolved, visiting: new Set() };
   for (const name of derivedSql.keys()) {
     resolveDerivedFacts(name, state);
   }
   const facts = new Set([...resolved.values()].flatMap((set) => [...set]));
   const canFactReachDimension = (fact: string, shortDim: string): boolean => {
-    const dim = members.dimensions.get(shortDim);
-    return dim === undefined || pathReachable(fact, dim.path, canReach);
+    const path = members.dimensions.get(shortDim)?.path ?? [];
+    return path.every((to, index) => canReach(path[index - 1] ?? fact, to));
   };
+  const allReach = (required: ReadonlySet<string>, shortDim: string): boolean =>
+    [...required].every((fact) => canFactReachDimension(fact, shortDim));
   return {
     name: view.name,
     facts,
     sourceCubes,
     isMultiFact: facts.size > 1,
-    measureFacts: (shortMeasure: string) => resolved.get(shortMeasure),
-    dimensionSource: (shortDim: string) => members.dimensions.get(shortDim)?.sourceCube,
+    measureFacts: (shortMeasure) => resolved.get(shortMeasure),
+    dimensionSource: (shortDim) => members.dimensions.get(shortDim)?.sourceCube,
     canFactReachDimension,
-    canSplit: (shortMeasure: string, shortDim: string) => {
-      const required = resolved.get(shortMeasure);
-      if (required === undefined || !members.dimensions.has(shortDim)) {
-        return true;
-      }
-      return [...required].every((fact) => canFactReachDimension(fact, shortDim));
-    },
-    sharedDimensions: (required: ReadonlySet<string> = facts) =>
-      [...members.dimensions.keys()].filter((shortDim) =>
-        [...required].every((fact) => canFactReachDimension(fact, shortDim)),
-      ),
+    canSplit: (shortMeasure, shortDim) =>
+      allReach(resolved.get(shortMeasure) ?? new Set(), shortDim),
+    sharedDimensions: (required = facts) =>
+      [...members.dimensions.keys()].filter((shortDim) => allReach(required, shortDim)),
   };
 }
 
@@ -325,12 +288,7 @@ function buildModelReach(
 
 /** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
 export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
-  const located = await readModel(repoDir, edits).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return [];
-    }
-    throw error;
-  });
+  const located = await readModel(repoDir, edits).catch(ifRefused<Located[]>([], "invalid_file"));
   const files = await modelFiles(repoDir, "model", edits);
   return buildModelReach(
     located.map(({ cube }) => cube),

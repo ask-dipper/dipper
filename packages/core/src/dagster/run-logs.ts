@@ -6,6 +6,7 @@ import { CommandError } from "../errors.ts";
 import { redacted } from "../privacy/redact.ts";
 import type { RunEvent, RunLog } from "../loads/run-reader.ts";
 import type { Ask } from "./ask.ts";
+import { Nullable } from "./reply.ts";
 
 /** How many events one request reads, and how many requests one read makes at most. */
 const PAGE = 1000;
@@ -31,14 +32,11 @@ const LOGS = `query Logs($id: ID!, $after: String, $limit: Int!) {
 }`;
 
 /** An error as Dagster reports it on an event: its message, and the errors that caused it. */
-export const Raised = Type.Optional(
-  Type.Union([
-    Type.Null(),
-    Type.Object({
-      message: Type.String(),
-      causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
-    }),
-  ]),
+export const Raised = Nullable(
+  Type.Object({
+    message: Type.String(),
+    causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
+  }),
 );
 
 /** Where a failure's reason is cut. */
@@ -68,18 +66,16 @@ const Event = Type.Object({
   message: Type.Optional(Type.String()),
   timestamp: Type.Optional(Type.String()),
   level: Type.Optional(Type.String()),
-  stepKey: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  stepKey: Nullable(Type.String()),
   error: Raised,
 });
 
 const Logs = Type.Object({
-  data: Type.Object({
-    logsForRun: Type.Object({
-      __typename: Type.String(),
-      cursor: Type.Optional(Type.String()),
-      hasMore: Type.Optional(Type.Boolean()),
-      events: Type.Optional(Type.Array(Event)),
-    }),
+  logsForRun: Type.Object({
+    __typename: Type.String(),
+    cursor: Type.Optional(Type.String()),
+    hasMore: Type.Optional(Type.Boolean()),
+    events: Type.Optional(Type.Array(Event)),
   }),
 });
 
@@ -116,7 +112,7 @@ export async function runLog(
   let after: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const variables = { id, after, limit: PAGE };
-    const { logsForRun: logs } = (await ask({ query: LOGS, variables, signal }, Logs)).data;
+    const { logsForRun: logs } = await ask({ query: LOGS, variables, signal }, Logs);
     if (logs.__typename === "RunNotFoundError") {
       return undefined;
     }

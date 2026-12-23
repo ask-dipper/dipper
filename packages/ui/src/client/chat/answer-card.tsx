@@ -8,12 +8,13 @@ import type { AppApi } from "../api.ts";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { DrawnScope } from "../components/draw-in.tsx";
 import { Loaded } from "../states/loaded.tsx";
+import { useAction, type Action } from "../data/action.ts";
 import { drawingOf } from "../components/kinds/index.ts";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { Link } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
-import { AnswerMenu, PngStatus, usePng, type PngState } from "./answer-menu.tsx";
+import { AnswerMenu, PngStatus } from "./answer-menu.tsx";
 import { useAnswerTools, type Look } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
@@ -51,7 +52,7 @@ export function AnswerCard({ answer, callId }: AnswerCardProps): ReactNode {
 function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): ReactNode {
   const { theme, weekStart, timezone } = look;
   const [table, setTable] = useState(false);
-  const png = usePng(callId);
+  const png = useAction({ again: true });
   const page = useMemo<Page>(
     () => ({
       app: answer.app,
@@ -85,9 +86,10 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
             </DrawnScope>
           </div>
         </PageProvider>
-        <div className={corner(png.working)}>
+        <div className={corner(png.busy)}>
           <AnswerMenu
             answer={answer}
+            callId={callId}
             table={component.type === "table" ? undefined : table}
             onTable={setTable}
             png={png}
@@ -119,23 +121,19 @@ const corner = (busy: boolean): string =>
 interface BelowProps {
   readonly answer: ShownAnswer;
   readonly timezone: string;
-  readonly png: PngState;
+  readonly png: Action;
 }
 
 /** The line under the card: the "as of" time, the app it is from, and what the PNG is doing. */
 function Below({ answer, timezone, png }: BelowProps): ReactNode {
   const { asOf, source } = answer;
-  if (asOf === null && source === undefined && !png.working && png.problem === undefined) {
+  if (asOf === null && source === undefined && !png.busy && png.problem === undefined) {
     return null;
   }
   return (
     <div className="flex min-w-0 items-start gap-2 text-xs text-fg-2">
       <p className="min-w-0 flex-1 wrap-anywhere">
-        {asOf === null ? null : (
-          <>
-            <AsOfTime asOf={asOf} timezone={timezone} />
-          </>
-        )}
+        {asOf === null ? null : <AsOfTime asOf={asOf} timezone={timezone} />}
         {source === undefined ? null : (
           <>
             {asOf === null ? "From " : " · From "}

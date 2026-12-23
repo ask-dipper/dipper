@@ -1,12 +1,12 @@
 // Each completed trim needs one reporting build, even when the developer has left.
-import type { Drops, FinishedTrimApply } from "./drop-runner.ts";
+import type { FinishedTrimApply, HistoryTrims } from "./drop-runner.ts";
 import { reportedApply } from "./history-trim-report.ts";
 import type { Runs } from "./run-reader.ts";
 
 export interface TrimBuilds {
-  readonly applies: NonNullable<Drops["finishedTrimApplies"]>;
+  readonly applies: HistoryTrims["finishedTrimApplies"];
   readonly read: Runs["get"];
-  readonly buildFor: NonNullable<Drops["trimBuild"]>;
+  readonly buildFor: HistoryTrims["trimBuild"];
   readonly reportError: (error: unknown) => void;
 }
 

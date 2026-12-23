@@ -5,7 +5,7 @@ import { XIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
 import { CubePicker } from "./cube-picker.tsx";
-import { useLoad, type Load } from "../../data/load.ts";
+import type { Load } from "../../data/load.ts";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty, TileError, TileRestricted } from "../../states/tile-states.tsx";
 import { BrowseCard } from "./browse-card.tsx";
@@ -18,6 +18,7 @@ import { LineagePanel, type LineagePanelApi } from "./lineage/lineage-panel.tsx"
 import { useLineageView } from "./lineage/lineage-view-url.ts";
 import { ViewSwitch, type View } from "./rows-view.tsx";
 import { RowsTable } from "./rows.tsx";
+import { useReadOnceOpen } from "./use-read-once-open.ts";
 import {
   defaultFilters,
   defaultSort,
@@ -163,7 +164,7 @@ interface BrowseProps extends Asked {
   /** Whether the icon opens the icons to pick another. */
   readonly changesIcons: boolean;
   /** Whether the layers row is shown (developer role), enabling the Lineage tab. */
-  readonly layers?: boolean;
+  readonly layers: boolean;
   /** Told the cube's new icon once it is saved. */
   readonly onIcon: (icon: string) => void;
   /** The drafts the person may publish, of every cube. */
@@ -173,7 +174,7 @@ interface BrowseProps extends Asked {
 }
 
 /** The cube's rows: the one query the page runs for a cube, once its rows view has opened. */
-function useRows({ cube, api }: Asked, shown: Shown, opened: boolean): Load<QueryResult> {
+function useRows({ cube, api }: Asked, shown: Shown, open: boolean): Load<QueryResult> {
   const { sort, filters } = shown;
   const read = useCallback(
     async (signal: AbortSignal) =>
@@ -182,7 +183,7 @@ function useRows({ cube, api }: Asked, shown: Shown, opened: boolean): Load<Quer
         : api.runQuery(rowsQuery(cube, { sort, filters }), signal),
     [api, cube, sort, filters],
   );
-  return useLoad(opened ? read : undefined);
+  return useReadOnceOpen(read, open);
 }
 
 interface FilterBarProps {
@@ -251,46 +252,14 @@ function cubeEndControls({
   );
 }
 
-function browseBar({
-  drafting,
-  lineageView,
-  cube,
-  joined,
-  filters,
-  setFilters,
-}: {
-  readonly drafting: ReturnType<typeof useDrafting>;
-  readonly lineageView: boolean;
-  readonly cube: ListedCube;
-  readonly joined: readonly Joined[];
-  readonly filters: readonly RowFilter[];
-  readonly setFilters: (update: (before: readonly RowFilter[]) => readonly RowFilter[]) => void;
-}): ReactNode {
-  if (lineageView && drafting.rows.length === 0) {
-    return undefined;
-  }
-  return (
-    <>
-      <DraftList rows={drafting.rows} open={drafting.open} onOpen={drafting.onOpen} />
-      {lineageView ? null : (
-        <FilterBar cube={cube} joined={joined} filters={filters} setFilters={setFilters} />
-      )}
-    </>
-  );
-}
-
 export function Browse(props: BrowseProps): ReactNode {
-  const { cube, api, list, joined, changesIcons, layers = false, onIcon } = props;
+  const { cube, api, list, joined, changesIcons, layers, onIcon } = props;
   const drafting = useDrafting(props);
   const [sort, setSort] = useState(() => defaultSort(cube));
   const [filters, setFilters] = useState<readonly RowFilter[]>(() => defaultFilters(cube));
   const [pickedView, setView] = useLineageView<View>("rows", ["rows"]);
   const view: View = layers ? pickedView : "rows";
-  const [rowsOpened, setRowsOpened] = useState(view === "rows");
-  if (view === "rows" && !rowsOpened) {
-    setRowsOpened(true);
-  }
-  const rows = useRows({ cube, api }, { sort, filters }, rowsOpened);
+  const rows = useRows({ cube, api }, { sort, filters }, view === "rows");
   const line = lineOf(cube, sort, rows);
   const lineageView = view === "lineage";
 
@@ -313,7 +282,14 @@ export function Browse(props: BrowseProps): ReactNode {
       end={cubeEndControls({ layers, view, onView: setView, line })}
       description={cube.description}
       aside={lineageView ? undefined : drafting.panel}
-      bar={browseBar({ drafting, lineageView, cube, joined, filters, setFilters })}
+      bar={
+        <>
+          <DraftList rows={drafting.rows} open={drafting.open} onOpen={drafting.onOpen} />
+          {lineageView ? null : (
+            <FilterBar cube={cube} joined={joined} filters={filters} setFilters={setFilters} />
+          )}
+        </>
+      }
       fill={lineageView}
     >
       {lineageView ? (

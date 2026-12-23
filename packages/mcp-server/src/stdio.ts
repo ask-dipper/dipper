@@ -9,7 +9,7 @@ import { serverForStdio } from "./server.ts";
 import type { McpPerson } from "./tools.ts";
 
 /** Who a local connection acts as, and what it is offered. */
-export interface LocalConnection {
+interface LocalConnection {
   readonly email: string;
   /** "read" for a connection that changes nothing. */
   readonly scope: "read" | "write";
@@ -24,15 +24,13 @@ interface LocalOptions {
   /** Where each command call is recorded as a usage event. */
   readonly stores?: Stores | undefined;
   /** Hears about draft files the draft list skipped. */
-  readonly report?: (error: unknown) => void;
+  readonly report: (error: unknown) => void;
   /** Hears about the server's own failures and messages it couldn't read. */
-  readonly logError?: (error: Error) => void;
-  /** Reads the view's HTML. Left out, tools answer with no view. */
-  readonly viewHtml?: () => Promise<string>;
+  readonly logError: (error: Error) => void;
 }
 
 /** A running local connection. */
-export interface LocalMcp {
+interface LocalMcp {
   /** Settles when the host closes its end, or after close. */
   readonly closed: Promise<void>;
   readonly close: () => Promise<void>;
@@ -46,9 +44,9 @@ export interface LocalMcp {
 export function localMcp(
   config: Config,
   { email, scope, profile }: LocalConnection,
-  { input, output, stores, report, logError, viewHtml }: LocalOptions,
+  { input, output, stores, report, logError }: LocalOptions,
 ): LocalMcp {
-  const person: McpPerson = { email, scope, via: "local" };
+  const person: McpPerson = { email, scope, via: "local", profile };
   const transport = new StdioServerTransport(input, output);
   const ended = Promise.withResolvers<undefined>();
   const end = () => {
@@ -56,9 +54,9 @@ export function localMcp(
   };
   input.once("end", end);
   input.once("close", end);
-  const handle = serveStdio(serverForStdio({ config, person, profile, stores, report, viewHtml }), {
+  const handle = serveStdio(serverForStdio({ config, person, stores, report }), {
     transport,
-    ...(logError === undefined ? {} : { onerror: logError }),
+    onerror: logError,
   });
   return {
     closed: ended.promise,

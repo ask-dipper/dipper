@@ -2,7 +2,7 @@
 // as commands on the web get it, with the app drafts and the stores, on the chat surface; the usage
 // ledger each run's AI model use is written to; and AI usage alerts and failures in the agent's
 // background work, in the server's log (concept/models-and-usage.md#caps).
-import type { AgentOptions, UsageAlert } from "@dipper/agent";
+import type { AgentOptions } from "@dipper/agent";
 import { codeTools } from "./code-tools.ts";
 import {
   contextFor,
@@ -12,6 +12,7 @@ import {
   type Context,
   type Stores,
   type TokenStore,
+  type UsageAlert,
 } from "@dipper/core";
 import { reportDraft } from "./commands.ts";
 import { log, reportError } from "./telemetry/log.ts";

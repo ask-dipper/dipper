@@ -134,14 +134,8 @@ function tagsOf(schema: unknown): string[] {
 
 /** The tags a union rules out, grouped by the union and where it's checked, outermost first. */
 function byUnion(schema: TSchema, errors: readonly SchemaError[]): RuledOut[][] {
-  const groups = new Map<string, RuledOut[]>();
-  for (const error of errors) {
-    const ruled = ruledOut(schema, error);
-    if (ruled !== undefined) {
-      const id = `${ruled.at}\u0000${ruled.union}`;
-      groups.set(id, [...(groups.get(id) ?? []), ruled]);
-    }
-  }
+  const ruled = errors.flatMap((error) => ruledOut(schema, error) ?? []);
+  const groups = Map.groupBy(ruled, ({ at, union }) => `${at}\u0000${union}`);
   return [...groups.values()].sort(([a], [b]) => (a?.union.length ?? 0) - (b?.union.length ?? 0));
 }
 

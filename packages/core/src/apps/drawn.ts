@@ -357,11 +357,9 @@ export interface DrawRequest {
   readonly expected?: readonly Expected[] | undefined;
 }
 
-function collectResolvedNodes(node: ResolvedDriverNode, out: ResolvedDriverNode[]): void {
-  out.push(node);
-  for (const child of node.children) {
-    collectResolvedNodes(child, out);
-  }
+/** The node and every one below it, each before its children. */
+function resolvedNodes(node: ResolvedDriverNode): ResolvedDriverNode[] {
+  return [node, ...node.children.flatMap((child) => resolvedNodes(child))];
 }
 
 async function driverTreeSparklineProblem(
@@ -434,8 +432,7 @@ async function drawDriverTree(
     component.format,
     reads.app.datasets,
   );
-  const visible: ResolvedDriverNode[] = [];
-  collectResolvedNodes(resolved, visible);
+  const visible = resolvedNodes(resolved);
   const failedNode = visible.find((item) => item.status === "error");
   if (failedNode !== undefined) {
     const detail = failedNode.errorMessage ?? "Unknown error";

@@ -1,6 +1,6 @@
 // What the agent asks before it changes a spending limit (concept/models-and-usage.md#caps): whose,
 // and the amount each becomes, so the person reads every number they allow.
-import { fieldsOf } from "../conversations/write-input.ts";
+import { fieldsOf } from "@dipper/core";
 import type { Wording } from "./approval.ts";
 
 const usd = (amount: unknown): string => `$${String(amount)} a month`;

@@ -1,4 +1,4 @@
-import { CommandError, DEFAULT_THINKING_LEVEL, type Context } from "@dipper/core";
+import { DEFAULT_THINKING_LEVEL, ifRefused, type Context, isRecord } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Model, Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, hasApi } from "@earendil-works/pi-ai/models";
@@ -13,11 +13,10 @@ import {
   type ModelRef,
 } from "@earendil-works/pi-durable";
 import {
-  ConversationNotFound,
+  changeOwn,
   createConversation,
-  findConversation,
   openProviderSession,
-  personKey,
+  ownConversation,
   type Store,
 } from "./conversations.ts";
 import { InfoDoc } from "./docs.ts";
@@ -80,31 +79,11 @@ function offeredSpeed(info: Parameters<typeof savedSpeed>[0], offered: readonly 
   return offered.includes(speed) ? speed : "standard";
 }
 
-async function saveSpeed(conversation: Conversation, email: string, speed: Speed): Promise<void> {
-  await conversation.commit(async (tx) => {
-    const info = await tx.doc(InfoDoc, conversation.id);
-    if (info.owner !== personKey(email)) {
-      throw new ConversationNotFound(String(conversation.id));
-    }
-    info.speed = speed;
-    delete info.fast;
-    if (speed !== "standard") {
-      await openProviderSession(tx, conversation.id);
-    }
-  }, context);
-}
-
 type ContextOf = (email: string) => Promise<Pick<Context, "person">>;
 
 async function isDeveloper(contextOf: ContextOf, email: string): Promise<boolean> {
-  try {
-    return (await contextOf(email)).person.role === "developer";
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return false;
-    }
-    throw error;
-  }
+  const as = await contextOf(email).catch(ifRefused(undefined, "forbidden"));
+  return as?.person.role === "developer";
 }
 
 export interface SpeedConversations {
@@ -114,6 +93,7 @@ export interface SpeedConversations {
   ) => Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
   readonly speeds: (email: string) => Promise<readonly Speed[]>;
+  /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
   readonly setSpeed: (email: string, id: string, speed: Speed) => Promise<void>;
   readonly setting: (
     email: string,
@@ -158,12 +138,15 @@ export function speedConversations(
     },
     speeds: async (email) => offeredFor(email, store.model),
     setSpeed: async (email, id, speed) => {
-      const conversation = await findConversation(store, email, id);
-      if (conversation === undefined) {
-        throw new ConversationNotFound(id);
-      }
+      const conversation = await ownConversation(store, email, id);
       checkSpeed(speed, await offeredIn(email, conversation));
-      await saveSpeed(conversation, email, speed);
+      await changeOwn(conversation, email, async (info, tx) => {
+        info.speed = speed;
+        delete info.fast;
+        if (speed !== "standard") {
+          await openProviderSession(tx, conversation.id);
+        }
+      });
     },
     setting: async (email, conversation) => {
       const speeds = await offeredIn(email, conversation);
@@ -203,9 +186,6 @@ function requestSpeeds(): {
     },
   };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 type Payload = NonNullable<Parameters<Models["stream"]>[2]>["onPayload"];
 

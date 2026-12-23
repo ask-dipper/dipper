@@ -2,27 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { contextIn } from "../commands/client-repo.ts";
 
-const COVERAGE_REPLY = {
-  annotation: {
-    measures: {},
-    dimensions: {
-      "coverage.source": { title: "Source", type: "string" },
-      "coverage.complete_until": { title: "Complete until", type: "string" },
-    },
-    timeDimensions: {},
-  },
-  data: [
-    { "coverage.source": "shopify_orders", "coverage.complete_until": "2026-11-18T12:00:00Z" },
-    { "coverage.source": "meta_ads", coverage_complete_until: "2026-11-18T10:00:00Z" },
-  ].map((row) => ({
-    "coverage.source": row["coverage.source"],
-    "coverage.complete_until": row["coverage.complete_until"] ?? "2026-11-18T10:00:00Z",
-  })),
-};
+const COVERAGE = { shopify_orders: "2026-11-18T12:00:00Z", meta_ads: "2026-11-18T10:00:00Z" };
 
 const ROWS_REPLY = {
   annotation: {
@@ -43,6 +27,9 @@ const ROWS_REPLY = {
     },
   ],
 };
+
+const OCTOBER = ["2026-10-01", "2026-10-31"];
+const SEPTEMBER = ["2026-09-01", "2026-09-30"];
 
 describe("withCalendarSwitch", () => {
   let fake: FakeCube;
@@ -102,10 +89,6 @@ describe("withCalendarSwitch", () => {
         type: time
 `,
     );
-    fake.members.set("dipper", [
-      { name: "coverage.source", kind: "dimension", type: "string" },
-      { name: "coverage.complete_until", kind: "dimension", type: "string" },
-    ]);
     fake.members.set("everyone", [
       { name: "orders.count", kind: "measure" },
       {
@@ -133,253 +116,125 @@ describe("withCalendarSwitch", () => {
     await rm(repoDir, { recursive: true, force: true });
   });
 
-  it("auto-switches an incompatible primary date to calendar.day across timeDimensions, filters, and order while keeping asOf", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+  /** What query.run answers for both metrics with the rest of the query, and what Cube was asked. */
+  async function asked(rest: Record<string, unknown>) {
+    fake.replies.push(coverageReply(COVERAGE), ROWS_REPLY, ROWS_REPLY);
     const result = await runCommand(
       "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
-        timeDimensions: [
-          {
-            dimension: "orders.ordered_at",
-            granularity: "month",
-            dateRange: ["2026-10-01", "2026-10-31"],
-          },
-        ],
-        filters: [
-          {
-            and: [{ member: "orders.ordered_at", operator: "afterDate", values: ["2026-09-30"] }],
-          },
-        ],
-        order: [["orders.ordered_at.month", "asc"]],
-      },
+      { measures: ["orders.count", "paid_ads.spend"], ...rest },
       contextIn(repoDir, "sam@acme.com", fake.cube),
     );
-    expect(result).toMatchObject({ ok: true, asOf: "2026-11-18T10:00:00Z" });
-    expect(fake.queries[1]).toMatchObject({
-      measures: ["orders.count", "paid_ads.spend"],
+    return { result, query: fake.queries[1] };
+  }
+
+  it("auto-switches an incompatible primary date to calendar.day across timeDimensions, filters, and order while keeping asOf", async () => {
+    const { result, query } = await asked({
       timeDimensions: [
-        {
-          dimension: "calendar.day",
-          granularity: "month",
-          dateRange: ["2026-10-01", "2026-10-31"],
-        },
+        { dimension: "orders.ordered_at", granularity: "month", dateRange: OCTOBER },
       ],
       filters: [
-        {
-          and: [{ member: "calendar.day", operator: "afterDate", values: ["2026-09-30"] }],
-        },
+        { and: [{ member: "orders.ordered_at", operator: "afterDate", values: ["2026-09-30"] }] },
+      ],
+      order: [["orders.ordered_at.month", "asc"]],
+    });
+    expect(result).toMatchObject({ ok: true, asOf: "2026-11-18T10:00:00Z" });
+    expect(query).toMatchObject({
+      measures: ["orders.count", "paid_ads.spend"],
+      timeDimensions: [{ dimension: "calendar.day", granularity: "month", dateRange: OCTOBER }],
+      filters: [
+        { and: [{ member: "calendar.day", operator: "afterDate", values: ["2026-09-30"] }] },
       ],
       order: [["calendar.day.month", "asc"]],
     });
   });
 
   it("auto-switches compareDateRange queries and keeps asOf", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY, ROWS_REPLY);
-    const result = await runCommand(
-      "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
-        timeDimensions: [
-          {
-            dimension: "orders.ordered_at",
-            granularity: "month",
-            compareDateRange: [
-              ["2026-10-01", "2026-10-31"],
-              ["2026-09-01", "2026-09-30"],
-            ],
-          },
-        ],
-      },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(result).toMatchObject({ ok: true, asOf: "2026-11-18T10:00:00Z" });
-    expect(fake.queries[1]).toMatchObject({
+    const { result, query } = await asked({
       timeDimensions: [
         {
-          dimension: "calendar.day",
+          dimension: "orders.ordered_at",
           granularity: "month",
-          dateRange: ["2026-10-01", "2026-10-31"],
+          compareDateRange: [OCTOBER, SEPTEMBER],
         },
       ],
     });
-  });
-
-  it("does not switch sub-day or custom granularities", async () => {
-    for (const granularity of ["hour", "week_sunday"] as const) {
-      fake.queries.length = 0;
-      fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-      await runCommand(
-        "query.run",
-        {
-          measures: ["orders.count", "paid_ads.spend"],
-          timeDimensions: [{ dimension: "orders.ordered_at", granularity }],
-        },
-        contextIn(repoDir, "sam@acme.com", fake.cube),
-      );
-      expect(fake.queries[1]).toMatchObject({
-        timeDimensions: [{ dimension: "orders.ordered_at", granularity }],
-      });
-    }
-  });
-
-  it("does not switch a secondary non-primary timestamp", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
-        timeDimensions: [{ dimension: "orders.shipped_at", granularity: "day" }],
-      },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      timeDimensions: [{ dimension: "orders.shipped_at", granularity: "day" }],
+    expect(result).toMatchObject({ ok: true, asOf: "2026-11-18T10:00:00Z" });
+    expect(query).toMatchObject({
+      timeDimensions: [{ dimension: "calendar.day", granularity: "month", dateRange: OCTOBER }],
     });
   });
 
-  it("does not switch queries with post-query sql", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
-        timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
-        sql: "SELECT * FROM result",
-      },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
-    });
-  });
+  const ordered = { dimension: "orders.ordered_at", granularity: "month" };
+  const reported = { dimension: "paid_ads.report_date", granularity: "month" };
 
-  it("deduplicates two primary dates rewritten to calendar.day in dimensions", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
+  it.each<[string, Record<string, unknown>]>([
+    ["a sub-day granularity", { timeDimensions: [{ ...ordered, granularity: "hour" }] }],
+    ["a custom granularity", { timeDimensions: [{ ...ordered, granularity: "week_sunday" }] }],
+    [
+      "a date that isn't the cube's primary one",
+      { timeDimensions: [{ dimension: "orders.shipped_at", granularity: "day" }] },
+    ],
+    [
+      "dates that would collide across dimensions and timeDimensions",
+      { dimensions: ["orders.ordered_at"], timeDimensions: [reported] },
+    ],
+    [
+      "dates that differ in granularity",
+      { timeDimensions: [{ ...ordered, granularity: "day" }, reported] },
+    ],
+    [
+      "dates that differ in range",
       {
-        measures: ["orders.count", "paid_ads.spend"],
-        dimensions: ["orders.ordered_at", "paid_ads.report_date"],
-      },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      dimensions: ["calendar.day"],
-    });
-  });
-
-  it("deduplicates identical rewritten timeDimensions and matching order entries", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
         timeDimensions: [
-          {
-            dimension: "orders.ordered_at",
-            granularity: "month",
-            dateRange: ["2026-10-01", "2026-10-31"],
-          },
-          {
-            dimension: "paid_ads.report_date",
-            granularity: "month",
-            dateRange: ["2026-10-01", "2026-10-31"],
-          },
+          { ...ordered, dateRange: OCTOBER },
+          { ...reported, dateRange: SEPTEMBER },
+        ],
+      },
+    ],
+    [
+      "dates sorted in different directions",
+      {
+        timeDimensions: [ordered, reported],
+        order: [
+          ["orders.ordered_at.month", "asc"],
+          ["paid_ads.report_date.month", "desc"],
+        ],
+      },
+    ],
+  ])("leaves a query as it was with %s", async (_what, rest) => {
+    expect((await asked(rest)).query).toMatchObject(rest);
+  });
+
+  it("leaves a query with post-query sql as it was", async () => {
+    const timeDimensions = [ordered];
+    const { query } = await asked({ timeDimensions, sql: "SELECT * FROM result" });
+    expect(query).toMatchObject({ timeDimensions });
+  });
+
+  it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    [
+      "dimensions",
+      { dimensions: ["orders.ordered_at", "paid_ads.report_date"] },
+      { dimensions: ["calendar.day"] },
+    ],
+    [
+      "timeDimensions and order",
+      {
+        timeDimensions: [
+          { ...ordered, dateRange: OCTOBER },
+          { ...reported, dateRange: OCTOBER },
         ],
         order: [
           ["orders.ordered_at.month", "asc"],
           ["paid_ads.report_date.month", "asc"],
         ],
       },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      timeDimensions: [
-        {
-          dimension: "calendar.day",
-          granularity: "month",
-          dateRange: ["2026-10-01", "2026-10-31"],
-        },
-      ],
-      order: [["calendar.day.month", "asc"]],
-    });
-  });
-
-  it("skips rewriting when multiple rewritten dates collide across dimensions and timeDimensions", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
       {
-        measures: ["orders.count", "paid_ads.spend"],
-        dimensions: ["orders.ordered_at"],
-        timeDimensions: [{ dimension: "paid_ads.report_date", granularity: "month" }],
+        timeDimensions: [{ dimension: "calendar.day", granularity: "month", dateRange: OCTOBER }],
+        order: [["calendar.day.month", "asc"]],
       },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      dimensions: ["orders.ordered_at"],
-      timeDimensions: [{ dimension: "paid_ads.report_date", granularity: "month" }],
-    });
-  });
-
-  it("skips rewriting when rewritten timeDimensions differ in granularity or dateRange", async () => {
-    const cases = [
-      [
-        { dimension: "orders.ordered_at", granularity: "day" },
-        { dimension: "paid_ads.report_date", granularity: "month" },
-      ],
-      [
-        {
-          dimension: "orders.ordered_at",
-          granularity: "month",
-          dateRange: ["2026-10-01", "2026-10-31"],
-        },
-        {
-          dimension: "paid_ads.report_date",
-          granularity: "month",
-          dateRange: ["2026-09-01", "2026-09-30"],
-        },
-      ],
-    ];
-    for (const timeDimensions of cases) {
-      fake.queries.length = 0;
-      fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-      await runCommand(
-        "query.run",
-        { measures: ["orders.count", "paid_ads.spend"], timeDimensions },
-        contextIn(repoDir, "sam@acme.com", fake.cube),
-      );
-      expect(fake.queries[1]).toMatchObject({ timeDimensions });
-    }
-  });
-
-  it("skips rewriting when rewritten order entries conflict in direction", async () => {
-    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
-    await runCommand(
-      "query.run",
-      {
-        measures: ["orders.count", "paid_ads.spend"],
-        timeDimensions: [
-          { dimension: "orders.ordered_at", granularity: "month" },
-          { dimension: "paid_ads.report_date", granularity: "month" },
-        ],
-        order: [
-          ["orders.ordered_at.month", "asc"],
-          ["paid_ads.report_date.month", "desc"],
-        ],
-      },
-      contextIn(repoDir, "sam@acme.com", fake.cube),
-    );
-    expect(fake.queries[1]).toMatchObject({
-      timeDimensions: [
-        { dimension: "orders.ordered_at", granularity: "month" },
-        { dimension: "paid_ads.report_date", granularity: "month" },
-      ],
-      order: [
-        ["orders.ordered_at.month", "asc"],
-        ["paid_ads.report_date.month", "desc"],
-      ],
-    });
+    ],
+  ])("names calendar.day once in %s for two primary dates", async (_where, rest, once) => {
+    expect((await asked(rest)).query).toMatchObject(once);
   });
 });

@@ -1,9 +1,8 @@
 // What Dipper asks before calling an outside MCP server's tool, or changing which servers the chat
 // can use and what their tools may do (concept/mcp-servers.md). The words are Dipper's own: a
 // server's own title or description of a tool never reaches the question.
-import { listed } from "@dipper/core";
+import { fieldsOf, listed } from "@dipper/core";
 import type { WritePreview } from "../runtime.ts";
-import { fieldsOf } from "../conversations/write-input.ts";
 import type { Wording } from "./approval.ts";
 
 const USE: Readonly<Record<string, string>> = {

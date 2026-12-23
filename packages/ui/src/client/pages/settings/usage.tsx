@@ -24,7 +24,7 @@ import { amountText, usd } from "./api/amounts.ts";
 import { useFresh } from "./api/fresh.ts";
 import { LimitField } from "./api/limit-field.tsx";
 import { HostSpend, hostWords, Meter } from "./api/limits.tsx";
-import { LINK, PanelHeader, Row, Rows, Section } from "./parts.tsx";
+import { LINK, Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type UsageApi = Pick<Api, "usageStatus" | "setUsageLimits">;
 
@@ -58,11 +58,10 @@ export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
     });
   };
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Usage"
-        intro="What the agent’s AI models cost this month, at list price. At a limit the agent stops answering until next month, or until the limit is raised."
-      />
+    <SettingsPanel
+      title="Usage"
+      intro="What the agent’s AI models cost this month, at list price. At a limit the agent stops answering until next month, or until the limit is raised."
+    >
       <Loaded load={load}>
         {(status) => (
           <>
@@ -78,7 +77,7 @@ export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
         )}
       </Loaded>
       {shown}
-    </div>
+    </SettingsPanel>
   );
 }
 

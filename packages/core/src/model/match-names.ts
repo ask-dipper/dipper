@@ -199,7 +199,7 @@ function meaningOf({ name, kind }: Named): string {
 }
 
 /** Words of a text that name a metric, dimension, or term, by where they are in the text. */
-export interface NameSpan {
+interface NameSpan {
   /** The first character's place in the text, and the place after the last. */
   readonly from: number;
   readonly to: number;

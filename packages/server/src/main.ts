@@ -19,11 +19,10 @@ import {
   type TokenStore,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { alertPass, startAlerts } from "./alerts.ts";
+import { startAlerts } from "./alerts.ts";
 import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
-import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
-import { routinePass, startRoutines } from "./routines.ts";
-import { whileOn } from "./agent-ports.ts";
+import { openHomeMirror, startHomeMirror } from "./home-mirror.ts";
+import { startRoutines } from "./routines.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
@@ -128,17 +127,14 @@ await runUntilShutdown(async (resources, shutdown) => {
       throw new AggregateError(failures, "Could not stop the web server or its schedules.");
     }
   });
-  stops.push(startNightly(stores.rollUp), startAlerts(alertPass(config, stores), config));
+  stops.push(startNightly(stores.rollUp), startAlerts(config, stores));
   const stopTrimBuilds = startHistoryTrimBuilds(config, stores);
   if (stopTrimBuilds !== undefined) {
     stops.push(stopTrimBuilds);
   }
-  stops.push(
-    startRoutines(whileOn(agent, routinePass(config, stores, agent.routineRunner)), config),
-    startSummaries(config, stores, agent),
-  );
+  stops.push(startRoutines(config, stores, agent), startSummaries(config, stores, agent));
   if (homeMirror !== undefined) {
-    stops.push(startHomeMirror(mirrorPass(config, stores, homeMirror)));
+    stops.push(startHomeMirror(config, stores, homeMirror));
   }
   if (config.webUrl !== undefined) {
     log("info", "web_server_started", { url: config.webUrl });

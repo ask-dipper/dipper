@@ -7,7 +7,7 @@ import {
   type HistoryDays,
   type HistoryPlan,
   type HistorySpan,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -15,8 +15,6 @@ import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { localDateOf } from "../../inputs/date-range.ts";
 import { DayPopover } from "../../inputs/day-picker.tsx";
 import { counted, formatCount, formatDay } from "../../data/format.ts";
-
-type OneLoad = LoadList["loads"][number];
 
 interface DayPillProps {
   readonly name: string;
@@ -27,15 +25,11 @@ interface DayPillProps {
 
 /** One end of the span, as a pill that opens a calendar of the days the load can hold. */
 function DayPill({ name, day, days, onChange }: DayPillProps): ReactNode {
-  const first = localDateOf(days.first);
-  const last = localDateOf(days.last);
   return (
     <DayPopover
       day={day}
-      defaultMonth={localDateOf(day)}
-      startMonth={first}
-      endMonth={last}
-      disabled={[{ before: first }, { after: last }]}
+      first={localDateOf(days.first)}
+      last={localDateOf(days.last)}
       onChange={onChange}
       trigger={
         <>

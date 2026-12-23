@@ -3,8 +3,6 @@
 import type { Envelope } from "@dipper/core";
 import type { ApprovalMode, Speed, ThinkingLevel } from "./browser.ts";
 export type { AgentEvent } from "./browser.ts";
-/** What the host is told when the month's spend crosses a line, for it to log. */
-export type { UsageAlert } from "@dipper/core";
 
 /** Options when starting a new conversation. */
 export interface CreateConversationOptions {
@@ -25,15 +23,6 @@ export interface CommandRun {
   readonly command: string;
   readonly input: unknown;
   readonly envelope: Envelope;
-}
-
-/** AI model use in US dollars at list price, and tokens (concept/models-and-usage.md). */
-export interface UsageTotals {
-  readonly costUsd: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheWriteTokens: number;
 }
 
 /** Why an answer wasn't accepted, such as "Already answered by maya@acme.com." */

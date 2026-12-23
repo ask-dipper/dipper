@@ -5,7 +5,7 @@ import { peersFlag, peersShow, type Peer } from "../model/visibility.ts";
 import { relationMart, type Relation, type WarehouseRoot } from "../model/warehouse.ts";
 import { readExpression } from "../metrics/expression.ts";
 import { describeTable, snowflake, type CatalogColumn } from "../warehouse/catalog.ts";
-import { checkSelect, checkSelectWithTables } from "../warehouse/select.ts";
+import { checkSelectWithTables } from "../warehouse/select.ts";
 import { snowflakeSelect } from "../warehouse/snowflake-select.ts";
 import type { Mart } from "../marts/dbt.ts";
 import type { CubeDraft } from "./draft.ts";
@@ -73,11 +73,7 @@ async function validateSelect(
   context: Context,
   sql: string,
 ): Promise<{ readonly select: string; readonly tables: string[] }> {
-  if (snowflake(context)) {
-    const { select, tables } = await snowflakeSelect(sql);
-    return { select, tables };
-  }
-  return checkSelectWithTables(sql);
+  return snowflake(context) ? snowflakeSelect(sql) : checkSelectWithTables(sql);
 }
 
 async function sourceSql(
@@ -104,7 +100,7 @@ async function sourceSql(
     Object.hasOwn(expressions, name) ? `(${expressions[name] ?? name}) AS ${name}` : name,
   );
   const sql = `SELECT ${select.join(", ")} FROM ${table}${input.where === undefined ? "" : ` WHERE ${input.where}`}`;
-  return snowflake(context) ? (await snowflakeSelect(sql)).select : checkSelect(sql);
+  return (await validateSelect(context, sql)).select;
 }
 
 async function lookupRelations(context: Context, draft: CubeDraft, input: WarehouseInput) {
@@ -140,9 +136,7 @@ async function planSqlCube(
   const inner = await validateSelect(context, rawSql);
   const projection = columns.map(({ name }) => name).join(", ");
   const wrapped = `SELECT ${projection} FROM (${inner.select}) AS dipper_source`;
-  const sql = snowflake(context)
-    ? (await snowflakeSelect(wrapped)).select
-    : await checkSelect(wrapped);
+  const { select: sql } = await validateSelect(context, wrapped);
   const lookups = await lookupRelations(context, draft, input);
   const metadata: WarehouseRoot = {
     ...(draft.table === undefined ? {} : { table: draft.table }),

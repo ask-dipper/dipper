@@ -5,7 +5,7 @@
 // `pnpm client:new` writes it into a new client's repo, and the first cube whose date Dipper sets
 // brings it into a model that lacks it, in the same commit. Nobody writes it by hand.
 import type { Context } from "../command.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { dayStartSql, type DayZone } from "./day-sql.ts";
 
@@ -167,7 +167,7 @@ export function isCalendar(cube: ModelCube): boolean {
 export async function withCalendarCube(
   context: Pick<Context, "repoDir" | "cube" | "timezone">,
   model: readonly Located[],
-): Promise<{ readonly file: string; readonly text: string }[]> {
+): Promise<RepoFile[]> {
   const there = await repoText(context.repoDir, CALENDAR_FILE);
   if (there !== undefined || model.some(({ cube }) => cube.name === CALENDAR)) {
     return [];

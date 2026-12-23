@@ -14,11 +14,11 @@ import {
   type LedgerRun,
   type LedgerTotals,
   type LimitReached,
+  type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { ModelRef } from "@earendil-works/pi-durable";
-import type { UsageAlert } from "../types.ts";
 import { UsageCeilingReached } from "../errors.ts";
 
 /** What spend tracking needs from the open agent. */

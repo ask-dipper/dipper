@@ -4,11 +4,10 @@ import json
 import sys
 from collections import Counter
 from contextlib import ExitStack
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, TextIO, TypedDict
-from zoneinfo import ZoneInfo
 
 import duckdb
 from pydantic import TypeAdapter
@@ -20,6 +19,7 @@ from acme_seed.landing_pages import acme_landing_pages
 from acme_seed.loop_returns import loop_return_rows
 from acme_seed.orders import order_rows
 from acme_seed.plans import OrderPlan, day_plans
+from acme_seed.rows import ZONE, days
 from acme_seed.sessions import acme_sessions
 from acme_seed.shopify_extra import (
     catalog_extra_rows,
@@ -31,7 +31,6 @@ from acme_seed.shopify_extra import (
 if TYPE_CHECKING:
     from acme_seed.rows import JsonObject, StagedRow
 
-ZONE = ZoneInfo("America/New_York")
 FIRST_DAY = date(2024, 11, 1)
 STAGING = "acme_staging"
 SOURCES = (
@@ -71,24 +70,20 @@ class Contract(TypedDict):
 def _collect_plans_and_daily(now: datetime) -> tuple[list[OrderPlan], list[StagedRow]]:
     all_plans: list[OrderPlan] = []
     rows: list[StagedRow] = []
-    day = FIRST_DAY
-    today = now.astimezone(ZONE).date()
-    while day <= today:
-        plans = list(day_plans(day, ZONE))
+    for day in days(FIRST_DAY, now.astimezone(ZONE).date()):
         web_orders: Counter[datetime] = Counter()
-        for plan in plans:
+        for plan in day_plans(day):
             all_plans.append(plan)
             if plan.created <= now:
-                rows.extend(order_rows(plan, now, ZONE))
+                rows.extend(order_rows(plan, now))
                 if plan.channel == "web":
                     web_orders[plan.created.replace(minute=0, second=0)] += 1
-        session_rows = acme_sessions(day, ZONE, now, web_orders=web_orders)
+        session_rows = acme_sessions(day, now, web_orders=web_orders)
         rows.extend(("stg_shopify_sessions__sessions", row) for row in session_rows)
         rows.extend(
             ("stg_shopify_landing_pages__landing_pages", row)
-            for row in acme_landing_pages(day, ZONE, now, sessions_rows=session_rows)
+            for row in acme_landing_pages(day, now, sessions_rows=session_rows)
         )
-        day += timedelta(days=1)
     return all_plans, rows
 
 
@@ -98,7 +93,7 @@ def _rows(now: datetime) -> list[StagedRow]:
     rows.extend(catalog_extra_rows(now))
     rows.extend(discount_rows(now))
     rows.extend(customer_rows(all_plans))
-    rows.extend(inventory_rows(now, all_plans, ZONE))
+    rows.extend(inventory_rows(now, all_plans))
     rows.extend(loop_return_rows(all_plans, now))
     rows.extend(google_object_rows())
     rows.extend(google_daily_rows(FIRST_DAY, today))

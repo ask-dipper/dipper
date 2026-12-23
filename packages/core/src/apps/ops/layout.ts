@@ -16,7 +16,7 @@ import {
   usualSizeOf,
   type Request,
 } from "@dipper/contracts";
-import type { Location } from "../tree.ts";
+import { docPath, type Location } from "../tree.ts";
 import { standardSections } from "./sections.ts";
 import { placedBy, type Placing } from "./placing.ts";
 
@@ -60,6 +60,15 @@ export function findComponent(doc: Document, id: string): Location | undefined {
   }
   const index = isSeq(layout) ? layout.items.findIndex((node) => idOf(node) === id) : -1;
   return index === -1 ? undefined : { index };
+}
+
+export function componentNode(doc: Document, id: string): YAMLMap {
+  const at = findComponent(doc, id);
+  const node = at === undefined ? undefined : doc.getIn(docPath(at), true);
+  if (!isMap(node)) {
+    throw missing(id);
+  }
+  return node;
 }
 
 /** The block of each component in the list that has a place. */
@@ -138,8 +147,11 @@ function write(doc: Document, list: YAMLSeq, blocks: readonly Block[]): void {
   list.items.sort((a, b) => rank(a) - rank(b));
 }
 
-/** Writes what a move or a resize does to the layout. */
-function placeBy(doc: Document, op: Placing): void {
+/** Moves or resizes a component. What it lands on or grows over moves below, and everything floats up. */
+export function placeBy(doc: Document, op: Placing): void {
+  if (op.op === "layout.resize" && op.w === undefined && op.h === undefined) {
+    throw new CommandError("invalid_input", "Give a w, an h, or both.");
+  }
   const list = listOf(doc);
   const blocks = placedBy(blocksIn(doc, list), op);
   if (blocks === undefined) {
@@ -201,17 +213,4 @@ export function addFill(doc: Document, component: Component, request?: Request):
   const { id, type, at: _, ...fields } = component;
   const fillNode = doc.createNode({ id, type, ...fields }, { flow: !driverTree.is(component) });
   doc.set("layout", doc.createNode({ fill: fillNode }, { flow: false }));
-}
-
-/** Moves a component to a column and a row: what is there moves below, and everything floats up. */
-export function move(doc: Document, id: string, to: Pick<Block, "x" | "y">): void {
-  placeBy(doc, { op: "layout.move", id, x: to.x, y: to.y });
-}
-
-/** Changes a component's width, its height, or both. What it grows over moves below. */
-export function resize(doc: Document, id: string, size: { w?: number; h?: number }): void {
-  if (size.w === undefined && size.h === undefined) {
-    throw new CommandError("invalid_input", "Give a w, an h, or both.");
-  }
-  placeBy(doc, { op: "layout.resize", id, ...size });
 }

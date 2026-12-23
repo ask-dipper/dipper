@@ -1,10 +1,14 @@
 // Pure helpers for document apps: block IDs, section grouping for outlines and Present mode,
 // numbered list ordinals, natural component heights, and block duplication.
-import type { Component, DocumentBlock, DocumentHeadingLevel } from "@dipper/core/browser";
+import {
+  freeName,
+  type Component,
+  type DocumentBlock,
+  type DocumentHeadingLevel,
+} from "@dipper/core/browser";
 
 /** A logical section of a document: an optional heading and the blocks beneath it. */
 export interface DocumentSection {
-  readonly id: string;
   readonly title: string;
   readonly blocks: readonly DocumentBlock[];
 }
@@ -82,20 +86,6 @@ export const newBlockId = (): string => `b${crypto.randomUUID().slice(0, 8)}`;
 /** Each heading level's element, below the page's own `h1`. */
 export const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 
-/** Generates a unique Name-compliant component id when duplicating a component block. */
-function nextComponentId(base: string, blocks: readonly DocumentBlock[]): string {
-  const used = new Set(
-    blocks.flatMap((block) => (block.type === "component" ? [block.component.id] : [])),
-  );
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
-  }
-  return candidate;
-}
-
 /** Creates an independent copy of a block with fresh unique IDs. */
 export function duplicateBlock(
   block: DocumentBlock,
@@ -103,11 +93,13 @@ export function duplicateBlock(
 ): DocumentBlock {
   const id = newBlockId();
   if (block.type === "component") {
-    const componentId = nextComponentId(block.component.id, blocks);
+    const taken = new Set(
+      blocks.flatMap((item) => (item.type === "component" ? [item.component.id] : [])),
+    );
     return {
       ...block,
       id,
-      component: { ...block.component, id: componentId },
+      component: { ...block.component, id: freeName(block.component.id, taken) },
     };
   }
   return { ...block, id };
@@ -129,21 +121,17 @@ export function sectionsOf(
   blocks: readonly DocumentBlock[],
   fallbackTitle: string,
 ): DocumentSection[] {
-  const sections: { id: string; title: string; blocks: DocumentBlock[] }[] = [];
-  let current: { id: string; title: string; blocks: DocumentBlock[] } | undefined;
+  const sections: { title: string; blocks: DocumentBlock[] }[] = [];
+  let current: { title: string; blocks: DocumentBlock[] } | undefined;
 
   for (const block of blocks) {
     if (block.type === "heading" && (block.level ?? 2) <= 2) {
-      current = {
-        id: block.id,
-        title: block.text.trim() || "Untitled section",
-        blocks: [block],
-      };
+      current = { title: block.text.trim() || "Untitled section", blocks: [block] };
       sections.push(current);
       continue;
     }
     if (current === undefined) {
-      current = { id: block.id, title: fallbackTitle || "Overview", blocks: [] };
+      current = { title: fallbackTitle || "Overview", blocks: [] };
       sections.push(current);
     }
     current.blocks.push(block);

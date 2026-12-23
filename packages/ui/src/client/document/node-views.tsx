@@ -1,5 +1,6 @@
 // The two parts of a Notebook page that React draws inside the editor: a component, with its
 // commentary beside it, and a live metric among the words.
+import { parseMetricToken } from "@dipper/core/browser";
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -17,7 +18,7 @@ import {
   Metric,
   metricToken,
 } from "./document-schema.ts";
-import { parseMetricToken, resolveInlineMetric } from "./inline-metrics.ts";
+import { resolveInlineMetric } from "./inline-metrics.ts";
 
 function ComponentView({ node }: NodeViewProps): ReactNode {
   const component = componentOf(node);

@@ -24,9 +24,9 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { ChatApi, Message } from "./chat-api.ts";
+import type { ChatApi } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
-import { MentionablesProvider, type Mentionable } from "./mentions.ts";
+import { MentionablesProvider } from "./mentions.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import {
   MetricsProvider,
@@ -34,8 +34,13 @@ import {
   useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
-import { PageChatProvider, type PageChat } from "../page-chat.ts";
-import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
+import {
+  PageChatProvider,
+  type ChatSelection,
+  type Mentionable,
+  type Message,
+  type PageChat,
+} from "../page-chat.ts";
 import { useStarterApps, type Ids } from "./starter-apps.ts";
 import { metricsToAsk, startersFor, type OpenForStarters } from "./starters.ts";
 import { useConversations, type Listing } from "./use-conversations.ts";
@@ -149,16 +154,16 @@ function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps)
   );
   const box = home || opened ? api : undefined;
   const skills = useSkillList(box);
-  const images = useLoad(box?.images);
+  const status = useLoad(box?.status);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
   const places = useCurrent(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
       places: places.state === "loaded" ? places.value : NO_PLACES,
-      seesImages: images.state === "loaded" && images.value,
+      seesImages: status.state === "loaded" && status.value.images,
     }),
-    [skills, places, images],
+    [skills, places, status],
   );
   return (
     <MetricsProvider value={metrics}>
@@ -302,12 +307,10 @@ function useRequests(setOpen: (open: boolean) => void, session: ChatSession) {
 /** Opens the chat with a selection, without sending a question. */
 function useSelectionRequest(setOpen: (open: boolean) => void) {
   const [about, setAbout] = useState<About>();
-  const select = useCallback(
-    (
-      selection: { component: Mentionable } | { bar: BarSelection } | { node: DriverNodeSelection },
-    ) => {
+  const askAbout = useCallback(
+    (selection: ChatSelection) => {
       setAbout({
-        ...selection,
+        ...structuredClone(selection),
         taken: () => {
           setAbout(undefined);
         },
@@ -316,25 +319,7 @@ function useSelectionRequest(setOpen: (open: boolean) => void) {
     },
     [setOpen],
   );
-  const askAbout = useCallback(
-    (component: Mentionable) => {
-      select({ component });
-    },
-    [select],
-  );
-  const askAboutBar = useCallback(
-    (selection: BarSelection) => {
-      select({ bar: structuredClone(selection) });
-    },
-    [select],
-  );
-  const askAboutNode = useCallback(
-    (selection: DriverNodeSelection) => {
-      select({ node: structuredClone(selection) });
-    },
-    [select],
-  );
-  return { about, askAbout, askAboutBar, askAboutNode };
+  return { about, askAbout };
 }
 
 /** The page beside the panel, and the way to it from the chat. */
@@ -373,16 +358,16 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
   // Coming back to the tab asks again. While chat is off that reaches the server, since an admin may
   // have turned it on elsewhere.
-  const load = useLoad(api.available, { again: useFocusCount() });
+  const load = useLoad(api.status, { again: useFocusCount() });
   const { setPage, leave } = usePage();
-  const available = load.state === "loaded" && load.value;
+  const available = load.state === "loaded" && load.value.available;
   const { open, opened, setOpen, toggle, close } = useDockChatState();
   const list = useConversations(available ? api : undefined);
   const session = useChatSession(api, store, list.refresh);
   // The open conversation's ID alone: following all of it would draw the page on every word.
   const current = useSyncExternalStore(session.subscribe, () => session.getSnapshot().current);
   const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, session);
-  const { about, askAbout, askAboutBar, askAboutNode } = useSelectionRequest(setOpen);
+  const { about, askAbout } = useSelectionRequest(setOpen);
   const shown = open ? current : undefined;
   const conversations = useMemo(
     () => (list.conversations === undefined ? undefined : withoutShown(list.conversations, shown)),
@@ -395,10 +380,8 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       ask,
       open: pick,
       askAbout,
-      askAboutBar,
-      askAboutNode,
     }),
-    [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
+    [conversations, list.failure, ask, pick, askAbout],
   );
   if (!available) {
     return { ...UNAVAILABLE, store, setPage, listMetrics: api.metrics };

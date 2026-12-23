@@ -231,7 +231,8 @@ it("leaves nothing of a deleted app", async () => {
   // One file Git tracks though it is hidden, and two it never saw.
   await writeFile(join(folder, ".keep"), "");
   await git(repo.repoDir, ["add", "--", folder]);
-  await git(repo.repoDir, ["commit", "--quiet", "-m", "Keep"]);
+  const who = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
+  await git(repo.repoDir, [...who, "commit", "--quiet", "-m", "Keep"]);
   await writeFile(join(folder, ".DS_Store"), "");
   await writeFile(join(folder, "parts/old.tsx"), RING);
   const removed = await repo.run(LI, "app.remove", { app: "sales", confirm: true });

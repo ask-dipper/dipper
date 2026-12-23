@@ -81,8 +81,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const profile = person?.profile ?? "analyst";
-    const setup = { ...kept, config, person, profile, viewHtml };
+    const setup = { ...kept, config, person, viewHtml };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

@@ -1,20 +1,24 @@
 // Custom app sections inside Review (concept/custom-apps.md): automated checks, capability diff,
 // additive table migrations, and changed package files.
 import type { CapabilityListDiff, CustomCheckItem, CustomReview } from "@dipper/core/browser";
-import { AlertTriangleIcon, CheckCircle2Icon, XCircleIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, XCircleIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "../../vendor/shadcn/utils.ts";
 import { Tag } from "../components/tag.tsx";
 
 const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
 
+const CHECK_ICONS: Readonly<
+  Record<CustomCheckItem["status"], { readonly icon: LucideIcon; readonly tone: string }>
+> = {
+  pass: { icon: CheckCircle2Icon, tone: "text-good" },
+  warn: { icon: AlertTriangleIcon, tone: "text-warning" },
+  fail: { icon: XCircleIcon, tone: "text-destructive" },
+};
+
 function CheckIcon({ status }: { readonly status: CustomCheckItem["status"] }): ReactNode {
-  if (status === "pass") {
-    return <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-good" />;
-  }
-  if (status === "warn") {
-    return <AlertTriangleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />;
-  }
-  return <XCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />;
+  const { icon: Icon, tone } = CHECK_ICONS[status];
+  return <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", tone)} />;
 }
 
 function ChecksSection({ checks }: { readonly checks: readonly CustomCheckItem[] }): ReactNode {
@@ -68,19 +72,19 @@ function CapabilityListRow({ label, diff }: CapRowProps): ReactNode {
   );
 }
 
-function isCapabilitiesEmpty(capabilities: CustomReview["capabilities"]): boolean {
-  return (
-    !capabilities.hasChanges &&
-    capabilities.datasets.unchanged.length === 0 &&
-    capabilities.queries.unchanged.length === 0 &&
-    capabilities.tables.unchanged.length === 0 &&
-    capabilities.functions.unchanged.length === 0 &&
-    capabilities.actions.unchanged.length === 0
-  );
-}
+const CAPABILITIES = [
+  ["Datasets", "datasets"],
+  ["Queries", "queries"],
+  ["Tables", "tables"],
+  ["Python", "functions"],
+  ["Actions", "actions"],
+] as const;
 
 function CapabilityDiffSection({ review }: { readonly review: CustomReview }): ReactNode {
   const { capabilities } = review;
+  const empty =
+    !capabilities.hasChanges &&
+    CAPABILITIES.every(([, key]) => capabilities[key].unchanged.length === 0);
   return (
     <section aria-label="Capability changes" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -88,15 +92,13 @@ function CapabilityDiffSection({ review }: { readonly review: CustomReview }): R
         {capabilities.hasAdditions ? <Tag tone="accent">New permissions requested</Tag> : null}
       </div>
       <div className="flex flex-col gap-2 rounded-card border p-3">
-        {isCapabilitiesEmpty(capabilities) ? (
+        {empty ? (
           <p className="text-[13px] text-fg-3">No extra data, storage, Python, or action grants.</p>
         ) : (
           <>
-            <CapabilityListRow label="Datasets" diff={capabilities.datasets} />
-            <CapabilityListRow label="Queries" diff={capabilities.queries} />
-            <CapabilityListRow label="Tables" diff={capabilities.tables} />
-            <CapabilityListRow label="Python" diff={capabilities.functions} />
-            <CapabilityListRow label="Actions" diff={capabilities.actions} />
+            {CAPABILITIES.map(([label, key]) => (
+              <CapabilityListRow key={key} label={label} diff={capabilities[key]} />
+            ))}
             {capabilities.preferences !== "unchanged" ? (
               <div className="flex items-center gap-1.5 text-[12.5px]">
                 <span className="w-24 shrink-0 font-medium text-fg-2">Preferences</span>

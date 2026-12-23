@@ -69,7 +69,7 @@ const Stored = Type.Object({ kind: Type.String(), model: Type.Array(Type.Unknown
 
 /** One transcript entry: its messages, or the raw record when they have an unknown shape. */
 export type Entry =
-  | { readonly id: number; readonly kind: string; readonly messages: readonly Message[] }
+  | { readonly id: number; readonly messages: readonly Message[] }
   | { readonly id: number; readonly raw: string };
 
 const Info = Type.Partial(
@@ -102,9 +102,7 @@ function entryOf({ seq, value }: Row): Entry {
     return { id: seq, raw: value };
   }
   const messages = record.model.filter((message) => Value.Check(Message, message));
-  return messages.length === record.model.length
-    ? { id: seq, kind: record.kind, messages }
-    : { id: seq, raw: value };
+  return messages.length === record.model.length ? { id: seq, messages } : { id: seq, raw: value };
 }
 
 /** Sets the top-level keys a document delta sets. Other changes don't touch Dipper's info. */

@@ -2,11 +2,11 @@
 
 // A horizontal bar chart's frame: category names down the left side, and values along the bottom.
 import { memo, type ReactNode, useCallback, useMemo } from "react";
-import { createPortal } from "react-dom";
 import { BarChart, type BarChartProps } from "./bar-chart.tsx";
-import { useChartStable, usePortalContainer, useYScale } from "./chart-context.tsx";
+import { ChartOverlay, useChartStable, useYScale } from "./chart-context.tsx";
 import { labelOf } from "./chart-formatters.ts";
 import { widestLabel, useFontRevision } from "./label-measure.ts";
+import type { CategoryX } from "./x-model.ts";
 import { resolveYAxisTicks, Y_AXIS_DEFAULT_TICK_COUNT } from "./y-axis-ticks.ts";
 
 /** Space between a category's name and its bars. */
@@ -62,25 +62,25 @@ HorizontalBarChart.displayName = "HorizontalBarChart";
 
 /** Category names in the left margin of a horizontal bar chart, one beside each band. */
 export function BarCategoryAxis(): ReactNode {
-  const { containerRef, x } = useChartStable();
-  const container = usePortalContainer(containerRef);
-  if (container === null || x.kind !== "category") {
-    return null;
-  }
-  return <BarCategoryAxisInner container={container} />;
+  const { x } = useChartStable();
+  return x.kind === "category" ? (
+    <ChartOverlay>
+      <BarCategoryAxisInner x={x} />
+    </ChartOverlay>
+  ) : null;
 }
 
 BarCategoryAxis.displayName = "BarCategoryAxis";
 
 const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
-  container,
+  x,
 }: {
-  readonly container: HTMLDivElement;
+  readonly x: CategoryX;
 }) {
-  const { margin, x, innerHeight } = useChartStable();
+  const { margin, innerHeight } = useChartStable();
 
   const labels = useMemo(() => {
-    if (x.kind !== "category" || x.scale.bandwidth() <= 0) {
+    if (x.scale.bandwidth() <= 0) {
       return [];
     }
     const names = x.scale.domain();
@@ -96,22 +96,17 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
 
   const width = Math.max(0, margin.left - LABEL_GAP);
 
-  return createPortal(
-    <div className="pointer-events-none absolute inset-0">
-      {labels.map((item) => (
-        <div
-          className="pointer-events-auto absolute overflow-hidden text-ellipsis whitespace-nowrap text-right text-chart-label text-xs"
-          data-testid="bar-category-label"
-          key={item.label}
-          style={{ left: 0, top: item.y, width, transform: "translateY(-50%)" }}
-          title={item.label}
-        >
-          {item.label}
-        </div>
-      ))}
-    </div>,
-    container,
-  );
+  return labels.map((item) => (
+    <div
+      className="pointer-events-auto absolute overflow-hidden text-ellipsis whitespace-nowrap text-right text-chart-label text-xs"
+      data-testid="bar-category-label"
+      key={item.label}
+      style={{ left: 0, top: item.y, width, transform: "translateY(-50%)" }}
+      title={item.label}
+    >
+      {item.label}
+    </div>
+  ));
 });
 
 export interface BarValueAxisProps {
@@ -123,12 +118,11 @@ export interface BarValueAxisProps {
 
 /** Value labels under a horizontal bar chart, as YAxis writes them beside a vertical one. */
 export function BarValueAxis(props: BarValueAxisProps): ReactNode {
-  const { containerRef } = useChartStable();
-  const container = usePortalContainer(containerRef);
-  if (container === null) {
-    return null;
-  }
-  return <BarValueAxisInner {...props} container={container} />;
+  return (
+    <ChartOverlay>
+      <BarValueAxisInner {...props} />
+    </ChartOverlay>
+  );
 }
 
 BarValueAxis.displayName = "BarValueAxis";
@@ -136,8 +130,7 @@ BarValueAxis.displayName = "BarValueAxis";
 const BarValueAxisInner = memo(function BarValueAxisInnerImpl({
   numTicks = Y_AXIS_DEFAULT_TICK_COUNT,
   formatValue,
-  container,
-}: BarValueAxisProps & { readonly container: HTMLDivElement }) {
+}: BarValueAxisProps) {
   const { margin, innerHeight } = useChartStable();
   const scale = useYScale();
 
@@ -151,23 +144,18 @@ const BarValueAxisInner = memo(function BarValueAxisInnerImpl({
     }));
   }, [scale, numTicks, formatValue, margin.left]);
 
-  return createPortal(
-    <div className="pointer-events-none absolute inset-0">
-      {ticks.map((tick) => (
-        <span
-          className="absolute whitespace-nowrap text-chart-label text-xs"
-          data-testid="bar-value-tick"
-          key={tick.value}
-          style={{
-            left: tick.x,
-            top: margin.top + innerHeight + LABEL_GAP,
-            transform: "translateX(-50%)",
-          }}
-        >
-          {tick.label}
-        </span>
-      ))}
-    </div>,
-    container,
-  );
+  return ticks.map((tick) => (
+    <span
+      className="absolute whitespace-nowrap text-chart-label text-xs"
+      data-testid="bar-value-tick"
+      key={tick.value}
+      style={{
+        left: tick.x,
+        top: margin.top + innerHeight + LABEL_GAP,
+        transform: "translateX(-50%)",
+      }}
+    >
+      {tick.label}
+    </span>
+  ));
 });

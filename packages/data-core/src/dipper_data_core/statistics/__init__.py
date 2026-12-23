@@ -3,8 +3,6 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from pydantic import ValidationError
-
 from dipper_data_core.statistics.schema import Request, Result
 from dipper_data_core.statistics.seasons import with_seasons
 
@@ -24,19 +22,11 @@ _MODULES: dict[MethodName, str] = {
     "drivers": "drivers",
 }
 
-
-MIN_SEASON, MAX_SEASON = 2, 366
 ROW_LIMIT = 10_000
 
 
 def analyze(request: Request) -> Result:
     """Run a fixed method on validated rows, with no external I/O."""
-    if any(
-        period < MIN_SEASON or period > MAX_SEASON
-        for period in [*request.seasons, *request.candidate_seasons]
-    ):
-        msg = "Season lengths must be between 2 and 366 periods."
-        raise ValueError(msg)
     if request.method not in {"cluster", "drivers"} and len(request.rows) > ROW_LIMIT:
         msg = "Time series and grouped rows are limited to 10,000 observations."
         raise ValueError(msg)
@@ -56,5 +46,5 @@ def answer(body: str) -> str:
     """
     try:
         return analyze(Request.model_validate_json(body)).model_dump_json()
-    except ValidationError, ValueError:
+    except ValueError:
         return INVALID

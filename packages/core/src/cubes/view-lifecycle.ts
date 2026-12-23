@@ -11,7 +11,7 @@ import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { writeChecked } from "../model/publish.ts";
 import { checkYaml } from "../parse.ts";
-import { viewFileOf } from "./view-edit-plan.ts";
+import { asGroup, viewFileOf } from "./view-edit-plan.ts";
 import type { ViewPlan } from "./view-plan.ts";
 
 async function visibleIn(
@@ -19,9 +19,7 @@ async function visibleIn(
   group: string,
   signal?: AbortSignal,
 ): Promise<Set<string>> {
-  // Everyone is also in each named group. The internal group isn't a signed-in person.
-  const groups = group === EVERYONE || group === DIPPER_GROUP ? [group] : [EVERYONE, group];
-  const meta = await loadMeta(cube, groups, signal);
+  const meta = await loadMeta(cube, asGroup(group), signal);
   return new Set(
     meta.cubes.flatMap(({ measures, dimensions, segments }) =>
       [...measures, ...dimensions, ...(segments ?? [])].map(({ name }) => name),

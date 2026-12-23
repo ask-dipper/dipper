@@ -1,7 +1,7 @@
 // Shared validation, view formatting, and run-outcome transitions for routines.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { isIntraday, nextRun, parseCron, parseInstant } from "../schedule/cron.ts";
+import { isIntraday, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../usage/ledger.ts";
@@ -234,19 +234,9 @@ function nextRunFor(routine: Routine, context: Context): string | null {
   if (routine.kind === "one_off") {
     return routine.runAt;
   }
-  try {
-    const next = nextRun(
-      parseCron(routine.schedule ?? ""),
-      { timezone: context.timezone },
-      context.now(),
-    );
-    return next?.toISOString() ?? null;
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return null;
-    }
-    throw error;
-  }
+  const cron = readableCron(routine.schedule ?? "");
+  const next = cron && nextRun(cron, { timezone: context.timezone }, context.now());
+  return next?.toISOString() ?? null;
 }
 
 /** Formats a routine for the caller, omitting owner-only fields for non-owner admins. */
@@ -309,17 +299,8 @@ export async function lastSummaryOf(
 }
 
 function isRoutineIntraday(schedule: string | null): boolean {
-  if (schedule === null) {
-    return false;
-  }
-  try {
-    return isIntraday(parseCron(schedule));
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return false;
-    }
-    throw error;
-  }
+  const cron = readableCron(schedule ?? "");
+  return cron !== undefined && isIntraday(cron);
 }
 
 /** Finished run payload for recording outcomes and evaluating pause guardrails. */

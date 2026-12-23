@@ -32,7 +32,6 @@ test("a change to source and docs lets CI run only the tests it can affect", () 
 test.each([
   "bunfig.toml",
   "scripts/test/matchers.ts",
-  "scripts/test/stubs.ts",
   "scripts/checks/run-tests.ts",
   "scripts/checks/unit-test.ts",
   "scripts/checks/test-files.ts",

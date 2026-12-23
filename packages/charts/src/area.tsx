@@ -15,8 +15,6 @@ export interface AreaProps {
   dataKey: string;
   /** Key in data for the edge the area starts from, such as a stack's running total. Default: zero. */
   baseKey?: string | undefined;
-  /** Y-scale group id (Recharts `yAxisId`). Default: `"left"`. */
-  yAxisId?: string | number | undefined;
   /** Fill color. Default: var(--chart-line-primary) */
   fill?: string | undefined;
   /** Curve function, the same as the series' line. Default: curveNatural */
@@ -26,12 +24,11 @@ export interface AreaProps {
 export function Area({
   dataKey,
   baseKey,
-  yAxisId,
   fill = chartCssVars.linePrimary,
   curve = curveNatural,
 }: AreaProps): ReactNode {
   const { data, x } = useChartStable();
-  const yScale = useYScale(yAxisId);
+  const yScale = useYScale();
   const fade = useSeriesFade(dataKey);
 
   const getY = useCallback(

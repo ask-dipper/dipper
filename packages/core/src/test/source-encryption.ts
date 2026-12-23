@@ -26,11 +26,7 @@ export async function prepareSettings(folder: string): Promise<void> {
   await writeFile(join(folder, ENCRYPTION.public_key), pem, { mode: 0o640 });
 }
 
-export async function expectEncrypted(
-  file: string,
-  settings: object,
-  pipeHosts?: readonly string[],
-): Promise<void> {
+export async function expectEncrypted(file: string, settings: object): Promise<void> {
   const stored: unknown = JSON.parse(await readFile(file, "utf8"));
   if (
     typeof stored !== "object" ||
@@ -49,6 +45,5 @@ export async function expectEncrypted(
   expect(JSON.parse(new TextDecoder().decode(plaintext))).toEqual({
     file: basename(file),
     settings,
-    ...(pipeHosts === undefined ? {} : { pipe_hosts: pipeHosts }),
   });
 }

@@ -5,27 +5,18 @@ import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
-import { AppRows, type HubMenu, type RowContext } from "./app-rows.tsx";
+import { AppRows, type RowContext } from "./app-rows.tsx";
 import { EmptyCard } from "./listing.tsx";
 import { Tile } from "../components/look.tsx";
-
-export type { HubMenu };
 
 interface HubListingProps {
   readonly hub: HubSummary;
   /** Every app the person can open. */
   readonly apps: readonly AppSummary[];
   readonly context: RowContext;
-  readonly menu?: HubMenu | undefined;
 }
 
-function Menu({ hub, menu }: Pick<HubListingProps, "hub" | "menu">): ReactNode {
-  return menu === undefined ? null : (
-    <MoreMenu label={`Settings for ${hub.title}`}>{menu(hub)}</MoreMenu>
-  );
-}
-
-export function HubListing({ hub, apps, context, menu }: HubListingProps): ReactNode {
+export function HubListing({ hub, apps, context }: HubListingProps): ReactNode {
   const byId = new Map(apps.map((app) => [app.id, app]));
   const tabs = hub.apps.flatMap((id) => byId.get(id) ?? []);
   return (
@@ -43,7 +34,9 @@ export function HubListing({ hub, apps, context, menu }: HubListingProps): React
         <Button asChild size="sm">
           <Link href={pathOf({ page: "hub", hub: hub.id })}>Open hub</Link>
         </Button>
-        <Menu hub={hub} menu={menu} />
+        {context.hubMenu === undefined ? null : (
+          <MoreMenu label={`Settings for ${hub.title}`}>{context.hubMenu(hub)}</MoreMenu>
+        )}
       </div>
       {tabs.length === 0 ? (
         <EmptyCard

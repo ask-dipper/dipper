@@ -3,7 +3,7 @@
 // (concept/apps.md#images-and-links), and text cut or wrapped at its column's width
 // (concept/apps.md#column-widths-and-wrapping).
 import type { Column, DatasetResult } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { TableCell } from "../../vendor/shadcn/table.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Display } from "./table-display.ts";
@@ -31,35 +31,25 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
 }
 
 /** Anchors the fill flush against zero so a 2px minimum width never crosses to the wrong side. */
-function barPosition(bar: Bar): { left?: string; right?: string; width: string; minWidth: string } {
-  if (bar.side === "negative") {
-    return {
-      right: `${String(100 - bar.zero)}%`,
-      width: `${String(bar.width)}%`,
-      minWidth: "2px",
-    };
-  }
+function barPosition(bar: Bar): CSSProperties {
   return {
-    left: `${String(bar.zero)}%`,
+    ...(bar.side === "negative"
+      ? { right: `${String(100 - bar.zero)}%` }
+      : { left: `${String(bar.zero)}%` }),
     width: `${String(bar.width)}%`,
     minWidth: "2px",
   };
 }
 
 /** Keeps the zero hairline inside the track at 100% and centered on zero everywhere else. */
-function zeroLinePosition(zero: number): {
-  className: string;
-  style: { left?: string; right?: string };
-} {
-  if (zero >= 100) {
-    return {
-      className: "pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong",
-      style: { right: "0px" },
-    };
-  }
+function zeroLinePosition(zero: number): { className: string; style: CSSProperties } {
+  const inside = zero >= 100;
   return {
-    className: "pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 bg-edge-strong",
-    style: { left: `${String(zero)}%` },
+    className: cn(
+      "pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong",
+      !inside && "-translate-x-1/2",
+    ),
+    style: inside ? { right: "0px" } : { left: `${String(zero)}%` },
   };
 }
 

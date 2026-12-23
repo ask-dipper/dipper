@@ -3,7 +3,18 @@
 import type { AppOp, DocumentBlock } from "@dipper/core/browser";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { GripVerticalIcon, PlusIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  Columns2Icon,
+  CopyIcon,
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   blockAttributes,
@@ -14,7 +25,7 @@ import {
   idOf,
 } from "./document-schema.ts";
 import type { SelectedSourceComponent } from "./from-app-dialog.tsx";
-import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
+import { BlockActionsMenu, SlashMenu, type MenuAction, type SlashAction } from "./menus.tsx";
 import type { DocumentAsk } from "./use-document-ask.ts";
 
 export interface BlockMenuState {
@@ -170,53 +181,73 @@ function Handles({ block, editing, drag }: BlockToolProps): ReactNode {
   );
 }
 
-function Actions({
-  block,
-  above,
-  editing,
-  canAsk,
-  onEditComponent,
-}: BlockToolProps & { readonly above: boolean }): ReactNode {
-  const at = findBlock(editing.editor.state.doc, block.id);
-  const component = block.type === "component" ? block.component : undefined;
-  const { id } = block;
-  return (
-    <BlockActionsMenu
-      above={above}
-      canAsk={canAsk}
-      isComponent={component !== undefined}
-      hasAside={block.type === "component" && block.aside !== undefined}
-      canMoveUp={(at?.index ?? 0) > 0}
-      canMoveDown={(at?.index ?? 0) < editing.editor.state.doc.childCount - 1}
-      onAskBlock={() => {
-        editing.askAbout(id);
-      }}
-      onEditComponent={() => {
-        if (component !== undefined) {
-          onEditComponent(component.id, component.title ?? component.id);
-        }
+function componentActions(
+  { id, component, aside }: Extract<DocumentBlock, { type: "component" }>,
+  { editing, onEditComponent }: BlockToolProps,
+): MenuAction[] {
+  return [
+    {
+      label: "Edit formatting",
+      icon: PencilIcon,
+      run: () => {
+        onEditComponent(component.id, component.title ?? component.id);
         editing.closeMenu();
-      }}
-      onToggleAside={() => {
+      },
+    },
+    {
+      label: aside === undefined ? "Add commentary" : "Remove commentary",
+      icon: Columns2Icon,
+      run: () => {
         editing.toggleAside(id);
-      }}
-      onDuplicate={() => {
+      },
+    },
+  ];
+}
+
+/** The menu's items: what the block holds, then where it stands, then its removal. */
+function actionGroups(props: BlockToolProps): MenuAction[][] {
+  const { block, editing, canAsk } = props;
+  const { id } = block;
+  const { doc } = editing.editor.state;
+  const index = findBlock(doc, id)?.index ?? 0;
+  const move = (label: string, icon: LucideIcon, by: -1 | 1): MenuAction => ({
+    label,
+    icon,
+    run: () => {
+      editing.move(id, by);
+    },
+  });
+  const ask: MenuAction = {
+    label: "Ask Dipper",
+    icon: SparklesIcon,
+    run: () => {
+      editing.askAbout(id);
+    },
+  };
+  const content = [
+    ...(canAsk ? [ask] : []),
+    ...(block.type === "component" ? componentActions(block, props) : []),
+  ];
+  const place = [
+    {
+      label: "Duplicate",
+      icon: CopyIcon,
+      run: () => {
         editing.duplicate(id);
-      }}
-      onMoveUp={() => {
-        editing.move(id, -1);
-      }}
-      onMoveDown={() => {
-        editing.move(id, 1);
-      }}
-      onDelete={() => {
-        editing.remove(id);
-      }}
-      onClose={() => {
-        editing.closeMenu(true);
-      }}
-    />
-  );
+      },
+    },
+    ...(index > 0 ? [move("Move up", ArrowUpIcon, -1)] : []),
+    ...(index < doc.childCount - 1 ? [move("Move down", ArrowDownIcon, 1)] : []),
+  ];
+  const remove: MenuAction = {
+    label: "Delete",
+    icon: Trash2Icon,
+    danger: true,
+    run: () => {
+      editing.remove(id);
+    },
+  };
+  return [content, place, [remove]].filter((group) => group.length > 0);
 }
 
 function OpenMenu(props: BlockToolProps): ReactNode {
@@ -226,7 +257,13 @@ function OpenMenu(props: BlockToolProps): ReactNode {
     return null;
   }
   return menu.kind === "actions" ? (
-    <Actions {...props} above={menu.above} />
+    <BlockActionsMenu
+      above={menu.above}
+      groups={actionGroups(props)}
+      onClose={() => {
+        editing.closeMenu(true);
+      }}
+    />
   ) : (
     <SlashMenu
       above={menu.above}

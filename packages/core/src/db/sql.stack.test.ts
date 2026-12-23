@@ -1,12 +1,10 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
-import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { readTestStack } from "../config.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "../home/metrics.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
@@ -27,35 +25,14 @@ import {
 } from "./scenarios.ts";
 import { postgresStores } from "../stores.ts";
 import { CHANGES } from "./changes.ts";
-import { postgres } from "./postgres.ts";
 import { updateSchema } from "./tables.ts";
+import { fail, testDatabases } from "../test/databases.ts";
 
-const ADMIN_URL = readTestStack().databaseUrl;
 const DATABASE = "dipper_usage_test";
-const DATABASE_URL = ADMIN_URL.replace(/\/dipper$/, `/${DATABASE}`);
-
-const admin = new Pool({ connectionString: ADMIN_URL });
-const closing: (() => Promise<void>)[] = [];
-
-const fail = (error: unknown): void => {
-  throw error;
-};
-
-beforeAll(async () => {
-  await admin.query(`CREATE DATABASE ${DATABASE}`);
-});
-
-afterAll(async () => {
-  await Promise.all(closing.map(async (close) => close()));
-  await admin.end();
-});
-
-/** A connection to the test database, closed when the tests end. */
-function connect() {
-  const sql = postgres(DATABASE_URL, fail);
-  closing.push(sql.close);
-  return sql;
-}
+const UPGRADED = "dipper_ledger_upgrade_test";
+const databases = testDatabases(DATABASE, UPGRADED);
+const DATABASE_URL = databases.urlOf(DATABASE);
+const connect = () => databases.connect(DATABASE);
 
 it("doesn't make tables for a command, and won't open where the web server made none", async () => {
   expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(/does not exist/);
@@ -154,7 +131,7 @@ it("answers as the stores in memory do: opens, a rerun, a late call, a skipped n
 
 it("records through the log without the caller waiting, and reads the opened app back", async () => {
   const stores = await postgresStores(DATABASE_URL, fail);
-  closing.push(stores.close);
+  onTestFinished(stores.close);
   stores.usage.record({
     at: "2026-11-18T09:00:00.000Z",
     command: "app.get",
@@ -245,10 +222,7 @@ it("books records from two processes one after another, so each crossing is seen
 });
 
 it("counts earlier use as the host's when it updates a ledger from before the column", async () => {
-  const name = "dipper_ledger_upgrade_test";
-  await admin.query(`CREATE DATABASE ${name}`);
-  const sql = postgres(ADMIN_URL.replace(/\/dipper$/, `/${name}`), fail);
-  closing.push(sql.close);
+  const sql = databases.connect(UPGRADED);
   const before = CHANGES.findIndex((change) => change.join(" ").includes("host_key"));
   await updateSchema(sql, CHANGES.slice(0, before));
   await sql.query(

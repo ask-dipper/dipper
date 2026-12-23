@@ -8,6 +8,7 @@ import { CommandError } from "../errors.ts";
 import { isScheduled, type Load } from "../loads/runner.ts";
 import { loadsShown } from "../loads/shown.ts";
 import type { LineageDagsterMeta, LineageFreshness, LineageLayer, LineageNode } from "./schema.ts";
+import { parsedJson } from "../json.ts";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const StringArray = Type.Array(Type.String());
@@ -22,23 +23,15 @@ export interface DagsterSnapshot {
 /** Undefined when the loads couldn't be read, so nothing says whether they work. */
 type LoadsByName = ReadonlyMap<string, Load> | undefined;
 
-/** Converts `snake_case` group or source names into readable labels. */
-function titleWords(raw: string): string {
+/** Converts `snake_case` group or source names into readable labels. A blank one is the fallback. */
+export function titleWords(raw: string, fallback: string): string {
   const words = raw.replaceAll("_", " ").trim();
-  return words === "" ? "Raw" : words.charAt(0).toUpperCase() + words.slice(1);
+  return words === "" ? fallback : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function parsePipeTables(details: Readonly<Record<string, string>> | undefined): string[] {
-  const raw = details?.["tables"];
-  if (raw === undefined) {
-    return [];
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Value.Check(StringArray, parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = parsedJson(details?.["tables"] ?? "");
+  return Value.Check(StringArray, parsed) ? parsed : [];
 }
 
 function parseRowCount(details: Readonly<Record<string, string>> | undefined): number | undefined {
@@ -204,7 +197,7 @@ function rawTitle(asset: DagsterAsset, load: Load | undefined): string {
 }
 
 function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
-  return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "Raw");
+  return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "", "Raw");
 }
 
 /** Converts a raw Dagster asset into a canonical `raw:<assetKey>` lineage node. */

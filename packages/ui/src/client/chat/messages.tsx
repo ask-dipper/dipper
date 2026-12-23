@@ -3,7 +3,7 @@
 // for what went wrong.
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
 import {
@@ -19,6 +19,7 @@ import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
+import { AltText } from "../components/alt-text.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
 import { loadAnswerParser, tagged, untagged } from "./answer-tags.ts";
@@ -40,12 +41,11 @@ const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 interface MarkdownProps {
   readonly text: string;
   readonly streaming?: boolean;
-  readonly className?: string;
 }
 
 /** Plain text shown while the Markdown renderer loads. */
-function PendingAnswer({ text, className }: MarkdownProps): ReactNode {
-  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap", className)}>{untagged(text)}</p>;
+function PendingAnswer({ text }: MarkdownProps): ReactNode {
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
 }
 
 interface PersonBubbleProps {
@@ -241,14 +241,6 @@ const ALLOWED_TAGS = {
 /** Their words are text, not Markdown. */
 const LITERAL_TAGS = ["metric", "pointer", "quoted", "mention"];
 
-/**
- * An image as its alt text alone. A reply loads no images, Markdown or raw HTML, since an image's
- * address could carry data out as soon as the reply draws (concept/agent-runtime.md).
- */
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
-
 /** A picture's other sources, which name image addresses too, are left out. */
 const Nothing = (): ReactNode => null;
 
@@ -265,7 +257,7 @@ const COMPONENTS = {
 // and parser together on first use so even the first render leaves code spans alone.
 const { View: AnswerMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
-  return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
+  return function AnswerText({ text, streaming = false }: MarkdownProps): ReactNode {
     return (
       <Streamdown
         mode={streaming ? "streaming" : "static"}
@@ -276,7 +268,6 @@ const { View: AnswerMarkdown } = onDemand(async () => {
         className={cn(
           ANSWER_TEXT,
           "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
-          className,
         )}
       >
         {tagged(text)}
@@ -286,7 +277,6 @@ const { View: AnswerMarkdown } = onDemand(async () => {
 }, PendingAnswer);
 
 interface AnswerProps {
-  readonly children?: ReactNode;
   readonly text: string;
   /** The newest answer speaks from the bird's beak. */
   readonly newest?: boolean;
@@ -297,8 +287,12 @@ interface AnswerProps {
 }
 
 /** The agent's answer, in Markdown. */
-export function AgentAnswer(props: AnswerProps): ReactNode {
-  const { text, newest = false, streaming = false, place } = props;
+export function AgentAnswer({
+  text,
+  newest = false,
+  streaming = false,
+  place,
+}: AnswerProps): ReactNode {
   return (
     // At most 48rem wide, so its lines stay easy to read in the chat as a full page.
     <div className="flex min-w-0 max-w-3xl flex-col">
@@ -306,7 +300,6 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
         <AnswerPlaceProvider value={place}>
           <AnswerMarkdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
-        {props.children}
         {newest ? <Tail /> : null}
       </article>
       {/* The bird's beak tip meets the tail's tip. */}
@@ -343,23 +336,13 @@ export function DipperLine({ text }: { readonly text: string }): ReactNode {
 interface ActivityProps {
   readonly steps: readonly Step[];
   /** What the statistics commands among the steps found. */
-  readonly analyses?: readonly AnalysisResult[] | undefined;
+  readonly analyses?: readonly AnalysisResult[];
   /** The code runs among the steps, with their scripts. */
-  readonly scripts?: readonly Script[] | undefined;
-}
-
-interface Found {
-  readonly analyses: readonly AnalysisResult[];
-  readonly scripts: readonly Script[];
-}
-
-/** What the steps found, none when they found nothing. */
-function foundIn({ analyses = [], scripts = [] }: Omit<ActivityProps, "steps">): Found {
-  return { analyses, scripts };
+  readonly scripts?: readonly Script[];
 }
 
 /** What the steps found, each on a card: statistics commands' results, then code runs'. */
-function ActivityCards({ analyses, scripts }: Found): ReactNode {
+function ActivityCards({ analyses, scripts }: Required<Omit<ActivityProps, "steps">>): ReactNode {
   return (
     <>
       {analyses.map((analysis) => (
@@ -391,15 +374,14 @@ function Unasked(): ReactNode {
   );
 }
 
-export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
+export function ActivityLine({ steps, analyses = [], scripts = [] }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const found = foundIn(props);
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
     <div
       className={cn(
         "flex min-w-0 max-w-full flex-col gap-1",
-        open && found.analyses.length + found.scripts.length > 0 ? "" : "self-start",
+        open && analyses.length + scripts.length > 0 ? "" : "self-start",
       )}
     >
       <button
@@ -429,7 +411,7 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
           ))}
         </ul>
       ) : null}
-      {open ? <ActivityCards {...found} /> : null}
+      {open ? <ActivityCards analyses={analyses} scripts={scripts} /> : null}
     </div>
   );
 }

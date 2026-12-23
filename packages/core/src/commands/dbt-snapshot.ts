@@ -21,10 +21,10 @@ import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept } from "../drafts/checks.ts";
-import { Removed, removeUnread } from "../dbt/drop-relation.ts";
-import { previewed, publishStep } from "../dbt/publish.ts";
+import { previewed } from "../dbt/publish.ts";
+import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
-import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import type { DraftStep } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ snapshot: SnapshotName }, { additionalProperties: false });
@@ -44,12 +44,7 @@ export const dbtSnapshotDraft = defineCommand({
     changes: Type.Boolean({
       description: "True when the project has the snapshot, so publishing changes it.",
     }),
-    files: Type.Array(
-      Type.Object({
-        file: Type.String({ description: "The file's path in the client repo." }),
-        text: Type.String({ description: "The file's whole text as publishing would write it." }),
-      }),
-    ),
+    files: Type.Array(WholeFile),
     version: Version,
     rules: Type.Optional(RulesResult),
   }),
@@ -128,40 +123,25 @@ const snapshotPreview: DraftStep = {
 };
 
 /**
- * What draft.publish runs for a dbt snapshot: only the version named, once Pipelines' check of it
- * passed. It commits the file as the person, removes the draft with its check's branch and
- * scratch build, and starts dbt_build, whose builds then record the snapshot's history.
+ * A dbt snapshot's drafts, as the draft.* commands take them, and dbt.snapshot.remove.
+ * draft.publish publishes only the version named, once Pipelines' check of it passed. It commits
+ * the file as the person, removes the draft with its check's branch and scratch build, and starts
+ * dbt_build, whose builds then record the snapshot's history.
  */
-const snapshotPublish = publishStep({
-  key: "snapshot",
-  drafts: SNAPSHOT_DRAFTS,
-  noun: "dbt snapshot",
-  tag: "dipper/published-dbt-snapshot",
-  filesOf,
-});
-
-/** A dbt snapshot's drafts, as the draft.* commands take them. */
-export const dbtSnapshotKind: KeptKind = {
-  ...dbtSnapshotKept,
-  check: snapshotCheck,
+export const { kind: dbtSnapshotKind, remove: dbtSnapshotRemove } = removableKind({
+  kept: { ...dbtSnapshotKept, check: snapshotCheck },
   preview: snapshotPreview,
-  publish: snapshotPublish,
-};
-
-export const dbtSnapshotRemove = defineCommand({
-  name: "dbt.snapshot.remove",
-  description: `Removes one of the client's dbt snapshots: its YAML entry, or its whole file when it holds only that one, committed as the person. ${ONLY} Its history exists nowhere else, so Dipper asks the person first, naming when the history starts and how many rows it holds. Refused, naming them, while models read it with ref() or a cube is on it. A snapshot the project writes in SQL is removed only in the client repo. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the snapshot's table in the warehouse: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why, and the table stays until a drop of it runs.`,
-  input: Named,
-  output: Type.Object({ snapshot: Type.String(), ...Removed.properties }),
-  effects: "write",
-  starts: "run",
-  ...FOR_AUTHORS,
-  run: async ({ snapshot }, context) => {
-    const removed = await removeUnread(
-      context,
-      { name: snapshot, noun: "dbt snapshot" },
-      async () => [await snapshotRemoval(context.repoDir, snapshot)],
-    );
-    return { result: { snapshot, ...removed } };
+  publishing: {
+    key: "snapshot",
+    drafts: SNAPSHOT_DRAFTS,
+    noun: "dbt snapshot",
+    tag: "dipper/published-dbt-snapshot",
+    filesOf,
+  },
+  removal: {
+    name: "dbt.snapshot.remove",
+    description: `Removes one of the client's dbt snapshots: its YAML entry, or its whole file when it holds only that one, committed as the person. ${ONLY} Its history exists nowhere else, so Dipper asks the person first, naming when the history starts and how many rows it holds. Refused, naming them, while models read it with ref() or a cube is on it. A snapshot the project writes in SQL is removed only in the client repo. Once it's committed, Dipper starts Pipelines' dbt_model_drop, which deletes the snapshot's table in the warehouse: drop is its run, which run.wait waits for. Where it didn't start, dropProblem says why, and the table stays until a drop of it runs.`,
+    Name: SnapshotName,
+    files: async (repoDir, name) => [await snapshotRemoval(repoDir, name)],
   },
 });

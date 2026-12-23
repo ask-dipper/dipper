@@ -10,7 +10,6 @@ https://www2.census.gov/geo/tiger/TIGER2024/COUNTY/ and the cbsa-est2024-alldata
 used by us_markets.py. Coordinates are decimal degrees (NAD83).
 """
 
-import hashlib
 import math
 import re
 import sys
@@ -22,7 +21,7 @@ from typing import TYPE_CHECKING
 import shapefile
 from shapely.geometry import box, shape
 from shapely.prepared import prep
-from us_markets import CHECKS, OUTPUT, PEOPLE, metro_by_county
+from us_markets import CHECKS, OUTPUT, PEOPLE, metro_by_county, verify
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -119,11 +118,7 @@ def _write(rows: dict[str, str]) -> None:
 
 def main(folder: Path) -> None:
     """Require a valid polygon and strictly interior coverage for every reference county."""
-    source = folder / TIGER
-    if hashlib.sha256(source.read_bytes()).hexdigest() != SHA:
-        raise ValueError(TIGER)
-    if hashlib.sha256((folder / PEOPLE).read_bytes()).hexdigest() != CHECKS[PEOPLE]:
-        raise ValueError(PEOPLE)
+    verify(folder, {TIGER: SHA, PEOPLE: CHECKS[PEOPLE]})
     states = dict(
         re.findall(
             r"\('(\d{5})', .*?, '([A-Z]{2})',",
@@ -133,7 +128,7 @@ def main(folder: Path) -> None:
     metros = metro_by_county(folder)
     lines: dict[int, list[tuple[int, int]]] = defaultdict(list)
     rows = {}
-    with shapefile.Reader(str(source)) as counties:
+    with shapefile.Reader(str(folder / TIGER)) as counties:
         for item in counties.iterShapeRecords():
             code = item.record.GEOID
             if code not in states:

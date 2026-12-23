@@ -1,16 +1,16 @@
 // Unit tests for inline live metric tokens (`{{metric:dataset:measure}}`), dataset planning,
 // and governed value formatting.
-import type { App, DatasetResult } from "@dipper/core/browser";
-import { describe, expect, it } from "bun:test";
-import { LOADING, type Load } from "../data/load.ts";
 import {
   formatMetricToken,
   inlineMetricDatasets,
   parseMetricToken,
-  planInlineMetric,
-  resolveInlineMetric,
   splitInlineMetricParts,
-} from "./inline-metrics.ts";
+  type App,
+  type DatasetResult,
+} from "@dipper/core/browser";
+import { describe, expect, it } from "bun:test";
+import { LOADING, type Load } from "../data/load.ts";
+import { planInlineMetric, resolveInlineMetric } from "./inline-metrics.ts";
 
 describe("inline metric tokens", () => {
   it("parses and splits inline metric tokens cleanly", () => {

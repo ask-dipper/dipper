@@ -1,14 +1,12 @@
 // Declared dbt sources in the client repo's dbt project (concept/connectors.md#declaring-raw-tables):
 // reads every source YAML file under transform/'s model paths, returning each source, its tables,
 // their column types, and personal-data (pii) decisions. Reads repo files only, never the warehouse.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { ColumnYaml, piiOf } from "../dbt/watched.ts";
 import { CommandError } from "../errors.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { fileTexts, projectFiles, YAML } from "../marts/dbt.ts";
 import { checkDbtFile } from "../dbt/declarations.ts";
-import { ifMissing } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
 
 const SourceTable = Type.Object({
   name: Type.String(),
@@ -28,12 +26,13 @@ const SourcesFile = Type.Object({
 });
 
 /** One column of a declared dbt source table, with its type and personal-data flag if set. */
-interface DeclaredSourceColumn {
-  readonly name: string;
-  readonly type?: string;
-  readonly description?: string;
-  readonly pii?: boolean;
-}
+export const DeclaredSourceColumn = Type.Object({
+  name: Type.String(),
+  type: Type.Optional(Type.String()),
+  description: Type.Optional(Type.String()),
+  pii: Type.Optional(Type.Boolean()),
+});
+type DeclaredSourceColumn = Static<typeof DeclaredSourceColumn>;
 
 /** One table of a declared dbt source. */
 export interface DeclaredSourceTable {
@@ -96,19 +95,11 @@ function sourcesIn(file: string, text: string): DeclaredSourceEntry[] {
  * Returns an empty list when the repo has no dbt project.
  */
 export async function readDeclaredSources(repoDir: string): Promise<DeclaredSourceEntry[]> {
-  const project = await readFile(join(repoDir, "transform/dbt_project.yml"), "utf8").catch(
-    ifMissing(undefined),
-  );
-  if (project === undefined) {
+  if ((await repoText(repoDir, "transform/dbt_project.yml")) === undefined) {
     return [];
   }
   const { files } = await projectFiles(repoDir);
-  const read = await Promise.all(
-    files
-      .filter((file) => /\.ya?ml$/u.test(file))
-      .map(async (file) => sourcesIn(file, await readFile(join(repoDir, file), "utf8"))),
-  );
-  return read
-    .flat()
+  return (await fileTexts(repoDir, files, YAML))
+    .flatMap(({ file, text }) => sourcesIn(file, text))
     .toSorted((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file));
 }

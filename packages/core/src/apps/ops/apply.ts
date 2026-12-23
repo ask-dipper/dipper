@@ -1,17 +1,25 @@
 // Applies an edit op to an app file's YAML document. Ops don't save anything: they return a new
 // document, and refuse a change that would leave the app with problems.
-import { isCollection, isMap, isNode, type Document, type YAMLMap } from "yaml";
+import { isMap, type Document, type YAMLMap } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { configure } from "./filter.ts";
-import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
 import { editDocument, isDocumentOp, type DocumentOp } from "./document.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
-import { normalizeSections, add, addFill, findComponent, move, resize, take } from "./layout.ts";
+import { setFields } from "./fields.ts";
+import {
+  normalizeSections,
+  add,
+  addFill,
+  componentNode,
+  findComponent,
+  placeBy,
+  take,
+} from "./layout.ts";
 
 /** The document with the op applied, and the app it then holds. Throws when it has problems. */
 function applied(
@@ -101,11 +109,11 @@ function isEntryOp(op: AppOp): op is EntryOp {
 
 function edit(doc: Document, op: AppOp): void {
   if (isCalloutOp(op)) {
-    editCallout(doc, op, setFields);
+    editCallout(doc, op);
   } else if (isDocumentOp(op)) {
-    editDocument(doc, op, setFields);
+    editDocument(doc, op);
   } else if (isDriverTreeOp(op)) {
-    editDriverTree(doc, op, componentNode, setFields);
+    editDriverTree(doc, op);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
   } else if (op.op !== "component.code") {
@@ -152,10 +160,8 @@ function editLayout(doc: Document, op: LayoutOp): void {
       dropCalloutsOn(doc, op.id);
       return;
     case "layout.move":
-      move(doc, op.id, op);
-      return;
     case "layout.resize":
-      resize(doc, op.id, op);
+      placeBy(doc, op);
       return;
   }
 }
@@ -171,7 +177,7 @@ function makeRoomForSparkline(doc: Document, op: ComponentUpdate): void {
   const at = node.get("at", true);
   const h = isMap(at) ? at.get("h") : undefined;
   if (gainsSparkline(node, op) && typeof h === "number" && h < TRENDED_KPI.h) {
-    resize(doc, op.id, { h: TRENDED_KPI.h });
+    placeBy(doc, { op: "layout.resize", id: op.id, h: TRENDED_KPI.h });
   }
 }
 
@@ -184,15 +190,6 @@ function gainsSparkline(node: YAMLMap, op: ComponentUpdate): boolean {
     sparkline !== undefined &&
     sparkline !== false
   );
-}
-
-function componentNode(doc: Document, id: string): YAMLMap {
-  const at = findComponent(doc, id);
-  const node = at === undefined ? undefined : doc.getIn(docPath(at), true);
-  if (!isMap(node)) {
-    throw new CommandError("invalid_input", `There is no component ${id}.`);
-  }
-  return node;
 }
 
 const SECTIONS = { dataset: "datasets", input: "inputs" } as const;
@@ -240,42 +237,6 @@ function entryNode(doc: Document, kind: Kind, name: string): YAMLMap {
   const node = doc.getIn(entryPath(doc, kind, name, true), true);
   if (!isMap(node)) {
     throw new CommandError("invalid_input", `The app's ${kind} ${name} isn't a map.`);
-  }
-  return node;
-}
-
-/** Sets each field, and removes a field set to null. A component's id never changes. */
-function setFields(doc: Document, node: YAMLMap, set: Readonly<Record<string, unknown>>): void {
-  for (const [key, value] of Object.entries(set)) {
-    if (key === "id") {
-      throw new CommandError("invalid_input", "Ops find components by id, so it can't change.");
-    }
-    if (key === "at") {
-      throw new CommandError(
-        "invalid_input",
-        "A component's place changes with layout.move and its size with layout.resize.",
-      );
-    }
-    if (value === null) {
-      node.delete(key);
-    } else {
-      node.set(key, replacement(doc, node.get(key, true), value));
-    }
-  }
-}
-
-/**
- * A plain value goes in as is, so the yaml library updates an old scalar in place. A list or map
- * keeps the old value's comments and flow form.
- */
-function replacement(doc: Document, old: unknown, value: unknown): unknown {
-  if (typeof value !== "object") {
-    return value;
-  }
-  const node = doc.createNode(value, { flow: isCollection(old) && old.flow === true });
-  if (isNode(old)) {
-    node.comment = old.comment ?? null;
-    node.commentBefore = old.commentBefore ?? null;
   }
   return node;
 }

@@ -2,7 +2,7 @@
 // row the arrow keys are on shows the Enter key, and an action with a shortcut shows its keys.
 // Above them, with the chat, the row that asks Dipper, with search's one bird.
 import type { Look } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { CommandItem } from "../../../vendor/shadcn/command.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Selection } from "../../components/selection.tsx";
@@ -50,6 +50,30 @@ function partsOf(row: Row): Parts {
   }
 }
 
+interface RowShellProps extends ComponentProps<typeof CommandItem> {
+  readonly selected: boolean;
+  /** The background's class while the row is picked. */
+  readonly tint: string;
+}
+
+/** What every row draws: its background and the Enter key while it is picked. */
+function RowShell({ selected, tint, children, ...item }: RowShellProps): ReactNode {
+  return (
+    <CommandItem
+      {...item}
+      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
+    >
+      {selected ? (
+        <Selection group="search-row" className={cn("inset-0 -z-10 rounded-lg", tint)} />
+      ) : null}
+      {children}
+      <span className="hidden group-data-[selected=true]:inline-flex">
+        <Kbd>↵</Kbd>
+      </span>
+    </CommandItem>
+  );
+}
+
 interface SearchRowProps {
   readonly selected: boolean;
   readonly row: Row;
@@ -59,7 +83,9 @@ interface SearchRowProps {
 export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode {
   const { icon, title, note, keys } = partsOf(row);
   return (
-    <CommandItem
+    <RowShell
+      selected={selected}
+      tint="bg-hover"
       data-dipper-launch={
         row.kind === "action" &&
         row.action.id.startsWith("skill:") &&
@@ -71,11 +97,7 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
       onSelect={() => {
         onPick(row);
       }}
-      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
     >
-      {selected ? (
-        <Selection group="search-row" className="inset-0 -z-10 rounded-lg bg-hover" />
-      ) : null}
       {icon}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{title}</span>
@@ -84,10 +106,7 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
         )}
       </span>
       {keys === undefined ? null : <Kbd>{keys}</Kbd>}
-      <span className="hidden group-data-[selected=true]:inline-flex">
-        <Kbd>↵</Kbd>
-      </span>
-    </CommandItem>
+    </RowShell>
   );
 }
 
@@ -101,15 +120,13 @@ interface AskRowProps {
 /** "Ask Dipper: …" with what was typed, or before anything is, what it can be asked. */
 export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
-    <CommandItem
+    <RowShell
+      selected={selected}
+      tint="bg-brand-tint"
       data-dipper-next={question}
       value={value}
       onSelect={onPick}
-      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
     >
-      {selected ? (
-        <Selection group="search-row" className="inset-0 -z-10 rounded-lg bg-brand-tint" />
-      ) : null}
       <Bird size={22} />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-semibold text-brand-strong">Ask Dipper:</span>{" "}
@@ -119,9 +136,6 @@ export function AskRow({ value, question, onPick, selected }: AskRowProps): Reac
           question
         )}
       </span>
-      <span className="hidden group-data-[selected=true]:inline-flex">
-        <Kbd>↵</Kbd>
-      </span>
-    </CommandItem>
+    </RowShell>
   );
 }

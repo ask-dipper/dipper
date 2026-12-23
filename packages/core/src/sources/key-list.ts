@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { connectorTitle } from "../loads/titles.ts";
-import { PipeName } from "../pipes/draft.ts";
+import { PipeName } from "../pipes/schema.ts";
 import { findKeyed, pipeReading } from "../pipes/keys.ts";
 import { clientBlocks, type ClientBlocks } from "./client-yaml.ts";
 import { credentialFiles } from "./credential-files.ts";

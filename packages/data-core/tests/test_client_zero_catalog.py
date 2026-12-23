@@ -1,22 +1,12 @@
 """Acme's catalog: the products it sells, and the patterns borrowed from a real gift shop."""
 
 from collections import Counter
-from datetime import date, timedelta
-from typing import TYPE_CHECKING
+from datetime import date
 
 from acme_seed.borrow import gap_shares, title
 from acme_seed.catalog import BY_NUMBER, PRODUCTS, product_type
-from acme_seed.load import ZONE
-from acme_seed.plans import day_plans
-
-if TYPE_CHECKING:
-    from acme_seed.plans import OrderPlan
-
-
-def plans_from(first: date, last: date) -> list[OrderPlan]:
-    """Every order placed from ``first`` through ``last``."""
-    days = (last - first).days + 1
-    return [plan for n in range(days) for plan in day_plans(first + timedelta(n), ZONE)]
+from acme_seed.rows import ZONE
+from acme_test_data import plans_from
 
 
 def test_the_catalog_has_the_house_line_and_the_borrowed_gifts() -> None:

@@ -1,5 +1,4 @@
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 
 export const ViewName = Type.String({
@@ -94,6 +93,3 @@ export const ViewDraftBody = Type.Object({
   at: Type.String(),
 });
 export type ViewDraftBody = Static<typeof ViewDraftBody>;
-export function isViewDraft(value: unknown): value is ViewDraftBody {
-  return Value.Check(ViewDraftBody, value);
-}

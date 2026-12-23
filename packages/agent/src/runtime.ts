@@ -83,7 +83,6 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
-  readonly conversationRemoved?: (email: string, id: string) => Promise<void>;
   /** The approved wording must match the workspace copy after contact masking. */
   readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
@@ -95,8 +94,6 @@ export interface Runtime {
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */
   readonly seesImages: boolean;
-  /** The turns a run may take before Dipper stops it. */
-  readonly maxTurns: number;
   /** Where the agent reports what the Cube model lacks. Left out, it has no tool to report with. */
   readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */

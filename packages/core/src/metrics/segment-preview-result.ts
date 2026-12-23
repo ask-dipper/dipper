@@ -2,7 +2,7 @@
 // no Node modules, so the chat can draw it too.
 import Type, { type Static } from "typebox";
 import { QueryResult } from "../cube/schema.ts";
-import { MetricPreviewResult } from "./preview-result.ts";
+import { MetricPreviewResult, Span } from "./preview-result.ts";
 
 export const SegmentPreview = Type.Object({
   name: Type.String({ description: "The segment's name in queries, such as orders.big_orders." }),
@@ -19,7 +19,7 @@ export const SegmentPreview = Type.Object({
     }),
   ),
   /** The last 30 completed days the numbers cover. Left out for a cube with no date. */
-  days: Type.Optional(Type.Object({ from: Type.String(), to: Type.String() })),
+  days: Type.Optional(Span),
   metrics: Type.Array(Type.String(), {
     description: "The cube's metrics the numbers are of: its count of rows first, when it has one.",
   }),

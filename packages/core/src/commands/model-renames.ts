@@ -6,6 +6,7 @@ import { defineCommand, type Command } from "../command.ts";
 import { renameCube } from "../cubes/rename.ts";
 import { CommandError } from "../errors.ts";
 import { renameMember, type Kind } from "../metrics/rename.ts";
+import { Renamed } from "../model-rename.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 /** The kinds of member renamed by their name in queries, cube.member. */
@@ -18,21 +19,6 @@ const MEMBERS: Readonly<Record<string, Kind>> = {
 const WORD = "[a-z][a-z0-9_]*";
 const MEMBER = new RegExp(`^${WORD}[.]${WORD}$`);
 const CUBE = new RegExp(`^${WORD}$`);
-
-const Renamed = Type.Object({
-  name: Type.String({
-    description: "Its name in queries after, such as orders.cost, or purchases for a cube.",
-  }),
-  was: Type.String({ description: "Its name in queries before." }),
-  title: Type.String(),
-  files: Type.Array(Type.String(), {
-    description: "Each file in the client repo the rename rewrote, the cube's own first.",
-  }),
-  also: Type.Array(Type.String(), {
-    description:
-      "What it renamed outside the repo: drafts of apps and hubs, alerts, and people's Home.",
-  }),
-});
 
 const DESCRIPTION = [
   "Changes a metric's, segment's, dimension's, or cube's name in queries, without changing the title people see, and commits the change as the person.",

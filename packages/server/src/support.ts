@@ -4,8 +4,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
-  CommandError,
   failure,
+  ifRefused,
   mayRun,
   QueryResult,
   runCommand,
@@ -109,15 +109,8 @@ async function contextForWindow(
   if (account?.via !== "session" || account.email.toLowerCase() !== body.expected.toLowerCase()) {
     return undefined;
   }
-  try {
-    const as = await site.contextOf(account.email);
-    return forConversation(as, await site.agent(), body);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return undefined;
-    }
-    throw error;
-  }
+  const as = await site.contextOf(account.email).catch(ifRefused(undefined, "forbidden"));
+  return as && forConversation(as, await site.agent(), body);
 }
 
 async function operate(

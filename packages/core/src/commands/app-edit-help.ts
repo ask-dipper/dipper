@@ -19,6 +19,7 @@ import {
   OP_EXAMPLES,
   type AppEditExample,
 } from "./app-edit-examples.ts";
+import { isRecord } from "../json.ts";
 
 export interface AppEditHelpQuery {
   readonly op?: string | undefined;
@@ -68,15 +69,11 @@ const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
   number: "Numeric parameter referenced as $name in filters or derived SQL.",
 };
 
-function isObj(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonObject | undefined {
   if (
-    !isObj(props["type"]) ||
+    !isRecord(props["type"]) ||
     props["type"]["const"] !== "component" ||
-    !isObj(props["component"]) ||
+    !isRecord(props["component"]) ||
     !Array.isArray(props["component"]["anyOf"])
   ) {
     return undefined;
@@ -95,7 +92,7 @@ function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonO
 }
 
 function isDriverNodeProps(props: JsonObject): boolean {
-  return isObj(props["children"]) && isObj(props["dataset"]) && isObj(props["field"]);
+  return isRecord(props["children"]) && isRecord(props["dataset"]) && isRecord(props["field"]);
 }
 
 /**
@@ -106,11 +103,11 @@ function collapseDriverNodeSchema(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(collapseDriverNodeSchema);
   }
-  if (!isObj(value)) {
+  if (!isRecord(value)) {
     return value;
   }
   const props = value["properties"];
-  if (isObj(props)) {
+  if (isRecord(props)) {
     const collapsedDoc = collapsedDocumentComponent(value, props);
     if (collapsedDoc !== undefined) {
       return collapsedDoc;
@@ -143,7 +140,7 @@ function formatExample(example: AppEditExample): string {
 }
 
 function fieldLines(schema: unknown): string[] {
-  if (!isObj(schema) || !isObj(schema["properties"])) {
+  if (!isRecord(schema) || !isRecord(schema["properties"])) {
     return [];
   }
   const required = new Set(
@@ -154,31 +151,32 @@ function fieldLines(schema: unknown): string[] {
   return Object.entries(schema["properties"]).map(([key, prop]) => {
     const req = required.has(key) ? " (required)" : "";
     const desc =
-      isObj(prop) && typeof prop["description"] === "string"
+      isRecord(prop) && typeof prop["description"] === "string"
         ? ` — ${firstSentence(prop["description"])}`
         : "";
     return `  ${key}${req}${desc}`;
   });
 }
 
-function opEntries(): { name: string; summary: string; schema: JsonObject }[] {
+function opEntries(): { name: string; about: string; schema: JsonObject }[] {
   return AppOp.anyOf.flatMap((variant) => {
     const json = collapseDriverNodeSchema(draft2020(variant));
-    if (!isObj(json) || !isObj(json["properties"])) {
+    if (!isRecord(json) || !isRecord(json["properties"])) {
       return [];
     }
     const opProp = json["properties"]["op"];
-    const name = isObj(opProp) && typeof opProp["const"] === "string" ? opProp["const"] : undefined;
+    const name =
+      isRecord(opProp) && typeof opProp["const"] === "string" ? opProp["const"] : undefined;
     if (name === undefined) {
       return [];
     }
-    const rawDesc = typeof json["description"] === "string" ? json["description"] : "";
-    return [{ name, summary: firstSentence(rawDesc), schema: json }];
+    const about = typeof json["description"] === "string" ? json["description"] : "";
+    return [{ name, about, schema: json }];
   });
 }
 
 function overviewLines(header: string): string {
-  const ops = opEntries().map(({ name, summary }) => `  ${name.padEnd(24)} ${summary}`);
+  const ops = opEntries().map(({ name, about }) => `  ${name.padEnd(24)} ${firstSentence(about)}`);
   const components = COMPONENT_TYPES.map(
     (type) => `  ${type.padEnd(14)} ${COMPONENT_SUMMARIES[type] ?? ""}`,
   );
@@ -210,97 +208,32 @@ function overviewLines(header: string): string {
   ].join("\n");
 }
 
-function opHelp(name: string): { text: string } | { error: string } {
-  const entries = opEntries();
-  const found = entries.find((entry) => entry.name === name);
-  if (found === undefined) {
-    return {
-      error: `app.edit has no op ${name}. Ops: ${entries.map((e) => e.name).join(", ")}.`,
-    };
-  }
-  const example = OP_EXAMPLES[name];
-  return {
-    text: [
-      `app.edit op: ${name}`,
-      ...(typeof found.schema["description"] === "string" ? ["", found.schema["description"]] : []),
-      "",
-      "Fields:",
-      ...fieldLines(found.schema),
-      ...(example === undefined ? [] : ["", "Example:", `  ${formatExample(example)}`]),
-      "",
-      "Schema:",
-      JSON.stringify(found.schema, null, 2),
-    ].join("\n"),
-  };
-}
+type Help = { text: string } | { error: string };
 
-function componentHelpPage(type: string): { text: string } | { error: string } {
-  if (!COMPONENT_TYPES.some((t) => t === type)) {
-    return {
-      error: `Unknown component type ${type}. Types: ${COMPONENT_TYPES.join(", ")}.`,
-    };
-  }
-  const variant = Component.anyOf.find((each) => Value.Check(each.properties.type, type));
-  const schema = variant === undefined ? {} : collapseDriverNodeSchema(draft2020(variant));
-  const example = COMPONENT_EXAMPLES[type];
+/** One selector's page: what it is, its fields, a working example, and its JSON Schema. */
+function helpPage({
+  title,
+  about,
+  schema,
+  shown = schema,
+  example,
+}: {
+  readonly title: string;
+  readonly about: string;
+  /** Whose fields the page lists. */
+  readonly schema: unknown;
+  /** The schema the page prints, when not the one whose fields it lists. */
+  readonly shown?: unknown;
+  readonly example: AppEditExample | undefined;
+}): Help {
   return {
     text: [
-      `app.edit component: ${type}`,
+      title,
       "",
-      COMPONENT_SUMMARIES[type] ?? "",
+      about,
       "",
       "Fields:",
       ...fieldLines(schema),
-      ...(example === undefined ? [] : ["", "Example:", `  ${formatExample(example)}`]),
-      "",
-      "Schema:",
-      JSON.stringify(schema, null, 2),
-    ].join("\n"),
-  };
-}
-
-function datasetHelpPage(source: string): { text: string } | { error: string } {
-  if (source !== "cube" && source !== "derived") {
-    return {
-      error: `Unknown dataset source ${source}. Sources: ${DATASET_SOURCES.join(", ")}.`,
-    };
-  }
-  const schema = draft2020(source === "cube" ? CubeDataset : DerivedDataset);
-  const example = DATASET_EXAMPLES[source];
-  return {
-    text: [
-      `app.edit dataset source: ${source}`,
-      "",
-      DATASET_SUMMARIES[source] ?? "",
-      "",
-      "Fields:",
-      ...fieldLines(schema),
-      ...(example === undefined ? [] : ["", "Example:", `  ${formatExample(example)}`]),
-      "",
-      "Schema:",
-      JSON.stringify(schema, null, 2),
-    ].join("\n"),
-  };
-}
-
-function inputHelpPage(type: string): { text: string } | { error: string } {
-  if (type !== "date_range" && type !== "select" && type !== "number") {
-    return {
-      error: `Unknown input type ${type}. Types: ${INPUT_TYPES.join(", ")}.`,
-    };
-  }
-  const variants = Input.anyOf.filter((each) => Value.Check(each.properties.type, type));
-  const schemas = variants.map((v) => draft2020(v));
-  const shown = schemas.length === 1 ? schemas[0] : { anyOf: schemas };
-  const example = INPUT_EXAMPLES[type];
-  return {
-    text: [
-      `app.edit input type: ${type}`,
-      "",
-      INPUT_SUMMARIES[type] ?? "",
-      "",
-      "Fields:",
-      ...fieldLines(schemas[0]),
       ...(example === undefined ? [] : ["", "Example:", `  ${formatExample(example)}`]),
       "",
       "Schema:",
@@ -309,12 +242,71 @@ function inputHelpPage(type: string): { text: string } | { error: string } {
   };
 }
 
+function opHelp(name: string): Help {
+  const entries = opEntries();
+  const found = entries.find((entry) => entry.name === name);
+  if (found === undefined) {
+    return {
+      error: `app.edit has no op ${name}. Ops: ${entries.map((e) => e.name).join(", ")}.`,
+    };
+  }
+  const { about, schema } = found;
+  return helpPage({ title: `app.edit op: ${name}`, about, schema, example: OP_EXAMPLES[name] });
+}
+
+function componentHelpPage(type: string): Help {
+  const variant = Component.anyOf.find((each) => Value.Check(each.properties.type, type));
+  if (variant === undefined) {
+    return {
+      error: `Unknown component type ${type}. Types: ${COMPONENT_TYPES.join(", ")}.`,
+    };
+  }
+  return helpPage({
+    title: `app.edit component: ${type}`,
+    about: COMPONENT_SUMMARIES[type] ?? "",
+    schema: collapseDriverNodeSchema(draft2020(variant)),
+    example: COMPONENT_EXAMPLES[type],
+  });
+}
+
+function datasetHelpPage(source: string): Help {
+  if (source !== "cube" && source !== "derived") {
+    return {
+      error: `Unknown dataset source ${source}. Sources: ${DATASET_SOURCES.join(", ")}.`,
+    };
+  }
+  return helpPage({
+    title: `app.edit dataset source: ${source}`,
+    about: DATASET_SUMMARIES[source] ?? "",
+    schema: draft2020(source === "cube" ? CubeDataset : DerivedDataset),
+    example: DATASET_EXAMPLES[source],
+  });
+}
+
+function inputHelpPage(type: string): Help {
+  const schemas = Input.anyOf
+    .filter((each) => Value.Check(each.properties.type, type))
+    .map((variant) => draft2020(variant));
+  if (schemas.length === 0) {
+    return {
+      error: `Unknown input type ${type}. Types: ${INPUT_TYPES.join(", ")}.`,
+    };
+  }
+  return helpPage({
+    title: `app.edit input type: ${type}`,
+    about: INPUT_SUMMARIES[type] ?? "",
+    schema: schemas[0],
+    shown: schemas.length === 1 ? schemas[0] : { anyOf: schemas },
+    example: INPUT_EXAMPLES[type],
+  });
+}
+
 /** Renders focused help for app.edit: short overview by default, or one selector page. */
 export function appEditHelp(
   header: string,
   fullSchema: unknown,
   query: AppEditHelpQuery = {},
-): { text: string } | { error: string } {
+): Help {
   const chosen = [
     query.op !== undefined,
     query.component !== undefined,

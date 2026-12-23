@@ -2,7 +2,7 @@
 // nothing uses it. A metric, a dimension, or a segment is removed with cube.edit.
 import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
-import { removeCube } from "../cubes/remove.ts";
+import { RemovedCube, removeCube } from "../cubes/remove.ts";
 import { cubeJoins } from "./cube-joins.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
@@ -19,11 +19,7 @@ const cubeRemove: Command = defineCommand({
     },
     { additionalProperties: false },
   ),
-  output: Type.Object({
-    name: Type.String({ description: "The cube's name in queries." }),
-    title: Type.String(),
-    file: Type.String({ description: "The cube file in the client repo that held it." }),
-  }),
+  output: RemovedCube,
   effects: "write",
   ...FOR_AUTHORS,
   run: async ({ cube }, context) => ({ result: await removeCube(context, cube) }),

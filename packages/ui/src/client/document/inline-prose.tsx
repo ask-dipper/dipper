@@ -1,18 +1,14 @@
 // Inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) in Reader and
 // Present, and the summary of a live metric that Notebook shares.
-import { pathOf } from "@dipper/core/browser";
+import { pathOf, splitInlineMetricParts, type InlineMetricRef } from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import Markdown from "react-markdown";
+import { AltText } from "../components/alt-text.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import { Link } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
-import {
-  resolveInlineMetric,
-  splitInlineMetricParts,
-  type InlineMetricRef,
-  type ResolvedInlineMetric,
-} from "./inline-metrics.ts";
+import { resolveInlineMetric, type ResolvedInlineMetric } from "./inline-metrics.ts";
 
 /** Shared summary body for live metric cards in both Reader hover cards and Notebook chip menus. */
 export function LiveMetricSummary({
@@ -68,7 +64,7 @@ function ReaderMetricChip({
       data-state={resolved.state}
       aria-label={`${resolved.text}, live metric: ${label}`}
       title={resolved.title}
-      className="doc-metric-inline"
+      className="doc-metric-chip"
     >
       {resolved.text}
     </button>
@@ -84,11 +80,7 @@ function InlineParagraph({ children }: { readonly children?: ReactNode }): React
   return <>{children}</>;
 }
 
-function AltOnly({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
-
-const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltOnly };
+const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltText };
 
 function renderReaderText(text: string, key: string): ReactNode {
   const body = text.trim();

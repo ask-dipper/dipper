@@ -1,60 +1,22 @@
 // Compact `@` inline metric picker and click-to-edit chip popover for Document Notebook mode:
 // searches governed metrics from metric.list and inserts, swaps, or removes live metric tokens.
-import type { Metric } from "@dipper/core/browser";
+import type { InlineMetricRef, Metric } from "@dipper/core/browser";
 import { ArrowLeftRightIcon, HashIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
 import { useMetrics } from "../components/metric-card.tsx";
-import type { InlineMetricRef, ResolvedInlineMetric } from "./inline-metrics.ts";
+import { listOf, useLoad, type Load } from "../data/load.ts";
+import type { ResolvedInlineMetric } from "./inline-metrics.ts";
 import { LiveMetricSummary } from "./inline-prose.tsx";
 import { ComboboxSearch } from "./menus.tsx";
+import { useDismiss } from "./use-dismiss.ts";
 
-interface MetricsLoad {
-  readonly api: AppApi;
-  readonly metrics: readonly Metric[];
-  readonly error: string | undefined;
-}
-
-function useMetricOptions(api: AppApi): {
-  readonly metrics: readonly Metric[];
-  readonly loading: boolean;
-  readonly error: string | undefined;
-} {
-  const [loaded, setLoaded] = useState<MetricsLoad | undefined>(undefined);
-
-  useEffect(() => {
-    const listMetrics = api.listMetrics;
-    if (listMetrics === undefined) {
-      return undefined;
-    }
-    let live = true;
-    listMetrics().then(
-      (result) => {
-        if (live) {
-          setLoaded({
-            api,
-            metrics: result.metrics.filter((item) => item.unlisted !== true),
-            error: undefined,
-          });
-        }
-      },
-      () => {
-        if (live) {
-          setLoaded({ api, metrics: [], error: "Could not load metrics." });
-        }
-      },
-    );
-    return () => {
-      live = false;
-    };
+function useMetricOptions(api: AppApi): Load<readonly Metric[]> {
+  const read = useCallback(async () => {
+    const answer = await api.listMetrics?.();
+    return answer?.metrics.filter((item) => item.unlisted !== true) ?? [];
   }, [api]);
-
-  const current = loaded?.api === api ? loaded : undefined;
-  return {
-    metrics: current?.metrics ?? [],
-    loading: api.listMetrics !== undefined && current === undefined,
-    error: current?.error,
-  };
+  return useLoad(read, { followWrites: false });
 }
 
 function matchesMetric(metric: Metric, query: string): boolean {
@@ -74,8 +36,7 @@ function MetricPickerList({
   choices,
   totalMatches,
   selected,
-  loading,
-  error,
+  state,
   onHover,
   onPick,
 }: {
@@ -83,16 +44,15 @@ function MetricPickerList({
   readonly choices: readonly Metric[];
   readonly totalMatches: number;
   readonly selected: number;
-  readonly loading: boolean;
-  readonly error: string | undefined;
+  readonly state: Load<unknown>["state"];
   readonly onHover: (index: number) => void;
   readonly onPick: (metric: Metric) => void;
 }): ReactNode {
-  if (loading) {
+  if (state === "loading") {
     return <span className="doc-menu-empty">Loading metrics…</span>;
   }
-  if (error !== undefined) {
-    return <span className="doc-menu-empty">{error}</span>;
+  if (state === "failed") {
+    return <span className="doc-menu-empty">Could not load metrics.</span>;
   }
   if (choices.length === 0) {
     return <span className="doc-menu-empty">No matching metrics.</span>;
@@ -141,20 +101,6 @@ export interface MetricPickerProps {
   readonly onClose: (restoreFocus: boolean) => void;
 }
 
-function useDismissPicker(onClose: (restoreFocus: boolean) => void): void {
-  useEffect(() => {
-    const onPointerDown = (event: MouseEvent): void => {
-      if (event.target instanceof Element && event.target.closest(".doc-metric-picker") === null) {
-        onClose(false);
-      }
-    };
-    window.addEventListener("mousedown", onPointerDown);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown);
-    };
-  }, [onClose]);
-}
-
 function popoverStyle(pos: MetricPopoverPos): { readonly top: number; readonly left: number } {
   return { top: pos.top, left: pos.left };
 }
@@ -171,12 +117,14 @@ function useFilteredMetrics(metrics: readonly Metric[], query: string) {
 /** Searchable `@` metric popover positioned at the caret inside a document block. */
 export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): ReactNode {
   const listId = useId();
-  const { metrics, loading, error } = useMetricOptions(api);
+  const metrics = useMetricOptions(api);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  useDismissPicker(onClose);
+  useDismiss(".doc-metric-picker", () => {
+    onClose(false);
+  });
 
-  const { totalMatches, capped } = useFilteredMetrics(metrics, query);
+  const { totalMatches, capped } = useFilteredMetrics(listOf(metrics), query);
   const selected = Math.min(active, Math.max(0, capped.length - 1));
   const picked = capped[selected];
   const activeId = picked === undefined ? undefined : `${listId}-${String(selected)}`;
@@ -220,8 +168,7 @@ export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): 
           choices={capped}
           totalMatches={totalMatches}
           selected={selected}
-          loading={loading}
-          error={error}
+          state={metrics.state}
           onHover={setActive}
           onPick={onPick}
         />
@@ -240,31 +187,6 @@ export interface MetricChipMenuProps {
   readonly onClose: (restoreFocus: boolean) => void;
 }
 
-function useDismissChipMenu(onClose: (restoreFocus: boolean) => void): void {
-  useEffect(() => {
-    const onPointerDown = (event: MouseEvent): void => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(".doc-metric-chip-menu,[data-metric]") === null
-      ) {
-        onClose(false);
-      }
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose(true);
-      }
-    };
-    window.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
-}
-
 /** Click-to-inspect/edit popover for an existing inline live metric chip in Notebook mode. */
 export function MetricChipMenu({
   metricRef,
@@ -277,7 +199,15 @@ export function MetricChipMenu({
 }: MetricChipMenuProps): ReactNode {
   const menuRef = useRef<HTMLDivElement>(null);
   const metric = useMetrics().get(metricRef.measure);
-  useDismissChipMenu(onClose);
+  useDismiss(
+    ".doc-metric-chip-menu,[data-metric]",
+    () => {
+      onClose(false);
+    },
+    () => {
+      onClose(true);
+    },
+  );
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();

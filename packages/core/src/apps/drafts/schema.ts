@@ -8,6 +8,7 @@ import {
   CustomFilePath,
   CustomReview,
   SheetId,
+  Title,
   SHEET_ROWS,
   SHEET_COLUMNS,
   OutputInfo,
@@ -25,6 +26,11 @@ const strict = { additionalProperties: false } as const;
 
 const Instant = Type.String({ description: "An ISO 8601 instant, such as 2026-11-18T14:00:00Z." });
 const Email = Type.String({ minLength: 3 });
+
+export const AppTitle = Type.String({
+  ...Title,
+  description: "The app's title, on one line, with no space at either end.",
+});
 
 /** Who made a change, when, and its id, which app.draft.undo takes. */
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };

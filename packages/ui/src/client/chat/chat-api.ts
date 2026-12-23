@@ -2,6 +2,7 @@
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
   ExportedFile,
+  parsedJson,
   Rated,
   type AnswerParts,
   type Metric,
@@ -25,10 +26,7 @@ import {
   type ApprovalMode,
   type Speed,
   type ThinkingLevel,
-  type ThinkingOptions,
 } from "@dipper/agent/browser";
-
-export type { Message } from "../page-chat.ts";
 
 interface OutgoingMessage extends Message {
   readonly page?: PageContext;
@@ -72,16 +70,8 @@ export interface ChatApi extends Pick<
   | "removeRoutine"
   | "revokeRoutineGrant"
 > {
-  /** Whether chat is set up, with an AI model to answer. */
-  readonly available: () => Promise<boolean>;
-  /** Whether the AI model reads images. */
-  readonly images: () => Promise<boolean>;
-  /** The speeds a new conversation can have, slowest first. Empty when there is no choice. */
-  readonly speeds: () => Promise<readonly Speed[]>;
-  readonly models?: () => Promise<ChatStatus["models"]>;
-  readonly thinking: () => Promise<ThinkingOptions | undefined>;
-  /** The approval modes a new conversation can have, with the one it starts in. */
-  readonly approvals: () => Promise<ChatStatus["approvals"]>;
+  /** Whether chat is set up, and what a new conversation can have. */
+  readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
     readonly model?: string;
@@ -168,21 +158,13 @@ export function forgetStatus(): void {
 const path = (id: string, rest = ""): string =>
   `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
 
-/** The event's JSON. One the page can't read is skipped, like an event it doesn't know. */
-function jsonOf(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 function watch(id: string, watcher: Watcher): () => void {
   return watchRoute(path(id, "/events"), {
     onOpen: watcher.onOpen,
     onDrop: watcher.onDrop,
     onMessage: (data) => {
-      const event = eventOf(typeof data === "string" ? jsonOf(data) : undefined);
+      // An event whose JSON the page can't read is skipped, like one it doesn't know.
+      const event = eventOf(typeof data === "string" ? parsedJson(data) : undefined);
       if (event !== undefined) {
         watcher.onEvent(event);
       }
@@ -200,23 +182,11 @@ export const chatApi: ChatApi = {
   runRoutine: api.runRoutine,
   removeRoutine: api.removeRoutine,
   revokeRoutineGrant: api.revokeRoutineGrant,
-  available: async () => (await status()).available,
-  images: async () => (await status()).images,
-  speeds: async () => (await status()).speeds ?? [],
-  models: async () => (await status()).models,
-  thinking: async () => (await status()).thinking,
-  approvals: async () => (await status()).approvals,
+  status,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
-  create: async (options = {}) => {
-    const body = {
-      ...(options.model === undefined ? {} : { model: options.model }),
-      ...(options.speed === undefined ? {} : { speed: options.speed }),
-      ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-      ...(options.approval === undefined ? {} : { approval: options.approval }),
-    };
-    return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
-  },
+  create: async (options = {}) =>
+    parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", options)),
   change: async (id, setting) => {
     await callRoute(path(id), "PATCH", setting);
   },

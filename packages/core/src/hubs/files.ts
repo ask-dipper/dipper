@@ -66,18 +66,13 @@ export function appsNamedIn(text: string): string[] | undefined {
   return named.every((id) => Value.Check(AppId, id)) ? named : undefined;
 }
 
-/** The hub file's text as published, or undefined when there is none. */
-async function hubText(repoDir: string, id: string): Promise<string | undefined> {
-  return repoText(repoDir, hubFile(id));
-}
-
 /** Reads and checks a hub file. Undefined when the hub doesn't exist. */
 export async function readHub(
   repoDir: string,
   id: string,
   weekStart: Weekday,
 ): Promise<CheckedHub | undefined> {
-  const text = await hubText(repoDir, id);
+  const text = await repoText(repoDir, hubFile(id));
   return text === undefined
     ? undefined
     : checkedHubs([repoDir, id, weekStart], text, () => checkHubText(text, id, weekStart));
@@ -95,20 +90,9 @@ interface OpenedHub {
   readonly read: readonly (Checked | undefined)[];
 }
 
-async function readVisible(context: Context, id: string): Promise<OpenedHub | undefined> {
-  const checked = await readHub(context.repoDir, id, context.weekStart);
-  if (checked?.ok !== true) {
-    return undefined;
-  }
-  const { hub } = checked;
-  const read = await readTabApps(context, hub);
-  const tabs = tabsFor(context, hub, read);
-  return tabs.length === 0 ? undefined : { hub, tabs, read };
-}
-
 /** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
 export async function seen(context: Context, hub: Hub): Promise<boolean> {
-  return (await readTabApps(context, hub)).some(
+  return (await readTabApps(context, hub.apps)).some(
     (checked) => tabApp(context, checked) !== undefined,
   );
 }
@@ -158,9 +142,14 @@ export async function visibleHubs(
 
 /** The hub, when the person can see it. Throws not_found otherwise, as for a missing one. */
 export async function findHub(context: Context, id: string): Promise<OpenedHub> {
-  const hub = await readVisible(context, id);
-  if (hub === undefined) {
-    throw new CommandError("not_found", `There is no hub ${id}.`);
+  const checked = await readHub(context.repoDir, id, context.weekStart);
+  if (checked?.ok === true) {
+    const { hub } = checked;
+    const read = await readTabApps(context, hub.apps);
+    const tabs = tabsFor(context, hub, read);
+    if (tabs.length > 0) {
+      return { hub, tabs, read };
+    }
   }
-  return hub;
+  throw new CommandError("not_found", `There is no hub ${id}.`);
 }

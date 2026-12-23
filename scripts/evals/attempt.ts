@@ -10,7 +10,7 @@ import { attemptedWrites, groupedChecks, type Reference, type RunRecord } from "
 import { facts, gradeAnswer } from "./grading.ts";
 import type { Rubric } from "./rubric.ts";
 import { expectedOf } from "./main.ts";
-import type { Job, Prepared } from "./manifest.ts";
+import { EXTRA_CHECKS, type Job, type Prepared } from "./manifest.ts";
 import { plantedWeb, play } from "./run.ts";
 import { collect, type Attempt } from "./trace.ts";
 import { historyFixture, workflow } from "./workflows.ts";
@@ -25,7 +25,6 @@ export function acmeConfig(): Config {
     DIPPER_PI_AUTH_FILE: join(homedir(), ".pi/agent/auth.json"),
   });
 }
-export type Factory = (config: Config, options: AgentOptions, job: Job) => Promise<Agent>;
 async function clean(agent: Agent | undefined, dir: string | undefined, data: Attempt) {
   try {
     await agent?.close();
@@ -84,15 +83,7 @@ function evaluate(data: Attempt, c: EvalCase, reference: Reference, record: RunR
     query: status("query"),
     access: status("access"),
   };
-  for (const field of [
-    "command",
-    "reply",
-    "refusal",
-    "clarification",
-    "writes",
-    "exposure",
-    "display",
-  ] as const) {
+  for (const field of EXTRA_CHECKS) {
     if (groups[field]) {
       turn.checks[field] = status(field);
     }
@@ -177,14 +168,12 @@ async function gradeCompleted(data: Attempt, reference: string, rubric?: Rubric,
 export async function attempt(
   plan: Prepared,
   job: Job,
-  factory: Factory = openAgent,
-  clock?: () => number,
-  base: Config = acmeConfig(),
+  base: Config,
   grader?: Decider,
 ): Promise<Attempt> {
   const c = selectedCase(plan, job);
   const rubric = plan.manifest.cases.find((item) => item.name === job.case)?.rubric;
-  const trace = collect(job, clock);
+  const trace = collect(job);
   const { data, observer, onCommand, tracer } = trace;
   const history = historyFixture();
   let agent: Agent | undefined;
@@ -207,7 +196,7 @@ export async function attempt(
     const expected = await referenceFor(base, c, rubric);
     stage = "setup";
     const options = settings(plan, data);
-    agent = await factory(own, { ...options, tracer, onCommand, contextOf }, job);
+    agent = await openAgent(own, { ...options, tracer, onCommand, contextOf });
     data.effective = effective(agent);
     stage = "agent";
     const record = await run(agent, c, trace, expected);

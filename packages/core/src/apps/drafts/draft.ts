@@ -6,18 +6,18 @@ import { join } from "node:path";
 import Type from "typebox";
 import type { Document } from "yaml";
 import { Value } from "typebox/value";
-import { accessNames, hasRole } from "../../access/access.ts";
-import { readAccessFile } from "../../access/file.ts";
+import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { fileStore, type Report } from "../../drafts/file.ts";
 import {
   isVersion,
   memoryDrafts,
+  mustBeAt,
   stale,
   storeOf,
-  versionConflict,
   type Stored,
 } from "../../drafts/store.ts";
+import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
@@ -52,7 +52,6 @@ import {
   describeEntry,
   draftState,
   formatted,
-  hashOf,
   publishMessage,
   replay,
   replayWith,
@@ -67,12 +66,13 @@ import {
   type DraftEntry,
   type DraftView,
 } from "./schema.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 type StoredDraft = Stored<DraftBody>;
 
 /** The apps' drafts in a folder on disk. */
 export function fileAppDrafts(dir: string, report?: Report): AppDraftStore {
-  return fileStore(dir, (value): value is DraftBody => Value.Check(DraftBody, value), report);
+  return fileStore(dir, fits(DraftBody), report);
 }
 
 /** The apps' drafts in memory, for tests. */
@@ -388,6 +388,19 @@ async function draftToRead(
   return { app, files };
 }
 
+/** A draft with no changes yet, on this base. */
+function started(context: Context, id: string, base: DraftBody["base"]): DraftBody {
+  const now = context.now().toISOString();
+  return {
+    app: id,
+    base,
+    entries: [],
+    createdAt: now,
+    createdBy: context.person.email,
+    updatedAt: now,
+  };
+}
+
 /** Starts a new never-published app draft under the repo's write lock. */
 export async function createAppDraft(
   context: Context,
@@ -396,7 +409,6 @@ export async function createAppDraft(
   changes: () => Promise<DraftEntry[]> = async () => Promise.resolve([]),
 ): Promise<void> {
   const store = draftsOf(context);
-  const now = context.now().toISOString();
   await withWriteLock(
     context.repoDir,
     async () => {
@@ -405,13 +417,9 @@ export async function createAppDraft(
         throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
       }
       const content = typeof text === "string" ? text : await text();
-      const body: DraftBody = {
-        app: id,
-        base: { text: content, hash: null },
+      const body = {
+        ...started(context, id, { text: content, hash: null }),
         entries: await changes(),
-        createdAt: now,
-        createdBy: context.person.email,
-        updatedAt: now,
       };
       if ((await store.update(id, stored.version, body)) === undefined) {
         throw new CommandError("conflict", `Someone created ${id} just now. Pick another id.`);
@@ -419,18 +427,6 @@ export async function createAppDraft(
     },
     { signal: context.signal },
   );
-}
-
-function started(context: Context, text: string, id: string): DraftBody {
-  const now = context.now().toISOString();
-  return {
-    app: id,
-    base: { text, hash: hashOf(text) },
-    entries: [],
-    createdAt: now,
-    createdBy: context.person.email,
-    updatedAt: now,
-  };
 }
 
 /**
@@ -445,10 +441,13 @@ function caughtUp(draft: DraftBody, text: string): DraftBody {
 
 function current(context: Context, opened: OpenedAppDraft, id: string): DraftBody | undefined {
   const { draft } = opened.stored;
-  if (opened.text === undefined) {
+  const { text } = opened;
+  if (text === undefined) {
     return draft;
   }
-  return draft === undefined ? started(context, opened.text, id) : caughtUp(draft, opened.text);
+  return draft === undefined
+    ? started(context, id, { text, hash: hashOf(text) })
+    : caughtUp(draft, text);
 }
 
 /**
@@ -465,12 +464,7 @@ export async function changeAppDraft(
     context.repoDir,
     async () => {
       const opened = await openedAs(context, id, true, true);
-      if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw versionConflict(id, opened.stored, expected, {
-          action: "edit",
-          readWith: "app.draft.get",
-        });
-      }
+      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
       const draft = current(context, opened, id);
       if (draft === undefined) {
         throw new CommandError("not_found", `There is no app ${id}.`);
@@ -587,12 +581,6 @@ function missingWithout(
   }
 }
 
-async function cubeProblems(context: Context, app: App): Promise<string[]> {
-  const access = await readAccessFile(context.repoDir);
-  const { repoDir, cube, weekStart } = context;
-  return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
-}
-
 /** What a publish writes: the app file, and the code its components use. */
 function publishChanges(
   id: string,
@@ -625,7 +613,8 @@ async function releaseDraft(
   return undefined;
 }
 
-function publishConflict(id: string): CommandError {
+/** The draft or the published file moved on while a publish was being checked. */
+export function publishConflict(id: string): CommandError {
   return new CommandError(
     "conflict",
     `The draft of ${id} changed since you read it. Read it again with app.draft.get, then publish that version.`,
@@ -657,7 +646,7 @@ async function checkedState(context: Context, checked: OpenedAppDraft, draft: Dr
   const problems =
     app === undefined || state.problems.length > 0
       ? state.problems
-      : await cubeProblems(context, app);
+      : await appCubeProblems(context, app);
   if (app === undefined || problems.length > 0) {
     throw unpublishable(problems);
   }
@@ -674,12 +663,7 @@ export async function publishAppDraft(
   expected?: number,
 ): Promise<PublishedApp> {
   const checked = await openAppDraft(context, id, { change: true });
-  if (expected !== undefined && !isVersion(checked.stored, expected)) {
-    throw versionConflict(id, checked.stored, expected, {
-      action: "publish",
-      readWith: "app.draft.get",
-    });
-  }
+  mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
   const { state, app, text, files } = await checkedState(context, checked, draft);
   requireUse(draft, state.files, files, checked.code);
@@ -725,10 +709,17 @@ export async function publishAppDraft(
   );
 }
 
+/** The changes of a workbook's or a custom app's draft, which it keeps in place of entries. */
+function receiptsOf(
+  draft: DraftBody | undefined,
+): readonly { readonly summary: string }[] | undefined {
+  return draft?.workbook?.changes ?? draft?.custom?.changes;
+}
+
 function infoOf(draft: Draft): DraftInfo {
   return {
     version: draft.version,
-    changes: draft.custom?.changes.length ?? draft.workbook?.changes.length ?? draft.entries.length,
+    changes: (receiptsOf(draft) ?? draft.entries).length,
     updatedAt: draft.updatedAt,
     published: draft.base.hash !== null,
   };
@@ -825,52 +816,19 @@ export async function withDrafts(
   ];
 }
 
-async function workbookDraftSummary(
+/** What the changes to a workbook's or a custom app's draft did, for someone who may edit the app. */
+async function receiptSummary(
   context: Context,
   id: string,
-  version: number,
-  stored: StoredDraft,
+  draft: DraftBody,
+  receipts: readonly { readonly summary: string }[],
 ): Promise<string | undefined> {
-  const app = await openApp(context, id);
-  mustEdit(app, context.person);
-  return stored.version === version
-    ? stored.draft?.workbook?.changes.map((line) => line.summary).join(", ")
-    : undefined;
-}
-
-async function customDraftSummary(
-  context: Context,
-  id: string,
-  version: number,
-  stored: StoredDraft,
-): Promise<string | undefined> {
-  const draft = stored.draft;
-  if (draft?.custom === undefined) {
-    return undefined;
-  }
   const app = draft.base.hash === null ? editableApp(context, draft) : await openApp(context, id);
   if (app === undefined) {
     return undefined;
   }
   mustEdit(app, context.person);
-  return stored.version === version
-    ? draft.custom.changes.map((line) => line.summary).join(", ")
-    : undefined;
-}
-
-async function specialDraftSummary(
-  context: Context,
-  id: string,
-  version: number,
-  stored: StoredDraft | undefined,
-): Promise<string | undefined | null> {
-  if (stored?.draft?.workbook !== undefined) {
-    return workbookDraftSummary(context, id, version, stored);
-  }
-  if (stored?.draft?.custom !== undefined) {
-    return customDraftSummary(context, id, version, stored);
-  }
-  return null;
+  return receipts.map(({ summary }) => summary).join(", ");
 }
 
 /**
@@ -883,9 +841,12 @@ export async function draftSummary(
   version: number,
 ): Promise<string | undefined> {
   try {
-    const special = await specialDraftSummary(context, id, version, await context.drafts?.get(id));
-    if (special !== null) {
-      return special;
+    const stored = await draftsOf(context).get(id);
+    const receipts = receiptsOf(stored.draft);
+    if (stored.draft !== undefined && receipts !== undefined) {
+      return isVersion(stored, version)
+        ? await receiptSummary(context, id, stored.draft, receipts)
+        : undefined;
     }
     const opened = await openAppDraft(context, id, { change: false });
     const { draft } = opened.stored;

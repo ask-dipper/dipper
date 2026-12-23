@@ -117,14 +117,14 @@ async function openChat(): Promise<(event: StreamEvent) => void> {
 
 it("asks about chat again after the agent changes the models", async () => {
   available = true;
-  await chatApi.available();
+  await chatApi.status();
   const send = await openChat();
   const ran = { type: "tool_end", callId: "1", ok: true, wrote: true } as const;
   send({ ...ran, tool: "app.set" });
-  await chatApi.available();
+  await chatApi.status();
   expect(asked).toBe(1);
   send({ ...ran, tool: "ai.models.set" });
-  await chatApi.available();
+  await chatApi.status();
   expect(asked).toBe(2);
 });
 

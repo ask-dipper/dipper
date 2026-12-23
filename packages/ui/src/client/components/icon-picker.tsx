@@ -5,11 +5,12 @@ import { SearchBox } from "./search-box.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { ICON } from "./look.tsx";
 
-const PICK =
+/** How an icon or a color looks as a button to pick it. */
+export const PICK_BUTTON =
   "flex items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** An icon's or a color's name as a person reads it: "shopping-cart" is "Shopping cart". */
-const nameOf = (name: string): string =>
+export const pickName = (name: string): string =>
   `${name.charAt(0).toUpperCase()}${name.slice(1)}`.replaceAll("-", " ");
 
 interface IconsProps {
@@ -57,10 +58,10 @@ export function Icons({ icon, onPick }: IconsProps): ReactNode {
             <RadioGroup.Item
               key={name}
               value={name}
-              aria-label={nameOf(name)}
-              title={nameOf(name)}
+              aria-label={pickName(name)}
+              title={pickName(name)}
               className={cn(
-                PICK,
+                PICK_BUTTON,
                 "h-9 text-fg-2 hover:bg-hover hover:text-foreground",
                 name === icon && "bg-selected text-foreground",
               )}

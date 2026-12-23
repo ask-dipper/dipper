@@ -12,18 +12,17 @@ import { ABOUT_LIMIT, About } from "./about.tsx";
 import { useAccessChanges, type Change } from "./access-changes.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 import { NamedMenu, type NamedMenuProps } from "./named-menu.tsx";
 import { NAME, PickMany } from "./pick-many.tsx";
 
 export function GroupsSection({ api }: { readonly api: PeopleCommands }): ReactNode {
   const { load, problem, change, busy, reload } = useAccessChanges(api);
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Groups and scopes"
-        intro="A group opens the apps and hubs shared with it. A scope shows sensitive values inside them, and never opens an app. A group can carry scopes, so everyone in it holds them."
-      />
+    <SettingsPanel
+      title="Groups and scopes"
+      intro="A group opens the apps and hubs shared with it. A scope shows sensitive values inside them, and never opens an app. A group can carry scopes, so everyone in it holds them."
+    >
       <Problem text={problem} />
       <Loaded load={load}>
         {(access) => (
@@ -39,7 +38,7 @@ export function GroupsSection({ api }: { readonly api: PeopleCommands }): ReactN
           </>
         )}
       </Loaded>
-    </div>
+    </SettingsPanel>
   );
 }
 
@@ -63,31 +62,28 @@ function Groups({ access, change, moves }: GroupsProps): ReactNode {
   );
 }
 
-function GroupEntry({ group, access, change, moves }: GroupsProps & { group: GroupMembers }) {
-  const { name } = group;
-  const menu = group.builtIn ? undefined : (
-    <NamedMenu
-      {...moves}
-      named={{ kind: "group", name }}
-      holders={group.people.length}
-      taken={takenIn(access)}
-    />
-  );
+function GroupEntry({ group, ...shared }: GroupsProps & { group: GroupMembers }) {
+  const { name, people } = group;
   return (
-    <Entry name={name} note={counted(group.people.length, "person", "people")} menu={menu}>
-      <About named={{ kind: "group", name }} text={group.description} change={change} />
+    <Entry
+      {...shared}
+      kind="group"
+      entry={group}
+      holders={people.length}
+      note={counted(people.length, "person", "people")}
+    >
       <Line label="People">
-        <Tags names={group.people} none="Nobody yet" />
+        <Tags names={people} none="Nobody yet" />
       </Line>
       <Line label="Scopes">
         <div className="w-full max-w-sm">
           <PickMany
             label={`Scopes ${name} carries`}
             recipient={{ kind: "scope", group: name }}
-            options={access.scopes}
+            options={shared.access.scopes}
             held={group.scopes}
             disabled={false}
-            change={change}
+            change={shared.change}
           />
         </div>
       </Line>
@@ -95,39 +91,25 @@ function GroupEntry({ group, access, change, moves }: GroupsProps & { group: Gro
   );
 }
 
-const takenIn = (access: AccessList): string[] =>
-  [...access.groups, ...access.scopes].map((named) => named.name);
-
 /** How many people hold the scope, directly or through a group that carries it. */
 function holdersOf(scope: ScopeMembers, access: AccessList): number {
   const through = access.groups.filter(({ name }) => scope.groups.includes(name));
   return new Set([...scope.people, ...through.flatMap(({ people }) => people)]).size;
 }
 
-function Scopes({ access, change, moves }: GroupsProps): ReactNode {
+function Scopes(props: GroupsProps): ReactNode {
+  const { access } = props;
   return (
     <ul aria-label="Every scope" className="divide-y">
       {access.scopes.map((scope) => (
         <Entry
           key={scope.name}
-          name={scope.name}
+          {...props}
+          kind="scope"
+          entry={scope}
+          holders={holdersOf(scope, access)}
           note={scope.builtIn ? "Built in" : undefined}
-          menu={
-            scope.builtIn ? undefined : (
-              <NamedMenu
-                {...moves}
-                named={{ kind: "scope", name: scope.name }}
-                holders={holdersOf(scope, access)}
-                taken={takenIn(access)}
-              />
-            )
-          }
         >
-          <About
-            named={{ kind: "scope", name: scope.name }}
-            text={scope.description}
-            change={change}
-          />
           <Line label="Held by">
             <Tags
               names={[...scope.groups.map((group) => `everyone in ${group}`), ...scope.people]}
@@ -140,19 +122,19 @@ function Scopes({ access, change, moves }: GroupsProps): ReactNode {
   );
 }
 
-/** One group or scope: its name on the left, and what it says and who has it on the right. */
-function Entry({
-  name,
-  note,
-  menu,
-  children,
-}: {
-  readonly name: string;
+interface EntryProps extends GroupsProps {
+  readonly kind: Named["kind"];
+  readonly entry: Pick<GroupMembers | ScopeMembers, "name" | "description" | "builtIn">;
+  readonly holders: number;
   readonly note: string | undefined;
-  /** The entry's "⋯" menu, on the right, or undefined when it has none. */
-  readonly menu: ReactNode;
   readonly children: ReactNode;
-}): ReactNode {
+}
+
+/** One group or scope: its name on the left, and what it says and who has it on the right. */
+function Entry(props: EntryProps): ReactNode {
+  const { kind, entry, holders, note, children, access, change, moves } = props;
+  const { name, description, builtIn } = entry;
+  const named: Named = { kind, name };
   return (
     <li
       aria-label={name}
@@ -163,9 +145,19 @@ function Entry({
         {note === undefined ? null : <span className="text-[12px] text-fg-3">{note}</span>}
       </span>
       <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-3 md:col-start-2 md:row-start-1">
+        <About named={named} text={description} change={change} />
         {children}
       </div>
-      <div className="col-start-2 row-start-1 md:col-start-3">{menu}</div>
+      <div className="col-start-2 row-start-1 md:col-start-3">
+        {builtIn ? null : (
+          <NamedMenu
+            {...moves}
+            named={named}
+            holders={holders}
+            taken={[...access.groups, ...access.scopes].map((other) => other.name)}
+          />
+        )}
+      </div>
     </li>
   );
 }

@@ -1,6 +1,6 @@
 // The Notebook editor of one document: the Tiptap editor, its saves, and what its menus do.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
+import { parseMetricToken, type App, type AppOp, type DocumentBlock } from "@dipper/core/browser";
 import { Dropcursor, UndoRedo } from "@tiptap/extensions";
 import { isHistoryTransaction, undoNoScroll } from "@tiptap/pm/history";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
@@ -34,7 +34,7 @@ import {
   WORDS_AND_MARKS,
 } from "./document-schema.ts";
 import type { SelectedSourceComponent } from "./from-app-dialog.tsx";
-import { parseMetricToken, resolveInlineMetric } from "./inline-metrics.ts";
+import { resolveInlineMetric } from "./inline-metrics.ts";
 import type { SlashAction } from "./menus.tsx";
 import { DocumentComponentNode, MetricNode } from "./node-views.tsx";
 import { useDocumentAsk } from "./use-document-ask.ts";

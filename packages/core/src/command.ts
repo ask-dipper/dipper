@@ -285,6 +285,14 @@ export interface Command extends Omit<CommandSpec<TSchema, TSchema>, "run"> {
 
 export type Failure = Extract<Envelope, { ok: false }>;
 
+/** The result a command gave, or the refusal it answered with, thrown. */
+export function resultOf(envelope: Envelope): unknown {
+  if (!envelope.ok) {
+    throw new CommandError(envelope.error.code, envelope.error.message);
+  }
+  return envelope.result;
+}
+
 export function failure(code: ErrorCode, message: string): Failure {
   return { ok: false, error: { code, message } };
 }

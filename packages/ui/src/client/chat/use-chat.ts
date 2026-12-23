@@ -17,7 +17,6 @@ import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
 import { forgetStatus, type ChatApi } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
-export type { ChatController } from "./chat-controller.ts";
 import { useRoutines } from "./chat-routines.ts";
 import { ChatSession, type ChatHost } from "./chat-session.ts";
 import { selectedIn } from "./mentions.ts";
@@ -163,6 +162,5 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
 
 function selectedComponent(open: OpenApp, text: string) {
   const named = selectedIn(text);
-  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
-  return selected;
+  return open.components?.some(({ id }) => id === named) === true ? named : undefined;
 }
