@@ -2,11 +2,8 @@
 // PopoverContent sets it, so no popover in the app sets a corner of its own.
 //
 // The scan covers every source file of the package, tests aside.
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "bun:test";
-
-const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+import { readStyleSource, styleSources } from "../test/client/style-sources.ts";
 
 const OPENING = "<PopoverContent";
 
@@ -50,14 +47,6 @@ function findCorners(text: string): string[] {
   return corners;
 }
 
-/** The package's source files, as paths from the package's folder. */
-function sourceFiles(): string[] {
-  return readdirSync(`${PACKAGE}/src`, { recursive: true, encoding: "utf8" })
-    .map((file) => `src/${file.replaceAll("\\", "/")}`)
-    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-    .toSorted();
-}
-
 describe("the popovers' corners", () => {
   it("distinguishes the popover's corners from its children's", () => {
     const sample =
@@ -66,15 +55,17 @@ describe("the popovers' corners", () => {
   });
 
   it("are the control's, in the vendored popover", () => {
-    const vendored = readFileSync(`${PACKAGE}/src/vendor/shadcn/popover.tsx`, "utf8");
+    const vendored = readStyleSource("ui/src/vendor/shadcn/popover.tsx");
     expect(vendored.match(CORNER)).toEqual(["rounded-control"]);
   });
 
   it("are never set by a popover of its own", () => {
-    const files = sourceFiles();
+    const files = styleSources().filter(
+      (file) => file.startsWith("ui/src/") && file.endsWith(".tsx"),
+    );
     expect(files.length).toBeGreaterThan(0);
     const found = files.flatMap((file) =>
-      findCorners(readFileSync(`${PACKAGE}/${file}`, "utf8")).map((corner) => `${file}: ${corner}`),
+      findCorners(readStyleSource(file)).map((corner) => `${file}: ${corner}`),
     );
     expect(found).toEqual([]);
   });

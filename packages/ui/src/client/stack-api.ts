@@ -26,7 +26,6 @@ import {
   DEFAULT_CUBE_ICON,
   DraftNamed,
   DraftSummary,
-  Freshness,
   GroupMembers,
   HistoryCanceled,
   type HistoryLoad,
@@ -312,19 +311,13 @@ function scheduleCommands(run: Run) {
 
 function healthCommands(run: Run) {
   return {
-    /** How far each source's data is known to be complete, for the Data health page. */
-    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
     /** The loads Dagster offers, each with its last and next run, for the Data health page. */
     listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
       run("load.list", {}, LoadList, signal),
     ...scheduleCommands(run),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
-      await run(
-        "load.start",
-        { load, ...(schedule === undefined ? {} : { schedule }) },
-        LoadStarted,
-      );
+      await run("load.start", { load, schedule }, LoadStarted);
     },
     /** A load's days, which of them are loaded, and its newest history loads. */
     loadHistory: async (load: string, signal?: AbortSignal): Promise<LoadHistory> =>
@@ -353,12 +346,7 @@ function healthCommands(run: Run) {
       values: Readonly<Record<string, string>>,
       confirmed: Pick<KeyForm, "file" | "hosts">,
       connection?: string,
-    ): Promise<KeySet> =>
-      run(
-        "source.key.set",
-        { source, values, confirmed, ...(connection === undefined ? {} : { connection }) },
-        KeySet,
-      ),
+    ): Promise<KeySet> => run("source.key.set", { source, values, confirmed, connection }, KeySet),
     /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */
     getPipeDraft: async (pipe: string): Promise<KeptPipeDraft> =>
       run("draft.get", { kind: "source.pipe", name: pipe }, KeptPipeDraft),

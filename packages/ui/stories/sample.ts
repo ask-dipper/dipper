@@ -12,7 +12,7 @@ import type {
 import type { Api, Session } from "../src/client/api.ts";
 import { appSummary, fakeApi } from "../test/client/fake-api.ts";
 import { ACME_CUBES, sampleQuery } from "./sample-data.ts";
-import { ACME_FRESHNESS, sampleLoads } from "./sample-health.ts";
+import { sampleLoads } from "./sample-health.ts";
 import { sampleHistory } from "./sample-history.ts";
 import { SAMPLE_LINEAGE } from "./sample-lineage.ts";
 import { ACME_RUNS, cancelSampleRun, getSampleRun } from "./sample-runs.ts";
@@ -285,7 +285,6 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     ...sampleHome(),
     listTerms: async () => Promise.resolve(ACME_TERMS),
     listSkills: async () => Promise.resolve([...ACME_SKILLS]),
-    listFreshness: async () => Promise.resolve(ACME_FRESHNESS),
     ...sampleLoads(),
     startLoad: async () => Promise.resolve(),
     runHistory: async () => Promise.resolve(ACME_RUNS),

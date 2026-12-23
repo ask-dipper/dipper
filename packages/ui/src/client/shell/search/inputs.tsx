@@ -20,10 +20,22 @@ function enterHint(input: ActionInput, last: boolean, text: string): string {
   return last ? "run" : "next";
 }
 
-/** The key hints under the question. */
-function Hints({ enter }: { readonly enter: string }): ReactNode {
+/** What the keys do, under the rows or the question. With `moves`, the arrow keys move between rows. */
+export function KeyHints({
+  enter,
+  moves = false,
+}: {
+  readonly enter: string;
+  readonly moves?: boolean;
+}): ReactNode {
   return (
     <footer className="flex items-center gap-4 border-t px-4 py-2 text-xs text-fg-3">
+      {moves ? (
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> move
+        </span>
+      ) : null}
       <span className="flex items-center gap-1.5">
         <Kbd>↵</Kbd> {enter}
       </span>
@@ -116,7 +128,7 @@ export function ActionInputs({ action, inputs, onDone }: ActionInputsProps): Rea
           </span>
         ) : null}
       </label>
-      <Hints enter={enterHint(input, last, text)} />
+      <KeyHints enter={enterHint(input, last, text)} />
     </div>
   );
 }

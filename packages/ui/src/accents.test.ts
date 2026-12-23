@@ -1,37 +1,15 @@
 // The accent presets (client/theme/accent.ts) are a short, tested list: each must stay readable
 // wherever the interface draws the accent, in both modes. This test reads the presets' tokens
 // from client/tokens.css and checks the contrast of each pair the interface uses.
-import { readdirSync, readFileSync } from "node:fs";
 import { contrastRatio as contrast } from "@dipper/core";
 import { describe, expect, it } from "bun:test";
+import {
+  readStyleSource,
+  styleSources,
+  TOKENS_CSS as css,
+  tokens,
+} from "../test/client/style-sources.ts";
 import { ACCENTS } from "./client/theme/accent.ts";
-
-const css = readFileSync(new URL("client/tokens.css", import.meta.url), "utf8").replaceAll(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-);
-
-/** The hex --theme-* tokens of the first block whose selector is exactly the given one. */
-function tokens(selector: string): Map<string, string> {
-  const start = css.indexOf(`\n${selector} {\n`);
-  const body = css.slice(start, css.indexOf("}", start));
-  return new Map(
-    [...body.matchAll(/(--theme-[\w-]+):\s*(#[0-9a-f]{6});/g)].map(([, name = "", value = ""]) => [
-      name,
-      value,
-    ]),
-  );
-}
-
-/** The share of the accent in the person's chat bubble, as a percentage. */
-function wash(mode: string): number {
-  const start = css.indexOf(mode === "dark" ? "\n.dark {\n" : "\n:root {\n");
-  const found = /--theme-bubble-wash:\s*(\d+)%;/.exec(css.slice(start, css.indexOf("\n}", start)));
-  if (found?.[1] === undefined) {
-    throw new Error(`tokens.css has no --theme-bubble-wash in ${mode} mode.`);
-  }
-  return Number(found[1]);
-}
 
 /** Two hex colors mixed in sRGB, as color-mix does: `share` of the first, the rest the second. */
 function mixed(first: string, second: string, share: number): string {
@@ -51,11 +29,11 @@ const CASES = [
   ACCENTS.map((accent) => ({ mode, accent, theme: tokens(selector) })),
 );
 
-describe.each(CASES)("the $accent accent in $mode mode", ({ mode, accent, theme }) => {
+describe.each(CASES)("the $accent accent in $mode mode", ({ accent, theme }) => {
   const token = (name: string): string => {
     const value = theme.get(`--theme-${name}`);
-    if (value === undefined) {
-      throw new Error(`tokens.css has no --theme-${name}.`);
+    if (value === undefined || !/^#[0-9a-f]{6}$/.test(value)) {
+      throw new Error(`tokens.css has no hex --theme-${name}.`);
     }
     return value;
   };
@@ -88,7 +66,11 @@ describe.each(CASES)("the $accent accent in $mode mode", ({ mode, accent, theme 
 
   // The person's chat bubble is the page with a wash of the accent, mixed in sRGB.
   it("keeps text readable on the person's chat bubble", () => {
-    const share = wash(mode) / 100;
+    const [, percent] = /^(\d+)%$/.exec(theme.get("--theme-bubble-wash") ?? "") ?? [];
+    if (percent === undefined) {
+      throw new Error("tokens.css has no --theme-bubble-wash as a percentage.");
+    }
+    const share = Number(percent) / 100;
     const bubble = mixed(preset(""), token("page"), share);
     expect(contrast(token("text"), bubble)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token("text-2"), bubble)).toBeGreaterThanOrEqual(4.5);
@@ -109,12 +91,9 @@ describe("the focus ring", () => {
   });
 
   it("is never thinned where a control draws it", () => {
-    const root = new URL(".", import.meta.url);
-    const thinned = readdirSync(root, { recursive: true, encoding: "utf8" })
-      .filter((file) => /\.(?:tsx?|css)$/.test(file) && !file.includes(".test."))
-      .filter((file) =>
-        /(?:ring|outline)-ring\/\d/.test(readFileSync(new URL(file, root), "utf8")),
-      );
+    const thinned = styleSources().filter((file) =>
+      /(?:ring|outline)-ring\/\d/.test(readStyleSource(file)),
+    );
     expect(thinned).toEqual([]);
   });
 });

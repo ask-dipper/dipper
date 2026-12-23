@@ -18,9 +18,8 @@ import { Dialog, DialogContent, DialogTitle } from "../../../vendor/shadcn/dialo
 import { Kbd } from "../../navigation/kbd.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { useSearchData, type SearchApi, type SearchLoad } from "./data.ts";
-import { ActionInputs } from "./inputs.tsx";
-import { usePins } from "./pins.ts";
-import { rowKey, searchResults, type Action, type Group, type Row } from "./results.ts";
+import { ActionInputs, KeyHints } from "./inputs.tsx";
+import { rowKey, searchResults, type Action, type Group, type Pins, type Row } from "./results.ts";
 import { AskRow, SearchRow } from "./rows.tsx";
 import { skillActions } from "./skill-actions.ts";
 
@@ -38,6 +37,8 @@ interface SearchPaletteProps {
   readonly onClosed: (event: Event) => void;
   readonly api: SearchApi;
   readonly actions: readonly Action[];
+  /** The pinned apps and the apps opened last, which search lists first. */
+  readonly pins: Pins;
   /** Sends a question to the chat, or with "" only opens it. Left out where there is no chat. */
   readonly onAsk?: ((text: string) => void) | undefined;
   /** How far down the box opens, to sit over the top bar's search box. */
@@ -85,24 +86,6 @@ function openRow(row: Row): void {
       row.action.run([]);
       break;
   }
-}
-
-/** What the keys do, under the rows. Enter asks while the ask row is the one picked. */
-function KeyHints({ asking }: { readonly asking: boolean }): ReactNode {
-  return (
-    <footer className="flex items-center gap-4 border-t px-4 py-2 text-xs text-fg-3">
-      <span className="flex items-center gap-1.5">
-        <Kbd>↑</Kbd>
-        <Kbd>↓</Kbd> move
-      </span>
-      <span className="flex items-center gap-1.5">
-        <Kbd>↵</Kbd> {asking ? "ask Dipper" : "open"}
-      </span>
-      <span className="flex items-center gap-1.5">
-        <Kbd>esc</Kbd> close
-      </span>
-    </footer>
-  );
 }
 
 /** The ask row's key, which no app, metric, or action row has. */
@@ -258,6 +241,7 @@ function NoMatch({ ready, question }: { readonly ready: boolean; readonly questi
 /** The box and its rows. */
 function SearchList({
   search,
+  pins,
   onOpenChange,
   actions,
   onAsk,
@@ -267,7 +251,6 @@ function SearchList({
 }): ReactNode {
   const [query, setQuery] = useState("");
   const { data, ready, problems } = search;
-  const pins = usePins();
   const groups = useMemo(() => {
     const all = onAsk === undefined ? actions : [...actions, ...skillActions(data.skills, onAsk)];
     return searchResults({ data, pins, actions: all, query });
@@ -313,7 +296,7 @@ function SearchList({
           {problem}
         </p>
       ))}
-      <KeyHints asking={asking && selected === ASK} />
+      <KeyHints moves enter={asking && selected === ASK ? "ask Dipper" : "open"} />
     </Command>
   );
 }
