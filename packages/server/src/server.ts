@@ -196,8 +196,11 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
     app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
-  // An Ask message, a local chart table or CSV upload may be larger than a normal command.
-  app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
+  // An Ask message, a local chart table, a seed's CSV or an upload may be larger than a normal command.
+  app.post(
+    ["/api/chat/conversations/:id/messages", "/api/commands/dbt.seed.draft"],
+    express.json({ limit: MESSAGE_LIMIT }),
+  );
   app.post(
     ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],
     express.json({ limit: MESSAGE_LIMIT }),

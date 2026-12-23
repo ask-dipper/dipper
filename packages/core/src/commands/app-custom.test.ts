@@ -7,6 +7,8 @@ import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it } from "bun:test";
+import { memoryCustomState } from "../apps/custom/state-store.ts";
+import { runCommand } from "../registry.ts";
 import { commitFile, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { failed } from "./client-repo.ts";
@@ -464,10 +466,11 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
 
   it("removes all custom app files atomically via app.remove", async () => {
     await createAndPublishCrm();
-    const removed = await repo.run("omar@acme.com", "app.remove", {
-      app: "retention-crm",
-      confirm: true,
-    });
+    const removed = await runCommand(
+      "app.remove",
+      { app: "retention-crm", confirm: true },
+      { ...repo.as("omar@acme.com"), customState: memoryCustomState() },
+    );
     expect(removed).toEqual({ ok: true, result: { app: "retention-crm" } });
     expect(existsSync(join(repo.repoDir, "apps/retention-crm/app.yaml"))).toBe(false);
     expect(existsSync(join(repo.repoDir, "apps/retention-crm/src/App.tsx"))).toBe(false);

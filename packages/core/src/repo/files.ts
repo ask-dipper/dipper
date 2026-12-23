@@ -66,6 +66,6 @@ export function itemsToChange<T>(
 ): T[] {
   return itemsOf(
     text === undefined ? undefined : check(text),
-    () => `${file} has problems, so Dipper can't change it. Run dipper validate.`,
+    () => `${file} has problems, so Dipper can't change it. Run workspace.validate.`,
   );
 }

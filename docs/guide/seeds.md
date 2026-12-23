@@ -53,8 +53,8 @@ removes that row. Removing a seed also deletes its table from the warehouse.
 ## Troubleshooting
 
 - **The file was refused.** It needs to be a UTF-8 CSV of 2 MB or less, with
-  a header row (zero data rows are allowed when column types are declared). Pasted tables are limited to
-  20,000 characters. Check that every row has the same number of values as the
+  a header row (zero data rows are allowed when column types are declared). Tables pasted in chat are limited to
+  20,000 characters. The CLI takes the full 2 MB as `csv`. Check that every row has the same number of values as the
   header.
 - **“More than one row matches.”** The columns you named don’t identify a row
   uniquely. Add another, such as the year alongside region and month.

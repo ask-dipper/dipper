@@ -14,7 +14,7 @@ import { seedFiles } from "../marts/dbt.ts";
 import { entryNodeOf, typedColumn, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
 import { prepareSeedCsv, type PreparedSeed } from "./csv-preview.ts";
-import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
+import { SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
 
@@ -253,16 +253,17 @@ export interface SeedFiles {
 }
 
 /**
- * The CSV and the YAML file the draft writes. Throws invalid_input for CSV over the cap, pasted
- * text's or an attached file's, or one whose header doesn't name the draft's columns in order, has
+ * The CSV and the YAML file the draft writes. Throws invalid_input for CSV over the cap, or one whose header doesn't name the draft's columns in order, has
  * a row of the wrong length, or has no rows, and for a key that isn't the seed's columns.
  */
 async function checkedTable(repoDir: string, draft: SeedDraft) {
   if (draft.rowEdit) {
     verifySeedBase((await seedBase(repoDir, draft.seed)).hash, draft.rowEdit.base);
   }
-  const cap = draft.file === undefined && !draft.rowEdit ? PASTE_CAP : SEED_FILE_CAP;
-  const table = prepareSeedCsv(draft.csv, { columns: draft.columns.map(({ name }) => name), cap });
+  const table = prepareSeedCsv(draft.csv, {
+    columns: draft.columns.map(({ name }) => name),
+    cap: SEED_FILE_CAP,
+  });
   mustHaveKey(draft);
   return table;
 }

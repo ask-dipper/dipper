@@ -39,7 +39,7 @@ bespoke tools. Keep standard reports as dashboards (`guide.get` with name
    person for a screenshot if the layout matters, and say that no visual review
    happened. Never claim a visual check without a picture.
 6. **Test the controls.** Exercise the primary interactions with `app.custom.interact` as below. Replay saved checks against the current draft, not a previous edit.
-7. **Check before publishing.** Run `app.custom.check` with `draft: true`.
+7. **Check before publishing.** Run `app.custom.check` with `draft: true`. When it gives `notCompiled`, tell the person the code itself is unchecked.
    Summarize new capabilities, table schema changes, and check results, then
    publish with `app.publish` and the reviewed version only when asked.
 

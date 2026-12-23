@@ -1,4 +1,4 @@
-// `dipper validate`: checks the client repo's files before they are committed or loaded. Each
+// `dipper validate` and workspace.validate: checks the client repo's files before they are committed or loaded. Each
 // kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
 // events.yaml, context.md, skills, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
@@ -9,7 +9,7 @@ import { dateWarnings } from "./cubes/date-check.ts";
 import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
 import { definitionsOf } from "./cube/definitions.ts";
-import type { Config } from "./config.ts";
+import type { Context } from "./command.ts";
 import { readClientConfig } from "./context.ts";
 import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -22,8 +22,13 @@ import { validateSkills } from "./skills/repo.ts";
 import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
 
-/** Report each check in order. A file with warnings alone passes. */
-export async function validateRepo(config: Config): Promise<FileReport[]> {
+/**
+ * Report each check in order. A file with warnings alone passes. It takes the repo and the Cube it
+ * checks, from the config for `dipper validate` or from a request's context for workspace.validate.
+ */
+export async function validateRepo(
+  config: Pick<Context, "repoDir" | "cube">,
+): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),

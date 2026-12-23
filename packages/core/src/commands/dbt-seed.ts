@@ -24,6 +24,7 @@ import { previewed } from "../dbt/publish.ts";
 import { removableKind } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import { feedsModel } from "../surface.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Kept = Type.Object({ ...SeedDraftBody.properties, version: Version });
@@ -55,6 +56,7 @@ async function tableOf(
     if (csv === undefined) {
       throw new CommandError("invalid_input", BOTH);
     }
+    mustFitSurface(context, csv);
     return { csv };
   }
   if (csv !== undefined) {
@@ -74,12 +76,25 @@ async function tableOf(
   return { csv: attached.text, file };
 }
 
+/**
+ * Refuses text too long to pass through an AI model where one wrote it. The CLI and the web app
+ * send as much as a file holds.
+ */
+function mustFitSurface(context: Context, csv: string): void {
+  if (feedsModel(context.surface) && csv.length > PASTE_CAP) {
+    throw new CommandError(
+      "invalid_input",
+      `The CSV is ${csv.length.toLocaleString("en-US")} characters, over ${PASTE_CAP.toLocaleString("en-US")}, the most a seed takes as text here. Ask the person to attach the CSV file to a message in Dipper's chat, or to draft the seed from the CLI.`,
+    );
+  }
+}
+
 const BOTH =
-  "Give the table one way: csv, the text pasted in the chat, or file, the ID of a CSV file attached to a message.";
+  "Give the table one way: csv, the table's text, or file, the ID of a CSV file attached to a message.";
 
 export const dbtSeedDraft = defineCommand({
   name: "dbt.seed.draft",
-  description: `Checks one of the client's dbt seeds, new or changed, and saves it as that seed's draft, replacing the draft it had. A seed is a small table someone hands Dipper as CSV to keep as given, such as a list of regions and their targets, which models then read with ref(). ${ONLY} csv is the table's text pasted in the chat, header row first, at most ${PASTE_CAP.toLocaleString("en-US")} characters. For a CSV file the person attached to a message, give file, its ID, instead of csv: it holds up to ${SEED_FILE_CAP.toLocaleString("en-US")} bytes, and only its header and first rows ever reach you. columns gives each header name, in its order, a warehouse type, a description, and a pii decision. key, where some columns name one row, has dbt test that no two rows share them. Refused, naming the problem, for a header that doesn't match columns or isn't plain snake_case names, or a row with the wrong number of values. A header-only CSV with zero data rows is allowed because columns declares every type explicitly. Changing a published seed replaces its whole table: use dbt.seed.edit instead to add or correct one row. Publishing writes seeds/<seed>.csv and the YAML beside it. Returns the YAML file in full, the CSV's header, first rows, and counts, whether the project has the seed already, and the draft's new version. A seed can't share a name with a model or a snapshot. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't load the seed: draft.check does.`,
+  description: `Checks one of the client's dbt seeds, new or changed, and saves it as that seed's draft, replacing the draft it had. A seed is a small table someone hands Dipper as CSV to keep as given, such as a list of regions and their targets, which models then read with ref(). ${ONLY} csv is the table's text, header row first: at most ${PASTE_CAP.toLocaleString("en-US")} characters pasted in a chat or sent by an AI model, or ${SEED_FILE_CAP.toLocaleString("en-US")} bytes from the CLI. For a CSV file the person attached to a message, give file, its ID, instead of csv: it holds up to ${SEED_FILE_CAP.toLocaleString("en-US")} bytes, and only its header and first rows ever reach you. columns gives each header name, in its order, a warehouse type, a description, and a pii decision. key, where some columns name one row, has dbt test that no two rows share them. Refused, naming the problem, for a header that doesn't match columns or isn't plain snake_case names, or a row with the wrong number of values. A header-only CSV with zero data rows is allowed because columns declares every type explicitly. Changing a published seed replaces its whole table: use dbt.seed.edit instead to add or correct one row. Publishing writes seeds/<seed>.csv and the YAML beside it. Returns the YAML file in full, the CSV's header, first rows, and counts, whether the project has the seed already, and the draft's new version. A seed can't share a name with a model or a snapshot. Where Pipelines builds the project (the client repo has client.yaml), Dipper runs Pipelines' rules check on the draft as it saves it, as dbt.draft does: a draft that fails it is saved all the same, and rules.fix says what to change before drafting again. It doesn't load the seed: draft.check does.`,
   guidance:
     "Offer a seed when someone hands over a small table to keep for later. For a table maintained in a spreadsheet, offer a Google Sheets load instead. To add or correct a seed row, use dbt.seed.edit. For an attached CSV file, pass the ID its attached-file note names as file, never its rows as csv. Propose each column's type, description, and pii decision from the header and the first rows, and draft only once the person confirms them.",
   input: Type.Object(
@@ -134,7 +149,7 @@ const storedKept = developerKept({
     table: Type.Optional(
       Type.Object(TableSummary.properties, {
         description:
-          "An attached file's table, without its every row, in place of its text in the definition.",
+          "A table from an attached file, or one too long to paste, without its every row, in place of its text in the definition.",
       }),
     ),
   }),
@@ -153,14 +168,16 @@ const seedCheck = dbtCheckOf(SEED_DRAFTS, filesOf, {
 });
 
 /**
- * A stored draft as draft.get and draft.discard return it. A table from an attached file shows as
- * its header, first rows, and counts in place of its text, which never passes through the AI model.
+ * A stored draft as draft.get and draft.discard return it. A table from an attached file, or one
+ * too long to paste, shows as its header, first rows, and counts in place of its text, which never
+ * passes through the AI model.
  */
 function shown(value: unknown): unknown {
-  if (
-    !Value.Check(Kept, value) ||
-    (value.definition.file === undefined && !value.definition.rowEdit)
-  ) {
+  if (!Value.Check(Kept, value)) {
+    return value;
+  }
+  const { file, rowEdit: edited, csv: text } = value.definition;
+  if (file === undefined && edited === undefined && text.length <= PASTE_CAP) {
     return value;
   }
   const { csv, rowEdit, ...definition } = value.definition;

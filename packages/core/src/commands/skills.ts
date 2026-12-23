@@ -90,7 +90,7 @@ async function findSkill(name: string, context: Context): Promise<Skill> {
   if (skill === undefined && mayRun(context.person, SKILL_WRITERS)) {
     throw new CommandError(
       "invalid_file",
-      `skills/${name}/SKILL.md has problems: ${problems.join(" ")} Run dipper validate.`,
+      `skills/${name}/SKILL.md has problems: ${problems.join(" ")} Run workspace.validate.`,
     );
   }
   if (skill === undefined || !canRun(skill, context.person)) {

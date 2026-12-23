@@ -29,7 +29,18 @@ const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "model",
-    groups: ["metric", "segment", "dimension", "cube", "model", "mart", "dbt", "draft", "lineage"],
+    groups: [
+      "metric",
+      "segment",
+      "dimension",
+      "cube",
+      "model",
+      "mart",
+      "dbt",
+      "draft",
+      "lineage",
+      "workspace",
+    ],
   },
   {
     name: "apps",

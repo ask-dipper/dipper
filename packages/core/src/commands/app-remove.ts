@@ -1,4 +1,4 @@
-import { AppId } from "@dipper/contracts";
+import { AppId, type App } from "@dipper/contracts";
 import Type from "typebox";
 import { appFile, findApp } from "../apps/files.ts";
 import { listAppRepoFiles } from "../apps/custom/files.ts";
@@ -34,12 +34,46 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
     }
   }
 }
+/**
+ * A custom app's rows live in the database, not the repo, so it can't go while they can't be
+ * reached: a later app with its ID would find them.
+ */
+function mustReachRows(ctx: Context, app: App): void {
+  if ((app.custom?.capabilities.tables ?? []).length > 0 && ctx.customState === undefined) {
+    throw new CommandError(
+      "not_set_up",
+      `${app.title} keeps rows in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
+    );
+  }
+}
+
+/** Clears a custom app's rows, or says why they stay. The app's files are already gone. */
+async function clearRows(ctx: Context, id: string): Promise<{ rowsLeft?: string }> {
+  try {
+    await ctx.customState?.clearApp(id);
+    return {};
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return {
+      rowsLeft: `The app is deleted, but the rows its tables kept are still in Dipper's database: ${reason}`,
+    };
+  }
+}
+
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. A custom app's stored rows go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
-  output: Type.Object({ app: AppId }, strict),
+  output: Type.Object(
+    {
+      app: AppId,
+      rowsLeft: Type.Optional(
+        Type.String({ description: "Set when a custom app's stored rows couldn't be cleared." }),
+      ),
+    },
+    strict,
+  ),
   effects: "write",
   role: "editor",
   mcp: false,
@@ -47,6 +81,7 @@ export const appRemove = defineCommand({
     withRepoChange(ctx, async (change) => {
       const app = await findApp(ctx, id);
       mustEdit(app, ctx.person);
+      mustReachRows(ctx, app);
       await checkUse(ctx, id);
       const primary = appFile(id);
       const extra =
@@ -61,9 +96,7 @@ export const appRemove = defineCommand({
         message: `Remove app "${app.title}"`,
         result: undefined,
       }));
-      if (app.custom !== undefined) {
-        await ctx.customState?.clearApp(id);
-      }
-      return { result: { app: id } };
+      const rows = app.custom === undefined ? {} : await clearRows(ctx, id);
+      return { result: { app: id, ...rows } };
     }),
 });

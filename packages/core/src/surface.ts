@@ -83,8 +83,8 @@ export function connectionOf(surface: Surface): Surface {
   return surface.name === "sandbox" ? (surface.within ?? surface) : surface;
 }
 
-/** Whether the surface hands command results to an AI model. */
-function feedsModel(surface: Surface): boolean {
+/** Whether an AI model writes the surface's commands and reads their results. */
+export function feedsModel(surface: Surface): boolean {
   return surface.name === "mcp" || surface.name === "chat" || surface.name === "sandbox";
 }
 
