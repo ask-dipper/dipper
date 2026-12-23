@@ -89,8 +89,9 @@ export const ChartRequest = Type.Object(
       Type.Object(
         {
           ref: Type.String({
-            pattern: "^q[0-9a-f]{5}$",
-            description: "The existing result's name in this conversation, such as q3f9a1.",
+            pattern: "^q[0-9a-f]{5}(-[1-9][0-9]?)?$",
+            description:
+              "The existing result's name in this conversation, such as q3f9a1, or q3f9a1-2 for the second query a code run showed.",
           }),
         },
         strict,

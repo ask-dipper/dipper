@@ -49,6 +49,8 @@ class Call(_Message):
 
     call: str
     input: dict[str, JsonValue]
+    # Asks Dipper to put its own copy of a query's rows in the run's result. Left out when unset.
+    show: Literal[True] | None = None
 
 
 class Column(_Message):

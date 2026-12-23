@@ -11,6 +11,15 @@ export function resultName(callId: string): string {
   return `q${createHash("sha256").update(callId).digest("hex").slice(0, 5)}`;
 }
 
+/** The name of the nth query a code run showed, counting from 1, such as q3f9a1-2. */
+export const shownName = (run: string, n: number): string => `${run}-${String(n)}`;
+
+/** A result's name, and which of a code run's shown queries it means, if any. */
+export function splitName(ref: string): { readonly run: string; readonly shown?: number } {
+  const [run = "", n] = ref.split("-");
+  return n === undefined ? { run } : { run, shown: Number(n) };
+}
+
 const NAME = /^<tool-result [^>]*\bname="(q[0-9a-f]+)"/;
 
 /** Only the opening label can give the result its name. */

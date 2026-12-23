@@ -72,7 +72,7 @@ import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
-import { codeRun } from "./commands/code.ts";
+import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
 import {
   datasetDimensions,
@@ -383,7 +383,7 @@ export const commands: readonly Command[] = [
   viewScreenshot,
   viewSet,
   ...catalogCommands(() => commands),
-  codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+  ...codeCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 

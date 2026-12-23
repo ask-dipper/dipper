@@ -12,13 +12,19 @@ const SKILLS =
 const READ_ONLY =
   "This connection only reads, even if command.list or the client shows write tools. For changes, use Dipper chat or reconnect with permission to make changes.";
 
+const SCRIPTS =
+  "Chain commands in one Python script by default: pass code to run_read_command for reads, or to run_write_command for reads with draft edits. Use a single command for a single step, query to draw a result for the person, and a call of its own for each publish.";
+
+const NO_SCRIPTS =
+  "Code runs aren't set up on this workspace, so don't pass code: run commands one at a time.";
+
 export function serverInstructions(
   brandContext: string | undefined,
   scope: "read" | "write" = "read",
-  commandIndex?: string,
+  { commandIndex, scripts = false }: { commandIndex?: string | undefined; scripts?: boolean } = {},
 ): string {
   const skills = scope === "write" ? SKILLS : `${SKILLS}\n\n${READ_ONLY}`;
-  const sections = [skills];
+  const sections = [skills, "", scripts ? SCRIPTS : NO_SCRIPTS];
   if (commandIndex !== undefined && commandIndex !== "") {
     sections.push(
       "",

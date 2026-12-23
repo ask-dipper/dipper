@@ -7,7 +7,12 @@ import { Value } from "typebox/value";
 import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { readTranscript, type Transcript } from "../content/transcript.ts";
-import { resultName, tableKindOf, type TableKind } from "../command-runtime/result-label.ts";
+import {
+  resultName,
+  splitName,
+  tableKindOf,
+  type TableKind,
+} from "../command-runtime/result-label.ts";
 import { chartTableOf } from "./shown.ts";
 
 interface Source {
@@ -31,13 +36,15 @@ function queryDates(input: unknown): ChartResult["dates"] {
     : undefined;
 }
 
+type Ref = ReturnType<typeof splitName>;
+
 function rememberCalls(
   message: Extract<Message, { role: "assistant" }>,
-  ref: string,
+  ref: Ref,
   sources: Map<string, Source>,
 ): void {
   for (const block of message.content) {
-    if (block.type !== "toolCall" || resultName(block.id) !== ref) {
+    if (block.type !== "toolCall" || resultName(block.id) !== ref.run) {
       continue;
     }
     const kind = tableKindOf(sourceOf(block));
@@ -50,13 +57,13 @@ function rememberCalls(
   }
 }
 
-function remember(message: Message, ref: string, sources: Map<string, Source>): void {
+function remember(message: Message, ref: Ref, sources: Map<string, Source>): void {
   if (message.role === "assistant") {
     rememberCalls(message, ref, sources);
   } else if (message.role === "toolResult" && !message.isError) {
     const source = sources.get(message.toolCallId);
     if (source !== undefined) {
-      const table = chartTableOf(source.kind, textBlocks(message.content));
+      const table = chartTableOf(source.kind, textBlocks(message.content), ref.shown);
       if (table !== undefined) {
         source.table = { ...table, ...(source.dates === undefined ? {} : { dates: source.dates }) };
       }
@@ -71,11 +78,12 @@ export async function chartResultIn(
   context: Context,
 ): Promise<ChartResult | undefined> {
   const sources = new Map<string, Source>();
+  const wanted = splitName(ref);
   await readTranscript(
     conversation,
     (entry) => {
       for (const message of entry.model ?? []) {
-        remember(message, ref, sources);
+        remember(message, wanted, sources);
       }
     },
     context,
