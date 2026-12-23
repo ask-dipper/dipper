@@ -12,7 +12,8 @@ import type { Browse } from "./browse.ts";
 import type { MetricDraftRow } from "./draft-detail.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { Tag } from "../../components/tag.tsx";
-import { IconTile, Pill } from "./parts.tsx";
+import { Pill } from "../../components/pill.tsx";
+import { IconTile } from "./parts.tsx";
 import { areaOf, areaTitle } from "../../data/metric-area.ts";
 
 const MetricRow = memo(function MetricRow(props: {
