@@ -1,0 +1,22 @@
+.git
+.agents
+.pi
+.claude
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.dg
+**/dist
+**/node_modules
+**/.env
+**/.env.*
+**/dbt/target
+**/dbt/logs
+**/dbt/.user.yml
+**/transform/target
+**/transform/logs
+**/transform/.user.yml
+**/*.duckdb*
+# macOS Finder files; the root .gitignore ignores them, so the check base never has them.
+**/.DS_Store

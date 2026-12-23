@@ -1,0 +1,194 @@
+"""What a source owns in the warehouse and on disk, its deletion (ADR 0061)
+and the declared columns its raw tables lack (ADR 0066).
+
+``source_drop`` deletes what a source turned off left behind. It finds what
+the source owns from the toolkit's registry of sources and the client
+repository's pipes, not from loaded jobs, so it works once the source is
+off: client.yaml no longer lists it, and its jobs are gone.
+"""
+
+import re
+import shutil
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+import dlt
+from analytics_client_config import (
+    CONNECTION_SOURCES,
+    SOURCE_NAMES,
+    load,
+    raw_dataset_name,
+    raw_target_name,
+    renames_for_source,
+)
+from analytics_client_config.pipe_repository import PipeRepository
+from analytics_client_config.pipes import NAME as PIPE_NAME
+
+from analytics_ingestion.client_pipes.check import dataset_name as check_dataset
+from analytics_ingestion.client_pipes.load import dataset_name as pipe_dataset
+from analytics_ingestion.declared_columns import declared
+from analytics_ingestion.kit.add_columns import add_columns
+from analytics_ingestion.kit.drop import drop_coverage, drop_dataset, drop_staging
+from analytics_ingestion.kit.migration_gates import sync_pending_status
+from analytics_ingestion.kit.migrations import MigrationResult, migrate_target
+from analytics_ingestion.kit.raw_assets import pipe_path, source_prefix
+from analytics_ingestion.kit.runtime import (
+    Target,
+    pipe_resource_tag,
+    resource_tag,
+    target,
+)
+from analytics_ingestion.registry import default_registry
+
+CONNECTION = re.compile(r"([a-z][a-z_]*)\.([a-z][a-z0-9_]*)")
+# Connection sources whose toolkit staging reads every connection at once,
+# stg_<source>__<entity> (ADR 0067). Other connection sources have no toolkit
+# staging.
+SHARED_STAGING = default_registry().shared_staging
+
+
+@dataclass(frozen=True)
+class Owned:
+    """What source ``source`` owns, as its jobs name it."""
+
+    source: str
+    # Its kit target: the state folder, and on the local target its DuckDB file.
+    target: str
+    # Its raw dataset, and for a pipe the scratch its checks load.
+    datasets: tuple[str, ...]
+    # The toolkit's staging views are stg_<staging>__<entity>; None for a pipe.
+    staging: str | None
+    # The exclusive-resource tag of its loads and reconciliations.
+    resource: str
+    # Its assets' keys start with this.
+    assets: tuple[str, ...]
+    pipe: bool
+
+
+@dataclass(frozen=True)
+class Dropped:
+    """What a drop deleted, by kind."""
+
+    datasets: list[str]
+    staging: list[str]
+    coverage: int
+    state: bool
+
+
+def owned(env: Mapping[str, str], source: str) -> Owned | None:
+    """What ``source`` owns: a source of the toolkit's, a named connection,
+    or a pipe the client repository has or once had.
+    None for a name the toolkit doesn't know."""
+    resource = resource_tag(source)
+    assets = source_prefix(source)
+    if source in SOURCE_NAMES and source not in CONNECTION_SOURCES:
+        return Owned(
+            source,
+            raw_target_name(source),
+            (raw_dataset_name(source),),
+            source,
+            resource,
+            assets,
+            pipe=False,
+        )
+    connection = CONNECTION.fullmatch(source)
+    if connection is not None and connection[1] in CONNECTION_SOURCES:
+        name = connection[2]
+        datasets = (raw_dataset_name(source),)
+        staging = _connection_staging(env, connection[1], name)
+        return Owned(
+            source,
+            raw_target_name(source),
+            datasets,
+            staging,
+            resource,
+            assets,
+            pipe=False,
+        )
+    if PIPE_NAME.fullmatch(source) and PipeRepository.from_env(env).was_published_pipe(
+        source
+    ):
+        return pipe_owned(source)
+    return None
+
+
+def _connection_staging(env: Mapping[str, str], listed: str, name: str) -> str | None:
+    """The staging a connection's drop deletes: for a source whose staging is
+    shared, the source's once no other connection is left; None otherwise."""
+    if listed not in SHARED_STAGING:
+        return None
+    others = [
+        found
+        for found in load(env).sources.enabled
+        if found.startswith(f"{listed}.") and found != f"{listed}.{name}"
+    ]
+    return None if others else listed
+
+
+def pipe_owned(pipe: str) -> Owned:
+    """What client pipe ``pipe`` owns."""
+    datasets = (pipe_dataset(pipe), check_dataset(pipe))
+    resource = pipe_resource_tag(pipe)
+    # Its one asset; a source's named connections can share raw/<pipe>.
+    asset = pipe_path(pipe)
+    return Owned(pipe, pipe, datasets, None, resource, asset, pipe=True)
+
+
+def local_warehouse(env: Mapping[str, str]) -> Path:
+    return Path(env.get("DUCKDB_PATH", "/var/lib/analytics/working/warehouse.duckdb"))
+
+
+def _drop_staging(env: Mapping[str, str], where: Target, key: str | None) -> list[str]:
+    if key is None:
+        return []
+    schema = f"{where.environment}_staging"
+    if where.warehouse is not None:
+        return drop_staging(where.destination(), schema, key)
+    # Local dbt builds in a separate file. It can outlive the raw file.
+    database = local_warehouse(env)
+    if not database.is_file():
+        return []
+    return drop_staging(dlt.destinations.duckdb(str(database)), schema, key)
+
+
+def drop_source(env: Mapping[str, str], what: Owned) -> Dropped:
+    """Delete what ``what`` owns in the warehouse and its state folder.
+    Raises ``DropFailed`` when the warehouse refuses."""
+    where = target(env, what.target)
+    datasets: list[str] = []
+    staging = _drop_staging(env, where, what.staging)
+    coverage = 0
+    destination = where.existing()
+    if destination is not None:
+        datasets = [d for d in what.datasets if drop_dataset(destination, d)]
+        coverage = drop_coverage(destination, what.source)
+    state = where.root.is_dir()
+    if state:
+        shutil.rmtree(where.root)
+    return Dropped(datasets, staging, coverage, state)
+
+
+def migrate_source(env: Mapping[str, str], source: str) -> list[MigrationResult]:
+    """Execute declared raw schema migrations for ``source``."""
+    config = load(env)
+    renames = renames_for_source(source, config)
+    _ = sync_pending_status(env, config)
+    try:
+        return migrate_target(env, source, renames)
+    finally:
+        _ = sync_pending_status(env, config)
+
+
+def add_declared_columns(env: Mapping[str, str], source: str) -> dict[str, list[str]]:
+    """Add to ``source``'s existing raw tables the columns it declares that
+    they lack (``kit.add_columns``); the names added, by table. The caller
+    migrates the source's legacy raw schemas first (``defs.raw_upgrade``)."""
+    what = owned(env, source)
+    columns = declared(source)
+    if what is None or columns is None:
+        raise ValueError(f"{source} declares no columns")
+    destination = target(env, what.target).existing()
+    if destination is None:
+        return {}
+    return add_columns(destination, what.datasets[0], columns)

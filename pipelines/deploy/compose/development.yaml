@@ -1,0 +1,17 @@
+# Development: Dagster on this machine loads and builds the client's real
+# warehouse with real source credentials. host.yaml adds the ports and the
+# credential mounts; the warehouse's overlay (ducklake.yaml or snowflake.yaml)
+# adds its catalog, storage and credentials.
+services:
+  ingestion:
+    volumes:
+      # Replaces host.yaml's mounts: the source settings folder and the client
+      # git repository are required here.
+      - ${SOURCE_SETTINGS_HOST_DIR:?Set the source settings folder}:/run/secrets/sources:ro
+      - ${CLIENT_REPO_HOST_DIR:?Set the client git repository folder}:/opt/client/repo:ro
+
+  transformations:
+    volumes:
+      # Replaces host.yaml's mount: draft checks, ref-pinned dbt builds, and
+      # client pipes read commits from the client's git repository.
+      - ${CLIENT_REPO_HOST_DIR:?Set the client git repository folder}:/opt/client/repo:ro

@@ -1,0 +1,169 @@
+#!/bin/sh
+# Platform command dispatcher. Resolves the target environment, enforces each
+# command's allowed targets, and runs scripts/platform.d/<command>.sh.
+set -eu
+
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+commands_dir="$repo_root/scripts/platform.d"
+cd "$repo_root"
+
+command_field() {
+    sed -n "s/^# $1: //p" "$2"
+}
+
+usage() {
+    echo "Usage: $0 <local|ci|development> <command> [arguments]"
+    echo
+    echo "Commands:"
+    for command_file in "$commands_dir"/*.sh; do
+        printf '  %-10s %s [%s]\n' "$(basename "$command_file" .sh)" \
+            "$(command_field summary "$command_file")" \
+            "$(command_field targets "$command_file")"
+    done
+}
+
+if [ "${1:-}" = help ] || [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
+    usage
+    exit 0
+fi
+if [ "$#" -lt 2 ]; then
+    usage >&2
+    exit 2
+fi
+
+target=$1
+command_name=$2
+shift 2
+
+command_file="$commands_dir/$command_name.sh"
+case "$command_name" in
+    */*|.*) command_file= ;;
+esac
+if [ -z "$command_file" ] || [ ! -f "$command_file" ]; then
+    echo "Unknown command: $command_name (see '$0 help')" >&2
+    exit 2
+fi
+
+export ANALYTICS_ENVIRONMENT="$target"
+
+# The client repository the stack runs (ADR 0032): its client.yaml and dbt
+# project. Defaults to the sample client; a relative path starts at the
+# repository root.
+client_dir=${CLIENT_DIR:-examples/sample-client}
+if ! CLIENT_DIR=$(CDPATH='' cd -- "$client_dir" 2>/dev/null && pwd); then
+    echo "CLIENT_DIR: $client_dir is not a folder" >&2
+    exit 2
+fi
+export CLIENT_DIR
+
+# Each checkout gets its own stacks, so worktrees do not share volumes. In a
+# folder of a larger repository, the checkout is that repository's folder.
+checkout=$repo_root
+if [ -n "$(git rev-parse --show-prefix 2>/dev/null)" ]; then
+    checkout=$(git rev-parse --show-toplevel)
+fi
+checkout=$(basename "$checkout" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-')
+# Compose files added to deploy/compose/compose.yaml, in order.
+case "$target" in
+    local)
+        # Uses the checkout's local env file if present.
+        export ANALYTICS_PROJECT="${ANALYTICS_PROJECT:-analytics-$checkout}"
+        env_file=deploy/compose/.env.local
+        if [ ! -e "$env_file" ] && [ ! -L "$env_file" ]; then
+            env_file=deploy/compose/.env.local.example
+        fi
+        env_file=${ANALYTICS_ENV_FILE:-$env_file}
+        overlays="host local"
+        ;;
+    ci)
+        export ANALYTICS_PROJECT="${ANALYTICS_PROJECT:-analytics-ci}"
+        env_file=${ANALYTICS_ENV_FILE:-deploy/compose/.env.local.example}
+        overlays=ci
+        [ "${ANALYTICS_GHA_CACHE:-0}" != 1 ] || overlays="$overlays gha-cache"
+        ;;
+    development)
+        # The client's real warehouse, with real credentials, so there is no
+        # fixture fallback: the env file must exist.
+        export ANALYTICS_PROJECT="${ANALYTICS_PROJECT:-analytics-$checkout-development}"
+        env_file=${ANALYTICS_ENV_FILE:-deploy/compose/.env.development}
+        if [ ! -f "$env_file" ]; then
+            echo "Create $env_file from deploy/compose/.env.development.example" >&2
+            exit 2
+        fi
+        # The warehouse's own overlay wires its catalog, storage and credentials.
+        if [ ! -f "$CLIENT_DIR/client.yaml" ]; then
+            echo "CLIENT_DIR: $CLIENT_DIR has no client.yaml" >&2
+            exit 2
+        fi
+        warehouse=$(sed -n "s/^warehouse:[[:space:]]*[\"']\{0,1\}\([a-z]*\).*/\1/p" \
+            "$CLIENT_DIR/client.yaml")
+        if [ -z "$warehouse" ] || [ ! -f "deploy/compose/$warehouse.yaml" ]; then
+            echo "client.yaml warehouse '$warehouse' has no development wiring" >&2
+            exit 2
+        fi
+        overlays="host development $warehouse"
+        ;;
+    *)
+        echo "Unknown target: $target" >&2
+        exit 2
+        ;;
+esac
+
+allowed_targets=$(command_field targets "$command_file")
+case " $allowed_targets " in
+    *" $target "*) ;;
+    *)
+        echo "'$command_name' supports targets: $allowed_targets" >&2
+        exit 2
+        ;;
+esac
+
+# Refuse unsafe files before a command can read or update them, even at cutover.
+python3 scripts/platform_env.py "$target" "$env_file"
+
+# Checks run at low priority, so a machine's real work goes first: check
+# containers take the lowest CPU share (deploy/compose/compose.yaml), and
+# HEAVY_CHECKS_CPUS caps their CPUs. HEAVY_CHECKS_FULL_SPEED=1 runs them, and
+# the queued command below, at normal priority without waiting for runs.
+case "${HEAVY_CHECKS_FULL_SPEED:-0}" in
+    0) ;;
+    1) export ANALYTICS_CHECK_CPU_SHARES=1024 ;;
+    *)
+        echo "HEAVY_CHECKS_FULL_SPEED is 1 or 0, not '$HEAVY_CHECKS_FULL_SPEED'" >&2
+        exit 2
+        ;;
+esac
+
+# On a developer machine, heavy commands wait for their turn: one at a time
+# across every checkout, and across Dipper's checks. Holding the place, they
+# wait while any stack on the machine runs a Dagster run or a one-off load or
+# dbt container, up to HEAVY_CHECKS_YIELD_SECONDS (scripts/active_runs.py).
+# CI machines run one job.
+case "$command_name" in
+    check|verify)
+        if [ -z "${CI:-}" ] && [ -z "${HEAVY_CHECKS_QUEUED:-}" ]; then
+            if [ "${HEAVY_CHECKS_FULL_SPEED:-0}" != 1 ]; then
+                export HEAVY_CHECKS_BEFORE="$repo_root/scripts/active_runs.py"
+            fi
+            exec "$repo_root/scripts/queue.sh" sh "$repo_root/scripts/platform" "$target" "$command_name" "$@"
+        fi
+        ;;
+esac
+
+# Command files call compose to use this target's files and environment.
+compose() {
+    # Overlay names contain no spaces; split them into -f arguments.
+    # shellcheck disable=SC2046,SC2086
+    set -- -f deploy/compose/compose.yaml \
+        $(printf -- '-f deploy/compose/%s.yaml ' $overlays) -- "$@"
+    set -- scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" "$@"
+    case " $overlays " in
+        # The GitHub Actions cache needs the Buildx builder that CI creates.
+        *" gha-cache "*) set -- env BUILDX_BUILDER=analytics-gha python3 "$@" ;;
+        *) set -- python3 "$@" ;;
+    esac
+    "$@"
+}
+
+# shellcheck source=/dev/null
+. "$command_file"
