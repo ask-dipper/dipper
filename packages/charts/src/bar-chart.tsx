@@ -251,11 +251,10 @@ function buildBarContextValue(options: {
   readonly scales: ReturnType<typeof useBarScales>;
   readonly innerWidth: number;
   readonly innerHeight: number;
-  readonly columnWidth: number;
   readonly tooltip: TooltipState;
   readonly reveal: ChartReveal;
 }) {
-  const { core, scales, innerWidth, innerHeight, columnWidth, tooltip, reveal } = options;
+  const { core, scales, innerWidth, innerHeight, tooltip, reveal } = options;
   const { props, width, height, margin, containerRef } = core;
   return {
     data: props.data,
@@ -267,7 +266,6 @@ function buildBarContextValue(options: {
     innerWidth,
     innerHeight,
     margin,
-    columnWidth,
     ...tooltip,
     containerRef,
     lines: scales.lines,
@@ -319,7 +317,6 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     scales,
     innerWidth,
     innerHeight,
-    columnWidth,
     tooltip,
     reveal,
   });

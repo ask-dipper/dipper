@@ -5,11 +5,9 @@ import { Day, type Weekday } from "./calendar.ts";
 import { DateRangeValue, dateRangeProblems } from "./expression.ts";
 
 const UNIT_WORDS = ["day", "week", "month", "quarter", "year"] as const;
-type DateUnit = (typeof UNIT_WORDS)[number];
 
-const UNIT_BY_WORD: ReadonlyMap<string, DateUnit> = new Map(UNIT_WORDS.map((unit) => [unit, unit]));
-
-const SINGLE_PHRASE = /^(this|last|next) (day|week|month|quarter|year)$/;
+const THIS_PHRASE = /^this (day|week|month|quarter|year)$/;
+const SINGLE_PHRASE = /^(last|next) (day|week|month|quarter|year)$/;
 const COUNTED_PHRASE = /^(last|next) (\d+) (completed )?(day|week|month|quarter|year)s?$/;
 
 const FIXED_RANGE_HELP =
@@ -39,46 +37,35 @@ export function isDateInputRef(value: DatasetDateRange): value is string {
   return typeof value === "string" && value.startsWith("$");
 }
 
-function parseSinglePhrase(direction: string, unit: DateUnit): DateRangeValue {
-  if (direction === "this") {
-    return { operator: "in_current", unit };
-  }
-  return {
-    operator: direction === "last" ? "in_last" : "in_next",
-    count: 1,
-    unit,
-    completed: true,
-  };
-}
+const unitOf = (word: string | undefined) => UNIT_WORDS.find((unit) => unit === word);
 
 function parseCountedPhrase(match: RegExpExecArray): DateRangeValue | undefined {
-  const direction = match[1];
-  const count = Number.parseInt(match[2] ?? "", 10);
-  const completed = match[3] !== undefined;
-  const unit = UNIT_BY_WORD.get(match[4] ?? "");
-  if (unit === undefined || !Number.isInteger(count) || count < 1 || count > 1000) {
+  const [, direction, digits = "", completed, word] = match;
+  const count = Number.parseInt(digits, 10);
+  const unit = unitOf(word);
+  if (unit === undefined || count < 1 || count > 1000) {
     return undefined;
   }
   return {
     operator: direction === "last" ? "in_last" : "in_next",
     count,
     unit,
-    ...(completed ? { completed: true } : {}),
+    ...(completed === undefined ? {} : { completed: true }),
   };
 }
 
 function parsePhrase(raw: string): DateRangeValue | undefined {
-  const text = raw.trim().toLowerCase().replace(/\s+/g, " ");
-  if (text === "today") {
-    return { operator: "in_current", unit: "day" };
-  }
-  if (text === "yesterday") {
-    return { operator: "in_last", count: 1, unit: "day", completed: true };
-  }
-  const single = SINGLE_PHRASE.exec(text);
-  const singleUnit = single === null ? undefined : UNIT_BY_WORD.get(single[2] ?? "");
-  if (single?.[1] !== undefined && singleUnit !== undefined) {
-    return parseSinglePhrase(single[1], singleUnit);
+  // Every phrase but "this week" is a counted one: "last week" is "last 1 completed week".
+  const text = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^today$/, "this day")
+    .replace(/^yesterday$/, "last day")
+    .replace(SINGLE_PHRASE, "$1 1 completed $2");
+  const current = unitOf(THIS_PHRASE.exec(text)?.[1]);
+  if (current !== undefined) {
+    return { operator: "in_current", unit: current };
   }
   const counted = COUNTED_PHRASE.exec(text);
   return counted === null ? undefined : parseCountedPhrase(counted);

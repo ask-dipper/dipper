@@ -12,8 +12,7 @@ import {
   format,
   formats,
   labels,
-  fieldFormatProblems,
-  unshownProblems,
+  fieldNamingProblems,
   type Bound,
 } from "./parts.ts";
 const bindings = <F extends TSchema>(field: F) => ({
@@ -58,10 +57,7 @@ function bind(c: SankeyComponent): Bound<Static<typeof answer>> {
   return {
     fields,
     shown: () => fields,
-    fieldProblems: [
-      ...fieldFormatProblems(c, [value]),
-      ...unshownProblems(c.id, "sets a label for", Object.keys(c.labels ?? {}), [value]),
-    ],
+    fieldProblems: fieldNamingProblems(c, [value]),
     datasetProblems: () => [],
     derivedProblems: [],
     unreadable: (cols) => unreadable(c, cols),

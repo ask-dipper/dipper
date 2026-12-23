@@ -218,6 +218,10 @@ interface Formatted {
   readonly formats?: Readonly<Record<string, unknown>> | undefined;
 }
 
+interface Named extends Formatted {
+  readonly labels?: Readonly<Record<string, unknown>> | undefined;
+}
+
 /**
  * The fields a component sets something for that it doesn't show, each as a sentence such as
  * "t totals share, which it doesn't show". One that names no fields shows all.
@@ -244,3 +248,12 @@ export const fieldFormatProblems = (
   shown: readonly string[] | undefined,
 ): string[] =>
   unshownProblems(component.id, "sets a format for", Object.keys(component.formats ?? {}), shown);
+
+/** The formats and then the labels a component sets for fields it doesn't show. */
+export const fieldNamingProblems = (
+  component: Named,
+  shown: readonly string[] | undefined,
+): string[] => [
+  ...fieldFormatProblems(component, shown),
+  ...unshownProblems(component.id, "sets a label for", Object.keys(component.labels ?? {}), shown),
+];

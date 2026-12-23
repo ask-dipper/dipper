@@ -2,18 +2,16 @@
 
 import { scaleLinear, scaleLog } from "@visx/scale";
 import { type ReactNode, useContext, useMemo } from "react";
-import {
-  type ChartContextValue,
-  ChartProvider,
-  type LineConfig,
-  type TooltipState,
-} from "./chart-context.tsx";
+import { ChartProvider, type LineConfig } from "./chart-context.tsx";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains, LogAxes, type LogAxesValue } from "./fixed-domains.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
-import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
+import {
+  buildPlotContext,
+  type TimeSeriesChartInnerProps as FrameProps,
+} from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
-import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
+import { useChartReveal } from "./use-chart-reveal.ts";
 import { EMPTY_PLOT, rangeOf } from "./value-extents.ts";
 import { buildYScales, type YDomain } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
@@ -103,33 +101,6 @@ function useScatterScales(
   return { x, yScales, yScale, xLabels };
 }
 
-function buildScatterContext(
-  props: ScatterChartInnerProps,
-  scales: ReturnType<typeof useScatterScales>,
-  interaction: TooltipState,
-  reveal: ChartReveal,
-): ChartContextValue {
-  const { width, height, data, margin, animationDuration, lines } = props;
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
-  return {
-    ...scales,
-    ...interaction,
-    ...reveal,
-    data,
-    width,
-    height,
-    innerWidth,
-    innerHeight,
-    margin,
-    columnWidth: data.length < 2 ? 0 : innerWidth / (data.length - 1),
-    containerRef: props.containerRef,
-    lines,
-    animationDuration,
-    enterTransition: props.enterTransition,
-  };
-}
-
 export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
   const { width, height, data, margin, animationDuration, children, lines } = props;
   const fixed = useContext(FixedDomains);
@@ -155,7 +126,7 @@ export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
   }
 
   return (
-    <ChartProvider value={buildScatterContext(props, scales, tooltip, reveal)}>
+    <ChartProvider value={buildPlotContext(props, scales, tooltip, reveal)}>
       <ChartSvgFrame
         hasFixedDomains={Object.keys(fixed).length > 0}
         height={height}

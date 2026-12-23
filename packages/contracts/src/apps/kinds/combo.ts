@@ -9,7 +9,7 @@ import {
   colors,
   common,
   Field,
-  fieldFormatProblems,
+  fieldNamingProblems,
   format,
   formats,
   labels,
@@ -121,13 +121,7 @@ function bind(component: ComboComponent): Bound<Static<typeof answer>> {
   return {
     fields,
     fieldProblems: [
-      ...fieldFormatProblems(component, measures),
-      ...unshownProblems(
-        component.id,
-        "sets a label for",
-        Object.keys(component.labels ?? {}),
-        measures,
-      ),
+      ...fieldNamingProblems(component, measures),
       ...unshownProblems(
         component.id,
         "sets a color for",
