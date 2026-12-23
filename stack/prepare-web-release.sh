@@ -5,10 +5,11 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 release=$1
 commit=$2
 tag=$3
+folder=$4
 if [[ ! -d $release ]]; then
   git -C "$root" worktree add --quiet --detach "$release" "$commit"
 fi
-cd "$release"
+cd "$folder"
 if [[ $(git rev-parse HEAD) != "$commit" || -n $(git status --porcelain) ]]; then
   echo "$release is not a clean checkout of $tag. Remove it with git worktree remove, then restart." >&2
   exit 2
