@@ -23,6 +23,9 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   runs from a checkout of the release tag the client's `dipper.env` pins, in
   `~/.dipper/releases/<version>` for stable or `~/.dipper/releases/nightly-<commit>` for nightly
   ([docs/release-policy.md](../docs/release-policy.md)).
+- `toolkit.sh` finds the Pipelines toolkit a client pins for `restart.sh`: the commit in this repo
+  its images were built from, and the contract and Compose files there. `scripts/client-toolkit.test.ts`
+  tests it.
 - `web.sh` is `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: it resolves a client
   folder or name in `../clients`, builds the MCP view, and starts the dev web server through
   `client.sh`.

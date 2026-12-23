@@ -5,13 +5,15 @@
   "oxlint.config.ts": 1,
   "packages/core/src/privacy/redact.test.ts": 1,
   "pyproject.toml": 1,
+  "scripts/client-toolkit.test.ts": 1,
   "scripts/release-push.test.ts": 1,
   "scripts/sync-acme-contract.test.ts": 1,
   "scripts/sync-acme-contract.ts": 2,
-  "stack/e2e-bucket.sh": 7,
-  "stack/e2e.sh": 9,
+  "stack/e2e-bucket.sh": 6,
+  "stack/e2e.sh": 7,
   "stack/e2e/bucket-load.py": 1,
   "stack/e2e/bucket.compose.yaml": 1,
   "stack/e2e/pipelines.compose.yaml": 1,
-  "stack/restart.sh": 10
+  "stack/restart.sh": 1,
+  "stack/toolkit.sh": 4
 }
