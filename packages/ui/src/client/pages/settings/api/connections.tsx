@@ -2,7 +2,7 @@
 // place, and the sources a key can be added for.
 import { listed, type SourceKey, type SourceKeyList } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../../../components/more-menu.tsx";
 import { SearchBox } from "../../../components/search-box.tsx";
@@ -14,7 +14,7 @@ import { LoadingRows } from "./loading.tsx";
 import { AddConnection, NewConnection, type NewSource } from "./new-connection.tsx";
 import { EntryRow, KeyStanding, OpenFormButton } from "./entry-row.tsx";
 import { useFresh } from "./fresh.ts";
-import { sourceKeyText } from "./names.ts";
+import { sourceKeyText, type Reader } from "./names.ts";
 import { connectionForm, NEW_CONNECTION } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useRowForm } from "./row-form.ts";
@@ -31,11 +31,12 @@ export interface ConnectionsProps extends PartProps {
 export function ConnectionsSection(props: ConnectionsProps): ReactNode {
   const { api, opened, canEnter } = props;
   const { load, refresh } = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
-  const [adding, setAdding] = useState<NewSource>();
+  const [adding, setAdding] = useState<{ readonly source: NewSource; readonly turn: number }>();
   const add = useRef<HTMLButtonElement>(null);
   const list = load.state === "loaded" ? load.value : undefined;
   const start = (source: NewSource): void => {
-    setAdding(source);
+    // A new turn starts over, even for the source whose form is open.
+    setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
     opened.open(NEW_CONNECTION);
   };
   return (
@@ -50,8 +51,9 @@ export function ConnectionsSection(props: ConnectionsProps): ReactNode {
       {adding !== undefined && opened.id === NEW_CONNECTION ? (
         <NewConnection
           {...props}
-          key={adding.source}
-          adding={adding}
+          key={adding.turn}
+          adding={adding.source}
+          taken={namesOf(list?.connections ?? [], adding.source)}
           refresh={refresh}
           onClose={() => {
             opened.close();
@@ -65,6 +67,12 @@ export function ConnectionsSection(props: ConnectionsProps): ReactNode {
     </Section>
   );
 }
+
+/** The names a source's connections have already. */
+const namesOf = (connections: readonly SourceKey[], { source }: NewSource): string[] =>
+  connections.flatMap((each) =>
+    each.source === source && each.connection !== undefined ? [each.connection] : [],
+  );
 
 interface ListProps extends ConnectionsProps {
   readonly list: SourceKeyList;
@@ -87,7 +95,7 @@ function Connections({ list, ...props }: ListProps): ReactNode {
     );
   }
   if (list.connections.length === 0) {
-    return <Empty>No connections yet. Add a key to bring in your first source.</Empty>;
+    return <Empty>No connections yet. Add one to bring in your first source.</Empty>;
   }
   const wanted = typed.trim().toLowerCase();
   const shown = list.connections.filter(({ label, sources }) =>
@@ -122,8 +130,15 @@ function aboutText({ sources, on, pipe }: SourceKey): string {
   return whose === undefined ? state : `${state} · ${whose}`;
 }
 
-function standingOf({ set, setBy }: SourceKey["key"]) {
-  return set ? (setBy === undefined ? "server" : "saved") : "none";
+function Standing({
+  row: { key, form },
+  reader,
+}: {
+  readonly row: SourceKey;
+  readonly reader: Reader;
+}): ReactNode {
+  const standing = key.set ? (key.setBy === undefined ? "server" : "saved") : "none";
+  return <KeyStanding standing={standing}>{sourceKeyText(key, form, reader)}</KeyStanding>;
 }
 
 type ConnectionRowProps = Omit<ListProps, "list"> & { readonly connection: SourceKey };
@@ -133,10 +148,12 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
   const { source, connection, label, on, key } = row;
   const form = useRowForm(opened, connectionForm(row.file));
   const editable = row.form && canEnter;
-  const saved = async (): Promise<void> => {
+  const saved = async (here: () => boolean): Promise<void> => {
     await refresh();
     form.setNote(on ? undefined : `Next, ask Dipper in chat to turn ${label} on.`);
-    form.close();
+    if (here()) {
+      form.close();
+    }
     toast(`${label} key saved.`, { success: true });
   };
   const remove = async (): Promise<void> => {
@@ -150,9 +167,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
       name={label}
       about={aboutText(row)}
       note={form.note}
-      standing={
-        <KeyStanding standing={standingOf(key)}>{sourceKeyText(key, row.form, reader)}</KeyStanding>
-      }
+      standing={<Standing row={row} reader={reader} />}
       actions={
         <>
           {editable ? (
@@ -163,17 +178,25 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
               quiet={key.set}
             />
           ) : null}
-          <ConnectionMenu row={row} editable={editable} onAnother={onAnother} onRemove={remove} />
+          <ConnectionMenu
+            row={row}
+            editable={editable}
+            after={form.button}
+            onAnother={onAnother}
+            onRemove={remove}
+          />
         </>
       }
     >
       {form.open && editable ? (
         <ConnectionKeyForm
           api={api}
+          name={label}
           source={source}
           connection={connection}
           onSaved={saved}
-          onCancel={form.close}
+          toast={toast}
+          onCancel={form.cancel}
         />
       ) : null}
     </EntryRow>
@@ -183,15 +206,28 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
 interface ConnectionMenuProps {
   readonly row: SourceKey;
   readonly editable: boolean;
+  /** Has the focus once the menu goes with the key. */
+  readonly after: RefObject<HTMLElement | null>;
   readonly onAnother: (source: NewSource) => void;
   readonly onRemove: () => Promise<void>;
 }
 
-function ConnectionMenu({ row, editable, onAnother, onRemove }: ConnectionMenuProps): ReactNode {
-  const { source, connection, label, on, key } = row;
+function ConnectionMenu(props: ConnectionMenuProps): ReactNode {
+  const { row, editable, after, onAnother, onRemove } = props;
+  const { source, source_label: sourceLabel, connection, label, on, key } = row;
+  // The form opens over the list once the menu has closed, so it can take the focus and be seen.
+  const another = useRef(false);
   return (
     <RowMenu
       name={label}
+      after={after}
+      onCloseAutoFocus={(event) => {
+        if (another.current) {
+          event.preventDefault();
+          another.current = false;
+          onAnother({ source, label: sourceLabel, connections: true });
+        }
+      }}
       remove={
         key.set
           ? {
@@ -207,7 +243,7 @@ function ConnectionMenu({ row, editable, onAnother, onRemove }: ConnectionMenuPr
         <DropdownMenuItem
           className={MENU_ITEM}
           onSelect={() => {
-            onAnother({ source, label, connections: true });
+            another.current = true;
           }}
         >
           <PlusIcon className="size-4" />

@@ -1,7 +1,7 @@
 // The keys admins enter for AI providers and TypeSafe. Each is sealed under a key made from the
 // server's sign-in secret, in the stack's data folder and never the client repo, and is tied to
-// the address it was entered for: at any other address it is as good as gone. Only server code
-// opens one, to send it.
+// the whole base URL it was entered for, path included, since a gateway may serve another account at
+// another path: at any other address it is as good as gone. Only server code opens one, to send it.
 import { hkdfSync, randomUUID } from "node:crypto";
 import { open, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { CommandError } from "../errors.ts";
 import { privateDirectory, readPrivateText, restrictDirectory } from "../private-files.ts";
 import { ifMissing } from "../repo/files.ts";
 import { strict } from "../strict.ts";
-import { originOf } from "./base-url.ts";
+import { parseBaseUrl } from "./base-url.ts";
 import { aiPreset } from "./presets.ts";
 import { ProviderId, TYPESAFE, type AiKeyStatus } from "./schemas.ts";
 
@@ -22,7 +22,7 @@ export const TYPESAFE_ORIGIN = "https://api.typesafe.ai";
 
 interface NewAiKey {
   readonly provider: string;
-  /** The provider's base URL, whose origin is the only place the key is ever sent. */
+  /** The provider's base URL, and the only place the key is ever sent. */
   readonly address: string;
   readonly key: string;
   /** The email of the person who entered it. */
@@ -30,7 +30,7 @@ interface NewAiKey {
   readonly setAt: Date;
 }
 
-/** The keys Dipper holds. `address` is the provider's base URL now, or its origin. */
+/** The keys Dipper holds. `address` is the provider's base URL now. */
 export interface AiKeys {
   /** Whether this server can keep a key: it has a sign-in secret and a data folder. */
   readonly canSave: boolean;
@@ -60,7 +60,7 @@ const Note = Type.Object(
   {
     setBy: Type.String(),
     setAt: Type.String(),
-    origin: Type.String(),
+    address: Type.String(),
     ending: Type.Optional(Type.String({ maxLength: 4 })),
   },
   strict,
@@ -69,9 +69,9 @@ type Note = Static<typeof Note>;
 
 const KeyFile = Type.Object({ note: Note, sealed: Type.String() }, strict);
 
-/** What the seal holds. The provider and origin are in it so a file can't be moved or edited. */
+/** What the seal holds. The provider and address are in it so a file can't be moved or edited. */
 const Sealed = Type.Object(
-  { provider: Type.String(), origin: Type.String(), key: Type.String({ minLength: 1 }) },
+  { provider: Type.String(), address: Type.String(), key: Type.String({ minLength: 1 }) },
   strict,
 );
 
@@ -170,8 +170,8 @@ interface Vault {
   readonly secret: Uint8Array;
 }
 
-/** The provider's saved key, when it opens and belongs to this provider at this origin. */
-async function readSaved(vault: Vault, provider: string, origin: string): Promise<Saved> {
+/** The provider's saved key, when it opens and belongs to this provider at this address. */
+async function readSaved(vault: Vault, provider: string, address: string): Promise<Saved> {
   const text = await keyFileText(vault.folder, provider);
   if (text === undefined) {
     return { state: "none" };
@@ -184,7 +184,7 @@ async function readSaved(vault: Vault, provider: string, origin: string): Promis
   const opened = await unseal(file.sealed, vault.secret);
   const sealed = opened === undefined ? undefined : parseJson(Sealed, opened);
   const fits =
-    sealed?.provider === provider && sealed.origin === origin && note.origin === sealed.origin;
+    sealed?.provider === provider && sealed.address === address && note.address === sealed.address;
   return fits ? { state: "saved", note, key: sealed.key } : { state: "unreadable", note };
 }
 
@@ -200,7 +200,7 @@ type KeyConfig = Pick<Config, "auth" | "dataDir" | "aiServerKeys" | "decisions">
 
 /** The key set on the server, which counts only at the provider's own address. */
 interface ServerKeys {
-  readonly has: (provider: string, origin: string) => boolean;
+  readonly has: (provider: string, address: string) => boolean;
   readonly read: (provider: string) => string | undefined;
 }
 
@@ -209,16 +209,12 @@ function serverKeysOf(
   read: (provider: string) => string | undefined,
 ): ServerKeys {
   return {
-    has: (provider, origin) => {
+    has: (provider, address) => {
       if (provider === TYPESAFE) {
-        return decisions !== undefined && origin === TYPESAFE_ORIGIN;
+        return decisions !== undefined && address === TYPESAFE_ORIGIN;
       }
       const preset = aiPreset(provider);
-      return (
-        preset !== undefined &&
-        aiServerKeys.includes(provider) &&
-        originOf(preset.baseUrl) === origin
-      );
+      return preset !== undefined && aiServerKeys.includes(provider) && preset.baseUrl === address;
     },
     read: (provider) => (provider === TYPESAFE ? decisions?.key : read(provider)),
   };
@@ -233,17 +229,17 @@ export function cannotKeepKeys(): CommandError {
 
 async function saveKey(
   vault: Vault,
-  { provider, address, key: typed, setBy, setAt }: NewAiKey,
+  { provider, address: typedAddress, key: typed, setBy, setAt }: NewAiKey,
 ): Promise<AiKeyStatus> {
   checkProvider(provider);
   const key = cleanKey(typed);
-  const origin = originOf(address);
-  const payload = new TextEncoder().encode(JSON.stringify({ provider, origin, key }));
+  const address = parseBaseUrl(typedAddress);
+  const payload = new TextEncoder().encode(JSON.stringify({ provider, address, key }));
   const sealed = await new CompactEncrypt(payload).setProtectedHeader(HEADER).encrypt(vault.secret);
   const note: Note = {
     setBy,
     setAt: setAt.toISOString(),
-    origin,
+    address,
     ...(key.length >= SHOWS_ENDING ? { ending: key.slice(-4) } : {}),
   };
   await writeKeyFile(vault.folder, provider, `${JSON.stringify({ note, sealed })}\n`);
@@ -266,28 +262,28 @@ export function aiKeysOf(
       ? undefined
       : { folder, secret: sealingKey(auth.secret) };
   const server = serverKeysOf(config, serverKey);
-  const saved = async (provider: string, origin: string): Promise<Saved> => {
+  const saved = async (provider: string, address: string): Promise<Saved> => {
     checkProvider(provider);
-    return vault === undefined ? { state: "none" } : readSaved(vault, provider, origin);
+    return vault === undefined ? { state: "none" } : readSaved(vault, provider, address);
   };
   return {
     canSave: vault !== undefined,
-    hasServerKey: (provider, address) => server.has(provider, originOf(address)),
-    status: async (provider, address) => {
-      const origin = originOf(address);
-      const found = await saved(provider, origin);
+    hasServerKey: (provider, address) => server.has(provider, parseBaseUrl(address)),
+    status: async (provider, baseUrl) => {
+      const address = parseBaseUrl(baseUrl);
+      const found = await saved(provider, address);
       if (found.state !== "none") {
         return savedStatus(found.state, found.note);
       }
-      return { source: server.has(provider, origin) ? "server" : "none" };
+      return { source: server.has(provider, address) ? "server" : "none" };
     },
-    open: async (provider, address) => {
-      const origin = originOf(address);
-      const found = await saved(provider, origin);
+    open: async (provider, baseUrl) => {
+      const address = parseBaseUrl(baseUrl);
+      const found = await saved(provider, address);
       if (found.state === "saved") {
         return found.key;
       }
-      return found.state === "none" && server.has(provider, origin)
+      return found.state === "none" && server.has(provider, address)
         ? server.read(provider)
         : undefined;
     },

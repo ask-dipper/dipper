@@ -299,6 +299,24 @@ export function mayRun(person: Person, command: Gate): boolean {
 /** What the checks read of a command. */
 type Checks<I extends TSchema> = Pick<CommandSpec<I, TSchema>, "name" | keyof Gate | "input">;
 
+/** The role a command needs, and who else it lets in. */
+function whoRuns({
+  name,
+  role,
+  orAdmin,
+  orSupport,
+}: Pick<Gate, "role" | "orAdmin" | "orSupport"> & {
+  readonly name: string;
+}): string {
+  const others = [
+    ...(orAdmin === true ? ["an admin"] : []),
+    ...(orSupport === true ? ["Dipper's support account"] : []),
+  ];
+  const last = others.pop();
+  const listed = others.map((each) => `, ${each}`).join("");
+  return `${name} needs the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}.`;
+}
+
 /**
  * The checks every command runs first: the caller's role and required account flags, then the
  * input.
@@ -309,12 +327,7 @@ function checkCall<I extends TSchema>(
   context: Context,
 ): { readonly ok: true; readonly input: Static<I> } | Failure {
   if (!hasRoleFor(context.person, spec)) {
-    const admin = spec.orAdmin === true ? ", an admin" : "";
-    const who = spec.orSupport === true ? ", or Dipper's support account" : "";
-    return failure(
-      "forbidden",
-      `${spec.name} needs the ${spec.role} role or higher${admin}${who}.`,
-    );
+    return failure("forbidden", whoRuns(spec));
   }
   if (!mayRun(context.person, spec)) {
     const who =

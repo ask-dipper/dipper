@@ -39,6 +39,14 @@ export function LoadingAi(): ReactNode {
               </div>
             </div>
           ))}
+          <div className="flex items-start justify-between gap-6 px-5 py-4">
+            <div className="flex flex-1 flex-col gap-2.5 py-0.5">
+              <Block className="h-3.5 w-60" />
+              <Block className="h-3 w-full max-w-lg" />
+              <Block className="h-3 w-64" />
+            </div>
+            <Block className="mt-0.5 h-5 w-9 rounded-full" />
+          </div>
         </Shape>
       </Section>
       <Section title="AI providers">

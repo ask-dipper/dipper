@@ -1,5 +1,6 @@
 import { dynamicSummary, type Weekday } from "@dipper/contracts";
 import type { Context } from "../command.ts";
+import { atLimit } from "../usage/generation.ts";
 import { dynamicResult } from "./dynamic-result.ts";
 import { listAppIds, readApp } from "./files.ts";
 import { placedComponents } from "./tree.ts";
@@ -9,6 +10,16 @@ interface SummaryPass {
   readonly weekStart: Weekday;
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
   readonly report: (error: unknown) => void;
+}
+
+/**
+ * The owner to write as. None while they are at their own limit: a refusal of theirs isn't saved
+ * for the others who read the summary, so each pass would read its data again for nothing.
+ */
+async function writerOf(pass: SummaryPass, owner: string): Promise<Context | undefined> {
+  const ctx = await pass.contextOf(owner);
+  const reached = ctx?.ledger === undefined ? undefined : await atLimit(ctx, ctx.ledger);
+  return reached === "person" ? undefined : ctx;
 }
 
 /** Warm published defaults as the owner. A different audience or filter combination is
@@ -27,7 +38,7 @@ export async function runDueSummaries(pass: SummaryPass): Promise<number> {
     if (!cards.length) {
       continue;
     }
-    const ctx = await pass.contextOf(read.app.owner);
+    const ctx = await writerOf(pass, read.app.owner);
     if (!ctx) {
       continue;
     }

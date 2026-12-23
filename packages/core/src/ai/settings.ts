@@ -60,25 +60,33 @@ export function rolesOf(config: AiConfig, provider: string): AiRole[] {
   );
 }
 
-/** What Dipper knows of the provider's models: its catalog's, then the ones saved in the config. */
+/**
+ * What Dipper knows of the provider's models: its catalog's, then the ones saved in the config that
+ * the catalog doesn't have.
+ */
 export function knownModels(
   { aiCatalog }: Pick<Context, "aiCatalog">,
   { aiProviders }: Pick<AiConfig, "aiProviders">,
   provider: string,
 ): AiModel[] {
-  const known = [...(aiCatalog?.known(provider) ?? []), ...configuredModels(aiProviders, provider)];
-  return [...new Map(known.map((each) => [each.model, each])).values()];
+  const known = aiCatalog?.known(provider) ?? [];
+  const names = new Set(known.map(({ model }) => model));
+  const saved = configuredModels(aiProviders, provider).filter(({ model }) => !names.has(model));
+  return [...known, ...saved.map((each) => aiCatalog?.find(each.model) ?? each)];
 }
 
-/** What Dipper knows of a model. What an admin saved of it counts before the catalog. */
+/**
+ * What Dipper knows of a model. Its catalog counts before what an admin saved, as it does for what
+ * a model costs, so a model saved before the catalog had it goes by the catalog.
+ */
 export function findModel(
   { aiCatalog }: Pick<Context, "aiCatalog">,
   { aiProviders }: Pick<AiConfig, "aiProviders">,
   model: string,
 ): AiModel | undefined {
   return (
-    configuredModels(aiProviders, providerIdOf(model)).find((each) => each.model === model) ??
-    aiCatalog?.find(model)
+    aiCatalog?.find(model) ??
+    configuredModels(aiProviders, providerIdOf(model)).find((each) => each.model === model)
   );
 }
 
@@ -183,11 +191,12 @@ function chatState(
 function routingOf(
   { models }: AiConfig,
   pinnedModel: string | undefined,
-  typesafe: AiKeyStatus,
+  { fast, typesafe }: Pick<AiSettings, "fast" | "typesafe">,
 ): AiSettings["routing"] {
   const chosen = routingChosen(models);
   // A model the server was started with answers everything.
-  return { on: chosen && pinnedModel === undefined && HAS_KEY.has(typesafe.source), chosen };
+  const works = pinnedModel === undefined && fast.ready && HAS_KEY.has(typesafe.source);
+  return { on: chosen && works, chosen };
 }
 
 function thinkingOf({ models }: AiConfig): AiSettings["thinking"] {
@@ -215,7 +224,7 @@ export async function aiSettings(context: Context, config: AiConfig): Promise<Ai
     ...(pinnedModel === undefined ? {} : { pinnedModel }),
     regular,
     fast,
-    routing: routingOf(config, pinnedModel, typesafe),
+    routing: routingOf(config, pinnedModel, { fast, typesafe }),
     thinking: thinkingOf(config),
     providers,
     typesafe,

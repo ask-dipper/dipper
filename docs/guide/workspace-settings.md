@@ -73,10 +73,10 @@ Changes apply from the next message. A new regular model is for new
 conversations: ones already under way keep theirs.
 
 **To use your own gateway or a model you host,** choose **Add provider**, then
-**Another OpenAI or Anthropic compatible provider…**. Give it a name, its base
-URL and its request format. For a model Dipper doesn’t know, enter its price, so
-your spending limits count it. A key belongs to the address it was entered for.
-If you move a provider to another address, enter its key again.
+**Another provider, by its address…**. It can be any service that takes OpenAI
+or Anthropic requests. Give it a name, its base URL and its request format. For a model Dipper doesn’t know, enter its price, so
+your spending limits count it. A key belongs to the full address it was entered for.
+If you change any part of a provider’s address, enter its key again.
 
 Everything people ask, and the results Dipper reads to answer, goes to the
 provider you choose. Check that provider’s terms before you add it.

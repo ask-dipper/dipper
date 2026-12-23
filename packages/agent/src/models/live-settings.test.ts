@@ -48,6 +48,23 @@ async function workspace(settings = "") {
 const saver = (keys: AiKeys) => async (provider: string, address: string, key: string) =>
   keys.save({ provider, address, key, setBy: "maya@acme.com", setAt: new Date() });
 
+/** The settings alone, on pi-ai's own models. */
+async function settingsFor(config: Config) {
+  const pi = builtinModels();
+  return openSettings({
+    read: async () => readClientConfig(config.repoDir),
+    keys: aiKeysOf(config),
+    network: { privateHosts: [], local: true },
+    base: pi,
+    builtin: pi,
+    localCodex: false,
+    jev: "jev-test",
+    onError: (error) => {
+      throw error;
+    },
+  });
+}
+
 async function open(config: Config, options: Parameters<typeof openAgent>[1] = {}): Promise<Agent> {
   const agent = await openAgent(config, options);
   onTestFinished(async () => agent.close());
@@ -82,11 +99,23 @@ describe("the next message, with no restart", () => {
     const agent = await open(config);
     const { id } = await agent.create(SAM);
     expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
-    await save("mine", server.origin, KEY);
+    await save("mine", `${server.origin}/v1`, KEY);
     expect(await say(agent, id)).toMatchObject({ type: "agent", text: "OK" });
-    await save("mine", server.origin, NEXT_KEY);
+    await save("mine", `${server.origin}/v1`, NEXT_KEY);
     await say(agent, id);
     expect(keysSent(server)).toEqual([`Bearer ${KEY}`, `Bearer ${NEXT_KEY}`]);
+  });
+
+  it("asks no AI model once an admin turned chat off, though its key is still there", async () => {
+    const server = await startModelServer();
+    const provider = `ai_providers:\n${custom("mine", server, "    keyless: true\n")}`;
+    const { config, write } = await workspace(chosen("mine/mine-large") + provider);
+    const agent = await open(config);
+    const { id } = await agent.create(SAM);
+    await say(agent, id);
+    await write(provider);
+    expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
+    expect(server.asked).toHaveLength(1);
   });
 
   it("turns chat on once an admin chooses a model", async () => {
@@ -95,7 +124,7 @@ describe("the next message, with no restart", () => {
     const agent = await open(config);
     expect(agent.available()).toBe(false);
     expect(agent.summaryWriter).toBeUndefined();
-    await save("mine", server.origin, KEY);
+    await save("mine", `${server.origin}/v1`, KEY);
     await write(
       `models: { primary: mine/mine-large, fast: mine/mine-large }\nai_providers:\n${custom("mine", server)}`,
     );
@@ -212,12 +241,17 @@ describe("a key", () => {
     const { config, write, save } = await workspace(
       `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", first)}`,
     );
-    await save("mine", first.origin, KEY);
+    await save("mine", `${first.origin}/v1`, KEY);
     const agent = await open(config);
     const { id } = await agent.create(SAM);
     await say(agent, id);
-    await write(`${chosen("mine/mine-large")}ai_providers:\n${custom("mine", second)}`);
-    expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
+    // Another account's path on the same host is another address too.
+    const nearby = custom("mine", first).replace("/v1", "/other/v1");
+    for (const elsewhere of [custom("mine", second), nearby]) {
+      await write(`${chosen("mine/mine-large")}ai_providers:\n${elsewhere}`);
+      expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
+    }
+    expect(first.asked).toHaveLength(1);
     expect(second.asked).toEqual([]);
   });
 
@@ -279,7 +313,7 @@ describe("a key", () => {
     expect((await ask()).stopReason).toBe("error");
     expect(server.asked).toEqual([]);
 
-    await save("openai", server.origin, KEY);
+    await save("openai", `${server.origin}/v1`, KEY);
     await live.refresh();
     await ask();
     expect(keysSent(server)).toEqual([`Bearer ${KEY}`]);
@@ -296,7 +330,7 @@ describe("a key", () => {
     const { config, save } = await workspace(
       `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", server)}`,
     );
-    await save("mine", server.origin, KEY);
+    await save("mine", `${server.origin}/v1`, KEY);
     const agent = await open(config);
     const { id } = await agent.create(SAM);
     const events: AgentEvent[] = [];
@@ -308,6 +342,27 @@ describe("a key", () => {
     expect(said).not.toContain(KEY);
   });
 
+  it("isn't repeated when a long error is cut inside it", async () => {
+    const server = await startModelServer();
+    const { config, save } = await workspace(
+      `${chosen("mine/mine-large")}ai_providers:\n${custom("mine", server)}`,
+    );
+    await save("mine", `${server.origin}/v1`, KEY);
+    const live = await settingsFor(config);
+    const model = live.models.getModel("mine", "mine-large");
+    if (model === undefined) {
+      throw new Error("The model is gone.");
+    }
+    // pi-ai cuts the error at 4,000 characters, here one short of the key's end.
+    const before = "x".repeat(4001 - '{"message":"'.length - KEY.length);
+    const body = JSON.stringify({ error: { message: `${before}${KEY} and more` } });
+    server.replies.push(() => ({ status: 401, body }));
+    const { errorMessage = "" } = await live.models.completeSimple(model, { messages: [] });
+    expect(errorMessage).toContain("[key]");
+    expect(errorMessage).not.toContain(KEY.slice(0, 8));
+    expect(errorMessage.length).toBeLessThanOrEqual(4003);
+  });
+
   it("goes in Anthropic's header to a server of that format", async () => {
     const server = await startModelServer();
     const { config, save } = await workspace(`${chosen("mine/mine-large")}ai_providers:
@@ -316,7 +371,7 @@ describe("a key", () => {
     base_url: ${server.origin}/v1
     models: [{ id: mine-large, price: { input: 2, output: 10 } }]
 `);
-    await save("mine", server.origin, KEY);
+    await save("mine", `${server.origin}/v1`, KEY);
     const agent = await open(config);
     const { id } = await agent.create(SAM);
     expect(await say(agent, id)).toMatchObject({ text: "OK" });
@@ -369,7 +424,7 @@ describe("what Dipper knows of AI models", () => {
     const { aiCatalog } = await open(config);
     expect(await aiCatalog?.test("mine/mine-large")).toMatchObject({ ok: false });
     expect(server.asked).toEqual([]);
-    await save("mine", server.origin, KEY);
+    await save("mine", `${server.origin}/v1`, KEY);
     const passed = await aiCatalog?.test("mine/mine-large");
     expect(passed).toMatchObject({ ok: true, usage: { inputTokens: 1000 } });
     server.replies.push(() => ({ status: 401, body: `{"error":{"message":"No: ${KEY}"}}` }));

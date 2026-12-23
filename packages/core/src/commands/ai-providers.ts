@@ -167,7 +167,7 @@ export const aiKeyRemove = defineCommand({
 export const aiProviderSave = defineCommand({
   name: "ai.provider.save",
   description:
-    "Adds an AI provider that takes OpenAI or Anthropic requests, such as your own gateway, or changes where a provider's requests go. A key belongs to the address it was entered for, so moving to another host deletes the saved key.",
+    "Adds an AI provider that takes OpenAI or Anthropic requests, such as your own gateway, or changes where a provider's requests go. A key belongs to the address it was entered for, so any change of address deletes the saved key.",
   example: { name: "Acme gateway", api: "openai-completions", baseUrl: "https://ai.acme.com/v1" },
   input: AiProviderInput,
   output: AiSettings,

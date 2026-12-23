@@ -57,27 +57,32 @@ interface EntryRowProps {
 export function EntryRow(props: EntryRowProps): ReactNode {
   const { icon, name, tags, about, standing, actions, note, children } = props;
   return (
-    <li className="flex flex-col gap-3 px-5 py-3.5">
-      <div className="flex items-center gap-4">
+    <li className="@container flex flex-col gap-4 px-5 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @lg:flex-nowrap">
         {icon}
-        <div className="grid min-w-0 flex-1 grid-cols-[9fr_11fr] items-center gap-4">
+        <div className="grid min-w-0 flex-1 basis-48 grid-cols-1 items-center gap-x-4 gap-y-1 @lg:grid-cols-[9fr_11fr]">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-medium wrap-anywhere text-foreground">
               {name}
-              {tags}
+              {tags === undefined ? null : (
+                <span className="-my-1 flex flex-wrap gap-1.5">{tags}</span>
+              )}
             </span>
             <span className="text-[12.5px] wrap-anywhere text-fg-3">{about}</span>
           </div>
           {standing}
         </div>
-        <div className="flex w-[156px] shrink-0 items-center justify-end gap-1">{actions}</div>
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 @lg:w-[156px]">
+          {actions}
+        </div>
       </div>
       {note === undefined ? null : (
         <p role="status" className="text-[12.5px] text-pretty text-fg-2">
           {note}
         </p>
       )}
-      {children}
+      {/* The form starts where the name does. */}
+      {icon === undefined ? children : <div className="empty:hidden @lg:pl-11">{children}</div>}
     </li>
   );
 }

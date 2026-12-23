@@ -15,10 +15,10 @@ import { JevSection } from "./jev.tsx";
 import { LimitsSection } from "./limits.tsx";
 import { ModelsSection } from "./models.tsx";
 import { useOpened } from "./opened.ts";
-import type { AiProps, ApiSettingsApi } from "./page-state.ts";
+import { followedByChat, type ApiSettingsApi } from "./page-state.ts";
 import { ProvidersSection } from "./providers.tsx";
 import { LoadingAi } from "./loading.tsx";
-import { TopLine } from "./top-line.tsx";
+import { TopLine, type TopLineProps } from "./top-line.tsx";
 
 interface ApiSettingsProps {
   readonly api: ApiSettingsApi;
@@ -37,7 +37,8 @@ function useJump(ready: boolean): void {
   }, [ready, hash]);
 }
 
-export function ApiSettingsSection({ api, session }: ApiSettingsProps): ReactNode {
+export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): ReactNode {
+  const api = useMemo(() => followedByChat(calls), [calls]);
   const { load, keep, refresh } = useFresh(useCallback(async () => api.getAiSettings(), [api]));
   const usage = useFresh(useCallback(async () => api.usageStatus(), [api]));
   const clock = useClock(api);
@@ -47,6 +48,7 @@ export function ApiSettingsSection({ api, session }: ApiSettingsProps): ReactNod
     () => (clock === undefined ? undefined : { ...clock, email: session.current }),
     [clock, session],
   );
+  const spent = usage.load.state === "loaded" ? usage.load.value : undefined;
   useJump(load.state === "loaded" && usage.load.state !== "loading" && reader !== undefined);
   return (
     <div className="flex flex-col gap-5">
@@ -69,7 +71,9 @@ export function ApiSettingsSection({ api, session }: ApiSettingsProps): ReactNod
               </Section>
             )}
           >
-            {(settings) => <AiParts {...{ api, settings, opened, reader, toast, keep, refresh }} />}
+            {(settings) => (
+              <AiParts {...{ api, settings, opened, reader, toast, keep, refresh }} usage={spent} />
+            )}
           </Loaded>
           <div data-part="limits" className="scroll-mt-20">
             <LimitsSection api={api} usage={usage} toast={toast} />
@@ -87,10 +91,10 @@ export function ApiSettingsSection({ api, session }: ApiSettingsProps): ReactNod
   );
 }
 
-function AiParts(props: AiProps): ReactNode {
+function AiParts({ usage, ...props }: TopLineProps): ReactNode {
   return (
     <>
-      <TopLine {...props} />
+      <TopLine {...props} usage={usage} />
       <ModelsSection {...props} />
       <ProvidersSection {...props} />
       <JevSection {...props} />

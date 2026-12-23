@@ -124,6 +124,11 @@ describe("a saved key that can't be used", () => {
     "https://eu.api.openai.com/v1",
     "https://api.openai.com:8443/v1",
     "http://api.openai.com/v1",
+    // One gateway may serve an account at each path.
+    "https://api.openai.com/v2",
+    "https://api.openai.com/V1",
+    "https://api.openai.com/v1/other",
+    "https://api.openai.com",
   ])("is never sent to another address: %s", async (address) => {
     await save();
     expect(await unreadable(keysWith(), "openai", address)).toEqual({
@@ -132,9 +137,10 @@ describe("a saved key that can't be used", () => {
     });
   });
 
-  it("still goes to another path of its own address", async () => {
-    await save();
-    expect(await keysWith().open("openai", "https://api.openai.com/v2")).toBe(KEY);
+  it("still goes to its own address written with a slash on the end", async () => {
+    await save("acme", `${GATEWAY}/`);
+    expect(await keysWith().open("acme", GATEWAY)).toBe(KEY);
+    expect(await keysWith().open("acme", "https://AI.acme.com:443/v1/")).toBe(KEY);
   });
 
   it("is unreadable once the sign-in secret changes", async () => {
@@ -164,7 +170,7 @@ describe("a saved key that can't be used", () => {
       text.replace("https://api.openai.com", "https://evil.example"),
     );
     expect(await unreadable(keysWith())).toMatchObject({ source: "unreadable" });
-    expect(await unreadable(keysWith(), "openai", "https://evil.example")).toMatchObject({
+    expect(await unreadable(keysWith(), "openai", "https://evil.example/v1")).toMatchObject({
       source: "unreadable",
     });
   });
@@ -245,6 +251,10 @@ describe("a key set on the server", () => {
     const keys = keysWith({ aiServerKeys: ["openai"] });
     expect(await keys.status("openai", GATEWAY)).toEqual({ source: "none" });
     expect(await keys.open("openai", GATEWAY)).toBeUndefined();
+    const nearby = "https://api.openai.com/v2";
+    expect(keys.hasServerKey("openai", nearby)).toBe(false);
+    expect(await keys.open("openai", nearby)).toBeUndefined();
+    expect(await keys.open("openai", `${OPENAI}/`)).toBe("server-key-of-openai");
   });
 
   it("is never read for a custom provider or one with no key", async () => {

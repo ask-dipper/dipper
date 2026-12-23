@@ -40,8 +40,13 @@ const press =
 /** Chat is on, with keys from a person, from the server, and none for Jev. */
 export const Everything: Story = {};
 
+/** Nobody has asked anything yet, so nothing is spent. */
+const NOTHING_SPENT = { ...USAGE, spentUsd: 0, percentOfCeiling: 0, overageUsd: 0, people: [] };
+
 /** A new workspace: no key anywhere, and one thing to do. */
-export const NewWorkspace: Story = { args: { api: apiWith(AI_NEW) } };
+export const NewWorkspace: Story = {
+  args: { api: apiWith(AI_NEW, sampleAi(AI_NEW, NOTHING_SPENT)) },
+};
 
 /** The key is in, so one button turns chat on. */
 export const ReadyToTurnOn: Story = {
@@ -98,8 +103,43 @@ export const ModelPrice: Story = {
   },
 };
 
+/** A price someone entered here, shown again to correct. */
+export const EnteredPrice: Story = {
+  play: async (context) => {
+    await press(/^Regular model:/u)(context);
+    await userEvent.click(
+      await within(document.body).findByRole("option", { name: /^Acme Small/u }),
+    );
+  },
+};
+
+/** A search before any provider has a key. */
+export const SearchWithoutKeys: Story = {
+  args: { api: apiWith(AI_NEW) },
+  play: async (context) => {
+    await press(/^Regular model:/u)(context);
+    await userEvent.type(
+      await within(document.body).findByPlaceholderText(/^Search models/u),
+      "gpt-5",
+    );
+  },
+};
+
 /** What a model said when it was tried. */
 export const Tried: Story = { play: press("Try Claude Large") };
+
+/** Turned on while the fast model has no key. */
+export const RoutingWaitsForFast: Story = {
+  args: {
+    api: apiWith({
+      ...AI_SETTINGS,
+      fast: { ...AI_SETTINGS.fast, ready: false },
+      routing: { on: false, chosen: true },
+      typesafe: { source: "server" },
+      providers: [ANTHROPIC, { ...FIREWORKS, key: { source: "none" } }, GATEWAY],
+    }),
+  },
+};
 
 /** Turned on with no key for Jev yet. */
 export const RoutingWaits: Story = {
@@ -127,7 +167,7 @@ export const AddingCustomProvider: Story = {
   play: async (context) => {
     await press("Add provider")(context);
     await userEvent.click(
-      await within(document.body).findByRole("menuitem", { name: /^Another OpenAI/u }),
+      await within(document.body).findByRole("menuitem", { name: /^Another provider/u }),
     );
   },
 };
@@ -197,12 +237,12 @@ export const LoweringLimit: Story = {
 export const EnteringConnectionKey: Story = { play: press("Add key for Klaviyo") };
 
 /** The sources a key can be added for. */
-export const AddingConnection: Story = { play: press("Add a key") };
+export const AddingConnection: Story = { play: press("Add connection") };
 
 /** A source with named connections asks for a name first. */
 export const NamingConnection: Story = {
   play: async (context) => {
-    await press("Add a key")(context);
+    await press("Add connection")(context);
     await userEvent.click(
       await within(document.body).findByRole("option", { name: "Google Sheets" }),
     );

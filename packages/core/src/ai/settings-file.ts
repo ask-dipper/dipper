@@ -233,5 +233,6 @@ export function configuredModels(providers: AiProvidersSettings, provider: strin
     reasoning: model.reasoning ?? null,
     price: model.price,
     known: true,
+    entered: true,
   }));
 }

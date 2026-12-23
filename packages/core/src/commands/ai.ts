@@ -80,7 +80,9 @@ async function modelsOf(
   );
   // An admin chose these by name, so they stay whether or not the provider lists them.
   const listed = new Set(list.models.map(({ model }) => model));
-  const left = configuredModels(config.aiProviders, id).filter(({ model }) => !listed.has(model));
+  const left = configuredModels(config.aiProviders, id)
+    .filter(({ model }) => !listed.has(model))
+    .map((each) => findModel(context, config, each.model) ?? each);
   return { ...list, models: [...list.models, ...left] };
 }
 

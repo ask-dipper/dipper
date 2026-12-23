@@ -23,8 +23,9 @@ interface KeeperParts {
 
 export interface ModelKeeper {
   /**
-   * The model the conversation's next turn runs on, with the settings read again. Undefined when
-   * neither its own nor the regular one can answer.
+   * The model the conversation's next turn runs on, with the settings read again. Undefined while
+   * chat is off, whatever keys there still are, and when neither its own nor the regular one can
+   * answer.
    */
   readonly next: (conversation: Conversation) => Promise<ModelRef | undefined>;
   /** Moves the conversation if it has to. Throws ModelNotReady when no model can answer. */
@@ -39,6 +40,9 @@ const same = (a: ModelRef | undefined, b: ModelRef): boolean =>
 export function modelKeeper({ live, models, harness, onRouting }: KeeperParts): ModelKeeper {
   const next = async (conversation: Conversation): Promise<ModelRef | undefined> => {
     await live.refresh();
+    if (live.now().available === false) {
+      return undefined;
+    }
     const { model } = await conversation.agent(context);
     if (model !== undefined && (await live.ready(model))) {
       return model;

@@ -18,8 +18,10 @@ export const TYPESAFE_URL = "https://api.typesafe.ai";
 /** The provider half of provider/model. */
 export const providerId = (model: string): string => model.slice(0, model.indexOf("/"));
 
-export const providerOf = (settings: AiSettings, model: string): AiProvider | undefined =>
-  settings.providers.find(({ id }) => id === providerId(model));
+export const providerOf = (
+  settings: Pick<AiSettings, "providers">,
+  model: string,
+): AiProvider | undefined => settings.providers.find(({ id }) => id === providerId(model));
 
 /** The host an address points to, which is where a key goes. */
 export function hostOf(url: string): string {
@@ -52,7 +54,7 @@ export function aiKeyText(key: AiKeyStatus, reader: Reader): string {
     case "none":
       return "No key";
     case "unreadable":
-      return "Enter the key again. Its address or the server’s secret changed.";
+      return "No longer works. Its address or the server’s secret changed.";
   }
 }
 

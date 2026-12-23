@@ -15,7 +15,7 @@ import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
-import type { ChatApi, Message } from "./chat-api.ts";
+import { forgetStatus, type ChatApi, type Message } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
 export type { ChatController } from "./chat-controller.ts";
 import { createChatSession, type ChatHost } from "./chat-session.ts";
@@ -62,6 +62,10 @@ function showChoice(event: StreamEvent): void {
 }
 
 function reportChanges(tool: string): void {
+  if (tool.startsWith("ai.")) {
+    // Pages read again as the write is reported, and then the server has to be asked.
+    forgetStatus();
+  }
   reportWrote();
   if (tool.startsWith("event.")) {
     reportEventsChanged();

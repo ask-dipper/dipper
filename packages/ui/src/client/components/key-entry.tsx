@@ -109,16 +109,18 @@ function inputProps(field: KeyEntryField, text: string, onChange: (value: string
   };
 }
 
-/** What a field asks for, and what went wrong with a file chosen for it. */
+/** What a field asks for, and what went wrong with a file chosen for it or with the key in it. */
 function FieldNotes({
+  id,
   field,
   entry,
 }: {
+  readonly id: string;
   readonly field: KeyEntryField;
   readonly entry: KeyValue;
 }): ReactNode {
   return (
-    <>
+    <div id={id} className="flex flex-col gap-1.5">
       <p className="text-[12px] wrap-anywhere text-fg-3">
         {field.description}
         {field.kind === "json" && field.secret
@@ -131,7 +133,7 @@ function FieldNotes({
         </p>
       ) : null}
       <Problem text={entry.problem} />
-    </>
+    </div>
   );
 }
 
@@ -150,6 +152,8 @@ export function FieldInput({
   const id = useId();
   const common = {
     id,
+    "aria-describedby": `${id}-notes`,
+    "aria-invalid": entry.problem !== undefined,
     // Leave fields unnamed so a native form submission cannot include keys.
     required: field.required,
     autoComplete: "off",
@@ -186,7 +190,7 @@ export function FieldInput({
           {secretJson ? <ChooseKeyFile label={field.label} onChange={onChange} /> : null}
         </div>
       )}
-      <FieldNotes field={field} entry={entry} />
+      <FieldNotes id={`${id}-notes`} field={field} entry={entry} />
     </div>
   );
 }

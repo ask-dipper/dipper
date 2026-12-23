@@ -29,23 +29,25 @@ const NOT_AMOUNT = "Enter an amount in dollars, such as 150, or leave it blank."
 export function LimitField(props: LimitFieldProps): ReactNode {
   const { id, label, amount, blank, says, warn, onSave, onDone } = props;
   const [typed, setTyped] = useState<string>();
-  const [wrong, setWrong] = useState(false);
+  /** What was last entered, so a problem shows only beside the amount that had it. */
+  const [sent, setSent] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const { busy, problem, run } = useAction({ again: true });
   const text = typed ?? amountText(amount);
   const next = amountOf(text);
+  const wrong = sent === text && next === undefined;
   const changed = next !== amount;
   const shown = changed || onDone !== undefined;
   const done = (): void => {
     setTyped(undefined);
-    setWrong(false);
+    setSent(undefined);
     input.current?.focus();
     onDone?.();
   };
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    setSent(text);
     if (next === undefined) {
-      setWrong(true);
       return;
     }
     run(async () => {
@@ -74,15 +76,12 @@ export function LimitField(props: LimitFieldProps): ReactNode {
           value={text}
           readOnly={busy}
           autoFocus={onDone !== undefined}
-          onValue={(value) => {
-            setWrong(false);
-            setTyped(value);
-          }}
+          onValue={setTyped}
         />
         <SaveOrCancel shown={shown} busy={busy} changed={changed} onCancel={done} />
       </span>
       <Consequence warning={changed && next !== undefined ? warn?.(next) : undefined} says={says} />
-      <Problem text={wrong ? NOT_AMOUNT : problem} />
+      <Problem text={wrong ? NOT_AMOUNT : sent === text ? problem : undefined} />
     </form>
   );
 }

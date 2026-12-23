@@ -97,6 +97,7 @@ describe("source keys for an admin who only views", () => {
     expect(list.connections.find(({ source }) => source === "klaviyo")).toEqual({
       source: "klaviyo",
       label: "Klaviyo",
+      source_label: "Klaviyo",
       file: "klaviyo.json",
       sources: ["klaviyo"],
       form: true,
@@ -159,6 +160,7 @@ describe("source keys for an admin who only views", () => {
         {
           source: "helpdesk",
           label: "Helpdesk",
+          source_label: "Helpdesk",
           pipe: true,
           on: true,
           form: true,
@@ -229,6 +231,7 @@ describe("source.key.list", () => {
         source: "bigquery",
         connection: "vendor",
         label: "BigQuery Vendor",
+        source_label: "BigQuery",
         on: false,
         key: { set: true },
       },

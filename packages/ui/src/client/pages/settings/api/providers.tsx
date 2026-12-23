@@ -1,6 +1,6 @@
 // The AI providers: each one in use with where its key stands, and the ones to add. A provider
 // Dipper comes with shows once it has a key, an address of its own, or a role.
-import type { AiProvider, AiProviderInput } from "@dipper/core/browser";
+import type { AiProvider, AiProviderInput, AiRole } from "@dipper/core/browser";
 import { LinkIcon, PlusIcon, Undo2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
@@ -19,6 +19,7 @@ import { KeyRow } from "./key-row.tsx";
 import { hostOf, ROLE_NAMES } from "./names.ts";
 import { keyForm } from "./opened.ts";
 import type { AiProps } from "./page-state.ts";
+import { useFirstOf } from "./row-form.ts";
 import { RemoveItem } from "./row-menu.tsx";
 import { ProviderDialog } from "./provider-dialog.tsx";
 
@@ -63,7 +64,7 @@ export function ProvidersSection(props: AiProps): ReactNode {
     >
       <ul className="divide-y">
         {shown.map((provider) => (
-          <ProviderRow key={provider.id} {...props} provider={provider} />
+          <ProviderRow key={provider.id} {...props} provider={provider} addRef={add} />
         ))}
       </ul>
       {adding ? (
@@ -130,7 +131,7 @@ function AddProvider({ buttonRef, others, onPick, onCustom }: AddProviderProps):
         ))}
         {others.length === 0 ? null : <DropdownMenuSeparator />}
         <DropdownMenuItem className={MENU_ITEM} onSelect={onCustom}>
-          Another OpenAI or Anthropic compatible provider…
+          Another provider, by its address…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -141,9 +142,17 @@ type Asking = "edit" | "reset" | "remove";
 
 interface ProviderRowProps extends AiProps {
   readonly provider: AiProvider;
+  /** Add provider, which has the focus once the row goes. */
+  readonly addRef: RefObject<HTMLButtonElement | null>;
 }
 
-function ProviderRow({ provider, ...props }: ProviderRowProps): ReactNode {
+/** What stops once the provider's key is removed. A model in use may stop it from being removed. */
+const losingText = ({ name, uses }: AiProvider): string =>
+  uses.some((role) => role !== "fallback")
+    ? "A model in use runs on this key, so choose another model first, unless a key is also set on the server."
+    : `Dipper can’t use ${name}’s models without one, unless a key is set on the server.`;
+
+function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNode {
   const [asking, setAsking] = useState<Asking>();
   const menu = useRef<HTMLButtonElement>(null);
   const { id, name, baseUrl, keysUrl, uses, keyless } = provider;
@@ -159,13 +168,16 @@ function ProviderRow({ provider, ...props }: ProviderRowProps): ReactNode {
           <Tag key={role}>{ROLE_NAMES[role]}</Tag>
         ))}
         about={<span title={baseUrl}>{hostOf(baseUrl)}</span>}
-        losing={`Dipper can’t use ${name}’s models without one, unless a key is set on the server.`}
+        losing={losingText(provider)}
+        rowRef={addRef}
+        goes={!inUse(provider)}
         more={provider.api === null ? undefined : <ProviderItems of={provider} ask={setAsking} />}
       />
       {asking === undefined ? null : (
         <ProviderChange
           {...props}
           provider={provider}
+          addRef={addRef}
           asking={asking}
           menuRef={menu}
           onClose={() => {
@@ -177,6 +189,15 @@ function ProviderRow({ provider, ...props }: ProviderRowProps): ReactNode {
   );
 }
 
+/** What has to change before a provider can be removed: first a role this page can change. */
+function removeFirst(uses: readonly AiRole[]): string | undefined {
+  const role = uses.find((each) => each !== "fallback");
+  if (role !== undefined) {
+    return `Choose another ${ROLE_NAMES[role].toLowerCase()} first`;
+  }
+  return uses.length === 0 ? undefined : "dipper.config.yaml names it for the backup model";
+}
+
 /** The menu's items about the provider itself, over the one about its key. */
 function ProviderItems({
   of: { custom, baseUrl, defaultBaseUrl, uses },
@@ -186,7 +207,6 @@ function ProviderItems({
   readonly ask: (asking: Asking) => void;
 }): ReactNode {
   const moved = defaultBaseUrl !== undefined && defaultBaseUrl !== baseUrl;
-  const [role] = uses;
   return (
     <>
       <DropdownMenuItem
@@ -212,11 +232,7 @@ function ProviderItems({
       {custom ? (
         <RemoveItem
           label="Remove provider…"
-          first={
-            role === undefined
-              ? undefined
-              : `Choose another ${ROLE_NAMES[role].toLowerCase()} first`
-          }
+          first={removeFirst(uses)}
           onSelect={() => {
             ask("remove");
           }}
@@ -234,7 +250,8 @@ interface ProviderChangeProps extends ProviderRowProps {
 
 /** The dialog for a change to the provider itself. */
 function ProviderChange(props: ProviderChangeProps): ReactNode {
-  const { api, provider, asking, menuRef, refresh, opened, toast } = props;
+  const { api, provider, asking, menuRef, addRef, refresh, opened, toast } = props;
+  const returnFocusTo = useFirstOf(menuRef, addRef);
   const { id, name, defaultBaseUrl = "", key } = provider;
   const askKey = useRef(false);
   const onClose = (): void => {
@@ -248,14 +265,14 @@ function ProviderChange(props: ProviderChangeProps): ReactNode {
     const after = await refresh();
     const now = after?.providers.find((each) => each.id === id);
     // The key went with the old address, so ask for the new one's.
-    askKey.current = key.source === "saved" && now !== undefined && now.key.source !== "saved";
+    askKey.current = key.source === "saved" && now?.keyless === false && now.key.source !== "saved";
     toast(done, { success: true });
   };
   if (asking === "edit") {
     return (
       <ProviderDialog
         provider={provider}
-        returnFocusTo={menuRef}
+        returnFocusTo={returnFocusTo}
         onSave={async (input) => change(api.saveAiProvider(input), `${name} saved.`)}
         onClose={onClose}
       />
@@ -276,7 +293,7 @@ function ProviderChange(props: ProviderChangeProps): ReactNode {
           : { label: "Remove provider", busy: "Removing…" }
       }
       destructive={!reset}
-      returnFocusTo={menuRef}
+      returnFocusTo={returnFocusTo}
       onSubmit={async () =>
         reset
           ? change(api.saveAiProvider({ id, baseUrl: null }), `${name} is on its own address.`)

@@ -2,7 +2,7 @@
 // has named ones, then fill in its fields.
 import type { SourceKeyList } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import {
   Command,
@@ -13,6 +13,7 @@ import {
 } from "../../../../vendor/shadcn/command.tsx";
 import { Input } from "../../../../vendor/shadcn/input.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../vendor/shadcn/popover.tsx";
+import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { onEscape } from "../../../components/key-entry.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
 import { ConnectionKeyForm } from "./connection-form.tsx";
@@ -36,13 +37,13 @@ export function AddConnection({ others, buttonRef, onPick }: AddConnectionProps)
       <PopoverTrigger asChild>
         <Button ref={buttonRef} size="sm" variant="ghost" className="-my-1 text-[13px] text-fg-2">
           <PlusIcon />
-          Add a key
+          Add connection
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         sideOffset={6}
-        aria-label="Add a key"
+        aria-label="Add connection"
         className="w-72 overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
           if (leaving.current) {
@@ -81,17 +82,33 @@ export function AddConnection({ others, buttonRef, onPick }: AddConnectionProps)
 
 interface NewConnectionProps extends PartProps {
   readonly adding: NewSource;
+  /** The names its connections have already. */
+  readonly taken: readonly string[];
   readonly refresh: () => Promise<unknown>;
   readonly onClose: () => void;
 }
 
 /** The new connection, over the list, until its key is saved. */
 export function NewConnection(props: NewConnectionProps): ReactNode {
-  const { api, adding, refresh, toast, onClose } = props;
+  const { api, adding, taken, refresh, toast, onClose } = props;
   const [connection, setConnection] = useState<string>();
   const ready = !adding.connections || connection !== undefined;
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Until a field takes the focus, the panel has it, so Escape works while the form is read.
+    if (panel.current?.contains(document.activeElement) === false) {
+      panel.current.focus();
+    }
+  }, [connection]);
   return (
-    <div className="flex flex-col gap-3 border-b px-5 py-4">
+    <div
+      ref={panel}
+      role="group"
+      aria-label={`New ${adding.label} key`}
+      tabIndex={-1}
+      className="@container flex flex-col gap-3 border-b px-5 py-4 outline-none"
+      onKeyDown={onEscape(onClose)}
+    >
       <div className="flex items-center gap-4">
         <SourceIcon kind="library" name={adding.source} />
         <span className="text-[13.5px] font-medium">
@@ -101,24 +118,35 @@ export function NewConnection(props: NewConnectionProps): ReactNode {
           )}
         </span>
       </div>
-      {ready ? (
-        <ConnectionKeyForm
-          api={api}
-          source={adding.source}
-          connection={connection}
-          onSaved={async () => {
-            await refresh();
-            onClose();
-            toast(`${adding.label} key saved. Ask Dipper in chat to turn it on.`, {
-              success: true,
-              ms: 8000,
-            });
-          }}
-          onCancel={onClose}
-        />
-      ) : (
-        <NameConnection label={adding.label} onName={setConnection} onCancel={onClose} />
-      )}
+      <div className="@lg:pl-11">
+        {ready ? (
+          <ConnectionKeyForm
+            api={api}
+            name={adding.label}
+            source={adding.source}
+            connection={connection}
+            onSaved={async (here) => {
+              await refresh();
+              if (here()) {
+                onClose();
+              }
+              toast(`${adding.label} key saved. Ask Dipper in chat to turn it on.`, {
+                success: true,
+                ms: 8000,
+              });
+            }}
+            toast={toast}
+            onCancel={onClose}
+          />
+        ) : (
+          <NameConnection
+            label={adding.label}
+            taken={taken}
+            onName={setConnection}
+            onCancel={onClose}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -127,18 +155,33 @@ const CONNECTION = /^[a-z][a-z0-9_]*$/u;
 
 interface NameConnectionProps {
   readonly label: string;
+  readonly taken: readonly string[];
   readonly onName: (name: string) => void;
   readonly onCancel: () => void;
 }
 
-function NameConnection({ label, onName, onCancel }: NameConnectionProps): ReactNode {
+/** What the name typed so far means. */
+function nameHint(label: string, name: string, taken: boolean): string {
+  if (name === "") {
+    return `You can connect ${label} more than once. A short name tells them apart.`;
+  }
+  if (!CONNECTION.test(name)) {
+    return "Start with a letter, and use only letters, digits, and underscores.";
+  }
+  return taken
+    ? `${label} already has a connection called ${name}. Change its key in its own row.`
+    : `Its tables load into raw_${name}.`;
+}
+
+function NameConnection({ label, taken, onName, onCancel }: NameConnectionProps): ReactNode {
   const id = useId();
   const [typed, setTyped] = useState("");
   const name = typed
     .trim()
     .toLowerCase()
     .replaceAll(/[\s-]+/gu, "_");
-  const right = CONNECTION.test(name);
+  const used = taken.includes(name);
+  const right = CONNECTION.test(name) && !used;
   return (
     <form
       className="flex max-w-xl flex-col gap-3"
@@ -160,19 +203,19 @@ function NameConnection({ label, onName, onCancel }: NameConnectionProps): React
           autoFocus
           autoComplete="off"
           spellCheck={false}
-          placeholder="vendor"
+          placeholder="second_store"
+          aria-invalid={used}
           aria-describedby={`${id}-hint`}
           value={typed}
           onChange={(event) => {
             setTyped(event.target.value);
           }}
         />
-        <p id={`${id}-hint`} className="text-[12.5px] text-pretty text-fg-3">
-          {right
-            ? `Its tables load into raw_${name}.`
-            : typed.trim() === ""
-              ? `You can connect ${label} more than once. A short name tells them apart.`
-              : "Start with a letter, and use only letters, digits, and underscores."}
+        <p
+          id={`${id}-hint`}
+          className={cn("text-[12.5px] text-pretty", used ? "text-destructive" : "text-fg-3")}
+        >
+          {nameHint(label, name, used)}
         </p>
       </div>
       <div className="flex gap-2">

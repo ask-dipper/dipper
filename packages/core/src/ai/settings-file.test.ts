@@ -136,7 +136,7 @@ describe("resolveProviders", () => {
   it("gives the config's models as known ones", async () => {
     const { aiProviders } = await read(GATEWAY);
     expect(configuredModels(aiProviders, "acme-gateway")).toMatchObject([
-      { model: "acme-gateway/acme/large", name: "Acme Large", known: true },
+      { model: "acme-gateway/acme/large", name: "Acme Large", known: true, entered: true },
       { model: "acme-gateway/tiny", name: "tiny", contextWindow: null, known: true },
     ]);
     expect(configuredModels(aiProviders, "groq")).toEqual([]);

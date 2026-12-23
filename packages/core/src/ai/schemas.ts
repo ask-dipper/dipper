@@ -71,6 +71,12 @@ export const AiModel = Type.Object({
     description:
       "Whether Dipper knows its price and limits. False: ai.models.set needs them in details.",
   }),
+  entered: Type.Optional(
+    Type.Boolean({
+      description:
+        "True when an admin typed its details, since Dipper's own catalog doesn't have the model.",
+    }),
+  ),
 });
 export type AiModel = Static<typeof AiModel>;
 
@@ -146,7 +152,8 @@ export const AiSettings = Type.Object({
   routing: Type.Object({
     on: Type.Boolean({ description: "Whether simple conversations go to the fast model." }),
     chosen: Type.Boolean({
-      description: "Whether it is turned on. It works only once TypeSafe has a key too.",
+      description:
+        "Whether it is turned on. It works only once TypeSafe has a key and the fast model can answer.",
     }),
   }),
   thinking: Type.Object({ regular: ThinkingLevel, fast: OrNull(ThinkingLevel) }),

@@ -5,13 +5,12 @@ import { isMap, isSeq, type Document } from "yaml";
 import { editClientConfig, removeIn } from "../client-config.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { checkBaseUrl, originOf } from "./base-url.ts";
+import { checkBaseUrl } from "./base-url.ts";
 import { PUBLIC_ONLY } from "./network.ts";
 import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "./presets.ts";
 import { resolveProvider } from "./providers.ts";
 import type { AiModelDetails, AiModelsInput, AiProviderInput, AiRole } from "./schemas.ts";
 import {
-  findModel,
   isReady,
   keyStatusOf,
   modelIdOf,
@@ -125,11 +124,7 @@ function idFor({ aiProviders }: AiConfig, { id, name }: AiProviderInput): string
 /** Whether the provider's saved key is no longer for where its requests go. */
 function losesKey(before: AiConfig, id: string, after: Saved): boolean {
   const provider = resolveProvider(before.aiProviders, id);
-  return (
-    provider === undefined ||
-    after.keyless ||
-    originOf(provider.baseUrl) !== originOf(after.address)
-  );
+  return provider === undefined || after.keyless || provider.baseUrl !== after.address;
 }
 
 /** Saves the provider, and deletes its key when that was entered for another address. */
@@ -167,6 +162,14 @@ export const ROLE_WORDS: Readonly<Record<AiRole, string>> = {
   fallback: "backup",
 };
 
+/** Why a provider stays while the role's model is its own. Only the file names a backup model. */
+function inUse(role: AiRole, provider: string): string {
+  const word = ROLE_WORDS[role];
+  return role === "fallback"
+    ? `The backup model in dipper.config.yaml is one of ${provider}'s. Change models.fallback there first.`
+    : `The ${word} model is one of ${provider}'s. Choose another ${word} model first.`;
+}
+
 /** Forgets a provider an admin added, with its models and its key. */
 export async function removeProvider(context: Context, id: string): Promise<void> {
   await editClientConfig(
@@ -184,11 +187,7 @@ export async function removeProvider(context: Context, id: string): Promise<void
       }
       const [role] = rolesOf(config, id);
       if (role !== undefined) {
-        const word = ROLE_WORDS[role];
-        throw new CommandError(
-          "conflict",
-          `The ${word} model is one of ${provider.name}'s. Choose another ${word} model first.`,
-        );
+        throw new CommandError("conflict", inUse(role, provider.name));
       }
       removeIn(doc, ["ai_providers", id], 0);
       return { message: `Remove AI provider ${provider.name}`, result: undefined };
@@ -261,13 +260,23 @@ function keepDetails(
   config: AiConfig,
   { model, details }: Choice,
 ): void {
-  const known = findModel(context, config, model);
-  const saved = (config.aiProviders[providerIdOf(model)]?.models ?? []).some(
+  // Dipper's own price counts, so what anyone types of a model it knows would change nothing.
+  if (context.aiCatalog?.find(model) !== undefined) {
+    return;
+  }
+  const provider = providerIdOf(model);
+  const saved = (config.aiProviders[provider]?.models ?? []).some(
     ({ id }) => id === modelIdOf(model),
   );
-  if (details !== undefined && (saved || known === undefined)) {
+  if (context.aiCatalog === undefined && aiPreset(provider) !== undefined && !saved) {
+    throw new CommandError(
+      "not_set_up",
+      "The command line can't look up AI models. Choose this one in Dipper's Settings or in chat.",
+    );
+  }
+  if (details !== undefined) {
     writeModel(doc, model, details);
-  } else if (known === undefined) {
+  } else if (!saved) {
     refuse(
       `Dipper doesn't know what ${model} costs. Give its price per million tokens in details, so limits count it.`,
     );

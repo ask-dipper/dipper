@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { ActionDialog } from "../../../components/action-dialog.tsx";
 import { MENU_ITEM, MoreMenu } from "../../../components/more-menu.tsx";
+import { useFirstOf } from "./row-form.ts";
 
 interface RemoveKeyProps {
   /** What changes once the key is gone. */
@@ -17,6 +18,10 @@ interface RowMenuProps {
   readonly name: string;
   /** The menu's button, for another dialog that gives the focus back to it. */
   readonly menuRef?: RefObject<HTMLButtonElement | null> | undefined;
+  /** What has the focus once the menu itself goes, as it does with its last item. */
+  readonly after?: RefObject<HTMLElement | null> | undefined;
+  /** As the menu closes, for an item that sends the focus somewhere else. */
+  readonly onCloseAutoFocus?: ((event: Event) => void) | undefined;
   /** For a key that is there to remove. */
   readonly remove: RemoveKeyProps | undefined;
   /** What else can be done, over the key's own item. */
@@ -24,16 +29,23 @@ interface RowMenuProps {
 }
 
 /** The row's menu, or its empty place, so the buttons beside it line up. */
-export function RowMenu({ name, menuRef, remove, children }: RowMenuProps): ReactNode {
+export function RowMenu(props: RowMenuProps): ReactNode {
+  const { name, menuRef, after, onCloseAutoFocus, remove, children } = props;
   const own = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
   const trigger = menuRef ?? own;
+  const returnFocusTo = useFirstOf(trigger, after);
   if (remove === undefined && (children === undefined || children === null)) {
-    return <span aria-hidden="true" className="size-8" />;
+    return <span aria-hidden="true" className="hidden size-8 @lg:block" />;
   }
   return (
     <>
-      <MoreMenu label={`More for ${name}`} triggerRef={trigger} menuClassName="w-56">
+      <MoreMenu
+        label={`More for ${name}`}
+        triggerRef={trigger}
+        menuClassName="w-56"
+        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+      >
         {children}
         {remove === undefined ? null : (
           <RemoveItem
@@ -51,7 +63,7 @@ export function RowMenu({ name, menuRef, remove, children }: RowMenuProps): Reac
           description={`${remove.effect} This can’t be undone, but you can enter the key again.`}
           submit={{ label: "Remove key", busy: "Removing…" }}
           destructive
-          returnFocusTo={trigger}
+          returnFocusTo={returnFocusTo}
           onSubmit={remove.onRemove}
           onClose={() => {
             setAsking(false);

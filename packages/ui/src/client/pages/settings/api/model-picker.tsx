@@ -1,6 +1,7 @@
 // The searchable list of models for one of the two roles, by provider, with what each reads and
 // costs. A provider with no key is there too, with the way to add one. A model Dipper has no price
-// for asks for it here before it can be chosen.
+// for asks for it here before it can be chosen, and one whose price was entered here shows it again
+// to correct.
 import type { AiModel, AiModelsInput, AiProvider } from "@dipper/core/browser";
 import { CheckIcon, ImageIcon, PlusIcon } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -43,7 +44,10 @@ export interface ModelPickerProps {
   readonly children: ReactNode;
 }
 
-const COLUMNS = "grid w-full grid-cols-[minmax(0,1fr)_4rem_4rem_4rem] items-center gap-3";
+/** In a narrow window the context size goes first, so a model's name can still be read. */
+const COLUMNS =
+  "grid w-full grid-cols-[minmax(0,1fr)_3rem_3rem] items-center gap-2 @md:grid-cols-[minmax(0,1fr)_4rem_4rem_4rem] @md:gap-3";
+const WIDE_ONLY = "hidden @md:block";
 
 export function ModelPicker(props: ModelPickerProps): ReactNode {
   const { label, open, onOpen, onChoose, children } = props;
@@ -53,11 +57,11 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
     <Popover open={open} onOpenChange={onOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
-        align="start"
+        align="end"
         sideOffset={6}
         aria-label={label}
         collisionPadding={16}
-        className="w-[min(600px,calc(100vw-2rem))] overflow-hidden p-0"
+        className="w-[max(var(--radix-popover-trigger-width),min(560px,calc(100vw-2rem)))] overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
           if (leaving.current) {
             event.preventDefault();
@@ -103,10 +107,10 @@ function Panel(props: ModelPickerProps): ReactNode {
       typed={typed}
       setTyped={setTyped}
       onPick={(model) => {
-        if (model.known) {
-          onChoose({ model: model.model });
-        } else {
+        if (!model.known || model.entered === true) {
           setAsked(model);
+        } else {
+          onChoose({ model: model.model });
         }
       }}
     />
@@ -126,30 +130,25 @@ function Models(props: ModelsProps): ReactNode {
     () => modelGroups(providers, lists, typed, all),
     [providers, lists, typed, all],
   );
-  const keyless = withoutKey(providers, typed);
   const none = groups.every(({ models, loading }) => models.length === 0 && !loading);
   // A provider that gave no list can still have the model, whatever the others matched.
   const unlisted = groups.filter(
     ({ models, loading, problem }) =>
       models.length === 0 && !loading && (none || problem !== undefined),
   );
+  // With nothing to show, every provider a key would open is a way on, whatever its name.
+  const named = withoutKey(providers, typed);
+  const keyless = none && named.length === 0 ? withoutKey(providers, "") : named;
   return (
-    <Command shouldFilter={false} label={label} defaultValue={current}>
+    <Command shouldFilter={false} label={label} defaultValue={current} className="@container">
       <CommandInput
+        autoFocus
         value={typed}
         placeholder="Search models, or type a model’s name"
         className="text-[13.5px]"
         onValueChange={setTyped}
       />
-      <div
-        aria-hidden="true"
-        className={cn(COLUMNS, "border-b px-4 py-1.5 text-right text-[12px] text-fg-3")}
-      >
-        <span className="text-left">US dollars per million tokens</span>
-        <span>Context</span>
-        <span>Input</span>
-        <span>Output</span>
-      </div>
+      {none ? null : <Columns />}
       <CommandList className="max-h-[min(380px,50vh)] p-1.5">
         {groups.map((group) => (
           <Provider
@@ -164,13 +163,55 @@ function Models(props: ModelsProps): ReactNode {
           />
         ))}
         <Unlisted groups={unlisted} typed={typed} none={none} onPick={onPick} />
-        {keyless.length === 0 ? null : <NoKey {...props} without={keyless} />}
+        {none ? <Nothing {...props} askable={groups.length > 0} /> : null}
+        {keyless.length === 0 ? null : (
+          <NoKey {...props} without={keyless} first={groups.length === 0} />
+        )}
       </CommandList>
     </Command>
   );
 }
 
+function Columns(): ReactNode {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(COLUMNS, "border-b px-5 py-1.5 text-right text-[12px] text-fg-3")}
+    >
+      <span className="text-left">Prices per million tokens</span>
+      <span className={WIDE_ONLY}>Context</span>
+      <span>Input</span>
+      <span>Output</span>
+    </div>
+  );
+}
+
+interface NothingProps {
+  readonly typed: string;
+  /** Some provider can be asked, so what was typed is what matched nothing. */
+  readonly askable: boolean;
+  readonly canAddKeys: boolean;
+}
+
+/** Why a search shows no models, where no other line of the list says it. */
+function Nothing({ typed, askable, canAddKeys }: NothingProps): ReactNode {
+  // One word can be used as a model's name, which Unlisted offers. Before the first key, the
+  // heading over the providers says what to do.
+  if (typed.trim() === "" || (askable ? !/\s/u.test(typed.trim()) : canAddKeys)) {
+    return null;
+  }
+  return (
+    <p className="px-3.5 py-2 text-[13px] text-pretty text-fg-2">
+      {askable
+        ? "No model matches that."
+        : "No provider has a key yet, so there are no models to search."}
+    </p>
+  );
+}
+
 const ITEM = "rounded-lg px-2.5 py-2 text-[13.5px]";
+/** A provider’s heading starts where its models do. */
+const GROUP = "[&_[cmdk-group-heading]]:px-2.5";
 
 interface ProviderProps {
   readonly group: ModelGroup;
@@ -183,11 +224,11 @@ interface ProviderProps {
 function Provider(props: ProviderProps): ReactNode {
   const { group, current, searching, onPick, onShowAll } = props;
   const { provider, loading, problem, models, hidden } = group;
-  if (searching && models.length === 0) {
+  if (searching && models.length === 0 && !loading) {
     return null;
   }
   return (
-    <CommandGroup heading={provider.name}>
+    <CommandGroup className={GROUP} heading={provider.name}>
       {loading ? (
         <Shape className="flex flex-col gap-3 px-2.5 py-2">
           <Block className="h-4 w-52" />
@@ -238,7 +279,9 @@ function ModelLine({ model, chosen }: { model: AiModel; chosen: boolean }): Reac
         <span className="truncate font-medium">{name}</span>
         {images === true ? (
           <>
-            <ImageIcon aria-hidden="true" className="size-3.5 text-fg-3" />
+            <span aria-hidden="true" title="Reads images" className="shrink-0 text-fg-3">
+              <ImageIcon className="size-3.5" />
+            </span>
             <span className="sr-only">, reads images</span>
           </>
         ) : null}
@@ -249,7 +292,9 @@ function ModelLine({ model, chosen }: { model: AiModel; chosen: boolean }): Reac
           </>
         ) : null}
       </span>
-      <Figure name="Context">{contextWindow === null ? undefined : tokens(contextWindow)}</Figure>
+      <Figure name="Context" className={WIDE_ONLY}>
+        {contextWindow === null ? undefined : tokens(contextWindow)}
+      </Figure>
       {cost === null ? (
         <span className="col-span-2 text-right text-[12.5px] text-fg-3">Set a price</span>
       ) : (
@@ -262,9 +307,15 @@ function ModelLine({ model, chosen }: { model: AiModel; chosen: boolean }): Reac
   );
 }
 
-function Figure({ name, children }: { name: string; children: string | undefined }): ReactNode {
+interface FigureProps {
+  readonly name: string;
+  readonly className?: string;
+  readonly children: string | undefined;
+}
+
+function Figure({ name, className, children }: FigureProps): ReactNode {
   return (
-    <span className="text-right text-[13px] text-fg-2 tabular-nums">
+    <span className={cn("text-right text-[13px] text-fg-2 tabular-nums", className)}>
       <span className="sr-only">, {name} </span>
       {children ?? <span className="text-fg-3">–</span>}
     </span>
@@ -292,7 +343,10 @@ function Unlisted({
     return null;
   }
   return (
-    <CommandGroup heading={none ? "No model by that name. Use it anyway?" : "Use it anyway"}>
+    <CommandGroup
+      className={GROUP}
+      heading={none ? "No model by that name. Use it anyway?" : "Use it anyway"}
+    >
       {named.map(({ provider, model }) => (
         <CommandItem
           key={provider.id}
@@ -310,10 +364,18 @@ function Unlisted({
   );
 }
 
-function NoKey(props: ModelsProps & { readonly without: readonly AiProvider[] }): ReactNode {
-  const { without, canAddKeys, onAddKey } = props;
+interface NoKeyProps extends ModelsProps {
+  readonly without: readonly AiProvider[];
+  /** No provider has a key yet, so the list has no models. */
+  readonly first: boolean;
+}
+
+function NoKey({ without, first, canAddKeys, onAddKey }: NoKeyProps): ReactNode {
   return (
-    <CommandGroup heading={canAddKeys ? "Add a key to use these" : "These need a key"}>
+    <CommandGroup
+      className={GROUP}
+      heading={first && canAddKeys ? "Add a provider’s key to see its models" : "These need a key"}
+    >
       {without.map(({ id, name, key }) => (
         <CommandItem
           key={id}
@@ -328,7 +390,7 @@ function NoKey(props: ModelsProps & { readonly without: readonly AiProvider[] })
           {canAddKeys ? (
             <span className="flex items-center gap-1 text-[13px] text-fg-2">
               <PlusIcon className="size-3.5" />
-              {key.source === "unreadable" ? "Enter its key again" : "Add a key"}
+              {key.source === "unreadable" ? "Enter key again" : "Add key"}
             </span>
           ) : null}
         </CommandItem>

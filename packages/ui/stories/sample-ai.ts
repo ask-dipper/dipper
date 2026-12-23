@@ -169,6 +169,21 @@ const LISTS: Readonly<Record<string, AiModelList>> = {
         price: null,
         known: false,
       }),
+      model("acme-gateway/acme-coder", "Acme Coder", {
+        contextWindow: 128_000,
+        maxOutput: 16_000,
+        images: false,
+        price: { input: 0.075, output: 0.3, cacheRead: 0.0075 },
+        known: false,
+      }),
+      model("acme-gateway/acme-small", "Acme Small", {
+        contextWindow: 64_000,
+        maxOutput: null,
+        images: null,
+        reasoning: null,
+        price: { input: 3000, output: 6000 },
+        entered: true,
+      }),
     ],
   },
 };
@@ -218,6 +233,7 @@ function connection(source: string, label: string, more: Partial<SourceKey> = {}
   return {
     source,
     label,
+    source_label: label,
     file: `${source}.json`,
     sources: [source],
     form: true,
@@ -238,6 +254,7 @@ export const SOURCE_KEYS: SourceKeyList = {
     connection("google_ads", "Google", { sources: ["google_ads", "google_analytics"] }),
     connection("bigquery", "BigQuery Vendor", {
       connection: "vendor",
+      source_label: "BigQuery",
       file: "bigquery_vendor.json",
       on: false,
       key: { ...SET, setBy: "omar@acme.com" },
@@ -280,26 +297,43 @@ const KEY_FORM: KeyForm = {
 
 const CHOICES = Object.values(LISTS).flatMap(({ models }) => models);
 
-/** A model as chosen, named and priced as its list has it. */
-function chosen(name: string): AiChosenModel {
+type Choice = NonNullable<AiModelsInput["regular"]>;
+
+/** A model as chosen, named and priced as it was entered, or as its list has it. */
+function chosen({ model: name, details }: Choice): AiChosenModel {
   const found = CHOICES.find((each) => each.model === name);
   return {
     model: name,
-    name: found?.name ?? name,
+    name: details?.name ?? found?.name ?? name,
     isDefault: false,
-    price: found?.price ?? null,
+    price: details?.price ?? found?.price ?? null,
     ready: true,
   };
 }
 
-/** The settings after ai.models.set. */
+/** A provider's list, where a model whose details were entered since has them. */
+function withEntered(list: AiModelList, entered: readonly Choice[]): AiModelList {
+  const models = list.models.map((each) => {
+    const details = entered.findLast(({ model: name }) => name === each.model)?.details;
+    return details === undefined ? each : { ...each, ...details, known: true, entered: true };
+  });
+  return { ...list, models };
+}
+
+/** The settings after ai.models.set, which takes a regular model first while chat is off. */
 function withModels(settings: AiSettings, change: AiModelsInput): AiSettings {
   const { regular, fast, routing = settings.routing.chosen, thinking, fastThinking } = change;
+  if (settings.chat === "off" && regular === undefined) {
+    throw new ApiError("Choose the regular model first, which turns chat on.", {
+      code: "conflict",
+    });
+  }
+  const answers = settings.fast.ready && settings.typesafe.source !== "none";
   return {
     ...settings,
-    ...(regular ? { chat: "on", regular: chosen(regular.model) } : {}),
-    ...(fast ? { fast: chosen(fast.model) } : {}),
-    routing: { chosen: routing, on: routing && settings.typesafe.source !== "none" },
+    ...(regular ? { chat: "on", regular: chosen(regular) } : {}),
+    ...(fast ? { fast: chosen(fast) } : {}),
+    routing: { chosen: routing, on: routing && answers },
     thinking: {
       regular: thinking ?? settings.thinking.regular,
       fast: fastThinking === undefined ? settings.thinking.fast : fastThinking,
@@ -337,11 +371,13 @@ function withProvider(settings: AiSettings, input: AiProviderInput): AiSettings 
 
 function aiReplies(first: AiSettings): Partial<Api> {
   let settings = first;
+  let entered: readonly Choice[] = [];
   return {
     getAiSettings: async () => Promise.resolve(settings),
     listAiModels: async (id) => {
       const problem = "It gives no list of its models.";
-      return Promise.resolve(LISTS[id] ?? { provider: id, from: "dipper", problem, models: [] });
+      const list = LISTS[id] ?? { provider: id, from: "dipper", problem, models: [] };
+      return Promise.resolve(withEntered(list, entered));
     },
     setAiKey: async ({ provider: id, key: typed }) => {
       if (typed === "wrong") {
@@ -373,6 +409,8 @@ function aiReplies(first: AiSettings): Partial<Api> {
     },
     setAiModels: async (change) => {
       settings = withModels(settings, change);
+      const choices = [change.regular, change.fast].flatMap((choice) => choice ?? []);
+      entered = [...entered, ...choices.filter(({ details }) => details !== undefined)];
       return Promise.resolve(settings);
     },
     testAiModel: async (name) =>

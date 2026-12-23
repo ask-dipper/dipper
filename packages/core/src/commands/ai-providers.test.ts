@@ -63,7 +63,7 @@ describe("ai.key.set", () => {
     expect(answer).toEqual(
       failed("invalid_input", "Acme gateway refused this key. It wasn't saved."),
     );
-    expect(await admin.context.aiKeys?.status("acme-gateway", fake.base)).toEqual({
+    expect(await admin.context.aiKeys?.status("acme-gateway", `${fake.base}/v1`)).toEqual({
       source: "none",
     });
   });
@@ -178,7 +178,7 @@ describe("ai.key.remove", () => {
         "The regular model runs on this key. Choose a regular model from another provider than Acme gateway first, or replace the key.",
       ),
     );
-    expect(await admin.context.aiKeys?.open("acme-gateway", fake.base)).toBe(GOOD_KEY);
+    expect(await admin.context.aiKeys?.open("acme-gateway", `${fake.base}/v1`)).toBe(GOOD_KEY);
   });
 
   it("goes back to the server's key, even for a model in use", async () => {
@@ -221,7 +221,7 @@ describe("ai.provider.save", () => {
     expect(await admin.file()).toContain("  acme-gateway-2:\n");
   });
 
-  it("deletes the key when requests go to another host, and keeps it for another path", async () => {
+  it("deletes the key when requests go to another address, even on the same host", async () => {
     const admin = await aiAdmin(gateway());
     await admin.run("ai.key.set", theKey());
     const status = async () => {
@@ -231,10 +231,16 @@ describe("ai.provider.save", () => {
         () => "gone",
       );
     };
-    await admin.run("ai.provider.save", { id: "acme-gateway", baseUrl: `${fake.base}/v2` });
+    const save = async (baseUrl: string) =>
+      admin.run("ai.provider.save", { id: "acme-gateway", baseUrl });
+    await save(`${fake.base}/v1/`);
     expect(await status()).toBe("kept");
-    const moved = { id: "acme-gateway", baseUrl: "https://ai.acme.com/v2" };
-    expect(await admin.run("ai.provider.save", moved)).toMatchObject({ ok: true });
+    // One gateway may serve another account at another path.
+    expect(await save(`${fake.base}/v2`)).toMatchObject({ ok: true });
+    expect(await status()).toBe("gone");
+    await admin.run("ai.key.set", theKey(GOOD_KEY, "/v2"));
+    expect(await status()).toBe("kept");
+    expect(await save("https://ai.acme.com/v2")).toMatchObject({ ok: true });
     expect(await status()).toBe("gone");
     expect(await admin.file()).toContain("name: Acme gateway");
   });
@@ -300,7 +306,7 @@ describe("ai.provider.remove", () => {
       ok: true,
     });
     expect(await admin.file()).toBe(PLAIN);
-    expect(await admin.context.aiKeys?.status("acme-gateway", fake.base)).toEqual({
+    expect(await admin.context.aiKeys?.status("acme-gateway", `${fake.base}/v1`)).toEqual({
       source: "none",
     });
   });
@@ -311,7 +317,7 @@ describe("ai.provider.remove", () => {
     expect(await admin.run("ai.provider.remove", { id: "acme-gateway" })).toEqual(
       failed(
         "conflict",
-        "The backup model is one of Acme gateway's. Choose another backup model first.",
+        "The backup model in dipper.config.yaml is one of Acme gateway's. Change models.fallback there first.",
       ),
     );
     expect(await admin.run("ai.provider.remove", { id: "openai" })).toMatchObject(

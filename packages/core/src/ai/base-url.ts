@@ -1,5 +1,5 @@
-// The base URL an admin gives an AI provider: what it may look like, and the origin its key is
-// tied to.
+// The base URL an admin gives an AI provider: what it may look like, and how Dipper writes it. A key
+// is tied to the whole of it, so two ways to write one address must come out the same.
 import { CommandError } from "../errors.ts";
 import { hostKind, hostOf, mayBePrivate, type AiNetwork } from "./network.ts";
 
@@ -51,9 +51,4 @@ export function checkBaseUrl(text: string, network: AiNetwork): string {
     );
   }
   return base;
-}
-
-/** What a key is tied to: the scheme, host and port of a base URL. */
-export function originOf(baseUrl: string): string {
-  return new URL(baseUrl).origin;
 }

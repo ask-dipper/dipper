@@ -14,9 +14,10 @@ import {
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { FieldInput, onEscape } from "../../../components/key-entry.tsx";
 import { useAction } from "../../../data/action.ts";
-import { Problem } from "../../../states/problem.tsx";
+import type { ShowToast } from "../../../components/toast.tsx";
 import { hostOf } from "./names.ts";
 import type { ApiSettingsApi } from "./page-state.ts";
+import { useSaving } from "./row-form.ts";
 
 /** Whose key it is and where it goes. */
 export interface KeyFor {
@@ -29,7 +30,9 @@ export interface KeyFor {
 interface AiKeyFormProps {
   readonly api: Pick<ApiSettingsApi, "setAiKey">;
   readonly to: KeyFor;
-  readonly onSaved: (saved: AiKeySaved) => Promise<void>;
+  /** The key is kept. `here` says whether this form is still open. */
+  readonly onSaved: (saved: AiKeySaved, here: () => boolean) => Promise<void>;
+  readonly toast: ShowToast;
   readonly onCancel: () => void;
 }
 
@@ -46,11 +49,12 @@ function useFocusSoon(): RefObject<HTMLFormElement | null> {
   return form;
 }
 
-export function AiKeyForm({ api, to, onSaved, onCancel }: AiKeyFormProps): ReactNode {
+export function AiKeyForm({ api, to, onSaved, onCancel, toast }: AiKeyFormProps): ReactNode {
   const { provider, name, baseUrl, keysUrl } = to;
   const [key, setKey] = useState("");
   const { busy, problem, run } = useAction();
   const form = useFocusSoon();
+  const { here, saving } = useSaving(name, toast);
   useEffect(() => {
     // The refused key is selected, so pasting the right one replaces it.
     if (problem !== undefined) {
@@ -62,7 +66,8 @@ export function AiKeyForm({ api, to, onSaved, onCancel }: AiKeyFormProps): React
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
     if (key.trim() !== "") {
-      run(async () => onSaved(await api.setAiKey({ provider, key: key.trim(), baseUrl })));
+      const sent = { provider, key: key.trim(), baseUrl };
+      run(async () => onSaved(await saving(api.setAiKey(sent)), here));
     }
   };
   const field = {
@@ -83,12 +88,11 @@ export function AiKeyForm({ api, to, onSaved, onCancel }: AiKeyFormProps): React
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-1.5">
         <FieldInput
           field={field}
-          entry={{ text: key }}
+          entry={{ text: key, ...(problem === undefined ? {} : { problem }) }}
           onChange={(value) => {
             setKey(typeof value === "string" ? value : "");
           }}
         />
-        <Problem text={problem} />
       </fieldset>
       <div className="flex items-center gap-2">
         <Button type="submit" size="sm" disabled={busy || key.trim() === ""}>

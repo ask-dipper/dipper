@@ -41,17 +41,21 @@ const monthName = (month: string): string => MONTH.format(utcDateOf(`${month}-01
 
 const amount = (dollars: number | null): string => (dollars === null ? "No limit" : usd(dollars));
 
+/** What clearing a person's own limit leaves them with. */
+const clearedText = (email: string, perPersonUsd: number | null): string =>
+  perPersonUsd === null
+    ? `${email} has no limit now.`
+    : `${email} is back on everyone’s limit, ${usd(perPersonUsd)}.`;
+
 export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
   const { load, keep } = useFresh(useCallback(async () => api.usageStatus(), [api]));
   const [shown, toast] = useToast();
   const setLimit: SetLimit = async (email, dollars) => {
-    keep(await api.setUsageLimits({ people: [{ email, usd: dollars }] }));
-    toast(
-      dollars === null ? `${email} has no limit of their own now.` : `Limit for ${email} saved.`,
-      {
-        success: true,
-      },
-    );
+    const after = await api.setUsageLimits({ people: [{ email, usd: dollars }] });
+    keep(after);
+    toast(dollars === null ? clearedText(email, after.perPersonUsd) : `Limit for ${email} saved.`, {
+      success: true,
+    });
   };
   return (
     <div className="flex flex-col gap-5">
@@ -64,7 +68,11 @@ export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
           <>
             <Month status={status} />
             {status.people === undefined ? null : (
-              <People people={status.people} setLimit={setLimit} />
+              <People
+                people={status.people}
+                perPersonUsd={status.perPersonUsd}
+                setLimit={setLimit}
+              />
             )}
           </>
         )}
@@ -107,12 +115,17 @@ function Month({ status }: { readonly status: UsageStatus }): ReactNode {
   );
 }
 
-interface PeopleProps {
-  readonly people: readonly Person[];
+interface LimitedProps {
+  /** Everyone's limit, for a person with none of their own. */
+  readonly perPersonUsd: number | null;
   readonly setLimit: SetLimit;
 }
 
-function People({ people, setLimit }: PeopleProps): ReactNode {
+interface PeopleProps extends LimitedProps {
+  readonly people: readonly Person[];
+}
+
+function People({ people, ...limited }: PeopleProps): ReactNode {
   const [typed, setTyped] = useState("");
   const wanted = typed.trim().toLowerCase();
   const shown = people.filter(({ person }) => person.toLowerCase().includes(wanted));
@@ -140,7 +153,7 @@ function People({ people, setLimit }: PeopleProps): ReactNode {
             </TableHeader>
             <TableBody>
               {shown.map((person) => (
-                <PersonRow key={person.person} person={person} setLimit={setLimit} />
+                <PersonRow key={person.person} person={person} {...limited} />
               ))}
             </TableBody>
           </Table>
@@ -155,11 +168,8 @@ const reached = ({ limitUsd, costUsd }: Person): boolean =>
 
 function PersonRow({
   person: row,
-  setLimit,
-}: {
-  readonly person: Person;
-  readonly setLimit: SetLimit;
-}): ReactNode {
+  ...limited
+}: LimitedProps & { readonly person: Person }): ReactNode {
   const { person, runs, costUsd, listed } = row;
   return (
     <TableRow>
@@ -177,20 +187,33 @@ function PersonRow({
         ) : null}
       </TableCell>
       <TableCell className="py-1.5 pl-6 align-top">
-        {listed ? <PersonLimit row={row} setLimit={setLimit} /> : null}
+        {listed ? <PersonLimit row={row} {...limited} /> : null}
       </TableCell>
     </TableRow>
   );
 }
 
+/** What an amount in someone's row does right away, or a blank one, which leaves everyone's limit. */
+function personWarning(
+  dollars: number | null,
+  perPersonUsd: number | null,
+  costUsd: number,
+): string | undefined {
+  const limit = dollars ?? perPersonUsd;
+  if (limit === null || limit > costUsd) {
+    return undefined;
+  }
+  return dollars === null
+    ? `Everyone’s limit of ${usd(limit)} is already spent, so they stop now.`
+    : "That is already spent, so they stop now.";
+}
+
 /** The person's limit, which opens as a field in its place. */
 function PersonLimit({
   row: { person, limitUsd, ownLimit, costUsd },
+  perPersonUsd,
   setLimit,
-}: {
-  readonly row: Person;
-  readonly setLimit: SetLimit;
-}): ReactNode {
+}: LimitedProps & { readonly row: Person }): ReactNode {
   const [editing, setEditing] = useState(false);
   const focus = useRef(false);
   if (editing) {
@@ -198,12 +221,9 @@ function PersonLimit({
       <LimitField
         label={`Limit for ${person}, dollars a month`}
         amount={ownLimit ? limitUsd : null}
-        blank={ownLimit || limitUsd === null ? "No limit" : amountText(limitUsd)}
-        warn={(dollars) =>
-          dollars !== null && dollars <= costUsd
-            ? "That is already spent, so they stop now."
-            : undefined
-        }
+        blank={perPersonUsd === null ? "No limit" : amountText(perPersonUsd)}
+        says={perPersonUsd === null ? undefined : "Leave blank to use everyone’s limit."}
+        warn={(dollars) => personWarning(dollars, perPersonUsd, costUsd)}
         onSave={async (dollars) => setLimit(person, dollars)}
         onDone={() => {
           focus.current = true;
@@ -224,7 +244,7 @@ function PersonLimit({
       size="sm"
       variant="ghost"
       aria-label={`Limit for ${person}: ${amount(limitUsd)}. Change it`}
-      className="group/limit w-full justify-start gap-2 px-2 text-[13.5px] font-normal tabular-nums"
+      className="group/limit -ml-px w-full justify-start gap-2 px-2 text-[13.5px] font-normal tabular-nums"
       onClick={() => {
         setEditing(true);
       }}

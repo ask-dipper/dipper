@@ -71,6 +71,9 @@ const SourceKey = Type.Object({
   }),
   connection: Type.Optional(Connection),
   label: Type.String({ description: "What people call it, such as Shopify or BigQuery Vendor." }),
+  source_label: Type.String({
+    description: "The source's own label without the connection, such as BigQuery.",
+  }),
   file: Type.String({ description: "The settings file the key is in." }),
   sources: Type.Array(Type.String(), {
     description:

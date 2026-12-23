@@ -279,6 +279,60 @@ describe("what it gives back", () => {
     expect((await reader?.read())?.done).toBe(true);
   });
 
+  /** Sends the text again and again until the other end hangs up. */
+  const endless =
+    (status: number, text: string, hungUp: () => void): RequestListener =>
+    (_, response) => {
+      response.on("close", hungUp);
+      response.writeHead(status, { "content-type": "text/event-stream" });
+      const more = () => {
+        while (!response.destroyed && response.write(text)) {
+          // Each write is all it does.
+        }
+      };
+      response.on("drain", more);
+      more();
+    };
+
+  it("the start of an error that never ends, and it hangs up", async () => {
+    const closed = Promise.withResolvers<boolean>();
+    const port = await serve(
+      endless(500, "x".repeat(1000), () => {
+        closed.resolve(true);
+      }),
+    );
+    const response = await guardedFetch(ALLOWED, { resolve: HERE })(`http://${HOST}:${port}/`);
+    expect(response.status).toBe(500);
+    expect(await response.text()).toHaveLength(64 * 1024);
+    expect(await closed.promise).toBe(true);
+  });
+
+  it.each([
+    ["a line", "x".repeat(65_536), 16],
+    ["a reply", `${"x".repeat(65_535)}\n`, 256],
+  ])("an error for %s that never ends, and it hangs up", async (_, text, megabytes) => {
+    const closed = Promise.withResolvers<boolean>();
+    const port = await serve(
+      endless(200, text, () => {
+        closed.resolve(true);
+      }),
+    );
+    const response = await guardedFetch(ALLOWED, { resolve: HERE })(`http://${HOST}:${port}/`);
+    const reader = response.body?.getReader();
+    let read = 0;
+    const all = async () => {
+      // Far past the limit, so a missing one fails here rather than never.
+      while (read < 300_000_000) {
+        const next = await reader?.read();
+        const chunk: unknown = next?.value;
+        read += chunk instanceof Uint8Array ? chunk.byteLength : 0;
+      }
+    };
+    expect((await rejectionOf(all())).message).toContain("sent more than Dipper reads");
+    expect(Math.round(read / 1024 / 1024)).toBe(megabytes);
+    expect(await closed.promise).toBe(true);
+  });
+
   it("an error when the connection drops partway", async () => {
     const port = await serve((_, response) => {
       response.writeHead(200, { "content-length": "100" });

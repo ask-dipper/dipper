@@ -12,6 +12,7 @@ import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { thinkingLabel } from "../../../chat/thinking-picker.tsx";
 import { Switch } from "../../../components/switch.tsx";
 import { useAction } from "../../../data/action.ts";
+import { reportWrote } from "../../../data/change-signal.ts";
 import { PillChoice } from "../../../inputs/fields.tsx";
 import { Problem } from "../../../states/problem.tsx";
 import { LINK, Section } from "../parts.tsx";
@@ -20,7 +21,7 @@ import { ModelPicker, type ModelChoice } from "./model-picker.tsx";
 import type { ModelLists } from "./model-rows.ts";
 import { isReady, providerId, providerOf, type Role } from "./names.ts";
 import { keyForm, picker } from "./opened.ts";
-import type { AiProps } from "./page-state.ts";
+import { focusModel, modelButtonId, type AiProps } from "./page-state.ts";
 import { useModelLists } from "./use-model-lists.ts";
 
 const ROLES: readonly { readonly role: Role; readonly label: string; readonly about: string }[] = [
@@ -37,18 +38,23 @@ const levelOf = (value: string): Level | undefined => LEVELS.find((level) => lev
 export function ModelsSection(props: AiProps): ReactNode {
   const { api, settings, opened } = props;
   const picking = opened.id === picker("regular") || opened.id === picker("fast");
-  const lists = useModelLists(api, settings.providers, picking);
+  const kept = useModelLists(api, settings.providers, picking);
   return (
     <Section title="Models">
       {settings.pinnedModel === undefined ? null : (
         <p className="border-b bg-info-bg px-5 py-2.5 text-[13px] text-pretty">
-          The server was started with {settings.pinnedModel}, so chat uses that model. What you
-          choose here counts once whoever hosts Dipper takes it out.
+          The server was started with {settings.pinnedModel}, so chat uses that model. Your choice
+          here counts once it’s started without one.
         </p>
       )}
+      {settings.chat === "off" ? (
+        <p className="border-b px-5 py-2.5 text-[13px] text-pretty text-fg-2">
+          Choosing a regular model turns chat on. You can change the rest after that.
+        </p>
+      ) : null}
       <div className="divide-y">
         {ROLES.map((each) => (
-          <ModelRow key={each.role} {...props} {...each} lists={lists} />
+          <ModelRow key={each.role} {...props} {...each} {...kept} />
         ))}
         <RoutingRow {...props} />
       </div>
@@ -61,6 +67,8 @@ interface ModelRowProps extends AiProps {
   readonly label: string;
   readonly about: string;
   readonly lists: ModelLists;
+  /** Drops a provider's list, so its next picker reads it again. */
+  readonly forget: (provider: string) => void;
 }
 
 interface Saving {
@@ -68,17 +76,18 @@ interface Saving {
   readonly next: string | undefined;
   readonly busy: boolean;
   readonly problem: string | undefined;
-  readonly save: (change: AiModelsInput, shows?: string) => void;
+  readonly save: (change: AiModelsInput, shows?: string, then?: () => void) => void;
 }
 
 function useSaving({ api, keep }: Pick<AiProps, "api" | "keep">): Saving {
   const [next, setNext] = useState<string>();
   const { busy, problem, run } = useAction({ again: true });
-  const save = (change: AiModelsInput, shows?: string): void => {
+  const save: Saving["save"] = (change, shows, then) => {
     run(async () => {
       setNext(shows);
       try {
         keep(await api.setAiModels(change));
+        then?.();
       } finally {
         setNext(undefined);
       }
@@ -96,10 +105,12 @@ function nameOf({ model, details }: ModelChoice, lists: ModelLists): string {
 
 /** One role's model, how long it thinks, and a way to try it. */
 function ModelRow(props: ModelRowProps): ReactNode {
-  const { api, settings, opened, role, label, about, lists } = props;
+  const { settings, opened, role, label, about, lists, forget } = props;
   const saving = useSaving(props);
   const { busy, save } = saving;
   const chosen = settings[role];
+  // Until a regular model is chosen, chat is off and the server takes no other change.
+  const off = settings.chat === "off";
   const title = `${label} model`;
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 px-5 py-4">
@@ -116,42 +127,63 @@ function ModelRow(props: ModelRowProps): ReactNode {
           canAddKeys={settings.canSaveKeys}
           open={opened.id === picker(role)}
           onOpen={(open) => {
-            opened.toggle(picker(role), open);
+            opened.toggle(picker(role), open && !busy);
           }}
           onChoose={(choice) => {
             opened.close();
-            save({ [role]: choice }, nameOf(choice, lists));
+            save({ [role]: choice }, nameOf(choice, lists), () => {
+              // The list still has the model with no price, or the one before.
+              if (choice.details !== undefined) {
+                forget(providerId(choice.model));
+              }
+            });
           }}
           onAddKey={(id) => {
             opened.open(keyForm(id));
           }}
         >
           <ModelButton
+            id={modelButtonId(role)}
+            disabled={off && role === "fast"}
             label={title}
             chosen={chosen}
             next={saving.next}
             provider={providerOf(settings, chosen.model)}
           />
         </ModelPicker>
-        <div className="flex min-h-8 flex-wrap items-center gap-x-1 gap-y-2">
-          <Thinking role={role} settings={settings} disabled={busy} save={save} />
-          <TryIt key={chosen.model} api={api} chosen={chosen} disabled={busy} />
-          {chosen.isDefault ? null : (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto text-[13px] text-fg-2"
-              disabled={busy}
-              onClick={() => {
-                save({ [role]: null }, "Dipper’s default");
-              }}
-            >
-              Use Dipper’s default
-            </Button>
-          )}
-        </div>
+        <Controls {...props} busy={busy} save={save} />
         <Problem text={saving.problem} />
       </div>
+    </div>
+  );
+}
+
+interface ControlsProps extends Pick<AiProps, "api" | "settings">, Pick<Saving, "busy" | "save"> {
+  readonly role: Role;
+}
+
+/** What else can be done with a role's model, under it. */
+function Controls({ api, settings, role, busy, save }: ControlsProps): ReactNode {
+  const chosen = settings[role];
+  return (
+    <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2">
+      <Thinking role={role} settings={settings} save={save} />
+      <TryIt key={chosen.model} api={api} chosen={chosen} disabled={busy} />
+      {chosen.isDefault ? null : (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto text-[13px] text-fg-2 aria-disabled:opacity-50"
+          aria-disabled={busy}
+          onClick={() => {
+            // This button goes away once the default is back.
+            focusModel(role);
+            save({ [role]: null }, "Dipper’s default");
+          }}
+        >
+          Use Dipper’s default
+        </Button>
+      )}
     </div>
   );
 }
@@ -165,16 +197,18 @@ type ModelButtonProps = Omit<ComponentProps<"button">, "children"> & {
 
 /** The model a role has now, as the button that opens the list. */
 function ModelButton({ label, chosen, next, provider, ...button }: ModelButtonProps): ReactNode {
+  const needsKey = provider !== undefined && !isReady(provider);
+  const state = needsKey ? `, needs a key for ${provider.name}` : "";
   return (
     <button
       type="button"
       {...button}
-      aria-label={`${label}: ${next ?? chosen.name}`}
-      disabled={next !== undefined}
-      className="flex min-h-13 w-full items-center gap-3 rounded-control border bg-card px-3 py-2 text-left outline-none transition-colors hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover"
+      aria-label={`${label}: ${next ?? `${chosen.name}${state}`}`}
+      aria-disabled={next !== undefined}
+      className="flex min-h-13 w-full items-center gap-3 rounded-control border bg-card px-3 py-2 text-left outline-none transition-colors hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 disabled:hover:bg-card data-[state=open]:bg-hover"
     >
       {next === undefined ? (
-        <Chosen chosen={chosen} provider={provider} />
+        <Chosen chosen={chosen} provider={provider} needsKey={needsKey} />
       ) : (
         <TwoLines name={next}>Saving…</TwoLines>
       )}
@@ -192,9 +226,12 @@ function TwoLines({ name, children }: { name: string; children: ReactNode }): Re
   );
 }
 
-function Chosen({ chosen, provider }: Pick<ModelButtonProps, "chosen" | "provider">): ReactNode {
+function Chosen({
+  chosen,
+  provider,
+  needsKey,
+}: Pick<ModelButtonProps, "chosen" | "provider"> & { readonly needsKey: boolean }): ReactNode {
   const { model, name, isDefault, price: cost } = chosen;
-  const needsKey = provider !== undefined && !isReady(provider);
   return (
     <>
       <TwoLines name={name}>
@@ -214,20 +251,20 @@ function Chosen({ chosen, provider }: Pick<ModelButtonProps, "chosen" | "provide
 
 interface ThinkingProps extends Pick<AiProps, "settings"> {
   readonly role: Role;
-  readonly disabled: boolean;
   readonly save: (change: AiModelsInput) => void;
 }
 
 /** How much the model thinks before it answers. The fast one can follow the regular one. */
-function Thinking({ role, settings, disabled, save }: ThinkingProps): ReactNode {
+function Thinking({ role, settings, save }: ThinkingProps): ReactNode {
   const { regular, fast } = settings.thinking;
   const levels = LEVELS.map((level) => ({ value: level, label: thinkingLabel(level) }));
   const same = { value: SAME, label: `Same as regular (${thinkingLabel(regular)})` };
   const value = role === "regular" ? regular : (fast ?? SAME);
   return (
-    <fieldset disabled={disabled} className="contents">
+    <fieldset disabled={settings.chat === "off"} className="contents">
       <PillChoice
         label="Thinking"
+        name={`Thinking for the ${role} model`}
         value={value}
         options={role === "regular" ? levels : [same, ...levels]}
         onChange={(picked) => {
@@ -258,13 +295,16 @@ function TryIt({ api, chosen, disabled }: TryItProps): ReactNode {
       <Button
         size="sm"
         variant="ghost"
-        className="text-[13px] text-fg-2"
+        className="text-[13px] text-fg-2 aria-disabled:opacity-50"
         aria-label={`Try ${chosen.name}`}
-        disabled={busy || disabled || !chosen.ready}
+        aria-disabled={busy}
+        disabled={disabled || !chosen.ready}
         onClick={() => {
-          setTested(undefined);
           run(async () => {
+            setTested(undefined);
             setTested(await api.testAiModel(chosen.model));
+            // A try costs money, answered or not, so the spend on this page is read again.
+            reportWrote();
           });
         }}
       >
@@ -286,7 +326,6 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
   const { busy, problem, run } = useAction({ again: true });
   const { chosen } = settings.routing;
   const on = next ?? chosen;
-  const jevReady = isReady({ keyless: false, key: settings.typesafe });
   return (
     <div className="flex items-start gap-6 px-5 py-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -297,22 +336,7 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
           Jev reads a chat’s first question and picks the model. Anything complex, or in doubt,
           stays on the regular one.
         </p>
-        {jevReady ? null : (
-          <p className="text-[12.5px] text-fg-2">
-            {on ? "It starts working once Jev has a key. " : "It needs a key for Jev. "}
-            {settings.canSaveKeys ? (
-              <button
-                type="button"
-                className={LINK}
-                onClick={() => {
-                  opened.open(keyForm(TYPESAFE));
-                }}
-              >
-                Add the Jev key
-              </button>
-            ) : null}
-          </p>
-        )}
+        <RoutingWaits settings={settings} opened={opened} on={on} />
         <Problem text={problem} />
       </div>
       <Switch
@@ -320,7 +344,8 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
         aria-describedby={`${id}-about`}
         className="mt-0.5"
         checked={on}
-        disabled={busy}
+        aria-disabled={busy}
+        disabled={settings.chat === "off"}
         onCheckedChange={(routing) => {
           run(async () => {
             setNext(routing);
@@ -333,5 +358,35 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
         }}
       />
     </div>
+  );
+}
+
+/** What routing still needs before it does anything. */
+function RoutingWaits({
+  settings,
+  opened,
+  on,
+}: Pick<AiProps, "settings" | "opened"> & { readonly on: boolean }): ReactNode {
+  const { typesafe, fast, canSaveKeys } = settings;
+  if (isReady({ keyless: false, key: typesafe })) {
+    return on && !fast.ready ? (
+      <p className="text-[12.5px] text-fg-2">It starts working once the fast model can answer.</p>
+    ) : null;
+  }
+  return (
+    <p className="text-[12.5px] text-fg-2">
+      {on ? "It starts working once TypeSafe has a key. " : "It needs a TypeSafe key for Jev. "}
+      {canSaveKeys ? (
+        <button
+          type="button"
+          className={LINK}
+          onClick={() => {
+            opened.open(keyForm(TYPESAFE));
+          }}
+        >
+          Add the TypeSafe key
+        </button>
+      ) : null}
+    </p>
   );
 }

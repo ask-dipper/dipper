@@ -63,6 +63,10 @@ describe("ai.settings.get", () => {
     expect(await all.run("ai.settings.get")).toMatchObject({
       result: { chat: "on", routing: { on: true, chosen: true }, typesafe: { source: "server" } },
     });
+    const noFast = await aiAdmin(config, { aiServerKeys: ["anthropic"], decisions });
+    expect(await noFast.run("ai.settings.get")).toMatchObject({
+      result: { fast: { ready: false }, routing: { on: false, chosen: true } },
+    });
     const pinned = { aiCatalog: fakeCatalog(undefined, "openai/gpt-6.2-sol") };
     expect(await all.run("ai.settings.get", {}, pinned)).toMatchObject({
       result: { pinnedModel: "openai/gpt-6.2-sol", routing: { on: false, chosen: true } },
@@ -210,6 +214,39 @@ describe("ai.models.set", () => {
   it("doesn't save details of a model Dipper knows", async () => {
     const details = { price: { input: 0, output: 0 } };
     expect(await after(PLAIN, { regular: { ...CLAUDE, details } })).not.toContain("ai_providers");
+  });
+
+  it("goes by Dipper's price once its catalog has a model an admin saved", async () => {
+    const config = `${PLAIN}ai_providers:
+  openai: { models: [{ id: gpt-6-luna, price: { input: 500, output: 900 } }] }
+models: { fast: openai/gpt-6-luna }
+`;
+    const admin = await aiAdmin(config, SERVER);
+    const price = { input: 2, output: 10 };
+    expect(await admin.run("ai.settings.get")).toMatchObject({ result: { fast: { price } } });
+    const list = await admin.run("ai.model.list", { provider: "openai" });
+    expect(JSON.stringify(list).match(/"openai\/gpt-6-luna"/gu)).toHaveLength(1);
+    expect(JSON.stringify(list)).not.toContain("500");
+    const details = { price: { input: 1, output: 1 } };
+    const again = { fast: { model: "openai/gpt-6-luna", details } };
+    expect(await admin.run("ai.models.set", again)).toMatchObject({ ok: true });
+    expect(await admin.file()).toBe(config);
+  });
+
+  it("doesn't call a model unknown where there is no catalog to look in", async () => {
+    const config = `${PLAIN}models: {}\n`;
+    const admin = await aiAdmin(config, SERVER);
+    const cli = { surface: { name: "cli" as const }, aiCatalog: undefined };
+    for (const details of [{}, { details: { price: { input: 1, output: 2 } } }]) {
+      const input = { regular: { ...CLAUDE, ...details } };
+      expect(await admin.run("ai.models.set", input, cli)).toEqual(
+        failed(
+          "not_set_up",
+          "The command line can't look up AI models. Choose this one in Dipper's Settings or in chat.",
+        ),
+      );
+    }
+    expect(await admin.file()).toBe(config);
   });
 
   it("refuses a provider that isn't there or has no key", async () => {

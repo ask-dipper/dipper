@@ -77,6 +77,7 @@ async function libraryKey(found: Found, all: readonly Placement[]): Promise<Sour
     source: preset.source,
     ...(connection === undefined ? {} : { connection }),
     label: labelOf(found, preset, connection),
+    source_label: labelOf(found, preset),
     file,
     sources: reading.map((each) => each.preset.source),
     form: preset.form !== undefined,
@@ -103,9 +104,9 @@ async function pipeKey(context: Context, found: Found, pipe: string): Promise<So
   if (!(on ? form || key.set : key.setBy !== undefined)) {
     return [];
   }
-  return [
-    { source: pipe, label: connectorTitle(pipe), file, sources: [pipe], form, on, pipe: true, key },
-  ];
+  const label = connectorTitle(pipe);
+  const row = { source: pipe, label, source_label: label, file, sources: [pipe] };
+  return [{ ...row, form, on, pipe: true, key }];
 }
 
 /** The library's sources a key can be entered for, but that have no row, once for each file. */

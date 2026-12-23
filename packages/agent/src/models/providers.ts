@@ -111,15 +111,46 @@ function fetchFor(
   };
 }
 
-/** The stream, with the key taken out of an error, in case the server repeated it in its reply. */
+/** What is kept of an error. A provider can put anything in one, and it goes into the chat. */
+const MAX_ERROR = 4000;
+
+/** A part of a key shorter than this gives nothing away, and could be any other word. */
+const PART_OF_KEY = 8;
+
+/** The error without the key, or the start of it where pi-ai or Dipper cut the text inside it. */
+function errorWithoutKey(said: string, key: string | undefined): string {
+  if (key === undefined || key === NO_KEY) {
+    return said;
+  }
+  const text = said.replaceAll(key, "[key]");
+  for (let length = key.length - 1; length >= PART_OF_KEY; length -= 1) {
+    const part = key.slice(0, length);
+    if (text.endsWith(part)) {
+      return `${text.slice(0, -length)}[key]`;
+    }
+    if (text.includes(`${part}... [truncated`)) {
+      return text.replaceAll(`${part}... [truncated`, "[key]... [truncated");
+    }
+  }
+  return text;
+}
+
+function shortened(text: string): string {
+  return text.length > MAX_ERROR ? `${text.slice(0, MAX_ERROR).toWellFormed()}...` : text;
+}
+
+/** The stream, with an error cut short and the key taken out, in case the server repeated it. */
 async function* withoutKey(
   events: AsyncIterable<AssistantMessageEvent>,
   key: string | undefined,
 ): AsyncGenerator<AssistantMessageEvent> {
   for await (const event of events) {
     const said = event.type === "error" ? event.error.errorMessage : undefined;
-    yield event.type === "error" && said !== undefined && key !== undefined && key !== NO_KEY
-      ? { ...event, error: { ...event.error, errorMessage: said.replaceAll(key, "[key]") } }
+    yield event.type === "error" && said !== undefined
+      ? {
+          ...event,
+          error: { ...event.error, errorMessage: shortened(errorWithoutKey(said, key)) },
+        }
       : event;
   }
 }

@@ -23,17 +23,24 @@ interface ProviderDialogProps {
   readonly returnFocusTo: RefObject<HTMLElement | null>;
 }
 
-const originOf = (url: string): string | undefined =>
-  URL.canParse(url) ? new URL(url).origin : undefined;
+/** The whole address, or undefined unless it is one a request can go to. */
+function addressOf(typed: string): string | undefined {
+  // Without the check, localhost:8000 is an address whose scheme is "localhost".
+  const url = URL.canParse(typed) ? new URL(typed) : undefined;
+  return url?.protocol === "https:" || url?.protocol === "http:"
+    ? url.href.replace(/\/+$/u, "")
+    : undefined;
+}
 
 /** What the address typed so far means for the key, in one line. */
-function addressHint(typed: string, provider: AiProvider | undefined): string {
-  const origin = originOf(typed);
-  if (origin === undefined) {
+function addressHint(typed: string, keyless: boolean, provider: AiProvider | undefined): string {
+  const address = addressOf(typed);
+  if (address === undefined) {
     return "Start with https:// and leave out the last part, such as /chat/completions.";
   }
-  if (provider?.key.source === "saved" && origin !== originOf(provider.baseUrl)) {
-    return `The saved key is only for ${hostOf(provider.baseUrl)}. Dipper deletes it, and you enter the key for ${hostOf(typed)} next.`;
+  if (provider?.key.source === "saved" && address !== addressOf(provider.baseUrl)) {
+    const next = keyless ? "" : `, so you enter the key for ${hostOf(typed)} next`;
+    return `Changing the address deletes the saved key${next}.`;
   }
   return `Every question to this provider goes to ${hostOf(typed)}.`;
 }
@@ -82,7 +89,7 @@ export function ProviderDialog(props: ProviderDialogProps): ReactNode {
   const baseUrl = draft.baseUrl.trim();
   const name = draft.name.trim();
   const id = provider === undefined ? {} : { id: provider.id };
-  const whole = originOf(baseUrl) !== undefined && (name !== "" || !custom);
+  const whole = addressOf(baseUrl) !== undefined && (name !== "" || !custom);
   return (
     <ActionDialog
       {...words(provider)}
@@ -98,7 +105,7 @@ export function ProviderDialog(props: ProviderDialogProps): ReactNode {
         label="Base URL"
         value={draft.baseUrl}
         placeholder="https://ai.acme.com/v1"
-        hint={addressHint(baseUrl, provider)}
+        hint={addressHint(baseUrl, custom && draft.keyless, provider)}
         onChange={(typed) => {
           set({ baseUrl: typed });
         }}

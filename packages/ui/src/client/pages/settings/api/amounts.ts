@@ -6,10 +6,10 @@ const SMALL = new Intl.NumberFormat("en-US", {
   currency: "USD",
   maximumSignificantDigits: 2,
 });
-const SIZE = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+const sizeWith = (maximumFractionDigits: number): Intl.NumberFormat =>
+  new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits });
+const THOUSANDS = sizeWith(0);
+const MILLIONS = sizeWith(1);
 
 /** An amount spent or allowed, such as $62.50. */
 export const usd = (amount: number): string => USD.format(amount);
@@ -26,8 +26,9 @@ export const price = (amount: number): string =>
       ? SMALL.format(amount)
       : usd(amount);
 
-/** A count of tokens in a few characters, such as 200K or 1M. */
-export const tokens = (count: number): string => SIZE.format(count);
+/** A count of tokens in a few characters, such as 200K, 131K, or 1.5M. */
+export const tokens = (count: number): string =>
+  (count < 1_000_000 ? THOUSANDS : MILLIONS).format(count);
 
 /** What a field for an amount shows: 150, or 12.50. */
 export const amountText = (amount: number | null): string => {
@@ -36,6 +37,9 @@ export const amountText = (amount: number | null): string => {
   }
   return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
 };
+
+/** What a field for a price shows, whole, since saving a rounded one would count spending wrong. */
+export const priceText = (amount: number | null): string => (amount === null ? "" : String(amount));
 
 /** What a person typed as a number of at least zero, or undefined when it isn't one. */
 export function numberOf(text: string): number | undefined {

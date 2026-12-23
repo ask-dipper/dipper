@@ -140,7 +140,7 @@ it("asks what an unknown model costs before it is chosen", async () => {
 it("opens a provider's key form from the list of models", async () => {
   open({ ...AI_SETTINGS, providers: [ANTHROPIC, { ...FIREWORKS, key: { source: "none" } }] });
   await press(/^Regular model:/u);
-  fireEvent.click(await screen.findByRole("option", { name: /Fireworks.*Add a key/u }));
+  fireEvent.click(await screen.findByRole("option", { name: /Fireworks.*Add key/u }));
   const field = await screen.findByLabelText("Fireworks key");
   await waitFor(() => {
     expect(document.activeElement).toBe(field);
@@ -149,14 +149,14 @@ it("opens a provider's key form from the list of models", async () => {
 
 it("leads from routing to Jev's key, and turns routing on once it has one", async () => {
   open();
-  await press("Add the Jev key");
-  await type("Jev key", KEY);
+  await press("Add the TypeSafe key");
+  await type("TypeSafe key", KEY);
   await press("Save key");
   const routing = await screen.findByRole("switch", {
     name: "Send simple questions to the fast model",
   });
   await waitFor(() => {
-    expect(screen.queryByText(/^It needs a key for Jev\./u)).toBeNull();
+    expect(screen.queryByText(/^It needs a TypeSafe key/u)).toBeNull();
   });
   fireEvent.click(routing);
   await waitFor(() => {
@@ -172,7 +172,7 @@ it("says how long a tried model took and what it cost", async () => {
 
 it("adds another provider, then asks for its key", async () => {
   open();
-  await choose("Add provider", /^Another OpenAI/u);
+  await choose("Add provider", /^Another provider/u);
   const add = within(await screen.findByRole("dialog")).getByRole("button", {
     name: "Add provider",
   });
@@ -188,7 +188,7 @@ it("says before saving that a new address needs its key", async () => {
   open();
   await choose("More for Anthropic", /^Change address/u);
   await type("Base URL", "https://eu.anthropic.example.com");
-  expect(screen.getByText(/^The saved key is only for api\.anthropic\.com\./u)).toBeTruthy();
+  expect(screen.getByText(/^Changing the address deletes the saved key/u)).toBeTruthy();
 });
 
 it("won't remove a provider while a model of its is chosen", async () => {
@@ -224,7 +224,7 @@ it("saves a limit, takes blank as none, and warns before one that stops Dipper",
   expect(await screen.findByText(/^Enter an amount in dollars/u)).toBeTruthy();
   await type(label, "");
   await save();
-  expect(await screen.findByText(/^No limit\. Dipper keeps answering/u)).toBeTruthy();
+  expect(await screen.findByText(/^Dipper keeps answering/u)).toBeTruthy();
   expect(saved).toEqual([{ workspaceUsd: null }]);
 });
 

@@ -26,6 +26,14 @@ export type Resolve = (host: string) => Promise<readonly Address[]>;
 
 const resolveName: Resolve = async (host) => lookup(host, { all: true });
 
+/**
+ * What Dipper reads of a reply, since the providers' libraries keep all of an error, and all of a
+ * line, in memory. An answer comes in short lines, so the longest real one stays far below both.
+ */
+const MAX_ERROR_BYTES = 64 * 1024;
+const MAX_LINE_BYTES = 16 * 1024 * 1024;
+const MAX_REPLY_BYTES = 256 * 1024 * 1024;
+
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const NO_BODY = new Set([204, 205, 304]);
 
@@ -150,10 +158,48 @@ function headersOf(request: Request, body: Buffer | undefined): Record<string, s
   return Object.fromEntries(headers);
 }
 
-/** The reply's bytes as they arrive. Stopping early closes the connection. */
-function bodyOf(reply: IncomingMessage, signal: AbortSignal): ReadableStream<Uint8Array> {
+const NEWLINE = 10;
+
+/** Counts a reply's bytes, and throws once it is longer than any real answer. */
+function replyMeter(): (chunk: Buffer) => void {
+  let total = 0;
+  let line = 0;
+  return (chunk) => {
+    const newline = chunk.lastIndexOf(NEWLINE);
+    total += chunk.byteLength;
+    line = newline === -1 ? line + chunk.byteLength : chunk.byteLength - newline - 1;
+    if (line > MAX_LINE_BYTES || total > MAX_REPLY_BYTES) {
+      throw new Error("The provider sent more than Dipper reads in one reply.");
+    }
+  };
+}
+
+/** The reply's chunks: the start of an error's, and all of an answer's unless it never ends. */
+async function* chunksOf(reply: IncomingMessage, ok: boolean): AsyncGenerator<Buffer> {
   const source: AsyncIterable<Buffer> = reply;
-  const chunks = source[Symbol.asyncIterator]();
+  const meter = replyMeter();
+  let room = MAX_ERROR_BYTES;
+  // Leaving the loop closes the connection.
+  for await (const chunk of source) {
+    if (ok) {
+      meter(chunk);
+      yield chunk;
+    } else {
+      yield chunk.subarray(0, room);
+      room -= chunk.byteLength;
+      if (room <= 0) {
+        return;
+      }
+    }
+  }
+}
+
+/** The reply's bytes as they arrive. Stopping early closes the connection. */
+function bodyOf(
+  reply: IncomingMessage,
+  { ok, signal }: { readonly ok: boolean; readonly signal: AbortSignal },
+): ReadableStream<Uint8Array> {
+  const chunks = chunksOf(reply, ok);
   return new ReadableStream<Uint8Array>({
     pull: async (controller) => {
       try {
@@ -193,11 +239,14 @@ function responseOf(url: URL, reply: IncomingMessage, signal: AbortSignal): Resp
   if (empty) {
     reply.resume();
   }
-  const response = new Response(empty ? null : bodyOf(reply, signal), {
-    status,
-    statusText: reply.statusMessage ?? "",
-    headers: replyHeaders(reply),
-  });
+  const response = new Response(
+    empty ? null : bodyOf(reply, { ok: status >= 200 && status < 300, signal }),
+    {
+      status,
+      statusText: reply.statusMessage ?? "",
+      headers: replyHeaders(reply),
+    },
+  );
   Object.defineProperty(response, "url", { value: url.href });
   return response;
 }

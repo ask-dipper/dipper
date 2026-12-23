@@ -1,28 +1,38 @@
 // One line over the page while chat can't answer: what to do next, with the page's main button.
+import type { UsageStatus } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../../data/action.ts";
 import { Problem } from "../../../states/problem.tsx";
 import { nextStep, type NextStep } from "./next-step.ts";
 import { keyForm } from "./opened.ts";
-import type { AiProps } from "./page-state.ts";
+import { focusModel, focusWorkspaceLimit, NEXT_STEP_ID, type AiProps } from "./page-state.ts";
 
-export function TopLine(props: AiProps): ReactNode {
+export interface TopLineProps extends AiProps {
+  /** The month's spend and limits, once they are read. */
+  readonly usage: UsageStatus | undefined;
+}
+
+export function TopLine({ usage, ...props }: TopLineProps): ReactNode {
   const { settings, opened } = props;
-  const step = nextStep(settings);
+  const step = nextStep(settings, usage);
   if (step === undefined) {
-    return settings.canSaveKeys ? null : <CannotSave />;
+    return settings.canSaveKeys ? null : (
+      <div className="rounded-card bg-info-bg px-5 py-3">
+        <CannotSave />
+      </div>
+    );
   }
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-info-bg px-5 py-3">
-        <p role="status" className="min-w-0 flex-1 basis-72 text-[13.5px] text-pretty">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-info-bg px-5 py-3">
+      <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
+        <p role="status" className="text-[13.5px] text-pretty">
           {step.text}
         </p>
-        <Action {...props} step={step} quiet={opened.id !== undefined} />
+        {settings.canSaveKeys ? null : <CannotSave />}
       </div>
-      {settings.canSaveKeys ? null : <CannotSave />}
-    </>
+      <Action {...props} step={step} quiet={opened.id !== undefined} />
+    </div>
   );
 }
 
@@ -40,6 +50,9 @@ function labelOf(step: Exclude<NextStep, { kind: "ask" }>): string {
   if (step.kind === "turn_on") {
     return "Turn on chat";
   }
+  if (step.kind === "limit") {
+    return "Change the limit";
+  }
   const { name, key } = step.provider;
   return key.source === "unreadable" ? `Enter ${name} key` : `Add ${name} key`;
 }
@@ -56,24 +69,32 @@ function Action({ api, settings, opened, keep, toast, step, quiet }: ActionProps
   if (step.kind === "ask") {
     return null;
   }
-  const key = step.kind === "key";
   const label = labelOf(step);
+  const turnOn = (): void => {
+    setPressed(true);
+    run(async () => {
+      keep(await api.setAiModels({ regular: { model: settings.regular.model } }));
+      toast("Chat is on.", { success: true });
+      // This line goes away, so the focus moves to the model that now answers.
+      focusModel("regular");
+    });
+  };
   return (
     <>
       <Button
+        id={NEXT_STEP_ID}
         size="sm"
         variant={quiet ? "outline" : "default"}
-        disabled={busy}
+        aria-disabled={busy}
+        className="aria-disabled:opacity-50"
         onClick={() => {
-          if (key) {
+          if (step.kind === "key") {
             opened.open(keyForm(step.provider.id));
-            return;
+          } else if (step.kind === "limit") {
+            focusWorkspaceLimit();
+          } else {
+            turnOn();
           }
-          setPressed(true);
-          run(async () => {
-            keep(await api.setAiModels({ regular: { model: settings.regular.model } }));
-            toast("Chat is on.", { success: true });
-          });
         }}
       >
         {busy && pressed ? "Turning on…" : label}

@@ -65,12 +65,13 @@ interface OneLimitProps {
 function WorkspaceLimit({ status, onSave }: OneLimitProps): ReactNode {
   return (
     <Limit
+      id="workspace-limit"
       label="Workspace"
       hint="Everyone together"
       amount={status.ceilingUsd}
       says={
         status.ceilingUsd === null
-          ? "No limit. Dipper keeps answering, whatever it costs."
+          ? "Dipper keeps answering, whatever it costs."
           : "At this amount, Dipper stops answering everyone until next month."
       }
       warn={(amount) => workspaceWarning(amount, status.spentUsd)}
@@ -127,6 +128,7 @@ function OwnLimits({ status }: { readonly status: UsageStatus }): ReactNode {
 }
 
 interface LimitProps {
+  readonly id?: string;
   readonly label: string;
   readonly hint: string;
   readonly amount: number | null;
@@ -135,7 +137,7 @@ interface LimitProps {
   readonly onSave: (amount: number | null) => Promise<void>;
 }
 
-function Limit({ label, hint, amount, says, warn, onSave }: LimitProps): ReactNode {
+function Limit({ id, label, hint, amount, says, warn, onSave }: LimitProps): ReactNode {
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 border-t px-5 py-4">
       <div className="flex w-44 shrink-0 flex-col gap-0.5 pt-1">
@@ -144,6 +146,7 @@ function Limit({ label, hint, amount, says, warn, onSave }: LimitProps): ReactNo
       </div>
       <div className="flex min-w-0 grow basis-72 flex-col gap-1.5">
         <LimitField
+          {...(id === undefined ? {} : { id })}
           label={`${label} limit, dollars a month`}
           amount={amount}
           blank="No limit"
@@ -212,7 +215,7 @@ function Bar({ share, bar }: Along): ReactNode {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(share * 100)}
-      className="h-1.5 overflow-hidden rounded-full bg-sunken"
+      className="h-1.5 overflow-hidden rounded-full bg-border"
     >
       <div
         className={cn("h-full rounded-full transition-[width] motion-reduce:transition-none", bar)}
