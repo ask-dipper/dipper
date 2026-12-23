@@ -14,7 +14,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { TagCard } from "../../components/metric-card.tsx";
 import { inFlight } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { Reason, type RunActions } from "./run-details.tsx";
 
 export type Run = NonNullable<OneLoad["lastRun"]>;

@@ -19,7 +19,8 @@ import { useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
-import { OUTCOMES, StateOf, When, type AlertApi } from "../../alerts/table.tsx";
+import { OUTCOMES, StateOf, type AlertApi } from "../../alerts/table.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
 
 interface AlertPageProps {

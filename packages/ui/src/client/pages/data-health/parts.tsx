@@ -1,9 +1,7 @@
-// Pieces the Data health page's cards share: the card with its heading, and a time written as
-// "As of" writes one.
+// Pieces the Data health page's cards share: the card with its heading, and what stands in its table.
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Clock } from "../../data/clock.ts";
-import { formatAsOf } from "../../data/as-of.ts";
 import type { Load } from "../../data/load.ts";
 import { Block } from "../../states/skeleton.tsx";
 import { Loaded } from "../../states/loaded.tsx";
@@ -31,15 +29,6 @@ export function HealthCard({ title, about, aside, children }: HealthCardProps): 
       </header>
       {children}
     </section>
-  );
-}
-
-/** A time as "9:00 AM" today, or "Nov 17, 12:00 AM" on another day. */
-export function When({ at, clock }: { readonly at: string; readonly clock: Clock }): ReactNode {
-  return (
-    <time dateTime={at} className="whitespace-nowrap tabular-nums">
-      {formatAsOf(at, clock.timezone, clock.now)}
-    </time>
   );
 }
 

@@ -14,7 +14,7 @@ import { skipsWords } from "./history-form.tsx";
 import { counted, formatCount, spanWords } from "../../data/format.ts";
 import { spansWords } from "./history-days.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { STATUS } from "./run-details.tsx";
 import { durationInWords } from "./timeline-model.ts";
 

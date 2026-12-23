@@ -12,7 +12,7 @@ import { FirstSchedule, type AddSchedule } from "./first-schedule.tsx";
 import { HowOften, HowOftenWord, type ScheduleEdit } from "./how-often.tsx";
 import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import type { RunActions } from "./run-details.tsx";
 
 /** What a developer does from a row, once they have asked to. */
