@@ -13,17 +13,11 @@ export {
   type McpProfile,
   type Surface,
 } from "./command.ts";
-export {
-  listPeople,
-  parseAccess,
-  policyNamesOf,
-  type Access,
-  type Person,
-} from "./access/access.ts";
+export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
-export { readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";

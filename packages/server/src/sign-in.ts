@@ -5,8 +5,7 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import {
-  listPeople,
-  readAccessFile,
+  accessLists,
   serverAddresses,
   type AuthConfig,
   type Config,
@@ -152,10 +151,7 @@ function sessionPool(databaseUrl: string): Pool {
 
 /** Whether access.yaml in the client repo lists the email, in any case. */
 export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
-  return async (email) => {
-    const people = listPeople(await readAccessFile(repoDir));
-    return people.some((person) => person.toLowerCase() === email.toLowerCase());
-  };
+  return async (email) => accessLists(repoDir, email);
 }
 
 type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;
