@@ -130,7 +130,7 @@ def notes(version: str, body: str) -> str:
     """The GitHub release's notes: whether a client moves to it with a restart
     alone, or which entries need a step, then the version's changes."""
     move = (
-        "build its images with "
+        "build its images in the repository's `pipelines/` folder with "
         f"`./scripts/platform local release {TAG_PREFIX}{version}`, set "
         f"`TOOLKIT_VERSION={version}` in the client's `toolkit.env`, run its "
         "`./check`, and restart its stack (`pnpm client:restart <client>` in Dipper)"
@@ -156,7 +156,8 @@ def nightly_notes(commit: str, changelog: str) -> str:
     return (
         f"**Nightly build of {commit}.** It passed the checks its changes need; "
         "a stable release runs every check first. To run it, build its images "
-        "with `./scripts/platform local release nightly` and set "
+        "in the repository's `pipelines/` folder with "
+        "`./scripts/platform local release nightly` and set "
         "`TOOLKIT_VERSION=nightly` in the client's `toolkit.env`."
         f"\n\n## Unreleased changes\n\n{body}\n"
     )

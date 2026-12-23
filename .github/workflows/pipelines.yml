@@ -1,46 +1,51 @@
-# Runs the platform checks on every push to main, each night, and on any
-# branch when started by hand. No run starts for a pushed branch or a pull
+# Runs the checks of pipelines/ on every push to main that changes it, and on
+# any branch when started by hand. No run starts for a pushed branch or a pull
 # request, so a pull request shows no checks: main is where a change is
-# checked, and a commit that fails there neither moves `nightly` nor becomes
-# a stable version.
+# checked, and a commit that fails there neither moves `pipelines-nightly` nor
+# becomes a stable version. Dipper's checks and releases are check.yml.
 #
 # Pipelines has two channels (ADR 0083):
 #
 # - Nightly. A push to main runs what the change router selects for
-#   everything since the last push that passed on main, so a cancelled or
+#   everything since the last push that passed here, so a cancelled or
 #   failed run leaves its changes to the next one, in the same side-by-side
-#   lanes as the stable gate. Once it passes, the
-#   `nightly` job moves the `nightly` tag and its GitHub prerelease to that
-#   commit, only ever forward. A newer push cancels an older push's run.
+#   lanes as the stable gate. Once it passes, the `nightly` job moves the
+#   `pipelines-nightly` tag and its GitHub prerelease to that commit, only
+#   ever forward. A newer push cancels an older push's run.
 # - Stable. The nightly schedule, and a run started by hand on main, release
 #   when CHANGELOG.md has entries under "## Unreleased" (ADR 0082). The `gate`
 #   jobs run every package, every dbt test, the stack and the upgrade
 #   rehearsal side by side, and once all pass, the `release` job commits the
-#   new VERSION, changelog and sample pin to main, tags it `v<version>` and
-#   publishes a GitHub release. Its commit, made with the workflow's token,
-#   starts no run of its own. These runs are never cancelled, so a release is
-#   never cut off halfway. When main moves while the gate runs, the release
-#   waits for the next stable run. When the version VERSION names has a tag
-#   but no GitHub release, the next run on main publishes it.
+#   new VERSION, changelog and sample pin to main, tags it
+#   `pipelines-v<version>` and publishes a GitHub release. Its commit, made
+#   with the workflow's token, starts no run of its own. These runs are never
+#   cancelled, so a release is never cut off halfway. When pipelines/ or this
+#   file changes on main while the gate runs, the release waits for the next
+#   stable run. When the version VERSION names has a tag but no GitHub
+#   release, the next run on main publishes it.
 #
 # Without entries, the nightly schedule rehearses an upgrade from the last
-# release to main (ADR 0075), unless main has not changed for a day. A run
+# release to main (ADR 0075), unless Pipelines has not changed for a day. A run
 # started by hand runs the whole gate, unless its scope is `changed`. To
 # retry a failed `release` or `nightly` job without running the checks
 # again, re-run the failed jobs of that run.
+#
+# Nothing under pipelines/ may read outside it. The lanes check out that
+# folder alone, and the `alone` job runs the host checks on a copy of it.
 #
 # The jobs run on GitHub's hosted Ubuntu runner, which is free for a public
 # repository. A manual run can choose Blacksmith's 4-core ARM runner with the
 # `runner` input, for when GitHub's runners are unavailable; Blacksmith bills
 # its own minutes.
-name: Check
+name: Pipelines
 
 on:
   push:
     branches: [main]
-  schedule:
-    # 09:17 UTC, in the night in the Americas.
-    - cron: "17 9 * * *"
+    paths:
+      - pipelines/**
+      - .github/workflows/pipelines.yml
+  # Off until the first release from this repository: schedule, cron "17 9 * * *".
   workflow_dispatch:
     inputs:
       runner:
@@ -62,13 +67,22 @@ on:
 concurrency:
   # A push's run gives way to a newer push. A stable run, scheduled or started
   # by hand on main, is never cancelled; a newer one waits.
-  group: check-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || 'stable' }}
+  # The whole repository shares group names, so this one says whose it is.
+  group: pipelines-check-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || 'stable' }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.ref != 'refs/heads/main' }}
+
+env:
+  # This file, as a git pathspec from any folder.
+  WORKFLOW_FILE: ":/.github/workflows/pipelines.yml"
 
 permissions:
   contents: read
   # Reads the last run that passed on main.
   actions: read
+
+defaults:
+  run:
+    working-directory: pipelines
 
 jobs:
   # Decides what this run checks, scans for secrets once, and on a stable run
@@ -88,6 +102,7 @@ jobs:
           # The change router compares with the base commit.
           fetch-depth: 0
       - name: Scan history for secrets
+        working-directory: .
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
             ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --no-banner .
@@ -127,6 +142,11 @@ jobs:
             else
               base=origin/main
             fi
+            # The router reads pipelines/ alone, so a change to this file
+            # runs the whole gate.
+            if [ -n "$base" ] && ! git diff --quiet "$base" HEAD -- "$WORKFLOW_FILE"; then
+              base=
+            fi
             if [ -n "$base" ]; then
               # The lanes the change router selects since the base: its
               # packages, the stack when it needs integration, and the
@@ -142,15 +162,17 @@ jobs:
           print(json.dumps(lanes or ["docs"], separators=(",", ":")))')
             fi
           elif [ "$EVENT" = schedule ] && [ "$pending" != true ]; then
-            if [ -n "$(git log -1 --since='25 hours ago' --format=%H -- .)" ]; then
+            # --first-parent: a merge counts on the day it reached main,
+            # however old its commits are.
+            if [ -n "$(git log -1 --first-parent --since='25 hours ago' --format=%H -- . "$WORKFLOW_FILE")" ]; then
               lanes='["upgrade"]'
             else
-              echo 'main has not changed since the last rehearsal.'
+              echo 'Pipelines has not changed since the last rehearsal.'
               mode=skip
             fi
           fi
           release=false
-          if [ "$mode" = gate ] && [ "$pending" = true ] && [ -z "$base" ] && [ "$lanes" = "$all" ]; then
+          if [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
             release=true
             # Only the release job changes VERSION and the sample pin: check
             # every commit since the last release (ADR 0082).
@@ -164,6 +186,16 @@ jobs:
             echo "release=$release"
             echo "publish=$publish"
           } | tee -a "$GITHUB_OUTPUT"
+
+  # The host checks, on a copy of pipelines/ in an empty repository of its own.
+  alone:
+    needs: route
+    if: needs.route.outputs.mode != 'skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: sh scripts/check-alone.sh
 
   # The checks, side by side: each package, the stack, and the upgrade
   # rehearsal on a machine of its own. The whole gate runs every lane and
@@ -184,9 +216,16 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          # The upgrade rehearsal builds the last release from its commit.
+          # The upgrade rehearsal builds the last release from its tag, and the
+          # dbt checks compare with the base.
           fetch-depth: 0
-      - uses: ./.github/actions/setup-stack
+          # No file outside pipelines/. The cone mode would add the root's files.
+          sparse-checkout: /pipelines/
+          sparse-checkout-cone-mode: false
+          # Without a filter of its own, a sparse checkout leaves out old
+          # versions of files and then fetches them one at a time.
+          filter: blob:limit=1g
+      - uses: ./pipelines/deploy/actions/setup-stack
       - name: Run ${{ matrix.lane }}
         env:
           ANALYTICS_GHA_CACHE: ${{ runner.environment == 'github-hosted' && '1' || '0' }}
@@ -212,7 +251,7 @@ jobs:
   # Moves the nightly channel to the commit a push's checks passed, and
   # never back: a slower run of an older push leaves it alone.
   nightly:
-    needs: [route, gate]
+    needs: [route, alone, gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -230,7 +269,7 @@ jobs:
         run: |
           . scripts/release-names.env
           nightly=refs/tags/$NIGHTLY_TAG
-          git fetch --quiet --force origin "$nightly:$nightly" 2> /dev/null || :
+          git fetch --quiet --no-tags --force origin "$nightly:$nightly" 2> /dev/null || :
           if git rev-parse --quiet --verify "$nightly^{commit}" > /dev/null &&
             ! git merge-base --is-ancestor "$nightly^{commit}" "$TESTED"; then
             echo "$NIGHTLY_TAG is already past $TESTED."
@@ -248,10 +287,10 @@ jobs:
           fi
 
   release:
-    needs: [route, gate]
+    needs: [route, alone, gate]
     if: >-
       !cancelled() && needs.route.result == 'success' &&
-      ((needs.route.outputs.release == 'true' && needs.gate.result == 'success') ||
+      ((needs.route.outputs.release == 'true' && needs.alone.result == 'success' && needs.gate.result == 'success') ||
       needs.route.outputs.publish == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -271,36 +310,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           . scripts/release-names.env
-          git fetch --quiet --tags origin main
+          git fetch --quiet --no-tags origin main "refs/tags/$RELEASE_TAG_PREFIX*:refs/tags/$RELEASE_TAG_PREFIX*"
           version=$(git show FETCH_HEAD:./VERSION)
           tag=$RELEASE_TAG_PREFIX$version
           if [ -z "$(git tag --list "$tag")" ]; then
-            echo "Version $version has no tag yet."
+            echo "$tag does not exist yet."
           elif gh release view "$tag" --json tagName > /dev/null 2>&1; then
             echo "$tag has its GitHub release already."
           else
             notes="$RUNNER_TEMP/published.md"
             git for-each-ref "refs/tags/$tag" --format='%(contents)' | tail -n +3 > "$notes"
-            gh release create "$tag" --title "Pipelines $version" --notes-file "$notes" --verify-tag
+            gh release create "$tag" --title "Pipelines $version" --notes-file "$notes" \
+              --latest=false --verify-tag
           fi
       - name: Release
-        if: needs.route.outputs.release == 'true' && needs.gate.result == 'success'
+        if: needs.route.outputs.release == 'true' && needs.alone.result == 'success' && needs.gate.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}
         run: |
-          git fetch --quiet origin main
-          if [ "$(git rev-parse FETCH_HEAD)" != "$TESTED" ]; then
-            echo "main is no longer $TESTED: the next stable run releases, or this release has landed."
-            exit 0
-          fi
           notes="$RUNNER_TEMP/notes.md"
-          version=$(python3 scripts/release.py --cut "$notes")
-          . scripts/release-names.env
-          tag=$RELEASE_TAG_PREFIX$version
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --quiet --all --message "Release v$version"
-          { printf 'Pipelines %s\n\n' "$version"; cat "$notes"; } | git tag --annotate --cleanup=verbatim "$tag" --file -
-          git push --atomic origin HEAD:main "$tag"
-          gh release create "$tag" --title "Pipelines $version" --notes-file "$notes" --verify-tag --latest
+          # It runs on main as it is now, where every file of pipelines/ is
+          # still as tested. Only Dipper's releases are GitHub's latest.
+          version=$(sh scripts/release-push.sh "$TESTED" "$notes" . "$WORKFLOW_FILE")
+          if [ -z "$version" ]; then exit 0; fi
+          . scripts/release-names.env
+          gh release create "$RELEASE_TAG_PREFIX$version" --title "Pipelines $version" --notes-file "$notes" \
+            --latest=false --verify-tag

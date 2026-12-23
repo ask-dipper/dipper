@@ -82,6 +82,7 @@ class ReleaseTests(unittest.TestCase):
         restart = notes("4.1.0", unreleased(CHANGELOG))
         self.assertTrue(restart.startswith("**Upgrade: restart only.**"))
         self.assertIn(f"`./scripts/platform local release {TAG_PREFIX}4.1.0`", restart)
+        self.assertIn("in the repository's `pipelines/` folder", restart)
         self.assertTrue(
             notes("4.1.1", "- No step named.").startswith("**Upgrade: needs")
         )
