@@ -11,28 +11,31 @@ export type Rating = Static<typeof Rating>;
 export const Rated = Type.Object({ answer: Type.Integer({ minimum: 0 }), rating: Rating });
 export type Rated = Static<typeof Rated>;
 
-export interface Feedback extends Rated {
+const Feedback = Type.Object({
+  ...Rated.properties,
   /** When it was sent, as an ISO 8601 instant. */
-  readonly at: string;
+  at: Type.String(),
   /** Who sent it, as the usage ledger keeps a person (personKey). */
-  readonly person: string;
-  readonly conversation: string;
-  readonly comment: string | null;
-}
+  person: Type.String(),
+  conversation: Type.String(),
+  comment: Type.Union([Type.String(), Type.Null()]),
+});
+export type Feedback = Static<typeof Feedback>;
 
 /**
  * A question the agent couldn't answer with the Cube model. `missing` is the agent's own words for
  * what the Cube model lacks, never the person's.
  */
-export interface Gap {
-  readonly at: string;
+const Gap = Type.Object({
+  at: Type.String(),
   /** Whose conversation it was, as personKey. */
-  readonly person: string;
-  readonly conversation: string;
+  person: Type.String(),
+  conversation: Type.String(),
   /** The agent's tool call that reported it, so a call run again is kept once. */
-  readonly call: string;
-  readonly missing: string;
-}
+  call: Type.String(),
+  missing: Type.String(),
+});
+export type Gap = Static<typeof Gap>;
 
 /** The review list (concept/chat.md#feedback): ratings and gaps, oldest first. */
 export interface Review {
@@ -70,30 +73,6 @@ const RATINGS = `SELECT person, conversation, answer, rating, comment, ${instant
 const GAPS = `SELECT person, conversation, call, missing, ${instant("at")} AS at
   FROM chat_gap WHERE at >= $1 ORDER BY at, conversation, call`;
 
-const RatingRow = Type.Object({
-  at: Type.String(),
-  person: Type.String(),
-  conversation: Type.String(),
-  answer: Type.Integer(),
-  rating: Rating,
-  comment: Type.Union([Type.String(), Type.Null()]),
-});
-const GapRow = Type.Object({
-  at: Type.String(),
-  person: Type.String(),
-  conversation: Type.String(),
-  call: Type.String(),
-  missing: Type.String(),
-});
-
-/** Reads the review list, which dipper feedback-review prints. */
-async function readReview(sql: Sql, since: string): Promise<Review> {
-  return {
-    ratings: rowsOf(RatingRow, (await sql.query(RATINGS, [since])).rows),
-    gaps: rowsOf(GapRow, (await sql.query(GAPS, [since])).rows),
-  };
-}
-
 /** Feedback in Postgres. */
 export function sqlFeedback(sql: Sql): FeedbackStore {
   return {
@@ -105,7 +84,10 @@ export function sqlFeedback(sql: Sql): FeedbackStore {
     reportGap: async ({ conversation, call, person, missing, at }) => {
       await sql.query(GAP, [conversation, call, person, missing, at]);
     },
-    review: async (since) => readReview(sql, since),
+    review: async (since) => ({
+      ratings: rowsOf(Feedback, (await sql.query(RATINGS, [since])).rows),
+      gaps: rowsOf(Gap, (await sql.query(GAPS, [since])).rows),
+    }),
   };
 }
 

@@ -3,6 +3,7 @@
 // commands, as with tokens.
 import Type, { type Static } from "typebox";
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
+import { isoInstant } from "../schedule/store.ts";
 
 /** An app or a hub a person pinned. */
 export const PinnedApp = Type.Object({
@@ -13,10 +14,10 @@ export const PinnedApp = Type.Object({
 });
 export type PinnedApp = Static<typeof PinnedApp>;
 
-/** Where pins live. People are emails in lowercase, and times are ISO 8601 instants. */
 /** A hub's pin is kept under this in front of its id, which no app's id can hold. */
 export const HUB_PIN = "hub:";
 
+/** Where pins live. People are emails in lowercase, and times are ISO 8601 instants. */
 export interface PinStore {
   /** Pins the app for the person. An app they already pinned keeps its place. */
   readonly pin: (person: string, app: string, at: string) => Promise<void>;
@@ -62,7 +63,7 @@ export function memoryPins(): PinStore {
     pin: async (person, app, at) => {
       const mine = pins.get(person) ?? [];
       if (!mine.some(({ id }) => id === app)) {
-        pins.set(person, [...mine, { id: app, pinnedAt: new Date(at).toISOString() }]);
+        pins.set(person, [...mine, { id: app, pinnedAt: isoInstant(at) }]);
       }
       return Promise.resolve();
     },

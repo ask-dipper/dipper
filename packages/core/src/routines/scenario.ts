@@ -1,5 +1,5 @@
-// Shared scenario for routine stores: memory answers in a unit test and Postgres in a stack
-// test, holding both implementations to the same contract.
+// One scenario for the routine store, which the stack test plays against Postgres.
+import type { RoutineRun } from "./schema.ts";
 import type { RoutineStore, StoredRoutine } from "./store.ts";
 
 const SAM = "sam@acme.com";
@@ -34,36 +34,40 @@ function routine(
   };
 }
 
+const aCreated = routine("a", SAM, "2026-11-18T12:00:00.000Z", {
+  kind: "one_off",
+  schedule: null,
+  runAt: "2026-11-19T14:00:00.000Z",
+  prompt: null,
+  skill: "weekly-review",
+  skillInputs: { range: "7 days" },
+  conversation: "conv-1",
+});
+
+const run1: RoutineRun = {
+  at: "2026-11-18T14:00:00.000Z",
+  outcome: "ran",
+  summary: "100% check _ ok",
+  error: null,
+  conversation: "conv-1",
+  costUsd: 0.25,
+};
+
+const run2: RoutineRun = {
+  at: "2026-11-19T14:00:00.000Z",
+  outcome: "failed",
+  summary: null,
+  error: "Cube failed (500)",
+  conversation: "conv-1",
+  costUsd: 0.5,
+};
+
 async function seedRoutines(store: RoutineStore): Promise<void> {
   await store.create(routine("b", SAM, B_MADE));
-  await store.create(
-    routine("a", SAM, "2026-11-18T12:00:00.000Z", {
-      kind: "one_off",
-      schedule: null,
-      runAt: "2026-11-19T14:00:00.000Z",
-      prompt: null,
-      skill: "weekly-review",
-      skillInputs: { range: "7 days" },
-      conversation: "conv-1",
-    }),
-  );
+  await store.create(aCreated);
   await store.create(routine("c", MAYA, "2026-11-18T12:00:02.000Z"));
-  await store.addRun("a", {
-    at: "2026-11-18T14:00:00.000Z",
-    outcome: "ran",
-    summary: "100% check _ ok",
-    error: null,
-    conversation: "conv-1",
-    costUsd: 0.25,
-  });
-  await store.addRun("a", {
-    at: "2026-11-19T14:00:00.000Z",
-    outcome: "failed",
-    summary: null,
-    error: "Cube failed (500)",
-    conversation: "conv-1",
-    costUsd: 0.5,
-  });
+  await store.addRun("a", run1);
+  await store.addRun("a", run2);
   await store.addRun("gone", {
     at: "2026-11-19T14:00:00.000Z",
     outcome: "ran",
@@ -205,34 +209,6 @@ export async function playRoutines(store: RoutineStore): Promise<unknown> {
     concurrentEdits: await concurrentEdits(store),
   };
 }
-
-const aCreated = routine("a", SAM, "2026-11-18T12:00:00.000Z", {
-  kind: "one_off",
-  schedule: null,
-  runAt: "2026-11-19T14:00:00.000Z",
-  prompt: null,
-  skill: "weekly-review",
-  skillInputs: { range: "7 days" },
-  conversation: "conv-1",
-});
-
-const run1 = {
-  at: "2026-11-18T14:00:00.000Z",
-  outcome: "ran",
-  summary: "100% check _ ok",
-  error: null,
-  conversation: "conv-1",
-  costUsd: 0.25,
-};
-
-const run2 = {
-  at: "2026-11-19T14:00:00.000Z",
-  outcome: "failed",
-  summary: null,
-  error: "Cube failed (500)",
-  conversation: "conv-1",
-  costUsd: 0.5,
-};
 
 export const ROUTINE_ANSWERS = {
   resumed: {
