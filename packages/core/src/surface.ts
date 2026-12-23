@@ -74,6 +74,15 @@ export function offers(surface: Surface, command: Command): boolean {
   }
 }
 
+/**
+ * The connection a call answers for: for a script's call, the one that started the script. What
+ * Dipper tells an agent it can do, such as its guides and commands, depends on this. What the call
+ * itself may do depends on the surface.
+ */
+export function connectionOf(surface: Surface): Surface {
+  return surface.name === "sandbox" ? (surface.within ?? surface) : surface;
+}
+
 /** Whether the surface hands command results to an AI model. */
 function feedsModel(surface: Surface): boolean {
   return surface.name === "mcp" || surface.name === "chat" || surface.name === "sandbox";

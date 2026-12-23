@@ -145,6 +145,28 @@ describe("a script's calls", () => {
 });
 
 describe("who runs scripts", () => {
+  it("get the guides and commands their connection has from a script that only reads", async () => {
+    const steps = [
+      { command: "guide.list" },
+      { command: "command.describe", input: { names: ["app.create"] } },
+    ];
+    const [guides, described] = (await script("code.read", MCP_WRITES, steps)).replies;
+    expect(JSON.stringify(guides)).toContain("build-a-dashboard");
+    expect(JSON.stringify(described)).not.toContain("missing");
+    const readOnly = (await script("code.read", MCP_READS, steps)).replies;
+    expect(JSON.stringify(readOnly[0])).not.toContain("build-a-dashboard");
+    expect(JSON.stringify(readOnly[1])).toContain("missing");
+  });
+
+  it("get no guide or skill their connection can't follow", async () => {
+    const [guides] = (await script("code.run", MCP_WRITES, [{ command: "guide.list" }])).replies;
+    expect(JSON.stringify(guides)).toContain("build-a-dashboard");
+    expect(JSON.stringify(guides)).not.toContain("build-a-custom-app");
+    const setUp = { command: "skill.get", input: { name: "set-up-dipper" } };
+    const [skill] = (await script("code.read", MCP_READS, [setUp])).replies;
+    expect(skill).toMatchObject({ envelope: { ok: false, error: { code: "forbidden" } } });
+  });
+
   it("lets a read-only connection run code.read alone", async () => {
     expect((await script("code.read", MCP_READS, [])).envelope).toMatchObject({ ok: true });
     expect((await script("code.run", MCP_READS, [])).envelope).toMatchObject({
