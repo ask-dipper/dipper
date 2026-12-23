@@ -17,14 +17,14 @@ export function startSummaries(
 ): () => Promise<void> {
   const failed = "summary_scheduler_failed";
   return startMinuteSchedule(
-    async (now) => {
+    async () => {
       const { weekStart } = await readClientConfig(config.repoDir);
       return runDueSummaries({
         repoDir: config.repoDir,
         weekStart,
         contextOf: async (owner) => {
           const context = await ownerContext(config, owner, stores);
-          return context && { ...context, now, summaryWriter };
+          return context && { ...context, now: () => new Date(), summaryWriter };
         },
         report: (error) => {
           reportError(failed, error);
@@ -32,6 +32,6 @@ export function startSummaries(
       });
     },
     { alive: "summary_scheduler_ran", failed },
-    config,
+    config.client,
   );
 }

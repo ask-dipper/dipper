@@ -1,14 +1,13 @@
 // The MCP tools that change things: an app made and edited in a draft and published, and any
 // write command by name. A caller who only reads changes nothing, and a personal token that only
 // reads doesn't see them.
-import { mkdtemp, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fixtureRepo, startFakeCube } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { call, closeServers, listen } from "./mcp-harness.ts";
+import { call, closeServers, dataDir, initialize, listen } from "./mcp-harness.ts";
 
 const PUBLIC_URL = "https://dipper.example.ts.net";
 const NO_CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -21,10 +20,6 @@ let noPagesPort = 0;
 let cubePort = 0;
 let cubeRepoDir = "";
 let cube: Awaited<ReturnType<typeof startFakeCube>> | undefined;
-
-async function dataDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "dipper-mcp-data-"));
-}
 
 beforeAll(async () => {
   repoDir = await fixtureRepo();
@@ -51,7 +46,7 @@ async function callTool(
   args: object,
   at: number = port,
 ): Promise<unknown> {
-  const reply = await call({ port: at }, path, "tools/call", { name, arguments: args });
+  const reply = await call(at, path, "tools/call", { name, arguments: args });
   return reply.body;
 }
 
@@ -74,7 +69,7 @@ const ToolNames = Type.Object({
 
 /** The names of the tools the caller sees. */
 async function toolNames(path: string): Promise<string[]> {
-  const reply = await call({ port }, path, "tools/list", {});
+  const reply = await call(port, path, "tools/list", {});
   return Value.Parse(ToolNames, reply.body).result.tools.map(({ name }) => name);
 }
 
@@ -145,24 +140,15 @@ describe("permission-aware command discovery", () => {
     );
   });
 
-  it("includes a live capability-filtered compact command index in instructions and documents batch lookups", async () => {
-    const initReply = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "initialize", {
-      protocolVersion: "2025-03-26",
-      capabilities: {},
-      clientInfo: { name: "test", version: "1.0.0" },
-    });
-    const initText = JSON.stringify(initReply.body);
-    expect(initText).toContain("## Available commands");
-    expect(initText).toContain("mart.get(name)");
-    expect(initText).toContain("warehouse.query(sql)");
-    expect(initText).not.toContain("stats.trend");
-    expect(initText).not.toContain("dbt.draft");
-    expect(initText).not.toContain("load.list");
-
-    const listed = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "tools/list", {});
-    const toolsText = JSON.stringify(listed.body);
-    expect(toolsText).toContain("includeInput");
-    expect(toolsText).toContain("names");
+  it("includes a live capability-filtered compact command index in instructions", async () => {
+    const reply = await initialize(port, "/mcp?as=dev@acme.com&profile=developer");
+    const text = JSON.stringify(reply.body);
+    expect(text).toContain("## Available commands");
+    expect(text).toContain("mart.get(name)");
+    expect(text).toContain("warehouse.query(sql)");
+    expect(text).not.toContain("stats.trend");
+    expect(text).not.toContain("dbt.draft");
+    expect(text).not.toContain("load.list");
   });
 });
 

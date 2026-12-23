@@ -1,7 +1,7 @@
 // A development Pi window sends only workspace operations over the signed-in
 // browser session. This transport has no provider settings or generation route.
 import { createHash, randomUUID } from "node:crypto";
-import { supportCommandFor, type Agent } from "@dipper/agent";
+import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
   CommandError,
@@ -75,7 +75,6 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  readonly conversations?: Agent["list"] | undefined;
   readonly contextOf: (email: string) => Promise<Context>;
   readonly routineRunner?: RoutineRunner | undefined;
 }

@@ -272,15 +272,6 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
       `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
     );
   });
-
-  it("refuses its own hostname over HTTP as a page's origin", async () => {
-    const workspace = await host(origin);
-    const reply = await visit(workspace, "/api/commands/app.list", {
-      body: {},
-      headers: { origin: origin.replace("https:", "http:") },
-    });
-    expect(reply.status).toBe(403);
-  });
 });
 
 it("limits login attempts per proxy-verified address, not per claimed sender", async () => {

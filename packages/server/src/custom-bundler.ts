@@ -206,11 +206,8 @@ function isInside(realRoot: string, path: string): boolean {
 
 const WEB_OR_INLINE = /^\s*['"]?\s*(?:data:|https?:\/\/|#)/iu;
 
-function refuseCss(message: string): never {
-  throw new CommandError(
-    "invalid_input",
-    `Blocked import outside custom app folder: custom app CSS ${message}`,
-  );
+function refuseOutside(detail: string): never {
+  throw new CommandError("invalid_input", `Blocked import outside custom app folder: ${detail}`);
 }
 
 /** The text inside the parentheses that open at `start`, up to the one that closes them. */
@@ -234,19 +231,21 @@ function insideParens(css: string, start: number): string {
  */
 function checkCss(css: string): void {
   if (/@import/iu.test(css)) {
-    refuseCss("can't use @import. Import the CSS file from the app's code instead.");
+    refuseOutside(
+      "custom app CSS can't use @import. Import the CSS file from the app's code instead.",
+    );
   }
   for (const match of css.matchAll(/url\s*\(/giu)) {
     const after = css.slice(match.index + match[0].length);
     if (!WEB_OR_INLINE.test(after)) {
-      refuseCss("url() may only name a data: or https:// address.");
+      refuseOutside("custom app CSS url() may only name a data: or https:// address.");
     }
   }
   for (const match of css.matchAll(/image-set\s*\(/giu)) {
     const inside = insideParens(css, match.index + match[0].length - 1);
     const strings = inside.match(/(['"])[^'"]*\1/gu) ?? [];
     if (strings.some((text) => !WEB_OR_INLINE.test(text))) {
-      refuseCss("image-set() may only name data: or https:// addresses.");
+      refuseOutside("custom app CSS image-set() may only name data: or https:// addresses.");
     }
   }
 }
@@ -263,10 +262,7 @@ function importMetaGuard(realRoot: string): Plugin {
     transform(code, id) {
       const [file = ""] = id.split("?");
       if (isInside(realRoot, file) && /\bimport\s*\.\s*meta\s*\.\s*url\b/u.test(code)) {
-        throw new CommandError(
-          "invalid_input",
-          "Blocked import outside custom app folder: custom apps can't use import.meta.url.",
-        );
+        refuseOutside("custom apps can't use import.meta.url.");
       }
       return null;
     },
@@ -289,14 +285,8 @@ function allowlistPlugin(realRoot: string): Plugin {
         return null;
       }
       if (source.startsWith(".") || source.startsWith("/")) {
-        const target = source.startsWith("/")
-          ? resolve(source)
-          : resolve(realImporter, "..", source);
-        if (target !== realRoot && !target.startsWith(`${realRoot}/`)) {
-          throw new CommandError(
-            "invalid_input",
-            `Blocked import outside custom app folder: "${source}".`,
-          );
+        if (!isInside(realRoot, resolve(realImporter, "..", source))) {
+          refuseOutside(`"${source}".`);
         }
         return null;
       }
