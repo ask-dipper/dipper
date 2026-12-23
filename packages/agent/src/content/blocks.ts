@@ -1,4 +1,5 @@
 // Read and write Pi message content without knowing which command ran or what the chat displays.
+import { parsedJson } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import Type, { type Static, type TSchema } from "typebox";
@@ -56,16 +57,4 @@ export function resultIn<T>(
     }
   }
   return undefined;
-}
-
-/** The JSON value in the text, or undefined when the text isn't JSON. */
-export function parsedJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
 }

@@ -8,6 +8,7 @@ import { Component, KINDS } from "@dipper/contracts";
 import { draft2020 } from "./json-schema.ts";
 import { CommandError } from "../errors.ts";
 import { SAME_AS } from "../strict.ts";
+import { isRecord } from "../json.ts";
 
 type Schema = Record<string, unknown>;
 
@@ -17,32 +18,28 @@ export function firstSentence(text: string): string {
   return end < 0 ? text : text.slice(0, end + 1);
 }
 
-function isSchema(value: unknown): value is Schema {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** The op a schema is for: its const op, or undefined when it names none. */
 function opName(schema: unknown): string | undefined {
-  if (!isSchema(schema) || !isSchema(schema["properties"])) {
+  if (!isRecord(schema) || !isRecord(schema["properties"])) {
     return undefined;
   }
   const op = schema["properties"]["op"];
-  return isSchema(op) && typeof op["const"] === "string" ? op["const"] : undefined;
+  return isRecord(op) && typeof op["const"] === "string" ? op["const"] : undefined;
 }
 
 /** The input's ops array, and each op it takes by name, or undefined when it takes no list of ops. */
 function opsOf(input: Schema): { ops: Schema; each: Map<string, Schema> } | undefined {
   const properties = input["properties"];
-  const ops = isSchema(properties) ? properties["ops"] : undefined;
-  const items = isSchema(ops) ? ops["items"] : undefined;
-  const anyOf = isSchema(items) ? items["anyOf"] : undefined;
-  if (!isSchema(ops) || !Array.isArray(anyOf)) {
+  const ops = isRecord(properties) ? properties["ops"] : undefined;
+  const items = isRecord(ops) ? ops["items"] : undefined;
+  const anyOf = isRecord(items) ? items["anyOf"] : undefined;
+  if (!isRecord(ops) || !Array.isArray(anyOf)) {
     return undefined;
   }
   const each = new Map<string, Schema>();
   for (const schema of anyOf) {
     const name = opName(schema);
-    if (name === undefined || !isSchema(schema)) {
+    if (name === undefined || !isRecord(schema)) {
       return undefined;
     }
     each.set(name, schema);
@@ -66,7 +63,7 @@ const LISTED =
 
 /** The input with its ops array's items in place of the ones it had. */
 function withItems(input: Schema, ops: Schema, items: Schema, description: unknown): Schema {
-  const properties = isSchema(input["properties"]) ? input["properties"] : {};
+  const properties = isRecord(input["properties"]) ? input["properties"] : {};
   const about = typeof description === "string" ? { description } : {};
   return { ...input, properties: { ...properties, ops: { ...ops, items, ...about } } };
 }
@@ -152,8 +149,8 @@ export function componentHelp(
 
 /** The fields of a schema that another command's input lacks. */
 function ownFields(schema: Schema, other: Schema | undefined): Schema {
-  const properties = isSchema(schema["properties"]) ? schema["properties"] : {};
-  const theirs = isSchema(other?.["properties"]) ? other["properties"] : {};
+  const properties = isRecord(schema["properties"]) ? schema["properties"] : {};
+  const theirs = isRecord(other?.["properties"]) ? other["properties"] : {};
   return Object.fromEntries(
     Object.entries(properties).filter(([key]) => !Object.hasOwn(theirs, key)),
   );
@@ -177,7 +174,7 @@ function pointed(value: unknown, inputOf: InputOf): unknown {
   if (Array.isArray(value)) {
     return value.map((each) => pointed(each, inputOf));
   }
-  if (!isSchema(value)) {
+  if (!isRecord(value)) {
     return value;
   }
   const command = value[SAME_AS];

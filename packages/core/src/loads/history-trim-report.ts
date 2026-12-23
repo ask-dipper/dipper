@@ -1,5 +1,4 @@
 // Validated reports and revision IDs shared by history trim review and reporting builds.
-import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
@@ -17,6 +16,7 @@ import { trimJobsOf } from "./guard.ts";
 import { Day, type LoadHistory } from "./history.ts";
 import type { TrimStatus } from "./history-trim.ts";
 import type { OneRun } from "./run-reader.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 const TrimReady = Type.Object({
   source: Type.String(),
@@ -27,7 +27,7 @@ const TrimReady = Type.Object({
 });
 
 export function warningsDigest(warnings: readonly string[]): string {
-  return createHash("sha256").update(JSON.stringify(warnings)).digest("hex");
+  return hashOf(JSON.stringify(warnings));
 }
 
 async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {

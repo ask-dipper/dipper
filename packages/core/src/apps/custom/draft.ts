@@ -13,20 +13,14 @@ import { parseDocument, stringify, type Document } from "yaml";
 import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
-import {
-  appIn,
-  changedSince,
-  formatted,
-  hashOf,
-  SETTINGS,
-  withSettings,
-} from "../drafts/replay.ts";
+import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";

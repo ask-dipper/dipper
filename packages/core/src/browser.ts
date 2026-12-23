@@ -6,6 +6,7 @@ export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
+export { parsedJson } from "./json.ts";
 export {
   AccessEdited,
   AccessList,

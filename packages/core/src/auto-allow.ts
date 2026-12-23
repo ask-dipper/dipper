@@ -5,6 +5,7 @@
 import { asksFirst } from "./asks.ts";
 import { directConfirmation } from "./library/confirmation.ts";
 import type { Command } from "./command.ts";
+import { fieldsOf } from "./json.ts";
 
 /**
  * "judge": the decision model may let the call run unasked. "never": the person is always asked.
@@ -116,10 +117,6 @@ const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 /** The kinds of draft whose publish can change who sees something. */
 const SEEN_KINDS = ["cube.access", "cube.edit", "cube.view.edit"];
 
-/** The input's fields and their values. None when it isn't an object. */
-const entriesOf = (input: unknown): [string, unknown][] =>
-  typeof input === "object" && input !== null ? Object.entries(input) : [];
-
 /**
  * Whether the call can change who sees something: a command the table marks so, a draft of who sees
  * a cube or of a cube's file, or an app setting that changes who sees or owns the app, or locks it.
@@ -129,24 +126,21 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   if (AUTO_ALLOW_POLICY[name] === SEES) {
     return true;
   }
-  const fields = entriesOf(input);
+  const fields = fieldsOf(input);
   if (name === "draft.publish") {
     // Who sees a cube, and a cube's or a view's file, which can change who sees a member.
-    return fields.some(([key, value]) => key === "kind" && SEEN_KINDS.includes(String(value)));
+    return SEEN_KINDS.includes(String(fields.get("kind")));
   }
-  return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
+  return name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key));
 }
 
 function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): boolean {
   if (name !== "app.workbook.edit") {
     return false;
   }
-  const ops = entriesOf(input).find(([key]) => key === "ops")?.[1];
+  const ops = fieldsOf(input).get("ops");
   return (
-    Array.isArray(ops) &&
-    ops.some((op: unknown) =>
-      entriesOf(op).some(([key, value]) => key === "op" && kinds.includes(String(value))),
-    )
+    Array.isArray(ops) && ops.some((op: unknown) => kinds.includes(String(fieldsOf(op).get("op"))))
   );
 }
 

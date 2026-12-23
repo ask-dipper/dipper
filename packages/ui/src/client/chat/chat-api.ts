@@ -2,6 +2,7 @@
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
   ExportedFile,
+  parsedJson,
   Rated,
   type AnswerParts,
   type Metric,
@@ -143,21 +144,13 @@ async function status(): Promise<ChatStatus> {
 const path = (id: string, rest = ""): string =>
   `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
 
-/** The event's JSON. One the page can't read is skipped, like an event it doesn't know. */
-function jsonOf(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 function watch(id: string, watcher: Watcher): () => void {
   return watchRoute(path(id, "/events"), {
     onOpen: watcher.onOpen,
     onDrop: watcher.onDrop,
     onMessage: (data) => {
-      const event = eventOf(typeof data === "string" ? jsonOf(data) : undefined);
+      // An event whose JSON the page can't read is skipped, like one it doesn't know.
+      const event = eventOf(typeof data === "string" ? parsedJson(data) : undefined);
       if (event !== undefined) {
         watcher.onEvent(event);
       }

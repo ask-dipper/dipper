@@ -1,5 +1,6 @@
 // A command's TypeBox schema as JSON Schema 2020-12, the dialect MCP hosts read and
 // command.describe hands out (concept/external-mcp.md).
+import { isRecord } from "../json.ts";
 
 /** Keywords whose value is a schema, or a list of schemas. */
 const SUBSCHEMA = new Set([
@@ -59,8 +60,4 @@ function draft2020Keyword(key: string, value: unknown): unknown {
 /** A schema converted, or a boolean schema, or a draft 7 list of required names, as it is. */
 function draft2020Schema(value: unknown): unknown {
   return isRecord(value) ? draft2020(value) : value;
-}
-
-function isRecord(value: unknown): value is object {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -13,7 +13,7 @@ import { Label } from "../../vendor/shadcn/label.tsx";
 import { RadioGroup, RadioGroupItem } from "../../vendor/shadcn/radio-group.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
-import { Icons } from "../components/icon-picker.tsx";
+import { Icons, PICK_BUTTON, pickName } from "../components/icon-picker.tsx";
 import { FILL, Tile } from "../components/look.tsx";
 import { Problem } from "../states/problem.tsx";
 import { useLoad, type Load } from "../data/load.ts";
@@ -24,16 +24,9 @@ import type { DialogProps, MenuApi, MenuApp, MenuCallbacks } from "./types.ts";
 /** The longest title app.set takes. */
 const MAX_TITLE = 120;
 
-const PICK =
-  "flex items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring";
-
 const NOBODY = "";
 
 type Visibility = "restricted" | "workspace";
-
-/** An icon's or a color's name as a person reads it: "shopping-cart" is "Shopping cart". */
-const nameOf = (name: string): string =>
-  `${name.charAt(0).toUpperCase()}${name.slice(1)}`.replaceAll("-", " ");
 
 interface Confirming {
   readonly verb: string;
@@ -193,7 +186,7 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
         value=""
         aria-label="No color"
         title="No color"
-        className={cn(PICK, "size-8 text-fg-3", color === undefined && "bg-selected")}
+        className={cn(PICK_BUTTON, "size-8 text-fg-3", color === undefined && "bg-selected")}
       >
         <BanIcon aria-hidden="true" className="size-4" />
       </RadixRadioGroup.Item>
@@ -201,9 +194,9 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
         <RadixRadioGroup.Item
           key={name}
           value={name}
-          aria-label={nameOf(name)}
-          title={nameOf(name)}
-          className={cn(PICK, "size-8", name === color && "bg-selected")}
+          aria-label={pickName(name)}
+          title={pickName(name)}
+          className={cn(PICK_BUTTON, "size-8", name === color && "bg-selected")}
         >
           <span aria-hidden="true" className={cn("size-4 rounded-full", FILL[name])} />
         </RadixRadioGroup.Item>

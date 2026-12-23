@@ -2,7 +2,7 @@
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes one value and leaves
 // every other character, comments included, as it was.
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
-import { canonical } from "../canonical.ts";
+import { canonical } from "../json.ts";
 import { CommandError } from "../errors.ts";
 import { clientBlocks, parseClientYaml } from "../sources/client-yaml.ts";
 

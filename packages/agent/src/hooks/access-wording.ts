@@ -1,8 +1,7 @@
 // What the agent asks before it changes access.yaml, in Dipper's own words: which group or person,
 // and what changes (concept/access.md#changing-people-and-groups). Each change commits as the
 // person and takes effect on the next request.
-import { listed } from "@dipper/core";
-import { fieldsOf } from "../conversations/write-input.ts";
+import { listed, fieldsOf } from "@dipper/core";
 import { always, type Fields, type Worded, type Wording } from "./approval.ts";
 
 const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";

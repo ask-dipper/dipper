@@ -11,6 +11,7 @@ import {
   draftsIn,
   listed,
   type RunAsk,
+  fieldsOf,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import { Audience, audienceText } from "@dipper/core/browser";
@@ -24,7 +25,7 @@ import {
   warehouseRequests,
 } from "./workbook-wording.ts";
 import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
-import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
+import { writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 

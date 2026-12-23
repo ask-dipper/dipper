@@ -19,6 +19,7 @@ import {
   OP_EXAMPLES,
   type AppEditExample,
 } from "./app-edit-examples.ts";
+import { isRecord } from "../json.ts";
 
 export interface AppEditHelpQuery {
   readonly op?: string | undefined;
@@ -66,15 +67,11 @@ const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
   number: "Numeric parameter referenced as $name in filters or derived SQL.",
 };
 
-function isObj(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonObject | undefined {
   if (
-    !isObj(props["type"]) ||
+    !isRecord(props["type"]) ||
     props["type"]["const"] !== "component" ||
-    !isObj(props["component"]) ||
+    !isRecord(props["component"]) ||
     !Array.isArray(props["component"]["anyOf"])
   ) {
     return undefined;
@@ -93,7 +90,7 @@ function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonO
 }
 
 function isDriverNodeProps(props: JsonObject): boolean {
-  return isObj(props["children"]) && isObj(props["dataset"]) && isObj(props["field"]);
+  return isRecord(props["children"]) && isRecord(props["dataset"]) && isRecord(props["field"]);
 }
 
 /**
@@ -104,11 +101,11 @@ function collapseDriverNodeSchema(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(collapseDriverNodeSchema);
   }
-  if (!isObj(value)) {
+  if (!isRecord(value)) {
     return value;
   }
   const props = value["properties"];
-  if (isObj(props)) {
+  if (isRecord(props)) {
     const collapsedDoc = collapsedDocumentComponent(value, props);
     if (collapsedDoc !== undefined) {
       return collapsedDoc;
@@ -141,7 +138,7 @@ function formatExample(example: AppEditExample): string {
 }
 
 function fieldLines(schema: unknown): string[] {
-  if (!isObj(schema) || !isObj(schema["properties"])) {
+  if (!isRecord(schema) || !isRecord(schema["properties"])) {
     return [];
   }
   const required = new Set(
@@ -152,7 +149,7 @@ function fieldLines(schema: unknown): string[] {
   return Object.entries(schema["properties"]).map(([key, prop]) => {
     const req = required.has(key) ? " (required)" : "";
     const desc =
-      isObj(prop) && typeof prop["description"] === "string"
+      isRecord(prop) && typeof prop["description"] === "string"
         ? ` — ${firstSentence(prop["description"])}`
         : "";
     return `  ${key}${req}${desc}`;
@@ -162,11 +159,12 @@ function fieldLines(schema: unknown): string[] {
 function opEntries(): { name: string; about: string; schema: JsonObject }[] {
   return AppOp.anyOf.flatMap((variant) => {
     const json = collapseDriverNodeSchema(draft2020(variant));
-    if (!isObj(json) || !isObj(json["properties"])) {
+    if (!isRecord(json) || !isRecord(json["properties"])) {
       return [];
     }
     const opProp = json["properties"]["op"];
-    const name = isObj(opProp) && typeof opProp["const"] === "string" ? opProp["const"] : undefined;
+    const name =
+      isRecord(opProp) && typeof opProp["const"] === "string" ? opProp["const"] : undefined;
     if (name === undefined) {
       return [];
     }

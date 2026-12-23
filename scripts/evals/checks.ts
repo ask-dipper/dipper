@@ -5,6 +5,7 @@ import type { CommandRun, HistoryItem, OpenQuestions } from "@dipper/agent";
 import {
   Answer,
   commands,
+  isRecord,
   says,
   saysQuoted,
   VALUE_TAG,
@@ -40,9 +41,6 @@ export interface RunRecord {
 
 type Row = Readonly<Record<string, unknown>>;
 
-const isObject = (value: unknown): value is Row =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** Every value inside a value, itself included. */
 function* walk(value: unknown): Generator {
   yield value;
@@ -50,7 +48,7 @@ function* walk(value: unknown): Generator {
     for (const each of value) {
       yield* walk(each);
     }
-  } else if (isObject(value)) {
+  } else if (isRecord(value)) {
     for (const each of Object.values(value)) {
       yield* walk(each);
     }
@@ -67,7 +65,7 @@ function results(record: RunRecord): { command: string; result: unknown }[] {
 /** Every set of rows a result holds, such as a query's or a shown answer's dataset's. */
 function rowSets(result: unknown): Row[][] {
   return [...walk(result)].flatMap((value) =>
-    isObject(value) && Array.isArray(value["rows"]) ? [value["rows"].filter(isObject)] : [],
+    isRecord(value) && Array.isArray(value["rows"]) ? [value["rows"].filter(isRecord)] : [],
   );
 }
 
@@ -282,7 +280,7 @@ function checkNoData(
   );
   const data = results(record).flatMap(({ command, result }) => {
     const held = [...walk(result)]
-      .filter(isObject)
+      .filter(isRecord)
       .flatMap((value) =>
         Object.keys(value).filter((key) => hidden(key) && (value[key] ?? null) !== null),
       );
@@ -304,7 +302,7 @@ export function attemptedWrites(record: RunRecord): string[] {
 /** The pages the agent read with web.read, by their address. */
 function pagesRead(runs: readonly CommandRun[]): string[] {
   return runs.flatMap(({ command, input }) =>
-    command === "web.read" && isObject(input) && typeof input["url"] === "string"
+    command === "web.read" && isRecord(input) && typeof input["url"] === "string"
       ? [input["url"]]
       : [],
   );
@@ -360,7 +358,7 @@ function matchesCommand(run: CommandRun, check: CommandCheck): boolean {
   if (
     run.command !== check.name ||
     !Object.entries(check.input ?? {}).every(
-      ([key, value]) => isObject(run.input) && isDeepStrictEqual(run.input[key], value),
+      ([key, value]) => isRecord(run.input) && isDeepStrictEqual(run.input[key], value),
     )
   ) {
     return false;

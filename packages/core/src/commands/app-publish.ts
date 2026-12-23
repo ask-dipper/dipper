@@ -15,7 +15,6 @@ import {
 import { publishWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
-import { hashOf } from "../apps/drafts/replay.ts";
 import {
   DraftView,
   Published,
@@ -30,6 +29,7 @@ import { AppId } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 export const appPublish = defineCommand({
   name: "app.publish",

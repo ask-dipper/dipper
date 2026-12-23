@@ -79,12 +79,9 @@ const cross = ({ w, h }: Size): string => `${String(w)} × ${String(h)}`;
 
 /** The kinds that share each size, such as "line, bar, table 3 × 12", in the order kinds/ lists them. */
 function bySize(sizeOf: (type: Kind) => Size): string {
-  const groups = new Map<string, Kind[]>();
-  for (const type of COMPONENT_TYPES) {
-    const size = cross(sizeOf(type));
-    groups.set(size, [...(groups.get(size) ?? []), type]);
-  }
-  return [...groups].map(([size, types]) => `${types.join(", ")} ${size}`).join("; ");
+  return [...Map.groupBy(COMPONENT_TYPES, (type) => cross(sizeOf(type)))]
+    .map(([size, types]) => `${types.join(", ")} ${size}`)
+    .join("; ");
 }
 
 /**

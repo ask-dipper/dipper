@@ -9,6 +9,7 @@ import {
   type Command,
   type RunAsk,
   type Surface,
+  fieldsOf,
 } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { DocumentReader, ConversationId } from "@earendil-works/pi-durable";
@@ -16,7 +17,6 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { AgentContext } from "../runtime.ts";
 import { PageDoc } from "../conversations/docs.ts";
-import { fieldsOf } from "../conversations/write-input.ts";
 
 const CHAT: Surface = { name: "chat" };
 

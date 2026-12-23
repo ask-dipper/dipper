@@ -3,7 +3,7 @@
 // (stack/client.sh). Only the web form can submit a key, so that step signs in locally.
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
-import { readConfig } from "@dipper/core";
+import { parsedJson, readConfig } from "@dipper/core";
 import { isLocalRun } from "./config.ts";
 import { at, textAt } from "./read.ts";
 
@@ -26,13 +26,8 @@ export type Dipper = (call: Call) => Promise<Reply>;
 
 /** The envelope in what the CLI printed, or a failure that quotes what it printed instead. */
 function replyOf(stdout: string, stderr: string): Reply {
-  let envelope: unknown;
-  try {
-    envelope = JSON.parse(stdout);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
+  const envelope = parsedJson(stdout);
+  if (envelope === undefined) {
     const said = `${stderr}\n${stdout}`.trim().slice(0, 2000);
     return { ok: false, code: "no_envelope", message: said === "" ? "It printed nothing." : said };
   }

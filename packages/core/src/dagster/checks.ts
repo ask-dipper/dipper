@@ -18,6 +18,7 @@ import {
   type Entry,
   type ReportEvent,
 } from "./run-events.ts";
+import { parsedJson } from "../json.ts";
 
 // The latest run of dbt_check that carries the draft's tag, with the events that hold its report.
 const LATEST_CHECK = `query Check($filter: RunsFilter!) {
@@ -184,17 +185,7 @@ function reportOf(event: ReportEvent | undefined): Omit<DbtCheck, "run" | "versi
 /** The JSON an entry holds, read, or undefined where it isn't JSON. */
 export function jsonOf(entries: Entries, label: string): unknown {
   const json = entries.find((each) => each.label === label)?.jsonString;
-  if (json === undefined) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(json);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return json === undefined ? undefined : parsedJson(json);
 }
 
 /**

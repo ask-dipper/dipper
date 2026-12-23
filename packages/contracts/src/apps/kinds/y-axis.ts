@@ -86,21 +86,14 @@ export function yAxisProblems({ id, right, y_axis: axis, right_axis: rightAxis }
 
 const ENDS = ["min", "max"] as const;
 
-/** The charts sharing each scale, by its name, in the order the app lists them. */
-function scalesOf<C extends Fixed>(charts: readonly C[]): Map<string, C[]> {
-  const scales = new Map<string, C[]>();
-  for (const chart of charts) {
-    const name = chart.y_axis?.scale;
-    if (name !== undefined) {
-      scales.set(name, [...(scales.get(name) ?? []), chart]);
-    }
-  }
-  return scales;
-}
-
 /** Charts in one scale share its ends, so two can't set the same end differently or cross min/max. */
 export function scaleProblems(charts: readonly Fixed[]): string[] {
-  return [...scalesOf(charts)].flatMap(([name, members]) => {
+  // Each scale by its name, with its charts in the order the app lists them.
+  const scales = Map.groupBy(charts, (chart) => chart.y_axis?.scale);
+  return [...scales].flatMap(([name, members]) => {
+    if (name === undefined) {
+      return [];
+    }
     const conflicts = ENDS.flatMap((end) => {
       const setting = members.filter(({ y_axis: axis }) => axis?.[end] !== undefined);
       const values = setting.map(({ y_axis: axis }) => String(axis?.[end]));

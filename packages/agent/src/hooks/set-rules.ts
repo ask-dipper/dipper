@@ -6,7 +6,7 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
-import { CodeResult, mayRun, type RunAsk } from "@dipper/core";
+import { CodeResult, mayRun, type RunAsk, fieldsOf } from "@dipper/core";
 import { resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
@@ -18,7 +18,7 @@ import {
   sourceOf,
   type Call,
 } from "../command-runtime/command-names.ts";
-import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
+import { isPipeDraft } from "../conversations/write-input.ts";
 import { chatWrite, TogetherInput } from "./write-checks.ts";
 
 const DESCRIBE = "command.describe";

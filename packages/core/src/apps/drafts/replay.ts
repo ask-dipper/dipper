@@ -1,22 +1,17 @@
 // Pure evaluation of an app's draft (concept/edit-lifecycle.md#app-drafts): replaying ops onto
 // the base YAML, computing drift and problems, highlighting changed components, and wording
 // changes for Review and commit messages.
-import { createHash } from "node:crypto";
 import { Value } from "typebox/value";
 import { isNode, parseDocument, type Document } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
+import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { applyOp, reapplyOp } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
-
-/** What tells two versions of a file apart. */
-export function hashOf(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
 
 /** The app file's document, printed as Prettier writes YAML, as ops leave it. */
 export function formatted(text: string): Document {
@@ -300,12 +295,6 @@ function skippedProblems(skipped: readonly Skipped[], titleOf: TitleOf): string[
   );
 }
 
-/** The file's top-level keys, each with its value. */
-function keysOf(doc: Document): Map<string, unknown> {
-  const value: unknown = doc.toJS();
-  return new Map(typeof value === "object" && value !== null ? Object.entries(value) : []);
-}
-
 /**
  * Which top-level keys of the published file changed since the draft began: its settings, which
  * their own commands change and commit right away, and the rest, which is drift.
@@ -314,7 +303,7 @@ export function changedSince(
   base: Document,
   now: Document,
 ): { settings: string[]; drift: boolean } {
-  const [was, is] = [keysOf(base), keysOf(now)];
+  const [was, is] = [fieldsOf(base.toJS()), fieldsOf(now.toJS())];
   const changed = [...new Set([...was.keys(), ...is.keys()])].filter(
     (key) => !Value.Equal(was.get(key), is.get(key)),
   );

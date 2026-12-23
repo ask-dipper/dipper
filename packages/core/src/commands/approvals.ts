@@ -5,13 +5,8 @@ import { draftSummary } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
+import { fieldsOf } from "../json.ts";
 import { KINDS } from "./draft.ts";
-
-/** The value of one of the input's fields. Undefined when it isn't an object. */
-const fieldOf = (input: unknown, field: string): unknown =>
-  typeof input === "object" && input !== null
-    ? Object.entries(input).find(([key]) => key === field)?.[1]
-    : undefined;
 
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
@@ -33,7 +28,7 @@ export function draftsIn(name: string, input: unknown): readonly unknown[] | und
   if (name !== "draft.publish") {
     return undefined;
   }
-  const drafts = fieldOf(input, "drafts");
+  const drafts = fieldsOf(input).get("drafts");
   return Array.isArray(drafts) ? drafts : undefined;
 }
 
@@ -45,7 +40,7 @@ export function draftPublishApproval(
   if (name !== "draft.publish") {
     return name === "app.publish" ? APP_PUBLISH_APPROVAL : undefined;
   }
-  const kind = fieldOf(input, "kind");
+  const kind = fieldsOf(input).get("kind");
   return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
 }
 
@@ -55,14 +50,15 @@ export function draftPublishApproval(
  */
 function discardsAppDraft(name: string, input: unknown): boolean {
   return (
-    name === "app.discard" || (name === "app.restore_version" && fieldOf(input, "replace") === true)
+    name === "app.discard" ||
+    (name === "app.restore_version" && fieldsOf(input).get("replace") === true)
   );
 }
 
 /** The changes a discard of an app's draft throws away, when it names the version that holds them. */
 async function discardSummary(as: Context, input: unknown): Promise<string | undefined> {
-  const app = fieldOf(input, "app");
-  const version = fieldOf(input, "version");
+  const fields = fieldsOf(input);
+  const [app, version] = [fields.get("app"), fields.get("version")];
   if (typeof app !== "string" || typeof version !== "number") {
     return undefined;
   }
@@ -82,7 +78,7 @@ export async function removeSummary(
   if (discardsAppDraft(name, input)) {
     return discardSummary(as, input);
   }
-  const snapshot = name === "dbt.snapshot.remove" ? fieldOf(input, "snapshot") : undefined;
+  const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
 }
 
@@ -100,10 +96,10 @@ function unreadPublish(name: string, input: unknown): string | undefined {
       .find((unread) => unread !== undefined);
   }
   const approval = draftPublishApproval(name, input);
-  if (approval === undefined || typeof fieldOf(input, "version") === "number") {
+  if (approval === undefined || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
-  const named = fieldOf(input, "name");
+  const named = fieldsOf(input).get("name");
   const which = name === "draft.publish" && typeof named === "string" ? ` of ${named}` : "";
   return `Publish needs the draft's version${which}. ${approval.guidance}`;
 }
@@ -115,7 +111,7 @@ function unreadPublish(name: string, input: unknown): string | undefined {
  * discard as a conflict, and the draft is kept.
  */
 function unreadDiscard(name: string, input: unknown): string | undefined {
-  if (!discardsAppDraft(name, input) || typeof fieldOf(input, "version") === "number") {
+  if (!discardsAppDraft(name, input) || typeof fieldsOf(input).get("version") === "number") {
     return undefined;
   }
   return `Discarding a draft's changes needs the draft's version. Read the draft with app.draft.get, tell the person what would be thrown away, then run ${name} with that version.`;

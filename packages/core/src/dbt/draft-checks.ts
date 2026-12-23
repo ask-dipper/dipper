@@ -2,7 +2,6 @@
 // run on it, and what draft.check and draft.check.get run for it
 // (concept/data-stack.md#changing-dbt-models): Pipelines' dbt_check on a draft, under the draft's
 // name, and its latest check.
-import { createHash } from "node:crypto";
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "./checks.ts";
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
@@ -13,6 +12,7 @@ import { runRules, type RulesResult } from "./rules-check.ts";
 import { CheckedNow, type Started } from "../drafts/schemas.ts";
 import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import type { RepoFile } from "../repo/files.ts";
 
 /** Where a model draft's checks commit, and the scratch build dbt_check leaves, by its name. */
@@ -52,7 +52,7 @@ export function scratchName(model: string): string {
   if (model.length <= 40) {
     return model;
   }
-  const hash = createHash("sha256").update(model).digest("hex").slice(0, 8);
+  const hash = hashOf(model).slice(0, 8);
   return `${model.slice(0, 31)}_${hash}`;
 }
 

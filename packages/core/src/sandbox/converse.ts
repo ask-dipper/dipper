@@ -8,6 +8,7 @@ import { LIMITS, type Limits } from "./limits.ts";
 import { linesOf } from "./lines.ts";
 import { RunLine, type RunDone } from "./protocol.ts";
 import type { Sandbox, SandboxProcess } from "./sandbox.ts";
+import { parsedJson } from "../json.ts";
 
 /** What one run is asked to do. */
 export interface Talk {
@@ -67,17 +68,7 @@ function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | un
 }
 
 function parseLine(line: string): RunLine {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(line);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw stopped(
-        "it wrote a line Dipper couldn't read. Print with print(), which Dipper keeps.",
-      );
-    }
-    throw error;
-  }
+  const parsed = parsedJson(line);
   if (!Value.Check(RunLine, parsed)) {
     throw stopped("it wrote a line Dipper couldn't read. Print with print(), which Dipper keeps.");
   }

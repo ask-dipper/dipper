@@ -5,7 +5,7 @@ import {
   assignSlots,
   CHART_CELL_LIMIT,
   CHART_SERIES_LIMIT,
-  matchesColumn,
+  namedColumn,
   numberFormatOf,
   type Column,
   type DatasetResult,
@@ -220,13 +220,6 @@ function findX(
     return namedColumn(columns, x);
   }
   return dimensions.find((c) => c.type === "time") ?? dimensions[0];
-}
-
-function namedColumn(columns: readonly Column[], name: string): Column | undefined {
-  return (
-    columns.find((column) => column.name === name) ??
-    columns.find((column) => matchesColumn(column, name))
-  );
 }
 
 export const colorOf = (slot: number | "other"): string => `var(--chart-${String(slot)})`;

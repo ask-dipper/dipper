@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { store } from "../data/store.ts";
 import { sharedDomain, type ScaleMember } from "../data/y-scale.ts";
 
 /** One scale's charts, by the chart's id. */
@@ -31,14 +32,10 @@ const NO_MEMBERS: Members = {};
 
 function sharedScales(): Shared {
   // Each scale's members are replaced, never changed, when a chart in it reports.
-  const scales = new Map<string, Members>();
-  const membersOf = (scale: string) => scales.get(scale) ?? NO_MEMBERS;
-  const listeners = new Set<() => void>();
+  const scales = store<ReadonlyMap<string, Members>>(new Map());
+  const membersOf = (scale: string) => scales.get().get(scale) ?? NO_MEMBERS;
   const update = (scale: string, members: Members) => {
-    scales.set(scale, members);
-    for (const listener of listeners) {
-      listener();
-    }
+    scales.set(new Map(scales.get()).set(scale, members));
   };
   return {
     membersOf,
@@ -49,12 +46,7 @@ function sharedScales(): Shared {
         update(scale, others);
       };
     },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: scales.subscribe,
   };
 }
 

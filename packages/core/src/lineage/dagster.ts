@@ -8,6 +8,7 @@ import { CommandError } from "../errors.ts";
 import { isScheduled, type Load } from "../loads/runner.ts";
 import { loadsShown } from "../loads/shown.ts";
 import type { LineageDagsterMeta, LineageFreshness, LineageLayer, LineageNode } from "./schema.ts";
+import { parsedJson } from "../json.ts";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const StringArray = Type.Array(Type.String());
@@ -26,16 +27,8 @@ export function titleWords(raw: string, fallback: string): string {
 }
 
 function parsePipeTables(details: Readonly<Record<string, string>> | undefined): string[] {
-  const raw = details?.["tables"];
-  if (raw === undefined) {
-    return [];
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Value.Check(StringArray, parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = parsedJson(details?.["tables"] ?? "");
+  return Value.Check(StringArray, parsed) ? parsed : [];
 }
 
 function parseRowCount(details: Readonly<Record<string, string>> | undefined): number | undefined {

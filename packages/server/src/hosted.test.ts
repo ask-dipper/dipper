@@ -18,7 +18,7 @@ import {
   signInAs,
   type Started,
 } from "../test/sign-in-harness.ts";
-import { listedIn, signInBaseUrl } from "./sign-in.ts";
+import { listedIn } from "./sign-in.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -42,7 +42,7 @@ interface Workspace {
 async function host(origin: string, dir = repoDir): Promise<Workspace> {
   const config = testConfig({ publicUrl: origin, repoDir: dir });
   const signIn = await startWithApp({
-    baseUrl: signInBaseUrl(config) ?? "",
+    baseUrl: pagesUrlOf(config) ?? "",
     google: true,
     isListed: listedIn(dir),
   });

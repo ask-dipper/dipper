@@ -10,8 +10,8 @@ import {
 import { Value } from "typebox/value";
 import { compactEdit, cellSummary } from "./workbook-impact.ts";
 import type { Question } from "../browser.ts";
-import { fieldsOf } from "../conversations/write-input.ts";
 import type { Worded, Wording } from "./approval.ts";
+import { fieldsOf } from "@dipper/core";
 
 export const createWorkbookWording: Worded = (input) => ({
   question: `Create the spreadsheet ${String(fieldsOf(input).get("title"))}?`,

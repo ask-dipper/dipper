@@ -43,7 +43,6 @@ import {
   describeEntry,
   draftState,
   formatted,
-  hashOf,
   publishMessage,
   replayWith,
   titlesIn,
@@ -57,6 +56,7 @@ import {
   type DraftEntry,
   type DraftView,
 } from "./schema.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 type StoredDraft = Stored<DraftBody>;
 

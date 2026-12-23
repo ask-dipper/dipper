@@ -4,7 +4,6 @@ import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
 import { changeRepoFile } from "../../change-repo.ts";
 import { CommandError } from "../../errors.ts";
-import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
@@ -14,6 +13,7 @@ import { assess, checkTabRemoval, evaluate, type Evaluated, type Links } from ".
 import { projection, draftPositions } from "./projection.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, stamp, update, type State } from "./state.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 async function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {

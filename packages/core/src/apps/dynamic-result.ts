@@ -10,7 +10,6 @@ import { reportCoverage } from "../query/coverage.ts";
 import { within } from "../upstream.ts";
 import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
-import { hashOf } from "./drafts/replay.ts";
 import { summaryData, summaryImages } from "./summary-evidence.ts";
 import { DynamicSummaryResult } from "./summary-result.ts";
 import { summaryDue } from "./summary-schedule.ts";
@@ -21,6 +20,7 @@ import {
   type SummaryView,
 } from "./summary-view.ts";
 import type { SummaryWriter } from "./summary-writer.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 // Keep only the last few filter combinations for each audience. Neither data rows nor images
 // go into the library, the draft, or the app's Git history.

@@ -102,6 +102,7 @@ export {
   THEME_COLORS,
   Title,
   matchesColumn,
+  namedColumn,
 } from "./apps/kinds/parts.ts";
 export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
 export { placeholder } from "./apps/kinds/placeholder.ts";
@@ -263,6 +264,7 @@ export {
   CubeQuery,
   DOWNLOAD_TIME_LIMIT_MS,
   Filter,
+  FilterOperator,
   GRANULARITIES,
   Member,
   QueryInput,

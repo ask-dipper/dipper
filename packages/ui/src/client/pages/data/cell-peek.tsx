@@ -2,6 +2,7 @@
 // (concept/interface.md#data-page). Resting the pointer on a cut cell, or tapping it on a touch
 // screen, opens its whole value in a card under it: wrapped, JSON indented, with a button to copy
 // it. Only an open cell mounts the card, so a wide table stays plain text.
+import { parsedJson } from "@dipper/core/browser";
 import { CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -17,20 +18,12 @@ const CLOSE_AFTER = 100;
 const overflows = (element: HTMLElement | null): boolean =>
   element !== null && element.scrollWidth > element.clientWidth;
 
-function jsonOf(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * A value as the card shows it: a JSON list or object indented, when reading it again loses
  * nothing, such as a number's trailing zero; any other text as it is.
  */
 function fullValueOf(text: string): { text: string; json: boolean } {
-  const parsed = /^[[{]/u.test(text) ? jsonOf(text) : undefined;
+  const parsed = /^[[{]/u.test(text) ? parsedJson(text) : undefined;
   if (parsed === undefined || JSON.stringify(parsed) !== text) {
     return { text, json: false };
   }

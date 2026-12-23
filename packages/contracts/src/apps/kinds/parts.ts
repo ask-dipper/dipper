@@ -191,11 +191,17 @@ export function matchesColumn(column: Column, name: string): boolean {
   return column.name === name || column.name.startsWith(`${name}.`);
 }
 
+/** The column a component names: the one with that exact name, or else a time dimension under its bucket. */
+export function namedColumn(columns: readonly Column[], name: string): Column | undefined {
+  return (
+    columns.find((column) => column.name === name) ??
+    columns.find((column) => matchesColumn(column, name))
+  );
+}
+
 /** The name of the column a grouping dimension came back as, or the dimension's own when none did. */
 export const columnOf = (columns: readonly Column[], name: string): string =>
-  columns.some((column) => column.name === name)
-    ? name
-    : (columns.find((column) => matchesColumn(column, name))?.name ?? name);
+  namedColumn(columns, name)?.name ?? name;
 
 /** The columns a chart over x buckets shows: its x and its measures, after its groups when it names no x. */
 export function chartShown(
