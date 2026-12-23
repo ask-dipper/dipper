@@ -88,7 +88,8 @@ export async function editableDraftFiles(
 ): Promise<EditableModelFiles> {
   const { definition } = kept;
   if (isDbtEditDraft(definition)) {
-    return definition;
+    const { edit, model, description, ...files } = definition;
+    return files;
   }
   const published = await publishedModelFiles(repoDir, definition.model);
   const written =

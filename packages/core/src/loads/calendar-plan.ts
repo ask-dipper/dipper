@@ -1,8 +1,8 @@
 // Plan the complete batch against one snapshot, including dependencies that
 // already exist but aren't changing. No write or Dagster mutation in this file.
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { fileAt, fileLog } from "../repo/git.ts";
 import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
@@ -415,9 +415,7 @@ export async function calendarPlan(
     timing,
   ]);
   const reviewed = result.plans.map((plan) => review(plan, now));
-  const version = createHash("sha256")
-    .update(JSON.stringify([before, result.text, result.message, states, reviewed]))
-    .digest("hex");
+  const version = hashOf(JSON.stringify([before, result.text, result.message, states, reviewed]));
   const preview = { version, changes: reviewed };
   return { ...result, preview };
 }
