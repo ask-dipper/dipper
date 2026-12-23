@@ -1,10 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, test } from "bun:test";
+import { parse } from "yaml";
 import { NODE } from "../test/node.ts";
-import { ROOT } from "./files.ts";
+import { OWN_PATHS, ROOT } from "./files.ts";
+
+const EXCLUDED = OWN_PATHS.slice(1).map((path) => path.replace(":!", ""));
 
 test("the paths Pipelines owns are left out of the file list and of what changed", () => {
   const repo = mkdtempSync(join(tmpdir(), "dipper-paths-"));
@@ -56,4 +59,19 @@ test("the paths Pipelines owns are left out of the file list and of what changed
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
+});
+
+test("check.yml runs for, and compares, the same paths", () => {
+  const workflow: unknown = parse(
+    readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
+  );
+  // A later pattern wins, so what to run for comes first.
+  const paths = [
+    "**",
+    ...EXCLUDED.map((path) => (path === "pipelines" ? "!pipelines/**" : `!${path}`)),
+  ];
+  expect(workflow).toMatchObject({
+    on: { push: { paths } },
+    env: { OWN_PATHS: OWN_PATHS.join(" ") },
+  });
 });
