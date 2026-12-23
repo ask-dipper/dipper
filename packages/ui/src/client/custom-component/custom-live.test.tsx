@@ -112,6 +112,15 @@ it("leaves alone a filter the person changes on the page right after", async () 
   expect(channel()).toBe("Web");
 });
 
+it("leaves the page as Back left it, though a drag's last step was still held", async () => {
+  const { set } = await pressed();
+  await set("channel", "Store");
+  await set("channel", null);
+  go("?region=&channel=Web");
+  await pause();
+  expect(channel()).toBe("Web");
+});
+
 it("takes a dataset away from the code when the card no longer reads it", async () => {
   const first = { goals: LOADED, card: { ...component, also: ["goals"] } };
   const { show, props } = await pressed(first);

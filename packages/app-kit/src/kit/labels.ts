@@ -34,11 +34,12 @@ export function fit(text: string, room: number, measure: Measure): string {
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 
-/** $1.2M for $1,200,000: the text with its number shortened, when the number is the value itself. */
+/** $1.2M for $1,200,000, and $0 for $0.00: the text with its number shortened, when that is the value. */
 function shortened(value: number, text: string): string {
   const [digits] = /\d[\d,]*(?:\.\d+)?/u.exec(text) ?? [];
   const size = Math.abs(value);
-  return size < 1000 || digits === undefined || Number(digits.replaceAll(",", "")) !== size
+  const whole = size > 0 && size < 1000;
+  return whole || digits === undefined || Number(digits.replaceAll(",", "")) !== size
     ? text
     : text.replace(digits, COMPACT.format(size));
 }

@@ -122,6 +122,23 @@ import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { themeGet, themeSeriesSet } from "./commands/theme.ts";
+import {
+  mcpChoiceSet,
+  mcpLimitSet,
+  mcpList,
+  mcpServerAdd,
+  mcpServerEdit,
+  mcpServerRemove,
+} from "./commands/mcp-servers.ts";
+import {
+  mcpSecretRemove,
+  mcpProviderGet,
+  mcpSecretSet,
+  mcpSignInFinish,
+  mcpSignInStart,
+  mcpSignOut,
+} from "./commands/mcp-sign-in.ts";
+import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageStatus } from "./commands/usage.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
@@ -321,6 +338,22 @@ export const commands: readonly Command[] = [
   homeMirrorRefresh,
   homeOfferList,
   homeOfferMark,
+  mcpList,
+  mcpServerAdd,
+  mcpServerEdit,
+  mcpServerRemove,
+  mcpLimitSet,
+  mcpChoiceSet,
+  mcpToolList,
+  mcpToolFind,
+  mcpToolGet,
+  mcpCall,
+  mcpSignInStart,
+  mcpSignInFinish,
+  mcpSignOut,
+  mcpProviderGet,
+  mcpSecretSet,
+  mcpSecretRemove,
   tokenCreate,
   tokenList,
   tokenRevoke,

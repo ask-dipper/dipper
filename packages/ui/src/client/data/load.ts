@@ -16,6 +16,12 @@ export type Load<T> =
       readonly retry?: () => void;
     };
 
+/** Changes a loaded value where it is held, as after a write that answers with the new row. */
+export type Change<T> = (patch: (value: T) => T) => void;
+
+/** What useLoad returns: the load, and a way to change what it holds without reading it again. */
+export type HeldLoad<T> = Load<T> & { readonly change: Change<T> };
+
 export const LOADING: Load<never> = { state: "loading" };
 
 type Failed = Extract<Load<never>, { readonly state: "failed" }>;
@@ -76,11 +82,7 @@ interface Answer<T> {
  * The answer to keep. A read again after a write keeps what the page shows when the new answer is
  * the same, so nothing draws again, or a transient failure occurs. Never keep a result access no longer allows.
  */
-function kept<T>(
-  before: Answer<T> | undefined,
-  next: Answer<T>,
-  keepEqual: boolean,
-): Answer<T> | undefined {
+function kept<T>(before: Answer<T> | undefined, next: Answer<T>): Answer<T> | undefined {
   const again = before?.source === next.source && before.attempt === next.attempt;
   if (!again || before.load.state !== "loaded") {
     return next;
@@ -88,8 +90,7 @@ function kept<T>(
   if (accessLost(next.load)) {
     return next;
   }
-  const same =
-    keepEqual && next.load.state === "loaded" && Value.Equal(before.load.value, next.load.value);
+  const same = next.load.state === "loaded" && Value.Equal(before.load.value, next.load.value);
   return same || next.load.state === "failed" ? before : next;
 }
 
@@ -121,8 +122,6 @@ export interface LoadOptions<T> {
    */
   readonly again?: number;
   readonly poll?: Poll<T>;
-  /** False for a screen that needs to retire local edits after a fresh server reply. */
-  readonly keepEqual?: boolean;
 }
 
 function pollDue<T>(poll: Poll<T>, load: Load<T>, before: number): boolean {
@@ -157,15 +156,16 @@ function usePoll<T>(poll: Poll<T> | undefined, load: Load<T>, read: () => void):
  * yet. A new `load` function, such as one from useCallback with new dependencies, loads again, and
  * a slower earlier answer never replaces a newer one. A failure comes with `retry`, which runs
  * `load` again. After the agent changes something it runs `load` again too, and whenever `again`
- * changes, showing the old answer until the new one comes.
+ * changes, showing the old answer until the new one comes. `change` patches a loaded answer after
+ * a write, and starts a pending read again, since one that began before the write would undo it.
  */
-export function useLoad<T>(load: Read<T> | undefined, options: LoadOptions<T> = {}): Load<T> {
+export function useLoad<T>(load: Read<T> | undefined, options: LoadOptions<T> = {}): HeldLoad<T> {
   const [attempt, setAttempt] = useState(0);
+  const [restarts, setRestarts] = useState(0);
   const pending = useRef<AbortController | undefined>(undefined);
   const [done, setDone] = useState<Answer<T>>();
   const writes = useWrites();
   const followed = options.followWrites === false ? 0 : writes;
-  const keepEqual = options.keepEqual !== false;
   const current =
     load !== undefined && done?.source === load && done.attempt === attempt ? done.load : LOADING;
   const read = useCallback(() => {
@@ -177,23 +177,34 @@ export function useLoad<T>(load: Read<T> | undefined, options: LoadOptions<T> = 
     void settle(load(controller.signal)).then((result) => {
       if (!controller.signal.aborted) {
         pending.current = undefined;
-        setDone((before) => kept(before, { source: load, attempt, load: result }, keepEqual));
+        setDone((before) => kept(before, { source: load, attempt, load: result }));
       }
     });
-  }, [load, attempt, keepEqual]);
+  }, [load, attempt]);
   useEffect(() => {
     read();
     return () => {
       pending.current?.abort();
       pending.current = undefined;
     };
-  }, [read, followed, options.again]);
+  }, [read, followed, options.again, restarts]);
   usePoll(options.poll, current, read);
   const retry = useCallback(() => {
     setAttempt((count) => count + 1);
   }, []);
+  const change = useCallback((patch: (value: T) => T) => {
+    if (pending.current !== undefined) {
+      pending.current.abort();
+      setRestarts((count) => count + 1);
+    }
+    setDone((held) =>
+      held?.load.state === "loaded"
+        ? { ...held, load: { state: "loaded", value: patch(held.load.value) } }
+        : held,
+    );
+  }, []);
   return useMemo(
-    () => (current.state === "failed" ? { ...current, retry } : current),
-    [current, retry],
+    () => ({ ...current, ...(current.state === "failed" ? { retry } : {}), change }),
+    [current, retry, change],
   );
 }

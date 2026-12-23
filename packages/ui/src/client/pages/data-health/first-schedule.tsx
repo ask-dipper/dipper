@@ -2,7 +2,7 @@ import { cadenceInWords, type LoadList } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
-import { errorMessage } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import { Choice } from "../../inputs/fields.tsx";
@@ -15,19 +15,12 @@ function useFirstSchedule(target: Target, add: AddSchedule) {
   const { source, connection, cadences } = target;
   const [open, show] = useState(false);
   const [cadence, pick] = useState(cadences.includes("daily") ? "daily" : (cadences[0] ?? ""));
-  const [problem, fail] = useState<string>();
-  const [busy, wait] = useState(false);
-  const save = async () => {
-    wait(true);
-    fail(undefined);
-    try {
+  const { problem, busy, run } = useAction({ again: true });
+  const save = () => {
+    run(async () => {
       await add({ source, ...(connection === undefined ? {} : { connection }), cadence });
       show(false);
-    } catch (error) {
-      fail(errorMessage(error));
-    } finally {
-      wait(false);
-    }
+    });
   };
 
   return { open, show, cadence, pick, problem, busy, save };
@@ -74,7 +67,7 @@ export function FirstSchedule({
           The schedule starts off. You can customize its times before switching it on.
         </p>
         <Problem text={problem} className="text-sm text-bad" />
-        <Button disabled={busy} size="sm" onClick={() => void save()}>
+        <Button disabled={busy} size="sm" onClick={save}>
           {busy ? "Adding…" : `Add ${cadenceInWords(cadence).toLowerCase()} schedule`}
         </Button>
       </PopoverContent>

@@ -200,6 +200,7 @@ describe("createCustomBundler outside files", () => {
         "src/App.tsx": `import "./a.json?${query}"; export default function App() { return null; }`,
         "src/a.json": css,
       });
+      expect(text).not.toContain(encoded);
       expect(text).toMatch(answer);
     }
   });

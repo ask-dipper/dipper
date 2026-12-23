@@ -9,11 +9,13 @@
 import { parseArgs } from "node:util";
 import { openAgent } from "@dipper/agent";
 import {
+  openMcpServers,
   readClientConfig,
   readConfig,
   THINKING_LEVELS,
   ThinkingLevel,
   type Config,
+  type McpServers,
   type Stores,
   type TokenStore,
 } from "@dipper/core";
@@ -58,7 +60,7 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 async function openChat(
   settings: Config,
   kept: Stores,
-  tokens: TokenStore | undefined,
+  { tokens, mcp }: { readonly tokens: TokenStore | undefined; readonly mcp: McpServers },
   resources: AsyncDisposableStack,
 ) {
   const configured =
@@ -70,7 +72,7 @@ async function openChat(
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, tokens),
+    ...chatAgentOptions(settings, kept, { tokens, mcp }),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -82,12 +84,12 @@ async function openChat(
 }
 
 /** A local server using the person picker needs none of the sign-in providers. */
-async function openSignIn(config: Config) {
+async function openSignIn(config: Config, mcp: McpServers) {
   if (config.auth === undefined) {
     return undefined;
   }
   const { signInFor } = await import("./sign-in.ts");
-  return signInFor(config, config.auth);
+  return signInFor(config, config.auth, async (person) => mcp.forgetPerson(person));
 }
 
 const settings = readConfig(undefined, { development: values.dev });
@@ -102,15 +104,23 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const stores = { ...(await openStores(config)), homeMirror };
   resources.defer(stores.close);
-  const signIn = await openSignIn(config);
+  const mcp = openMcpServers(config, stores.mcpVault);
+  const signIn = await openSignIn(config, mcp);
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens, resources);
+  const agent = await openChat(config, stores, { tokens: signIn?.tokens, mcp }, resources);
   if (agent !== undefined) {
     resources.defer(async () => agent.close());
   }
-  const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });
+  const server = await startServer(config, {
+    agent,
+    dev: values.dev,
+    stores,
+    mcp,
+    signIn,
+    shutdown,
+  });
   const stops = [async () => closeServer(server)];
   resources.defer(async () => {
     const settled = await Promise.allSettled(stops.map(async (stop) => stop()));

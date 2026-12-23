@@ -8,7 +8,7 @@ import {
   type ScatterComponent,
 } from "@dipper/core/browser";
 import { seriesSpecOf } from "../../data/combo.ts";
-import { columnLabel, tableTitle, titleOf } from "../../data/format.ts";
+import { columnLabel, mapTitle, tableTitle, titleOf } from "../../data/format.ts";
 import { measuresOf } from "../../data/series.ts";
 import type { Page } from "../../page.ts";
 import { kpiTitle } from "../kpi.tsx";
@@ -63,7 +63,7 @@ export function summaryOptions(page: Page): Option[] {
     .filter(readsDataset);
   const choices = cards.map((card) => {
     if (card.type === "map") {
-      return { id: card.id, kind: "map", title: card.title ?? "US map" };
+      return { id: card.id, kind: "map", title: mapTitle(card) };
     }
     const kind = card.type === "kpi" ? "KPI" : card.type.replaceAll("_", " ");
     return { id: card.id, kind, title: card.title ?? automatic(card, page) ?? kind };

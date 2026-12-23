@@ -8,6 +8,7 @@ import {
   contextFor,
   proxyWebReader,
   type Config,
+  type McpServers,
   type Context,
   type Stores,
   type TokenStore,
@@ -48,7 +49,7 @@ type ChatAgentOptions = Required<
 export function chatAgentOptions(
   config: Config,
   stores: Stores,
-  tokens?: TokenStore,
+  { tokens, mcp }: { readonly tokens?: TokenStore | undefined; readonly mcp: McpServers },
 ): ChatAgentOptions {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
@@ -59,7 +60,7 @@ export function chatAgentOptions(
       config,
       email,
       { name: "chat" },
-      { report: reportDraft, stores, web, tokens, code: codeTools },
+      { report: reportDraft, stores, web, tokens, mcp, code: codeTools },
     );
   return {
     contextOf,

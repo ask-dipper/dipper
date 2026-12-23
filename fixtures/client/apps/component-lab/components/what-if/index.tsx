@@ -83,7 +83,7 @@ export default function WhatIf({ data, options, format }: ComponentProps<Options
           <p className="text-fg-2">Gross profit after ads</p>
           <button
             type="button"
-            className="cursor-pointer rounded-control border border-line-strong px-3 py-1 text-xs text-fg-2 hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+            className="-my-1 cursor-pointer rounded-control border border-line-strong px-3 py-1 text-xs text-fg-2 hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
             disabled={untouched}
             onClick={() => setChange(START)}
           >

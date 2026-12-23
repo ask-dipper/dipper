@@ -16,8 +16,6 @@ interface Found {
   readonly end: number;
   readonly body: ESTree.Statement;
   readonly depth: number;
-  /** It awaits or yields, so the browser gets a turn and the frame isn't stuck. */
-  waits: boolean;
 }
 
 interface Edit {
@@ -27,11 +25,9 @@ interface Edit {
   readonly text: string;
 }
 
-/** Loops around the current place, innermost last. A function starts afresh. */
+/** Every loop in a file, with how deep it sits. */
 class LoopFinder {
   readonly found: Found[] = [];
-  #open: Found[] = [];
-  readonly #outside: Found[][] = [];
   #depth = 0;
   #label: number | undefined;
 
@@ -39,25 +35,10 @@ class LoopFinder {
     const start = this.#label ?? node.start;
     this.#label = undefined;
     this.#depth += 1;
-    const loop = { start, end: node.end, body: node.body, depth: this.#depth, waits: false };
-    this.found.push(loop);
-    this.#open.push(loop);
+    this.found.push({ start, end: node.end, body: node.body, depth: this.#depth });
   };
   readonly #leave = (): void => {
     this.#depth -= 1;
-    this.#open.pop();
-  };
-  readonly #wait = (): void => {
-    for (const loop of this.#open) {
-      loop.waits = true;
-    }
-  };
-  readonly #enterFunction = (): void => {
-    this.#outside.push(this.#open);
-    this.#open = [];
-  };
-  readonly #leaveFunction = (): void => {
-    this.#open = this.#outside.pop() ?? [];
   };
 
   visit(program: ESTree.Program): void {
@@ -71,25 +52,12 @@ class LoopFinder {
       "ForStatement:exit": this.#leave,
       ForInStatement: this.#enter,
       "ForInStatement:exit": this.#leave,
-      ForOfStatement: (node) => {
-        this.#enter(node);
-        if (node.await) {
-          this.#wait();
-        }
-      },
+      ForOfStatement: this.#enter,
       "ForOfStatement:exit": this.#leave,
       WhileStatement: this.#enter,
       "WhileStatement:exit": this.#leave,
       DoWhileStatement: this.#enter,
       "DoWhileStatement:exit": this.#leave,
-      AwaitExpression: this.#wait,
-      YieldExpression: this.#wait,
-      FunctionDeclaration: this.#enterFunction,
-      "FunctionDeclaration:exit": this.#leaveFunction,
-      FunctionExpression: this.#enterFunction,
-      "FunctionExpression:exit": this.#leaveFunction,
-      ArrowFunctionExpression: this.#enterFunction,
-      "ArrowFunctionExpression:exit": this.#leaveFunction,
     }).visit(program);
   }
 }
@@ -121,7 +89,6 @@ export function guardLoops(code: string, file: string): string | undefined {
   const finder = new LoopFinder();
   finder.visit(program);
   const edits = finder.found
-    .filter(({ waits }) => !waits)
     .flatMap((loop, index) => {
       const line = code.slice(0, loop.start).split("\n").length;
       return editsFor(loop, index, `${file}:${String(line)}`);

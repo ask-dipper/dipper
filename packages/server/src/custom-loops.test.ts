@@ -74,19 +74,26 @@ it("ends a loop of any kind that never does, and names its line", async () => {
   }
 });
 
-it("leaves a loop that lets the browser have a turn", () => {
+it("guards a loop that awaits or yields, since neither has to give the browser a turn", async () => {
   for (const code of [
-    "async function f() { while (true) { await g(); } }",
-    "async function f() { while (true) { for (const x of y) await x; } }",
+    "async function f() { while (true) { if (never) await g(); } }",
     "async function f() { for await (const x of y) h(x); }",
     "function* f() { while (true) yield 1; }",
-    "export default 1;",
-    "while (true {",
   ]) {
-    expect([code, guarded(code)]).toEqual([code, "unchanged"]);
+    expect(guarded(code)).toContain("__dipperLoop(");
   }
-  // This await belongs to a function the loop makes, so the loop itself never stops for it.
-  expect(guarded("while (true) { f(async () => { await g(); }); }")).toContain("__dipperLoop(");
+  const code = `
+async function* count() { for (let i = 0; ; i++) { await null; yield i; } }
+const out: number[] = [];
+for await (const i of count()) { if (i > 40) break; out.push(i); }
+export default out;
+`;
+  expect(await valueOf(guarded(code))).toEqual(await valueOf(code));
+});
+
+it("changes nothing in code without a loop, or that doesn't parse", () => {
+  expect(guarded("export default 1;")).toBe("unchanged");
+  expect(guarded("while (true {")).toBe("unchanged");
 });
 
 it("keeps every line where it was", () => {

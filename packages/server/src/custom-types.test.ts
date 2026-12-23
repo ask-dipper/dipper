@@ -1,6 +1,8 @@
 // The code the agent's guide and app.edit's examples show, compiled and type-checked as a person's
 // would be, so what they teach works.
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { it, expect } from "bun:test";
 import { createCustomBundler } from "./custom-bundler.ts";
 import { checkCustomTypes } from "./custom-types.ts";
@@ -65,3 +67,20 @@ it("notes a file name it refuses, and writes nothing outside its folder", async 
     "Custom code can't hold a file named tsconfig.json.",
   ]);
 });
+
+it("says nothing of a file outside the code's own folder, however the code names it", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "dipper-outside-"));
+  await writeFile(join(folder, "secret.ts"), 'export const hidden = "MADE-UP";');
+  await writeFile(join(folder, "secret.json"), '{ "hidden": "MADE-UP" }');
+  const card = "export default () => null;";
+  for (const code of [
+    `/// <reference path="${folder}/secret.ts" />\n${card}`,
+    `const n: never = null! as typeof import("${folder}/secret.ts").hidden;\n${card}`,
+    `import type { hidden } from "${folder}/secret.ts";\nconst n: never = null! as typeof hidden;\n${card}`,
+    `const n: never = null! as typeof import("${folder}/secret.json")["hidden"];\n${card}`,
+  ]) {
+    const errors = await checkCustomTypes({ "index.tsx": code });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("reads a file outside its own folder");
+  }
+}, 60_000);

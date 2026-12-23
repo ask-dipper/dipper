@@ -27,6 +27,8 @@ interface ServerSetup {
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
+  readonly mcp?: Context["mcp"];
+  readonly tokens?: Context["tokens"];
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -78,6 +80,8 @@ async function personContext({
   profile,
   capture,
   code,
+  mcp,
+  tokens,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
@@ -89,6 +93,8 @@ async function personContext({
       stores,
       capture,
       code,
+      mcp,
+      tokens,
     });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support

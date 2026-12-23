@@ -4,12 +4,11 @@ import {
   MAX_INTERACTION_FIELD,
   QueryInput,
   type CustomActionPreview,
-  type CustomPythonResult,
   type InteractionRead,
 } from "@dipper/core/browser";
-import Type, { type Static } from "typebox";
+import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { Api, DatasetAnswer, Inputs, QueryAnswer } from "../api.ts";
+import type { Api } from "../api.ts";
 
 export type BridgeApi = Pick<
   Api,
@@ -126,6 +125,7 @@ const ActionRequestPayload = Type.Object({
 
 /** Allows only internal Dipper paths (leading slash, no protocol-relative //, no scheme). */
 const SAFE_INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_=&%.-]*)?$/;
+const NAVIGATE_REFUSAL = "dipper.navigate only accepts internal Dipper paths starting with '/'.";
 
 export interface BridgeDispatch {
   readonly capture?: boolean;
@@ -201,34 +201,28 @@ export function captureRead(request: SandboxRequest, response: BridgeResponse): 
   return status;
 }
 
-async function handleDataset(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<DatasetAnswer> {
-  if (!Value.Check(DatasetPayload, payload)) {
-    throw new Error("dipper.dataset requires { dataset, inputs? }.");
-  }
-  const inputs: Inputs = payload.inputs ?? {};
-  return api.runCustomDataset(appId, payload.dataset, inputs, isDraft);
+type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
+
+/** A handler that runs only with a payload its schema accepts, and refuses any other in one line. */
+function checked<Schema extends TSchema>(
+  schema: Schema,
+  refusal: string,
+  run: (payload: Static<Schema>, call: BridgeDispatch) => Promise<unknown>,
+): MethodHandler {
+  return async (call) => {
+    const { payload } = call.request;
+    if (!Value.Check(schema, payload)) {
+      throw new Error(refusal);
+    }
+    return run(payload, call);
+  };
 }
 
-async function handleQuery(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<QueryAnswer> {
-  if (!Value.Check(QueryPayload, payload)) {
-    throw new Error("dipper.query requires a valid Cube query.");
-  }
-  return api.runCustomQuery(appId, payload.query, isDraft);
-}
-
-async function handleUserCurrent(
-  api: BridgeApi,
-): Promise<{ readonly email: string; readonly name: string; readonly role: string }> {
+async function currentUser({ api }: BridgeDispatch): Promise<{
+  readonly email: string;
+  readonly name: string;
+  readonly role: string;
+}> {
   const session = await api.session();
   if (session.current === null || session.role === null) {
     throw new Error("Sign in first.");
@@ -240,114 +234,10 @@ async function handleUserCurrent(
   };
 }
 
-function handleNavigate(payload: unknown, onNavigate: (path: string) => void): { path: string } {
-  if (!Value.Check(NavigatePayload, payload) || !SAFE_INTERNAL_PATH.test(payload.path)) {
-    throw new Error("dipper.navigate only accepts internal Dipper paths starting with '/'.");
-  }
-  onNavigate(payload.path);
-  return { path: payload.path };
-}
-
-async function handlePrefGet(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
+async function requestAction(
+  { command, payload = {} }: Static<typeof ActionRequestPayload>,
+  call: BridgeDispatch,
 ): Promise<unknown> {
-  if (!Value.Check(PrefGetPayload, payload)) {
-    throw new Error("dipper.preferences.get requires { key }.");
-  }
-  return api.getCustomPref(appId, payload.key, isDraft);
-}
-
-async function handlePrefSet(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<unknown> {
-  if (!Value.Check(PrefSetPayload, payload)) {
-    throw new Error("dipper.preferences.set requires { key, value }.");
-  }
-  return api.setCustomPref(appId, payload.key, payload.value, isDraft);
-}
-
-async function handleTableFind(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<unknown> {
-  if (!Value.Check(TableFindPayload, payload)) {
-    throw new Error("dipper.tables.find requires { table, filter?, limit? }.");
-  }
-  return api.findAppRecords(appId, payload.table, {
-    ...(payload.filter === undefined ? {} : { filter: payload.filter }),
-    ...(payload.limit === undefined ? {} : { limit: payload.limit }),
-    draft: isDraft,
-  });
-}
-
-async function handleTableInsert(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<unknown> {
-  if (!Value.Check(TableInsertPayload, payload)) {
-    throw new Error("dipper.tables.insert requires { table, record }.");
-  }
-  return api.insertAppRecord(appId, payload.table, payload.record, isDraft);
-}
-
-async function handleTableUpdate(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<unknown> {
-  if (!Value.Check(TableUpdatePayload, payload)) {
-    throw new Error("dipper.tables.update requires { table, id, patch, version? }.");
-  }
-  return api.updateAppRecord(appId, payload.table, payload.id, payload.patch, {
-    ...(payload.version === undefined ? {} : { version: payload.version }),
-    draft: isDraft,
-  });
-}
-
-async function handleTableDelete(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-): Promise<unknown> {
-  if (!Value.Check(TableDeletePayload, payload)) {
-    throw new Error("dipper.tables.delete requires { table, id }.");
-  }
-  return api.deleteAppRecord(appId, payload.table, payload.id, isDraft);
-}
-
-async function handlePythonRun(
-  payload: unknown,
-  appId: string,
-  isDraft: boolean,
-  api: BridgeApi,
-  signal: AbortSignal | undefined,
-): Promise<CustomPythonResult> {
-  if (!Value.Check(PythonRunPayload, payload)) {
-    throw new Error("dipper.python.run requires { fn, input? }.");
-  }
-  return api.runCustomPython(appId, payload.fn, payload.input, {
-    draft: isDraft,
-    ...(signal === undefined ? {} : { signal }),
-  });
-}
-
-async function handleActionRequest(call: BridgeDispatch): Promise<unknown> {
-  if (!Value.Check(ActionRequestPayload, call.request.payload)) {
-    throw new Error("dipper.actions.request requires { command, payload? }.");
-  }
-  const { command, payload = {} } = call.request.payload;
   const preview = await call.api.previewCustomAction(call.appId, command, payload, call.isDraft);
   if (call.onConfirmAction === undefined) {
     throw new Error("Action confirmation isn't available here.");
@@ -360,31 +250,82 @@ async function handleActionRequest(call: BridgeDispatch): Promise<unknown> {
   return executed.result;
 }
 
-type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
-
 const HANDLERS: Readonly<Record<string, MethodHandler>> = {
-  dataset: async ({ request, appId, isDraft, api }) =>
-    handleDataset(request.payload, appId, isDraft, api),
-  query: async ({ request, appId, isDraft, api }) =>
-    handleQuery(request.payload, appId, isDraft, api),
-  "user.current": async ({ api }) => handleUserCurrent(api),
-  navigate: async ({ request, onNavigate }) =>
-    Promise.resolve(handleNavigate(request.payload, onNavigate)),
-  "preferences.get": async ({ request, appId, isDraft, api }) =>
-    handlePrefGet(request.payload, appId, isDraft, api),
-  "preferences.set": async ({ request, appId, isDraft, api }) =>
-    handlePrefSet(request.payload, appId, isDraft, api),
-  "tables.find": async ({ request, appId, isDraft, api }) =>
-    handleTableFind(request.payload, appId, isDraft, api),
-  "tables.insert": async ({ request, appId, isDraft, api }) =>
-    handleTableInsert(request.payload, appId, isDraft, api),
-  "tables.update": async ({ request, appId, isDraft, api }) =>
-    handleTableUpdate(request.payload, appId, isDraft, api),
-  "tables.delete": async ({ request, appId, isDraft, api }) =>
-    handleTableDelete(request.payload, appId, isDraft, api),
-  "python.run": async ({ request, appId, isDraft, api, signal }) =>
-    handlePythonRun(request.payload, appId, isDraft, api, signal),
-  "actions.request": async (call) => handleActionRequest(call),
+  dataset: checked(
+    DatasetPayload,
+    "dipper.dataset requires { dataset, inputs? }.",
+    async ({ dataset, inputs = {} }, { api, appId, isDraft }) =>
+      api.runCustomDataset(appId, dataset, inputs, isDraft),
+  ),
+  query: checked(
+    QueryPayload,
+    "dipper.query requires a valid Cube query.",
+    async ({ query }, { api, appId, isDraft }) => api.runCustomQuery(appId, query, isDraft),
+  ),
+  "user.current": currentUser,
+  navigate: checked(NavigatePayload, NAVIGATE_REFUSAL, async ({ path }, { onNavigate }) => {
+    if (!SAFE_INTERNAL_PATH.test(path)) {
+      throw new Error(NAVIGATE_REFUSAL);
+    }
+    onNavigate(path);
+    return Promise.resolve({ path });
+  }),
+  "preferences.get": checked(
+    PrefGetPayload,
+    "dipper.preferences.get requires { key }.",
+    async ({ key }, { api, appId, isDraft }) => api.getCustomPref(appId, key, isDraft),
+  ),
+  "preferences.set": checked(
+    PrefSetPayload,
+    "dipper.preferences.set requires { key, value }.",
+    async ({ key, value }, { api, appId, isDraft }) =>
+      api.setCustomPref(appId, key, value, isDraft),
+  ),
+  "tables.find": checked(
+    TableFindPayload,
+    "dipper.tables.find requires { table, filter?, limit? }.",
+    async ({ table, filter, limit }, { api, appId, isDraft }) =>
+      api.findAppRecords(appId, table, {
+        ...(filter === undefined ? {} : { filter }),
+        ...(limit === undefined ? {} : { limit }),
+        draft: isDraft,
+      }),
+  ),
+  "tables.insert": checked(
+    TableInsertPayload,
+    "dipper.tables.insert requires { table, record }.",
+    async ({ table, record }, { api, appId, isDraft }) =>
+      api.insertAppRecord(appId, table, record, isDraft),
+  ),
+  "tables.update": checked(
+    TableUpdatePayload,
+    "dipper.tables.update requires { table, id, patch, version? }.",
+    async ({ table, id, patch, version }, { api, appId, isDraft }) =>
+      api.updateAppRecord(appId, table, id, patch, {
+        ...(version === undefined ? {} : { version }),
+        draft: isDraft,
+      }),
+  ),
+  "tables.delete": checked(
+    TableDeletePayload,
+    "dipper.tables.delete requires { table, id }.",
+    async ({ table, id }, { api, appId, isDraft }) =>
+      api.deleteAppRecord(appId, table, id, isDraft),
+  ),
+  "python.run": checked(
+    PythonRunPayload,
+    "dipper.python.run requires { fn, input? }.",
+    async ({ fn, input }, { api, appId, isDraft, signal }) =>
+      api.runCustomPython(appId, fn, input, {
+        draft: isDraft,
+        ...(signal === undefined ? {} : { signal }),
+      }),
+  ),
+  "actions.request": checked(
+    ActionRequestPayload,
+    "dipper.actions.request requires { command, payload? }.",
+    requestAction,
+  ),
 };
 
 // The local picker can write too. A screenshot must never trigger an action on mount.

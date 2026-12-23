@@ -10,7 +10,7 @@ import {
 } from "@dipper/core/browser";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { MENU_BOX } from "../components/edit/title-box.tsx";
-import { useTyped } from "../components/edit/typed.ts";
+import { useKeptBox } from "../components/edit/typed.ts";
 import { update, type SendOp } from "../data/app-edit.ts";
 import { useLoad } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
@@ -168,41 +168,42 @@ function typedValue(
   return problem === undefined ? { value } : { problem };
 }
 
-/** A box for text or a number. Emptied, it takes the default again, which it shows in gray. */
+/**
+ * A box for text or a number. Emptied, it takes the default again, which it shows in gray. Text it
+ * can't take stays with the reason, which shows while typing: were it to appear on leaving the box,
+ * it would move the control below out from under the press that left it.
+ */
 function Typed({ option, value, onSet, id }: Omit<ControlProps, "result">): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
-  const [problem, setProblem] = useState<string>();
+  const [refused, setRefused] = useState<string>();
+  const box = useKeptBox({
+    text: refused ?? (value === undefined ? "" : String(value)),
+    keep: (text): Promise<void> | undefined => {
+      const next = typedValue(option, text);
+      if ("problem" in next) {
+        setRefused(text);
+        return undefined;
+      }
+      setRefused(undefined);
+      return next.value === value ? undefined : onSet(next.value);
+    },
+  });
+  const shown = typedValue(option, box.value);
+  const problem = "problem" in shown ? shown.problem : undefined;
   return (
     <div className="min-w-0">
       <input
+        {...box}
         id={id}
         className={MENU_BOX}
         inputMode={option.type === "number" ? "decimal" : undefined}
         maxLength={500}
-        value={typed ?? (value === undefined ? "" : String(value))}
         placeholder={option.default === undefined ? undefined : String(option.default)}
         aria-invalid={problem !== undefined}
-        onChange={(event) => {
-          type(event.target.value);
-        }}
-        onBlur={() => {
-          leave((text): Promise<void> | undefined => {
-            const next = typedValue(option, text);
-            if ("problem" in next) {
-              setProblem(next.problem);
-              return undefined;
-            }
-            setProblem(undefined);
-            return next.value === value ? undefined : onSet(next.value);
-          });
-        }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.currentTarget.blur();
-          } else if (event.key === "Escape") {
-            setProblem(undefined);
-            putBack();
+          if (event.key === "Escape") {
+            setRefused(undefined);
           }
+          box.onKeyDown(event);
         }}
       />
       {problem === undefined ? null : (

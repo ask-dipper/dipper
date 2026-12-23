@@ -88,7 +88,7 @@ export default function TrafficSunburst(props: ComponentProps) {
         emphasis: { focus: "none" },
         itemStyle: { borderColor: card, borderWidth: 2, borderRadius: 4 },
         // The buttons below name the channels when the names don’t fit their slices.
-        label: { show: side >= 260, minAngle: 16, fontSize: 12 },
+        label: { show: side >= 320, minAngle: 16, fontSize: 12 },
         levels: [
           {},
           { r0: "30%", r: "76%" },
@@ -116,7 +116,7 @@ export default function TrafficSunburst(props: ComponentProps) {
     };
   }, [channels, chosen, dark, size.width, size.height]);
 
-  if (channels.length === 0) return <EmptyState />;
+  if (total === 0) return <EmptyState />;
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="relative min-h-60 flex-1">

@@ -1,11 +1,13 @@
 // Dipper's web server. It listens on 127.0.0.1 only, until a stack is hosted.
 import { createServer, type Server } from "node:http";
 import {
+  openMcpServers,
   pickerIsOn,
   serverAddresses,
   signRenderToken,
   type Capture,
   type Config,
+  type McpServers,
   type Stores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
@@ -14,6 +16,8 @@ import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
+import { mcpIconRoutes } from "./mcp-icon.ts";
+import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
 import { codeTools } from "./code-tools.ts";
@@ -44,6 +48,8 @@ export interface ServerOptions {
    * it, they are kept in memory while the server runs.
    */
   readonly stores?: Stores;
+  /** The MCP servers the chat uses, which main.ts opens. Without them, the server opens its own. */
+  readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
   readonly agent?: Agent | undefined;
   /** Closes chat event streams when the process stops. */
@@ -115,8 +121,15 @@ function mountMcp(
   app: express.Express,
   config: Config,
   signIn: SignIn | undefined,
-  stores: Stores,
-  capture: ServerOptions["capture"],
+  {
+    stores,
+    capture,
+    mcp,
+  }: {
+    readonly stores: Stores;
+    readonly capture: ServerOptions["capture"];
+    readonly mcp: McpServers;
+  },
 ): void {
   app.all(
     "/mcp{/*rest}",
@@ -129,6 +142,8 @@ function mountMcp(
       challenge: signIn?.mcpChallenge,
       capture,
       code: codeTools,
+      mcp,
+      tokens: signIn?.tokens,
     }),
   );
 }
@@ -136,15 +151,17 @@ function mountMcp(
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly() } = options;
+  const { mcp = openMcpServers(config, stores.mcpVault) } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, stores, options.capture);
+  mountMcp(app, config, signIn, { stores, mcp, capture: options.capture });
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
+  app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
   const answers = {
     whoIs,
@@ -152,11 +169,12 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
+  app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
       ...answers,
-      contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
+      contextOf: chatAgentOptions(config, stores, { tokens: signIn?.tokens, mcp }).contextOf,
       ...shared,
     }),
   );
@@ -164,6 +182,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     commandRoutes(config, whoIs, {
       signIn,
       stores,
+      mcp,
       ...shared,
       summaryWriter: agent?.summaryWriter,
     }),

@@ -81,6 +81,33 @@ it("stops a loop that never ends", async () => {
   expect(error).toBe("This code loops without ending (index.tsx:3).");
 }, 60_000);
 
+it("stops one that awaits but never lets the browser have a turn, and no loop that does", async () => {
+  const card = (wait: string): string => `import { useEffect, useState } from "react";
+export default function Card() {
+  const [says, setSays] = useState("");
+  useEffect(() => {
+    const run = async () => {
+      const start = performance.now();
+      while (performance.now() - start < 7000) await ${wait};
+      setSays("done");
+    };
+    run().catch((error) => setSays(error.message));
+  }, []);
+  return <p>{says}</p>;
+}`;
+  const say = async (wait: string): Promise<string | null> => {
+    const page = await open(card(wait));
+    const text = page.frameLocator("iframe").locator("p:not(:empty)");
+    const said = await text.textContent({ timeout: 25_000 });
+    await page.close();
+    return said;
+  };
+  expect(await Promise.all([say("null"), say("new Promise(requestAnimationFrame)")])).toEqual([
+    "This code loops without ending (index.tsx:7).",
+    "done",
+  ]);
+}, 60_000);
+
 it("draws at the page's sizes, with memo, confetti, and a picture the code made", async () => {
   const page = await open(`
 import { memo, useEffect, useState } from "react";

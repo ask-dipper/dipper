@@ -213,7 +213,10 @@ it("sets an option from the Edit menu, refuses one that doesn't fit, and puts ba
   const target = await screen.findByLabelText<HTMLInputElement>("Target");
   expect(target.value).toBe("12");
   fireEvent.change(target, { target: { value: "500" } });
+  // Said before the box is left, so the press that leaves it still lands on the control it was for.
+  expect(screen.getByRole("alert").textContent).toContain("Target needs a number from");
   fireEvent.blur(target);
+  expect(target.value).toBe("500");
   expect(screen.getByRole("alert").textContent).toContain("Target needs a number from");
   expect(ops).toEqual([]);
   fireEvent.click(screen.getByLabelText("Labels"));

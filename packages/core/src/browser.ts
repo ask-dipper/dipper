@@ -293,6 +293,26 @@ export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts"
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
+export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
+export {
+  type KnownMcpServer,
+  McpChanged,
+  type McpPage,
+  McpServerList,
+  type McpServerView,
+  McpSignedIn,
+  type McpSignIn,
+  type McpChoiceChange,
+  McpProvider,
+  McpServerId,
+  McpSignInStarted,
+  McpToolName,
+  McpToolList,
+  type McpToolKind,
+  type McpToolView,
+  McpUse,
+  type McpUses,
+} from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
 export {
   HomeOffers,

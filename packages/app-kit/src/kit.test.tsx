@@ -76,6 +76,8 @@ it("shortens thousands on the axis, in formatY's own words", () => {
     "$1.25M",
   ]);
   expect(tickLabels([-2000, 0], {})).toEqual(["-2K", "0"]);
+  const cents = (value: number): string => `$${value.toFixed(2)}`;
+  expect(tickLabels([0, 0.5, 100_000], { formatY: cents })).toEqual(["$0", "$0.50", "$100K"]);
   // Shortened, these would read alike.
   expect(tickLabels([1_000_100, 1_000_200], { formatY: dollars })).toEqual([
     "$1,000,100",

@@ -30,7 +30,7 @@ export default function GoalTracker({ data, options, format }: ComponentProps<Op
     if (pace === undefined)
       return {
         Icon: undefined,
-        color: "accent",
+        color: "text-3",
         says: "It’s too early to tell where this will end.",
       };
     const over = pace >= options.goal;

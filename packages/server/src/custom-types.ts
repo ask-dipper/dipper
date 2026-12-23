@@ -1,10 +1,11 @@
 // Type-checks a custom component's code against the packages Dipper supplies, for the notes
 // app.check gives its author (concept/custom-components.md#editing-and-publishing).
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, sep } from "node:path";
 import {
   APP_PACKAGES,
   CommandError,
@@ -14,7 +15,7 @@ import {
   type CodeChecker,
 } from "@dipper/core";
 import { writeCode } from "./custom-files.ts";
-import { besideOf, sdkFile, SUPPLIED } from "./custom-packages.ts";
+import { APP_KIT, besideOf, sdkFile, SUPPLIED } from "./custom-packages.ts";
 
 const require = createRequire(import.meta.url);
 const TSC = join(dirname(require.resolve("tsgo/package.json")), "bin/tsc");
@@ -77,12 +78,28 @@ function errorsOf(output: string): string[] {
   return errors.map(({ error, why }) => [error, ...why.slice(-MOST_REASONS)].join(" "));
 }
 
+/** What the compiler may read besides the code: the packages, and Dipper's own modules for it. */
+const READABLE = [APP_KIT, dirname(dirname(besideOf("react"))), dirname(TSC)].map((folder) =>
+  realpathSync(folder),
+);
+
+const OUTSIDE =
+  "This code reads a file outside its own folder, so its types weren't checked. Import only its own files and the packages Dipper supplies.";
+
+/** Whether the compiler read any other file, whose contents its errors could repeat. */
+async function readsOutside(output: string, folder: string): Promise<boolean> {
+  const own = [...READABLE, await realpath(folder)];
+  return output
+    .split("\n")
+    .some((line) => isAbsolute(line) && !own.some((each) => line.startsWith(`${each}${sep}`)));
+}
+
 /** The type errors the compiler finds, without the folder it ran in. */
 async function errorsIn(folder: string): Promise<string[]> {
   const output = await new Promise<string>((resolve, reject) => {
     execFile(
       process.execPath,
-      [TSC, "-p", folder, "--pretty", "false"],
+      [TSC, "-p", folder, "--pretty", "false", "--listFiles"],
       { cwd: folder, timeout: TIME_LIMIT_MS, maxBuffer: 4_000_000, env: toolEnv("chromium") },
       (error, stdout) => {
         // It exits with 1 or 2 when it finds errors, which it has written out.
@@ -94,7 +111,7 @@ async function errorsIn(folder: string): Promise<string[]> {
       },
     );
   });
-  return errorsOf(output);
+  return (await readsOutside(output, folder)) ? [OUTSIDE] : errorsOf(output);
 }
 
 /** The type errors in the code, each with its file, line, and column. */

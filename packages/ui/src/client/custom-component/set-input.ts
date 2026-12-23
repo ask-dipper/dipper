@@ -3,7 +3,7 @@ import { parseInput, type CustomComponent } from "@dipper/core/browser";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Value } from "typebox/value";
 import type { Inputs } from "../api.ts";
-import type { Page } from "../page.ts";
+import { usePage, type Page } from "../page.ts";
 import { useCustomCards } from "./context.ts";
 
 type Checked = { readonly value: unknown } | { readonly problem: string };
@@ -87,10 +87,14 @@ const BURST_MS = 400;
 
 const NONE: Inputs = {};
 
+/** Whether the page still has what was written. A cleared input is null, or gone. */
+const holds = (now: unknown, written: unknown): boolean =>
+  Value.Equal(now ?? null, written ?? null);
+
 /**
  * Changes the page's inputs for a card. Each input's first change goes to the page at once. Those
- * that follow quickly are held until they pause, and then join it, so a drag runs the datasets
- * again and adds a step to Back once. `held` has the burst's values, and `newest` returns them
+ * that follow quickly are held until they pause, and then join it, so each pause in a drag, not each
+ * step, runs the datasets again and adds a step to Back. `held` has the burst's values, and `newest` returns them
  * before the card has drawn again.
  */
 export function useBurst(): {
@@ -99,13 +103,15 @@ export function useBurst(): {
   readonly set: (name: string, value: unknown) => void;
 } {
   const { change } = useCustomCards();
+  const { inputs } = usePage();
   const burst = useRef<{ readonly written: Inputs; readonly newest: Inputs }>(undefined);
   const [held, setHeld] = useState<Inputs>();
   const onPause = useEffectEvent(() => {
     const { written, newest } = burst.current ?? { written: NONE, newest: NONE };
     for (const [name, value] of Object.entries(newest)) {
-      // One already on the page stays as it is, since the person may have changed it there since.
-      if (!Value.Equal(written[name], value)) {
+      // Nothing is left to write if the page has it, or if the person changed the input there since,
+      // as Back does.
+      if (!Value.Equal(written[name], value) && holds(inputs[name], written[name])) {
         change(name, value, { replace: true });
       }
     }

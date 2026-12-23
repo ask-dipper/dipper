@@ -1,9 +1,9 @@
 // A component's title as a text box while the layout is edited (concept/apps.md#hand-edits), as a
 // section's heading and a card's title both are. A new title goes to the draft like any gesture.
 import { LONGEST_TITLE } from "@dipper/core/browser";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
-import { useTyped } from "./typed.ts";
+import { useKeptBox } from "./typed.ts";
 
 /** A text box in the Edit menu. */
 export const MENU_BOX =
@@ -44,32 +44,21 @@ function nextTitle(
 /** Enter or leaving the box saves a new title. Escape puts the old one back. */
 export function TitleBox(props: TitleBoxProps): ReactNode {
   const { title, clearable = false, placeholder, label, className, onRename } = props;
-  const { typed, type, putBack, leave } = useTyped();
-  const onKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === "Enter") {
-      event.currentTarget.blur();
-    } else if (event.key === "Escape") {
-      putBack();
-    }
-  };
+  const box = useKeptBox({
+    text: title ?? "",
+    keep: (text): Promise<void> | undefined => {
+      const next = nextTitle(text, title, clearable);
+      return next === undefined ? undefined : onRename(next);
+    },
+  });
   return (
     <input
       data-no-drag
       aria-label={label}
       className={className}
-      value={typed ?? title ?? ""}
       placeholder={placeholder}
       maxLength={LONGEST_TITLE}
-      onChange={(event) => {
-        type(event.target.value);
-      }}
-      onBlur={() => {
-        leave((text): Promise<void> | undefined => {
-          const next = nextTitle(text, title, clearable);
-          return next === undefined ? undefined : onRename(next);
-        });
-      }}
-      onKeyDown={onKey}
+      {...box}
     />
   );
 }

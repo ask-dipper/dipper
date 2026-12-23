@@ -42,7 +42,7 @@ export default function ProductSkyline({ data, format, seriesColor }: ComponentP
     [data],
   );
   const top = rows[0];
-  if (top === undefined) return <EmptyState />;
+  if (top === undefined || top.value <= 0) return <EmptyState />;
   const shown = rows[picked] ?? top;
   const base = resolveColor(seriesColor("Net revenue"));
   const lit = resolveColor("var(--theme-warning)");

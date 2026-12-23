@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuItem,
 } from "../../../vendor/shadcn/dropdown-menu.tsx";
-import { formatCount } from "../../data/format.ts";
+import { AREAS, formatCount, mapTitle } from "../../data/format.ts";
 import { usePage } from "../../page.ts";
 import { useReadingChat } from "../../page-chat.ts";
 import { metroQuestion, type MetroQuestion } from "./metro-question.ts";
@@ -42,7 +42,6 @@ import {
   shapes,
   states,
   titles,
-  plurals,
   type Level,
   tableData,
   withShape,
@@ -171,7 +170,7 @@ function Footer({
       <span>
         {indexed ? "1× = average per resident across " : ""}
         {formatCount(link.metros.length)} mapped{" "}
-        {link.metros.length === 1 ? link.level : plurals[link.level]}
+        {link.metros.length === 1 ? link.level : AREAS[link.level]}
         {unmatched > 0 && ` · Rows without a ${link.level}: ${formatCount(unmatched)} (excluded)`}
       </span>
       <span className="hidden @[648px]/map:block">
@@ -478,14 +477,7 @@ function MapView({ component }: { component: MapComponent }): ReactNode {
   const choose = useReadingChat()?.askAboutBar;
   useReportDrawn(component.id, load.state !== "loading");
   return (
-    <Frame
-      id={component.id}
-      title={
-        component.title ??
-        (component.states ? "US markets" : `US ${plurals[mapChart.levelOf(component)]}`)
-      }
-      dataset={card.dataset}
-    >
+    <Frame id={component.id} title={mapTitle(component)} dataset={card.dataset}>
       <div className="flex h-full min-w-0 flex-col gap-2">
         {(component.states ?? component.counties) && (
           <Geography view={view} select={select} card={card} switchable={switchable} />

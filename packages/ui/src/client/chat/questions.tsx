@@ -138,6 +138,44 @@ function choicesClass(question: Question) {
   );
 }
 
+/** From this many characters or lines on, what would be sent shows in part, until asked for. */
+const LONG = 700;
+const TALL = 12;
+
+/**
+ * All that a call to an outside service would send. It stays out of the options, so reading or
+ * selecting it answers nothing, and says so when there is more than it shows.
+ */
+function Sends({ text }: { readonly text: string }): ReactNode {
+  const [all, setAll] = useState(false);
+  const cut = !all && (text.length > LONG || text.split("\n").length > TALL);
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <p className="text-[12.5px] font-medium">What it sends</p>
+      <pre
+        className={cn(
+          "w-full rounded-control border bg-sunken px-3 py-2 font-mono text-[12px] wrap-anywhere whitespace-pre-wrap text-foreground",
+          cut && "max-h-40 overflow-hidden",
+        )}
+      >
+        {text}
+      </pre>
+      {cut ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setAll(true);
+          }}
+        >
+          Show all {text.length.toLocaleString("en-US")} characters it sends
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function QuestionFields(props: QuestionProps): ReactNode {
   const { question, choice, onChange, onNext, disabled } = props;
   const preview = useWarehousePreview(question.warehouse);
@@ -149,6 +187,7 @@ function QuestionFields(props: QuestionProps): ReactNode {
         {question.question}
       </legend>
       {preview.card}
+      {question.sends === undefined ? null : <Sends text={question.sends} />}
       {question.warehouse ? (
         <p className="text-xs whitespace-pre-line text-fg-2">{question.options[0]?.description}</p>
       ) : null}

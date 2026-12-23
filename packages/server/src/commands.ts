@@ -18,6 +18,7 @@ import {
   type Context,
   type Envelope,
   type RenderScope,
+  type McpServers,
   type RoutineRunner,
   type Stores,
   type Surface,
@@ -36,7 +37,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations }: Kept,
+  { signIn, stores, mcp, routineRunner, summaryWriter, conversations }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
@@ -44,6 +45,7 @@ async function contextOf(
     stores,
     tokens: signIn?.tokens,
     invites: signIn?.invites,
+    mcp,
     routineRunner,
     code: codeTools,
   });
@@ -75,6 +77,8 @@ interface Kept {
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;
+  /** The MCP servers, which hold the sign-ins in progress. */
+  readonly mcp: McpServers;
   /** What triggers an immediate routine run from web commands, when chat is enabled. */
   readonly routineRunner?: RoutineRunner | undefined;
 }

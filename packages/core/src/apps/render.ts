@@ -251,6 +251,21 @@ const PAINTED = `(async () => {
  */
 const codeFrames = (page: Page): Frame[] => page.mainFrame().childFrames();
 
+/** Runs `script` in each such frame. A card whose code fails meanwhile takes its frame away. */
+async function inCodeFrames(page: Page, script: string): Promise<void> {
+  await Promise.all(
+    codeFrames(page).map(async (frame) => {
+      try {
+        await frame.evaluate(script);
+      } catch (error) {
+        if (!frame.isDetached()) {
+          throw error;
+        }
+      }
+    }),
+  );
+}
+
 async function heightOf(page: Page): Promise<number> {
   const box = await page.locator("body").boundingBox();
   return Math.max(Math.ceil(box?.height ?? 0), VIEWPORT.height);
@@ -267,9 +282,7 @@ async function paintWhole(page: Page, TimeoutError: typeof errors.TimeoutError):
     // Code that never lets go of its frame would hold this open, so it gives up in the end.
     Promise.race([
       delay(PAINT_TIMEOUT_MS, undefined, { ref: false }),
-      Promise.all(
-        [page.mainFrame(), ...codeFrames(page)].map(async (frame) => frame.evaluate(PAINTED)),
-      ),
+      Promise.all([page.evaluate(PAINTED), inCodeFrames(page, PAINTED)]),
     ]);
   await painted();
   await waitUntilDrawn(page, TimeoutError);
@@ -299,7 +312,7 @@ async function settle(target: Locator): Promise<void> {
 
 /** One page as tall as the app, at screen width, so charts keep the layout they drew. */
 async function pdfOf(page: Page): Promise<Buffer> {
-  await Promise.all(codeFrames(page).map(async (frame) => frame.evaluate("window.holdSize?.()")));
+  await inCodeFrames(page, "window.holdSize?.()");
   return page.pdf({
     width: `${String(VIEWPORT.width)}px`,
     height: `${String(await heightOf(page))}px`,

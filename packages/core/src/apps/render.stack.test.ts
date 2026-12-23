@@ -170,6 +170,18 @@ describe("a custom component's frame", () => {
     });
   }, 40_000);
 
+  it("may go away during the capture, as a card's does when its code fails", async () => {
+    // Asked for a frame to paint in, it takes itself away.
+    const leaving = `<script>requestAnimationFrame = () => { parent.postMessage("leave", "*"); };</script>`;
+    const answer = withComponent({ leaving });
+    const page = (url: string): string =>
+      `${answer(url)}<script>onmessage = () => document.querySelector("iframe").replaceWith("This card failed.");</script>`;
+    await serving(page, async (origin) => {
+      const png = await capturePage({ url: `${origin}/apps/leaving`, format: "png" });
+      expect(png.length).toBeGreaterThan(0);
+    });
+  }, 30_000);
+
   // Locks its frame once the page is ready, for longer than a capture may take.
   const stuck = `<script>setTimeout(() => { const end = Date.now() + 90000; while (Date.now() < end); }, 600)</script>`;
 

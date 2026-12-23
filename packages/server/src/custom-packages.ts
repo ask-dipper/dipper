@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { packageOf, suppliedBy } from "@dipper/core";
 
 const MOUNT = fileURLToPath(import.meta.resolve("@dipper/app-kit/mount"));
-const APP_KIT = join(dirname(MOUNT), "..");
+export const APP_KIT = join(dirname(MOUNT), "..");
 
 /** The folder that holds every supplied package. */
 export const SUPPLIED = join(APP_KIT, "node_modules");

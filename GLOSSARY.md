@@ -338,6 +338,14 @@ _Avoid_: task list, to-do list, checklist as a name
 Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
 _Avoid_: hidden skill, system skill
 
+**MCP server**:
+An outside service whose tools Dipper's chat can use, such as Gorgias or Gmail, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
+_Avoid_: connector, integration, plugin, app
+
+**External MCP**:
+Dipper's own MCP server, at `/mcp`, through which Claude, ChatGPT, and other MCP clients use Dipper.
+_Avoid_: MCP server (as a name for it)
+
 **Skill**:
 A written method the agent follows when someone asks for a job the brand repeats.
 _Avoid_: playbook, template, recipe

@@ -4,11 +4,11 @@ import { CheckIcon, GitBranchIcon, RotateCwIcon, SearchIcon } from "lucide-react
 import { useState, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../vendor/shadcn/popover.tsx";
-import type { DimensionsLoadState } from "./use-tree-splits.ts";
+import type { Load } from "../../../data/load.ts";
 
 export interface SplitControl {
   readonly active?: DriverNodeSplitSpec | undefined;
-  readonly dimensionsState?: DimensionsLoadState | undefined;
+  readonly dimensionsState?: Load<readonly SplitDimension[]> | undefined;
   readonly usedDimensions: ReadonlySet<string>;
   readonly onOpenDimensions: () => void;
   readonly onSelectDimension: (spec: DriverNodeSplitSpec) => void;
@@ -104,7 +104,7 @@ function PopoverBody({
   onRetry,
   onPick,
 }: {
-  readonly state: DimensionsLoadState | undefined;
+  readonly state: Load<readonly SplitDimension[]> | undefined;
   readonly usedDimensions: ReadonlySet<string>;
   readonly activeDimension: string | undefined;
   readonly query: string;
@@ -112,7 +112,7 @@ function PopoverBody({
   readonly onRetry: () => void;
   readonly onPick: (dim: SplitDimension) => void;
 }): ReactNode {
-  if (state === undefined || state.status === "loading") {
+  if (state === undefined || state.state === "loading") {
     return (
       <div className="flex flex-col gap-1.5 p-1">
         <div className="h-6 animate-pulse rounded-sm bg-sunken motion-reduce:animate-none" />
@@ -120,7 +120,7 @@ function PopoverBody({
       </div>
     );
   }
-  if (state.status === "error") {
+  if (state.state === "failed") {
     return (
       <div className="flex flex-col gap-2 p-1">
         <p className="text-xs text-bad">{state.message}</p>
@@ -136,7 +136,7 @@ function PopoverBody({
     );
   }
 
-  const available = state.dimensions.filter((dim) => !usedDimensions.has(dim.name));
+  const available = state.value.filter((dim) => !usedDimensions.has(dim.name));
 
   return (
     <>
