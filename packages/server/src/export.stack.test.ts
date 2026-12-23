@@ -52,7 +52,11 @@ afterAll(() => {
 });
 
 async function exportAs(email: string, input: object) {
-  return runCommand("export.app", input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    "export.app",
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 async function exported(email: string, input: object) {

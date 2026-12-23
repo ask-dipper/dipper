@@ -4,6 +4,7 @@
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
 import { revokeAppGrants } from "./app-grants.ts";
 import { apiKey } from "@better-auth/api-key";
+import { CommandError } from "@dipper/core";
 import type { TokenDays, TokenInfo, TokenStore } from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type, { type Static } from "typebox";
@@ -73,16 +74,12 @@ function infoOf(row: Row, owner: string): TokenInfo {
   };
 }
 
-/** The id of the account with this email. Only someone who has signed in has one. */
+/** The id of the account with this email, if they have ever signed in. */
 async function userIdOf<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
   email: string,
-): Promise<string> {
-  const found = await context.internalAdapter.findUserByEmail(email);
-  if (found === null) {
-    throw new Error(`${email} has no account, since they have never signed in.`);
-  }
-  return found.user.id;
+): Promise<string | undefined> {
+  return (await context.internalAdapter.findUserByEmail(email))?.user.id;
 }
 
 /**
@@ -125,7 +122,7 @@ async function listTokens<Options extends BetterAuthOptions>(
   });
 }
 
-/** Membership ended or restarted. Close every browser session and count the deleted API keys. */
+/** Membership ended or restarted. Close every browser and CLI session and count the deleted API keys. */
 async function revokeAllOf<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
   email: string,
@@ -136,6 +133,11 @@ async function revokeAllOf<Options extends BetterAuthOptions>(
   }
   await context.internalAdapter.deleteUserSessions(found.user.id);
   await revokeAppGrants(context, found.user.id);
+  // A CLI sign-in they allowed but the CLI hasn't collected yet would outlive the sessions.
+  await context.adapter.deleteMany({
+    model: "deviceCode",
+    where: [{ field: "userId", value: found.user.id }],
+  });
   return context.adapter.deleteMany({
     model: "apikey",
     where: [{ field: "referenceId", value: found.user.id }],
@@ -153,6 +155,13 @@ export function tokenStore<Options extends BetterAuthOptions>(
   return {
     create: async (owner: string, name: string, days: TokenDays) => {
       const userId = await userIdOf(await auth.$context, owner);
+      if (userId === undefined) {
+        // An operator's CLI can name someone who never has.
+        throw new CommandError(
+          "not_found",
+          `${owner} has never signed in to this Dipper, so it can't keep a token for them yet. Sign in once, then try again.`,
+        );
+      }
       const made = await auth.api.createApiKey({
         body: { userId, name, expiresIn: days * DAY_SECONDS },
       });
@@ -161,15 +170,19 @@ export function tokenStore<Options extends BetterAuthOptions>(
     },
     list: async (owner?: string) => {
       const context = await auth.$context;
-      const userId = owner === undefined ? undefined : await userIdOf(context, owner);
-      return listTokens(context, isListed, userId);
+      if (owner === undefined) {
+        return listTokens(context, isListed);
+      }
+      const userId = await userIdOf(context, owner);
+      return userId === undefined ? [] : listTokens(context, isListed, userId);
     },
     revoke: async (id: string, owner?: string) => {
       const context = await auth.$context;
-      const mine =
-        owner === undefined
-          ? []
-          : [{ field: "referenceId", value: await userIdOf(context, owner) }];
+      const userId = owner === undefined ? undefined : await userIdOf(context, owner);
+      if (owner !== undefined && userId === undefined) {
+        return false;
+      }
+      const mine = userId === undefined ? [] : [{ field: "referenceId", value: userId }];
       const deleted = await context.adapter.deleteMany({
         model: "apikey",
         where: [{ field: "id", value: id }, ...mine],

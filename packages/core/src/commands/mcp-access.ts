@@ -5,7 +5,9 @@ import { CommandError } from "../errors.ts";
 import { readMcpServers, serverNamed, type McpServer } from "../mcp/file.ts";
 import { NO_CHOICES } from "../mcp/policy.ts";
 import type { McpUses } from "../mcp/schema.ts";
+import { needsWebServer } from "../kept.ts";
 import type { McpServers } from "../mcp/service.ts";
+import { credentialAllowsWrite } from "../surface.ts";
 import { MANAGERS } from "./access-change.ts";
 
 /** Setting servers up is for developers and admins, and never over Dipper's own MCP server. */
@@ -40,19 +42,19 @@ export const mcpPerson = (context: Context): string => context.person.email.toLo
 
 export function liveMcp(context: Context): McpServers {
   if (context.mcp === undefined) {
-    throw new CommandError("not_set_up", "Dipper reaches MCP servers only from its web server.");
+    throw needsWebServer(context, "Reaching an MCP server", "This web server reaches none.");
   }
   return context.mcp;
 }
 
 /**
- * Sign-ins and keys change only in the web app, as the person who opened it. A script's token,
- * a model, or the command line can't add or drop one.
+ * Sign-ins and keys change only in the web app and the CLI, by the person themselves. A script's
+ * token or a model can't add or drop one.
  */
-export function mcpInWebApp(context: Context): McpServers {
+export function mcpInPerson(context: Context): McpServers {
   const { surface } = context;
-  if (surface.name !== "web" || (surface.via !== "session" && surface.via !== "picker")) {
-    throw new CommandError("forbidden", "Do this in Dipper's web app, in Settings.");
+  if ((surface.name !== "web" && surface.name !== "cli") || !credentialAllowsWrite(surface)) {
+    throw new CommandError("forbidden", "Do this in Dipper's web app, in Settings, or on its CLI.");
   }
   return liveMcp(context);
 }

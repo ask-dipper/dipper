@@ -10,9 +10,9 @@ export interface Invite {
 export interface Invites {
   /**
    * Emails the person that they can sign in. Says false, and sends nothing, when an invite went
-   * to them within the last hour.
+   * to them within the last hour. Unset where Dipper sends no email.
    */
-  readonly send: (invite: Invite) => Promise<boolean>;
+  readonly send?: (invite: Invite) => Promise<boolean>;
   /** Which of these people have signed in at least once, by their emails in lowercase. */
   readonly signedIn: (emails: readonly string[]) => Promise<ReadonlySet<string>>;
 }

@@ -7,7 +7,7 @@
 // --model, in Settings, or in dipper.config.yaml, with no restart.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
 import { parseArgs } from "node:util";
-import { openAgent } from "@dipper/agent";
+import { openAgent, type Agent } from "@dipper/agent";
 import {
   openMcpServers,
   readConfig,
@@ -16,7 +16,6 @@ import {
   type Config,
   type McpServers,
   type Stores,
-  type TokenStore,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { startAlerts } from "./alerts.ts";
@@ -26,6 +25,8 @@ import { startRoutines } from "./routines.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
+import { portsOf } from "./agent-ports.ts";
+import { servicesFor, type Services } from "./services.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
@@ -59,14 +60,14 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 async function openChat(
   settings: Config,
   kept: Stores,
-  { tokens, mcp }: { readonly tokens: TokenStore | undefined; readonly mcp: McpServers },
+  services: Services,
   resources: AsyncDisposableStack,
 ) {
   const thinking = thinkingArg(values.thinking);
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, { tokens, mcp }),
+    ...chatAgentOptions(settings, kept, services),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -104,13 +105,22 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, { tokens: signIn?.tokens, mcp }, resources);
+  const running: { agent?: Agent } = {};
+  const services = servicesFor(config, {
+    stores,
+    mcp,
+    signIn,
+    agent: async () => portsOf(running.agent)(),
+  });
+  const agent = await openChat(config, stores, services, resources);
+  running.agent = agent;
   resources.defer(async () => agent.close());
   const server = await startServer(config, {
     agent,
     dev: values.dev,
     stores,
     mcp,
+    services,
     signIn,
     shutdown,
   });

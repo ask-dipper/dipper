@@ -21,7 +21,7 @@ The app server writes all three to the container's output through one structured
 
 Each stack records how Dipper is used in its own Postgres, next to the usage ledger. Nothing records clicks or screens.
 
-- **One row per command call:** the command, the person, the surface (web, chat, MCP, or a code run in the sandbox), the app or hub it touched, how long it took, and whether it worked. Commands are the only way to act in Dipper ([commands](commands.md)), so this covers every surface without a separate list of events. The queries that draw an app's components count once, as the app being opened.
+- **One row per command call:** the command, the person, the surface (web, CLI, chat, MCP, or a code run in the sandbox), the app or hub it touched, how long it took, and whether it worked. Commands are the only way to act in Dipper ([commands](commands.md)), so this covers every surface without a separate list of events. The queries that draw an app's components count once, as the app being opened.
 - **Never content:** no command arguments, results, or question text.
 - **90 days with names.** A nightly job then rolls older rows into daily totals by command, surface, and app, with the count of distinct people but no names. The totals are kept for the contract term.
 
