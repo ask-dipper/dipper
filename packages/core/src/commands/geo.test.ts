@@ -10,7 +10,7 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { cubesIn } from "../model/model.ts";
 import { relationMart } from "../model/warehouse.ts";
 import { runCommand } from "../registry.ts";
-import { resultOf } from "../test/result.ts";
+import { resultOf } from "../command.ts";
 import { authorIn, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 

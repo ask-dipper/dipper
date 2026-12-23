@@ -1,6 +1,6 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CommandError } from "../errors.ts";
+import { ifRefused } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { WarehouseInput } from "./warehouse-input.ts";
 import type { ModelCube } from "./model.ts";
@@ -72,12 +72,5 @@ export function warehouseMarts(cube: ModelCube): Mart[] {
 
 /** Only the absence of a dbt project is optional. Malformed metadata still fails closed. */
 export async function optionalMarts(repoDir: string): Promise<Mart[]> {
-  try {
-    return await readRelations(repoDir);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return [];
-    }
-    throw error;
-  }
+  return readRelations(repoDir).catch(ifRefused<Mart[]>([], "not_found"));
 }

@@ -8,6 +8,7 @@ import { isMap, isSeq, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadAll } from "../loads/reload.ts";
@@ -153,12 +154,7 @@ async function mustBeNewTable(context: Context, on: OnSource, table: string): Pr
     );
   }
   const dataset = await datasetOf(context, on, sourceLoads(placement, blocks).owns);
-  if (context.cubeDrafts === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Checking the table is new needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-    );
-  }
+  requireCubeDrafts(context, "Checking the table is new");
   const held = await readRawTables(context, dataset);
   if (held.some(({ name }) => name.toLowerCase() === table.toLowerCase())) {
     throw new CommandError(

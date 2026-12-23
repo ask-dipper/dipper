@@ -1,7 +1,7 @@
 // Connect automatic reporting builds to Dagster and the original developer's current access.
+import { resultOf } from "./command.ts";
 import type { Config } from "./config.ts";
 import { dagsterRuns, dagsterTrims } from "./dagster/client.ts";
-import { CommandError } from "./errors.ts";
 import {
   trimBuildPass,
   type TrimBuilds,
@@ -33,10 +33,7 @@ export function historyTrimBuildPass(
     }
     signal?.throwIfAborted();
     // The command enforces the actor's current role and deduplicates under the repo lock.
-    const result = await runCommand("load.history.trim.rebuild", { run: apply.id }, context);
-    if (!result.ok) {
-      throw new CommandError(result.error.code, result.error.message);
-    }
+    resultOf(await runCommand("load.history.trim.rebuild", { run: apply.id }, context));
     return "started";
   });
 }

@@ -115,7 +115,7 @@ export async function makeAcmeRepo(
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
   });
-  const orders = await starterMetroJoin(target, "orders", {
+  const orders = await starterMetroJoin(target, {
     country: "shipping_country_code",
     state: "shipping_region_code",
     city: "shipping_city",

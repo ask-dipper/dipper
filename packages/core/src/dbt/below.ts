@@ -15,6 +15,7 @@ import type { StoredSnapshot } from "./snapshot.ts";
 import { snapshotFilesOf } from "./snapshot-files.ts";
 import { readSql } from "./sql.ts";
 import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "./stored.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** An open draft of one kind, and how to remove it once a publish has committed it. */
 interface Carried<K extends string, D extends object> {
@@ -125,7 +126,7 @@ async function filesForCarried(
   repoDir: string,
   item: CarriedDraft,
   written: ReadonlyMap<string, string>,
-): Promise<readonly { readonly file: string; readonly text: string }[]> {
+): Promise<readonly RepoFile[]> {
   if (item.kind === "dbt") {
     return (await filesFor(repoDir, item.kept.definition, written)).files;
   }
@@ -143,7 +144,7 @@ export async function chainFiles(context: Context, draft: StoredDbtDraft): Promi
   const below = await draftsBelow(context, draft);
   const written = new Map<string, string>();
   for (const item of below) {
-    let lower: readonly { readonly file: string; readonly text: string }[];
+    let lower: readonly RepoFile[];
     try {
       lower = await filesForCarried(context.repoDir, item, written);
     } catch (error) {

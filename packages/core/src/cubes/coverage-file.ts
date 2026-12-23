@@ -5,7 +5,7 @@
 // writes it by hand. `pnpm client:new` writes the same file into a new client's repo.
 import type { Context } from "../command.ts";
 import type { Warehouse } from "../cube/client.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import { readModel } from "../model/model.ts";
 
 /** Where the coverage cube goes. */
@@ -89,7 +89,7 @@ export interface Written {
 export async function withCoverageCube(
   context: Pick<Context, "repoDir" | "cube">,
   { sources = [], table }: Written,
-): Promise<{ readonly file: string; readonly text: string }[]> {
+): Promise<RepoFile[]> {
   const { repoDir } = context;
   if (sources.length === 0 || (await repoText(repoDir, "client.yaml")) === undefined) {
     return [];

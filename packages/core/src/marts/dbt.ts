@@ -8,7 +8,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { checkDbtFile } from "../dbt/declarations.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { ifMissing, repoText, type RepoFile } from "../repo/files.ts";
 import { checkYaml } from "../parse.ts";
 import { layerOf, readLayerFolders, type Layer } from "./layer.ts";
 import type { ModelColumn } from "./results.ts";
@@ -343,7 +343,7 @@ export async function fileTexts(
   repoDir: string,
   files: readonly string[],
   pattern: RegExp,
-): Promise<{ file: string; text: string }[]> {
+): Promise<RepoFile[]> {
   return Promise.all(
     files
       .filter((file) => pattern.test(file))

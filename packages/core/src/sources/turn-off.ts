@@ -31,6 +31,7 @@ import { readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 import type { RemovedSource } from "./schemas.ts";
 import { sourcesOf } from "./setup.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** What the person reads after the block leaves, besides whether Dagster has caught up. */
 const STAYS =
@@ -217,7 +218,7 @@ export interface Leaving {
   /** The block's value, to put it back. */
   readonly block: unknown;
   /** Each file the same commit deletes, with what it holds, to put it back. */
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   /** What the person reads when Dipper puts it all back. */
   readonly restored: string;
   readonly checked?: string;

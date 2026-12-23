@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { tablesOf } from "../model/reads.ts";
 import { readRelations } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
@@ -133,12 +134,7 @@ export const martRows = defineCommand({
   // The Models page's rows. The agent reads the warehouse with warehouse.query instead.
   agent: false,
   run: async ({ mart, dataset, rows, characters, group_by, ...asked }, context) => {
-    if (context.cubeDrafts === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "Reading a model's rows needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-      );
-    }
+    requireCubeDrafts(context, "Reading a model's rows");
     const { repoDir } = context;
     await mustBeModel(repoDir, mart);
     const [found, cubes] = await Promise.all([

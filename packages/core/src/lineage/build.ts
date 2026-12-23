@@ -6,14 +6,14 @@ import { visibleMeta } from "../cube/request.ts";
 import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
-import { CommandError, type ErrorCode } from "../errors.ts";
+import { ifRefused } from "../errors.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { memberDrafts } from "../model/open-drafts.ts";
-import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
+import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import { optionalMarts } from "../model/warehouse.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
@@ -78,16 +78,6 @@ async function readDraftMarks(context: Context): Promise<DraftMarks> {
     cubes: new Set([...cubeLists.flat(), ...members.map(({ cube }) => cube)]),
   };
 }
-
-/** Turns a refusal with one of the codes into the fallback, and passes on every other error. */
-const ifRefused =
-  <T>(fallback: T, ...codes: ErrorCode[]) =>
-  (error: unknown): T => {
-    if (error instanceof CommandError && codes.includes(error.code)) {
-      return fallback;
-    }
-    throw error;
-  };
 
 function addEdge(
   edges: Map<string, LineageEdge>,
@@ -440,7 +430,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
       readClientYaml(context),
       visibleMeta(context),
       readModel(context.repoDir).catch(ifRefused<Located[]>([], "invalid_file")),
-      readModelReach(context.repoDir).catch(ifRefused(EMPTY_REACH, "invalid_file")),
+      readModelReach(context.repoDir),
       freshnessOf(context).catch(() => []),
       readDagsterSnapshot(context),
       readDraftMarks(context),

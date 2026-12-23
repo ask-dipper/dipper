@@ -10,7 +10,7 @@ import { planJoinIn } from "../cubes/join.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithModel } from "../test/metric-repo.ts";
-import { resultOf } from "../test/result.ts";
+import { resultOf } from "../command.ts";
 
 // Run each warehouse preview in its own draft with a fresh, count-free source.
 async function officePreview(to: string, us_location?: { state: string; country: string }) {

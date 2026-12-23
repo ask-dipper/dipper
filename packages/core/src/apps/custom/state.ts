@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { App, CustomTableSchema } from "@dipper/contracts";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
-import { CommandError } from "../../errors.ts";
+import { CommandError, required } from "../../errors.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
 import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
@@ -17,10 +17,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 type Column = CustomTableSchema["columns"][number];
 
 function requireStore(context: Context): CustomAppStateStore {
-  if (context.customState === undefined) {
-    throw new CommandError("not_set_up", "Custom app storage isn't configured in this process.");
-  }
-  return context.customState;
+  return required(context.customState, "Custom app storage isn't configured in this process.");
 }
 
 function scopeOf(draft: boolean | undefined): CustomStateScope {

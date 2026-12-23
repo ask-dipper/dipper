@@ -53,21 +53,17 @@ interface Paging {
 /**
  * Starts a download. Opening a query reads its first page and total, and fails once the
  * download's queries have more than maxRows in total. Every page, opened or read later, fails
- * once the download has taken longer than timeLimitMs.
+ * once the download has taken longer than its time limit.
  */
-export function startDownload(
-  maxRows = DOWNLOAD_LIMIT,
-  pageSize = PAGE_SIZE,
-  timeLimitMs = DOWNLOAD_TIME_LIMIT_MS,
-): OpenQuery {
+export function startDownload(maxRows = DOWNLOAD_LIMIT, pageSize = PAGE_SIZE): OpenQuery {
   const rowsLeft = { count: maxRows };
-  const timeUp = AbortSignal.timeout(timeLimitMs);
+  const timeUp = AbortSignal.timeout(DOWNLOAD_TIME_LIMIT_MS);
   const timed = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
     } catch (error) {
       if (timeUp.aborted) {
-        const message = `The download took longer than ${duration(timeLimitMs)}. Narrow the filters and try again.`;
+        const message = `The download took longer than ${duration(DOWNLOAD_TIME_LIMIT_MS)}. Narrow the filters and try again.`;
         throw new CommandError("upstream", message, { cause: error });
       }
       throw error;

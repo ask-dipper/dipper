@@ -2,13 +2,11 @@
 // terms with no approval, like events, since a term changes no number. Each change commits like
 // a publish.
 import { NOTHING } from "../strict.ts";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing, itemsToChange } from "../repo/files.ts";
+import { itemsToChange, repoText } from "../repo/files.ts";
 import { changeRepoFile, removeById, type Removal } from "../change-repo.ts";
 import { Term } from "../terms/term.ts";
 import { dropTerm, putTerm } from "../terms/edit.ts";
@@ -60,9 +58,7 @@ export const termPreview = defineCommand({
   role: "editor",
   mcp: "developer",
   run: async (term, context) => {
-    const before = await readFile(join(context.repoDir, TERMS_FILE), "utf8").catch(
-      ifMissing(undefined),
-    );
+    const before = await repoText(context.repoDir, TERMS_FILE);
     const { replaces } = place(before, term);
     return { result: { term, replaces, warnings: await clashes(context, term) } };
   },

@@ -36,18 +36,17 @@ export async function git(
   repoDir: string,
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
-  { timeoutMs = TIMEOUT_MS }: { readonly timeoutMs?: number } = {},
 ): Promise<string> {
   const options = { cwd: repoDir, env: { ...toolEnv("git"), ...env } };
   try {
     const { stdout } = await run("git", [...args], {
       ...options,
-      timeout: timeoutMs,
+      timeout: TIMEOUT_MS,
       maxBuffer: MAX_OUTPUT,
     });
     return stdout;
   } catch (error) {
-    throw readable(error, `git ${subcommand(args)}`, timeoutMs);
+    throw readable(error, `git ${subcommand(args)}`);
   }
 }
 
@@ -58,12 +57,12 @@ function subcommand(args: readonly string[]): string {
 }
 
 /** Git's error as a CommandError where git didn't run to the end, and as it is where it did. */
-function readable(error: unknown, what: string, timeoutMs: number): unknown {
+function readable(error: unknown, what: string): unknown {
   if (!(error instanceof Error)) {
     return error;
   }
   if ("killed" in error && error.killed === true) {
-    const seconds = String(timeoutMs / 1000);
+    const seconds = String(TIMEOUT_MS / 1000);
     const message = `${what} didn't finish within ${seconds} s and was stopped. A commit runs the client repo's own hooks, so check them.`;
     return new CommandError("upstream", message, { cause: error });
   }

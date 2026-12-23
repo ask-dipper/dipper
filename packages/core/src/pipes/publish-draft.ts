@@ -17,6 +17,7 @@ import type { PipeDraft } from "./schema.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 import { turnOnPipe } from "./turn-on.ts";
 import { mustHaveKeyFor } from "./keys.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** The latest check, which a publish needs to have loaded this version, with something in it. */
 async function passedCheck(context: Context, kept: Kept<PipeDraft>): Promise<Checked> {
@@ -45,7 +46,7 @@ async function dbtSourceOf(
   kept: Kept<PipeDraft>,
   pii: PiiDecisions,
   check: Checked,
-): Promise<{ file: string; text: string } | undefined> {
+): Promise<RepoFile | undefined> {
   const text = sourceText(kept.definition, check.tables, pii);
   const file = await sourceFile(context.repoDir, kept.name);
   return file === undefined ? undefined : { file, text };
@@ -107,7 +108,7 @@ export const sourcePipePublish: DraftStep = {
       const text = pipeText(current.definition);
       // The Python file goes with the pipe, and is removed once no resource names a function.
       const code = { file: pipeCodeFile(pipe), text: current.definition.code };
-      await verifyCheckedFiles(context.repoDir, check, "draft.check", [{ file, text }, code]);
+      await verifyCheckedFiles(context.repoDir, check, [{ file, text }, code]);
       // The dbt source is derived from the checked tables and the publish's pii decisions.
       const dbtSource = await dbtSourceOf(context, current, pii, check);
       return {

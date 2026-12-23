@@ -133,12 +133,9 @@ class Admitted {
 const under = (run: FlightRun, hold: Hold): boolean =>
   hold.bucket === undefined || bucketOf(run, hold.bucket.limit) === hold.bucket.name;
 
-const plural = (count: number, one: string): string =>
-  count === 1 ? `1 ${one}` : `${String(count)} ${one}s`;
-
 // In words for people: no tool or tag names, which mean nothing to someone at a brand.
 function whyOf(hold: Hold, behind: number): string {
-  const ahead = `${plural(behind, "run")} ${behind === 1 ? "is" : "are"} ahead of it`;
+  const ahead = behind === 1 ? "1 run is ahead of it" : `${String(behind)} runs are ahead of it`;
   if (hold.bucket === undefined) {
     const atOnce =
       hold.capacity === 1

@@ -8,9 +8,10 @@ import type { Context } from "../command.ts";
 import type { Drop } from "../loads/drop-runner.ts";
 import { dropDraft, mustBeVersion, readDraft } from "./versioned.ts";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { dropAfter } from "../loads/drops.ts";
+import { actor } from "../loads/guard.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -166,7 +167,7 @@ export async function checkedWaiting<C extends { readonly version: number; reado
 
 /** A draft's files, committed for its check, and the run's own tags. */
 interface ForCheck {
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   /** Files the client repo may hold that the draft no longer has. */
   readonly without?: readonly string[];
   readonly branch: string;
@@ -201,20 +202,14 @@ export async function commitForCheck(
   );
   return {
     commit,
-    tags: { ...tags, "dipper/started-by": author, "dipper/surface": context.surface.name },
+    tags: { ...tags, ...actor(context) },
   };
-}
-
-interface PublishFile {
-  readonly file: string;
-  /** Undefined when the checked commit must leave the file out. */
-  readonly text: string | undefined;
 }
 
 async function matchesFile(
   repoDir: string,
   commit: string,
-  { file, text }: PublishFile,
+  { file, text }: RepoChange,
 ): Promise<boolean> {
   const tree = `${commit}^{commit}`;
   try {
@@ -237,10 +232,9 @@ async function matchesFile(
 export async function verifyCheckedFiles(
   repoDir: string,
   { commit }: { readonly commit?: string },
-  command: string,
-  files: readonly PublishFile[],
+  files: readonly RepoChange[],
 ): Promise<void> {
-  const again = `Run ${command} again before publishing.`;
+  const again = "Run draft.check again before publishing.";
   if (
     commit === undefined ||
     !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(commit) ||

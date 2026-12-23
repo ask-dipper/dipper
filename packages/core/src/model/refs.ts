@@ -74,20 +74,19 @@ export function allMembersOf(
   return undefined;
 }
 
-function granularitySuffix(granularities: readonly string[], separator: "." | "_"): string {
+function granularitySuffix(granularities: readonly string[]): string {
   const sorted = sortedGranularities(granularities);
   if (sorted.length === 0) {
     return "";
   }
-  const sep = separator === "." ? String.raw`\.` : "_";
-  return `(?:${sep}(?:${sorted.map(escapeRegex).join("|")}))?`;
+  return String.raw`(?:\.(?:${sorted.map(escapeRegex).join("|")}))?`;
 }
 
 /** Matches `cube.member` as a whole word, allowing an optional `.<granularity>` suffix. */
 export function dottedMemberPattern(target: MemberTarget, flags = ""): RegExp {
   const cube = escapeRegex(target.cube);
   const member = escapeRegex(target.member);
-  const suffix = granularitySuffix(target.granularities ?? GRANULARITIES, ".");
+  const suffix = granularitySuffix(target.granularities ?? GRANULARITIES);
   const end = suffix === "" ? String.raw`(?![\w.]*\w)` : String.raw`(?=${suffix}(?![\w.]*\w))`;
   return new RegExp(String.raw`(?<![\w.])${cube}\.${member}${end}`, flags);
 }
@@ -107,9 +106,7 @@ export function dottedCubePattern(target: CubeTarget, flags = ""): RegExp {
   }
   const alts = [...target.members]
     .toSorted((a, b) => b.name.length - a.name.length)
-    .map(
-      (member) => `${escapeRegex(member.name)}${granularitySuffix(granularitiesOf(member), ".")}`,
-    )
+    .map((member) => `${escapeRegex(member.name)}${granularitySuffix(granularitiesOf(member))}`)
     .join("|");
   return new RegExp(String.raw`(?<![\w.])${cube}\.(?=(?:${alts})(?![\w.]*\w))`, flags);
 }

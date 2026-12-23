@@ -1,12 +1,10 @@
 // Declared dbt sources in the client repo's dbt project (concept/connectors.md#declaring-raw-tables):
 // reads every source YAML file under transform/'s model paths, returning each source, its tables,
 // their column types, and personal-data (pii) decisions. Reads repo files only, never the warehouse.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { ColumnYaml, piiOf } from "../dbt/watched.ts";
 import { CommandError } from "../errors.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { fileTexts, projectFiles, YAML } from "../marts/dbt.ts";
 import { checkDbtFile } from "../dbt/declarations.ts";
 import { repoText } from "../repo/files.ts";
 
@@ -100,12 +98,7 @@ export async function readDeclaredSources(repoDir: string): Promise<DeclaredSour
     return [];
   }
   const { files } = await projectFiles(repoDir);
-  const read = await Promise.all(
-    files
-      .filter((file) => /\.ya?ml$/u.test(file))
-      .map(async (file) => sourcesIn(file, await readFile(join(repoDir, file), "utf8"))),
-  );
-  return read
-    .flat()
+  return (await fileTexts(repoDir, files, YAML))
+    .flatMap(({ file, text }) => sourcesIn(file, text))
     .toSorted((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file));
 }

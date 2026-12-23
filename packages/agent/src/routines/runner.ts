@@ -1,7 +1,7 @@
 // Runs routine turns inside Pi Durable conversations (concept/routines.md).
 import {
   ceilingMessage,
-  CommandError,
+  ifRefused,
   personKey,
   savedRoutineSkill,
   type Context,
@@ -51,14 +51,7 @@ export interface RoutineRunnerParts {
 }
 
 async function resolveOwnerContext(runtime: Runtime, owner: string): Promise<Context | undefined> {
-  try {
-    return await runtime.backend.routineContext?.(owner);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return undefined;
-    }
-    throw error;
-  }
+  return runtime.backend.routineContext?.(owner).catch(ifRefused(undefined, "forbidden"));
 }
 
 async function resolveTargetConversation(

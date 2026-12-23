@@ -29,7 +29,7 @@ import {
   type MemberTarget,
   type SqlContext,
 } from "./model/refs.ts";
-import { ifMissing, repoText } from "./repo/files.ts";
+import { ifMissing, repoText, type RepoFile } from "./repo/files.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -43,12 +43,6 @@ const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md"];
 
 /** The keys a query holds its members under, for cross-join checks. */
 const QUERY_KEYS = ["measures", "dimensions", "segments"];
-
-/** A file of the client repo outside the model, with its text. */
-interface RepoFile {
-  readonly file: string;
-  readonly text: string;
-}
 
 /** One file of the client repo a rename rewrote. */
 export interface Rewritten {
