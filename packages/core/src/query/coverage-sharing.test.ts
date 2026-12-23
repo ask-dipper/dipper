@@ -1,9 +1,9 @@
 // Which of the reads behind query.run several requests share: how far the sources are complete,
 // and never the rows, which a request may only read after that.
-import { afterEach, beforeEach, expect, it } from "bun:test";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { fixtureRepo, contextIn } from "../commands/client-repo.ts";
 import { cubeForRequest } from "../cube/request.ts";
-import { configureCubeGate } from "../cube/turns.ts";
+import { configureCubeGate, inCubeTurn } from "../cube/turns.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 
@@ -102,4 +102,55 @@ it("doesn't hold up coverage behind the other queries of whoever asked for it fi
   await stuck;
   expect(await behind).toMatchObject(ANSWER);
   slow.close();
+});
+
+/** Takes the one turn there is until the returned function is called. */
+function holdTurn(): () => void {
+  configureCubeGate({ slots: 1, perOwner: 1 });
+  const held = Promise.withResolvers<undefined>();
+  void inCubeTurn({ owner: "dev@acme.com" }, undefined, async () => held.promise);
+  return () => {
+    held.resolve(undefined);
+  };
+}
+
+it("asks for coverage once, however long that waits for its turn", async () => {
+  const free = holdTurn();
+  const start = performance.now();
+  let later = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => start + later);
+  const all = [];
+  for (; later < 60_000; later += 6000) {
+    all.push(count("sam@acme.com"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  free();
+  for (const each of await Promise.all(all)) {
+    expect(each).toMatchObject(ANSWER);
+  }
+  clock.mockRestore();
+  // Everyone's rows are read after the coverage they are dated by.
+  expect(events).toEqual([
+    "coverage asked",
+    "coverage answered",
+    ...all.map(() => "rows asked" as const),
+  ]);
+});
+
+it("never asks for coverage once everyone who needs it has left", async () => {
+  const free = holdTurn();
+  const stop = new AbortController();
+  const gone = runCommand(
+    "query.run",
+    { measures: ["orders.count"] },
+    { ...contextIn(repoDir, "sam@acme.com", cubeForRequest(fake.cube)), signal: stop.signal },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  stop.abort();
+  expect(await gone).toMatchObject({ ok: false });
+  free();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(events).toEqual([]);
+  expect(await count("sam@acme.com")).toMatchObject(ANSWER);
+  expect(events).toEqual(["coverage asked", "coverage answered", "rows asked"]);
 });

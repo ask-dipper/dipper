@@ -460,11 +460,15 @@ async function sharedMeta(
   signal: AbortSignal | undefined,
 ): Promise<MemberList> {
   const audience = [...groups];
-  return metaReads(cube, audience, signal, async () => fetchMeta(cube, audience));
+  return metaReads(cube, audience, signal, async (stop) => fetchMeta(cube, audience, stop));
 }
 
-async function fetchMeta(cube: CubeConnection, groups: readonly string[]): Promise<MemberList> {
-  const meta = await call(cube, { path: "/meta", groups });
+async function fetchMeta(
+  cube: CubeConnection,
+  groups: readonly string[],
+  signal: AbortSignal,
+): Promise<MemberList> {
+  const meta = await call(cube, { path: "/meta", groups, signal });
   if (!metaResponse.Check(meta)) {
     throw new CommandError("upstream", "Cube sent a member list Dipper can't read.");
   }

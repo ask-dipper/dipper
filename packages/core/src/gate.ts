@@ -17,6 +17,14 @@ export async function hearingWaits<T>(onWait: OnWait, work: () => Promise<T>): P
   return listeners.run(onWait, work);
 }
 
+/** Who hears of the caller's waits, for work it shares with others, which waits for all of them. */
+export function waitListener(): OnWait | undefined {
+  return listeners.getStore();
+}
+
+/** Refused because too much waits, or it waited too long. Nothing was asked, let alone answered. */
+export class Busy extends CommandError {}
+
 export interface GateLimits {
   /** What the gate limits, for the log. */
   readonly name: string;
@@ -156,8 +164,8 @@ export function createGate(limits: GateLimits): Gate {
   const { name, waitMs, after = timer } = limits;
   const line = createLine(limits);
 
-  function busy(why: string): CommandError {
-    return new CommandError("upstream", "Dipper is busy with other work. Try again in a moment.", {
+  function busy(why: string): Busy {
+    return new Busy("upstream", "Dipper is busy with other work. Try again in a moment.", {
       cause: new Error(`${name}: ${why}`),
     });
   }

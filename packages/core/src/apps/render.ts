@@ -31,9 +31,13 @@ const CAPTURE_TIMEOUT_MS = 60_000;
 /** Where the server sends a custom component's frame from. */
 const COMPONENT_FRAMES = "/api/app-components/";
 
+/** The longest a job may hold its browser: a page draws and paints again once it is full height. */
+const JOB_MS = OPEN_TIMEOUT_MS + 2 * (DRAW_TIMEOUT_MS + PAINT_TIMEOUT_MS) + CAPTURE_TIMEOUT_MS;
+
 /**
  * How many browsers run, at about 350 MB each. A page being drawn may wait for SQL or a
- * calculation, but never for a browser: contextFor gives a render no page address to open.
+ * calculation, but never for a browser: contextFor gives a render no page address to open. A wait
+ * may outlast the longest job, so one behind a slow page gets its turn and isn't refused.
  */
 const browsers = createGate({
   name: "browsers",
@@ -41,7 +45,7 @@ const browsers = createGate({
   perOwner: 1,
   waitingPerOwner: 10,
   waiting: 20,
-  waitMs: 60_000,
+  waitMs: JOB_MS + 60_000,
 });
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
@@ -62,8 +66,11 @@ export interface Capture {
   readonly format: "pdf" | "png" | "jpeg";
   /** A component's id, to capture only that component as a PNG or JPEG. */
   readonly component?: string | undefined;
-  /** Short-lived render token sent as an HttpOnly cookie on hosted servers without the picker. */
-  readonly renderToken?: string | undefined;
+  /**
+   * Makes the short-lived render token sent as an HttpOnly cookie on hosted servers without the
+   * picker. Called once there is a browser, since a token made before could run out in line.
+   */
+  readonly renderToken?: (() => string) | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
   readonly signal?: AbortSignal | undefined;
 }
@@ -141,6 +148,7 @@ async function inBrowser<T>(
   observe: ((page: Page) => void) | undefined,
 ): Promise<T> {
   const { chromium, errors } = await import("playwright");
+  const renderToken = capture.renderToken?.();
   const browser = await chromium
     .launch({ env: toolEnv("chromium"), args: [`--force-device-scale-factor=${String(SCALE)}`] })
     .catch((error: unknown) => {
@@ -161,11 +169,11 @@ async function inBrowser<T>(
     await page.addInitScript(PREPARE_FRAME);
     const target = new URL(capture.url);
     const { origin } = target;
-    if (capture.renderToken !== undefined) {
+    if (renderToken !== undefined) {
       await page.context().addCookies([
         {
           name: RENDER_COOKIE,
-          value: capture.renderToken,
+          value: renderToken,
           url: origin,
           httpOnly: true,
           sameSite: "Strict",

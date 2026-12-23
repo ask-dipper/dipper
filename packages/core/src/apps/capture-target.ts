@@ -50,11 +50,12 @@ export function pageTarget(
     throw new CommandError("upstream", missing);
   }
   const caller = { owner: context.person.email, signal: context.signal };
-  if (context.renderToken !== undefined) {
+  const { renderToken } = context;
+  if (renderToken !== undefined) {
     return {
       ...caller,
       url: `${context.webUrl}/apps/${app.id}?${search.toString()}`,
-      renderToken: context.renderToken({ kind: "app", app: app.id }),
+      renderToken: () => renderToken({ kind: "app", app: app.id }),
     };
   }
   search.set("as", context.person.email);

@@ -367,7 +367,7 @@ export async function renderAnswer(
   const target =
     renderToken === undefined
       ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
-      : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
+      : { url: `${pagesUrl}${page}`, renderToken: () => renderToken(email, id, callId) };
   const bytes = await capture({
     ...target,
     ...caller,
