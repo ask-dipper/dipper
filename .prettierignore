@@ -1,5 +1,7 @@
 # Markdown is written by hand; Prettier would realign every table in the spec.
 *.md
+# Pipelines formats its own files.
+pipelines/
 prototypes/
 pnpm-lock.yaml
 uv.lock

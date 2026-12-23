@@ -16,9 +16,10 @@ gitleaks git --pre-commit --staged --redact --no-banner .
 node scripts/checks/staged-files.ts
 
 # Added, copied, modified, or renamed files only; deleted files need no formatting. Symbolic
-# links are left out too: Prettier refuses one named on its command line.
+# links are left out too: Prettier refuses one named on its command line. So are
+# Pipelines' files, which it formats itself.
 staged() {
-  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' |
+  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' ':!:pipelines/**' |
     perl -0ne 'chomp; print "$_\0" unless -l'
 }
 
