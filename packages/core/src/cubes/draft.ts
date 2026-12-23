@@ -3,6 +3,7 @@
 import Type, { type Static, type TArray, type TString, type TUnion } from "typebox";
 import { MetricDraft } from "../metrics/draft.ts";
 import { ICON_NAME } from "@dipper/contracts";
+import { draftBody } from "../drafts/schemas.ts";
 import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
 import { WarehouseInput } from "../model/warehouse-input.ts";
@@ -240,11 +241,5 @@ export function tableInput(description: string): TString {
 }
 
 /** A cube's stored draft: its definition, and who last changed it and when. */
-export const CubeDraftBody = Type.Object({
-  /** The cube's name in queries, such as refunds, which the draft is kept by. */
-  name: Type.String(),
-  definition: CubeDraft,
-  by: Type.String({ description: "The email of whoever last changed the draft." }),
-  at: Type.String({ description: "When they did, as an ISO time." }),
-});
+export const CubeDraftBody = draftBody(CubeDraft);
 export type CubeDraftBody = Static<typeof CubeDraftBody>;

@@ -1,6 +1,7 @@
 // The draft of who sees a whole cube (concept/metrics.md#changing-who-sees-a-cube), as its
 // commands take it and as it is stored.
 import Type, { type Static } from "typebox";
+import { draftBody } from "../drafts/schemas.ts";
 import { MODEL_NAME } from "../model/names.ts";
 
 /** Who should see a cube: its name, and every group that will. */
@@ -19,10 +20,5 @@ export const AudienceDraft = Type.Object({
 export type AudienceDraft = Static<typeof AudienceDraft>;
 
 /** The stored draft: its definition, kept by the cube's name, and who last changed it and when. */
-export const AudienceDraftBody = Type.Object({
-  name: Type.String({ description: "The cube's name, which the draft is kept by." }),
-  definition: AudienceDraft,
-  by: Type.String({ description: "The email of whoever last changed the draft." }),
-  at: Type.String({ description: "When they did, as an ISO time." }),
-});
+export const AudienceDraftBody = draftBody(AudienceDraft);
 export type AudienceDraftBody = Static<typeof AudienceDraftBody>;
