@@ -2,6 +2,7 @@
 // kind's drafts are (stored.ts), so the check of their names (names.ts) can read every kind's store.
 import { draftStorage } from "../drafts/stores.ts";
 import { isDbtDraft, type DbtDraftBody } from "./draft.ts";
+import { isProjectDraft, type ProjectDraftBody } from "./project.ts";
 import { isSeedDraft, type SeedDraftBody } from "./seed.ts";
 import { isSnapshotDraft, type SnapshotDraftBody } from "./snapshot.ts";
 
@@ -10,6 +11,7 @@ declare module "../drafts/stores.ts" {
     dbt: DbtDraftBody;
     "dbt.snapshot": SnapshotDraftBody;
     "dbt.seed": SeedDraftBody;
+    "dbt.project": ProjectDraftBody;
   }
 }
 
@@ -20,3 +22,4 @@ export const SNAPSHOT_STORAGE = draftStorage(
   isSnapshotDraft,
 );
 export const SEED_STORAGE = draftStorage("dbt.seed", "dbt-seed-drafts", isSeedDraft);
+export const PROJECT_STORAGE = draftStorage("dbt.project", "dbt-project-drafts", isProjectDraft);

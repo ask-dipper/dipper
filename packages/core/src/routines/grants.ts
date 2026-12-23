@@ -259,6 +259,7 @@ const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "dbt.remove": NEVER,
   "dbt.cleanup": NEVER,
   "dbt.snapshot.remove": NEVER,
+  "dbt.project.edit": NEVER,
   "dbt.seed.remove": NEVER,
   "term.publish": singlePolicy("id", "term:", "Save business term"),
   "term.remove": NEVER,

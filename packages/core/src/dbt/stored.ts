@@ -5,9 +5,10 @@
 import type { Drafts } from "../drafts/versioned.ts";
 import type { StoredDbtDraft } from "./draft.ts";
 import { freeNameFor } from "./names.ts";
+import { PROJECT_DRAFT, type ProjectDraft } from "./project.ts";
 import type { SeedDraft } from "./seed.ts";
 import type { StoredSnapshot } from "./snapshot.ts";
-import { DBT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
+import { DBT_STORAGE, PROJECT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
 
 export const DBT_DRAFTS: Drafts<StoredDbtDraft> = {
   ...DBT_STORAGE,
@@ -27,4 +28,11 @@ export const SEED_DRAFTS: Drafts<SeedDraft> = {
   ...SEED_STORAGE,
   nameOf: ({ seed }) => seed,
   beforeSave: freeNameFor("seed"),
+};
+
+/** The one draft of the dbt project's own files: macros, tests, dbt_project.yml, packages.yml. */
+export const PROJECT_DRAFTS: Drafts<ProjectDraft> = {
+  ...PROJECT_STORAGE,
+  command: "dbt.project.edit",
+  nameOf: () => PROJECT_DRAFT,
 };

@@ -1,5 +1,5 @@
-// What the agent asks before it changes a setting of the workspace, its chart palette, or a source
-// that is on, in Dipper's own words: which settings, and their new values (concept/settings.md).
+// What the agent asks before it changes a setting of the workspace, its chart palette, a source
+// that is on, or the dbt project's own files, in Dipper's own words: which settings, and their new values (concept/settings.md).
 import { listed } from "@dipper/core";
 import { fieldsOf } from "../conversations/write-input.ts";
 import type { Worded, Wording } from "./approval.ts";
@@ -47,10 +47,28 @@ function sourceWording(input: unknown): Wording {
   };
 }
 
+/** A macro reaches every model that uses it, in a check too, so the whole change is shown. */
+function projectWording(input: unknown): Wording {
+  const fields = fieldsOf(input);
+  const edits = fields.get("edits");
+  const text = fields.get("text");
+  const shown = Array.isArray(edits)
+    ? edits
+        .map((edit: unknown) => fieldsOf(edit))
+        .map((edit) => `Replace:\n${String(edit.get("old"))}\nWith:\n${String(edit.get("new"))}`)
+        .join("\n\n")
+    : String(text);
+  return {
+    question: `Save a draft of ${String(fields.get("file"))}?`,
+    allowing: `${shown}\n\nOnly the draft changes. A check then builds the whole dbt project with it, away from the tables people read.`,
+  };
+}
+
 /** The wording of each command that changes settings, by its name. */
 export const SETTINGS_WORDINGS: Readonly<Record<string, Worded>> = {
   "settings.set": workspaceWording,
   "theme.palette.set": paletteWording,
+  "dbt.project.edit": projectWording,
   "source.set": sourceWording,
   "source.table.set": sourceWording,
 };

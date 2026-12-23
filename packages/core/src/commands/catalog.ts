@@ -80,7 +80,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     stack: "Say which Dipper and Pipelines versions run this workspace.",
     toolkit:
       "Say which Pipelines toolkit version the workspace runs and what newer versions change.",
-    dbt: "Draft, check, preview, publish, and remove the client's own dbt models.",
+    dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),
   ...cliTask("monitor", {
@@ -218,6 +218,7 @@ const DBT_DRAFT_COMMANDS = new Set([
   "dbt.snapshot.edit",
   "dbt.seed.draft",
   "dbt.seed.edit",
+  "dbt.project.edit",
 ]);
 const CHECK_COMMANDS = new Set(["draft.check", "draft.check.get"]);
 

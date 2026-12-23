@@ -26,7 +26,7 @@ const CLOSERS: Readonly<Record<string, string>> = { "{#": "#}", "{{": "}}", "{%"
  * right as Jinja does, so a {# inside {{ ... }} or {% ... %} is that tag's text and hides nothing
  * after it. A tag ends at its first closer here, which is never later than where Jinja ends it.
  */
-function stripComments(sql: string, problems: string[]): string {
+export function stripComments(sql: string, problems: string[]): string {
   const unclosed = "The SQL has a {# comment #} that isn't closed.";
   let out = "";
   let at = 0;
@@ -99,7 +99,7 @@ function stripBlocks(sql: string, problems: string[]): string {
 }
 
 /** The SQL with its comments and quoted text blanked, so only its statements are left. */
-function statementsOf(sql: string): string {
+export function statementsOf(sql: string): string {
   return sql
     .replace(/--[^\n]*/g, " ")
     .replace(/\/\*[\s\S]*?\*\//g, " ")

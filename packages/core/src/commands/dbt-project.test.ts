@@ -1,0 +1,195 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { expect, test } from "bun:test";
+import type { Context } from "../command.ts";
+import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
+import type { ErrorCode } from "../errors.ts";
+import { runCommand } from "../registry.ts";
+import { git } from "../repo/git.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { authorIn } from "../test/metric-repo.ts";
+import { clientRepo, logOf } from "./client-repo.ts";
+
+const fake = fakeCube();
+
+const PROJECT = `name: acme
+profile: dipper
+on-run-start: "{{ capture_inputs() }}"
+models:
+  acme:
+    marts:
+      +materialized: view # until it is slow
+`;
+const MACRO = "{% macro net_of_tax(amount) %}{{ amount }} / 1.2{% endmacro %}\n";
+const PACKAGES = "packages:\n  - local: \"{{ env_var('ANALYTICS_TOOLKIT_DBT') }}\"\n";
+const NAMED = { kind: "dbt.project", name: "dbt_project_files" };
+
+/** Pipelines' checks: each one started passes, on the commit it was given. */
+function passing(): DbtChecks {
+  let latest: DbtCheck | undefined;
+  const run = { id: "check-1", load: "dbt_check", status: "succeeded" as const };
+  return {
+    start: async ({ ref }) => {
+      latest = { run, version: 1, commit: ref, failed: 0, problems: [], nodes: [] };
+      return Promise.resolve(run);
+    },
+    latest: async () => Promise.resolve(latest),
+    rules: {
+      start: async () => Promise.resolve(run),
+      latest: async () => Promise.resolve(undefined),
+    },
+  };
+}
+
+async function setup(email = "omar@acme.com"): Promise<{ context: Context; repoDir: string }> {
+  const repoDir = await clientRepo(true);
+  const files = {
+    "transform/dbt_project.yml": PROJECT,
+    "transform/macros/tax.sql": MACRO,
+    "transform/packages.yml": PACKAGES,
+  };
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(dirname(join(repoDir, file)), { recursive: true });
+    await writeFile(join(repoDir, file), text);
+  }
+  await git(repoDir, ["add", "."]);
+  await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qm", "S"]);
+  return { repoDir, context: { ...authorIn(fake, email, repoDir), dbtChecks: passing() } };
+}
+
+const containing = (text: string): unknown => expect.stringContaining(text);
+const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
+  ok: false,
+  error: { code, message: containing(message) },
+});
+const edit = async (context: Context, input: object) =>
+  runCommand("dbt.project.edit", { description: "A test change.", ...input }, context);
+
+test("A macro and a project setting go through one draft, one check, and one commit.", async () => {
+  const { context, repoDir } = await setup();
+  expect(await runCommand("dbt.project.get", {}, context)).toMatchObject({
+    ok: true,
+    result: {
+      files: [
+        { file: "transform/dbt_project.yml", drafted: false },
+        { file: "transform/macros/tax.sql", drafted: false },
+        { file: "transform/packages.yml", drafted: false },
+      ],
+    },
+  });
+  const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
+  expect(await edit(context, macro)).toMatchObject({ ok: true, result: { version: 1 } });
+  const setting = {
+    file: "transform/dbt_project.yml",
+    edits: [{ old: "+materialized: view", new: "+materialized: table" }],
+  };
+  expect(await edit(context, setting)).toMatchObject(refusal("at version 1", "conflict"));
+  expect(await edit(context, { ...setting, version: 1 })).toMatchObject({
+    ok: true,
+    result: { version: 2, files: ["transform/macros/tax.sql", "transform/dbt_project.yml"] },
+  });
+  expect(
+    await runCommand("dbt.project.get", { file: "transform/macros/tax.sql" }, context),
+  ).toMatchObject({ ok: true, result: { published: MACRO, draft: MACRO.replace("1.2", "1.25") } });
+
+  const publish = { ...NAMED, version: 2 };
+  expect(await runCommand("draft.publish", publish, context)).toMatchObject(
+    refusal("has no check", "conflict"),
+  );
+  expect(await runCommand("draft.check", publish, context)).toMatchObject({ ok: true });
+  const { dbtChecks } = context;
+  const checked: Context = {
+    ...context,
+    dbtChecks: {
+      ...passing(),
+      latest: async (name) => {
+        const latest = await dbtChecks?.latest(name);
+        return latest === undefined ? undefined : { ...latest, version: 2 };
+      },
+    },
+  };
+  expect(await runCommand("draft.preview", NAMED, checked)).toMatchObject({
+    ok: true,
+    result: { version: 2, files: [{ before: MACRO }, { before: PROJECT }] },
+  });
+  expect(await runCommand("draft.publish", publish, checked)).toMatchObject({ ok: true });
+  expect(await readFile(join(repoDir, "transform/dbt_project.yml"), "utf8")).toBe(
+    PROJECT.replace("view", "table"),
+  );
+  expect((await logOf(repoDir))[0]).toBe(
+    "omar@acme.com: Publish dbt project files dbt_project_files",
+  );
+  expect(await runCommand("draft.get", NAMED, checked)).toMatchObject(
+    refusal("There is no draft", "not_found"),
+  );
+});
+
+test("A file that could reach past a check's scratch build is refused, with the reason.", async () => {
+  const { context } = await setup();
+  const macro = (body: string) => ({
+    file: "transform/macros/new.sql",
+    text: `{% macro new() %}${body}{% endmacro %}`,
+  });
+  const inProject = (old: string, next: string) => ({
+    file: "transform/dbt_project.yml",
+    edits: [{ old, new: next }],
+  });
+  const refused: [object, string][] = [
+    [macro("{% do run_query('drop table x') %}"), "run_query"],
+    [macro("{{ env_var('SECRET') }}"), "env_var"],
+    [macro("{{ dbt.drop_relation(this) }}"), "drop_relation"],
+    [macro("select 1; select 2"), "no semicolon"],
+    [
+      {
+        file: "transform/macros/schema.sql",
+        text: "{% macro generate_schema_name(a, b) %}live{% endmacro %}",
+      },
+      "how or where every model is built",
+    ],
+    [{ file: "transform/tests/none.sql", text: "delete from orders" }, "select or with"],
+    [inProject("capture_inputs()", "other()"), "on-run-start"],
+    [inProject("profile: dipper", "profile: live"), "profile"],
+    [inProject("+materialized: view", '+pre-hook: "drop table x"'), "+pre-hook"],
+    [
+      {
+        file: "transform/packages.yml",
+        edits: [{ old: "packages:\n", new: "packages:\n  - git: https://example.com/x.git\n" }],
+      },
+      "dbt's hub",
+    ],
+    [{ file: "transform/macros/tax.sql", text: MACRO }, "in the project already"],
+  ];
+  for (const [input, message] of refused) {
+    expect(await edit(context, input)).toMatchObject(refusal(message));
+  }
+  for (const file of ["transform/profiles.yml", "transform/macros/../../client.yaml", ".env"]) {
+    expect(await edit(context, { file, text: "x" })).toMatchObject({ ok: false });
+  }
+});
+
+test("A package from dbt's hub and a one-off test are drafted as they are.", async () => {
+  const { context } = await setup();
+  const added = "  - package: dbt-labs/dbt_utils\n    version: 1.3.0\n";
+  const packages = {
+    file: "transform/packages.yml",
+    edits: [{ old: "packages:\n", new: `packages:\n${added}` }],
+  };
+  expect(await edit(context, packages)).toMatchObject({ ok: true });
+  const once = {
+    file: "transform/tests/no_negative_orders.sql",
+    text: "select * from {{ ref('fct_orders') }} where total < 0",
+  };
+  expect(await edit(context, { ...once, version: 1 })).toMatchObject({ ok: true });
+});
+
+test("A draft doesn't publish over a file that changed on main, and only developers have it.", async () => {
+  const { context, repoDir } = await setup();
+  const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
+  expect(await edit(context, macro)).toMatchObject({ ok: true });
+  await writeFile(join(repoDir, macro.file), MACRO.replace("1.2", "1.3"));
+  expect(await runCommand("draft.preview", NAMED, context)).toMatchObject(
+    refusal("changed after the draft", "conflict"),
+  );
+  const viewer = { ...context, person: authorIn(fake, "sam@acme.com", repoDir).person };
+  expect(await edit(viewer, macro)).toMatchObject(refusal("developer", "forbidden"));
+});

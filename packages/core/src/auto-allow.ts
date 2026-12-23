@@ -78,6 +78,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "dbt.remove": NEVER,
   "dbt.cleanup": NEVER,
   "dbt.snapshot.remove": NEVER,
+  "dbt.project.edit": NEVER,
   "dbt.seed.remove": NEVER,
   "load.history.trim.apply": NEVER,
   "load.history.trim.rebuild": NEVER,

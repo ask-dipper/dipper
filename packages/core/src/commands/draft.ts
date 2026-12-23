@@ -17,6 +17,7 @@ import { viewKept } from "./cube-views.ts";
 import { cubeKept } from "./cubes.ts";
 import { dbtKind } from "./dbt.ts";
 import { dbtSeedKind } from "./dbt-seed.ts";
+import { dbtProjectKind } from "./dbt-project.ts";
 import { dbtSnapshotKind } from "./dbt-snapshot.ts";
 import { dimensionKept } from "./dimension-commands.ts";
 import { metricKept } from "./metric-drafts.ts";
@@ -39,6 +40,7 @@ export const KINDS: readonly KeptKind[] = [
   cubeEditKept,
   dbtKind,
   dbtSnapshotKind,
+  dbtProjectKind,
   dbtSeedKind,
   pipeKind,
 ];
