@@ -10,10 +10,10 @@ import {
   type Context,
   type LedgerRun,
   type LedgerTotals,
+  type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
 import type { Usage } from "@earendil-works/pi-ai";
-import type { UsageAlert } from "../types.ts";
 import { UsageCeilingReached } from "../errors.ts";
 
 /** What spend tracking needs from the open agent. */

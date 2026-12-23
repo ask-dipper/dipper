@@ -29,7 +29,7 @@ export {
   UsageCeilingReached,
 } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
-export type { AgentEvent, CommandRun, UsageAlert, UsageTotals } from "./types.ts";
+export type { AgentEvent, CommandRun } from "./types.ts";
 
 /** The pinned Pi Durable version, which an eval report names (concept/evals.md). */
 export const piDurableVersion: string = agentPackage.dependencies["@earendil-works/pi-durable"];

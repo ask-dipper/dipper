@@ -8,7 +8,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { openAgent, piDurableVersion, type CommandRun, type UsageTotals } from "@dipper/agent";
+import { openAgent, piDurableVersion, type CommandRun } from "@dipper/agent";
 import {
   contextFor,
   QueryResult,
@@ -16,6 +16,7 @@ import {
   runCommand,
   type Config,
   type Context,
+  type LedgerTotals,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { makeAcmeRepo } from "../acme-repo.ts";
@@ -105,7 +106,7 @@ export async function expectedOf(
 /** What one run used, and how long it took. */
 interface RunUse {
   readonly costUsd: number;
-  readonly usage?: UsageTotals;
+  readonly usage?: LedgerTotals;
   readonly ms: number;
 }
 
@@ -175,7 +176,7 @@ export async function pooled<T>(jobs: readonly (() => Promise<T>)[], size: numbe
 
 /** The runs' tokens in all, and the middle run's time. */
 function spentOf(runs: readonly RunUse[]): Spent {
-  const sum = (key: Exclude<keyof UsageTotals, "costUsd">) =>
+  const sum = (key: Exclude<keyof LedgerTotals, "costUsd">) =>
     runs.reduce((total, run) => total + (run.usage?.[key] ?? 0), 0);
   const times = runs.map((run) => run.ms).sort((a, b) => a - b);
   return {

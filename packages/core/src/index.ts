@@ -151,7 +151,7 @@ export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
-export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
+export { alertsCrossed, ceilingCheck, ceilingMessage, type UsageAlert } from "./usage/caps.ts";
 export {
   monthIn,
   personKey,

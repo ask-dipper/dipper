@@ -6,10 +6,12 @@ import {
   type Context,
   type Decider,
   type FeedbackStore,
+  type LedgerTotals,
   type RoutineRunner,
   type RoutineStore,
   type SummaryWriter,
   type ThinkingLevel,
+  type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -95,8 +97,6 @@ import type {
   AnswerOutcome,
   CommandRun,
   StepTracer,
-  UsageAlert,
-  UsageTotals,
   WithdrawOutcome,
 } from "./types.ts";
 
@@ -149,7 +149,7 @@ export interface Agent
     listener: (event: AgentEvent) => void,
   ): Promise<() => Promise<void>>;
   /** The conversation's AI model use so far. */
-  usage(email: string, id: string): Promise<UsageTotals>;
+  usage(email: string, id: string): Promise<LedgerTotals>;
   /** Runs scheduled routine turns in conversations (concept/routines.md). */
   readonly routineRunner: RoutineRunner;
   close(): Promise<void>;
