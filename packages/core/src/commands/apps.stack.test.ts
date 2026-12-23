@@ -276,6 +276,7 @@ describe("dipper validate against Cube", () => {
     const reports = await validateRepo(config);
     expect(reports).toEqual(
       [
+        "apps/component-lab/app.yaml",
         "apps/customer-retention/app.yaml",
         "apps/executive-overview/app.yaml",
         "apps/inventory-health/app.yaml",
