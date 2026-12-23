@@ -6,13 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Agent } from "@dipper/agent";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { askDipper, type CallCommand, type ChatReply, type Envelope } from "@dipper/core";
+import {
+  askDipper,
+  RENDER_COOKIE,
+  type CallCommand,
+  type Capture,
+  type ChatReply,
+  type Envelope,
+} from "@dipper/core";
 import { ConversationDetail, type HistoryItem } from "@dipper/agent/browser";
 import { afterEach, expect, it, onTestFinished } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { call, type CallOptions } from "../test/http-harness.ts";
-import { closeServers, repoDir, startTestServer } from "../test/server-harness.ts";
+import { closeServers, repoDir, startTestServer, testConfig } from "../test/server-harness.ts";
 
 afterEach(closeServers);
 
@@ -34,12 +41,22 @@ const ASK: ScriptedReply = {
   },
 };
 
-async function chat(replies: readonly ScriptedReply[]) {
+async function chat(replies: readonly ScriptedReply[], config = testConfig()) {
+  const captured: Capture[] = [];
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-chat-"));
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const apiUrl = "http://127.0.0.1:1";
   const agent: Agent = await scriptedAgent({ repoDir, apiUrl, replies, dataDir });
-  const { port } = await startTestServer({ agent });
+  const { port } = await startTestServer(
+    {
+      agent,
+      capture: async (capture) => {
+        captured.push(capture);
+        return Promise.resolve(Buffer.from("a picture"));
+      },
+    },
+    config,
+  );
   const as =
     (email: string) =>
     async (path: string, options: CallOptions = {}) => {
@@ -47,7 +64,7 @@ async function chat(replies: readonly ScriptedReply[]) {
       const isJson = String(reply.headers["content-type"]).includes("json");
       return { ...reply, json: isJson ? Value.Parse(Reply, JSON.parse(reply.body)) : undefined };
     };
-  return { agent, port, maya: as("maya@acme.com"), sam: as("sam@acme.com") };
+  return { agent, port, captured, maya: as("maya@acme.com"), sam: as("sam@acme.com") };
 }
 
 /** Opens an event stream, and closes it once its first event came. */
@@ -62,6 +79,28 @@ async function openStream(port: number, path: string): Promise<{ type: string; f
     request.once("error", reject);
   });
 }
+
+/** The agent shows a chart of its own rows, then says so. */
+const TABLE = {
+  columns: [
+    { name: "day", title: "Day", type: "time" },
+    { name: "orders", title: "Orders", type: "number" },
+  ],
+  rows: [
+    { day: "2026-11-01", orders: 3 },
+    { day: "2026-11-02", orders: 5 },
+  ],
+  truncated: false,
+};
+const CHART = {
+  line: "Orders by day",
+  source: { table: TABLE },
+  chart: { type: "line", x: "day", y: ["orders"] },
+};
+const SHOWN: ScriptedReply = {
+  tool: "run_command",
+  args: { command: "answer.chart", input: CHART },
+};
 
 const Reply = Type.Object({
   ok: Type.Boolean(),
@@ -113,6 +152,59 @@ it("chats, answers, and rates through the page's routes", async () => {
   expect((await sam(path, { method: "DELETE" })).status).toBe(404);
   expect((await maya(path, { method: "DELETE" })).status).toBe(200);
   expect((await maya(path)).status).toBe(404);
+});
+
+/** A conversation of Maya's with one shown chart. */
+async function charted(config = testConfig()) {
+  const started = await chat([SHOWN, "Up."], config);
+  const { agent, maya } = started;
+  const { id } = Value.Parse(Made, (await maya(BASE, { body: {} })).json?.result);
+  await maya(`${BASE}/${id}/messages`, { body: { text: "Chart it" } });
+  await agent.idle("maya@acme.com", id);
+  const detail = Value.Parse(ConversationDetail, (await maya(`${BASE}/${id}`)).json?.result);
+  const [shown = ""] = detail.history.flatMap((item) =>
+    item.type === "tool" ? [item.callId] : [],
+  );
+  const path = `${BASE}/${id}/answers/${encodeURIComponent(shown)}`;
+  return { ...started, id, call: shown, path };
+}
+
+it("lets the token that draws a chart read that chart and nothing else", async () => {
+  const auth = { secret: "s".repeat(32), databaseUrl: "postgres://127.0.0.1:1/test" };
+  const { id, path, port, maya, captured } = await charted(testConfig({ auth }));
+  expect((await maya(`${path}/png`)).status).toBe(200);
+  const headers = { cookie: `${RENDER_COOKIE}=${captured[0]?.renderToken ?? ""}` };
+  const read = async (at: string, body?: object) =>
+    (await call(port, at, { headers, ...(body === undefined ? {} : { body }) })).status;
+  expect(await read(path)).toBe(200);
+  expect(await read(`${path}x`)).toBe(403);
+  expect(await read(`${path}/png`)).toBe(403);
+  expect(await read(`${BASE}/${id}`)).toBe(403);
+  expect(await read(`${BASE}/${id}/messages`, { text: "Hi" })).toBe(403);
+  expect(await read("/api/commands/conversation.get", { conversation: id })).toBe(403);
+});
+
+it("saves a shown chart as the CSV and PNG the page's menu does", async () => {
+  const { id, call: shown, path, maya, sam, captured } = await charted();
+  expect((await maya(path)).json?.result).toMatchObject({ line: "Orders by day" });
+
+  const body = { conversation: id, call: shown, format: "csv" };
+  const File = Type.Object({ filename: Type.String(), base64: Type.String() });
+  const csv = await maya("/api/commands/conversation.answer.export", { body });
+  const file = Value.Parse(File, csv.json?.result);
+  expect(file.filename).toBe("orders-by-day.csv");
+  expect(Buffer.from(file.base64, "base64").toString()).toBe(
+    "Day,Orders\r\n2026-11-01,3\r\n2026-11-02,5\r\n",
+  );
+  expect((await sam(`${path}/png`)).status).toBe(404);
+  expect(captured).toEqual([]);
+  expect((await maya(`${path}/png`)).json?.result).toMatchObject({
+    filename: "orders-by-day.png",
+    type: "image/png",
+    base64: Buffer.from("a picture").toString("base64"),
+  });
+  expect(captured).toHaveLength(1);
+  expect(captured[0]?.url).toContain(`/chat/${id}/answers/`);
 });
 
 it("opens an event stream only for the conversation's owner", async () => {
