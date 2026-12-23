@@ -18,15 +18,15 @@ import { membersOf, sqlOf, type Located } from "./model/model.ts";
 import {
   allMembersOf,
   datasetNamesInYaml,
-  dottedCubePattern,
+  cubeRefs,
   granularitiesOf,
-  sqlUsesCube,
-  sqlUsesMember,
-  textUsesCube,
-  textUsesMember,
+  memberRefs,
+  namesDotted,
+  sqlUses,
+  textUses,
   usesMemberInModelSql,
-  type CubeTarget,
   type MemberTarget,
+  type Refs,
   type SqlContext,
 } from "./model/refs.ts";
 import { ifMissing, repoText } from "./repo/files.ts";
@@ -66,11 +66,6 @@ interface StoreRename {
   /** Each metric's full name before and after, for people's Home. */
   readonly metrics: readonly (readonly [from: string, to: string])[];
   readonly files: readonly Rewritten[];
-}
-
-interface ValueMatchers {
-  readonly text: (value: string) => boolean;
-  readonly sql: (value: string, context?: SqlContext) => boolean;
 }
 
 interface StringChangers {
@@ -116,9 +111,10 @@ function placeOf(file: string): string {
   return noun === undefined ? file : `the ${noun} ${id.replace(/\.ya?ml$/, "")}`;
 }
 
-/** The apps, hubs, and skills whose files match, and the top-level files that do. */
-async function inRepo(repoDir: string, matches: (text: string) => boolean): Promise<string[]> {
-  return [...new Set((await filesNaming(repoDir, matches)).map(({ file }) => placeOf(file)))];
+/** The apps, hubs, and skills whose files name it, and the top-level files that do. */
+async function inRepo(repoDir: string, refs: Refs): Promise<string[]> {
+  const files = await filesNaming(repoDir, (text) => textUses(text, refs));
+  return [...new Set(files.map(({ file }) => placeOf(file)))];
 }
 
 /** Dataset table names and upstream query text for disambiguating derived SQL in an app draft. */
@@ -142,24 +138,19 @@ function draftSqlContext(draft: DraftBody): SqlContext {
   return { skip, source: sources.join("\n") };
 }
 
-/** Whether any string or key in a stored value matches, treating derived/alert `sql` as DuckDB SQL. */
-function valueMatches(
-  value: unknown,
-  matchers: ValueMatchers,
-  sqlContext?: SqlContext,
-  isSql = false,
-): boolean {
+/** Whether any string or key in a stored value names it, treating derived/alert `sql` as DuckDB SQL. */
+function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, isSql = false): boolean {
   if (typeof value === "string") {
-    return isSql ? matchers.sql(value, sqlContext) : matchers.text(value);
+    return isSql ? sqlUses(value, refs, sqlContext) : textUses(value, refs);
   }
   if (Array.isArray(value)) {
-    return value.some((each) => valueMatches(each, matchers, sqlContext));
+    return value.some((each) => valueMatches(each, refs, sqlContext));
   }
   if (typeof value !== "object" || value === null) {
     return false;
   }
   return Object.entries(value).some(
-    ([key, each]) => matchers.text(key) || valueMatches(each, matchers, sqlContext, key === "sql"),
+    ([key, each]) => textUses(key, refs) || valueMatches(each, refs, sqlContext, key === "sql"),
   );
 }
 
@@ -205,14 +196,14 @@ async function storesHolding(
 }
 
 /** What Dipper keeps outside the repo that names it: drafts, alerts, and Home choices. */
-async function inStores(context: Context, matchers: ValueMatchers): Promise<string[]> {
+async function inStores(context: Context, refs: Refs): Promise<string[]> {
   const held = await storesHolding(
     context,
-    (draft) => valueMatches(draft, matchers, draftSqlContext(draft)),
-    (alert) => valueMatches(alert, matchers, { source: JSON.stringify(alert.query) }),
+    (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
+    (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
   );
   const homes = (await context.homeChoices?.all()) ?? [];
-  return [...held, ...homesWords(homes.filter((home) => valueMatches(home, matchers)).length)];
+  return [...held, ...homesWords(homes.filter((home) => valueMatches(home, refs)).length)];
 }
 
 /** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
@@ -266,13 +257,11 @@ export async function usesOf(
   searched: readonly Located[] = model,
 ): Promise<string[]> {
   const target = memberTargetOf(model, name);
-  const matchText = (text: string): boolean => textUsesMember(text, target);
-  const matchSql = (sql: string, sqlContext?: SqlContext): boolean =>
-    sqlUsesMember(sql, target, sqlContext);
+  const refs = memberRefs(target);
   return [
-    ...(await inRepo(context.repoDir, matchText)),
+    ...(await inRepo(context.repoDir, refs)),
     ...inModel(searched, target),
-    ...(await inStores(context, { text: matchText, sql: matchSql })),
+    ...(await inStores(context, refs)),
   ];
 }
 
@@ -287,24 +276,15 @@ export async function usesOfCube(
 ): Promise<string[]> {
   const found = model.find(({ cube }) => cube.name === cubeName);
   const members = found === undefined ? undefined : allMembersOf(model, found.cube);
-  const target: CubeTarget =
-    members === undefined ? { cube: cubeName } : { cube: cubeName, members };
-  const dotted = dottedCubePattern(target);
-  const matchText = (text: string): boolean => textUsesCube(text, target);
-  const matchSql = (sql: string, sqlContext?: SqlContext): boolean =>
-    sqlUsesCube(sql, target, sqlContext);
+  const refs = cubeRefs({ cube: cubeName, ...(members === undefined ? {} : { members }) });
   const built = model.flatMap(({ cube }) =>
     cube.name === cubeName
       ? []
       : membersOf(cube)
-          .filter((member) => sqlOf(member).some((sql) => dotted.test(sql)))
+          .filter((member) => sqlOf(member).some((sql) => namesDotted(sql, refs)))
           .map((member) => `${cube.name}.${member.name}`),
   );
-  return [
-    ...(await inRepo(context.repoDir, matchText)),
-    ...built,
-    ...(await inStores(context, { text: matchText, sql: matchSql })),
-  ];
+  return [...(await inRepo(context.repoDir, refs)), ...built, ...(await inStores(context, refs))];
 }
 
 /** Whether the value holds one query that names both sides of a join. */

@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { personKey } from "../usage/ledger.ts";
 import type { Meta } from "../cube/client.ts";
 import { membersOf, type Located, type ModelMember } from "../model/model.ts";
-import { allMembersOf, sqlUsesCube, textUsesCube, type CubeTarget } from "../model/refs.ts";
+import { allMembersOf, cubeRefs, sqlUses, textUses, type Refs } from "../model/refs.ts";
 import { repoText } from "../repo/files.ts";
 import { pathOf } from "../web/view.ts";
 import type { LineageEdge, LineageNode } from "./schema.ts";
@@ -31,7 +31,13 @@ function metaMembers(cube: Meta["cubes"][number]): ModelMember[] {
   ];
 }
 
-function targetsOf(meta: Meta, located: readonly Located[]): readonly CubeTarget[] {
+/** A cube a consumer may read, and how its members are found. */
+interface Target {
+  readonly cube: string;
+  readonly refs: Refs;
+}
+
+function targetsOf(meta: Meta, located: readonly Located[]): readonly Target[] {
   const byName = new Map(located.map((each) => [each.cube.name, each.cube]));
   return meta.cubes.map((cube) => {
     const modelCube = byName.get(cube.name);
@@ -39,7 +45,7 @@ function targetsOf(meta: Meta, located: readonly Located[]): readonly CubeTarget
       modelCube === undefined
         ? metaMembers(cube)
         : (allMembersOf(located, modelCube) ?? membersOf(modelCube));
-    return { cube: cube.name, members };
+    return { cube: cube.name, refs: cubeRefs({ cube: cube.name, members }) };
   });
 }
 
@@ -48,10 +54,7 @@ function edgeOf(cube: string, consumerId: string): LineageEdge {
   return { id: `${from}->${consumerId}`, from, to: consumerId, origin: "consumer" };
 }
 
-async function appConsumers(
-  context: Context,
-  targets: readonly CubeTarget[],
-): Promise<ConsumerGraph> {
+async function appConsumers(context: Context, targets: readonly Target[]): Promise<ConsumerGraph> {
   const apps = (await visibleApps(context)).filter((app) => app.archived === undefined);
   const nodes: LineageNode[] = [];
   const edges: LineageEdge[] = [];
@@ -59,7 +62,7 @@ async function appConsumers(
   await Promise.all(
     apps.map(async (app) => {
       const yaml = (await repoText(context.repoDir, appFile(app.id))) ?? "";
-      const matched = targets.filter((target) => textUsesCube(yaml, target));
+      const matched = targets.filter(({ refs }) => textUses(yaml, refs));
       if (matched.length === 0) {
         return;
       }
@@ -85,7 +88,7 @@ async function appConsumers(
 
 async function alertConsumers(
   context: Context,
-  targets: readonly CubeTarget[],
+  targets: readonly Target[],
 ): Promise<ConsumerGraph> {
   if (context.alerts === undefined) {
     return { nodes: [], edges: [] };
@@ -99,8 +102,7 @@ async function alertConsumers(
   for (const alert of alerts) {
     const queryText = JSON.stringify(alert.query);
     const matched = targets.filter(
-      (target) =>
-        textUsesCube(queryText, target) || sqlUsesCube(alert.sql, target, { source: queryText }),
+      ({ refs }) => textUses(queryText, refs) || sqlUses(alert.sql, refs, { source: queryText }),
     );
     if (matched.length === 0) {
       continue;
