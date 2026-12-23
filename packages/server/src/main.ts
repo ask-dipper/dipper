@@ -7,15 +7,13 @@
 // dipper.config.yaml.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
 import { parseArgs } from "node:util";
-import { openAgent } from "@dipper/agent";
+import { openAgent, type Agent } from "@dipper/agent";
 import {
   readClientConfig,
   readConfig,
   THINKING_LEVELS,
   ThinkingLevel,
   type Config,
-  type Stores,
-  type TokenStore,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { alertPass, startAlerts } from "./alerts.ts";
@@ -25,6 +23,7 @@ import { routinePass, startRoutines } from "./routines.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
+import { servicesFor, type Services } from "./services.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
@@ -55,12 +54,7 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
  * developer's machine, or else the client's primary one. Without either, chat is off. Its runs
  * are written to the usage ledger, and its commands reach the drafts and stores as the web's do.
  */
-async function openChat(
-  settings: Config,
-  kept: Stores,
-  tokens: TokenStore | undefined,
-  resources: AsyncDisposableStack,
-) {
+async function openChat(settings: Config, services: Services, resources: AsyncDisposableStack) {
   const configured =
     values.model !== undefined || (await readClientConfig(settings.repoDir)).models !== undefined;
   const thinking = thinkingArg(values.thinking);
@@ -70,7 +64,7 @@ async function openChat(
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, tokens),
+    ...chatAgentOptions(settings, services),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -106,11 +100,21 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens, resources);
+  const running: { agent?: Agent } = {};
+  const services = servicesFor(config, { stores, signIn, agent: () => running.agent });
+  const agent = await openChat(config, services, resources);
   if (agent !== undefined) {
+    running.agent = agent;
     resources.defer(async () => agent.close());
   }
-  const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });
+  const server = await startServer(config, {
+    agent,
+    dev: values.dev,
+    stores,
+    services,
+    signIn,
+    shutdown,
+  });
   const stops = [async () => closeServer(server)];
   resources.defer(async () => {
     const settled = await Promise.allSettled(stops.map(async (stop) => stop()));

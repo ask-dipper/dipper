@@ -1,0 +1,125 @@
+// What only a running web server can do reaches a command from everywhere this server answers one:
+// the web app, a CLI on this machine, a CLI signed in from another, /mcp, and the chat.
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  fixtureRepo,
+  memoryStores,
+  runCommand,
+  signOperatorToken,
+  type TokenStore,
+} from "@dipper/core";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { loginCli } from "../test/device-harness.ts";
+import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
+import {
+  behindProxy,
+  call,
+  closeServers as closeSignIns,
+  signInAs,
+  start,
+} from "../test/sign-in-harness.ts";
+import { chatAgentOptions } from "./chat-agent.ts";
+import { servicesFor } from "./services.ts";
+import { listedIn } from "./sign-in.ts";
+
+afterEach(async () => {
+  await closeServers();
+  closeSignIns();
+});
+
+const ORIGIN = "https://acme.askdipper.com";
+/** An admin and a developer, so every surface offers the commands below. */
+const ADMIN = "dev@acme.com";
+
+const SURFACES = ["web", "cli here", "cli signed in", "mcp", "chat"] as const;
+type From = (typeof SURFACES)[number];
+
+/** A hosted server whose agent, invites and token store record what commands ask of them. */
+async function serve() {
+  const repoDir = await fixtureRepo();
+  const secret = randomUUID();
+  const auth = { secret, databaseUrl: "postgres://localhost/test" };
+  const config = testConfig({ publicUrl: ORIGIN, repoDir, auth });
+  const started = await start({ secret, baseUrl: ORIGIN, isListed: listedIn(repoDir) });
+  const send = vi.fn(async () => Promise.resolve(true));
+  const revokeAll = vi.fn<TokenStore["revokeAll"]>(async () => Promise.resolve(1));
+  const signIn = {
+    ...started.signIn,
+    invites: { ...started.signIn.invites, send },
+    tokens: { ...started.signIn.tokens, revokeAll },
+  };
+  const startRoutine = vi.fn(async () =>
+    Promise.resolve({ outcome: "failed" as const, error: "The test runs none.", fatal: false }),
+  );
+  const routineRunner = {
+    createConversation: async () => Promise.resolve("c1"),
+    hasConversation: async () => Promise.resolve(true),
+    start: startRoutine,
+  };
+  const running: { agent?: { routineRunner: typeof routineRunner } } = {};
+  const services = servicesFor(config, {
+    stores: memoryStores(() => undefined),
+    signIn,
+    agent: () => running.agent,
+  });
+  const { contextOf } = chatAgentOptions(config, services);
+  // As in main.ts, the agent opens after the services it is opened with.
+  running.agent = { routineRunner };
+  const { port } = await startTestServer({ signIn, services }, config);
+  behindProxy(port, ORIGIN);
+  const site = { ...started, port };
+  const cookie = await signInAs(site, ADMIN);
+  const cli = { authorization: `Bearer ${await loginCli(site, cookie)}`, origin: "" };
+
+  const http = async (name: string, input: object, headers: Record<string, string>) =>
+    (await call(port, `/api/commands/${name}`, input, headers)).body;
+  const mcp = async (name: string, input: object) => {
+    const params = { name: "run_write_command", arguments: { command: name, input } };
+    const body = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
+    const accept = "application/json, text/event-stream";
+    // The answer is JSON text inside JSON, so take one level of escaping off.
+    return (await call(port, "/mcp", body, { ...cli, accept })).body.replaceAll('\\"', '"');
+  };
+  const run = async (from: From, name: string, input: object): Promise<string> => {
+    switch (from) {
+      case "web":
+        return http(name, input, { cookie });
+      case "cli here": {
+        const operator = signOperatorToken(secret, ADMIN);
+        return http(name, input, { authorization: `Bearer ${operator}`, origin: "" });
+      }
+      case "cli signed in":
+        return http(name, input, cli);
+      case "mcp":
+        return mcp(name, input);
+      case "chat":
+        return JSON.stringify(await runCommand(name, input, await contextOf(ADMIN)));
+    }
+  };
+  return { run, send, revokeAll, startRoutine, repoDir };
+}
+
+describe.each(SURFACES)("from %s", (from) => {
+  it("sends invites, ends a removed person's sign-ins, and runs a routine", async () => {
+    const { run, send, revokeAll, startRoutine, repoDir } = await serve();
+    await run(from, "access.person.invite", { email: "sam@acme.com" });
+    expect(send).toHaveBeenCalledWith({ to: "sam@acme.com", from: ADMIN });
+
+    const file = join(repoDir, "access.yaml");
+    const before = await readFile(file, "utf8");
+    await run(from, "access.edit", { ops: [{ op: "person.remove", email: "sam@acme.com" }] });
+    expect(revokeAll).toHaveBeenCalledWith("sam@acme.com");
+    await writeFile(file, before);
+
+    const made = await run(from, "routine.create", {
+      name: "Morning",
+      prompt: "Say good morning.",
+      schedule: "0 9 * * *",
+    });
+    const id = /"id":"([^"]+)"/u.exec(made)?.[1];
+    await run(from, "routine.run", { id });
+    expect(startRoutine).toHaveBeenCalledTimes(1);
+  });
+});

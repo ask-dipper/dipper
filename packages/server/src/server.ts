@@ -15,12 +15,12 @@ import { supportRoutes } from "./support.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
-import { createCustomBundler } from "./custom-bundler.ts";
+import { commandRoutes } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
+import { servicesFor, type Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
 import { memoryOnly } from "./usage.ts";
 import { log } from "./telemetry/log.ts";
@@ -46,6 +46,8 @@ export interface ServerOptions {
   readonly stores?: Stores;
   /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
   readonly agent?: Agent | undefined;
+  /** What this server does for commands, which main.ts shares with the agent. */
+  readonly services?: Services | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
@@ -113,32 +115,31 @@ function mountMcp(
   app: express.Express,
   config: Config,
   signIn: SignIn | undefined,
-  stores: Stores,
-  capture: ServerOptions["capture"],
+  services: Services,
 ): void {
   app.all(
     "/mcp{/*rest}",
     express.json({ limit: "2mb" }),
     keepMcpReply,
     mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
-      stores,
-      report: reportDraft,
+      services,
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
-      capture,
     }),
   );
 }
 
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
-  const { agent, signIn, stores = memoryOnly() } = options;
+  const { agent, signIn, stores = memoryOnly(), capture } = options;
+  const services =
+    options.services ?? servicesFor(config, { stores, signIn, agent: () => agent, capture });
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, stores, options.capture);
+  mountMcp(app, config, signIn, services);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
@@ -149,22 +150,13 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
-  app.use(
-    supportRoutes({
-      ...answers,
-      contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      ...shared,
-    }),
-  );
-  const bundleCustomApp = createCustomBundler();
+  const { contextOf } = chatAgentOptions(config, services);
+  app.use(supportRoutes({ ...answers, contextOf }));
   app.use(
     commandRoutes(config, whoIs, {
-      signIn,
-      stores,
-      ...shared,
-      summaryWriter: agent?.summaryWriter,
-      bundleCustomApp,
+      signsIn: signIn !== undefined,
+      services,
+      conversations: agent?.list.bind(agent),
     }),
   );
   app.use(

@@ -53,7 +53,7 @@ export async function listen(
         );
       }),
     async () => Promise.resolve(VIEW_HTML),
-    { challenge, stores, logError, capture },
+    { challenge, services: () => ({ stores, capture }), logError },
   );
   const server = createServer((request, response) => {
     // Express always sets these. Plain Node leaves them optional.

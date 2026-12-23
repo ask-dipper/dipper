@@ -1,7 +1,7 @@
 // A development Pi window sends only workspace operations over the signed-in
 // browser session. This transport has no provider settings or generation route.
 import { createHash, randomUUID } from "node:crypto";
-import { supportCommandFor, type Agent } from "@dipper/agent";
+import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
   CommandError,
@@ -10,7 +10,6 @@ import {
   QueryResult,
   runCommand,
   type Context,
-  type RoutineRunner,
   type RunAsk,
 } from "@dipper/core";
 import { DatasetResult } from "@dipper/core/browser";
@@ -75,12 +74,11 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  readonly conversations?: Agent["list"] | undefined;
+  /** The person's chat context, with this server's services. */
   readonly contextOf: (email: string) => Promise<Context>;
-  readonly routineRunner?: RoutineRunner | undefined;
 }
 
-function forConversation(as: Context, site: Site, body: Operation): Context | undefined {
+function forConversation(as: Context, body: Operation): Context | undefined {
   const { role, support, admin, email } = as.person;
   if (role !== "developer" || !(support || admin)) {
     return undefined;
@@ -92,7 +90,6 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
   return {
     ...as,
     ...(origin === undefined ? {} : { origin }),
-    ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
 }
@@ -108,7 +105,7 @@ async function contextForWindow(
   }
   try {
     const as = await site.contextOf(account.email);
-    return forConversation(as, site, body);
+    return forConversation(as, body);
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return undefined;

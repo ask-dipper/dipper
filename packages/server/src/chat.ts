@@ -38,6 +38,7 @@ import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
+const NO_CLI = "The CLI reaches conversations through its commands. Run dipper help conversation.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 const NOT_SET_UP =
@@ -188,6 +189,9 @@ function credentialRefusal(
 ): string | undefined {
   if (person.via === "token") {
     return NO_TOKENS;
+  }
+  if (person.via === "signin" || person.via === "operator") {
+    return NO_CLI;
   }
   if (person.via === "render" && (!allowRender || !renderAllowed(person.scope, request))) {
     return NO_RENDER;

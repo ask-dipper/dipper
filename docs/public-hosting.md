@@ -155,10 +155,10 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 | Request | Expected response |
 | --- | --- |
 | `/healthz`, `/mcp/healthz`, `/version` | `ok`, `ok`, or the release string. These run before the app's host checks; the proxy still rejects an unknown host. |
-| `/`, app deep links, `/connect`, `/connect/allow`, static assets, `/docs/` | Public shell, sign-in or documentation, not the person's dashboards or results. |
+| `/`, app deep links, `/connect`, `/connect/allow`, `/connect/device`, static assets, `/docs/` | Public shell, sign-in or documentation, not the person's dashboards or results. |
 | `/favicon.ico` | Dipper’s bird, served as an image without signing in. Check the content type, not just 200: a missing file can return the app HTML instead. |
 | `/api/session`, `/api/chat` | Sign-in methods and a signed-out session with no people, role or groups; chat capabilities, not conversations. |
-| `/api/auth/*` | Better Auth's sign-in, callbacks, session status, public signing keys and OAuth protocol operations. Protected operations still require the appropriate session, code or credential. Magic-link requests don't reveal membership. |
+| `/api/auth/*` | Better Auth's sign-in, callbacks, session status, public signing keys and OAuth protocol operations. Protected operations still require the appropriate session, code or credential. Magic-link requests don't reveal membership. `POST /api/auth/device/code` gives anyone a code for `dipper login`, which does nothing until a signed-in person allows it. |
 | `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server/api/auth` | Resource `<origin>/mcp`, issuer `<origin>/api/auth` and public endpoints on the same origin. No dynamic client registration. |
 | `POST /mcp` without a token | 401 and a `WWW-Authenticate` challenge pointing at protected-resource metadata. A browser session alone isn't an MCP grant. |
 | `POST /api/commands/app.list` without a session or token | 401. No workspace data. Other protected routes refuse access or report unavailable features. |
@@ -166,7 +166,7 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 The browser Host and any Origin must match the same configured address. API and MCP responses
 are `no-store`. JSON commands, MCP and auth bodies are limited to 1 MiB; chat messages and
 selected support uploads allow 14 MiB. Login throttling is in memory, including three magic-link
-requests per minute per address and five deliveries per hour per recipient. Restarting clears
+requests and ten `dipper login` codes per minute per address and five deliveries per hour per recipient. Restarting clears
 these counters. Set independent edge protections for sustained abuse. The monthly AI ceiling
 stops new model runs, not work in flight, warehouse costs or an external chat provider's spend.
 Inspect only sanitized status, event, request ID and error class. Never log callback queries,

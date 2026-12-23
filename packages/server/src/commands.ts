@@ -14,69 +14,68 @@ import {
   sandboxFrameCsp,
   type Config,
   type Context,
-  type CustomBundler,
   type Envelope,
   type RenderScope,
-  type RoutineRunner,
-  type Stores,
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
-import { refuseNobody, type RequestPerson } from "./person.ts";
-import type { SignIn } from "./sign-in.ts";
-import { errorName, log } from "./telemetry/log.ts";
-
-/**
- * The context a command runs in for the person. The command layer decides who reaches the tokens,
- * and records each call in the usage log.
- */
-async function contextOf(
-  config: Config,
-  person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
-) {
-  const surface: Surface = { name: "web", via: person.via };
-  const context = await contextFor(config, person.email, surface, {
-    report: reportDraft,
-    stores,
-    tokens: signIn?.tokens,
-    invites: signIn?.invites,
-    routineRunner,
-  });
-  const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
-  if (person.via !== "session" && person.via !== "picker") {
-    return base;
-  }
-  return {
-    ...base,
-    summaryWriter,
-    ...(conversations === undefined
-      ? {}
-      : {
-          conversations: async () =>
-            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-        }),
-  };
-}
-
-/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
-export function reportDraft(error: unknown): void {
-  log("warn", "draft_unreadable", { error: errorName(error) });
-}
+import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
+import type { Services } from "./services.ts";
 
 /** What the server keeps between requests and hands to commands. */
 interface Kept {
   readonly conversations?:
     ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
-  readonly summaryWriter?: Context["summaryWriter"];
-  readonly signIn: SignIn | undefined;
-  /** Usage events, pins, alerts, and routines. */
-  readonly stores: Stores;
-  /** What triggers an immediate routine run from web commands, when chat is enabled. */
-  readonly routineRunner?: RoutineRunner | undefined;
-  /** Curated-catalog bundler for custom app iframes. */
-  readonly bundleCustomApp?: CustomBundler | undefined;
+  /** Whether people sign in here, so a refusal can say to. */
+  readonly signsIn: boolean;
+  readonly services: Services;
+}
+
+/**
+ * Where the call came from. A credential decides what it may do, and the CLI's own header only
+ * names the CLI in the usage log. On a stack where nobody signs in there is no credential: whoever
+ * reaches this machine picks who they are, in the browser and on the CLI alike.
+ */
+export function surfaceOf(
+  person: RequestPerson,
+  { cli, signsIn }: { readonly cli: boolean; readonly signsIn: boolean },
+): Surface {
+  switch (person.via) {
+    case "signin":
+      return { name: "cli", via: "signin", scope: person.scope };
+    case "operator":
+      return { name: "cli", via: "operator", scope: "write" };
+    case "token":
+      return cli ? { name: "cli", via: "token", scope: "read" } : { name: "web", via: "token" };
+    case "picker":
+      return cli && !signsIn
+        ? { name: "cli", via: "operator", scope: "write" }
+        : { name: "web", via: "picker" };
+    case "session":
+    case "render":
+      return { name: "web", via: person.via };
+  }
+}
+
+/** The context a command runs in for the person, with everything this server can do for one. */
+async function contextOf(
+  config: Config,
+  person: RequestPerson,
+  request: Request,
+  { signsIn, services, conversations }: Kept,
+): Promise<Context> {
+  const cli = request.headers["x-dipper-client"] === "cli";
+  const surface = surfaceOf(person, { cli, signsIn });
+  const context = await contextFor(config, person.email, surface, services());
+  if (conversations === undefined || !isInteractive(person)) {
+    return context;
+  }
+  return {
+    ...context,
+    conversations: async () =>
+      (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
+  };
 }
 
 /** Resolves the signed-in caller's command context, or writes the refusal and returns undefined. */
@@ -89,11 +88,11 @@ async function resolvePersonContext(
 ): Promise<{ readonly person: RequestPerson; readonly context: Context } | undefined> {
   const person = await whoIs(request);
   if (person === undefined) {
-    refuseNobody(response, kept.signIn !== undefined);
+    refuseNobody(response, kept.signsIn);
     return undefined;
   }
   try {
-    const context = await contextOf(config, person, kept);
+    const context = await contextOf(config, person, request, kept);
     return { person, context };
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {

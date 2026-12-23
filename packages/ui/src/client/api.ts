@@ -9,6 +9,7 @@ import {
   AppSummary,
   AppSettingsResult,
   AuthRedirect,
+  DeviceAuthorization,
   McpClient,
   Session,
   CalendarResult,
@@ -463,6 +464,16 @@ export const api = {
         scope,
       }),
     ).url,
+  /** What `dipper login` asks for under this code, which opening it makes this person's to answer. */
+  deviceRequest: async (code: string): Promise<DeviceAuthorization> =>
+    parsed(
+      DeviceAuthorization,
+      await getJson(`/api/auth/device?${new URLSearchParams({ user_code: code })}`),
+    ),
+  /** Allows or declines the CLI that shows this code. */
+  answerDevice: async (code: string, allow: boolean): Promise<void> => {
+    await auth(allow ? "device/approve" : "device/deny", { userCode: code });
+  },
   listApps: async (): Promise<AppSummary[]> => run("app.list", {}, Type.Array(AppSummary)),
   listArchivedApps: async (): Promise<AppSummary[]> =>
     run("app.list", { archived: true }, Type.Array(AppSummary)),

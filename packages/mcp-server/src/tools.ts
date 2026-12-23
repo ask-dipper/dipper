@@ -43,25 +43,29 @@ export interface McpPerson {
   readonly email: string;
   readonly scope: "read" | "write";
   /**
-   * An app the person signed in to, a personal API token, the person picked on this machine, or
+   * An app the person signed in to, a CLI they signed in with `dipper login`, a personal API token, the person picked on this machine, or
    * `dipper mcp` on this machine, which is "local".
    */
-  readonly via: "app" | "token" | "picker" | "local";
+  readonly via: "app" | "signin" | "token" | "picker" | "local";
   /**
-   * The MCP command profile this connection may reach. Defaults to "analyst". Only an OAuth app
-   * granted the `developer` scope alongside `read` and `write` gets "developer" on /mcp.
+   * The MCP command profile this connection may reach. Defaults to "analyst". On
+   * /mcp an OAuth app needs the `developer` scope alongside `read` and `write` to get "developer",
+   * and a CLI's sign-in has it. Either way only a developer or support account keeps it.
    */
   readonly profile?: McpProfile;
 }
 
+/** Callers whose client may keep the list of tools it first saw. */
+const KEEPS_LIST: ReadonlySet<McpPerson["via"]> = new Set(["app", "picker"]);
+
 /**
  * Whether the person sees the tool that changes things. A personal token that only reads doesn't,
  * since its clients, such as Claude Code, read the list again on each connection, and neither does
- * a read-only `dipper mcp`. An app that only reads still does, since ChatGPT keeps the list it saw
+ * a read-only `dipper mcp` or `dipper login`. An app that only reads still does, since ChatGPT keeps the list it saw
  * when a workspace admin approved it.
  */
 function seesChanges(person: McpPerson | undefined): boolean {
-  return person?.scope === "write" || (person?.via !== "token" && person?.via !== "local");
+  return person?.scope === "write" || person === undefined || KEEPS_LIST.has(person.via);
 }
 
 const ANNOTATIONS = {

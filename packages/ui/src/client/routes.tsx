@@ -7,7 +7,7 @@ import { useEffect, type ComponentType, type ReactElement, type ReactNode } from
 import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
-import { isConnectPath } from "./browser/session.ts";
+import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
 import { canBrowseData, isDeveloper, nameOf } from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
@@ -16,6 +16,7 @@ import { AppPage } from "./pages/app/app-page.tsx";
 import { HubPage } from "./pages/hub/hub-page.tsx";
 import { HomePage } from "./pages/home/home.tsx";
 import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
+import { DevicePage } from "./pages/auth/device.tsx";
 import { SignInPage } from "./pages/auth/sign-in.tsx";
 import { navigate, type Route } from "./navigation/router.tsx";
 
@@ -118,6 +119,9 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
   if (connecting ? !session.signedIn : session.current === null && session.methods.length > 0) {
     const error = new URL(window.location.href).searchParams.get("error");
     return <SignInPage api={api} methods={session.methods} error={error} />;
+  }
+  if (pathname === DEVICE_PATH) {
+    return <DevicePage api={api} email={session.current ?? ""} />;
   }
   if (connecting) {
     const canUseDeveloper = session.role === "developer" || session.support === true;
