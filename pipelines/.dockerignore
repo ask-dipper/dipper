@@ -1,6 +1,5 @@
 .git
 .agents
-.pi
 .claude
 **/.venv
 **/__pycache__

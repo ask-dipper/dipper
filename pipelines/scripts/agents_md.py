@@ -4,8 +4,8 @@ Agents skim long instruction files, so every tracked ``AGENTS.md`` holds at
 most ``MAX_LINES`` lines; push detail into a README or a doc it links to. Codex
 and Pi read ``AGENTS.md``, Claude Code reads ``CLAUDE.md``, so every
 ``AGENTS.md`` a folder holds for its own scope has a ``CLAUDE.md`` beside it
-that resolves to the same file. The canonical copies in ``.agents/`` and the
-``.pi/`` link are not folder scopes and need none.
+that resolves to the same file. The canonical copies in ``.agents/`` are not
+folder scopes and need none.
 """
 
 import subprocess
@@ -13,7 +13,6 @@ import sys
 from pathlib import Path, PurePosixPath
 
 MAX_LINES = 80
-NO_CLAUDE_LINK = (".agents/", ".pi/")
 
 
 def guides(root: Path) -> list[str]:
@@ -38,7 +37,7 @@ def problems(root: Path, names: list[str]) -> list[str]:
         # A link is counted once, at the file it points to.
         if not guide.is_symlink() and lines > MAX_LINES:
             found.append(f"{name} has {lines} lines. The limit is {MAX_LINES}.")
-        if name.startswith(NO_CLAUDE_LINK):
+        if name.startswith(".agents/"):
             continue
         claude = root / PurePosixPath(name).parent / "CLAUDE.md"
         if not (claude.is_symlink() and claude.resolve() == guide.resolve()):

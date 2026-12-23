@@ -64,7 +64,7 @@ class RoutingTests(unittest.TestCase):
             (["CHANGELOG.md"], ([], False)),
             (["ROADMAP.md", "GLOSSARY.md"], ([], False)),
             (["size-limits.json", "suppressions.json"], ([], False)),
-            ([".agents/skills/release/SKILL.md"], ([], False)),
+            ([".agents/skills/pipelines-release/SKILL.md"], ([], False)),
             (
                 ["CHANGELOG.md", "packages/ingestion/src/x.py"],
                 (["ingestion"], True),
@@ -197,7 +197,7 @@ class RoutingTests(unittest.TestCase):
             "examples/sample-client/transform/README.md",
             ".agents/AGENTS.md",
             ".agents/instructions/scripts/AGENTS.md",
-            ".agents/skills/release/SKILL.md",
+            ".agents/skills/pipelines-release/SKILL.md",
             "CHANGELOG.md",
             "ROADMAP.md",
             "GLOSSARY.md",
@@ -207,7 +207,7 @@ class RoutingTests(unittest.TestCase):
     def test_runtime_and_unknown_paths(self) -> None:
         for path in [
             "packages/transformations/dbt/models/schema.yml",
-            ".agents/mcp.json",
+            ".agents/tool.json",
             ".agents/skills/tool/run.py",
             "docs/tool.py",
             "unknown.md",

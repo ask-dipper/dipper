@@ -38,7 +38,6 @@ def is_doc(name: str) -> bool:
                         "examples/",
                         "deploy/",
                         "scripts/",
-                        ".pi/",
                         ".claude/",
                     )
                 )
