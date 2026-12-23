@@ -203,3 +203,10 @@ export const OnAnAppWithChat: Story = {
     await userEvent.click(await within(canvasElement).findByRole("button", { name: "Ask" }));
   },
 };
+
+/** Chat isn't set up, and Sam can't change that, so Ask names who can. */
+export const AskNotSetUp: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Ask" }));
+  },
+};

@@ -15,6 +15,9 @@ declare global {
 
 Bun.env.TZ = "America/New_York";
 Bun.env.CI = "1";
+// A developer's own AI keys must not decide whether chat is on in a test.
+Bun.env["ANTHROPIC_API_KEY"] = "";
+Bun.env["OPENAI_API_KEY"] = "";
 
 const path = Bun.main;
 if (path.endsWith(".stack.test.ts")) {

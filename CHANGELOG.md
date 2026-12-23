@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Admins can set up AI chat in **Settings → AI chat**: save an OpenAI, Anthropic, OpenRouter or Fireworks API key, choose the AI model, test the connection with its price shown first, and turn chat on or off without a restart. While chat is off, **Ask** says why and who can help, instead of disappearing. Chat whose model has no API key now shows as unavailable instead of failing on the first message. When the fast model's provider has no key, simple chats and summaries run on the primary model, which can cost more. Upgrade step: none.
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

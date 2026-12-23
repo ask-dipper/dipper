@@ -1,6 +1,7 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
+  type AiKeys,
   contextFor,
   DEFAULT_PRIMARY_MODEL,
   readClientConfig,
@@ -14,12 +15,15 @@ import {
 } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Agent } from "./agent.ts";
+import { lacksKey } from "./provider-key.ts";
+import type { AiAccess } from "./providers.ts";
 import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 import { jevJudge } from "./hooks/judge.ts";
 
 export type { Agent } from "./agent.ts";
+export type { AiAccess } from "./providers.ts";
 export { supportOperation } from "./support/operations.ts";
 export { offered as supportCommandFor } from "./support/commands.ts";
 export { jevJudge } from "./hooks/judge.ts";
@@ -56,6 +60,8 @@ export interface AgentOptions {
   readonly installedModelsOnly?: boolean;
   /** The server can observe connection failures on hosted OpenAI responses. */
   readonly observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch;
+  /** The provider keys admins saved in Settings. Left out, only the server's own settings count. */
+  readonly keys?: Pick<AiKeys, "read"> | undefined;
   /** A person's command context. Left out, built from the config as the CLI builds it. */
   readonly contextOf?: (email: string) => Promise<Context>;
   /**
@@ -102,16 +108,32 @@ const asksInstead = (): void => undefined;
 
 type ClientModels = Awaited<ReturnType<typeof readClientConfig>>["models"];
 
-function summaryModel(
+/**
+ * The fast model: the client's, or Dipper's default. One whose provider has no key can't answer, as
+ * when an admin connects only Anthropic, so the primary model does its work.
+ */
+async function fastModel(
+  models: Models,
+  configured: ClientModels,
+  primary: string,
+): Promise<string> {
+  const fast = configured?.fast ?? DEFAULT_FAST_MODEL;
+  return (await lacksKey(models, fast)) ? primary : fast;
+}
+
+async function summaryModel(
   models: Models,
   configured: ClientModels,
   primary: string,
   localCodex: boolean,
-): string {
+): Promise<string> {
+  if (!localCodex) {
+    return fastModel(models, configured, primary);
+  }
   if (configured?.fast !== undefined) {
     return configured.fast;
   }
-  if (!localCodex || !primary.startsWith("openai-codex/")) {
+  if (!primary.startsWith("openai-codex/")) {
     return DEFAULT_FAST_MODEL;
   }
   // Pi's local login doesn't supply an OpenAI API key. Its offline catalog can lag web:chat.
@@ -124,6 +146,7 @@ function summaryModel(
 function routerOption(
   models: ClientModels,
   explicitModel: string | undefined,
+  fast: string,
   decide: ReturnType<typeof typesafeDecider>,
 ) {
   if (explicitModel !== undefined || models === undefined) {
@@ -133,7 +156,7 @@ function routerOption(
     return undefined;
   }
   return {
-    fast: models.fast ?? DEFAULT_FAST_MODEL,
+    fast,
     sampleRate: models.router?.sampleRate,
     threshold: models.router?.threshold,
     decide,
@@ -145,13 +168,14 @@ function decisionsFor(
   { decisions }: Config,
   models: ClientModels,
   explicitModel: string | undefined,
+  fast: string,
   onError: AgentOptions["onError"] = asksInstead,
 ) {
   if (decisions === undefined) {
     return {};
   }
   const decide = typesafeDecider(decisions);
-  const router = routerOption(models, explicitModel, decide);
+  const router = routerOption(models, explicitModel, fast, decide);
   return {
     judge: jevJudge(decide, onError),
     ...(router === undefined ? {} : { router }),
@@ -180,31 +204,42 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   ]);
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),
-    openModels(config.piAuthFile, options.installedModelsOnly, options.observeOpenAI),
+    openModels(config.piAuthFile, options.installedModelsOnly, options.observeOpenAI, options.keys),
   ]);
   const {
     model: _named,
     thinking: _thinking,
     installedModelsOnly: _installed,
     observeOpenAI: _observe,
+    keys: _keys,
     contextOf,
     ...rest
   } = options;
   const localCodex = config.piAuthFile !== undefined;
+  const fast = await fastModel(models, client.models, model);
   return startAgent({
     storage,
     models,
     model,
-    summaryModel: summaryModel(models, client.models, model, localCodex),
+    summaryModel: await summaryModel(models, client.models, model, localCodex),
     ...thinkingDefaults(client.models, options.thinking),
     localCodex,
     ultrafast: config.ultrafast === true,
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),
-    ...decisionsFor(config, client.models, options.model, options.onError),
+    ...decisionsFor(config, client.models, options.model, fast, options.onError),
     ...rest,
   });
+}
+
+/** What Settings → AI chat reads of the AI providers, and its connection test. */
+export async function openAiAccess(keys?: Pick<AiKeys, "read" | "note">): Promise<AiAccess> {
+  const [{ aiAccess }, { openModels }] = await Promise.all([
+    import("./providers.ts"),
+    import("./setup.ts"),
+  ]);
+  return aiAccess(await openModels(undefined, false, undefined, keys), keys);
 }
 
 export type { Workspace as SupportWorkspace } from "./support/commands.ts";

@@ -1,5 +1,5 @@
 // Settings at laptop size, drawn from made-up Acme people through a fake API (stories/sample.ts).
-import type { NewToken, TokenInfo } from "@dipper/core/browser";
+import type { AiSetupView, NewToken, TokenInfo } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Api, Session } from "../../api.ts";
@@ -35,6 +35,54 @@ const MADE: NewToken = {
   start: "dipper_Wx9P",
   token: "dipper_Wx9PmadeUpTokenForStoriesOnly7d1f",
 };
+
+const AI_MODEL = {
+  id: "anthropic/claude-sonnet-5-5",
+  name: "Claude Sonnet 5.5",
+  inputUsd: 2,
+  outputUsd: 10,
+  testUsd: 0.00084,
+};
+
+/** A workspace nobody has set chat up in, as ai.get shows it. */
+const AI_NEW: AiSetupView = {
+  on: false,
+  reason: "not_set_up",
+  managedBy: "workspace",
+  model: null,
+  providers: [
+    { id: "openai", name: "OpenAI", key: { source: "none" }, models: [] },
+    {
+      id: "anthropic",
+      name: "Anthropic",
+      key: { source: "none" },
+      models: [
+        AI_MODEL,
+        { ...AI_MODEL, id: "anthropic/claude-haiku-5-5", name: "Claude Haiku 5.5", inputUsd: 1 },
+      ],
+      suggested: AI_MODEL.id,
+    },
+    { id: "openrouter", name: "OpenRouter", key: { source: "none" }, models: [] },
+    { id: "fireworks", name: "Fireworks", key: { source: "none" }, models: [] },
+  ],
+  ceilingUsd: null,
+};
+
+/** The same workspace once Maya saved a key. */
+const AI_KEYED: AiSetupView = {
+  ...AI_NEW,
+  providers: AI_NEW.providers.map((provider) =>
+    provider.id === "anthropic"
+      ? {
+          ...provider,
+          key: { source: "workspace", setBy: "maya@acme.com", setAt: "2026-11-05T15:00:00.000Z" },
+        }
+      : provider,
+  ),
+};
+
+const { reason: _notYet, ...AI_SET_UP } = AI_KEYED;
+const AI_ON: AiSetupView = { ...AI_SET_UP, on: true, model: AI_MODEL.id, ceilingUsd: 150 };
 
 /** An Api whose session is this one, and whose tokens are these. */
 function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Api> = {}): Api {
@@ -263,3 +311,39 @@ export const StackDeveloper: Story = {
 
 /** An address under /settings that isn't a page. */
 export const NotHere: Story = { args: { section: "billing" } };
+
+const aiArgs = (view: AiSetupView, more: Partial<Api> = {}) => ({
+  section: "ai-chat",
+  session: MAYA,
+  api: apiFor(MAYA, TOKENS, { getAiSetup: async () => Promise.resolve(view), ...more }),
+});
+
+/** No provider key yet: an admin adds one first. */
+export const AiChatNew: Story = { args: aiArgs(AI_NEW) };
+
+/** A key is saved and the test was refused, so the page says what to check. */
+export const AiChatRefused: Story = {
+  args: aiArgs(AI_KEYED, {
+    testAi: async () => Promise.resolve({ ok: false, problem: "key_refused", costUsd: 0 }),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Test connection" }));
+    await canvas.findByText(/refused the key/);
+  },
+};
+
+export const AiChatOn: Story = { args: aiArgs(AI_ON) };
+
+/** Choosing another model while chat is on. */
+export const AiChatModels: Story = {
+  args: aiArgs(AI_ON),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "AI model" }));
+  },
+};
+
+/** A developer's own server, on their own AI plan. */
+export const AiChatPersonal: Story = {
+  args: aiArgs({ ...AI_ON, managedBy: "personal", model: "openai-codex/gpt-6.2-sol" }),
+};

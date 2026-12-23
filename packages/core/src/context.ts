@@ -78,6 +78,9 @@ const ClientConfigFile = Type.Object({
   models: Type.Optional(
     Type.Object(
       {
+        enabled: Type.Optional(
+          Type.Boolean({ description: "False turns AI chat off and keeps the other settings." }),
+        ),
         primary: Type.Optional(ModelName),
         fast: Type.Optional(ModelName),
         fallback: Type.Optional(ModelName),
@@ -163,6 +166,8 @@ export interface ClientConfig {
   /** The in-app agent's AI models. Unset, the host names one. */
   readonly models:
     | {
+        /** False when an admin turned chat off. */
+        readonly enabled?: boolean;
         readonly primary: string;
         readonly fast?: string;
         readonly fallback?: string;

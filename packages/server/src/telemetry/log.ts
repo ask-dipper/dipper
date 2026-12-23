@@ -81,3 +81,8 @@ export function errorName(error: unknown): string {
   }
   return CLASSES.find((type) => error instanceof type)?.name ?? "Error";
 }
+
+/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
+export function reportDraft(error: unknown): void {
+  log("warn", "draft_unreadable", { error: errorName(error) });
+}

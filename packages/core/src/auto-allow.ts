@@ -87,6 +87,11 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "token.revoke": NEVER,
   "source.key.set": NEVER,
   "source.key.remove": NEVER,
+  // What chat runs on, and what the workspace pays for it.
+  "ai.key.set": NEVER,
+  "ai.key.remove": NEVER,
+  "ai.test": NEVER,
+  "ai.set": NEVER,
   // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it
   // to everyone, so whether the groups change or not, the person is asked.
   "event.publish": SEES,

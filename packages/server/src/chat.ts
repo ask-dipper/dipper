@@ -1,6 +1,6 @@
 // The chat's API (concept/chat.md): a person's conversations with the in-app agent, and each
 // conversation's events as server-sent events. Conversations are private, so someone else's answers
-// as if it didn't exist. Without an AI model, every route but the status says chat isn't set up.
+// as if it didn't exist. While chat is off, every route but the status says so.
 import { addAbortListener } from "node:events";
 import {
   ApprovalRefused,
@@ -32,6 +32,7 @@ import {
 import { Router, type NextFunction, type Request, type Response } from "express";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
+import type { ChatHost, OpenChat } from "./chat-host.ts";
 import { attachmentRefusal, sendImage } from "./chat-images.ts";
 import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import { sseWriter } from "./sse-writer.ts";
@@ -40,8 +41,7 @@ import { errorName, log } from "./telemetry/log.ts";
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
-const NOT_SET_UP =
-  "Chat isn't set up. Name the agent's AI model in dipper.config.yaml as models.primary.";
+const NOT_AVAILABLE = "AI chat isn't available. An admin can set it up in Settings → AI chat.";
 
 const CreateConversation = Type.Object(
   {
@@ -71,7 +71,8 @@ const KEEPALIVE_MS = 15_000;
 type Handler = (agent: Agent, email: string, request: Request, response: Response) => Promise<void>;
 
 interface ChatOptions {
-  readonly agent: Agent | undefined;
+  /** The agent, when chat is open. Read for each request, since an admin can open or close chat. */
+  readonly chat: Pick<ChatHost, "now" | "reason">;
   readonly whoIs: (request: Request) => Promise<RequestPerson | undefined>;
   /** Whether people sign in, so a missing person is asked to sign in again (401). */
   readonly signsIn: boolean;
@@ -113,7 +114,7 @@ export function chatRoutes(options: ChatOptions): Router {
 
   // Register HEAD first so Express doesn't open a second stream for a sign-in check.
   router.head("/api/chat/conversations/:id/events", asPerson(checkSignIn));
-  router.get("/api/chat/conversations/:id/events", asPerson(sendEvents(options.shutdown)));
+  router.get("/api/chat/conversations/:id/events", asPerson(sendEvents(options)));
   router.get("/api/chat/conversations/:id/answers/:callId/png", asPerson(answerPng(options)));
   router.get("/api/chat/conversations/:id/images/:ref", asPerson(sendImage));
 
@@ -146,6 +147,13 @@ function bodyOf<T extends TSchema>(
     return undefined;
   }
   return body;
+}
+
+const NOT_AVAILABLE_BODY = failure("upstream", NOT_AVAILABLE);
+
+/** An admin changed chat while the request ran, so its agent closed under it. */
+function closedRefusal({ closing }: OpenChat) {
+  return closing.aborted ? { status: 503, body: NOT_AVAILABLE_BODY } : undefined;
 }
 
 /** The reply to an error a route expects, or undefined for one that is a crash. */
@@ -211,14 +219,15 @@ function route(options: ChatOptions, handler: Handler, { allowRender = false } =
       response.status(403).json(failure("forbidden", denied));
       return;
     }
-    if (options.agent === undefined) {
-      response.status(503).json(failure("upstream", NOT_SET_UP));
+    const chat = options.chat.now();
+    if (chat === undefined) {
+      response.status(503).json(NOT_AVAILABLE_BODY);
       return;
     }
     try {
-      await handler(options.agent, person.email, request, response);
+      await handler(chat.agent, person.email, request, response);
     } catch (error) {
-      const refusal = refusalOf(error);
+      const refusal = refusalOf(error) ?? closedRefusal(chat);
       if (refusal === undefined || response.headersSent) {
         next(error);
         return;
@@ -242,15 +251,16 @@ const idOf = (request: Request): string => String(request.params["id"]);
  * go, so a browser that sees the stream open receives every event after it. Events the watch sends
  * while it starts, such as the answer so far, wait for the headers.
  */
-function sendEvents(shutdown: AbortSignal | undefined): Handler {
+function sendEvents({ chat, shutdown }: ChatOptions): Handler {
   return async (agent, email, request, response) => {
+    const ends = [shutdown, chat.now()?.closing].filter((signal) => signal !== undefined);
     const { closed, start, write } = sseWriter(response);
     const send = (event: StreamEvent): void => {
       write(`data: ${JSON.stringify(event)}\n\n`);
     };
     const id = idOf(request);
     const stop = await agent.watch(email, id, send);
-    if (shutdown?.aborted === true && !closed()) {
+    if (ends.some(({ aborted }) => aborted) && !closed()) {
       response.status(503).json(failure("upstream", "Dipper is restarting. Try again shortly."));
     }
     if (closed()) {
@@ -276,7 +286,7 @@ function sendEvents(shutdown: AbortSignal | undefined): Handler {
       (chunk) => {
         write(chunk, false);
       },
-      { stop, shutdown },
+      { stop, ends },
     );
     start();
   };
@@ -285,7 +295,7 @@ function sendEvents(shutdown: AbortSignal | undefined): Handler {
 function watchUntilClosed(
   response: Response,
   write: (chunk: string) => void,
-  { stop, shutdown }: { stop: () => Promise<void>; shutdown: AbortSignal | undefined },
+  { stop, ends }: { stop: () => Promise<void>; ends: readonly AbortSignal[] },
 ): void {
   const keepAlive = setInterval(() => {
     write(": keep-alive\n\n");
@@ -293,9 +303,11 @@ function watchUntilClosed(
   const end = () => {
     response.end();
   };
-  const abort = shutdown === undefined ? undefined : addAbortListener(shutdown, end);
+  const listeners = ends.map((signal) => addAbortListener(signal, end));
   response.once("close", () => {
-    abort?.[Symbol.dispose]();
+    for (const listener of listeners) {
+      listener[Symbol.dispose]();
+    }
     clearInterval(keepAlive);
     void stop().catch((error: unknown) => {
       log("warn", "chat_watch_stop_failed", { error: errorName(error) });
@@ -426,19 +438,29 @@ function rateAnswer(feedback: FeedbackStore): Handler {
 
 /** The approval modes, for a person who can chat. */
 function approvalsFor(
-  agent: ChatOptions["agent"],
+  agent: Agent | undefined,
   person: Awaited<ReturnType<ChatOptions["whoIs"]>> | undefined,
 ): Pick<ChatStatus, "approvals"> {
   return agent !== undefined && isInteractive(person) ? { approvals: agent.approvals() } : {};
 }
 
+/** Why chat is off, for someone signed in. Anyone else learns only that it is. */
+function reasonFor(
+  chat: ChatOptions["chat"],
+  person: RequestPerson | undefined,
+): Pick<ChatStatus, "reason"> {
+  const reason = chat.now() === undefined ? chat.reason() : undefined;
+  return reason !== undefined && isInteractive(person) ? { reason } : {};
+}
+
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
-  const { agent, whoIs } = options;
-  const person = agent === undefined ? undefined : await whoIs(request);
+  const agent = options.chat.now()?.agent;
+  const person = await options.whoIs(request);
   const speeds = isInteractive(person) ? ((await agent?.speeds(person.email)) ?? []) : [];
   const thinking = agent?.thinking();
   return {
     available: agent !== undefined,
+    ...reasonFor(options.chat, person),
     images: agent?.seesImages() ?? false,
     ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),

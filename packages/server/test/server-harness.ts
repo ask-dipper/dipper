@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Agent } from "@dipper/agent";
 import type { Config } from "@dipper/core";
 import { portOf } from "./http-harness.ts";
+import { fixedChat } from "../src/chat-host.ts";
 import { startServer, type ServerOptions } from "../src/server.ts";
 
 /** Acme's client repo, fixtures/client. */
@@ -38,13 +39,13 @@ export interface StartedServer {
  * serves Acme's testConfig unless `config` is given. closeServers stops it and its agent.
  */
 export async function startTestServer(
-  options: Partial<ServerOptions> = {},
+  { agent, ...options }: Partial<ServerOptions> & { readonly agent?: Agent | undefined } = {},
   config: Config = testConfig(),
 ): Promise<StartedServer> {
-  if (options.agent !== undefined) {
-    agents.push(options.agent);
+  if (agent !== undefined) {
+    agents.push(agent);
   }
-  const server = await startServer(config, { dev: false, ...options });
+  const server = await startServer(config, { dev: false, chat: fixedChat(agent), ...options });
   servers.push(server);
   const port = portOf(server);
   return { server, port, origin: `http://127.0.0.1:${String(port)}` };

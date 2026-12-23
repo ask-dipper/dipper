@@ -3,6 +3,7 @@
 import type { Caps } from "./usage/caps.ts";
 export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
+import type { AiSetup } from "./ai/port.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { Static, TSchema } from "typebox";
@@ -88,6 +89,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
     readonly { readonly id: string; readonly createdAt: string }[]
   >;
   readonly summaryWriter?: SummaryWriter | undefined;
+  /** AI chat's keys, model, and switch, for ai.*. Only the web server has them. */
+  readonly ai?: AiSetup | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

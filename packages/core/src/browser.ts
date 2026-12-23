@@ -1,6 +1,15 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
 // Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
+export {
+  AiSetupView,
+  AiTestResult,
+  ChatOffReason,
+  type AiModel,
+  type AiProvider,
+  type AiProviderId,
+  type AiTestProblem,
+} from "./ai/schema.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";

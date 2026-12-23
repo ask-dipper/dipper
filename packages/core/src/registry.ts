@@ -25,6 +25,7 @@ import {
   routineRuns,
   routineUpdate,
 } from "./commands/routines.ts";
+import { aiCommands } from "./commands/ai.ts";
 import { answerChart } from "./commands/answer-chart.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
@@ -321,6 +322,7 @@ export const commands: readonly Command[] = [
   tokenCreate,
   tokenList,
   tokenRevoke,
+  ...aiCommands,
   webRead,
   feedbackFile,
   freshnessList,

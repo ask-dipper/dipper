@@ -17,15 +17,15 @@ import {
   type CustomBundler,
   type Envelope,
   type RenderScope,
-  type RoutineRunner,
   type Stores,
   type Surface,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
+import type { ChatHost } from "./chat-host.ts";
 import { refuseNobody, type RequestPerson } from "./person.ts";
 import type { SignIn } from "./sign-in.ts";
-import { errorName, log } from "./telemetry/log.ts";
+import { reportDraft } from "./telemetry/log.ts";
 
 /**
  * The context a command runs in for the person. The command layer decides who reaches the tokens,
@@ -34,47 +34,46 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
+  { signIn, stores, chat, bundleCustomApp }: Kept,
 ) {
+  const agent = chat?.now()?.agent;
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
     report: reportDraft,
     stores,
     tokens: signIn?.tokens,
     invites: signIn?.invites,
-    routineRunner,
+    routineRunner: agent?.routineRunner,
   });
   const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
     return base;
   }
+  return { ...base, ...chatParts(chat, person.email) };
+}
+
+/** What only the web app's own pages reach of the chat: its summaries, setup, and conversations. */
+function chatParts(chat: Kept["chat"], email: string): Partial<Context> {
+  const agent = chat?.now()?.agent;
   return {
-    ...base,
-    summaryWriter,
-    ...(conversations === undefined
+    summaryWriter: agent?.summaryWriter,
+    ...(chat?.setup === undefined ? {} : { ai: chat.setup }),
+    ...(agent === undefined
       ? {}
       : {
           conversations: async () =>
-            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
+            (await agent.list(email)).map(({ id, createdAt }) => ({ id, createdAt })),
         }),
   };
 }
 
-/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
-export function reportDraft(error: unknown): void {
-  log("warn", "draft_unreadable", { error: errorName(error) });
-}
-
 /** What the server keeps between requests and hands to commands. */
 interface Kept {
-  readonly conversations?:
-    ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
-  readonly summaryWriter?: Context["summaryWriter"];
+  /** The chat, whose agent runs routines and writes summaries while it is open. */
+  readonly chat?: Pick<ChatHost, "now" | "setup"> | undefined;
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;
-  /** What triggers an immediate routine run from web commands, when chat is enabled. */
-  readonly routineRunner?: RoutineRunner | undefined;
   /** Curated-catalog bundler for custom app iframes. */
   readonly bundleCustomApp?: CustomBundler | undefined;
 }

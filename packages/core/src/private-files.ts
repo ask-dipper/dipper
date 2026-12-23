@@ -9,7 +9,8 @@ import {
   openSync,
   type Stats,
 } from "node:fs";
-import { mkdir, open, type FileHandle } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, rename, rm, type FileHandle } from "node:fs/promises";
 import { dirname } from "node:path";
 import { ifMissing } from "./repo/files.ts";
 
@@ -68,6 +69,24 @@ export async function readPrivateText(path: string): Promise<string> {
     return await file.readFile("utf8");
   } finally {
     await file.close();
+  }
+}
+
+/** Replaces a file in its own private directory whole, so a crash leaves the old text or the new. */
+export async function writePrivateText(path: string, text: string): Promise<void> {
+  await privateDirectory(dirname(path));
+  const staged = `${path}.${randomUUID()}`;
+  try {
+    const file = await open(staged, "wx", 0o600);
+    try {
+      await file.writeFile(text, "utf8");
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(staged, path);
+  } finally {
+    await rm(staged, { force: true });
   }
 }
 

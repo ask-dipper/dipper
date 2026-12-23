@@ -9,13 +9,13 @@ import {
   type Stores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
-import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
+import { fixedChat, type ChatHost } from "./chat-host.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
+import { commandRoutes } from "./commands.ts";
 import { createCustomBundler } from "./custom-bundler.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
@@ -23,7 +23,7 @@ import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import type { SignIn } from "./sign-in.ts";
 import { memoryOnly } from "./usage.ts";
-import { log } from "./telemetry/log.ts";
+import { log, reportDraft } from "./telemetry/log.ts";
 import { requestId } from "./telemetry/request-id.ts";
 import { healthRoutes } from "./telemetry/routes.ts";
 import { viewHtml } from "./view.ts";
@@ -44,8 +44,8 @@ export interface ServerOptions {
    * it, they are kept in memory while the server runs.
    */
   readonly stores?: Stores;
-  /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
-  readonly agent?: Agent | undefined;
+  /** The chat, which main.ts opens when an AI model is named. Without it, chat is off. */
+  readonly chat?: ChatHost | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
@@ -132,7 +132,7 @@ function mountMcp(
 
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
-  const { agent, signIn, stores = memoryOnly() } = options;
+  const { chat = fixedChat(undefined), signIn, stores = memoryOnly() } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
@@ -149,12 +149,11 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      ...shared,
+      routineRunner: () => chat.now()?.agent.routineRunner,
     }),
   );
   const bundleCustomApp = createCustomBundler();
@@ -162,14 +161,13 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     commandRoutes(config, whoIs, {
       signIn,
       stores,
-      ...shared,
-      summaryWriter: agent?.summaryWriter,
+      chat,
       bundleCustomApp,
     }),
   );
   app.use(
     chatRoutes({
-      agent,
+      chat,
       ...answers,
       signsIn: signIn !== undefined,
       shutdown: options.shutdown,

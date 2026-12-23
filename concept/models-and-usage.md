@@ -25,6 +25,21 @@ usage: { fair_use: 50, ceiling: 150 }   # AI model cost in USD per month
 
 `models.primary` is optional. A `models` block without it runs on Dipper's default primary model, which the code names.
 
+### Setting up chat
+
+An admin sets up the workspace's chat in [Settings → AI chat](settings.md#workspace), without a restart: they save an AI provider's API key, choose the AI model, test the two together, and turn chat on. An operator can still do all of it with `dipper.config.yaml` and the server's settings.
+
+- **Providers.** OpenAI, Anthropic, OpenRouter, and Fireworks, which need only an API key. Others, such as Amazon Bedrock, need an operator.
+- **Keys** are kept in `ai/keys.json` in the stack's data folder, which only Dipper's account on the server can read. The file isn't encrypted. Keys never reach git, logs, chat, or a browser. Saving one takes the admin's own sign-in. A saved key wins over one in the server's settings, and a new or removed key counts from the next request. Removing it here doesn't revoke it at the provider.
+- **The model and the switch** are `models.primary` and `models.enabled` in `dipper.config.yaml`, committed as the admin. `models.enabled` is on when left out. Turning chat off, or changing the model, ends answers in progress. While chat is off, conversations are hidden but kept, and routines and dynamic summaries don't run. A conversation keeps the model it started with.
+- **Testing** sends one short message. The page gives its price first, and the cost counts toward the month. A failed test says only what kind of failure it was, because a provider’s reply can quote the key. The chat hides a key a provider quotes there too. Testing isn't required.
+- **One provider is enough.** When the fast model's provider has no key, the primary model does its work, which can cost more.
+- **When chat is off,** Ask stays in the top bar and says why. An admin gets a link to the setup, and everyone else sees which admins can help.
+- **What decides elsewhere.** On a server started with `--model` or a developer's own sign-in, the page shows the model and can't change it.
+- The agent and the external MCP can't reach these commands (`ai.get`, `ai.key.set`, `ai.key.remove`, `ai.test`, `ai.set`): the agent never changes what it runs on.
+
+This is chat the workspace pays for. A developer's own ChatGPT plan is separate and [stays on their machine](#why-the-subscription-stays-on-my-machine). The page explains how to use it from a Mac, and refuses a personal sign-in token pasted as a key.
+
 ### Routing the first message
 
 A client can send simple conversations to a cheaper model. Routing is on when `models.fast` or `models.router` is set, the stack has a TypeSafe key, and the server wasn't started with an explicit `--model`. Otherwise it is off, and a new conversation runs on the primary model, or on the `--model` the server was started with. Turning routing off doesn't move a conversation already routed to the fast model.

@@ -17,7 +17,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 - **Left:** the bird mark, which links to Home, then Home and Apps, then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline. When the names won't fit beside search, the links keep their icons, tooltips and screen-reader names.
 - **Center:** the "Ask Dipper or search… ⌘K" box ([search](#search)).
 - **Right:** Ask, which opens the [chat](chat.md) and lists its conversations, and the avatar.
-- Without the chat, there is no Ask and the box only searches.
+- While chat is off, Ask says why and [who can set it up](models-and-usage.md#setting-up-chat), and the box only searches.
 
 ## Search
 

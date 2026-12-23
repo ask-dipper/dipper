@@ -47,7 +47,11 @@ Keep the operator inventory, accounts, addresses in actual use and private evide
 ### Optional: enable in-app chat
 
 Browser sign-in and external MCP work without in-app chat. Leave `models` unset and omit
-`--model` to keep chat off. To enable it, get approval for the providers, what they'll receive
+`--model` to keep chat off until an admin turns it on in **Settings → AI chat**, where they save
+a provider key, choose the model and test it with no restart. That key is stored unencrypted in
+`ai/keys.json` in the data folder, readable only by the web account, so protect backups of that
+folder. Set the spend ceiling first, since only `dipper.config.yaml` changes it. To set up chat
+yourself instead, follow the steps below. To enable it, get approval for the providers, what they'll receive
 and the monthly spend ceiling. Use dedicated API keys, never a developer subscription.
 
 - In the client’s `dipper.config.yaml`, set `models.primary` to the approved `provider/model`

@@ -19,11 +19,19 @@ function failed(error: unknown): void {
   reportError("routine_scheduler_failed", error);
 }
 
-/** A pass over the stack's routines, each scheduled run executed as its owner. */
-export function routinePass(config: Config, stores: Stores, runner: RoutineRunner): RoutinePass {
+/** A pass over the stack's routines, each scheduled run executed as its owner. None run while chat is off. */
+export function routinePass(
+  config: Config,
+  stores: Stores,
+  runnerNow: () => RoutineRunner | undefined,
+): RoutinePass {
   const inFlight = new Map<string, Promise<void>>();
-  return async (now, signal) =>
-    runDueRoutines(
+  return async (now, signal) => {
+    const runner = runnerNow();
+    if (runner === undefined) {
+      return 0;
+    }
+    return runDueRoutines(
       {
         store: stores.routines,
         runner,
@@ -38,6 +46,7 @@ export function routinePass(config: Config, stores: Stores, runner: RoutineRunne
       },
       inFlight,
     );
+  };
 }
 
 /**

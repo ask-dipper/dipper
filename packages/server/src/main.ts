@@ -3,32 +3,22 @@
 // next free port when another one, such as a second worktree's, holds its own. Sign-in starts when its
 // settings are set (.env.example), and usage events and pins then live in its database. This
 // process runs their nightly rollup. Errors, logs, and warnings go to the container's output
-// (telemetry/log.ts). The chat's agent starts when an AI model is named, with --model or in
-// dipper.config.yaml.
+// (telemetry/log.ts). The chat opens when an AI model is named, with --model or in
+// dipper.config.yaml, and admins open and close it in Settings (chat-host.ts).
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
 import { parseArgs } from "node:util";
-import { openAgent } from "@dipper/agent";
-import {
-  readClientConfig,
-  readConfig,
-  THINKING_LEVELS,
-  ThinkingLevel,
-  type Config,
-  type Stores,
-  type TokenStore,
-} from "@dipper/core";
+import { readConfig, THINKING_LEVELS, ThinkingLevel, type Config } from "@dipper/core";
 import { Value } from "typebox/value";
 import { alertPass, startAlerts } from "./alerts.ts";
 import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
 import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { routinePass, startRoutines } from "./routines.ts";
-import { chatAgentOptions } from "./chat-agent.ts";
+import { openChatHost } from "./chat-host.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
-import { watchModelStreams } from "./telemetry/model-streams.ts";
 import { openStores, startNightly } from "./usage.ts";
 
 const { values } = parseArgs({
@@ -48,37 +38,6 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
     throw new Error(`--thinking must be one of ${THINKING_LEVELS.join(", ")}, not "${value}".`);
   }
   return value;
-}
-
-/**
- * The in-app agent on the AI model --model names, such as openai-codex/gpt-6.2-sol on a
- * developer's machine, or else the client's primary one. Without either, chat is off. Its runs
- * are written to the usage ledger, and its commands reach the drafts and stores as the web's do.
- */
-async function openChat(
-  settings: Config,
-  kept: Stores,
-  tokens: TokenStore | undefined,
-  resources: AsyncDisposableStack,
-) {
-  const configured =
-    values.model !== undefined || (await readClientConfig(settings.repoDir)).models !== undefined;
-  const thinking = thinkingArg(values.thinking);
-  if (!configured) {
-    return undefined;
-  }
-  return openAgent(settings, {
-    ...(values.model === undefined ? {} : { model: values.model }),
-    ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, tokens),
-    observeOpenAI: (transport) => {
-      const streams = watchModelStreams((fields) => {
-        log("warn", "model_stream_interrupted", fields);
-      }, transport);
-      resources.defer(streams.close);
-      return streams.fetch;
-    },
-  });
 }
 
 /** A local server using the person picker needs none of the sign-in providers. */
@@ -106,11 +65,15 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens, resources);
-  if (agent !== undefined) {
-    resources.defer(async () => agent.close());
-  }
-  const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });
+  const thinking = thinkingArg(values.thinking);
+  const chat = await openChatHost(config, {
+    stores,
+    tokens: signIn?.tokens,
+    ...(values.model === undefined ? {} : { model: values.model }),
+    ...(thinking === undefined ? {} : { thinking }),
+  });
+  resources.defer(chat.close);
+  const server = await startServer(config, { chat, dev: values.dev, stores, signIn, shutdown });
   const stops = [async () => closeServer(server)];
   resources.defer(async () => {
     const settled = await Promise.allSettled(stops.map(async (stop) => stop()));
@@ -129,12 +92,11 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (stopTrimBuilds !== undefined) {
     stops.push(stopTrimBuilds);
   }
-  if (agent !== undefined) {
-    stops.push(startRoutines(routinePass(config, stores, agent.routineRunner), config));
-    if (agent.summaryWriter !== undefined) {
-      stops.push(startSummaries(config, stores, agent.summaryWriter));
-    }
-  }
+  const routineRunner = () => chat.now()?.agent.routineRunner;
+  stops.push(
+    startRoutines(routinePass(config, stores, routineRunner), config),
+    startSummaries(config, stores, () => chat.now()?.agent.summaryWriter),
+  );
   if (homeMirror !== undefined) {
     stops.push(startHomeMirror(mirrorPass(config, stores, homeMirror)));
   }

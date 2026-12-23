@@ -35,7 +35,7 @@ export async function bookGeneration(
     writer: Pick<SummaryWriter, "alert">;
     model: string;
   },
-  kind: "overview" | "summary",
+  kind: "overview" | "summary" | "test",
   usage: LedgerTotals,
 ): Promise<void> {
   const at = ctx.now();

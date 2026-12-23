@@ -1,10 +1,11 @@
 // Where the agent keeps its conversations, and how it reaches AI models
 // (concept/models-and-usage.md#ai-models).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { hideKeys } from "./hide-keys.ts";
 import { recoverStreams } from "./recover-stream.ts";
-import { preparePrivateSqlite } from "@dipper/core";
+import { preparePrivateSqlite, type AiKeys } from "@dipper/core";
 import { dirname, join } from "node:path";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import type { Api, CredentialStore, Model, Models } from "@earendil-works/pi-ai";
 import type { Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
@@ -31,11 +32,29 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
 }
 
 /**
+ * The keys admins save in Settings, as pi-ai reads them: again for each request, so a new or removed
+ * key counts from the next one. Dipper alone writes them (core's ai/keys.ts).
+ */
+function savedCredentials(keys: Pick<AiKeys, "read">): CredentialStore {
+  const readOnly = async (): Promise<never> =>
+    Promise.reject(new Error("AI provider keys change only in Settings."));
+  return {
+    read: async (provider) => {
+      const key = await keys.read(provider);
+      return key === undefined ? undefined : { type: "api_key", key };
+    },
+    list: async () => Promise.resolve([]),
+    modify: readOnly,
+    delete: readOnly,
+  };
+}
+
+/**
  * pi-ai's AI models. With Pi's login file, a developer's own subscription on this machine: pi-ai
  * reads the file and refreshes its sign-ins itself, so Dipper never sees them. It also fetches
  * Pi's current list of models, so a model newer than the installed Pi works; when that fetch fails
- * or takes over five seconds, the installed list applies. Without, the providers' API keys, which
- * hosted stacks set.
+ * or takes over five seconds, the installed list applies. Without, the providers' API keys: the one
+ * an admin saved, or else the one in the server's settings.
  */
 const EXTRA_OPENAI_MODELS: readonly {
   readonly id: string;
@@ -92,9 +111,12 @@ export async function openModels(
   piAuthFile: string | undefined,
   installedOnly = false,
   observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch,
+  keys?: Pick<AiKeys, "read">,
 ): Promise<Models> {
   if (piAuthFile === undefined) {
-    return withDefaultOpenAIModels(builtinModels(), observeOpenAI?.(globalThis.fetch));
+    const models = builtinModels(keys === undefined ? {} : { credentials: savedCredentials(keys) });
+    hideKeys(models);
+    return withDefaultOpenAIModels(models, observeOpenAI?.(globalThis.fetch));
   }
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");

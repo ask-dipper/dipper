@@ -9,6 +9,7 @@ import {
   type SkillSummary,
 } from "@dipper/core/browser";
 import Type from "typebox";
+import { subscribeChatChanged } from "../data/change-signal.ts";
 import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
@@ -68,6 +69,8 @@ export interface ChatApi extends Pick<
 > {
   /** Whether chat is set up, with an AI model to answer. */
   readonly available: () => Promise<boolean>;
+  /** Why chat isn't available, where the server says. */
+  readonly offReason: () => Promise<ChatStatus["reason"]>;
   /** Whether the AI model reads images. */
   readonly images: () => Promise<boolean>;
   /** The speeds a new conversation can have, slowest first. Empty when there is no choice. */
@@ -128,11 +131,14 @@ const readStatus = async (): Promise<ChatStatus> =>
   parsed(ChatStatus, await callRoute("/api/chat", "GET"));
 
 let reading: Promise<ChatStatus> | undefined;
+subscribeChatChanged(() => {
+  reading = undefined;
+});
 
 /**
  * Whether chat is set up, reads images, and offers faster speeds, read once for the page and shared by
- * everything that asks: it changes only with a new page, as switching people loads one. A read
- * that failed is asked again.
+ * everything that asks: it changes only with a new page, as switching people loads one, or when an
+ * admin changes chat on this one. A read that failed is asked again.
  */
 async function status(): Promise<ChatStatus> {
   reading ??= readStatus().catch((error: unknown) => {
@@ -178,6 +184,7 @@ export const chatApi: ChatApi = {
   removeRoutine: api.removeRoutine,
   revokeRoutineGrant: api.revokeRoutineGrant,
   available: async () => (await status()).available,
+  offReason: async () => (await status()).reason,
   images: async () => (await status()).images,
   speeds: async () => (await status()).speeds ?? [],
   models: async () => (await status()).models,

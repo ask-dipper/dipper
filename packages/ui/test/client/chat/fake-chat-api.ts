@@ -32,6 +32,7 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     removeRoutine: unexpected,
     revokeRoutineGrant: unexpected,
     available: async () => Promise.resolve(true),
+    offReason: async () => Promise.resolve(undefined),
     images: async () => Promise.resolve(false),
     speeds: async () => Promise.resolve([]),
     thinking: async () => Promise.resolve(undefined),
@@ -64,4 +65,7 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
 }
 
 /** A workspace without chat set up, as one with no AI model is. */
-export const NO_CHAT: ChatApi = fakeChatApi({ available: async () => Promise.resolve(false) });
+export const NO_CHAT: ChatApi = fakeChatApi({
+  available: async () => Promise.resolve(false),
+  offReason: async () => Promise.resolve("not_set_up"),
+});

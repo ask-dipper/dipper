@@ -42,3 +42,10 @@ export const { report: reportRoutinesChanged, subscribe: subscribeRoutinesChange
  * pins, are read again: an app's icon on the Apps page, an alert in its list, a pin on Home.
  */
 export const { report: reportWrote, useChanges: useWrites } = changeSignal();
+
+/** An admin changed the workspace's chat, so the page asks again whether there is one. */
+export const {
+  report: reportChatChanged,
+  subscribe: subscribeChatChanged,
+  useChanges: useChatChanges,
+} = changeSignal();

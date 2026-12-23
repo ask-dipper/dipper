@@ -4,7 +4,7 @@
 // Without chat set up, there is no button and no panel.
 import { useCurrent, useFocusCount } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
-import { pathOf, type SkillSummary } from "@dipper/core/browser";
+import { pathOf, type ChatOffReason, type SkillSummary } from "@dipper/core/browser";
 import {
   useCallback,
   useEffect,
@@ -16,7 +16,7 @@ import {
   type RefObject,
   type ReactNode,
 } from "react";
-import { reportDraftChanged } from "../data/change-signal.ts";
+import { reportDraftChanged, useChatChanges } from "../data/change-signal.ts";
 import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
@@ -288,6 +288,8 @@ export interface Dock {
   /** The page beside the panel, which takes the keyboard when Escape leaves the chat. */
   readonly setPage: (page: HTMLElement | null) => void;
   readonly listMetrics: ChatApi["metrics"];
+  /** Why there is no chat, once the server has said. Left out while there is one. */
+  readonly off?: ChatOffReason | undefined;
 }
 
 /** What pages and search ask of the chat, each of which opens the panel, until the chat takes it. */
@@ -395,7 +397,9 @@ const UNAVAILABLE = {
 
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
-  const load = useLoad(api.available);
+  const again = useChatChanges();
+  const load = useLoad(api.available, { again });
+  const why = useLoad(api.offReason, { again });
   const { setPage, leave } = usePage();
   const available = load.state === "loaded" && load.value;
   const { open, opened, setOpen, toggle, close } = useDockChatState();
@@ -422,7 +426,8 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
   );
   if (!available) {
-    return { ...UNAVAILABLE, store, setPage, listMetrics: api.metrics };
+    const off = load.state === "loaded" && why.state === "loaded" ? why.value : undefined;
+    return { ...UNAVAILABLE, off, store, setPage, listMetrics: api.metrics };
   }
   return {
     store,

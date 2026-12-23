@@ -9,12 +9,14 @@ import {
   PaletteIcon,
   ServerIcon,
   TagsIcon,
+  SparklesIcon,
   UsersIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { api as serverApi, type Session } from "../../api.ts";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
+import { AiChatSection, type AiChatApi } from "./ai-chat.tsx";
 import { AllAlertsSection } from "./alerts.tsx";
 import { AppearanceSection } from "./appearance.tsx";
 import type { AlertApi } from "../../alerts/table.tsx";
@@ -26,7 +28,7 @@ import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
+type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi & AiChatApi;
 
 interface PanelProps {
   readonly session: Session;
@@ -100,6 +102,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: admin,
     Panel: AllAlertsSection,
+  },
+  {
+    id: "ai-chat",
+    label: "AI chat",
+    icon: SparklesIcon,
+    half: "workspace",
+    offered: admin,
+    Panel: AiChatSection,
   },
   {
     id: "usage",

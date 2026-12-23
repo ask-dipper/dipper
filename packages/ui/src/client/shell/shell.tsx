@@ -194,6 +194,7 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
           onOpenSearch={toggleSearch}
           slotRef={setSlot}
           chat={askButton(dock)}
+          chatOff={dock.off}
         />
       </div>
       <ChatChordProvider value={chatChord}>

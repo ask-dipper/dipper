@@ -2,7 +2,6 @@
 // read-only, their role and groups with the admins who can change them. Only someone who signed
 // in renames themselves. The email comes from sign-in, and the picture from Google.
 import { useCallback, useState, type ReactNode } from "react";
-import { listed } from "@dipper/core/browser";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import type { Api, Session } from "../../api.ts";
@@ -10,7 +9,7 @@ import { Avatar } from "../../components/avatar.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
-import { ROLE_NAMES } from "../../data/person.ts";
+import { adminsCan, ROLE_NAMES } from "../../data/person.ts";
 import { useSessionUpdate } from "../../data/session.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
@@ -20,8 +19,6 @@ export type ProfileApi = Pick<Api, "session" | "updateName">;
 
 /** Better Auth keeps any length. This keeps a name to what fits a page. */
 const NAME_LIMIT = 80;
-/** How many admins "can change them" names before it counts the rest. */
-const ADMINS_SHOWN = 3;
 
 /**
  * The profile, read anew each time the page opens, so a name saved earlier shows. A saved name
@@ -221,25 +218,9 @@ function AccessRow({ session }: { readonly session: Session }): ReactNode {
         <span className="text-[12.5px] text-fg-3">
           {admin
             ? "You’re an admin. Use People to change roles and group membership."
-            : whoCanChange(admins)}
+            : adminsCan("change them", admins)}
         </span>
       </span>
     </Row>
   );
-}
-
-/** "maya@acme.com, an admin, can change them.", naming the first few admins and counting the rest. */
-function whoCanChange(admins: readonly string[]): string {
-  const [first, second] = admins;
-  if (first === undefined) {
-    return "Only an admin can change them.";
-  }
-  if (second === undefined) {
-    return `${first}, an admin, can change them.`;
-  }
-  const shown = admins.slice(0, ADMINS_SHOWN);
-  const more = admins.length - shown.length;
-  return more === 0
-    ? `${listed(shown, "or")}, admins, can change them.`
-    : `${listed([...shown, `${String(more)} more admins`], "or")} can change them.`;
 }

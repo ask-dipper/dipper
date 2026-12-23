@@ -1,7 +1,7 @@
 // A development Pi window sends only workspace operations over the signed-in
 // browser session. This transport has no provider settings or generation route.
 import { createHash, randomUUID } from "node:crypto";
-import { supportCommandFor, type Agent } from "@dipper/agent";
+import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
   CommandError,
@@ -75,9 +75,9 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  readonly conversations?: Agent["list"] | undefined;
   readonly contextOf: (email: string) => Promise<Context>;
-  readonly routineRunner?: RoutineRunner | undefined;
+  /** What runs a routine now, while chat is open. */
+  readonly routineRunner?: (() => RoutineRunner | undefined) | undefined;
 }
 
 function forConversation(as: Context, site: Site, body: Operation): Context | undefined {
@@ -89,10 +89,11 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
     body.conversation === undefined
       ? undefined
       : { conversation: `pi-${digest([email, body.conversation])}` };
+  const routineRunner = site.routineRunner?.();
   return {
     ...as,
     ...(origin === undefined ? {} : { origin }),
-    ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
+    ...(routineRunner === undefined ? {} : { routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
 }

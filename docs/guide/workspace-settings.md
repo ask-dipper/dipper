@@ -1,19 +1,19 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, theme.get, theme.series.set, stack.get, view.open]
+commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, ai.get, ai.key.set, ai.key.remove, ai.test, ai.set, theme.get, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
 own name, appearance and personal API tokens, and **Workspace**, where admins
-manage people, groups, scopes, alerts and monthly AI spend.
+manage people, groups, scopes, alerts, AI chat and monthly AI spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
 manage **Profile**, **Appearance** and **Tokens**. The **Workspace** pages
-(**People**, **Groups and scopes**, **All tokens**, **All alerts** and
-**Usage**) are for admins. Developers and admins can also open **Stack**.
+(**People**, **Groups and scopes**, **All tokens**, **All alerts**,
+**AI chat** and **Usage**) are for admins. Developers and admins can also open **Stack**.
 
 ## Your account settings
 
@@ -50,6 +50,31 @@ Admins control who can sign in and what they can see under **Workspace**:
   event, skill or data policy with no group at all, and blocks removing a scope
   while any data policy still names it — telling you which file to update first.
 
+## Set up AI chat
+
+Until an admin sets up chat, **Ask** in the top bar says why it isn’t available
+and who can help. To set it up, open **Settings → AI chat**:
+
+1. Create an API key for this workspace in the console of OpenAI, Anthropic,
+   OpenRouter or Fireworks, and set a spending limit there. Use a company
+   account, never a personal ChatGPT or Claude plan.
+2. Beside the provider, choose **Add key**, paste the key and choose **Save
+   key**. Dipper keeps it on its own server and never shows it again.
+3. Pick an **AI model**. The list shows each model’s price.
+4. Choose **Test connection**. It sends one short message, and the page shows
+   about what that costs first.
+5. Choose **Turn on**. Everyone can ask as soon as they reload the page.
+
+To change a key, choose **Replace**. To stop using one, choose **Remove**, then
+revoke it in the provider’s console too. **Turn off** stops chat and routines
+for everyone. Conversations come back when you turn it on again. If you change
+the model, conversations already started keep the model they had.
+
+**A developer’s own AI plan** is separate. A developer who is also an admin can
+chat from their Mac on their own ChatGPT plan, and the page shows the command.
+Their sign-in stays on the Mac and never runs anyone else’s questions or
+routines.
+
 ## Monitor alerts, routines, tokens and AI usage
 
 Admins also have workspace-wide oversight without reading anyone’s private
@@ -77,6 +102,9 @@ conversations:
 - **You can’t remove a group or scope.** Dipper names the file that still relies
   on it — usually a Cube access policy, event or skill. Ask a developer to
   update that rule first, then try again.
+- **The connection test fails.** Check that you copied the whole key, that it’s
+  still active and that the provider account has credit. Some accounts can’t use
+  every model, so try another.
 - **In-app chat stopped answering mid-month.** Check **Settings → Usage** to see
   whether the workspace hit its monthly **Ceiling**. Ask whoever hosts your
   Dipper to raise it if needed.

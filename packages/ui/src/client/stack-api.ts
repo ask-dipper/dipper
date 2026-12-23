@@ -76,7 +76,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { parsed } from "./response.ts";
 
 /** Runs a command and returns its result, checked against the schema. */
-type Run = <T extends TSchema>(
+export type Run = <T extends TSchema>(
   name: string,
   input: object,
   schema: T,
