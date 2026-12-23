@@ -1,7 +1,7 @@
 // What metric.list returns, as schemas with no Node modules, so browser code can parse it too
 // (concept/metrics.md#metrics-page).
 import Type, { type Static } from "typebox";
-import { DatasetResult, Period, AppId } from "@dipper/contracts";
+import { AppId, Change, DatasetResult, Period } from "@dipper/contracts";
 import { BETTER } from "../cube/schema.ts";
 import { Calculation } from "../cubes/listed.ts";
 
@@ -222,7 +222,7 @@ export type HomeMetrics = Static<typeof HomeMetrics>;
 const TrendValues = Type.Array(Type.Union([Type.Number(), Type.Null()]));
 
 /**
- * What home.metric.run returns: the metric's number over each period, as a dataset result, and its
+ * A tile as the Home mirror keeps it: the metric's number over each period, as a dataset result, and its
  * value on each day of both, for the tile's small line.
  */
 export const HomeMetricResult = Type.Object({
@@ -236,3 +236,14 @@ export const HomeMetricResult = Type.Object({
   ),
 });
 export type HomeMetricResult = Static<typeof HomeMetricResult>;
+
+/** What home.metric.run returns: the tile, and its change worked out from the two numbers. */
+export const HomeMetricReading = Type.Object({
+  ...HomeMetricResult.properties,
+  change: Type.Optional({
+    ...Change,
+    description:
+      "The number's change as the tile's pill shows it. Unset when there is none, as from 0 or without data.",
+  }),
+});
+export type HomeMetricReading = Static<typeof HomeMetricReading>;

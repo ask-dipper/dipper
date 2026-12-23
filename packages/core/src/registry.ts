@@ -140,7 +140,12 @@ import {
   loadHistoryTrimRebuild,
   loadHistoryTrimStatus,
 } from "./commands/load-history-trim.ts";
-import { loadHistory, loadHistoryCancel, loadHistoryStart } from "./commands/load-history.ts";
+import {
+  loadHistory,
+  loadHistoryCancel,
+  loadHistoryPreview,
+  loadHistoryStart,
+} from "./commands/load-history.ts";
 import { loadTimeSet } from "./commands/load-time.ts";
 import { lakeMovePreview, lakeMoveStart } from "./commands/lake-move.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
@@ -344,6 +349,7 @@ export const commands: readonly Command[] = [
   loadHistoryTrimApply,
   loadHistoryTrimStatus,
   loadHistoryTrimRebuild,
+  loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
   loadCadencePreview,

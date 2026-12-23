@@ -19,13 +19,7 @@ export {
   ScopeMembers,
 } from "./access/result.ts";
 export { AppCheck } from "./apps/check-result.ts";
-export {
-  ANSWER,
-  Answer,
-  CHART_CELL_LIMIT,
-  CHART_SERIES_LIMIT,
-  type AnswerParts,
-} from "./apps/answer.ts";
+export { ANSWER, Answer, type AnswerParts } from "./apps/answer.ts";
 export { boundOf, formatsOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
@@ -150,26 +144,22 @@ export {
 export { sankey, prepareSankey, type SankeyComponent, type SankeyLink } from "@dipper/contracts";
 export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
 export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";
-export { percentStackProblem, stackProblem } from "@dipper/contracts";
+export { percentStackProblem } from "@dipper/contracts";
 export type { AxisEnds, YAxis } from "@dipper/contracts";
 export { highlightOf, type Highlight, type HighlightColor } from "@dipper/contracts";
 export { COLUMN_WIDTH } from "@dipper/contracts";
 export {
   levelOf,
   MOST_REFERENCE_LINES,
-  type AxisReferenceLine,
   type ReferenceLine,
   type ReferenceLines,
-  type ScatterReferenceLines,
 } from "@dipper/contracts";
-export { DEFAULT_WINDOW, type Trendline, type TrendlineKind } from "@dipper/contracts";
 export {
   LONGEST_TITLE,
   matchesColumn,
   SERIES_SLOTS,
   THEME_COLORS,
   type Stroke,
-  type ThemeColor,
 } from "@dipper/contracts";
 export { changeOf, columnAsSet, withLabels, type Change } from "@dipper/contracts";
 export { table } from "@dipper/contracts";
@@ -234,7 +224,7 @@ export {
   type DbtColumn,
 } from "./dbt/draft.ts";
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
-export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
+export { HubSummary, HubTab, LiveHub } from "./hubs/schema.ts";
 export { filterLeaves } from "@dipper/contracts";
 export {
   acceptsSegments,
@@ -257,7 +247,6 @@ export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
-export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {
   type Column,

@@ -2,6 +2,7 @@
 // infer a number from a rounded label, a sparkline, or the sum of a tree's branches.
 import { comparedValue, type DataComponent, type DatasetResult } from "@dipper/contracts";
 import type { Actual, Drawn, Expected, Verification } from "./check-result.ts";
+import type { DriverNodeOrigin } from "./kinds/driver-tree-split.ts";
 import type { DriverDatasetState, ResolvedDriverNode } from "./kinds/driver-tree-math.ts";
 
 export interface Comparison {
@@ -50,6 +51,7 @@ export function kpiValues(
 export function treeValues(
   visible: readonly ResolvedDriverNode[],
   states: ReadonlyMap<string, DriverDatasetState>,
+  origins: ReadonlyMap<string, Pick<DriverNodeOrigin, "dataset">>,
 ): Actual[] {
   return visible.flatMap(({ id, node, current, prior, isSynthetic }) => {
     const { dataset, field } = node;
@@ -61,7 +63,8 @@ export function treeValues(
     return [
       {
         node: id,
-        dataset,
+        // A slice of a split node is read from the node's own dataset.
+        dataset: origins.get(id)?.dataset ?? dataset,
         field,
         current,
         dates: result.current.dates,

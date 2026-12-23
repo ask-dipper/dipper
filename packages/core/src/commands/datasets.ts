@@ -15,11 +15,18 @@ import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
+import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
 
 const DatasetRequest = Type.Object(
-  { app: AppId, dataset: Name, inputs: Type.Optional(InputValues), draft: FromDraft },
+  {
+    app: AppId,
+    dataset: Name,
+    inputs: Type.Optional(InputValues),
+    hub: InHub,
+    draft: FromDraft,
+  },
   { additionalProperties: false },
 );
 
@@ -71,7 +78,7 @@ export const datasetRun = defineCommand({
     const request = {
       app,
       dataset: input.dataset,
-      inputs: input.inputs ?? {},
+      inputs: await inputsIn(context, app, input),
       ...(input.slice === undefined ? {} : { slice: input.slice }),
     };
     const result =
@@ -155,7 +162,8 @@ async function openExport(
 ): Promise<DatasetDownload> {
   const app = await appToRead(context, input.app, input.draft);
   const asOf = await datasetCoverage(context, app, input.dataset);
-  const request = { app, dataset: input.dataset, inputs: input.inputs ?? {} };
+  const inputs = await inputsIn(context, app, input);
+  const request = { app, dataset: input.dataset, inputs };
   const read = afterCoverage(context, asOf);
   const pieces = await openDatasetCsv(read.context, request);
   return {

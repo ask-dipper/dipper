@@ -4,6 +4,7 @@ import { InputValues, inputValues } from "../apps/inputs.ts";
 import { ExportedFile, AppId, Name, type App } from "@dipper/contracts";
 import { appCaptureTarget, checkPlaced } from "../apps/capture-target.ts";
 import { defineCommand } from "../command.ts";
+import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";
 
@@ -17,6 +18,7 @@ export const exportApp = defineCommand({
     {
       app: AppId,
       inputs: Type.Optional(InputValues),
+      hub: InHub,
       format: Type.Enum(["pdf", "png"]),
       component: Type.Optional(Name),
     },
@@ -30,7 +32,7 @@ export const exportApp = defineCommand({
   agent: false,
   run: async (input, context) => {
     const app = await openApp(context, input.app);
-    const inputs = input.inputs ?? {};
+    const inputs = await inputsIn(context, app, input);
     // Checked here so a bad value fails now, not as an error drawn inside the page.
     inputValues(app, inputs, context.weekStart);
     const { format, component } = input;

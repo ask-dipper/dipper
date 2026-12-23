@@ -5,7 +5,17 @@ import Type from "typebox";
 import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
+import {
+  Day,
+  HistoryCanceled,
+  historyGoing,
+  HistoryPreview,
+  HistoryStarted,
+  LoadHistory,
+  type HistoryDays,
+  type HistorySpan,
+} from "../loads/history.ts";
+import { historyPlan } from "../loads/history-plan.ts";
 import { historiesOf, namedLoad, trimJobSupport } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
@@ -99,26 +109,87 @@ export const loadHistory = defineCommand({
   },
 });
 
+/** The days a history load is asked for, before anything starts. */
+const HistoryRequest = Type.Object(
+  {
+    load: LoadName,
+    from: Type.Optional({
+      ...Day,
+      description: "The first day to load. Unset, the load's first.",
+    }),
+    to: Type.Optional({ ...Day, description: "The last day to load. Unset, the load's last." }),
+    reload: Type.Optional(
+      Type.Boolean({ description: "true loads days already loaded again. Unset, false." }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/** The span asked for, refused where load.history.start refuses it. */
+function spanOf(load: string, days: HistoryDays, asked: Partial<HistorySpan>): HistorySpan {
+  const { from = days.first, to = days.last } = asked;
+  if (from > to) {
+    throw new CommandError("invalid_input", `from, ${from}, is after to, ${to}.`);
+  }
+  const outside = [from, to].find((day) => day < days.first || day > days.last);
+  if (outside !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${outside} isn't a day of ${load}. Its days run from ${days.first} to ${days.last}.`,
+    );
+  }
+  return { from, to };
+}
+
+export const loadHistoryPreview = defineCommand({
+  name: "load.history.preview",
+  description:
+    "Says what load.history.start would do with the same input, without starting anything: how many days it would load, in how many runs, and how many it would leave out or load again.",
+  guidance:
+    "Run it before asking about load.history.start, and give its days and runs in the question.",
+  example: { load: "shopify", from: "2026-01-01", to: "2026-03-31" },
+  input: HistoryRequest,
+  output: HistoryPreview,
+  effects: "read",
+  role: "viewer",
+  run: async ({ load, from, to, reload = false }, context) => {
+    await namedLoad(context, load);
+    const { days, historyLoads } = await historiesOf(context).read(load, context.signal);
+    if (days === undefined) {
+      throw new CommandError(
+        "invalid_input",
+        `${load} has no past days to load: it reads its source whole each run, so load.start brings it up to date.`,
+      );
+    }
+    const span = spanOf(load, days, {
+      ...(from === undefined ? {} : { from }),
+      ...(to === undefined ? {} : { to }),
+    });
+    const plan = historyPlan(days, span, reload);
+    const busy = historyLoads.find(historyGoing);
+    return {
+      result: {
+        load,
+        ...span,
+        days: plan.days,
+        runs: plan.runs,
+        perRun: days.perRun,
+        ...(reload || plan.skipped === undefined ? {} : { skipped: plan.skipped }),
+        ...(!reload || plan.again === undefined ? {} : { again: plan.again }),
+        approximate: plan.approximate,
+        ...(busy === undefined ? {} : { blockedBy: busy.id }),
+      },
+    };
+  },
+});
+
 export const loadHistoryStart = defineCommand({
   name: "load.history.start",
   description:
     "Loads a load's past days, for developers: from and to, or every day it has. Days already loaded are left out unless reload is true. Returns the history load, how many days it left out, and how many runs Dagster will make. Each run loads up to the load's days per run from load.history, and waits its turn like any run, so a long history takes hours. While it runs, the load's schedule skips its refreshes. load.history shows how far it got, and load.history.cancel stops it. Refused while another history load of the same load runs.",
   guidance:
-    "Read load.history first. When you ask, name the days, how many runs, and that the schedule's refreshes wait until it ends.",
-  input: Type.Object(
-    {
-      load: LoadName,
-      from: Type.Optional({
-        ...Day,
-        description: "The first day to load. Unset, the load's first.",
-      }),
-      to: Type.Optional({ ...Day, description: "The last day to load. Unset, the load's last." }),
-      reload: Type.Optional(
-        Type.Boolean({ description: "true loads days already loaded again. Unset, false." }),
-      ),
-    },
-    { additionalProperties: false },
-  ),
+    "Read load.history first, then load.history.preview for the size. When you ask, name the days, how many runs, and that the schedule's refreshes wait until it ends.",
+  input: HistoryRequest,
   output: HistoryStarted,
   effects: "write",
   starts: "run",

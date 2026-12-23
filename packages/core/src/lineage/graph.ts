@@ -96,6 +96,15 @@ export function propagateStaleness(graph: Pick<LineageGraph, "nodes" | "edges">)
   );
 }
 
+/** Marks the nodes a stale or failed source reaches, as the Data page's Freshness view does. */
+export function markAffected(graph: LineageGraph): LineageGraph {
+  const { nodeIds } = propagateStaleness(graph);
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => (nodeIds.has(node.id) ? { ...node, affected: true } : node)),
+  };
+}
+
 /** Keep the command's nodes and edges in their original order. */
 export function extractNeighborhood(
   graph: LineageGraph,
