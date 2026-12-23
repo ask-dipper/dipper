@@ -164,6 +164,7 @@ const Claims = Type.Object({
   scope: Type.String(),
   accessVersion: Type.Optional(Identity),
   grantId: Type.Optional(Identity),
+  iat: Type.Optional(Type.Number()),
   // Dipper cannot verify a proof of possession. Never accept a token bound to one.
   cnf: Type.Optional(Type.Never()),
 });

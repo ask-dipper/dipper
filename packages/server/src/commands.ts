@@ -35,13 +35,16 @@ async function contextOf(
   config: Config,
   person: RequestPerson,
   { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
+  headers: Request["headers"],
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
     report: reportDraft,
     stores,
     tokens: signIn?.tokens,
+    accounts: signIn?.accounts,
     invites: signIn?.invites,
+    currentSession: async () => signIn?.sessionIdOf(headers),
     routineRunner,
   });
   const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
@@ -93,7 +96,7 @@ async function resolvePersonContext(
     return undefined;
   }
   try {
-    const context = await contextOf(config, person, kept);
+    const context = await contextOf(config, person, kept, request.headers);
     return { person, context };
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {

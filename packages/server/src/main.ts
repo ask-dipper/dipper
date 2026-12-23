@@ -15,7 +15,7 @@ import {
   ThinkingLevel,
   type Config,
   type Stores,
-  type TokenStore,
+  type SignInServices,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { alertPass, startAlerts } from "./alerts.ts";
@@ -58,7 +58,7 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 async function openChat(
   settings: Config,
   kept: Stores,
-  tokens: TokenStore | undefined,
+  signIn: SignInServices | undefined,
   resources: AsyncDisposableStack,
 ) {
   const configured =
@@ -70,7 +70,7 @@ async function openChat(
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, tokens),
+    ...chatAgentOptions(settings, kept, signIn),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -106,7 +106,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens, resources);
+  const agent = await openChat(config, stores, signIn, resources);
   if (agent !== undefined) {
     resources.defer(async () => agent.close());
   }

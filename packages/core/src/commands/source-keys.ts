@@ -1,5 +1,7 @@
 // source.key.set and source.key.remove: a source's key (concept/connectors.md#the-key). Only the
-// form on the web sets one, so a key never passes through a conversation. Setting a key for a
+// form on the web and the CLI set one, so a key never passes through a conversation: no agent and
+// no MCP connection is offered the command. The CLI reads the values from a hidden prompt, a file,
+// or standard input (packages/cli/src/key-input.ts). Setting a key for a
 // source client.yaml turns on has Dagster load the code location again, so the source's load
 // appears. Removing one carries no key, so the chat may ask to, while no source client.yaml turns on
 // reads the file: Dagster refuses to load a client whose source has no key. A pipe's key outlives
@@ -7,7 +9,6 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { signedIn } from "../surface.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -119,9 +120,8 @@ async function reloadFor(context: Context, placements: readonly Placement[]): Pr
 
 export const sourceKeySet = defineCommand({
   name: "source.key.set",
-  webSession: true,
   description:
-    "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Pipelines' settings folder from its form, for developers. The form on the web sends it, and on the CLI it asks for each value without showing it, or reads them all from --input-file. Never put a key in the command itself. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       source: SourceName,
@@ -145,12 +145,6 @@ export const sourceKeySet = defineCommand({
   agent: false,
   role: "developer",
   run: async ({ source, connection, values, confirmed }, context) => {
-    if (!signedIn(context.surface)) {
-      throw new CommandError(
-        "forbidden",
-        "Sign in to Dipper’s web app and enter the key in its form.",
-      );
-    }
     // Keep a save and its host confirmation together with the draft and client.yaml
     // they were checked against. Release the lock before waiting for Dagster.
     const { key, sharing } = await withWriteLock(

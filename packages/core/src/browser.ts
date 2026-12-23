@@ -283,6 +283,13 @@ export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.t
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
+export {
+  ConnectionInfo,
+  NAME_LIMIT,
+  NamedPerson,
+  RevokedAccess,
+  SessionInfo,
+} from "./access/accounts.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export { PinnedApp } from "./home/pins.ts";
 export {
@@ -362,7 +369,7 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { AddedSchedule, KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
+export { AddedSchedule, KeyForm, KeySet, KeyStatus, displayedHosts } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,

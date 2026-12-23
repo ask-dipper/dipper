@@ -1,5 +1,5 @@
 // Invites (concept/access.md#invites): the email that tells a listed person they can sign in.
-// Sign-in sends it and knows who has signed in, so the web server hands commands this.
+// Sign-in sends it, so the web server hands commands this.
 
 /** One invite: who it goes to, and who asked for it. */
 export interface Invite {
@@ -13,6 +13,4 @@ export interface Invites {
    * to them within the last hour.
    */
   readonly send: (invite: Invite) => Promise<boolean>;
-  /** Which of these people have signed in at least once, by their emails in lowercase. */
-  readonly signedIn: (emails: readonly string[]) => Promise<ReadonlySet<string>>;
 }

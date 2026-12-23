@@ -12,7 +12,7 @@ import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
-import { chatAgentOptions } from "./chat-agent.ts";
+import { chatAgentOptions, servicesOf } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
@@ -122,6 +122,7 @@ function mountMcp(
     keepMcpReply,
     mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
       stores,
+      signIn: signIn && servicesOf(signIn),
       report: reportDraft,
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
@@ -153,7 +154,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(
     supportRoutes({
       ...answers,
-      contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
+      contextOf: chatAgentOptions(config, stores, signIn).contextOf,
       ...shared,
     }),
   );

@@ -20,6 +20,7 @@ import { CommandError, type ErrorCode } from "./errors.ts";
 import { describeErrors, describeKeys } from "./schema/describe.ts";
 import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
+import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
@@ -105,15 +106,19 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly pagesUrl?: string | undefined;
   /** The current instant. Tests pass a fixed one. */
   readonly now: () => Date;
+  /** Whether people sign in to this Dipper, even where sign-in's stores below aren't at hand. */
+  readonly signsIn?: boolean;
   /**
-   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, as in the CLI. Only
-   * someone signed in to the web app reaches them, whatever the surface passes.
+   * Personal API tokens, which sign-in keeps. The web server hands them to every surface it
+   * serves. Unset where nobody signs in, or where a command runs without that server. The commands
+   * decide who reaches them, whatever the surface passes.
    */
   readonly tokens?: TokenStore | undefined;
-  /**
-   * Invite emails, and who has signed in, which sign-in keeps. Unset where Dipper sends no email
-   * or nobody signs in, as in the CLI.
-   */
+  /** Names, connected apps, and sign-ins, which sign-in keeps. Unset where `tokens` is. */
+  readonly accounts?: AccountStore | undefined;
+  /** The ID of the sign-in this call came from, for session.list. Never its token. */
+  readonly currentSession?: (() => Promise<string | undefined>) | undefined;
+  /** Invite emails, which sign-in sends. Unset where `tokens` is, or where Dipper sends no email. */
   readonly invites?: Invites | undefined;
   /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
   readonly alertSettings?: { readonly quiet: Quiet | undefined };
@@ -221,7 +226,10 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly chatOnly?: true;
   /** True for a command only agents run, in the chat or over MCP, such as code.run. */
   readonly agentsOnly?: true;
-  /** True for commands that discovery should offer only in a signed-in web session. */
+  /**
+   * True for commands about the person's own credentials, which discovery offers only to a
+   * connection that may manage them (surface.ts, managesCredentials).
+   */
   readonly webSession?: true;
   /** True for a command only a support account may run. */
   readonly support?: true;

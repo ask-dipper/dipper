@@ -42,7 +42,7 @@ export const accessList = defineCommand({
   run: async (_input, context) => {
     const access = parseAccess(await readAccessFile(context.repoDir));
     const emails = access.people.map(({ email }) => email);
-    const signedIn = await context.invites?.signedIn(emails);
+    const signedIn = await context.accounts?.signedIn(emails);
     return {
       result: {
         people: access.people.map((person) => ({

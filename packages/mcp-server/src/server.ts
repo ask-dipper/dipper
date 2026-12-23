@@ -10,6 +10,7 @@ import {
   type Config,
   type Context,
   type McpProfile,
+  type SignInServices,
   type Stores,
   type Surface,
 } from "@dipper/core";
@@ -23,6 +24,8 @@ interface ServerSetup {
   readonly person: McpPerson | undefined;
   readonly profile: McpProfile;
   readonly stores: Stores | undefined;
+  /** What sign-in keeps, where the web server serves this connection. */
+  readonly signIn?: SignInServices | undefined;
   readonly report: ((error: unknown) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
@@ -73,6 +76,7 @@ async function personContext({
   config,
   person,
   stores,
+  signIn,
   report,
   profile,
   capture,
@@ -82,7 +86,12 @@ async function personContext({
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
+    const opened = await contextFor(config, person.email, surface, {
+      ...signIn,
+      report,
+      stores,
+      capture,
+    });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

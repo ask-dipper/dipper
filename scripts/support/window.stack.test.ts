@@ -15,7 +15,6 @@ async function acme() {
   const signIn = fakeSignIn({
     methods: ["email"],
     emailOf: async (headers) => Promise.resolve(account(headers) ? email : undefined),
-    profileOf: async (headers) => Promise.resolve(account(headers) ? { email } : undefined),
   });
   const { server, origin } = await startTestServer({ signIn });
   onTestFinished(closeServers);

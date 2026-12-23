@@ -98,6 +98,35 @@ export interface AppAccount {
   readonly scope: string;
   readonly email: string;
   readonly accessVersion?: string | undefined;
+  /** When the token was signed, in seconds. */
+  readonly iat?: number | undefined;
+}
+
+const Consent = Type.Object({
+  createdAt: Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date),
+});
+
+/**
+ * Whether the person still allows the app, and did when the token was signed. Disconnecting an app
+ * deletes its consent, which stops its live tokens, even one without offline access, whose only
+ * binding is the app. Allowing it again makes a new consent, which revives none of them.
+ */
+async function stillAllowed<Options extends BetterAuthOptions>(
+  context: AuthContext<Options>,
+  { sub, azp, iat }: AppAccount,
+): Promise<boolean> {
+  const consent: unknown = await context.adapter.findOne({
+    model: "oauthConsent",
+    where: [
+      { field: "userId", value: sub },
+      { field: "clientId", value: azp },
+    ],
+  });
+  return (
+    Value.Check(Consent, consent) &&
+    iat !== undefined &&
+    iat >= Math.floor(consent.createdAt.getTime() / 1000)
+  );
 }
 
 export async function currentAccount<Options extends BetterAuthOptions>(
@@ -114,6 +143,9 @@ export async function currentAccount<Options extends BetterAuthOptions>(
   }
   const account = accountClaims(user);
   if (account.email !== claims.email || account.accessVersion !== claims.accessVersion) {
+    return false;
+  }
+  if (!(await stillAllowed(context, claims))) {
     return false;
   }
   if (claims.grantId === undefined) {
@@ -140,6 +172,31 @@ export async function currentAccount<Options extends BetterAuthOptions>(
   // once, but never treat a recently revoked row itself as proof of access.
   await delay(25);
   return (await findLive()) !== null;
+}
+
+/**
+ * Ends one app's access as one person: every grant it holds, its live tokens, and the approval.
+ * The tokens go again after the approval does, in case the app renewed one in between.
+ */
+export async function revokeAppConnection<Options extends BetterAuthOptions>(
+  context: AuthContext<Options>,
+  consent: { readonly id: string; readonly userId: string; readonly clientId: string },
+): Promise<void> {
+  const where = [
+    { field: "userId", value: consent.userId },
+    { field: "clientId", value: consent.clientId },
+  ];
+  const deleteTokens = async () => {
+    for (const model of ["oauthAccessToken", "oauthRefreshToken"]) {
+      await context.adapter.deleteMany({ model, where });
+    }
+  };
+  await deleteTokens();
+  await context.adapter.deleteMany({
+    model: "oauthConsent",
+    where: [{ field: "id", value: consent.id }],
+  });
+  await deleteTokens();
 }
 
 /** Remove offline access and consent too. A new grant must start with a fresh approval. */

@@ -121,6 +121,9 @@ import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { themeGet, themeSeriesSet } from "./commands/theme.ts";
+import { connectionList, connectionRevoke } from "./commands/connections.ts";
+import { personNameSet, whoami } from "./commands/people.ts";
+import { sessionList, sessionRevoke } from "./commands/sessions.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageStatus } from "./commands/usage.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
@@ -318,6 +321,12 @@ export const commands: readonly Command[] = [
   homeMirrorRefresh,
   homeOfferList,
   homeOfferMark,
+  whoami,
+  personNameSet,
+  connectionList,
+  connectionRevoke,
+  sessionList,
+  sessionRevoke,
   tokenCreate,
   tokenList,
   tokenRevoke,

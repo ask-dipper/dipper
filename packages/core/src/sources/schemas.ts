@@ -132,3 +132,23 @@ export function publicHostField(
   const [field] = matches;
   return matches.length === 1 && field?.kind === "text" && !field.secret ? field : undefined;
 }
+
+/**
+ * The hosts a key goes to, as the person sees and confirms them: each public value they entered in
+ * its place. A form an old chat card kept may name unsafe fields, which stay as they were.
+ */
+export function displayedHosts(
+  form: Pick<KeyForm, "hosts" | "fields">,
+  values: Readonly<Record<string, string>>,
+): string[] {
+  return form.hosts.map((host) => {
+    const match = /^the (\w[\w ]*) you enter((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
+    const name = match?.[1]?.replaceAll(" ", "_");
+    const field = publicHostField(form.fields, name);
+    if (field === undefined) {
+      return host;
+    }
+    const typed = values[field.name]?.trim();
+    return typed === undefined || typed === "" ? host : typed + (match?.[2] ?? "");
+  });
+}

@@ -9,7 +9,7 @@ import {
   type Config,
   type Context,
   type Stores,
-  type TokenStore,
+  type SignInServices,
 } from "@dipper/core";
 import { reportDraft } from "./commands.ts";
 import { log, reportError } from "./telemetry/log.ts";
@@ -33,6 +33,13 @@ function logFailure(error: unknown): void {
   reportError("agent_background_failed", error);
 }
 
+/** Only what sign-in hands commands, from all it does for the web server. */
+export const servicesOf = ({ tokens, accounts, invites }: SignInServices): SignInServices => ({
+  tokens,
+  accounts,
+  invites,
+});
+
 type ChatAgentOptions = Required<
   Pick<AgentOptions, "contextOf" | "feedback" | "ledger" | "onAlert" | "onError" | "routines">
 >;
@@ -40,21 +47,26 @@ type ChatAgentOptions = Required<
 /**
  * The agent's options for this server: the person's context with its web reader, the ledger, the review list its gaps
  * go to, and the alert and failure logs. It names no tracer, so the agent's runs are traced nowhere
- * until a backend is added (concept/measurement.md#errors-logs-and-traces). Sign-in's token store
- * goes along so a person taken off access.yaml in chat loses their tokens too; the token commands
- * themselves refuse chat.
+ * until a backend is added (concept/measurement.md#errors-logs-and-traces). What sign-in
+ * keeps goes along so chat can invite people and say who has signed in, and so a person taken off
+ * access.yaml in chat loses their tokens too; the token commands themselves refuse chat.
  */
 export function chatAgentOptions(
   config: Config,
   stores: Stores,
-  tokens?: TokenStore,
+  signIn: SignInServices = {},
 ): ChatAgentOptions {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
   const proxy = config.outboundProxyUrl;
   const web = proxy === undefined ? undefined : proxyWebReader(proxy);
   const contextOf = async (email: string): Promise<Context> =>
-    contextFor(config, email, { name: "chat" }, { report: reportDraft, stores, web, tokens });
+    contextFor(
+      config,
+      email,
+      { name: "chat" },
+      { report: reportDraft, stores, web, ...servicesOf(signIn) },
+    );
   return {
     contextOf,
     feedback: stores.feedback,

@@ -65,7 +65,8 @@ const forbidden = (message: string) =>
 const unknown = (message: string) =>
   ({ ok: false, error: { code: "unknown_command", message } }) as const;
 
-const NOT_SIGNED_IN = "Only someone signed in to Dipper's web app can see or change tokens.";
+const NOT_SIGNED_IN =
+  "Sign in to Dipper's web app or its CLI, with write access, to see or change API tokens.";
 const SIGN_IN = "Sign in to Dipper to change anything.";
 /** No command in these tests reaches Cube. */
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -149,26 +150,30 @@ describe("an external command", () => {
 });
 
 describe("the token store", () => {
-  it("is reached only by someone signed in to the web app, never through the picker", async () => {
+  it("is reached only by someone signed in to the web app or on the CLI, never through the picker", async () => {
     const input = { name: "Script", days: 7 };
     const create = async (surface: Surface) =>
       runCommand("token.create", input, contextAs("sam@acme.com", surface));
     expect(await create(PICKER)).toEqual(forbidden(NOT_SIGNED_IN));
     expect(await create(TOKEN)).toEqual(forbidden(SIGN_IN));
     expect(await create(RENDER)).toEqual(forbidden(SIGN_IN));
-    expect(await create(SESSION)).toMatchObject({
-      ok: true,
-      result: { owner: "sam@acme.com" },
-    });
-    for (const surface of [CLI, PICKER, TOKEN, RENDER]) {
+    for (const surface of [SESSION, CLI]) {
+      expect(await create(surface)).toMatchObject({
+        ok: true,
+        result: { owner: "sam@acme.com" },
+      });
+    }
+    for (const surface of [PICKER, TOKEN, RENDER]) {
       expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual(
         forbidden(NOT_SIGNED_IN),
       );
     }
-    expect(await runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).toEqual({
-      ok: true,
-      result: [],
-    });
+    for (const surface of [SESSION, CLI]) {
+      expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual({
+        ok: true,
+        result: [],
+      });
+    }
   });
 });
 

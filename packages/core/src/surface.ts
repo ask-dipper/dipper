@@ -89,16 +89,19 @@ function feedsModel(surface: Surface): boolean {
 }
 
 /**
- * Whether the person signed in to Dipper's web app. Only they reach their tokens: a personal token
- * only reads, and the picker is for a developer on this machine.
+ * Whether the connection may see and end the person's credentials: API tokens, connected apps, and
+ * sign-ins. Someone signed in to the web app may, and so may the CLI when it can write. A personal
+ * token or a sign-in that only reads can't, and nor can the web app's picker.
  */
-export function signedIn(surface: Surface): boolean {
-  return surface.name === "web" && surface.via === "session";
+export function managesCredentials(surface: Surface): boolean {
+  return surface.name === "web"
+    ? surface.via === "session"
+    : surface.name === "cli" && credentialAllowsWrite(surface);
 }
 
 /** Whether the catalog offers the command on this connection. */
 export function browsableOn(surface: Surface, command: Command): boolean {
-  return offers(surface, command) && (command.webSession !== true || signedIn(surface));
+  return offers(surface, command) && (command.webSession !== true || managesCredentials(surface));
 }
 
 /** Offers load commands only when a load service is connected on this workspace. */

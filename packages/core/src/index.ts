@@ -135,6 +135,16 @@ export {
 } from "./loads/followed.ts";
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
+export { keyRequestOf, parseKeyForm } from "./sources/key-request.ts";
+export { displayedHosts } from "./sources/schemas.ts";
+export {
+  Whoami,
+  type AccountProfile,
+  type AccountStore,
+  type ConnectionInfo,
+  type SignInServices,
+  type StoredSession,
+} from "./access/accounts.ts";
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";

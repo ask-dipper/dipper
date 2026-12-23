@@ -12,7 +12,7 @@ import { Email, MANAGERS } from "./access-change.ts";
 export const accessPersonInvite = defineCommand({
   name: "access.person.invite",
   description:
-    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.edit's person.add. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
+    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.edit's op that adds a person. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
   input: Type.Object({ email: Email }, strict),
   output: Type.Object({ email: Type.String(), sent: Type.Literal(true) }, strict),
   effects: "write",
@@ -20,10 +20,11 @@ export const accessPersonInvite = defineCommand({
   run: async ({ email }, context) => {
     const { invites } = context;
     if (invites === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "This Dipper sends no email, so tell them yourself that they can sign in.",
-      );
+      const why =
+        context.signsIn === true && context.accounts === undefined
+          ? "Dipper's web server sends invites, so this needs it running. Start it and try again, or"
+          : "This Dipper sends no email, so";
+      throw new CommandError("not_set_up", `${why} tell them yourself that they can sign in.`);
     }
     const person = listedPerson(parseAccess(await readAccessFile(context.repoDir)), email);
     if (person.support) {

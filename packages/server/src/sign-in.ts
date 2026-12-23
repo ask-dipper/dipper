@@ -8,9 +8,11 @@ import {
   listPeople,
   readAccessFile,
   serverAddresses,
+  type AccountStore,
   type AuthConfig,
   type Config,
   type Invites,
+  type SignInServices,
   type TokenStore,
 } from "@dipper/core";
 import type { McpPerson } from "@dipper/mcp-server";
@@ -19,6 +21,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
+import { accountStore } from "./accounts.ts";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
@@ -28,27 +31,6 @@ import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oa
 import { log, reportError } from "./telemetry/log.ts";
 
 type Method = "google" | "email";
-
-/** Who signed in, as their account says: a name and picture only once they have one. */
-export interface Profile {
-  readonly email: string;
-  readonly name?: string;
-  /** The picture's address, from Google. */
-  readonly image?: string;
-}
-
-/** The profile of a listed person's account, without an empty name or a missing picture. */
-function profileFrom(
-  email: string,
-  user: { readonly name: string; readonly image?: string | null | undefined },
-): Profile {
-  const { name, image } = user;
-  return {
-    email,
-    ...(name.trim() === "" ? {} : { name }),
-    ...(image === undefined || image === null || image === "" ? {} : { image }),
-  };
-}
 
 export interface SignInOptions {
   /** Signs sessions. At least 32 characters. */
@@ -70,15 +52,15 @@ export interface SignInOptions {
   readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
 }
 
-export interface SignIn {
+export interface SignIn extends SignInServices {
   /** The ways to sign in, for the sign-in page. */
   readonly methods: readonly Method[];
   /** Better Auth's routes, which the web server mounts under /api/auth. */
   readonly handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
   /** The signed-in person's email, from the session cookie in these headers. */
   readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
-  /** The signed-in person's email, name, and picture, from the session cookie in these headers. */
-  readonly profileOf: (headers: IncomingHttpHeaders) => Promise<Profile | undefined>;
+  /** The ID of the sign-in these headers carry, never its token. */
+  readonly sessionIdOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
   /**
    * Whoever an MCP client acts as, from the app's access token or a personal API token in this
    * Authorization header, and whether they may change anything: only an app granted `write` may,
@@ -89,7 +71,9 @@ export interface SignIn {
   readonly tokenEmailOf: (authorization: string | undefined) => Promise<string | undefined>;
   /** Personal API tokens, for the token commands. */
   readonly tokens: TokenStore;
-  /** Invite emails and who has signed in, where this Dipper sends email. */
+  /** Names, connected apps, and sign-ins, for the account commands. */
+  readonly accounts: AccountStore;
+  /** Invite emails, where this Dipper sends email. */
   readonly invites: Invites | undefined;
   /** What /mcp answers an app that sends no valid token, so the app starts sign-in. */
   readonly mcpChallenge: string;
@@ -201,13 +185,27 @@ function sendToListed(
   };
 }
 
-/** Invite emails, where this Dipper sends email. An account exists once its owner signs in. */
-function invitesOf(
-  { baseUrl, sendMail }: SignInOptions,
-  hasAccount: (email: string) => Promise<boolean>,
-): Invites | undefined {
-  return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
+/** Invite emails, where this Dipper sends email. */
+function invitesOf({ baseUrl, sendMail }: SignInOptions): Invites | undefined {
+  return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail });
 }
+
+/**
+ * Better Auth's own routes for a person's name, sign-ins, and connected apps. The commands do each
+ * (accounts.ts), so every change goes through one door, and no page can read a session's token.
+ */
+const ACCOUNT_ROUTES = [
+  "/update-user",
+  "/update-session",
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/oauth2/get-consent",
+  "/oauth2/get-consents",
+  "/oauth2/update-consent",
+  "/oauth2/delete-consent",
+];
 
 // Provider diagnostics can quote the entire callback URL, including private parameters.
 const authLogger: BetterAuthOptions["logger"] = {
@@ -309,7 +307,7 @@ function authSettings(options: SignInOptions) {
       apiTokenPlugin(),
     ],
     // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
-    disabledPaths: ["/token", ...API_TOKEN_ROUTES],
+    disabledPaths: ["/token", ...API_TOKEN_ROUTES, ...ACCOUNT_ROUTES],
     user: {
       validateUserInfo: checkPerson(isListed),
       additionalFields: {
@@ -340,16 +338,13 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const apiToken = apiTokenReader(auth);
   const readApiToken = async (authorization: string | undefined) =>
     listed(await apiToken(authorization));
-  const profileOf = async (headers: IncomingHttpHeaders): Promise<Profile | undefined> => {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
-    const email = await listed(session?.user.email);
-    return email === undefined || session === null ? undefined : profileFrom(email, session.user);
-  };
+  const sessionOf = async (headers: IncomingHttpHeaders) =>
+    auth.api.getSession({ headers: fromNodeHeaders(headers) });
   return {
     methods: waysOf(options),
     handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
-    emailOf: async (headers) => (await profileOf(headers))?.email,
-    profileOf,
+    emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
+    sessionIdOf: async (headers) => (await sessionOf(headers))?.session.id,
     mcpPersonOf: async (authorization) => {
       const app = await readToken(authorization);
       const email = app === undefined ? await readApiToken(authorization) : await listed(app.email);
@@ -357,10 +352,8 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     },
     tokenEmailOf: readApiToken,
     tokens,
-    invites: invitesOf(options, async (email) => {
-      const context = await auth.$context;
-      return (await context.internalAdapter.findUserByEmail(email)) !== null;
-    }),
+    accounts: accountStore(auth, isListed),
+    invites: invitesOf(options),
     mcpChallenge: mcpChallenge(baseUrl),
   };
 }

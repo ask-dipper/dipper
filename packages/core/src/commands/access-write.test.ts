@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
+import { memoryStore } from "../test/tokens.ts";
 import { clientRepo, contextIn, failed, logOf } from "./client-repo.ts";
 
 let fake: FakeCube;
@@ -105,6 +107,30 @@ describe("access.edit", () => {
     expect(answer).toMatchObject({ ok: false, error: { code: "not_found" } });
     expect(await accessIn(dir)).toBe(before);
     expect(await logOf(dir)).toEqual(["setup@acme.com: Start"]);
+  });
+
+  it("ends the credentials of whoever it lists or takes off, or says it couldn't", async () => {
+    const ops = [{ op: "person.remove", email: "sam@acme.com" }];
+    const editIn = async (more: Partial<Context>) =>
+      runCommand(
+        "access.edit",
+        { ops },
+        { ...contextIn(await clientRepo(true), "maya@acme.com", fake.cube), ...more },
+      );
+    const tokens = memoryStore();
+    await tokens.create("sam@acme.com", "Script", 7);
+    expect(await editIn({ signsIn: true, tokens })).toMatchObject({
+      ok: true,
+      result: { signIns: { ended: true } },
+    });
+    expect(await tokens.list()).toEqual([]);
+
+    const alone = await editIn({ signsIn: true });
+    expect(alone).toMatchObject({ ok: true, result: { signIns: { ended: false } } });
+    expect(JSON.stringify(alone)).toContain("couldn't end the old sign-ins");
+
+    const nobodySignsIn = await editIn({});
+    expect(nobodySignsIn.ok && nobodySignsIn.result).not.toHaveProperty("signIns");
   });
 
   it("renames or removes a group or a scope only on its own", async () => {

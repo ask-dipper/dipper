@@ -1,0 +1,85 @@
+// The person's own account (concept/settings.md#your-account): who Dipper takes them for, and the
+// name it shows for them.
+import Type from "typebox";
+import { findPerson, parseAccess } from "../access/access.ts";
+import { NAME_LIMIT, NamedPerson, Whoami } from "../access/accounts.ts";
+import { readAccessFile } from "../access/file.ts";
+import { defineCommand, type Surface } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { NOTHING, strict } from "../strict.ts";
+import { credentialAllowsWrite } from "../surface.ts";
+import { needsSignIn } from "./sign-in-store.ts";
+
+/** How the call reached Dipper, in the words whoami gives. */
+function connection(surface: Surface): Whoami["connection"] {
+  return {
+    surface: surface.name,
+    ...("via" in surface ? { via: surface.via } : {}),
+    ...(surface.name === "mcp" ? { profile: surface.profile ?? "analyst" } : {}),
+    write: credentialAllowsWrite(surface),
+  };
+}
+
+export const whoami = defineCommand({
+  name: "whoami",
+  description:
+    "Says who you are to Dipper: your email, name, role, whether you are an admin, your groups and scopes, the admins who can change them, and how you are connected, with whether this connection may change anything.",
+  input: NOTHING,
+  output: Whoami,
+  effects: "read",
+  role: "viewer",
+  run: async (_input, context) => {
+    const text = await readAccessFile(context.repoDir);
+    const {
+      email,
+      role,
+      admin,
+      support,
+      groups,
+      scopes = [],
+    } = findPerson(text, context.person.email);
+    const admins = parseAccess(text).people.filter((each) => each.admin);
+    return {
+      result: {
+        email,
+        ...(await context.accounts?.profile(email)),
+        role,
+        admin,
+        support,
+        groups: [...groups],
+        scopes: [...scopes],
+        admins: admins.map((each) => each.email),
+        connection: connection(context.surface),
+      },
+    };
+  },
+});
+
+export const personNameSet = defineCommand({
+  name: "person.name.set",
+  description:
+    "Changes your own name, which Dipper shows beside your email. Nobody can change someone else's.",
+  input: Type.Object(
+    { name: Type.String({ pattern: "\\S", maxLength: NAME_LIMIT, description: "Your name." }) },
+    strict,
+  ),
+  output: NamedPerson,
+  effects: "write",
+  role: "viewer",
+  mcp: "developer",
+  example: { name: "Sam Rivera" },
+  run: async ({ name: typed }, context) => {
+    const { accounts, person } = context;
+    if (accounts === undefined) {
+      throw needsSignIn(context);
+    }
+    const name = typed.trim();
+    if (!(await accounts.rename(person.email, name))) {
+      throw new CommandError(
+        "not_found",
+        `${person.email} has never signed in, so there is no account to name yet.`,
+      );
+    }
+    return { result: { email: person.email, name } };
+  },
+});

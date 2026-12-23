@@ -1,22 +1,16 @@
 // The token commands (concept/external-mcp.md): each person makes, lists, and revokes their own
-// tokens, and admins list and revoke everyone's. Only someone signed in to the web app reaches the
-// store, so Claude, ChatGPT, and scripts can't, and an agent never makes a token
-// (concept/commands.md).
+// tokens, and admins list and revoke everyone's. Only someone signed in to the web app, or the CLI
+// with write access, reaches the store, so Claude, ChatGPT, and scripts can't, and an agent never
+// makes a token (concept/commands.md).
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { signedIn } from "../surface.ts";
 import { NewToken, RevokedToken, TokenDays, TokenInfo, type TokenStore } from "../access/tokens.ts";
+import { credentialStore, ownerOf, revocableBy } from "./sign-in-store.ts";
 
-function storeOf(context: Context): TokenStore {
-  if (!signedIn(context.surface) || context.tokens === undefined) {
-    throw new CommandError(
-      "forbidden",
-      "Only someone signed in to Dipper's web app can see or change tokens.",
-    );
-  }
-  return context.tokens;
-}
+const TOKENS = "API tokens";
+
+const storeOf = (context: Context): TokenStore => credentialStore(context, context.tokens, TOKENS);
 
 export const tokenCreate = defineCommand({
   name: "token.create",
@@ -39,6 +33,7 @@ export const tokenCreate = defineCommand({
   role: "viewer",
   mcp: false,
   agent: false,
+  example: { name: "Nightly export", days: 30 },
   run: async ({ name, days }, context) => ({
     result: await storeOf(context).create(context.person.email, name.trim(), days),
   }),
@@ -62,10 +57,8 @@ export const tokenList = defineCommand({
   mcp: false,
   agent: false,
   run: async ({ everyone = false }, context) => {
-    if (everyone && !context.person.admin) {
-      throw new CommandError("forbidden", "Only admins can list everyone's tokens.");
-    }
-    return { result: await storeOf(context).list(everyone ? undefined : context.person.email) };
+    const owner = ownerOf(context, everyone, "tokens");
+    return { result: await storeOf(context).list(owner) };
   },
 });
 
@@ -80,8 +73,7 @@ export const tokenRevoke = defineCommand({
   mcp: false,
   agent: false,
   run: async ({ id }, context) => {
-    const { person } = context;
-    if (!(await storeOf(context).revoke(id, person.admin ? undefined : person.email))) {
+    if (!(await storeOf(context).revoke(id, revocableBy(context)))) {
       throw new CommandError("not_found", `You have no token with the ID ${id}.`);
     }
     return { result: { id } };

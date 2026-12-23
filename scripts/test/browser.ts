@@ -120,10 +120,6 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
   const signIn = fakeSignIn({
     methods: ["email"],
     emailOf: async (headers) => Promise.resolve(cookieEmail(headers.cookie)),
-    profileOf: async (headers) => {
-      const email = cookieEmail(headers.cookie);
-      return Promise.resolve(email === undefined ? undefined : { email });
-    },
   });
 
   const agent = await createAgent(stack, repoDir, dataDir, options.replies);

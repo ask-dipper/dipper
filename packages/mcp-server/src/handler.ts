@@ -3,7 +3,13 @@
 // the web server's address in DIPPER_WEB_URL, and the public address in DIPPER_PUBLIC_URL that
 // `pnpm tunnel` serves (concept/external-mcp.md).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { serverAddresses, type Config, type Context, type Stores } from "@dipper/core";
+import {
+  serverAddresses,
+  type Config,
+  type Context,
+  type SignInServices,
+  type Stores,
+} from "@dipper/core";
 import {
   hostHeaderValidation,
   localhostOriginValidation,
@@ -28,6 +34,7 @@ type McpRequest = IncomingMessage & {
  * - `challenge`, when set, goes out as WWW-Authenticate on the 401 a request made as nobody gets,
  *   which tells the app how to sign in.
  * - `stores`, when set, records each tool's command call as a usage event.
+ * - `signIn`, when set, ends the credentials of someone taken off access.yaml, and sends invites.
  * - `report` hears about draft files the draft list skipped.
  * - `logError` hears about the server's own failures, such as an access.yaml it can't read, which
  *   the host sees only as an internal error, and about requests the MCP SDK rejected.
@@ -43,12 +50,14 @@ export function mcpHandler<R extends McpRequest>(
   {
     challenge,
     stores,
+    signIn,
     report,
     logError,
     capture,
   }: {
     readonly challenge?: string | undefined;
     readonly stores?: Stores | undefined;
+    readonly signIn?: SignInServices | undefined;
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
     readonly capture?: Context["capture"] | undefined;
@@ -78,7 +87,7 @@ export function mcpHandler<R extends McpRequest>(
       return;
     }
     const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, stores, report, viewHtml, capture };
+    const setup = { config, person, profile, stores, signIn, report, viewHtml, capture };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);
