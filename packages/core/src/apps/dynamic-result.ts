@@ -79,7 +79,7 @@ async function compose(job: Generation, data: string): Promise<string> {
   const contacts = seesContacts(ctx.person.scopes);
   const prompt = contacts ? view.summary.prompt : maskContacts(view.summary.prompt);
   const answer = await writer.generate({ prompt, data, images });
-  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer.usage);
+  await bookGeneration(ctx, ledger, writer, answer.usage);
   return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 6000);
 }
 

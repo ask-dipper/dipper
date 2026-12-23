@@ -24,18 +24,9 @@ export async function atLimit(ctx: Context, ledger: UsageLedger): Promise<boolea
 }
 
 export async function bookGeneration(
-  {
-    ctx,
-    ledger,
-    writer,
-    model,
-  }: {
-    ctx: Context;
-    ledger: UsageLedger;
-    writer: Pick<SummaryWriter, "alert">;
-    model: string;
-  },
-  kind: "overview" | "summary",
+  ctx: Context,
+  ledger: UsageLedger,
+  writer: SummaryWriter,
   usage: LedgerTotals,
 ): Promise<void> {
   const at = ctx.now();
@@ -43,12 +34,12 @@ export async function bookGeneration(
   const { before, after } = await ledger.book([
     {
       ...usage,
-      model,
+      model: writer.model,
       month,
       person: personOf(ctx),
       at: at.toISOString(),
       surface: "chat",
-      conversation: `${kind}:${randomUUID()}`,
+      conversation: `summary:${randomUUID()}`,
     },
   ]);
   if (ctx.caps) {
