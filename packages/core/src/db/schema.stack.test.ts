@@ -1,41 +1,13 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
-import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { readTestStack } from "../config.ts";
+import { testDatabases } from "../test/databases.ts";
 import { CHANGES } from "./changes.ts";
-import { postgres } from "./postgres.ts";
 import { checkSchema, updateSchema } from "./tables.ts";
 
-const ADMIN_URL = readTestStack().databaseUrl;
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
-const urlOf = (database: string): string => ADMIN_URL.replace(/\/dipper$/, `/${database}`);
-
-const admin = new Pool({ connectionString: ADMIN_URL });
-const closing: (() => Promise<void>)[] = [];
-
-const fail = (error: unknown): void => {
-  throw error;
-};
-
-beforeAll(async () => {
-  for (const database of STARTS) {
-    await admin.query(`CREATE DATABASE ${database}`);
-  }
-});
-
-afterAll(async () => {
-  await Promise.all(closing.map(async (close) => close()));
-  await admin.end();
-});
-
-/** A connection to one of the test's databases, closed when the tests end. */
-function connect(database: string) {
-  const sql = postgres(urlOf(database), fail);
-  closing.push(sql.close);
-  return sql;
-}
+const { connect } = testDatabases(...STARTS);
 
 /**
  * The database's shape: each column with its type, nullability, and default, and each index and
