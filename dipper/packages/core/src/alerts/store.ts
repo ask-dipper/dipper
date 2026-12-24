@@ -16,12 +16,12 @@ export interface AlertStore {
   readonly get: (id: string) => Promise<Alert | undefined>;
   /** One owner's alerts, or everyone's, in the order they were created. */
   readonly list: (owner?: string) => Promise<Alert[]>;
-  /** Writes the alert over the one with its id. */
-  readonly update: (alert: StoredAlert) => Promise<void>;
   /**
-   * Sets only the alert's state, and only if the alert was last changed at `prev`, so a change
+   * Writes the alert over the one with its id, if that was last changed at `prev`, so a change
    * made since it was read is kept. Resolves with whether it wrote.
    */
+  readonly update: (alert: StoredAlert, prev: string) => Promise<boolean>;
+  /** Sets only the alert's state, with the same condition and answer as `update`. */
   readonly setState: (id: string, change: StateChange, prev: string) => Promise<boolean>;
   /** Removes the alert and its runs, if there is one. */
   readonly remove: (id: string) => Promise<void>;
@@ -83,11 +83,12 @@ export function memoryAlerts(): AlertStore {
   });
   return {
     ...crud,
-    update: async (alert) => {
-      if (alerts.has(alert.id)) {
+    update: async (alert, prev) => {
+      const unchanged = alerts.get(alert.id)?.updatedAt === isoInstant(prev);
+      if (unchanged) {
         alerts.set(alert.id, normalize(alert));
       }
-      return Promise.resolve();
+      return Promise.resolve(unchanged);
     },
     list: async (owner) => listMatching((alert) => owner === undefined || alert.owner === owner),
     ...memoryRuns(runs, (id) => alerts.has(id)),

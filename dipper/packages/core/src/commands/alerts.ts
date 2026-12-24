@@ -13,6 +13,7 @@ import {
   RemovedAlert,
   type Alert,
 } from "../alerts/schema.ts";
+import { nextRevision } from "../schedule/store.ts";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { AlertStore, StoredAlert } from "../alerts/store.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -72,10 +73,19 @@ function viewOf(context: Context, alert: Alert): AlertView {
   };
 }
 
+const changedAlert = (): CommandError =>
+  new CommandError(
+    "conflict",
+    "This alert changed while you were editing it. Read it again and retry.",
+  );
+
+/** Writes the alert with its new settings, unless it changed since it was read. */
 async function write(context: Context, alert: StoredAlert): Promise<AlertView> {
   const store = alertsOf(context);
-  const written = { ...alert, updatedAt: context.now().toISOString() };
-  await store.update(written);
+  const written = { ...alert, updatedAt: nextRevision(alert.updatedAt, context.now()) };
+  if (!(await store.update(written, alert.updatedAt))) {
+    throw changedAlert();
+  }
   return viewOf(context, (await store.get(alert.id)) ?? { ...written, lastRun: null });
 }
 
@@ -209,8 +219,16 @@ export const alertPause = defineCommand({
   effects: "write",
   role: "viewer",
   run: async ({ id }, context) => {
-    const { lastRun: _lastRun, ...alert } = await found(context, id);
-    return { result: await write(context, { ...alert, state: "paused", pausedReason: null }) };
+    // Pausing is right whatever else changed meanwhile, so it reads the alert again and retries.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const alert = await found(context, id);
+      const updatedAt = nextRevision(alert.updatedAt, context.now());
+      const paused = { state: "paused", pausedReason: null, updatedAt } as const;
+      if (await alertsOf(context).setState(id, paused, alert.updatedAt)) {
+        return { result: viewOf(context, { ...alert, ...paused }) };
+      }
+    }
+    throw changedAlert();
   },
 });
 

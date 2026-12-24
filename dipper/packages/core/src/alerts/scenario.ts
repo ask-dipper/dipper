@@ -56,9 +56,10 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
   // A run of an alert that is gone is dropped.
   await store.addRun("gone", { ...falseRun, at: "2026-11-19T14:00:00.000Z", outcome: "true" });
   const [first] = await store.list(SAM);
+  const updated: boolean[] = [];
   if (first !== undefined) {
     const { lastRun: _lastRun, ...stored } = first;
-    await store.update({
+    const renamed: StoredAlert = {
       ...stored,
       name: "Renamed",
       note: "Check the Meta campaigns",
@@ -66,12 +67,16 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
       pausedReason: "Its check failed for 7 days.",
       app: "weekly-sales",
       updatedAt: "2026-11-19T15:00:00.000Z",
-    });
+    };
+    updated.push(await store.update(renamed, first.updatedAt));
+    updated.push(await store.update({ ...renamed, name: "Too late" }, first.updatedAt));
   }
-  await store.update(alert("never-made", SAM, "2026-11-19T15:00:00.000Z"));
+  updated.push(await store.update(alert("never-made", SAM, B_MADE), B_MADE));
   const expired = { state: "expired", pausedReason: null, updatedAt: EXPIRED_AT } as const;
   const paused = { state: "paused", pausedReason: "Too late", updatedAt: EXPIRED_AT } as const;
   const answers = {
+    // Settings are written only over an alert nobody changed since it was read.
+    updated,
     // A state is set only on an alert nobody changed since it was read.
     setState: [
       await store.setState("b", expired, B_MADE),
@@ -98,6 +103,7 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
 }
 
 export const ALERT_ANSWERS = {
+  updated: [true, false, false],
   setState: [true, false, false],
   sam: [
     {

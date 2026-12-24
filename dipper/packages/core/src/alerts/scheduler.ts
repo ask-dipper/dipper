@@ -30,6 +30,7 @@ import {
 } from "./decide.ts";
 import type { Alert, AlertQuery, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
 import type { Alone } from "../schedule/lease.ts";
+import { nextRevision } from "../schedule/store.ts";
 import type { AlertStore } from "./store.ts";
 
 /** Enough of an alert's runs to see a week of failures at one run an hour. */
@@ -126,7 +127,7 @@ async function setState(parts: Parts, alert: Alert, state: NewState): Promise<bo
   if (alert.state !== "active") {
     return false;
   }
-  const change = { ...state, updatedAt: parts.at.toISOString() };
+  const change = { ...state, updatedAt: nextRevision(alert.updatedAt, parts.at) };
   return parts.store.setState(alert.id, change, alert.updatedAt);
 }
 

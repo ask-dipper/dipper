@@ -7,6 +7,11 @@ export function isoInstant(at: string): string {
   return new Date(at).toISOString();
 }
 
+/** Give an edit a new revision even if two changes happened within one clock tick. */
+export function nextRevision(previous: string, at: Date): string {
+  return new Date(Math.max(new Date(previous).getTime() + 1, at.getTime())).toISOString();
+}
+
 export interface MemoryItemSpec<Stored, Hydrated> {
   readonly normalize: (item: Stored) => Stored;
   readonly hydrate: (item: Stored) => Hydrated;

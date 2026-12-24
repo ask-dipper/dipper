@@ -19,7 +19,7 @@ const CREATE = `INSERT INTO alert (id, owner, name, note, query, check_sql, sche
 const UPDATE = `UPDATE alert SET owner = $2, name = $3, note = $4, query = $5::jsonb,
     check_sql = $6, schedule = $7, channel = $8, options = $9::jsonb, app = $10, state = $11,
     paused_reason = $12, created_at = $13, updated_at = $14
-  WHERE id = $1`;
+  WHERE id = $1 AND updated_at = $15::timestamptz RETURNING id`;
 const SET_STATE = `UPDATE alert SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
 const GET = `SELECT ${COLUMNS} FROM alert a WHERE a.id = $1`;
@@ -69,9 +69,8 @@ export function sqlAlerts(sql: Sql): AlertStore {
   });
   return {
     ...crud,
-    update: async (alert) => {
-      await sql.query(UPDATE, valuesOf(alert));
-    },
+    update: async (alert, prev) =>
+      (await sql.query(UPDATE, [...valuesOf(alert), prev])).rows.length > 0,
     list: async (owner) => rowsOf(Alert, (await sql.query(LIST, [owner ?? null])).rows),
     addRun: async (id, { at, outcome, row, asOf, error, sent }) => {
       const json = row === null ? null : JSON.stringify(row);
