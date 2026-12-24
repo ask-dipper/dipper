@@ -15,7 +15,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.connections import connections
 from analytics_client_config.environments import ENVIRONMENTS, RUNTIME_ENVIRONMENTS
@@ -91,11 +90,9 @@ _SLUG = re.compile(r"[a-z][a-z0-9-]{0,39}")
 
 SOURCE_NAMES = DEFAULT_REGISTRY.source_names
 CONNECTORS = DEFAULT_REGISTRY.connectors
-CONNECTION_CONNECTORS = DEFAULT_REGISTRY.connection_connectors
 CONNECTION_SOURCES = DEFAULT_REGISTRY.connection_sources
 LANES = DEFAULT_REGISTRY.lanes
 HISTORY_TRIM_SOURCES = DEFAULT_REGISTRY.history_trim_sources
-WEEKLY_AUDIT_SOURCES = DEFAULT_REGISTRY.weekly_audit_sources
 SAMPLE_SOURCES = DEFAULT_REGISTRY.samples
 
 
@@ -204,13 +201,7 @@ def parse(
     version = root.raw("version")
     if type(version) is not int or version != VERSION:
         raise root.error(f"must be {VERSION}", "version")
-    zone = root.text("reporting_time_zone")
-    try:
-        if zone != "UTC" and ("/" not in zone or zone.startswith(("posix/", "right/"))):
-            raise ValueError
-        _ = ZoneInfo(zone)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise root.error("must be an IANA time zone", "reporting_time_zone") from None
+    zone = root.time_zone("reporting_time_zone")
     warehouse = root.text("warehouse")
     if warehouse not in WAREHOUSES:
         raise root.error(f"must be one of {', '.join(WAREHOUSES)}", "warehouse")
@@ -257,7 +248,6 @@ __all__ = [
     "AUDIT_SLOTS",
     "CADENCES",
     "CONFIG_VARIABLE",
-    "CONNECTION_CONNECTORS",
     "CONNECTION_SOURCES",
     "CONNECTORS",
     "DEFAULT_PATH",
@@ -272,7 +262,6 @@ __all__ = [
     "SOURCE_NAMES",
     "TIMED",
     "WAREHOUSES",
-    "WEEKLY_AUDIT_SOURCES",
     "Alerts",
     "Audit",
     "AuditSlot",

@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from datetime import date
 from typing import cast
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.lanes import Cadence, Lane, in_lane
 
@@ -98,6 +99,18 @@ class Reader:
         if type(value) is not date:
             raise self.error("must be a date, such as 2024-01-01", key)
         return value
+
+    def time_zone(self, key: str) -> str:
+        zone = self.text(key)
+        named = zone == "UTC" or "/" in zone
+        try:
+            if not named or zone.startswith(("posix/", "right/")):
+                raise ValueError
+            _ = ZoneInfo(zone)
+        # A folder of zones, such as America/Indiana, is an OSError.
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise self.error("must be an IANA time zone", key) from None
+        return zone
 
     def cadence(self, key: str, lane: Lane) -> Cadence:
         allowed = in_lane(lane)

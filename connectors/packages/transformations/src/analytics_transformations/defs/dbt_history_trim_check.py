@@ -12,7 +12,7 @@ from analytics_client_config.run_tags import RULES_LANE, startable_tags
 from analytics_transformations.client_project import ProjectError, client_project
 from analytics_transformations.dbt_runs import Where, parse_build
 from analytics_transformations.defs.dbt_docs import docs_namespace
-from analytics_transformations.manifest_values import mapping, read_json, sequence, text
+from analytics_transformations.manifest_values import descendants, mapping, read_json
 
 JOB_NAME = "dbt_history_trim_check"
 OP_NAME = "check_history_trim_project"
@@ -23,27 +23,18 @@ def check_manifest(raw: object, source: str, dataset: str) -> None:
     """Refuse downstream relations that can keep rows after an ordinary build."""
     manifest = mapping(raw)
     nodes = mapping(manifest["nodes"])
-    children = mapping(manifest["child_map"])
-    roots = mapping(manifest["sources"])
-    pending = [
+    trimmed = [
         key
-        for key, value in roots.items()
+        for key, value in mapping(manifest["sources"]).items()
         if (node := mapping(value)).get("source_name") == source
         or str(node.get("schema")).lower() == dataset.lower()
     ]
-    if not pending:
+    if not trimmed:
         raise ValueError(
             f"The project does not declare a dbt source for {source} ({dataset})"
         )
-    visited: set[str] = set()
-    while pending:
-        name = pending.pop()
-        if name in visited:
-            continue
-        visited.add(name)
-        if name in nodes:
-            _check_node(name, mapping(nodes[name]))
-        pending.extend(text(child) for child in sequence(children.get(name, [])))
+    for name in sorted(descendants(manifest, trimmed) & nodes.keys()):
+        _check_node(name, mapping(nodes[name]))
 
 
 def _check_node(name: str, node: dict[str, object]) -> None:

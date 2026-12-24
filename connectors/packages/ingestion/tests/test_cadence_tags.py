@@ -4,7 +4,7 @@ from pathlib import Path
 
 import dagster as dg
 import pytest
-from analytics_client_config import FASTEST, LANES, TIMED, WEEKLY_AUDIT_SOURCES
+from analytics_client_config import DEFAULT_REGISTRY, FASTEST, LANES, TIMED
 from analytics_client_config.lanes import in_lane
 from analytics_client_config.run_tags import (
     CADENCE_SETTING,
@@ -91,8 +91,11 @@ def _check_audit_schedules(
         for d in default_registry().declarations.values()
         if any(rule.fastest == "weekly" or rule.weekly_days for rule in d.reads)
     }
-    assert expected_weekly == WEEKLY_AUDIT_SOURCES
-    assert weekly_sources == WEEKLY_AUDIT_SOURCES
+    declared_weekly = {
+        d.name for d in DEFAULT_REGISTRY.declarations.values() if d.weekly_audit
+    }
+    assert expected_weekly == declared_weekly
+    assert weekly_sources == declared_weekly
 
 
 def test_every_schedule_has_a_description_and_sources_have_valid_tags(

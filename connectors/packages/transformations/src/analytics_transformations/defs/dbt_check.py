@@ -66,7 +66,6 @@ from analytics_transformations.dbt_runs import (
     unloaded,
 )
 from analytics_transformations.dbt_state import (
-    MANIFEST,
     KeptBuild,
     changed,
     draft_changes,
@@ -215,14 +214,6 @@ def _build(
     _still_kept(env, plan)
 
 
-def _deferred(plan: _Plan) -> object:
-    """The kept build's manifest a build that deferred to it read from."""
-    state = plan.narrowing.state
-    if not plan.narrowing.defer or state is None:
-        return None
-    return read_json(state / MANIFEST)
-
-
 def _still_kept(env: Mapping[str, str], plan: _Plan) -> None:
     if plan.kept is not None and not still_kept(env, plan.deferred_to, plan.kept):
         raise RuntimeError(
@@ -268,7 +259,8 @@ def run_check(env: Mapping[str, str], draft: CheckConfig, *, build: bool) -> Rep
                     )
                 step = "rules"
                 check_compiled(
-                    read_json(where.target / "manifest.json"), state=_deferred(plan)
+                    read_json(where.target / "manifest.json"),
+                    state=plan.kept.manifest if plan.kept else None,
                 )
         except (RuntimeError, ValueError) as error:
             nodes = results(where.target)

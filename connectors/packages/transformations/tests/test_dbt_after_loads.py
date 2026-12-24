@@ -1,6 +1,7 @@
 """The tables a build after loads leaves in place (ADR 0086), read from
 manifests alone."""
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,12 @@ def _left(
     before = kept or dbt_state.KeptBuild(Path("state"), (), loads=LOADS)
     now = Unloaded(present_tables=present, loads=LOADS if loads is None else loads)
     return dbt_after_loads.unchanged(manifest, before, now).tables
+
+
+def _kept_unit_test(test: Mapping[str, object]) -> dbt_state.KeptBuild:
+    """A kept build whose unit test said ``test``."""
+    manifest = {"nodes": {}, "unit_tests": {UNIT_TEST: test}}
+    return dbt_state.KeptBuild(Path("state"), (), manifest=manifest, loads=LOADS)
 
 
 def test_tables_whose_raw_datasets_have_no_new_load_are_left_in_place() -> None:
@@ -153,8 +160,7 @@ def test_a_generic_test_whose_failure_table_moves_runs_again() -> None:
     kept = dbt_state.KeptBuild(
         Path("state"),
         (),
-        uncompared={test: ["model.p.fct_a"]},
-        failure_tables={test: "audit.unique_id"},
+        manifest={"nodes": {test: {**node, "relation_name": "audit.unique_id"}}},
         loads=LOADS,
     )
     now = Unloaded(present_tables=TABLES, loads=LOADS)
@@ -232,9 +238,7 @@ def test_a_table_downstream_of_a_seed_dbt_compares_by_path_is_built() -> None:
 def test_unchanged_unit_test_does_not_force_unrelated_view_tests() -> None:
     test = {"depends_on": {"nodes": ["model.p.stg_a"]}, "expect": {"rows": [1]}}
     manifest = {**_tables(), "unit_tests": {UNIT_TEST: test}}
-    kept = dbt_state.KeptBuild(
-        Path("state"), (), loads=LOADS, unit_tests={UNIT_TEST: test}
-    )
+    kept = _kept_unit_test(test)
     views = ("model.p.stg_a", "model.p.stg_o")
     orders = Unloaded(views=views, loads={**LOADS, ORDERS: "raw_orders=6:3"})
     ads = Unloaded(views=views, loads={**LOADS, ADS: "raw_ads=8:2"})
@@ -254,13 +258,9 @@ def test_unchanged_unit_test_does_not_force_unrelated_view_tests() -> None:
 def test_a_table_whose_unit_test_is_new_or_changed_is_built() -> None:
     test = {"depends_on": {"nodes": ["model.p.fct_a"]}, "expect": {"rows": [1]}}
     manifest = {**_tables(), "unit_tests": {UNIT_TEST: test}}
-    same = dbt_state.KeptBuild(
-        Path("state"), (), loads=LOADS, unit_tests={UNIT_TEST: test}
-    )
+    same = _kept_unit_test(test)
     other = {**test, "expect": {"rows": [999]}}
-    changed = dbt_state.KeptBuild(
-        Path("state"), (), loads=LOADS, unit_tests={UNIT_TEST: other}
-    )
+    changed = _kept_unit_test(other)
 
     assert "model.p.fct_a" in _left(manifest, kept=same)
     # dbt runs a unit test only when it builds the test's model.
@@ -283,8 +283,10 @@ def test_a_table_whose_sql_may_read_the_warehouse_unseen_is_built(sql: str) -> N
 
 
 def test_tables_downstream_of_a_node_that_reads_another_node_are_built() -> None:
-    reads = {"model.p.stg_o": ["model.client.orders"]}
-    kept = dbt_state.KeptBuild(Path("state"), (), uncompared=reads, loads=LOADS)
+    reads = {"model.p.stg_o": {"depends_on": {"nodes": ["model.client.orders"]}}}
+    kept = dbt_state.KeptBuild(
+        Path("state"), (), manifest={"nodes": reads}, loads=LOADS
+    )
 
     assert _left(_tables(), kept=kept) == ("model.p.fct_a",)
 

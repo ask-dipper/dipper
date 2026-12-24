@@ -136,7 +136,7 @@ snapshots and rereads recent days once a day
 ([ADR 0077](../../../docs/adrs/0077-pair-source-refreshes-with-described-audit-schedules.md)).
 A source may also set `schedule.audits.daily.at` (when running faster than
 daily on windowed tables) and `schedule.audits.weekly.at` (on sources with a
-Sunday weekly audit, listed in `WEEKLY_AUDIT_SOURCES`) to override
+Sunday weekly audit, `<prefix>_weekly_audit_schedule`) to override
 the audit schedule's start time; omitted, the toolkit runs daily audits at
 `06:xx` and Sunday weekly audits at `01:xx`.
 
