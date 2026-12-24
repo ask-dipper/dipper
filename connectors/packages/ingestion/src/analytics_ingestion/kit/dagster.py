@@ -29,6 +29,7 @@ from datetime import UTC, datetime, time, timedelta
 
 import dagster as dg
 from analytics_client_config import LANES, AuditSlot, Cadence, Refresh
+from analytics_client_config.calendars import MINUTES
 from analytics_client_config.lanes import in_lane
 from analytics_client_config.run_tags import (
     CADENCE_SETTING,
@@ -69,11 +70,6 @@ DEFAULT_MAX_RUNTIME = timedelta(hours=1)
 # before.
 NIGHTLY_HOUR = 1
 REFRESH_HOUR = 6
-_STEP_MINUTES: Mapping[Cadence, int] = {
-    "every_5_minutes": 5,
-    "every_15_minutes": 15,
-    "every_30_minutes": 30,
-}
 
 
 def cron(
@@ -84,10 +80,13 @@ def cron(
     A daily or weekly run starts at ``at`` when the client names it.
     Otherwise the minute is a stable offset derived from the name, so
     schedules at one cadence do not all start together, in ``hour``. Weekly
-    runs fall on Sunday."""
+    runs fall on Sunday. Sub-hourly runs use the same intervals as calendar
+    validation. An unsupported cadence raises rather than running daily."""
     offset = zlib.crc32(name.encode())
-    if cadence in _STEP_MINUTES:
-        step = _STEP_MINUTES[cadence]
+    step = MINUTES.get(cadence)
+    if step is None or (step >= 60 and cadence not in ("hourly", "daily", "weekly")):
+        raise ValueError(f"Unknown cadence {cadence!r}; expected {', '.join(MINUTES)}")
+    if step < 60:
         return f"{offset % step}-59/{step} * * * *"
     minute = offset % 60
     if cadence == "hourly":
