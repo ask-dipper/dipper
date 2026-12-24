@@ -41,9 +41,14 @@ COMPOSE_FILE=${COMPOSE_FILE%%:*}:-:${COMPOSE_FILE#*:} \
   bash stack/cube-settings.sh docker compose "$@"
 COMPOSE
 }
+# Node passes an empty program, so an unreadable check must stop here.
+check=$(bash stack/lake-check.sh)
+if [[ -z $check ]]; then
+  echo "stack/lake-check.sh gave no check to run. Nothing was changed." >&2
+  exit 1
+fi
 # The running Cube and the client's .env stay as they are until this passes.
-if [[ $1 == disk ]] &&
-  ! cube run --rm --no-deps -T --entrypoint node cube -e "$(bash stack/lake-check.sh)"; then
+if [[ $1 == disk ]] && ! cube run --rm --no-deps -T --entrypoint node cube -e "$check"; then
   echo "The lake on $2 failed its check. The client's .env and Cube are unchanged. Keep launches paused, correct what is named above, and run this again. To go back instead, $back." >&2
   exit 1
 fi

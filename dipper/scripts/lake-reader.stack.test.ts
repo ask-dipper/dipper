@@ -179,7 +179,7 @@ it("switches only to a volume that holds the lake its catalog describes", async 
     const { status, stdout, stderr } = spawnSync(
       "env",
       [...set, "bash", "stack/lake-reader.sh", "disk", volume],
-      { cwd: ROOT, encoding: "utf8" },
+      { cwd: ROOT, encoding: "utf8", timeout: 100_000 },
     );
     const text = stdout + stderr;
     expect(text).not.toContain(PASSWORD);
@@ -205,6 +205,7 @@ it("switches only to a volume that holds the lake its catalog describes", async 
   const refuses = async (volume: string, reason: string) => {
     const refused = move(volume);
     expect(refused.text).toContain(reason);
+    expect(refused.text).toContain("Keep launches paused");
     expect(refused.status).toBe(1);
     expect(await settings()).toBe(before);
     expect(cube()).toBe(running);
@@ -242,6 +243,24 @@ it("switches only to a volume that holds the lake its catalog describes", async 
   psql("ALTER ROLE ducklake_reader PASSWORD 'changed'");
   await refuses(second, "Couldn't read the lake's catalog (28P01)");
   psql(`ALTER ROLE ducklake_reader PASSWORD '${PASSWORD}'`);
+
+  // The login works, but one catalog table is closed to it.
+  psql("REVOKE SELECT ON lake.ducklake_delete_file FROM ducklake_reader");
+  await refuses(second, "Couldn't read the lake's catalog (42501)");
+  psql("GRANT SELECT ON lake.ducklake_delete_file TO ducklake_reader");
+
+  // A lake whose rows are all stored in its catalog.
+  psql(
+    "CREATE TABLE lake.kept AS SELECT * FROM lake.ducklake_data_file; DELETE FROM lake.ducklake_data_file",
+  );
+  psql(
+    "CREATE TABLE lake.kept_deletes AS SELECT * FROM lake.ducklake_delete_file; DELETE FROM lake.ducklake_delete_file",
+  );
+  await refuses(second, "stored in the catalog itself");
+  psql("INSERT INTO lake.ducklake_data_file SELECT * FROM lake.kept; DROP TABLE lake.kept");
+  psql(
+    "INSERT INTO lake.ducklake_delete_file SELECT * FROM lake.kept_deletes; DROP TABLE lake.kept_deletes",
+  );
 
   expect(move(second)).toMatchObject({ status: 0 });
   expect(cube()).toEndWith(`healthy ${second}`);

@@ -28,16 +28,18 @@ const FILES = `
 
 async function readCatalog() {
   // The PG settings come from the client's .env. The server's own error can repeat them.
-  const client = new Client({ connectionTimeoutMillis: 15_000 });
+  const client = new Client({ connectionTimeoutMillis: 15_000, query_timeout: 60_000 });
   try {
     await client.connect();
     const roots = await client.query(ROOT);
     const files = await client.query(FILES);
-    await client.end();
     return { root: roots.rows[0]?.value, files: files.rows };
   } catch (error) {
     const code = /^[A-Z0-9_]+$/u.test(error?.code ?? "") ? ` (${error.code})` : "";
-    throw new Error(`Couldn't read the lake's catalog${code}. Check the client's PG settings.`);
+    throw new Error(`Couldn't read the lake's catalog${code}. Check the client's PG settings and what that login may read.`);
+  } finally {
+    // An open connection would keep this running. Don't wait for a server that has stopped answering.
+    client.end().catch(() => undefined);
   }
 }
 
@@ -94,7 +96,7 @@ async function check() {
     );
   }
   if (files.length === 0) {
-    throw new Error("The lake's catalog lists no files.");
+    throw new Error("The lake's catalog lists no files. Any rows it has are stored in the catalog itself, so nothing here can show that this is the right volume.");
   }
   const problems = files.flatMap((row) => {
     const path = pathOf(row);
@@ -116,6 +118,6 @@ async function check() {
 
 check().catch((error) => {
   console.error(error.message);
-  process.exitCode = 1;
+  process.exit(1);
 });
 JS
