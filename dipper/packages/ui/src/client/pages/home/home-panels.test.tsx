@@ -92,3 +92,29 @@ it("moves the keyboard to Add when the item itself was removed", async () => {
     expect(document.activeElement?.textContent).toBe("Add");
   });
 });
+
+it("reads the period and the layout again with the numbers", async () => {
+  const base = desktopApi();
+  let last = "2026-11-05";
+  let layouts = 0;
+  const api = desktopApi(
+    {},
+    {
+      getHomeLayout: async () => {
+        layouts += 1;
+        return base.getHomeLayout();
+      },
+      listHomeMetrics: async () => {
+        const home = await base.listHomeMetrics();
+        return { ...home, period: { ...home.period, current: { first: "2026-10-30", last } } };
+      },
+    },
+  );
+  show(api);
+  const refresh = await screen.findByRole("button", { name: "Refresh the numbers" });
+  await screen.findByTitle(/Oct 30.+Nov 5/);
+  last = "2026-11-06";
+  fireEvent.click(refresh);
+  await screen.findByTitle(/Oct 30.+Nov 6/);
+  expect(layouts).toBe(2);
+});

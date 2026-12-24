@@ -86,8 +86,11 @@ function useNumbers({ api, reload }: PageProps) {
     report,
     onNumbers,
     revision,
+    /** The day may have changed since Home opened, so read the period and chart dates too. */
     refresh: () => {
       refresh((v) => v + 1);
+      refreshList((v) => v + 1);
+      reload();
     },
     refreshNumbers: () => {
       refreshList((v) => v + 1);
