@@ -42,7 +42,6 @@ it("teaches the document steps the chat prompt no longer carries", async () => {
     "document.block.add",
     "{{metric:",
     "position",
-    "b1",
     "dataset.run",
   ]) {
     expect(document).toContain(step);

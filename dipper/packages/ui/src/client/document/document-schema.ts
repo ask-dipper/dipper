@@ -1,6 +1,7 @@
 // The Notebook editor's document: one Tiptap node per app block, so a block keeps its ID through
 // every edit, and the text inside a block is read from and written to its stored Markdown.
 import {
+  newBlockId,
   splitInlineMetricParts,
   type Component,
   type DocumentBlock,
@@ -163,9 +164,12 @@ function blockContent(block: DocumentBlock): JSONContent {
   }
 }
 
-/** An editor document needs a block to type in, so one with none opens on a blank paragraph. */
+/**
+ * An editor document needs a block to type in, so one with none opens on a blank paragraph. Its ID
+ * is new on each page, so two people who start in the same empty document each add a block.
+ */
 const orBlank = (blocks: readonly DocumentBlock[]): readonly DocumentBlock[] =>
-  blocks.length > 0 ? blocks : [{ id: "b1", type: "text", text: "" }];
+  blocks.length > 0 ? blocks : [{ id: newBlockId(), type: "text", text: "" }];
 
 export function documentContent(blocks: readonly DocumentBlock[]): JSONContent {
   return { type: "doc", content: orBlank(blocks).map(blockContent) };

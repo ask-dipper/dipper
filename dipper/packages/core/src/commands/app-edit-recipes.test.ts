@@ -25,10 +25,13 @@ beforeEach(async () => {
   );
 });
 
+const addText = { op: "document.block.add", block: { id: "b1", type: "text", text: "" } };
+
 describe("component.copy", () => {
   it("copies a component with its dataset into a document", async () => {
     const result = resultOf(
       await edit("li@acme.com", "review", [
+        addText,
         { op: "component.copy", from: "sales", component: "margin", position: 0 },
         { op: "component.copy", from: "sales", component: "margin" },
       ]),
@@ -54,6 +57,7 @@ describe("component.copy", () => {
       },
       // The draft holds the ordinary ops, never the recipe.
       changes: [
+        { op: { op: "document.block.add" } },
         { op: { op: "dataset.add" } },
         { op: { op: "document.block.add" } },
         { op: { op: "document.block.add" } },
@@ -88,6 +92,10 @@ describe("component.copy", () => {
 });
 
 describe("document.metric.insert", () => {
+  beforeEach(async () => {
+    resultOf(await edit("li@acme.com", "review", [addText]));
+  });
+
   it("writes the value's token and the dataset behind it", async () => {
     const insert = { op: "document.metric.insert", block: "b1", metric: "orders.count" };
     const result = resultOf(

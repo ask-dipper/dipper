@@ -338,9 +338,13 @@ function dropOthers(tr: Transaction, ids: ReadonlySet<string>): void {
 
 /**
  * Shows blocks that came from the server. Blocks that did not change keep their nodes, so their
- * charts stay drawn, and the caret stays at its words.
+ * charts stay drawn, and the caret stays at its words, in a block that `renamed` gives another ID too.
  */
-export function showBlocks(state: EditorState, blocks: readonly DocumentBlock[]): Transaction {
+export function showBlocks(
+  state: EditorState,
+  blocks: readonly DocumentBlock[],
+  renamed: ReadonlyMap<string, DocumentBlock> = new Map(),
+): Transaction {
   const { tr, doc } = state;
   const next = blockNodes(state.schema, blocks);
   const ids = new Set(next.map(idOf));
@@ -356,5 +360,7 @@ export function showBlocks(state: EditorState, blocks: readonly DocumentBlock[])
     pos += tr.doc.child(index).nodeSize;
   }
   rememberBlocks(tr.doc, blocks);
-  return tr.docChanged ? putCaret(tr.setMeta(FROM_SERVER, true), caretOf(state)) : tr;
+  const caret = caretOf(state);
+  const at = caret && { ...caret, id: renamed.get(caret.id)?.id ?? caret.id };
+  return tr.docChanged ? putCaret(tr.setMeta(FROM_SERVER, true), at) : tr;
 }

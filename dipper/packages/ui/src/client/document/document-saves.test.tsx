@@ -1,6 +1,6 @@
 // Tests for typing in a document while saves, refusals, and other people's edits come back.
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 import { sampleApi } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -411,6 +411,180 @@ describe("typing in a document while the server answers", () => {
     await answer(true);
     press("z", { ctrlKey: true });
     expect(lines()).toEqual(["text: Two", "text: One, by them"]);
+  });
+
+  it("keeps both people's words when they start in the same empty document", async () => {
+    const { saves, serve, settle } = open([]);
+    caretIn(caret()[0]);
+    type("Mine");
+    const [op] = saves[0]?.ops ?? [];
+    const id = op?.op === "document.block.add" ? op.block.id : "";
+    // Their page opened on a blank paragraph too, so the two must never share an ID.
+    expect(id).not.toBe("b1");
+    await settle(0, true);
+    await serve([text(id, "M"), text("theirs", "Theirs")]);
+    expect(lines()).toEqual(["text: Mine", "text: Theirs"]);
+    expect(caret()).toEqual([id, "Mine".length]);
+  });
+
+  it("keeps the caret out of the first block someone else adds to an empty document", async () => {
+    const { saves, serve } = open([]);
+    const [id] = caret();
+    caretIn(id);
+    await serve([text("theirs", "Theirs")]);
+    expect(lines()).toEqual(["text: Theirs", "text:"]);
+    expect(caret()).toEqual([id, 0]);
+    await serve([text("theirs", "Theirs, longer"), text("more", "More")]);
+    expect(lines()).toEqual(["text: Theirs, longer", "text: More", "text:"]);
+    // The line to write on is nothing to save until there are words in it.
+    leave();
+    expect(saves).toEqual([]);
+    caretIn(id);
+    type("M");
+    expect(saves.map((save) => save.ops)).toEqual([
+      [{ op: "document.block.add", position: 2, block: text(id, "M") }],
+    ]);
+  });
+
+  it("keeps a menu open on the blank paragraph when someone else adds the first block", async () => {
+    const { serve } = open([]);
+    const [id] = caret();
+    caretIn(id);
+    press("/");
+    expect(screen.getByRole("listbox")).toBeDefined();
+    await serve([text("theirs", "Theirs")]);
+    fireEvent.click(screen.getByRole("option", { name: /Bulleted list/ }));
+    type("Mine");
+    expect(lines()).toEqual(["text: Theirs", "bullet: Mine"]);
+  });
+
+  it("keeps words in a joined block that was edited before the join is refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 3);
+    type(", ");
+    caretIn("a");
+    press("Enter");
+    type("Two more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One,", "text: Two more", "text: Two"]);
+  });
+
+  it("saves nothing for the blank paragraph an empty document opens on", async () => {
+    const { saves, serve, close } = open([]);
+    caretIn(caret()[0]);
+    leave();
+    await serve([]);
+    close();
+    expect(saves).toEqual([]);
+  });
+
+  it("leaves no block in a document that is cleared", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    act(() => {
+      page().commands.clearContent(true);
+    });
+    expect(saves[0]?.ops.map(({ op }) => op)).toEqual([
+      "document.block.remove",
+      "document.block.remove",
+    ]);
+    await settle(0, true);
+    await serve([]);
+    expect(lines()).toEqual(["text:"]);
+    caretIn(caret()[0]);
+    type("New");
+    expect(saves[1]?.ops.map(({ op }) => op)).toEqual(["document.block.add"]);
+  });
+
+  it("shows joined words once when they were split again before the join was refused", async () => {
+    const { saves, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 3);
+    press("Enter");
+    caretIn(caret()[0]);
+    type(" more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "text: Two more"]);
+    expect(caret()).toEqual(["b", "Two more".length]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "Two more")]);
+  });
+
+  it("loses no words when joined words were split elsewhere before the join was refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 4);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: OneT", "text: wo"]);
+  });
+
+  it("keeps joined words when a paragraph is added below them before the join is refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a");
+    press("Enter");
+    type("New");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "text: New", "text: Two"]);
+  });
+
+  it("puts back a removed block whose words the split block above also has", async () => {
+    const { settle } = open([text("a", "Sales rose a lot"), text("b", "a")]);
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "b"));
+    });
+    caretIn("a", "Sales rose".length);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: Sales rose", "text:  a lot", "text: a"]);
+  });
+
+  it("puts a joined heading back as a heading when it was split again", async () => {
+    const { settle } = open([
+      text("a", "One"),
+      { id: "b", type: "heading", level: 2, text: "Two" },
+    ]);
+    caretIn("b", 0);
+    act(() => {
+      page().commands.joinBackward();
+    });
+    expect(lines()).toEqual(["text: OneTwo"]);
+    caretIn("a", 3);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "heading: Two"]);
+  });
+
+  it("keeps and saves words typed in a block that someone else removed", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b");
+    type(" typed");
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One", "text: Two typed"]);
+    expect(caret()).toEqual(["b", "Two typed".length]);
+    leave();
+    await settle(0, true);
+    expect(saves.map((save) => save.ops)).toEqual([
+      [{ op: "document.block.add", position: 1, block: text("b", "Two typed") }],
+    ]);
+  });
+
+  it("keeps words typed in a block whose removal the page hears of from a refused save", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b");
+    type(" typed");
+    leave();
+    await settle(0, false);
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One", "text: Two typed"]);
+    leave();
+    expect(saves.at(-1)?.ops).toEqual([
+      { op: "document.block.add", position: 1, block: text("b", "Two typed") },
+    ]);
   });
 
   it("saves words typed just before the page closes", () => {
