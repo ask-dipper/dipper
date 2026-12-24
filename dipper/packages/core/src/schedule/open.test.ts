@@ -1,6 +1,8 @@
 // The scheduled passes over stores in memory: what each does without the web server, what is kept
 // and logged of it, and that two processes never make the same one at once.
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith } from "../commands/client-repo.ts";
 import type { Alert } from "../alerts/schema.ts";
@@ -10,7 +12,7 @@ import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
 import type { OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "./pass-scenario.ts";
@@ -287,6 +289,67 @@ describe("schedule.run", () => {
       ).toMatchObject({ ok });
       expect(await runCommand("schedule.status", {}, as(open(), email))).toMatchObject({ ok });
     }
+  });
+});
+
+describe("an alert on personal data, whose owner may see it", () => {
+  const EMAIL = "jane.doe@example.com";
+  const personal = { pii: true };
+  const run = async (days: number) => {
+    setSystemTime(new Date(NOW.getTime() + days * 24 * 60 * 60_000));
+    await open().onTimer("alerts", turn);
+  };
+  const said = () => mails.map(({ text }) => text).join("\n");
+
+  beforeEach(async () => {
+    const access = `people:
+  - { email: sam@acme.com, role: viewer, groups: [finance], scopes: [pii] }
+  - { email: nia@acme.com, role: viewer, admin: true, groups: [finance] }
+groups: { finance: Finance }
+`;
+    await writeFile(join(config.repoDir, "access.yaml"), access);
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure", type: "number" },
+      { name: "orders.email", kind: "dimension", type: "string", meta: personal },
+      { name: "orders.birthday", kind: "dimension", type: "time", meta: personal },
+    ]);
+  });
+
+  it("keeps the values a failed check quotes out of the emails and what an admin reads", async () => {
+    await stores.alerts.create({
+      ...LOW,
+      query: { dimensions: ["orders.email"] },
+      sql: "SELECT CAST(orders_email AS INTEGER) > 1 AS triggered FROM result",
+      schedule: "0 9 * * *",
+    });
+    for (let day = 0; day < 8; day++) {
+      fake.replies.push(
+        cubeReply([{ "orders.email": EMAIL }], { dimensions: { "orders.email": "Email" } }),
+      );
+      await run(day);
+    }
+    expect(mails.map(({ subject }) => subject)).toEqual([
+      "Alert not running: Orders are low",
+      "Alert paused: Orders are low",
+    ]);
+    expect(said()).not.toContain(EMAIL);
+    expect(said()).toContain("It reads personal data, so the error isn't sent.");
+    const admin = { ...fake.as("nia@acme.com", config.repoDir), ...stores };
+    const listed = await runCommand("alert.list", { everyone: true }, admin);
+    expect(listed).toMatchObject({ ok: true, result: [{ state: "paused" }] });
+    expect(JSON.stringify(listed)).not.toContain(EMAIL);
+    // The owner's own history still says what went wrong.
+    expect((await stores.alerts.runs("low", 1))[0]?.error).toContain(EMAIL);
+  });
+
+  it("withholds the values of a check whose moving dates are personal", async () => {
+    const range = { operator: "in_last", count: 7, unit: "day", completed: true } as const;
+    const dates = { dimension: "orders.birthday", range };
+    await stores.alerts.create({ ...LOW, query: { ...LOW.query, dates } });
+    ordersAre(3);
+    await run(0);
+    expect(said()).toContain("The check reads personal data, so its values aren't sent.");
+    expect(said()).not.toContain("Value: 3");
   });
 });
 

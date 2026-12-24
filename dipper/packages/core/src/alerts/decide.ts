@@ -24,7 +24,10 @@ interface Checked {
 }
 interface Failed {
   readonly kind: "failed";
+  /** Why, for the owner's own run history. */
   readonly error: string;
+  /** Why, in words an email and an admin may see: `error` can quote a value the check read. */
+  readonly reason: string;
 }
 export type Outcome = Checked | Failed;
 
@@ -114,7 +117,7 @@ function failed(situation: Situation, outcome: Failed): Decision {
   const first = before.at(-1);
   const days = failures.pauseAfterDays;
   if (first !== undefined && now.getTime() - new Date(first.at).getTime() >= days * DAY_MS) {
-    const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.error}`;
+    const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.reason}`;
     return {
       ...outcome,
       message: "paused",
