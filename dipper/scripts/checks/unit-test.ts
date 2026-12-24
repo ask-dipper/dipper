@@ -110,7 +110,7 @@ export function selectedTests(tests: readonly string[], affected: readonly strin
 async function related(tests: readonly string[], changed: readonly string[]): Promise<string[]> {
   const files = filesToTest(changed, (path) => existsSync(resolve(ROOT, path)));
   const rules = packageRuleTests(files, (folder) => readdirSync(resolve(ROOT, folder)));
-  const known = [...files, ...rules, ...readingTests(files)];
+  const known = [...files, ...rules, ...readingTests(changed)];
   const sources = files.filter((path) => !path.endsWith(".md") && !/\.test\.tsx?$/.test(path));
   if (sources.length === 0) {
     return selectedTests(tests, known);
