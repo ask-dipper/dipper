@@ -4,7 +4,11 @@ Date: 2026-11-22
 
 ## Status
 
-Accepted by the owner on 2026-11-22.
+Accepted by the owner on 2026-11-22. Amended by
+[0069](0069-give-named-connections-to-connectors.md), which names a
+connection's dataset `raw_<source>_<connection>`, and by
+[0070](0070-declare-each-source-once-in-each-package.md), which removes the
+variables that rename a source's dataset, so the tag never follows one.
 
 ## Context
 

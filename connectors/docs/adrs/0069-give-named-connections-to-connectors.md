@@ -9,7 +9,8 @@ found a connector with several sources could not take a second account.
 Replaces the naming and uniqueness rules of
 [0067](0067-let-any-source-have-named-connections.md); the rest of 0067
 stands. Amended by [0081](0081-give-each-google-sheets-tab-its-own-job.md),
-which gives each Google Sheets table its own job.
+which gives each Google Sheets table its own job. Amends the connection
+datasets of [0053](0053-name-each-loads-dataset-on-its-job.md).
 
 ## Context
 

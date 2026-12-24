@@ -63,7 +63,7 @@ rules for implementing those choices.
 | 0050 | [Load a client's published pipes on a schedule](0050-load-a-clients-published-pipes-on-a-schedule.md) | Accepted |
 | 0051 | [Run a pipe's Python in a process of its own](0051-run-a-pipes-python-in-a-process-of-its-own.md) | Accepted; extended by 0092 |
 | 0052 | [Keep a client's dbt project in `transform/`](0052-keep-a-clients-dbt-project-in-transform.md) | Accepted |
-| 0053 | [Name each load's dataset on its job](0053-name-each-loads-dataset-on-its-job.md) | Accepted |
+| 0053 | [Name each load's dataset on its job](0053-name-each-loads-dataset-on-its-job.md) | Accepted; amended by 0069 and 0070 |
 | 0054 | [Run a check beside a load where the warehouse allows](0054-run-a-check-beside-a-load-where-the-warehouse-allows.md) | Superseded by 0057 |
 | 0055 | [Look at a raw dataset through a job](0055-look-at-a-raw-dataset-through-a-job.md) | Accepted; amended in place for the local target (2026-12-06); amended by 0101 |
 | 0056 | [Say why a pipe's run failed](0056-say-why-a-pipes-run-failed.md) | Accepted |
@@ -78,7 +78,7 @@ rules for implementing those choices.
 | 0065 | [Trim source history without turning the source off](0065-trim-history-through-reviewed-named-jobs.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0066 | [Add declared raw columns after an upgrade](0066-add-declared-raw-columns-after-an-upgrade.md) | Accepted; job and sensor amended by 0074 |
 | 0067 | [Let any source have named connections](0067-let-any-source-have-named-connections.md) | Accepted; naming and uniqueness rules superseded by 0069; amended by 0081 |
-| 0068 | [Name a Google Sheets tab by its ID](0068-name-a-google-sheets-tab-by-its-id.md) | Accepted; the list of tabs and the tab drop job superseded by 0071 |
+| 0068 | [Name a Google Sheets tab by its ID](0068-name-a-google-sheets-tab-by-its-id.md) | Accepted; the list of tabs and the tab drop job superseded by 0071; amended by 0081 |
 | 0069 | [Give named connections to connectors](0069-give-named-connections-to-connectors.md) | Accepted; amended by 0081 |
 | 0070 | [Declare each source once in each package](0070-declare-each-source-once-in-each-package.md) | Accepted; amended in place for jobs beside loads and dbt macros (2026-12-23) |
 | 0071 | [List and drop a connection's tables one way](0071-list-and-drop-a-connections-tables-one-way.md) | Accepted; exclusive resource amended in place (2026-12-06) |

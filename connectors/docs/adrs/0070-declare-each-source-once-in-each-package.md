@@ -6,7 +6,9 @@ Date: 2026-12-01
 
 Accepted by the owner on 2026-12-01, after giving two sources named
 connections changed forty files. Amended 2026-12-23 for the jobs a source
-offers beside its loads and for dbt macros.
+offers beside its loads and for dbt macros. Amends
+[0053](0053-name-each-loads-dataset-on-its-job.md): no variable renames a
+source's dataset.
 
 ## Context
 
