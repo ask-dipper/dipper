@@ -10,6 +10,8 @@ which an audit schedule started stopped, a consumer turned a job's refresh
 and audit schedules on together, and the changelog told an upgrading client
 to start each new one. [0040](0040-schedule-sources-by-lane.md) still holds
 for a refresh schedule: it starts stopped.
+[0100](0100-keep-audit-starts-on-custom-calendars.md) amends
+when a running audit skips a start.
 
 ## Context
 

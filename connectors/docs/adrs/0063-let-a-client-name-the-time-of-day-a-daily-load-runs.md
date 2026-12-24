@@ -7,6 +7,8 @@ Date: 2026-11-29
 Accepted by the owner on 2026-11-29. Extended by
 [0077](0077-pair-source-refreshes-with-described-audit-schedules.md), which also
 lets a client name the time of day of a source's companion audit schedules.
+[0100](0100-keep-audit-starts-on-custom-calendars.md) amends
+the zone and day of a scheduled start.
 
 ## Context
 

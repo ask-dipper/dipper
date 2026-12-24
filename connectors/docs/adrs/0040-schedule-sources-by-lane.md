@@ -9,6 +9,8 @@ Accepted by the owner on 2026-11-15. Extended by
 lets a client name a daily or weekly refresh's time of day, and by
 [0077](0077-pair-source-refreshes-with-described-audit-schedules.md), which splits
 fast windowed refreshes from described, time-configurable audit schedules.
+[0100](0100-keep-audit-starts-on-custom-calendars.md) amends
+timing within a lane.
 
 ## Context
 

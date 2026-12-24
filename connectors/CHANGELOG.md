@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a source audit with `calendar.rules: []` or every window disabled
+  now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
+  Upgrade step: before upgrading, enable a window or remove `calendar` under each
+  affected `schedule.audits.daily` or `schedule.audits.weekly`; for a temporary
+  pause, set `pauseUntil` instead of removing all starts.
+
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 

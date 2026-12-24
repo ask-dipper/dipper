@@ -95,7 +95,18 @@ def _parse_audit_entry(audits: Reader, slot: AuditSlot, cadence: Cadence) -> Aud
     entry = audits.child(slot)
     entry.only("at", "calendar")
     at = _time_of_day(entry, "at") if entry.has("at") else None
-    return Audit(at, calendar(entry, MINUTES[slot]))
+    timing = calendar(entry, MINUTES[slot])
+    if (
+        timing is not None
+        and timing.rules is not None
+        and not any(rule.enabled for rule in timing.rules)
+    ):
+        raise entry.error(
+            "must keep an audit time: enable at least one window or remove the "
+            "calendar to restore the preset. For a temporary pause, use pauseUntil",
+            "calendar.rules",
+        )
+    return Audit(at, timing)
 
 
 def _parse_audits(

@@ -195,6 +195,23 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
   }
 }
 
+// Check the destination of both a change and an undo. An old calendar with
+// no enabled windows must remain readable so a developer can repair it.
+function checkAuditWindows(plans: Planned[], undoing: boolean): void {
+  for (const { path, next } of plans) {
+    if (
+      path.startsWith("sources.") &&
+      path.includes(".schedule.audits.") &&
+      next.rules?.every((rule) => rule.enabled === false) === true
+    ) {
+      const action = undoing ? "Undo would" : "This change would";
+      throw invalid(
+        `${action} leave the audit at ${path}.rules without any starts. Enable at least one window, reset to the preset, or pause until a specific time.`,
+      );
+    }
+  }
+}
+
 function windowWarnings({ next, schedule, timing }: Planned): string[] {
   const warnings: string[] = [];
   if (next.rules) {
@@ -404,6 +421,7 @@ export async function calendarPlan(
     "undo" in request
       ? await undo(context.repoDir, request.undo, loads, before)
       : changes(loads, request.changes, before, now);
+  checkAuditWindows(result.plans, "undo" in request);
   // Dipper Connectors validates inputs within one code location's definitions.
   for (const location of new Set(result.plans.map((plan) => plan.load.location))) {
     checkParents(
