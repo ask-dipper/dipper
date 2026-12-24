@@ -108,7 +108,8 @@ On a cube:
 | `meta.sources` | The sources the cube reads, as named in the [coverage cube](#coverage) | Results that read the cube show no freshness |
 | `meta.coverage` | The coverage cube to read, when it isn't `coverage` | The cube named `coverage` is used |
 | `meta.report_coverage` | `true` only on a coverage cube that records the inputs of a successful report build | The cube can describe sources but cannot date a report |
-| `meta.mart` | On a cube with `sql` written by hand, the dbt mart whose YAML describes the columns that SQL returns. `cube.change` with `mart` sets it | Dipper can't tell the cube's columns, so it adds no dimension or join to the cube |
+| `meta.mart` | On a cube with `sql` written by hand, the dbt mart whose YAML describes the columns that SQL returns. `cube.change` with `mart` sets it | Dipper knows only the columns recorded in `meta.source_columns` |
+| `meta.source_columns` | What a person recorded of the cube's columns with `cube.review`: personal data, type, unique, and the cube column each points at | A new metric, segment, dimension, or geography join that reads a column dbt doesn't describe is refused |
 
 Good habits that need no key:
 
@@ -124,7 +125,16 @@ Developers and the support account can add a metric or a segment to a cube from 
 - **Write the cube in YAML,** in a file under `model/cubes/`. Dipper can't add to a cube written in JavaScript.
 - **Write `measures` and `segments` as block lists,** one to a `- name:` item. Dipper adds the new one after the last and leaves every other line as it was. A cube with no `segments` yet gets the list after its last key.
 - **Keep the access policy to groups and `member_level`.** When a new metric isn't for everyone the policy shows the cube to, Dipper rewrites the cube's `access_policy`, and it can only rewrite entries that hold a `group` and a `member_level` with `includes` and `excludes`. A policy with row filters or conditions is left alone, and the metric is refused.
-- **Flag personal columns.** A new metric can't read a column that a member with `meta: { pii: true }` reads. A personal column no member reads has no flag to find, so leave it out of the cube's table.
+- **Flag personal columns.** A new metric can't read a column that a member with `meta: { pii: true }` reads. A personal column no member reads needs its flag in dbt or in a review.
+- **Say what each column holds.** A new metric, segment, or dimension reads only columns dbt describes or a person reviewed with `cube.review`. The review keeps them in the cube's `meta`, and works for a cube with `sql` of its own or without dbt:
+
+  ```yaml
+  meta:
+    source_columns:
+      - { name: shipping_zip, pii: true }
+      - { name: invoice_id, pii: false, unique: true, relates_to: { cube: invoices, column: invoice_id } }
+  ```
+
 - **Reload and drafts.** Publish asks Cube to run the new metric from a draft before it writes the file, and Cube must load the changed file at once after ([connection](#connection)).
 
 ## Cubes added from Dipper
@@ -140,7 +150,7 @@ The same people can add a cube on a dbt mart from Dipper ([metrics](../concept/m
 
 ## Joins added from Dipper
 
-Dipper adds many-to-one joins between cubes. When both cubes read dbt marts, a single pair of columns can come from dbt's `relationships` test. For a composite key, name each pair explicitly:
+Dipper adds many-to-one and one-to-one joins between cubes. A single pair of columns can come from dbt's `relationships` test, or from `relates_to` recorded with `cube.review`. A one-to-one join needs the cube's own column tested as unique in dbt, or recorded with `unique: true`, which Cube counts again. For a composite key, name each pair explicitly:
 
 ```sh
 dipper cube.join.preview '{"cube":"shipments","to":"shipping_services","columns":[{"column":"region_code","to_column":"region_code"},{"column":"service_code","to_column":"service_code"}]}'
@@ -323,7 +333,7 @@ coordinates and, for metros, points outside metros, before adding a join.
 New clients get `model/cubes/geo.yml`. The `geo` cube uses inline SQL values, so a read-only warehouse needs no new table. Its 387 metropolitan areas in the 50 states and DC match the bundled 2024 US Census boundaries. The public reference is visible to `everyone`.
 
 - Join many-to-one on `metro_code`, the five-digit metropolitan CBSA code as text. Use a non-personal column visible to all groups that can read the source cube. A ZIP code is not a CBSA code.
-- Without a CBSA, use `cube.join.preview` with, for example, `{"cube":"orders","to":"geo","us_location":{"country":"shipping_country_code","zip":"shipping_zip","city":"shipping_city","state":"shipping_region_code"}}`. Omit the ZIP or the city/state pair if absent. Use a table with documented dbt columns or a reviewed warehouse cube, and a count measure. The ZIP must be a private source column marked `pii: true`, not a member. Supply text to preserve leading zeroes. Five digits, ZIP+4 and nine digits are accepted; never pad a damaged ZIP.
+- Without a CBSA, use `cube.join.preview` with, for example, `{"cube":"orders","to":"geo","us_location":{"country":"shipping_country_code","zip":"shipping_zip","city":"shipping_city","state":"shipping_region_code"}}`. Omit the ZIP or the city/state pair if absent. The location columns must be described in dbt, reviewed with `cube.review`, or, for all but a ZIP or a coordinate, already shown by a dimension. A cube with `sql` of its own works too, while that SQL doesn't end in a semicolon or a comment and holds no braces. It needs a count measure. The ZIP must be a private source column marked `pii: true`, not a member. A city or state marked personal is used by the lookup alone, never joined straight to `geo_cities` or `geo_states`. Supply text to preserve leading zeroes. Five digits, ZIP+4 and nine digits are accepted; never pad a damaged ZIP.
 - Show the preview's count measure and coverage before `cube.join.add`. For shared postal or coordinate matching use the same `us_location` fields for `geo`, `geo_states` and `geo_counties`. Preview and add each independently. They share one warehouse query, without a new table. A ZIP can identify a metro but not a county. Each join adds only its own match status dimension (`metro_match`, `state_match` or `county_match`). Removing the last unchanged automatic join restores the original source.
 - [Census relationships](https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.2020.html) approximate ZIPs with same-number 2020 ZCTAs, not the USPS directory. [The generator](../scripts/us_markets.py) uses Census places by state, Connecticut towns and the 2024 metro counties. It keeps all land overlaps including non-metro areas. One recognized key can fill in for a missing or unknown key. Two recognized keys must agree; their intersection must give one answer. No largest-share assignment. City names are Census names, not all postal aliases.
 - For coverage, count by `metro_match` without a metro filter. Divide ZIP, ZIP and city, and City and state matches together by all US orders including Outside metro, Unmatched, Ambiguous and Conflicting. Report Missing country and Outside US separately. For the map only, filter `geo.metro_code` with `operator: set`.

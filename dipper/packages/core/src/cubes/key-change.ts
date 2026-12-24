@@ -3,8 +3,8 @@
 // Cube counts a key dbt doesn't test before the change is written. Nothing is written here.
 import type { Warehouse } from "../cube/client.ts";
 import { CommandError, invalidInput } from "../errors.ts";
-import { setMemberKeys, editPolicy } from "../model/member-edit.ts";
-import type { ModelCube, PolicyEntry } from "../model/model.ts";
+import { listMember, setMemberKeys } from "../model/member-edit.ts";
+import type { ModelCube } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
 import { withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
@@ -92,20 +92,6 @@ function keyed(
   };
 }
 
-/** The policy with the added key among the members each line lists, since every group needs it. */
-function withKey(policy: readonly PolicyEntry[], key: string): PolicyEntry[] | undefined {
-  const listed = policy.some(({ member_level: level }) => Array.isArray(level?.includes));
-  if (!listed) {
-    return undefined;
-  }
-  return policy.map((entry) => {
-    const includes = entry.member_level?.includes;
-    return Array.isArray(includes) && !includes.includes(key)
-      ? { ...entry, member_level: { ...entry.member_level, includes: [...includes, key] } }
-      : entry;
-  });
-}
-
 /** Throws when the one column asked for is the cube's one key already. */
 function mustChange(cube: ModelCube, columns: readonly string[]): void {
   const now = (cube.dimensions ?? []).filter(({ primary_key: key }) => key === true);
@@ -121,9 +107,9 @@ export function changeKey({ file, text, cube, mart, primaryKey, warehouse }: Ask
   const columns = columnsOf(mart, primaryKey);
   mustChange(cube, columns);
   const marked = keyed(unkeyed(text, cube), cube, columns);
-  const policy =
-    marked.added === undefined ? undefined : withKey(cube.access_policy ?? [], marked.added);
-  const changed = policy === undefined ? marked.text : editPolicy(marked.text, cube.name, policy);
+  // Every group needs the key, so one Dipper added goes on each line that lists its members.
+  const changed =
+    marked.added === undefined ? marked.text : listMember(marked.text, cube, marked.added);
   if (testsKey(mart, columns)) {
     return { text: changed };
   }

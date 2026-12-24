@@ -5,10 +5,12 @@ import { summaryOf } from "../drafts/versioned.ts";
 import { planAudience } from "./audience.ts";
 import { planCubeEdit } from "./edit-plan.ts";
 import { planCube } from "./plan.ts";
+import { planReview } from "./review.ts";
 import {
   AUDIENCE_DRAFTS,
   CUBE_DRAFTS,
   CUBE_EDIT_DRAFTS,
+  REVIEW_DRAFTS,
   VIEW_DRAFTS,
   VIEW_EDIT_DRAFTS,
 } from "./stored.ts";
@@ -50,6 +52,25 @@ export const audienceDraftSummary = summaryOf(AUDIENCE_DRAFTS, async (kept, cont
   const { groups, warnings } = await planAudience(context, kept.definition);
   const told = warnings.map((warning) => ` ${warning}`).join("");
   return `Shows the cube ${kept.name} to ${groups.join(", ")}, and to no other group.${told}`;
+});
+
+/**
+ * What publishing a review records: which columns are personal data and which aren't, the columns
+ * called unique, and the review's own warnings.
+ */
+export const reviewDraftSummary = summaryOf(REVIEW_DRAFTS, async (kept, context) => {
+  const { columns, warnings } = await planReview(context, kept.definition);
+  const named = (each: typeof columns): string => each.map(({ name }) => name).join(", ");
+  const said = [
+    [columns.filter(({ pii }) => pii), "Personal data"] as const,
+    [columns.filter(({ pii }) => !pii), "Not personal data"] as const,
+    [columns.filter(({ unique }) => unique === true), "Unique on every row"] as const,
+  ].flatMap(([each, label]) => (each.length === 0 ? [] : [` ${label}: ${named(each)}.`]));
+  const related = columns.flatMap(({ name, relates_to: to }) =>
+    to === undefined ? [] : [` ${name} points at ${to.cube}.${to.column}.`],
+  );
+  const told = warnings.map((warning) => ` ${warning}`);
+  return `Records what is known of the columns of ${kept.name}.${[...said, ...related, ...told].join("")}`;
 });
 
 /** What publishing a view's draft adds or changes: its fields, its groups, and what uses it. */

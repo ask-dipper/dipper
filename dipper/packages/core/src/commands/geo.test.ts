@@ -11,7 +11,7 @@ import { cubesIn } from "../model/model.ts";
 import { relationMart } from "../model/warehouse.ts";
 import { runCommand } from "../registry.ts";
 import { resultOf } from "../command.ts";
-import { authorIn, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import { authorIn, ordersIn, repoWithModel, resetCube, reviewed } from "../test/metric-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
@@ -194,6 +194,7 @@ it("rejects incomplete or disguised coordinate pairs before a warehouse query", 
 });
 it("previews and installs the reference alongside the first explicit metro join", async () => {
   const repo = await repoWithModel();
+  await reviewed(repo, "orders", [{ name: "cbsa", pii: false }]);
   const who = authorIn(fake, "omar@acme.com", repo);
   const target = join(repo, file);
   fake.draftMembers.set("everyone", [

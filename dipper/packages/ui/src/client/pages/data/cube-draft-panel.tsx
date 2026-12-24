@@ -18,7 +18,12 @@ import {
 } from "../../drafts/kept-draft-controls.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { AccessDraftView, DimensionDraftView, EditDraftView } from "./cube-draft-previews.tsx";
+import {
+  AccessDraftView,
+  DimensionDraftView,
+  EditDraftView,
+  ReviewDraftView,
+} from "./cube-draft-previews.tsx";
 import type { CubeDraftRow } from "./cube-drafts.ts";
 
 export type CubeDraftApi = Pick<
@@ -27,6 +32,7 @@ export type CubeDraftApi = Pick<
   | "getDimensionDraft"
   | "previewCubeAccessDraft"
   | "previewCubeEditDraft"
+  | "previewCubeReviewDraft"
   | "calendar"
 > &
   KeptDraftActionsApi;
@@ -59,6 +65,10 @@ async function readShown(
     const kept = await api.getDimensionDraft(name);
     return { version: kept.version, body: <DimensionDraftView kept={kept} /> };
   }
+  if (kind === "cube.review") {
+    const preview = await api.previewCubeReviewDraft(name);
+    return { version: preview.version, body: <ReviewDraftView preview={preview} /> };
+  }
   if (kind === "cube.edit") {
     const preview = await api.previewCubeEditDraft(name);
     return { version: preview.version, body: <EditDraftView preview={preview} /> };
@@ -70,6 +80,7 @@ async function readShown(
 /** How a draft of the whole cube is named where one of a member goes by the member's title. */
 const TITLED: Partial<Record<CubeDraftKind, (title: string) => string>> = {
   "cube.access": (title) => `who sees ${title}`,
+  "cube.review": (title) => `the column review of ${title}`,
   "cube.edit": (title) => `the edit of ${title}`,
 };
 

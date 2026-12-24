@@ -46,7 +46,10 @@ export async function withCubeDraft<T>(
   return withCubeDrafts(context, [file, ...(file.beside ?? [])], run);
 }
 
-/** As withCubeDraft, for a change that reaches several model files: one draft holds them all. */
+/**
+ * As withCubeDraft, for a change that reaches several model files: one draft holds them all. The
+ * open drafts a preview reads go under them, so a file in both is as this change has it.
+ */
 export async function withCubeDrafts<T>(
   context: Context,
   files: readonly DraftFile[],
@@ -60,7 +63,8 @@ export async function withCubeDrafts<T>(
   const draft = randomUUID();
   const folder = join(drafts, draft);
   try {
-    for (const { file, text } of files) {
+    const under = [...(context.modelEdits ?? [])].map(([file, text]) => ({ file, text }));
+    for (const { file, text } of [...under, ...files]) {
       const path = join(folder, relative(MODEL, file));
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, text);

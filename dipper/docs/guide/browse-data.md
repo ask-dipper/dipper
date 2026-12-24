@@ -1,7 +1,7 @@
 ---
 title: Explore tables and lineage on the Data page
 for: developers
-commands: [cube.list, cube.change, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, draft.preview, draft.publish, draft.discard]
+commands: [cube.list, cube.change, cube.review, query.run, mart.list, mart.get, mart.sql, mart.rows, source.tables, source.raw.look, lineage.get, draft.preview, draft.publish, draft.discard]
 ---
 
 # Explore tables and lineage on the Data page
@@ -66,6 +66,10 @@ naming them.
   or turn on **Freshness** to highlight stale or
   failed sources and everything downstream of them. Click any node to open its
   bottom inspector, then choose **Focus here** to recenter the map on it.
+- **Review a cube’s columns:** When Dipper says nobody has reviewed a column, tell
+  it in chat whether the column holds personal details. It saves a review of the
+  cube’s columns, which shows here as a draft: each column, whether it is
+  personal data, and how many rows have a value.
 - **Publish or discard drafts:** Cubes or models with unpublished drafts show a
   draft badge and amber dot in the picker. Open a draft right on the page to
   read its preview, then choose **Publish** or **Discard** without leaving Data.

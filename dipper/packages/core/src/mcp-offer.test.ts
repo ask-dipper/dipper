@@ -119,6 +119,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "cube.join.remove",
   "cube.organize",
   "cube.remove",
+  "cube.review",
   "cube.view.draft",
   "cube.view.edit",
   "cube.view.get",
