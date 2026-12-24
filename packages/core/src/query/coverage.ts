@@ -185,15 +185,17 @@ async function timesIn(
   if (!present.has(cube)) {
     return new Map();
   }
-  return timeReads(context.cube, [cube], context.signal, async () => readTimes(context, cube));
+  return timeReads(context.cube, [cube], context.signal, async (stop) =>
+    readTimes(context, cube, stop),
+  );
 }
 
 /**
- * Reads a coverage cube, for every request waiting for it, so without this one's signal. Every
+ * Reads a coverage cube, for every request waiting for it, until the signal says none is. Every
  * source of a coverage cube Cube can't run is unknown: Pipelines makes the relation it reads on a
  * source's first publish, and a result with no known freshness is still a result.
  */
-async function readTimes(context: Context, cube: string): Promise<Times> {
+async function readTimes(context: Context, cube: string, signal: AbortSignal): Promise<Times> {
   const source = `${cube}.source`;
   const completeUntil = `${cube}.complete_until`;
   try {
@@ -204,6 +206,7 @@ async function readTimes(context: Context, cube: string): Promise<Times> {
         query: { dimensions: [source, completeUntil] },
         groups: [DIPPER_GROUP],
         timezone: "UTC",
+        signal,
         modelGroups: async () => modelGroups(context.repoDir),
       },
     );

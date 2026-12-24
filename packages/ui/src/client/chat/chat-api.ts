@@ -1,7 +1,7 @@
 // The chat's calls to Dipper's server (packages/server/src/chat.ts): JSON routes through api.ts,
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
+import type { ExportedFile } from "@dipper/core/browser";
 import {
-  ExportedFile,
   parsedJson,
   Rated,
   type AnswerParts,
@@ -10,7 +10,7 @@ import {
   type SkillSummary,
 } from "@dipper/core/browser";
 import Type from "typebox";
-import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
+import { api, callRoute, parsed, renderedFile, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
 import { placesOf, type Places } from "./chat-catalog.ts";
@@ -231,10 +231,7 @@ export const chatApi: ChatApi = {
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>
-    parsed(
-      ExportedFile,
-      await callRoute(path(id, `/answers/${encodeURIComponent(callId)}/png`), "GET"),
-    ),
+    renderedFile(path(id, `/answers/${encodeURIComponent(callId)}/png`), { method: "GET" }),
   editableApps: async () =>
     (await api.listApps()).flatMap(({ id, title, can }) => (can.edit ? [{ id, title }] : [])),
   addAnswer: async (to, answer) => {

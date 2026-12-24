@@ -43,6 +43,7 @@ export {
   CHART_SERIES_LIMIT,
   type AnswerParts,
 } from "./apps/answer.ts";
+export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";

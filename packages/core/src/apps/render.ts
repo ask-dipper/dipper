@@ -6,12 +6,15 @@ import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { createGate } from "../gate.ts";
 import { untilAborted } from "../in-turn.ts";
+import {
+  BROWSER_WAIT_MS,
+  CAPTURE_TIMEOUT_MS,
+  DRAW_TIMEOUT_MS,
+  OPEN_TIMEOUT_MS,
+  PAINT_TIMEOUT_MS,
+} from "./render-limits.ts";
 import { RENDER_COOKIE } from "./render-token.ts";
 
-/** How long the web server may take to send the page, before any dataset loads. */
-const OPEN_TIMEOUT_MS = 30_000;
-/** How long a page may take to load its datasets and draw. Cube itself gives up at 2 minutes. */
-const DRAW_TIMEOUT_MS = 150_000;
 /** A laptop screen, the only size Dipper lays apps out for. */
 const VIEWPORT = { width: 1280, height: 800 };
 /**
@@ -19,21 +22,18 @@ const VIEWPORT = { width: 1280, height: 800 };
  * doesn't reach a sandboxed frame, which then measures itself at half its size.
  */
 const SCALE = 2;
-/** How long the page and its frames may take to paint, once all of them are on the screen. */
-const PAINT_TIMEOUT_MS = 10_000;
 /** How long custom code may keep moving. A drawing that never stops is captured as it is then. */
 const SETTLE_TIMEOUT_MS = 5000;
 /** How far apart to look for movement, and how many looks in a row must match. */
 const LOOK_EVERY_MS = 200;
 const STILL_LOOKS = 2;
-/** How long the file itself may take. Custom code that never lets go would hold it forever. */
-const CAPTURE_TIMEOUT_MS = 60_000;
 /** Where the server sends a custom component's frame from. */
 const COMPONENT_FRAMES = "/api/app-components/";
 
 /**
  * How many browsers run, at about 350 MB each. A page being drawn may wait for SQL or a
- * calculation, but never for a browser: contextFor gives a render no page address to open.
+ * calculation, but never for a browser: contextFor gives a render no page address to open. A wait
+ * may outlast the longest job, so one behind a slow page gets its turn and isn't refused.
  */
 const browsers = createGate({
   name: "browsers",
@@ -41,7 +41,7 @@ const browsers = createGate({
   perOwner: 1,
   waitingPerOwner: 10,
   waiting: 20,
-  waitMs: 60_000,
+  waitMs: BROWSER_WAIT_MS,
 });
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
@@ -62,8 +62,11 @@ export interface Capture {
   readonly format: "pdf" | "png" | "jpeg";
   /** A component's id, to capture only that component as a PNG or JPEG. */
   readonly component?: string | undefined;
-  /** Short-lived render token sent as an HttpOnly cookie on hosted servers without the picker. */
-  readonly renderToken?: string | undefined;
+  /**
+   * Makes the short-lived render token sent as an HttpOnly cookie on hosted servers without the
+   * picker. Called once there is a browser, since a token made before could run out in line.
+   */
+  readonly renderToken?: (() => string) | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
   readonly signal?: AbortSignal | undefined;
 }
@@ -141,6 +144,7 @@ async function inBrowser<T>(
   observe: ((page: Page) => void) | undefined,
 ): Promise<T> {
   const { chromium, errors } = await import("playwright");
+  const renderToken = capture.renderToken?.();
   const browser = await chromium
     .launch({ env: toolEnv("chromium"), args: [`--force-device-scale-factor=${String(SCALE)}`] })
     .catch((error: unknown) => {
@@ -161,11 +165,11 @@ async function inBrowser<T>(
     await page.addInitScript(PREPARE_FRAME);
     const target = new URL(capture.url);
     const { origin } = target;
-    if (capture.renderToken !== undefined) {
+    if (renderToken !== undefined) {
       await page.context().addCookies([
         {
           name: RENDER_COOKIE,
-          value: capture.renderToken,
+          value: renderToken,
           url: origin,
           httpOnly: true,
           sameSite: "Strict",

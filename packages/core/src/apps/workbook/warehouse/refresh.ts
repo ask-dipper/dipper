@@ -8,6 +8,7 @@ import { changeRepoFile } from "../../../change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
+import { Busy } from "../../../gate.ts";
 import { NoReply } from "../../../upstream.ts";
 import { editYaml } from "../../edit.ts";
 import { appFile } from "../../files.ts";
@@ -72,6 +73,10 @@ async function affectedBy(
   return [...affected].sort();
 }
 
+/** The access still holds, and Cube only didn't run the query. */
+const couldNotLoad = (error: unknown): boolean =>
+  cubeCouldNotRun(error) || error instanceof NoReply || error instanceof Busy;
+
 async function load(
   context: Context,
   state: State,
@@ -97,7 +102,7 @@ async function load(
   try {
     return await query(context, sheet.source, access);
   } catch (error) {
-    if (!cubeCouldNotRun(error) && !(error instanceof NoReply)) {
+    if (!couldNotLoad(error)) {
       // A refused load must not remain readable through a subsequent cache hit.
       forget(context, app, sheet);
       throw error;

@@ -53,6 +53,7 @@ import {
   type QueryInput,
   QueryResult,
   RecentApp,
+  RENDER_LIMIT_MS,
   SkillSummary,
   SplitDimensionsResult,
   StackInfo,
@@ -73,6 +74,8 @@ import { reportSignedOut } from "./states/sign-in-ended.ts";
 const TIMEOUT_MS = 150_000;
 /** A download fails on the server at its own limit. Waiting past it shows that failure. */
 const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
+/** A PDF or PNG may wait for the person's last one to finish, and then takes its own time. */
+const FILE_TIMEOUT_MS = RENDER_LIMIT_MS + 30_000;
 
 export type { McpClient, Session } from "@dipper/core/browser";
 
@@ -150,6 +153,12 @@ export async function callRoute(
 ): Promise<unknown> {
   const init = { method, signal: signal ?? null, ...jsonBody(body) };
   return successful(await readJson(await fetchOrFail(path, init, TIMEOUT_MS, true))).result;
+}
+
+/** A PDF or PNG that the server draws in a browser. */
+export async function renderedFile(path: string, init: RequestInit): Promise<ExportedFile> {
+  const response = await fetchOrFail(path, init, FILE_TIMEOUT_MS, true);
+  return parsed(ExportedFile, successful(await readJson(response)).result);
 }
 
 const jsonBody = (body: object | undefined): RequestInit =>
@@ -723,7 +732,7 @@ export const api = {
     run("input.options", { app, input, ...from(draft) }, OptionsResult),
   exportDataset: downloadCsv,
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
-    run("export.app", request, ExportedFile),
+    renderedFile("/api/commands/export.app", { method: "POST", ...jsonBody(request) }),
   ...stackCommands(run),
   ...aiCommands(run),
 };
