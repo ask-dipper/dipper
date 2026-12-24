@@ -158,7 +158,9 @@ tool can list the tagged jobs and build a run without knowing the toolkit.
 Every startable job also carries `analytics/job-role`, recorded as
 `startable_jobs.role_tag` in `contract.json`, with every role a job can have
 under `startable_jobs.role_values`. Use the role, not a job's name,
-schedule, dataset or queue lane, to tell a load from other work. A role alone
+schedule, dataset or queue lane, to tell a load from other work. A load also
+carries `analytics/loads-raw`, which the build after loads reads
+([ADR 0101](../../docs/adrs/0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md)). A role alone
 does not make a job startable. `raw_look` accepts a dataset only when a
 startable job with the `load` role names it.
 

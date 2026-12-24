@@ -28,7 +28,9 @@ requires a measured, reviewed change.
 The offline instance tests compare each concurrency limit with the tags in
 `analytics_client_config.run_tags`. The control plane installs that package
 so `check-concurrency.py` can exercise the coordinator with the same tags as
-the jobs.
+the jobs. `./scripts/platform local admission` runs it for every instance in one
+container, without a stack; `ci verify` runs it too.
+It rebuilds the shared `analytics-control-plane:local` image.
 
 The definitions tests in [ingestion](../../packages/ingestion/tests/test_definitions.py)
 and [transformations](../../packages/transformations/tests/test_definitions.py)
@@ -72,9 +74,7 @@ The source itself takes a window and tables and holds no Dagster lock; an
 independent caller must serialize its own writes
 ([ADR 0058](../../docs/adrs/0058-sources-are-orchestrator-agnostic.md)).
 
-Smoke checks exercise the installed coordinator's configuration and admission
-counter in both control services without connecting to storage or launching
-runs. The webserver then runs `smoke-dagster.py` against its own GraphQL API:
+In the smoke checks, the webserver runs `smoke-dagster.py` against its own GraphQL API:
 it waits for both code locations to load, launches `scaffold_check` in each
 and `dbt_docs` in transformations, and checks that the docs site requires its
 password and serves the pages that job wrote. Artifacts and compute logs use
