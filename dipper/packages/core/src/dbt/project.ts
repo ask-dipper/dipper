@@ -10,7 +10,7 @@ import { parseDocument } from "yaml";
 import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { readExpression } from "./jinja.ts";
-import { readSql, statementsOf, stripComments } from "./sql.ts";
+import { readSql, SEMICOLON, stripComments } from "./sql.ts";
 
 /** The one draft every file of the project shares, which its check and scratch build go by. */
 export const PROJECT_DRAFT = "dbt_project_files";
@@ -49,7 +49,7 @@ export type ProjectDraftBody = Static<typeof ProjectDraftBody>;
 
 /** Jinja that reaches past SQL text: secrets, dbt's internals, and SQL run as the project loads. */
 const REACHES =
-  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end)|submit_python_job|call_dcl_statements|apply_grants|get_single_value|get_query_results_as_dict)\b|\|\s*attr\b|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run|write)_\w+\s*\(/u;
+  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end)|submit_python_job|call_dcl_statements|apply_grants|get_single_value|get_query_results_as_dict)\b|\{%[-+]?\s*raw\b|\|\s*attr\b|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run|write)_\w+\s*\(/u;
 
 /** dbt's own macros taken as a value, by which a name that isn't written out could be called. */
 const DBT_AS_VALUE = /[=(,[~:|]\s*dbt\b(?!\s*\.)|\bdbt\s*[[|]/u;
@@ -72,9 +72,6 @@ const setsConfig = (plain: string): boolean =>
     ),
   );
 
-/** What each Jinja tag holds, where quoted text can become SQL. */
-const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
-
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
   const plain = stripComments(text, problems);
@@ -95,9 +92,10 @@ function macroProblems(text: string): string[] {
       `It defines ${named}, which dbt looks up by name to decide how or where every model is built. A check could then build over the tables people read.`,
     );
   }
-  const inTags = (plain.match(TAGS) ?? []).some((tag) => tag.includes(";"));
-  if (inTags || statementsOf(plain).includes(";")) {
-    problems.push("The SQL must have no semicolon.");
+  if (SEMICOLON.test(plain)) {
+    problems.push(
+      "The SQL must have no semicolon outside a {# comment #}, since a branch or a tag could make one end a statement.",
+    );
   }
   return problems;
 }
