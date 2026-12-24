@@ -93,5 +93,7 @@ would mix its rows and columns with the old ones.
 - The tab drop checks `client.yaml` and the connection's runs, not who reads
   the table. A tool that starts it, such as Dipper, checks the client's
   models first.
-- `contract.json` describes the lookup under `google_sheets_tabs` and lists
+- `contract.json` describes the lookup under `source_jobs.google_sheets_tabs`
+  (amended 2026-12-23, by [0070](0070-declare-each-source-once-in-each-package.md);
+  a key of its own until then) and lists
   the drop under `drop_jobs`.

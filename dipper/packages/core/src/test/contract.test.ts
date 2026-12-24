@@ -88,6 +88,48 @@ test("the release before it is refused, naming the client's version and the olde
   );
 });
 
+describe("the lookup of a spreadsheet's tabs", () => {
+  /** The contract of KNOWN with the lookup where later toolkits publish it, changed if asked. */
+  const moved = (change: (text: string) => string = (text) => text): string => {
+    const { google_sheets_tabs: lookup, ...rest } = Value.Parse(
+      Type.Object(
+        {
+          google_sheets_tabs: Type.Object({ name: Type.String() }, { additionalProperties: true }),
+        },
+        { additionalProperties: true },
+      ),
+      JSON.parse(readFileSync(contractOf(KNOWN), "utf8")),
+    );
+    const { name, ...job } = lookup;
+    const path = join(work, "source-jobs.json");
+    const contract = { ...rest, source_jobs: { [name]: { source: "google_sheets", ...job } } };
+    writeFileSync(path, change(JSON.stringify(contract)));
+    return path;
+  };
+
+  test("is read from its own key, as released toolkits publish it", async () => {
+    expect(readFileSync(contractOf(KNOWN), "utf8")).toContain('"google_sheets_tabs": {');
+    expect(await contractProblems(contractOf(KNOWN))).toEqual([]);
+  });
+
+  test("is read from source_jobs", async () => {
+    expect(await contractProblems(moved())).toEqual([]);
+  });
+
+  test("is missed where neither has it", async () => {
+    const path = moved((text) => text.replace('"google_sheets_tabs":', '"sheet_lookup":'));
+    expect(await contractProblems(path)).toContain("It has no google_sheets_tabs job.");
+  });
+
+  test("is held to the settings Dipper gives it in source_jobs too", async () => {
+    const path = moved((text) => text.replaceAll('"spreadsheet_id":{', '"sheet":{'));
+    expect(await contractProblems(path)).toEqual([
+      "google_sheets_tabs takes no setting named spreadsheet_id.",
+      "google_sheets_tabs requires sheet, which Dipper doesn't give.",
+    ]);
+  });
+});
+
 describe("the names Dipper uses", () => {
   test.each([
     ["a removed job", '"source_drop": {', '"source_remove": {', "It has no source_drop job."],

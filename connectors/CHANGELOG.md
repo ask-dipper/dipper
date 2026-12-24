@@ -42,6 +42,19 @@ first whether an upgrade needs any step.
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
 
+- Breaking: `contract.json` lists the jobs a source offers beside its loads
+  under `source_jobs.<job>`, each with its `source`. The lookup of a
+  spreadsheet's tabs moves from the top-level `google_sheets_tabs` to
+  `source_jobs.google_sheets_tabs`. There `name` is the key, and `tab` is
+  `items.tabs`. The deployed job keeps its name, its settings' names and its
+  reported metadata, and staging models are unchanged. Each setting now takes
+  only text: a run that gives one as `{"env": "<variable>"}` is refused.
+  Upgrade step: update the Dipper checkout that runs `pnpm client:restart`
+  first; the Dipper app it runs can be upgraded before or after. Change any
+  tool of your own that reads `google_sheets_tabs` in `contract.json` to read
+  `source_jobs.google_sheets_tabs`, and any that starts the job with
+  `{"env": ...}` to send the text itself.
+
 - Fix: Dagster now passes `DAGSTER_HOME` and `ANALYTICS_MIGRATION_STATUS_FILE` only
   through the launcher, without copying them into run metadata. Upgrade step: none.
 

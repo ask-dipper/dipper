@@ -5,7 +5,8 @@ Date: 2026-12-01
 ## Status
 
 Accepted by the owner on 2026-12-01, after giving two sources named
-connections changed forty files.
+connections changed forty files. Amended 2026-12-23 for the jobs a source
+offers beside its loads and for dbt macros.
 
 ## Context
 
@@ -76,6 +77,20 @@ so one declaration for the whole repository is not available.
   and its connection's where it has one
   ([0069](0069-give-named-connections-to-connectors.md)). Per-source
   variables that rename a dataset are removed.
+- Amended 2026-12-23: **a source declares the jobs it offers beside its loads.**
+  The Google Sheets tab lookup
+  ([0068](0068-name-a-google-sheets-tab-by-its-id.md)) was a module in `defs/`
+  with its own key in `contract.json`. Each such job is now a `SourceJob` in
+  its source declaration's `jobs`, in plain Python, because a source imports
+  no orchestrator ([0058](0058-sources-are-orchestrator-agnostic.md)).
+  `defs/source_jobs.py` builds every one as a Dagster job, and `contract.json`
+  lists them by name under `source_jobs`, each with its source.
+- Amended 2026-12-23: **a macro only one source uses lives in
+  `dbt/macros/<source>/`**, as its singular tests live in `dbt/tests/<source>/`.
+  It cannot join the models in `models/staging/<source>/`: dbt builds every
+  `.sql` file under `model-paths` as a model, and `.dbtignore` hides the file
+  from the macro parser too. A test keeps such macros out of the folder's top
+  level.
 
 ## Consequences
 

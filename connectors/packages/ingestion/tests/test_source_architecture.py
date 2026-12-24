@@ -32,10 +32,6 @@ from analytics_ingestion.registry import (
 from tests.source_environment import write_environment
 
 _INFRASTRUCTURE_PACKAGES = frozenset({"backup", "client_pipes", "defs", "kit"})
-# Named, read-only lookup jobs are not source loads (ADR 0068).
-_ALLOWED_CONNECTOR_IMPORTS = {
-    "defs/google_sheets_tabs.py": {"google_sheets"},
-}
 _DATASET_ENV_PATTERN = re.compile(r"[A-Z0-9_]+_DATASET")
 # Sources whose Dagster definitions have custom orchestration beyond defs/sources.py.
 _ALLOWED_DAGSTER_TESTS = frozenset(
@@ -142,20 +138,21 @@ def test_shared_modules_import_no_connector() -> None:
                     for alias in node.names
                     if alias.name.startswith("analytics_ingestion.")
                 )
-        hits = (imported & connector_dirs) - _ALLOWED_CONNECTOR_IMPORTS.get(
-            str(rel), set()
-        )
+        hits = imported & connector_dirs
         if hits:
             found[str(rel)] = hits
     assert found == {}
 
 
-def test_defs_has_no_per_source_load_modules() -> None:
-    """Every source's load job is built by ``defs/sources.py``."""
+def test_defs_has_no_per_source_modules() -> None:
+    """``defs/sources.py`` builds every source's loads, and ``defs/source_jobs.py``
+    its other jobs."""
     defs_dir = Path(analytics_ingestion.__file__).parent / "defs"
     names = set(SOURCE_NAMES) | set(CONNECTORS.values())
     offending = sorted(
-        path.name for path in defs_dir.glob("*.py") if path.stem in names
+        path.name
+        for path in defs_dir.glob("*.py")
+        if any(f"{path.stem}_".startswith(f"{name}_") for name in names)
     )
     assert offending == [], f"Per-source modules found in defs/: {offending}"
 
