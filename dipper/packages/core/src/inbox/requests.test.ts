@@ -195,6 +195,102 @@ test("no mislabeled request, unknown command or unlisted load slips through and 
 
 const unused = async (): Promise<never> => Promise.reject(new Error("Unexpected read"));
 
+test.each(["failed", "canceled"] as const)(
+  "stops an approved sequence when the loader immediately says %s and shows the receipt to both people",
+  async (status) => {
+    if (!dev.loads) {
+      throw new Error("No loads");
+    }
+    const step = { command: "load.start", input };
+    const request = { to: recipient, commands: [step, step, step] };
+    const sent = answer(InboxItem, await runCommand("inbox.send", { ...proposal, request }, maya));
+    const loads = {
+      ...dev.loads,
+      start: async (call: LoadStart) => {
+        calls.push(call);
+        return calls.length === 1
+          ? Promise.resolve({ id: "earlier", status: "running" as const })
+          : Promise.resolve({ id: "stopped", status });
+      },
+    };
+    const finished = answer(InboxItem, await allow(sent, { ...dev, loads }));
+    const receipt = finished.messages[0]?.request;
+    expect(receipt?.state).toBe("failed");
+    expect(receipt?.result).toContain("earlier · running");
+    expect(receipt?.result).toContain(`stopped · ${status}`);
+    expect(receipt?.result).toContain("No later commands ran.");
+    expect((await get(sent.id, maya)).messages[0]?.request).toEqual(receipt);
+    expect((await allow(finished, { ...dev, loads })).ok).toBe(false);
+    expect(calls).toHaveLength(2);
+  },
+);
+
+function weekendHistory(): LoadHistories {
+  const day = "2026-12-19";
+  return {
+    read: async (name) =>
+      Promise.resolve({
+        load: name,
+        historyLoads: [],
+        days: {
+          first: day,
+          last: day,
+          perRun: 1,
+          loaded: 0,
+          missingDays: 1,
+          missing: [{ from: day, to: day }],
+        },
+      }),
+    start: async () =>
+      Promise.resolve({
+        alreadyLoaded: 0,
+        runs: 1,
+        historyLoad: {
+          id: "weekend",
+          status: "canceling",
+          from: day,
+          to: day,
+          days: 1,
+          loaded: 0,
+          failed: 0,
+          canceled: 0,
+          startedAt: "2026-12-19T12:00:00Z",
+        },
+      }),
+    get: unused,
+    cancel: unused,
+  };
+}
+
+test("a canceling history load stops a following approval step", async () => {
+  const histories = weekendHistory();
+  const commands = [
+    { command: "load.history.start", input: { load: "orders" } },
+    { command: "load.start", input },
+  ];
+  const message = { ...proposal, request: { to: recipient, commands } };
+  const sent = answer(InboxItem, await runCommand("inbox.send", message, { ...maya, histories }));
+  const finished = answer(InboxItem, await allow(sent, { ...dev, histories }));
+  expect(finished.messages[0]?.request?.state).toBe("failed");
+  expect(finished.messages[0]?.request?.result).toContain("History load · weekend · canceling");
+  expect(calls).toHaveLength(0);
+});
+
+test("an already loaded day gets a receipt saying nothing started", async () => {
+  const histories: LoadHistories = {
+    ...weekendHistory(),
+    start: async () => Promise.resolve({ alreadyLoaded: 1, runs: 0 }),
+  };
+  const commands = [{ command: "load.history.start", input: { load: "orders" } }];
+  const message = { ...proposal, request: { to: recipient, commands } };
+  const sent = answer(InboxItem, await runCommand("inbox.send", message, { ...maya, histories }));
+  const finished = answer(InboxItem, await allow(sent, { ...dev, histories }));
+  expect(finished.messages[0]?.request).toMatchObject({
+    state: "succeeded",
+    result: "All requested days were already loaded. Nothing started.",
+  });
+});
+
 test("a history request binds the dates, describes the plan and requires another review if the work changes", async () => {
   const starts: HistoryStart[] = [];
   const first = "2026-12-19";

@@ -37,24 +37,35 @@ const uncertain: Outcome = {
 };
 
 /** Only share the receipt. A command result can contain the approver's private information. */
-function receipt(command: InboxCall["command"], result: unknown): string {
+function receipt(
+  command: InboxCall["command"],
+  result: unknown,
+): { text: string; stopped?: boolean } {
   if (command === "pin.add") {
-    return "Pinned to Home.";
+    return { text: "Pinned to Home." };
   }
   if (command === "pin.remove") {
-    return "Unpinned from Home.";
+    return { text: "Unpinned from Home." };
   }
   if (command === "load.schedule") {
-    return "Schedule updated.";
+    return { text: "Schedule updated." };
   }
   const job = command === "load.history.start" ? "History load" : "Load";
   const fields = fieldsOf(result);
   const run = fieldsOf(fields.get("run") ?? fields.get("historyLoad"));
   const id = run.get("id");
   if (typeof id === "string") {
-    return `${job} · ${id} · ${String(run.get("status"))}`;
+    // A successful start call can already report an unsuccessful run.
+    const status = String(run.get("status"));
+    return {
+      text: `${job} · ${id} · ${status}`,
+      stopped: ["failed", "canceled", "canceling"].includes(status),
+    };
   }
-  return `${job} requested.`;
+  if (command === "load.history.start" && fields.get("runs") === 0) {
+    return { text: "All requested days were already loaded. Nothing started." };
+  }
+  return { text: `${job} requested.` };
 }
 
 async function investigate(
@@ -110,7 +121,11 @@ async function execute(
         const reason = `Approved, but ${call.command} failed (${result.error.code}). No later commands ran.`;
         return { state: "failed", result: [...completed, reason].join("\n") };
       }
-      completed.push(receipt(call.command, result.result));
+      const step = receipt(call.command, result.result);
+      completed.push(step.text);
+      if (step.stopped === true) {
+        return { state: "failed", result: [...completed, "No later commands ran."].join("\n") };
+      }
     }
     return { state: "succeeded", result: completed.join("\n") };
   } catch (error) {

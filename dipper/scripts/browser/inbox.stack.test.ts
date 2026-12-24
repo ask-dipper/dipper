@@ -484,7 +484,7 @@ test("typing @dev, pasting links and choosing a chart sends one request that Dev
     .first()
     .click();
   await page.getByRole("button", { name: "I’ll take it" }).click();
-  await page.getByText("Taken by @dev").waitFor();
+  await page.getByText("Taken by you").waitFor();
   expect((await stores.inbox.list(dev))[0]?.needsAnswer).toBe(false);
   await readAs(browser, maya);
   await page

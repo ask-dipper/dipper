@@ -131,6 +131,7 @@ it("presents only the named person's pending request for approval and shows its 
     expect(calls).toEqual([{ id: "one", message: "approve", version: 2, decision: "allow" }]);
   });
   expect(await screen.findByText("Approved, but pin.add failed.")).toBeDefined();
+  expect(screen.getByText("Approved by you · Failed")).toBeDefined();
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
 });
 

@@ -7,14 +7,14 @@ import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import { COLUMN, who, withReview, type Reader, type Update } from "./model.ts";
 
-const STATUS: Record<InboxRequest["state"], string> = {
-  pending: "Waiting for",
-  changed: "Target changed · Needs another review from",
-  accepted: "Taken by",
-  declined: "Declined by",
-  uncertain: "Approved · Check what ran",
-  failed: "Approved · Failed",
-  succeeded: "Approved by",
+const STATUS: Record<InboxRequest["state"], (person: string) => string> = {
+  pending: (person) => `Waiting for ${person}`,
+  changed: (person) => `Target changed · Needs another review from ${person}`,
+  accepted: (person) => `Taken by ${person}`,
+  declined: (person) => `Declined by ${person}`,
+  uncertain: (person) => `Approved by ${person} · Check what ran`,
+  failed: (person) => `Approved by ${person} · Failed`,
+  succeeded: (person) => `Approved by ${person}`,
 };
 
 function waiting({ state }: InboxRequest): boolean {
@@ -54,7 +54,7 @@ export function Receipt({
   const privateChat = request.investigation !== undefined && state === "succeeded";
   const heading = privateChat
     ? `${to === reader.me ? "You" : person} asked Dipper privately`
-    : `${STATUS[state]} ${person}`;
+    : STATUS[state](to === reader.me ? "you" : person);
   const warn = ["failed", "uncertain", "changed"].includes(state);
   return (
     <section aria-label="Request" className="grid gap-2 rounded-control bg-background px-4 py-3">
