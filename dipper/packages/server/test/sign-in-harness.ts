@@ -168,10 +168,12 @@ const unexpected = async (): Promise<never> =>
  * nothing. A test replaces the parts it reaches, and reaching the tokens fails.
  */
 export function fakeSignIn(overrides: Partial<SignIn> = {}): SignIn {
+  const { emailOf = async () => Promise.resolve(undefined) } = overrides;
   return {
     methods: [],
     handler: async () => Promise.resolve(),
-    emailOf: async () => Promise.resolve(undefined),
+    emailOf,
+    renew: async (headers) => ({ email: await emailOf(headers), cookies: [] }),
     sessionIdOf: async () => Promise.resolve(undefined),
     mcpPersonOf: async () => Promise.resolve(undefined),
     tokenEmailOf: async () => Promise.resolve(undefined),

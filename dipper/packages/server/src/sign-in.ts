@@ -62,6 +62,12 @@ export interface SignInOptions {
   readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
 }
 
+/** Who a browser's session cookie signs in, and the Set-Cookie values that carry its renewal. */
+interface Renewed {
+  readonly email: string | undefined;
+  readonly cookies: readonly string[];
+}
+
 export interface SignIn extends SignInServices {
   /** The ways to sign in, for the sign-in page. */
   readonly methods: readonly Method[];
@@ -69,6 +75,11 @@ export interface SignIn extends SignInServices {
   readonly handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
   /** The signed-in person's email, from the session cookie in these headers. */
   readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
+  /**
+   * The same person, with their sign-in renewed when it is due. The reply must set the cookies, or
+   * the browser drops its sign-in at the old time.
+   */
+  readonly renew: (headers: IncomingHttpHeaders) => Promise<Renewed>;
   /** The ID of the sign-in these headers carry, a browser's or a CLI's, never its token. */
   readonly sessionIdOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
   /** Whoever `dipper login` signed in, from this Authorization header, and what they may do. */
@@ -354,12 +365,21 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     listed(await apiToken(authorization));
   const cliPersonOf = cliSignInReader(auth, listed);
   const cliSessionIdOf = cliSessionIdReader(auth);
+  // Only `renew` may extend a session, since only its caller passes the new cookie on.
   const sessionOf = async (headers: IncomingHttpHeaders) =>
-    auth.api.getSession({ headers: fromNodeHeaders(headers) });
+    auth.api.getSession({ headers: fromNodeHeaders(headers), query: { disableRefresh: true } });
   return {
     methods: waysOf(options),
     handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
     emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
+    renew: async (headers) => {
+      const { headers: set, response } = await auth.api.getSession({
+        headers: fromNodeHeaders(headers),
+        returnHeaders: true,
+      });
+      const email = await listed(response?.user.email);
+      return { email, cookies: email === undefined ? [] : set.getSetCookie() };
+    },
     sessionIdOf: async (headers) =>
       (await cliSessionIdOf(headers.authorization)) ?? (await sessionOf(headers))?.session.id,
     cliPersonOf,
