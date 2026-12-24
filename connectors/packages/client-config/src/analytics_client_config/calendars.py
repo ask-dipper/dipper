@@ -14,7 +14,7 @@ from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.lanes import Cadence
-from analytics_client_config.reader import DAY_PATTERN, Reader
+from analytics_client_config.reader import Reader
 
 AT = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 PAUSE_UNTIL = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -187,7 +187,7 @@ def _pause(reader: Reader) -> datetime | None:
 def _excluded(reader: Reader) -> frozenset[date]:
     days: set[date] = set()
     for raw in _items(reader, "except", 366):
-        if not isinstance(raw, str) or not re.fullmatch(DAY_PATTERN, raw):
+        if not isinstance(raw, str) or not re.fullmatch(r"\d{4}-\d\d-\d\d", raw):
             raise reader.error("use quoted YYYY-MM-DD dates", "except")
         try:
             days.add(date.fromisoformat(raw))

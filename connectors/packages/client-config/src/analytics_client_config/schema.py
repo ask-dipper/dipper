@@ -4,13 +4,13 @@ from typing import cast
 
 from analytics_client_config.calendars import AT, PAUSE_UNTIL
 from analytics_client_config.lanes import PIPE_LANE, Cadence, in_lane
-from analytics_client_config.reader import DAY_PATTERN
 from analytics_client_config.schedules import TIMED, AuditSlot, Rules
 
 type Schema = dict[str, object]
 
 NAME_PATTERN = r"^[a-z][a-z0-9_]*$"
 COLUMN_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
+DAY_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 
 
 def text_schema(pattern: str, description: str) -> Schema:

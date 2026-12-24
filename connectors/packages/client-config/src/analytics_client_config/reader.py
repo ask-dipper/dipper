@@ -9,8 +9,6 @@ from typing import cast
 
 from analytics_client_config.lanes import Cadence, Lane, in_lane
 
-# The one form of a date the published schema and this reader both take.
-DAY_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 
 class ConfigError(ValueError):
     """The client configuration is missing or invalid."""
@@ -93,8 +91,7 @@ class Reader:
 
     def day(self, key: str) -> date:
         value = self.raw(key)
-        # Python also reads forms the published schema refuses, such as 2024-W01-1.
-        if isinstance(value, str) and re.fullmatch(DAY_PATTERN, value):
+        if isinstance(value, str):
             with contextlib.suppress(ValueError):
                 value = date.fromisoformat(value)
         # A datetime is also a date; a day must not carry a time.
