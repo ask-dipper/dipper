@@ -31,27 +31,23 @@ function seesColumn(cube: ModelCube, group: string, column: string): boolean {
 }
 
 /**
- * Another cube that reads some of the same mart columns as one being changed, with the name it reads
- * each of that cube's columns by: undefined where it doesn't read the column.
+ * Another cube that reads some of the same mart columns as one being changed, with the names it
+ * reads each of that cube's columns by: none where it doesn't read the column.
  */
 export interface Peer {
   readonly cube: ModelCube;
-  readonly nameOf: (column: string) => string | undefined;
+  readonly namesOf: (column: string) => readonly string[];
 }
 
-/** Whether every peer lets the group read the column, where it reads it. */
+/** Whether every peer lets the group read the column, under each name it reads it by. */
 export const peersShow = (peers: readonly Peer[], group: string, column: string): boolean =>
-  peers.every(({ cube, nameOf }) => {
-    const name = nameOf(column);
-    return name === undefined || seesColumn(cube, group, name);
-  });
+  peers.every(({ cube, namesOf }) =>
+    namesOf(column).every((name) => seesColumn(cube, group, name)),
+  );
 
-/** Whether a peer flags the column as personal data, where it reads it. */
+/** Whether a peer flags the column as personal data, under any name it reads it by. */
 export const peersFlag = (peers: readonly Peer[], column: string): boolean =>
-  peers.some(({ cube, nameOf }) => {
-    const name = nameOf(column);
-    return name !== undefined && personalIn(cube, [name]).length > 0;
-  });
+  peers.some(({ cube, namesOf }) => personalIn(cube, namesOf(column)).length > 0);
 
 /** The columns among these that a member of the cube flagged as personal data reads. */
 export function personalIn(cube: ModelCube, columns: readonly string[]): string[] {

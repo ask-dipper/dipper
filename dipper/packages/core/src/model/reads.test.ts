@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import type { Located, ModelCube } from "./model.ts";
-import { cubesByMart, cubesOn } from "./reads.ts";
+import { EVERYONE } from "./policy.ts";
+import { cubesByMart, cubesOn, peersAround } from "./reads.ts";
+import { peersFlag, peersShow } from "./visibility.ts";
 
 function file(cube: ModelCube): Located {
   return { cube, text: "", file: `${cube.name}.yml` };
@@ -68,4 +70,43 @@ test("a cube that can still change is looked through every time", () => {
   expect(cubesOn([file(cube)], "orders")).toEqual([cube]);
   cube.sql = "select * from refunds";
   expect(cubesOn([file(cube)], "orders")).toEqual([]);
+});
+
+/** A cube that looks up dim_addresses, and flags and hides ship_phone. */
+function shipping(mart: string, picks: { column: string; as: string }[][]): Located {
+  return file({
+    name: "orders",
+    sql: "select 1",
+    meta: {
+      mart,
+      table: `marts.${mart}`,
+      lookups: picks.map((columns, index) => ({
+        mart: "dim_addresses",
+        alias: `address_${String(index)}`,
+        table: "marts.dim_addresses",
+        on: [],
+        columns,
+      })),
+    },
+    dimensions: [{ name: "ship_phone", sql: "ship_phone", type: "string", meta: { pii: true } }],
+    access_policy: [{ group: EVERYONE, member_level: { includes: "*", excludes: ["ship_phone"] } }],
+  });
+}
+
+const BILL = { column: "phone", as: "bill_phone" };
+const SHIP = { column: "phone", as: "ship_phone" };
+
+test.each([
+  ["in its first lookup of the mart", "fct_orders", [[SHIP], [BILL]]],
+  ["in its second lookup of the mart", "fct_orders", [[{ column: "city", as: "city" }], [SHIP]]],
+  ["after another name in one lookup", "fct_orders", [[BILL, SHIP]]],
+  ["in a lookup of its own mart", "dim_addresses", [[SHIP]]],
+])("a peer that hides a column %s hides it here", (_where, mart, picks) => {
+  const addresses = file({ name: "addresses", sql_table: "marts.dim_addresses" });
+  const peers = peersAround([addresses, shipping(mart, picks)], addresses.cube);
+  expect(peersFlag(peers, "phone")).toBe(true);
+  expect(peersShow(peers, EVERYONE, "phone")).toBe(false);
+  // A column the peer hides nowhere stays as it was.
+  expect(peersFlag(peers, "street")).toBe(false);
+  expect(peersShow(peers, EVERYONE, "street")).toBe(true);
 });
