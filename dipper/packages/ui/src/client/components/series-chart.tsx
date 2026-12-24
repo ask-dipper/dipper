@@ -24,7 +24,7 @@ import {
 } from "@dipper/core/browser";
 import { isValidElement, useMemo, type ReactNode } from "react";
 import { FixedDomains, FadedSeries, type TooltipRow, type XKind } from "@dipper/charts";
-import { formatTick } from "../data/format.ts";
+import { counted, formatTick } from "../data/format.ts";
 import { withDepth } from "../data/depth.ts";
 import { percentRows, TOP } from "../data/stack.ts";
 import { ChartNote } from "./chart-note.tsx";
@@ -139,6 +139,19 @@ const xKindOf = (data: ChartData): XKind => (data.time ? "time" : "category");
 /** What a chart with no rows says in its place. */
 export const NO_DATA = <p className="text-sm text-fg-2">No data for these dates.</p>;
 
+/** What a chart over time says of the rows it has no place for. */
+const undatedNote = ({ undated }: ChartData): string | undefined =>
+  undated === undefined
+    ? undefined
+    : `${counted(undated, "row")} with no date ${undated === 1 ? "isn't" : "aren't"} drawn.`;
+
+const EmptyChart = ({ data }: { readonly data: ChartData }): ReactNode => (
+  <>
+    {NO_DATA}
+    <ChartNote note={undatedNote(data)} />
+  </>
+);
+
 export function SeriesChart(props: SeriesChartProps): ReactNode {
   const { kind, data, events, dates = null } = props;
   const horizontal = isHorizontal(kind, props.horizontal);
@@ -152,7 +165,7 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
   const { items, legend } = useSeriesLegend(props, twoAxes, stacked);
   const plotted = usePlotted(drawing, data, baseRows, drawn, legend.hidden);
   if (data.rows.length === 0) {
-    return NO_DATA;
+    return <EmptyChart data={data} />;
   }
   const frame = frameOf(drawing, horizontal, labelSlotOf(data));
   const scales = axesOf(
@@ -194,6 +207,7 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
         </FixedDomains>
       </div>
       <ChartNote note={note} />
+      <ChartNote note={undatedNote(data)} />
     </div>
   );
 }

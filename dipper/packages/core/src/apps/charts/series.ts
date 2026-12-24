@@ -63,6 +63,8 @@ export interface ChartData {
    * column, such as sales.happened_at.week.
    */
   readonly granularity?: string;
+  /** How many of the period's rows have no date, when some do. A time axis has no place for them. */
+  readonly undated?: number;
 }
 
 /** The suffix of a comparison value's key, and of its bucket label's key. */
@@ -166,6 +168,8 @@ export function chartData(
   }));
   const withComparison = result.comparison === null ? formatted : formatted.map(compared);
   const previous = buckets(result.comparison?.rows ?? [], xColumn, time);
+  const plotted = current.reduce((count, [, bucketRows]) => count + bucketRows.length, 0);
+  const undated = result.current.rows.length - plotted;
   const previousByCategory = new Map(previous.map((bucket) => [bucket[0], bucket]));
   const aligned = current.map(([x], index) => (time ? previous[index] : previousByCategory.get(x)));
   const rows = current.map(([x, bucketRows], index) => ({
@@ -179,6 +183,7 @@ export function chartData(
     series: withComparison,
     time,
     ...bucketSize(xColumn),
+    ...(undated > 0 ? { undated } : {}),
     buckets: {
       x: xColumn,
       split,
@@ -286,7 +291,10 @@ function compared(series: ChartSeries): ChartSeries {
   return { ...series, comparisonKey: `${series.key}${COMPARISON}` };
 }
 
-/** Rows grouped by x, in time order on a time axis and in the dataset's order otherwise. */
+/**
+ * Rows grouped by x, in the dataset's order. On a time axis they are in time order, without the
+ * rows that have no date.
+ */
 function buckets(
   rows: readonly Row[],
   x: Column | undefined,
@@ -298,7 +306,9 @@ function buckets(
   const grouped = Map.groupBy(rows, (row) => row[x.name] ?? null);
   const entries = [...grouped.entries()];
   return time
-    ? entries.toSorted(([a], [b]) => String(a ?? "").localeCompare(String(b ?? "")))
+    ? entries
+        .filter(([value]) => !Number.isNaN(Date.parse(String(value))))
+        .toSorted(([a], [b]) => String(a).localeCompare(String(b)))
     : entries;
 }
 
