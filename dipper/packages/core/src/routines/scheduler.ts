@@ -5,7 +5,12 @@ import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts"
 import type { RoutineHeld, RoutineRunner, RoutineRunOptions, RoutineStart } from "./runner.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
-import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
+import {
+  finishRecordedOneOff,
+  lastSummaryOf,
+  ranOnTime,
+  recordRoutineOutcome,
+} from "./validate.ts";
 
 export interface RoutineSchedulerParts {
   readonly store: RoutineStore;
@@ -25,12 +30,16 @@ type Parts = RoutineSchedulerParts & {
 
 type DuePlan =
   | { readonly kind: "skip" }
+  | { readonly kind: "finish" }
   | { readonly kind: "pause"; readonly reason: string }
   | { readonly kind: "run"; readonly requestId: string };
 
 function planOneOff(routine: Routine, at: Date): DuePlan {
   if (routine.lastRun?.outcome === "waiting") {
     return { kind: "skip" };
+  }
+  if (routine.lastRun !== null && ranOnTime(routine, routine.lastRun.at)) {
+    return { kind: "finish" };
   }
   const status = routine.runAt === null ? "invalid" : oneOffDue(routine.runAt, at);
   if (status === "future") {
@@ -93,6 +102,10 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
   }
   const routine = await current(parts.store, listed);
   if (routine === undefined) {
+    return false;
+  }
+  if (plan.kind === "finish") {
+    await finishRecordedOneOff(parts.store, routine);
     return false;
   }
   if (plan.kind === "pause") {
