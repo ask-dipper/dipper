@@ -70,11 +70,14 @@ async function open(options: Pick<TestAgentOptions, "models"> = {}) {
   const events: AgentEvent[] = [];
   await agent.watch(MAYA, id, (event) => events.push(event));
   const read: Message[][] = [];
+  const recorded = Promise.withResolvers<number>();
   return {
     agent,
     faux,
     id,
     events,
+    /** How many replies the AI model had given as Dipper's own turn was recorded as finished. */
+    recorded: recorded.promise,
     stores,
     /** Runs `before` as an allowed pin is about to be saved. */
     writing,
@@ -119,7 +122,10 @@ async function open(options: Pick<TestAgentOptions, "models"> = {}) {
         spendUsd: 0,
       };
       const at = new Date("2026-11-18T14:00:00.000Z");
-      const onSettled = async () => Promise.resolve();
+      const onSettled = async () => {
+        recorded.resolve(faux.state.callCount);
+        return Promise.resolve();
+      };
       const run = await agent.routineRunner.start(routine, { requestId: "remind", at, onSettled });
       expect(run).not.toHaveProperty("outcome");
     },
@@ -201,6 +207,27 @@ it("goes on with an answer that arrives while a later run asks another question"
   expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Wholesale it is." });
   // The later question still waits.
   expect(await t.cards()).toHaveLength(1);
+});
+
+it("records a turn of Dipper's own only after the run that goes on from its last allowed turn", async () => {
+  const t = await open();
+  t.script(
+    { reply: calls(ASK) },
+    ...repeat(24, () => ({ reply: calls(LOOK) })),
+    {
+      reply: calls(LOOK),
+      before: async () => {
+        const [card] = await t.cards();
+        await t.answer(card?.id ?? "", "Wholesale");
+      },
+    },
+    { reply: answered("Wholesale it is.") },
+  );
+  await t.send("Revenue?");
+  await t.settled();
+  await t.remind("Check the returns.");
+  await t.settled();
+  expect(await t.recorded).toBe(27);
 });
 
 it("tells the agent of an allowed write when the person writes instead of answering the other card", async () => {
