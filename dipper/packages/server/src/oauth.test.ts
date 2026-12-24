@@ -311,10 +311,15 @@ describe("an MCP client signing in as a person", () => {
     const current = await connect(started);
     expect(await signIn.mcpPersonOf(`Bearer ${current.token}`)).toEqual(SAM);
     expect(await signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
-    const session = await call(started.port, "/api/auth/get-session", undefined, {
-      cookie: current.cookie,
-    });
-    expect(JSON.parse(session.body)).not.toHaveProperty("user.accessVersion");
+    // A link opened with nowhere to go on to answers with the account.
+    await call(started.port, "/api/auth/sign-in/magic-link", { email: "sam@acme.com" });
+    const link = new URL(started.sent.get("sam@acme.com") ?? "");
+    link.searchParams.delete("callbackURL");
+    const account: unknown = JSON.parse(
+      (await call(started.port, link.pathname + link.search)).body,
+    );
+    expect(account).toHaveProperty("user.email", "sam@acme.com");
+    expect(account).not.toHaveProperty("user.accessVersion");
     await signIn.tokens.revokeAll("sam@acme.com");
     expect(await signIn.mcpPersonOf(`Bearer ${current.token}`)).toBeUndefined();
   });

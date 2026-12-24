@@ -1,7 +1,7 @@
 // Requests reach a real HTTP listener; the client stub stands in for static files or Vite.
 import type { Server } from "node:http";
 import type { Express } from "express";
-import { afterAll, beforeAll, describe, expect, it, vi } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "bun:test";
 import { call as callServer } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
@@ -117,6 +117,20 @@ describe("web request boundary", () => {
       expect(reply.text).not.toContain("xxxxx");
     }
     expect(handler).toHaveBeenCalledTimes(calls);
+  });
+
+  it("refuses a badly encoded address as the caller's mistake, without repeating it", async () => {
+    const logged = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    onTestFinished(() => {
+      logged.mockRestore();
+    });
+    const reply = await call(port(), "/api/custom-apps/%ff/frame");
+    expect(reply.status).toBe(400);
+    expect(reply.text).toContain("Dipper couldn’t read this request.");
+    expect(reply.text).not.toContain("%ff");
+    const lines = logged.mock.calls.map(([line]) => String(line)).join("");
+    expect(lines).toContain("request_rejected");
+    expect(lines).not.toContain("request_crashed");
   });
 
   it("takes a whole CSV file for a seed", async () => {

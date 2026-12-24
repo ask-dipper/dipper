@@ -43,7 +43,8 @@ async function instructions(path: string): Promise<string> {
 
 describe("who reaches /mcp", () => {
   it("refuses a web page's request, whose Origin isn't this machine", async () => {
-    const from = async (origin: string) => (await call(port, SAM, "tools/list", {}, origin)).status;
+    const from = async (origin: string) =>
+      (await call(port, SAM, "tools/list", {}, { origin })).status;
     expect(await from("https://evil.example")).toBe(403);
     expect(await from("http://localhost:5173")).toBe(200);
   });

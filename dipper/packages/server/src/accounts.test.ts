@@ -168,6 +168,7 @@ it("turns off Better Auth's own routes for what the commands do", async () => {
   const cookie = await signInAs(started, SAM);
   const routes: [string, unknown?][] = [
     ["/update-user", { name: "Eve" }],
+    ["/get-session"],
     ["/list-sessions"],
     ["/revoke-sessions", {}],
     ["/oauth2/get-consents"],

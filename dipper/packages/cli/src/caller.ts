@@ -26,6 +26,15 @@ export interface Caller {
 /** A command's input, or another object by its fields. */
 export type Fields = Readonly<Record<string, unknown>>;
 
+/** Reads a command's result. Throws a CallError when it fails. */
+export async function resultOf(caller: Caller, name: string, input: unknown): Promise<unknown> {
+  const answer = await caller.call(name, input);
+  if (!answer.ok) {
+    throw new CallError(answer.error.code, answer.error.message);
+  }
+  return answer.result;
+}
+
 /** Reads a command's result, checked. Throws a CallError when it fails or has another form. */
 export async function readOf<S extends TSchema>(
   caller: Caller,
@@ -33,12 +42,9 @@ export async function readOf<S extends TSchema>(
   input: unknown,
   schema: S,
 ): Promise<Static<S>> {
-  const answer = await caller.call(name, input);
-  if (!answer.ok) {
-    throw new CallError(answer.error.code, answer.error.message);
-  }
-  if (!fits(schema, answer.result)) {
+  const result = await resultOf(caller, name, input);
+  if (!fits(schema, result)) {
     throw new CallError("upstream", `${name} answered in a form this CLI can't read.`);
   }
-  return answer.result;
+  return result;
 }

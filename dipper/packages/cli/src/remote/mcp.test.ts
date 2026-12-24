@@ -104,3 +104,32 @@ test("a host decides the profile, so --profile and --read-only are refused", asy
   const { run } = await laptop({ DIPPER_HOST_URL: "http://127.0.0.1:1", DIPPER_TOKEN: "t" });
   expect((await run(["mcp", "--profile", "analyst"])).err).toContain("what your sign-in allows");
 });
+
+test("answers a request itself when the host's 200 holds no reply to it", async () => {
+  const progress = message(undefined, "notifications/progress", { progress: 1 });
+  const bodies = [
+    ["text/html", "<!doctype html><title>Back soon</title>"],
+    ["text/event-stream", `: hello\n\ndata: ${progress}\n\n`],
+  ] as const;
+  for (const [type, body] of bodies) {
+    const host = await startHost({
+      "/mcp": (_got, response) => response.writeHead(200, { "content-type": type }).end(body),
+    });
+    const { replies, err } = await talk(host.url, "dipper_ci", [message(7, "tools/list")]);
+    const reason = `${host.url} answered 200 without an MCP reply.`;
+    expect(replies.at(-1)).toEqual({
+      jsonrpc: "2.0",
+      id: 7,
+      error: { code: -32000, message: reason },
+    });
+    expect(err).toContain(reason);
+  }
+});
+
+test("says nothing when the host takes a notification", async () => {
+  const host = await startHost({ "/mcp": (_got, response) => response.writeHead(202).end() });
+  const notice = message(undefined, "notifications/initialized");
+  const { replies, err } = await talk(host.url, "dipper_ci", [notice]);
+  expect(replies).toEqual([]);
+  expect(err).not.toContain("answered");
+});

@@ -276,29 +276,36 @@ async function whoamiAs(
   }
 }
 
+interface Viewer {
+  readonly facts: Pick<SessionFacts, "picked" | "signedIn" | "rendered" | "who">;
+  /** The Set-Cookie values that renew a browser's sign-in. */
+  readonly cookies: readonly string[];
+}
+
 /** Who is viewing, however the request says so, and what whoami says of them. */
 async function viewerOf(
   config: Config,
   signIn: SignIn | undefined,
   request: Request,
-): Promise<Pick<SessionFacts, "picked" | "signedIn" | "rendered" | "who">> {
+): Promise<Viewer> {
   const render = await renderClaimsOf(config, request);
   if (render !== undefined) {
     const { email } = render;
     const who = await whoamiAs(config, signIn, email, "render");
-    return { picked: undefined, signedIn: undefined, rendered: email, who };
+    return { facts: { picked: undefined, signedIn: undefined, rendered: email, who }, cookies: [] };
   }
   const picked = pickerIsOn(config) ? personOf(request) : undefined;
-  const signedIn = await signIn?.emailOf(request.headers);
+  const { email: signedIn, cookies = [] } = (await signIn?.renew(request.headers)) ?? {};
   const who = await (picked === undefined
     ? whoamiAs(config, signIn, signedIn, "session")
     : whoamiAs(config, signIn, picked, "picker"));
-  return { picked, signedIn, who };
+  return { facts: { picked, signedIn, who }, cookies };
 }
 
 /**
  * Keeps `?as=` in a cookie when the picker works, and tells the page who is viewing (sessionOf),
- * the people the picker offers, and the ways to sign in.
+ * the people the picker offers, and the ways to sign in. The page asks as it opens and when it is
+ * looked at again, so this is where a sign-in in use is renewed.
  */
 export function personRoutes(config: Config, signIn: SignIn | undefined): Router {
   const router = Router();
@@ -317,11 +324,12 @@ export function personRoutes(config: Config, signIn: SignIn | undefined): Router
     });
   }
   router.get("/api/session", async (request, response) => {
-    const viewer = await viewerOf(config, signIn, request);
+    const { facts, cookies } = await viewerOf(config, signIn, request);
+    response.append("set-cookie", [...cookies]);
     const access = await readAccessFile(config.repoDir);
     const methods = signIn?.methods ?? [];
     response.json({
-      ...sessionOf({ access, picker, methods, ...viewer }),
+      ...sessionOf({ access, picker, methods, ...facts }),
       ...(config.sampleDataHealth === true ? { sampleDataHealth: true } : {}),
     });
   });

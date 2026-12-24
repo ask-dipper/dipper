@@ -2,7 +2,7 @@
 // a person's computer: sign-ins, and choosing the Dipper a call goes to. The full CLI adds the way
 // to run on this machine's stack (cli.ts).
 import { version } from "@dipper/core";
-import { parse, REVIEW, wantsJson, type Arguments, type HostAction } from "./arguments.ts";
+import { isHostAction, parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
 import { argumentError, CallError, messageOf, reportFailure, type Io, type Output } from "./io.ts";
 import { runHostAction } from "./remote/host-commands.ts";
 import { runRemote } from "./remote/run-remote.ts";
@@ -11,11 +11,6 @@ import { ASK, USAGE } from "./usage.ts";
 
 /** Runs a call on this machine's own stack. */
 type RunLocal = (args: Arguments, io: Output) => Promise<number>;
-
-const HOST_ACTIONS = new Set<Arguments["action"]>(["login", "logout", "hosts", "status"]);
-
-const isHostAction = (action: Arguments["action"]): action is HostAction =>
-  HOST_ACTIONS.has(action);
 
 function showVersion({ values, positionals }: Arguments, io: Output): number {
   if (positionals.length > 0 || Object.keys(values).length > 1) {

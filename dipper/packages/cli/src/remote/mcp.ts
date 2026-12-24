@@ -27,6 +27,9 @@ function messageIn(line: string): Fields | undefined {
   return isRecord(value) ? value : undefined;
 }
 
+/** Whether the sender waits for a reply. */
+const isRequest = ({ id, method }: Fields): boolean => id !== undefined && method !== undefined;
+
 /** Header values hold visible ASCII. The MCP spec sends any other text as base64 in a marker. */
 function headerText(value: string): string {
   return /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(value) && !value.startsWith("=?base64?")
@@ -92,14 +95,14 @@ class Connection {
 
   /** Sends one message on, and writes back whatever the server answers. */
   async carry(message: Fields): Promise<void> {
-    const { id, method } = message;
-    if (method === "notifications/cancelled") {
+    const { id } = message;
+    if (message["method"] === "notifications/cancelled") {
       // The server keeps no session, so ending the request is what cancels it.
       this.underWay.get(fieldsAt(message, "params")["requestId"])?.abort();
       return;
     }
     const stop = new AbortController();
-    if (id !== undefined && method !== undefined) {
+    if (isRequest(message)) {
       this.underWay.set(id, stop);
     }
     try {
@@ -142,12 +145,20 @@ class Connection {
     for await (const text of messagesIn(url, reply)) {
       answered = this.write(text) || answered;
     }
-    if (!answered && reply.status >= 400) {
-      throw new Error(`${url.origin} answered ${String(reply.status)}.`);
+    if (answered) {
+      return;
+    }
+    const said = `${url.origin} answered ${String(reply.status)}`;
+    if (reply.status >= 400) {
+      throw new Error(`${said}.`);
+    }
+    // Such as a gateway's page in front of the host, or a stream that ended early.
+    if (isRequest(message)) {
+      throw new Error(`${said} without an MCP reply.`);
     }
   }
 
-  /** Writes a message on its own line, and says whether it was one. */
+  /** Writes a message on its own line, and says whether it was a reply, which names no method. */
   private write(text: string): boolean {
     const message = messageIn(text);
     if (message === undefined) {
@@ -155,15 +166,15 @@ class Connection {
     }
     this.negotiated ??= textAt(fieldsAt(message, "result"), "protocolVersion");
     this.bridge.output.write(`${JSON.stringify(message)}\n`);
-    return true;
+    return message["method"] === undefined;
   }
 
   /** Answers a request that got no reply, so the agent doesn't wait for one. */
-  private fail({ id, method }: Fields, reason: string): void {
+  private fail(message: Fields, reason: string): void {
     this.bridge.say(reason);
-    if (id !== undefined && method !== undefined) {
+    if (isRequest(message)) {
       const error = { code: -32000, message: reason };
-      this.bridge.output.write(`${JSON.stringify({ jsonrpc: "2.0", id, error })}\n`);
+      this.bridge.output.write(`${JSON.stringify({ jsonrpc: "2.0", id: message["id"], error })}\n`);
     }
   }
 }

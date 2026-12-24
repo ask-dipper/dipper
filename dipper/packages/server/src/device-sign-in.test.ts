@@ -214,7 +214,7 @@ describe("a CLI's credential", () => {
     const token = await loginCli(site, await signInAs(site, DEV), { scope: "read" });
     const send = async (path: string, body?: object) =>
       call(site.port, `/api/auth/${path}`, body, bearer(token));
-    expect(JSON.parse((await send("get-session")).body)).toBeNull();
+    expect((await send("get-session")).status).toBe(404);
     const { user } = await codesFor(site);
     expect((await send("device/approve", { userCode: user })).status).toBe(401);
     expect((await send("update-user", { name: "Someone" })).status).toBe(404);

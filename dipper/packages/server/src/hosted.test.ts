@@ -5,7 +5,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fixtureRepo, pagesUrlOf, readConfig, writeMessage } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { call as request, type Reply } from "../test/http-harness.ts";
 import { connect, next, revoke, startWithApp } from "../test/oauth-harness.ts";
@@ -16,6 +16,7 @@ import {
   closeServers as closeSignIns,
   cookiesOf,
   signInAs,
+  start as startSignIn,
   type Started,
 } from "../test/sign-in-harness.ts";
 import { listedIn } from "./sign-in.ts";
@@ -23,6 +24,7 @@ import { listedIn } from "./sign-in.ts";
 afterEach(async () => {
   await closeServers();
   closeSignIns();
+  setSystemTime();
 });
 
 const REFERENCE = "https://acme.askdipper.com";
@@ -358,6 +360,36 @@ it("enforces the same role and Lock on both surfaces, and read-only consent even
   expect((await rename(token)).body).toContain("This connection to Dipper only reads");
 });
 
+describe("a browser's sign-in", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const renewals = (reply: Reply) =>
+    setCookies(reply).filter((cookie) => cookie.includes("better-auth.session_token="));
+
+  it("lasts a week from its last use, in the browser as on the server", async () => {
+    const acme = await host(REFERENCE);
+    const headers = { cookie: await signInAs(acme.started, SAM) };
+    expect(renewals(await visit(acme, "/api/session", { headers }))).toEqual([]);
+    setSystemTime(Date.now() + 5 * DAY_MS);
+    // A command can't pass a cookie on, so it leaves the renewal for the page's next session read.
+    const command = await visit(acme, "/api/commands/app.list", { headers, body: {} });
+    expect(command.status).toBe(200);
+    const renewed = renewals(await visit(acme, "/api/session", { headers }));
+    expect(renewed).toHaveLength(1);
+    expect(renewed[0]).toContain("Max-Age=604800");
+    setSystemTime(Date.now() + 5 * DAY_MS);
+    const later = await visit(acme, "/api/session", { headers });
+    expect(JSON.parse(later.body)).toMatchObject({ current: SAM, signedIn: true });
+  });
+
+  it("isn't renewed for someone access.yaml no longer lists", async () => {
+    const started = await startSignIn();
+    const cookie = await signInAs(started, SAM);
+    setSystemTime(Date.now() + 5 * DAY_MS);
+    started.listed.delete(SAM);
+    expect(await started.signIn.renew({ cookie })).toEqual({ email: undefined, cookies: [] });
+  });
+});
+
 describe("two hosted workspaces", () => {
   it("keep their sessions apart", async () => {
     const acme = await host(REFERENCE);
@@ -388,7 +420,7 @@ describe("two hosted workspaces", () => {
   it("answer only at their own hostname", async () => {
     const acme = await host(REFERENCE);
     const host2 = new URL(SELF_HOSTED).host;
-    for (const path of ["/api/session", "/api/auth/get-session", "/mcp"]) {
+    for (const path of ["/api/session", "/api/auth/jwks", "/mcp"]) {
       const reply = await visit(acme, path, { headers: { host: host2 } });
       expect(reply.status).toBe(403);
     }
