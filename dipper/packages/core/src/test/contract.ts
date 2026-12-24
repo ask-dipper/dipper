@@ -1,66 +1,34 @@
 // Whether Dipper can use a Dipper Connectors contract.json: its parser reads every part, and the jobs,
-// tags, roles and report labels Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
-// the file's path, on the contract Dipper Connectors has in this repo now. released-contracts.ts has the
-// released ones.
+// tags, roles, steps, coverage and cadences Dipper names in its own code are the ones the file publishes.
+// contract-reports.ts does the same for what the jobs report. contract.yml runs this, with the file's
+// path, on the contract Dipper Connectors has in this repo now. released-contracts.ts has the released ones.
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { latestCheck } from "../dagster/checks.ts";
+import { COVERAGE_COLUMNS, COVERAGE_RELATION } from "../cubes/coverage-file.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
 import { CommandError } from "../errors.ts";
-import { DROPS, EMPTY_JOB, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
+import { intervalOf, minutesBetween } from "../loads/cadence.ts";
+import { baseWindow } from "../loads/calendar.ts";
+import {
+  DROPS,
+  EMPTY_JOB,
+  TRIM_CHECK_JOB,
+  TRIM_CHECK_REPORT_STEP,
+  TRIM_JOB,
+  TRIM_REPORT_STEP,
+} from "../loads/drop-runner.ts";
 import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { canMoveLake, readLibrary, type SourceSetup, trimWarnings } from "../sources/library.ts";
+import { runsAt } from "../sources/schedule-observation.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
-
-/** A job's settings, by the step that takes them. */
-const Settings = Type.Record(
-  Type.String(),
-  Type.Record(Type.String(), Type.Object({ required: Type.Boolean() })),
-);
-const NamedJob = Type.Object({ name: Type.String(), settings: Settings });
-
-/** The parts that publish the jobs and tags Dipper names itself. */
-const Published = Type.Object({
-  ducklake_relocation: Type.Object({ move_job: Type.String(), rollback_job: Type.String() }),
-  startable_jobs: Type.Object({
-    tag: Type.Record(Type.String(), Type.String()),
-    role_tag: Type.String(),
-    dataset_tag: Type.String(),
-  }),
-  schedule_tags: Type.Object({
-    role: Type.String(),
-    // Toolkits up to 8.2.0 list neither these roles nor what a check reports.
-    role_values: Type.Optional(Type.Array(Type.String())),
-    setting: Type.String(),
-    cadences: Type.String(),
-    time_setting: Type.String(),
-    calendar: Type.String(),
-  }),
-  dbt_jobs: Type.Object({
-    metadata: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
-    jobs: Type.Record(Type.String(), Settings),
-  }),
-  drop_jobs: Type.Object({
-    jobs: Type.Record(Type.String(), Type.Object({ settings: Settings })),
-  }),
-  raw_look: NamedJob,
-  // Each job a source offers beside its loads. Toolkits up to 8.2.0 publish the one there was, the
-  // lookup of a spreadsheet's tabs, under a key of its own.
-  source_jobs: Type.Optional(Type.Record(Type.String(), Type.Object({ settings: Settings }))),
-  google_sheets_tabs: Type.Optional(NamedJob),
-  client_pipes: Type.Object({
-    check_job: Type.Intersect([NamedJob, Type.Object({ dataset: Type.String() })]),
-    load_job: Type.Object({ name: Type.String() }),
-  }),
-});
-type Published = Static<typeof Published>;
+import { Published, type Settings } from "./contract-published.ts";
+import { reportProblems } from "./contract-reports.ts";
 
 /** Every job Dipper names. */
 const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
@@ -84,19 +52,39 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
 
-function jobProblems(contract: Published, named: readonly string[]): string[] {
-  const lake = contract.ducklake_relocation;
-  const { check_job: check, load_job: load } = contract.client_pipes;
-  const jobs = new Map([
+/** The steps Dipper reads a job's report from. */
+const REPORT_STEPS = [
+  [TRIM_JOB, TRIM_REPORT_STEP],
+  [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
+] as const;
+
+type Jobs = ReadonlyMap<string, Settings>;
+
+/** The settings of each published job that takes any. */
+function jobsOf(contract: Published): Jobs {
+  return new Map([
     ...Object.entries(contract.dbt_jobs.jobs),
     ...Object.entries(contract.drop_jobs.jobs).map(([name, job]) => [name, job.settings] as const),
     ...Object.entries(contract.source_jobs ?? {}).map(
       ([name, job]) => [name, job.settings] as const,
     ),
-    ...[contract.raw_look, contract.google_sheets_tabs ?? [], check]
+    ...[contract.raw_look, contract.google_sheets_tabs ?? [], contract.client_pipes.check_job]
       .flat()
       .map(({ name, settings }) => [name, settings] as const),
   ]);
+}
+
+function stepProblems(jobs: Jobs): string[] {
+  return REPORT_STEPS.flatMap(([job, step]) => {
+    const steps = jobs.get(job);
+    return steps === undefined || step in steps ? [] : [`${job} has no step named ${step}.`];
+  });
+}
+
+function jobProblems(contract: Published, named: readonly string[]): string[] {
+  const lake = contract.ducklake_relocation;
+  const { check_job: check, load_job: load } = contract.client_pipes;
+  const jobs = jobsOf(contract);
   const names = new Set([...jobs.keys(), lake.move_job, lake.rollback_job]);
   const missing = named.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);
   const started = STARTS.filter(([job]) => names.has(job)).flatMap(([job, given]) => {
@@ -118,6 +106,7 @@ function jobProblems(contract: Published, named: readonly string[]): string[] {
   return [
     ...missing,
     ...started,
+    ...stepProblems(jobs),
     ...pipes.flatMap(([theirs, ours]) =>
       theirs === ours ? [] : [`It says ${theirs} where Dipper says ${ours}.`],
     ),
@@ -190,29 +179,50 @@ function roleProblems({ schedule_tags: { role_values: roles } }: Published): str
     .map((role) => `It has no schedule role ${role}.`);
 }
 
-/** Reads a report with the published labels, and names each part Dipper doesn't find. */
-function reportProblems({ dbt_jobs: { metadata } }: Published): string[] {
-  if (metadata === undefined) {
-    return [];
+/** Whether Dipper reads the relation and columns that coverage is published as. */
+function coverageProblems({ coverage }: Published): string[] {
+  const relation = `${coverage.schema}.${coverage.relation}`;
+  const names = new Set(coverage.columns.map(({ name }) => name));
+  return [
+    ...(relation === COVERAGE_RELATION
+      ? []
+      : [`It publishes coverage as ${relation} where Dipper reads ${COVERAGE_RELATION}.`]),
+    ...Object.values(COVERAGE_COLUMNS).flatMap((name) =>
+      names.has(name) ? [] : [`Its coverage has no column ${name}.`],
+    ),
+  ];
+}
+
+/** The cron lines Dipper Connectors writes for the cadences not named for their minutes. */
+const LINES: Readonly<Record<string, string>> = {
+  hourly: "7 * * * *",
+  daily: "7 6 * * *",
+  weekly: "7 6 * * 0",
+};
+
+/** Whether Dipper knows how far apart a cadence's runs are, and can read and edit its schedule. */
+function canTime(cadence: string): boolean {
+  const step = minutesBetween(cadence);
+  const cron =
+    step === undefined ? LINES[cadence] : `${String(7 % step)}-59/${String(step)} * * * *`;
+  if (cron === undefined || intervalOf(cadence) === undefined || !runsAt(cadence, cron)) {
+    return false;
   }
-  const each = [{ rule: "rule", node: "node", message: "message", status: "fail" }];
-  return [CHECK_JOB, RULES_JOB].flatMap((job) => {
-    const metadataEntries = (metadata[job] ?? []).map((label) => ({
-      label,
-      text: "build",
-      intValue: 1,
-      jsonString: JSON.stringify(each),
-    }));
-    const report = latestCheck({
-      run: { runId: "id", status: "FAILURE", tags: [] },
-      event: { __typename: "ExecutionStepFailureEvent", failureMetadata: { metadataEntries } },
-    });
-    const { commit, namespace, failed, step, problems = [], nodes = [] } = report ?? {};
-    const parts = { commit, namespace, failed, step, problems: problems[0], nodes: nodes[0] };
-    return Object.entries(parts).flatMap(([part, found]) =>
-      found === undefined ? [`Dipper finds no ${part} in what ${job} reports.`] : [],
-    );
-  });
+  try {
+    baseWindow(cron);
+    return true;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function cadenceProblems({ client_yaml: { cadences } }: Published): string[] {
+  return cadences
+    .filter((cadence) => !canTime(cadence))
+    .map((cadence) => `Dipper can't time the cadence ${cadence}.`);
 }
 
 /** What the parser accepts and Dipper still can't use. */
@@ -271,6 +281,8 @@ export async function contractProblems(
     ...jobProblems(contract, named),
     ...tagProblems(contract),
     ...roleProblems(contract),
+    ...coverageProblems(contract),
+    ...cadenceProblems(contract),
     ...reportProblems(contract),
   ];
 }
