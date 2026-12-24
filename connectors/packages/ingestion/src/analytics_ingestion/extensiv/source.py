@@ -196,7 +196,7 @@ def read(
         # A fresh paginator each read: it keeps the last ID read.
         paginator = ExtensivPaginator(PAGE_SIZE, spec.path, SORT[spec.path])
         paged = replace(spec, paginator=paginator)
-        resources.append(resource(paged, params, shape))
+        resources.append(resource(paged, params, shape, actions=[exact_numbers]))
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
@@ -204,7 +204,6 @@ def read(
             "headers": {"Accept": HAL},
             "session": session().session,
         },
-        "resource_defaults": {"endpoint": {"response_actions": [exact_numbers]}},
         "resources": resources,
     }
     return rest_api_source(config, name=SOURCE)

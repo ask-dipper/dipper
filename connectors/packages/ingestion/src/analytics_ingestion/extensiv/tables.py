@@ -15,6 +15,7 @@ zone without an offset, and ``source`` converts each to UTC before it loads.
 
 from dlt.common.data_types import TDataType
 
+from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import TableSpec
 from analytics_ingestion.kit.schema import Fields
 
@@ -56,6 +57,11 @@ def _selector(rel: str) -> str:
     return f"{_EMBEDDED}['{rel}']"
 
 
+def _is_empty(body: object) -> bool:
+    """An empty page may leave its list out; only its count says so."""
+    return (json_object(body) or {}).get("totalResults") == 0
+
+
 _SCOPE: Fields = {
     CUSTOMER: _id("The Extensiv customer ID; always the connection's."),
     FACILITY: _id("The Extensiv facility ID; always the connection's."),
@@ -72,6 +78,7 @@ ORDERS = TableSpec(
     name="orders",
     path="orders",
     selector=_selector(ORDER_REL),
+    listless=_is_empty,
     key=("read_only__order_id",),
     window="read_only__last_modified_date",
     required=(CUSTOMER, FACILITY, "read_only__last_modified_date"),
@@ -169,6 +176,7 @@ RECEIVERS = TableSpec(
     name="receivers",
     path="inventory/receivers",
     selector=_selector(RECEIVER_REL),
+    listless=_is_empty,
     key=("read_only__receiver_id",),
     window="read_only__last_modified_date",
     required=(CUSTOMER, FACILITY, "read_only__last_modified_date"),
@@ -239,6 +247,7 @@ BILLING = TableSpec(
     name="order_billing",
     path="orders",
     selector=_selector(ORDER_REL),
+    listless=_is_empty,
     key=ORDERS.key,
     window=ORDERS.window,
     required=ORDERS.required,

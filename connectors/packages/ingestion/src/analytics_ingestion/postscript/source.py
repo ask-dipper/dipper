@@ -104,10 +104,10 @@ KEYWORD_FIELDS: Fields = {
 }
 
 
-def _is_page(body: Mapping[str, object]) -> bool:
+def _is_page(body: object) -> bool:
     """Whether ``body`` has the paging fields of a Postscript list. No empty
     page has been seen live, so one may leave its list out."""
-    info = json_object(body.get("page_info")) or {}
+    info = json_object((json_object(body) or {}).get("page_info")) or {}
     return all(isinstance(info.get(name), int) for name in ("page", "total_pages"))
 
 
@@ -120,6 +120,7 @@ SUBSCRIBER_SPEC = TableSpec(
     "latest state, opted out ones included.",
     window="updated_at",
     selector="subscribers",
+    listless=_is_page,
     parallelized=True,
 )
 SUBSCRIBER_ID_SPEC = TableSpec(
@@ -140,6 +141,7 @@ KEYWORD_SPEC = TableSpec(
     KEY,
     "The shop's Postscript keywords as they are now.",
     selector="keywords",
+    listless=_is_page,
     paginator="single_page",
 )
 SPECS = (SUBSCRIBER_SPEC, SUBSCRIBER_ID_SPEC, KEYWORD_SPEC)

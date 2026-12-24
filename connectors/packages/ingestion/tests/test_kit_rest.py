@@ -105,6 +105,7 @@ def test_a_windowed_list_merges_on_its_key_with_only_its_declared_columns() -> N
             "data_selector": "data",
             "params": {"limit": 100, "from": "a"},
             "incremental": bounds,
+            "response_actions": [ANY],
         },
         "processing_steps": [{"map": shape}],
     }
@@ -123,7 +124,7 @@ def test_a_snapshot_is_replaced_and_its_rows_are_cut_by_default() -> None:
             "path": "v1/orders",
             "data_selector": "orders",
             "params": {},
-            # It deletes the orders it does not list, so each page must hold its list.
+            # Each page must hold its list, or the read fails.
             "response_actions": [ANY],
         },
         "processing_steps": [{"map": ORDER_IDS.row}],
