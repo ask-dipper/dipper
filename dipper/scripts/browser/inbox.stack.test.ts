@@ -291,7 +291,11 @@ test("two real alert checks share one chat without a model turn, then quiet and 
   await run();
   await browser.goto("/inbox");
   const chat = page.getByRole("region", { name: "Private conversation" });
-  await chat.getByText(new RegExp(note)).first().waitFor();
+  const notice = chat.getByText(new RegExp(note)).first();
+  await notice.waitFor();
+  expect(await notice.innerText()).toContain("\nThreshold:");
+  await page.getByRole("link", { name: "Open alert" }).click();
+  await page.waitForURL(`**/alerts/${alert.id}`);
   expect(await stores.routines.runs(routine.id, { limit: 2 })).toMatchObject([
     { outcome: "quiet" },
   ]);

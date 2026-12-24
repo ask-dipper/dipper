@@ -20,6 +20,7 @@ import {
   DialogFooter,
 } from "../../../vendor/shadcn/dialog.tsx";
 import { MoreMenu, MENU_ITEM } from "../../components/more-menu.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { useAction } from "../../data/action.ts";
 import { reportInboxChanged } from "../../data/change-signal.ts";
@@ -313,6 +314,14 @@ function Detail(props: DetailProps) {
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">
           {privateChat !== undefined ? item.subject : null}
         </span>
+        {item.source === "alert" ? (
+          <Link
+            className="shrink-0 text-sm text-brand-strong hover:underline"
+            href={`/alerts/${item.id.slice("alert-".length)}`}
+          >
+            Open alert
+          </Link>
+        ) : null}
         <Discuss {...{ item, reader }} />
         <Controls {...props} markUnread={markUnread} />
       </header>

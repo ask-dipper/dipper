@@ -5,7 +5,7 @@ import { useFollowReplies } from "../../components/use-follow-replies.ts";
 import { When } from "../../components/as-of-time.tsx";
 import { Handles } from "../../components/handles.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Link, useHash } from "../../navigation/router.tsx";
+import { useHash } from "../../navigation/router.tsx";
 import { Attachment } from "./attachments.tsx";
 import { COLUMN, who, type Reader } from "./model.ts";
 import { Reply } from "./reply.tsx";
@@ -85,14 +85,6 @@ export function Shared(props: SharedProps): ReactNode {
                 ? "Only you"
                 : listed(participants.map((person) => (person === reader.me ? "You" : person)))}
             </p>
-            {source === "alert" ? (
-              <Link
-                className="text-sm text-brand-strong hover:underline"
-                href={`/alerts/${id.slice(6)}`}
-              >
-                Open alert
-              </Link>
-            ) : null}
           </header>
           {messages.map((message) => (
             <Message key={message.id} thread={id} {...{ message, reader }} />

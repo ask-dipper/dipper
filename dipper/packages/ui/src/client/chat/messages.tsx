@@ -330,9 +330,9 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
  */
 export function DipperLine({ text }: { readonly text: string }): ReactNode {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-fg-2">
+    <div className="flex min-w-0 items-start gap-2.5 text-[13px] text-fg-2">
       <Bird size={24} title="Dipper" />
-      <p className="min-w-0 flex-1 wrap-anywhere">{text}</p>
+      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{text}</p>
     </div>
   );
 }
