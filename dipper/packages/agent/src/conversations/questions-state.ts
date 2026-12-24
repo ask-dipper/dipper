@@ -17,7 +17,7 @@ import { interrupted, type RunningIn } from "./running.ts";
 import type { CommandCall, OpenSet, PendingGrant, QuestionsState } from "./docs.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
-import type { AnswerOutcome } from "../types.ts";
+import type { AnswerOutcome } from "@dipper/core";
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";

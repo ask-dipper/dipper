@@ -1,11 +1,11 @@
 // Working examples for every app.edit op, component type, dataset source, and input type.
 // The CLI's help prints them (app-edit-help.ts).
-import type { AppOp } from "@dipper/contracts";
+import type { AppEditOp, AppOp } from "@dipper/contracts";
 import { basketPairsSql } from "./basket-pairs-example.ts";
 
 export interface AppEditExample {
   readonly app: string;
-  readonly ops: readonly AppOp[];
+  readonly ops: readonly AppEditOp[];
 }
 
 const sales = (...ops: AppOp[]): AppEditExample => ({ app: "weekly-sales", ops });
@@ -351,6 +351,21 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
         op: "document.block.update",
         id: "intro",
         set: { text: "Revenue rose across both regions in March." },
+      },
+    ],
+  },
+  "component.copy": {
+    app: "weekly-review",
+    ops: [{ op: "component.copy", from: "weekly-sales", component: "rev", position: 1 }],
+  },
+  "document.metric.insert": {
+    app: "weekly-review",
+    ops: [
+      {
+        op: "document.metric.insert",
+        block: "b1",
+        metric: "orders.net_revenue",
+        text: "Revenue reached {{metric}} last month.",
       },
     ],
   },

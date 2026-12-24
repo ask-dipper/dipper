@@ -1,7 +1,11 @@
-// The checks the alert form writes (concept/alerts.md#the-check): "goes above", "falls below",
-// and "reaches" a threshold, over a query that returns one row. Each is plain SQL the person can
-// open and change.
-import { TRIGGERED } from "./schema.ts";
+// The preset checks (concept/alerts.md#the-check): "goes above", "falls below", and "reaches" a
+// threshold, over a query that returns one row. The alert form and alert.create write the same
+// plain SQL, which the person can open and change.
+import Type, { type Static } from "typebox";
+import { strict } from "../strict.ts";
+
+/** The column of the check's row that only says whether the condition is met. */
+export const TRIGGERED = "triggered";
 
 /** How a value is compared with its threshold. */
 export const COMPARISONS = {
@@ -11,13 +15,34 @@ export const COMPARISONS = {
 } as const;
 export type Comparison = keyof typeof COMPARISONS;
 
-export interface Preset {
-  /** The measure the check reads, such as orders.net_revenue. */
-  readonly measure: string;
-  readonly comparison: Comparison;
-  /** A number the person types, or a target's measure in the same query. */
-  readonly threshold: number | { readonly target: string };
-}
+export const Preset = Type.Object(
+  {
+    measure: Type.String({
+      description: "The measure to check, one the query names, such as orders.net_revenue.",
+    }),
+    comparison: Type.Union(
+      [Type.Literal("above"), Type.Literal("below"), Type.Literal("reaches")],
+      { description: "above and below are strict. reaches also counts the threshold itself." },
+    ),
+    threshold: Type.Union([
+      Type.Number(),
+      Type.Object(
+        {
+          target: Type.String({
+            description: "A target's measure in the same query, to compare with instead.",
+          }),
+        },
+        strict,
+      ),
+    ]),
+  },
+  {
+    ...strict,
+    description:
+      "A check Dipper writes the SQL for, over a query that returns one row: whether a measure goes above, falls below or reaches a threshold.",
+  },
+);
+export type Preset = Static<typeof Preset>;
 
 /** A member's column in SQL over a query's rows: its name with dots as underscores. */
 const columnOf = (member: string): string => member.replaceAll(".", "_");
@@ -36,4 +61,10 @@ export function presetSql({ measure, comparison, threshold }: Preset): string {
     `  coalesce(${value} ${operator} ${limit}, false) AS ${TRIGGERED}`,
     "FROM result",
   ].join("\n");
+}
+
+/** What an alert on the preset is called until the person names it. */
+export function presetName({ comparison, threshold }: Preset, title: string): string {
+  const limit = typeof threshold === "number" ? String(threshold) : threshold.target;
+  return `${title} ${COMPARISONS[comparison].words} ${limit}`;
 }

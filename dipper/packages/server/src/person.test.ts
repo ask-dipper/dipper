@@ -1,9 +1,18 @@
 // Who a request is made as: the picker only when the web server's address is this machine.
 import { readFileSync } from "node:fs";
-import { RENDER_COOKIE, signRenderToken } from "@dipper/core";
-import { describe, expect, it } from "bun:test";
+import {
+  contextFor,
+  RENDER_COOKIE,
+  runCommand,
+  signOperatorToken,
+  signRenderToken,
+  Whoami,
+} from "@dipper/core";
+import { afterEach, describe, expect, it } from "bun:test";
+import { Value } from "typebox/value";
 import { identify, identifyMcp, sessionOf } from "./person.ts";
-import { repoDir, testConfig } from "../test/server-harness.ts";
+import { call } from "../test/http-harness.ts";
+import { closeServers, repoDir, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 
 const local = testConfig({ webUrl: "http://127.0.0.1:5173" });
@@ -26,6 +35,10 @@ const signIn = fakeSignIn({
   mcpPersonOf: async (authorization) => {
     const email = await bearer(authorization);
     return email === undefined ? undefined : { email, scope: "read", via: "app" };
+  },
+  cliPersonOf: async (authorization) => {
+    const email = /^Bearer cli:(.+)$/.exec(authorization ?? "")?.[1];
+    return Promise.resolve(email === undefined ? undefined : { email, scope: "read" });
   },
   tokenEmailOf: async (authorization) =>
     Promise.resolve(/^Bearer token:(.+)$/.exec(authorization ?? "")?.[1]),
@@ -69,6 +82,25 @@ describe("identify", () => {
       via: "token",
     });
     expect(await identify(hosted, signIn)(token("Bearer maya@acme.com"))).toBeUndefined();
+  });
+
+  it("takes a CLI's credential ahead of a cookie, and says which kind it is", async () => {
+    const headers = (token: string) => ({
+      query: {},
+      headers: { authorization: `Bearer ${token}`, cookie: "session=maya@acme.com" },
+    });
+    expect(await identify(hosted, signIn)(headers("cli:sam@acme.com"))).toEqual({
+      email: "sam@acme.com",
+      via: "signin",
+      scope: "read",
+    });
+    expect(
+      await identify(hosted, signIn)(headers(signOperatorToken(SECRET, "sam@acme.com"))),
+    ).toEqual({ email: "sam@acme.com", via: "operator" });
+    // One signed with another secret, or where nobody signs in, names nobody.
+    const forged = headers(signOperatorToken(`${SECRET}-other`, "sam@acme.com"));
+    expect(await identify(hosted, signIn)(forged)).toMatchObject({ email: "maya@acme.com" });
+    expect(await identify(local, undefined)(forged)).toBeUndefined();
   });
 
   it("keeps the signed answer and conversation together on a render request", async () => {
@@ -146,11 +178,29 @@ describe("identifyMcp", () => {
 
 describe("sessionOf", () => {
   const access = readFileSync(`${repoDir}/access.yaml`, "utf8");
-  const maya = { email: "maya@acme.com", name: "Maya Chen", image: "https://example.com/m.png" };
-  const facts = { access, picker: false, picked: undefined, methods: ["email" as const] };
+  const whoIs = async (email: string, name?: string): Promise<Whoami> => {
+    const profile = { name: "Maya Chen", image: "https://example.com/m.png" };
+    const surface = { name: "web", via: "session" } as const;
+    const accounts = {
+      ...signIn.accounts,
+      profile: async () => Promise.resolve(name === undefined ? undefined : { ...profile, name }),
+    };
+    const context = await contextFor(hosted, email, surface, { accounts });
+    const reply = await runCommand("whoami", {}, context);
+    return Value.Parse(Whoami, reply.ok ? reply.result : undefined);
+  };
+  const facts = {
+    access,
+    picker: false,
+    picked: undefined,
+    signedIn: undefined,
+    who: undefined,
+    methods: ["email" as const],
+  };
 
-  it("tells a signed-in person their name, picture, role, groups, and the admins", () => {
-    expect(sessionOf({ ...facts, signedIn: maya })).toEqual({
+  it("tells a signed-in person their name, picture, role, groups, and the admins", async () => {
+    const who = await whoIs("maya@acme.com", "Maya Chen");
+    expect(sessionOf({ ...facts, signedIn: "maya@acme.com", who })).toEqual({
       current: "maya@acme.com",
       signedIn: true,
       picked: false,
@@ -165,17 +215,18 @@ describe("sessionOf", () => {
     });
   });
 
-  it("leaves out a name and picture the sign-in doesn't have", () => {
-    const session = sessionOf({ ...facts, signedIn: { email: "sam@acme.com" } });
+  it("leaves out a name and picture the sign-in doesn't have", async () => {
+    const who = await whoIs("sam@acme.com");
+    const session = sessionOf({ ...facts, signedIn: "sam@acme.com", who });
     expect(session).not.toHaveProperty("name");
     expect(session).not.toHaveProperty("image");
     expect(session).toMatchObject({ role: "viewer", groups: ["everyone", "marketing"] });
   });
 
-  it("describes the picked person with no name or picture, even over someone signed in", () => {
-    const picked = { ...facts, picker: true, picked: "sam@acme.com" };
-    for (const signedIn of [undefined, maya]) {
-      const session = sessionOf({ ...picked, signedIn });
+  it("describes the picked person with no name or picture, even over someone signed in", async () => {
+    const who = await whoIs("sam@acme.com", "Sam");
+    for (const signedIn of [undefined, "maya@acme.com"]) {
+      const session = sessionOf({ ...facts, picker: true, picked: "sam@acme.com", signedIn, who });
       expect(session).toMatchObject({
         current: "sam@acme.com",
         role: "viewer",
@@ -194,27 +245,35 @@ describe("sessionOf", () => {
     }
   });
 
-  it("tells the support account that it is one, and nobody else", () => {
-    const support = sessionOf({ ...facts, signedIn: { email: "Support@dipper.dev" } });
-    expect(support).toMatchObject({ role: "developer", admin: false, support: true });
-    expect(sessionOf({ ...facts, signedIn: { email: "dev@acme.com" } })).not.toHaveProperty(
+  it("tells the support account that it is one, and nobody else", async () => {
+    const support = await whoIs("Support@dipper.dev");
+    expect(sessionOf({ ...facts, signedIn: "Support@dipper.dev", who: support })).toMatchObject({
+      role: "developer",
+      admin: false,
+      support: true,
+    });
+    const dev = await whoIs("dev@acme.com");
+    expect(sessionOf({ ...facts, signedIn: "dev@acme.com", who: dev })).not.toHaveProperty(
       "support",
     );
   });
 
-  it("uses the picked person's support flag even when an admin signed in", () => {
+  it("uses the picked person's support flag even when an admin signed in", async () => {
     const session = sessionOf({
       ...facts,
       picker: true,
       picked: "support@dipper.dev",
-      signedIn: maya,
+      signedIn: "maya@acme.com",
+      who: await whoIs("support@dipper.dev"),
     });
     expect(session).toMatchObject({ admin: false, support: true });
-    expect(session.people.find(({ email }) => email === maya.email)).not.toHaveProperty("support");
+    expect(session.people.find(({ email }) => email === "maya@acme.com")).not.toHaveProperty(
+      "support",
+    );
   });
 
   it("tells nobody, or someone access.yaml doesn't list, no role, groups, or admins", () => {
-    expect(sessionOf({ ...facts, signedIn: undefined })).toEqual({
+    expect(sessionOf(facts)).toEqual({
       current: null,
       signedIn: false,
       picked: false,
@@ -225,12 +284,24 @@ describe("sessionOf", () => {
       people: [],
       methods: ["email"],
     });
-    const stranger = sessionOf({
-      ...facts,
-      picker: true,
-      picked: "eve@acme.com",
-      signedIn: undefined,
-    });
+    const stranger = sessionOf({ ...facts, picker: true, picked: "eve@acme.com" });
     expect(stranger).toMatchObject({ current: "eve@acme.com", role: null, groups: [], admins: [] });
+  });
+});
+
+describe("/api/session", () => {
+  afterEach(closeServers);
+
+  it("answers from whoami for someone listed, and with no access for someone who isn't", async () => {
+    const { port } = await startTestServer();
+    const sessionFor = async (email: string): Promise<unknown> =>
+      JSON.parse((await call(port, `/api/session?as=${email}`)).body);
+    expect(await sessionFor("sam@acme.com")).toMatchObject({
+      current: "sam@acme.com",
+      picked: true,
+      role: "viewer",
+      admins: ["maya@acme.com"],
+    });
+    expect(await sessionFor("eve@acme.com")).toMatchObject({ current: "eve@acme.com", role: null });
   });
 });

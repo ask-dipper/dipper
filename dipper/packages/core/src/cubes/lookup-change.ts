@@ -34,7 +34,7 @@ function mustBeReadable({ cube }: Located, marts: Parameters<typeof columnsOf>[1
     throw new CommandError(
       "conflict",
       hand
-        ? `The ${cube.name} cube reads SQL of its own, written by hand, so its lookups are written in its SQL in the client repo. A join to another cube with cube.join.add needs no change to its SQL.`
+        ? `The ${cube.name} cube reads SQL of its own, written by hand, so its lookups are written in that SQL, with cube.edit. A join to another cube with cube.join.add needs no change to its SQL.`
         : `The ${cube.name} cube doesn't read a dbt mart Dipper knows, so Dipper can't give it lookups. Describe ${martNameOf(cube) ?? "its mart"} in dbt first.`,
     );
   }

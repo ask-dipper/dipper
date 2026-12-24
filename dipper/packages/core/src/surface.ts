@@ -20,6 +20,7 @@ const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
   web: (name) => `The web API has no command named ${name}.`,
   mcp: (name) => `The MCP server has no command named ${name}.`,
   chat: (name) => `There is no command named ${name}. command.list lists them.`,
+  schedule: (name) => `There is no command named ${name}.`,
   sandbox: (name) => `A code run has no command named ${name}.`,
 };
 
@@ -52,7 +53,8 @@ function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Comm
 }
 
 /**
- * Whether the surface offers the command. The external MCP offers the read and write commands
+ * Whether the surface offers the command. The CLI has every command, since Dipper is a command
+ * line with other surfaces on top (concept/commands.md#the-cli). The external MCP offers the read and write commands
  * with an MCP adapter for the connection's profile (concept/external-mcp.md), and the in-app agent
  * only commands with an agent adapter (concept/commands.md).
  */
@@ -68,11 +70,18 @@ export function offers(surface: Surface, command: Command): boolean {
       return command.agent !== false;
     case "sandbox":
       return inSandbox(surface, command);
+    case "schedule":
+      return true;
     case "cli":
+      return true;
     case "web":
-      return command.chatOnly !== true && command.agentsOnly !== true;
+      return forPeople(command);
   }
 }
+
+/** Whether a person runs the command themselves. */
+const forPeople = ({ chatOnly, agentsOnly }: Command): boolean =>
+  chatOnly !== true && agentsOnly !== true;
 
 /**
  * The connection a call answers for: for a script's call, the one that started the script. What
@@ -83,17 +92,20 @@ export function connectionOf(surface: Surface): Surface {
   return surface.name === "sandbox" ? (surface.within ?? surface) : surface;
 }
 
-/** Whether the surface hands command results to an AI model. */
-function feedsModel(surface: Surface): boolean {
+/** Whether an AI model writes the surface's commands and reads their results. */
+export function feedsModel(surface: Surface): boolean {
   return surface.name === "mcp" || surface.name === "chat" || surface.name === "sandbox";
 }
 
 /**
- * Whether the person signed in to Dipper's web app. Only they reach their tokens: a personal token
- * only reads, and the picker is for a developer on this machine.
+ * Whether the caller proved who they are well enough to reach tokens, sign-ins, connected apps, and source keys:
+ * signed in to the web app, or on a CLI that may write. A personal token and `dipper login --read-only` only
+ * read, and the web app's picker is for looking at Dipper as someone else.
  */
 export function signedIn(surface: Surface): boolean {
-  return surface.name === "web" && surface.via === "session";
+  return surface.name === "cli"
+    ? credentialAllowsWrite(surface)
+    : surface.name === "web" && surface.via === "session";
 }
 
 /** Whether the catalog offers the command on this connection. */
@@ -113,6 +125,9 @@ export function credentialAllowsWrite(surface: Surface): boolean {
   if (surface.name === "web") {
     return surface.via === "picker" || surface.via === "session";
   }
+  if (surface.name === "cli") {
+    return surface.scope === "write" && surface.via !== "token";
+  }
   if (surface.name === "sandbox") {
     return (
       surface.readOnly !== true &&
@@ -130,7 +145,8 @@ function writes(surface: Surface, command: Command, input: unknown): boolean {
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 
-const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox", string>> = {
+const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox" | "cli", string>> = {
+  cli: "This sign-in to Dipper only reads. Run dipper login without --read-only to make changes.",
   web: "Sign in to Dipper to change anything.",
   mcp: "This connection to Dipper only reads. Connect with an app allowed to make changes, or make the change in Dipper.",
   sandbox:
@@ -143,7 +159,16 @@ function readOnlyFor(surface: Surface): string {
   if (surface.name === "sandbox" && !credentialAllowsWrite(surface)) {
     return READING_SCRIPT;
   }
-  return READ_ONLY[surface.name === "mcp" || surface.name === "sandbox" ? surface.name : "web"];
+  return READ_ONLY[surface.name === "chat" || surface.name === "schedule" ? "web" : surface.name];
+}
+
+/**
+ * Commands other surfaces keep for one place, such as the token commands and code runs. A CLI
+ * credential that only reads doesn't reach them either, though its help lists every command.
+ */
+function needsWritingCli(surface: Surface, command: Command): boolean {
+  const kept = command.agentsOnly === true || command.webSession === true;
+  return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
 /** Why the surface won't run the command for this person, if it won't. */
@@ -151,7 +176,10 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
   if (!offers(surface, command)) {
     return unknownCommand(command.name, surface);
   }
-  if (command.effects !== "read" && !writes(surface, command, input)) {
+  if (
+    needsWritingCli(surface, command) ||
+    (command.effects !== "read" && !writes(surface, command, input))
+  ) {
     return failure("forbidden", readOnlyFor(surface));
   }
   return undefined;

@@ -82,7 +82,7 @@ async function fileOf(context: Context, name: string): Promise<Located> {
     if (error instanceof CommandError) {
       throw new CommandError(
         error.code,
-        `${error.message} cube.edit changes a cube that a plain YAML file defines. A cube written in JavaScript, or in a file with Jinja, is changed in the client repo: Dipper has no command for that yet.`,
+        `${error.message} cube.edit changes a cube that a plain YAML file defines. It can't edit JavaScript cubes or files that contain Jinja.`,
         { cause: error },
       );
     }

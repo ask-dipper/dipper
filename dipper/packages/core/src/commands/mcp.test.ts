@@ -29,6 +29,7 @@ people:
 
 const WEB: Surface = { name: "web", via: "session" };
 const CHAT: Surface = { name: "chat" };
+const CLI = { name: "cli", via: "signin", scope: "write" } as const satisfies Surface;
 
 let repoDir = "";
 let clock = new Date("2026-12-23T12:00:00Z");
@@ -218,9 +219,16 @@ describe("signing in", () => {
     expect(await statusOf(desk, "sam@acme.com")).toBe("sign_in");
   });
 
-  it("happens only in the web app, never from a script's token or the chat", async () => {
-    const { as } = workspace();
+  it("starts on the CLI and finishes in the browser, never from a credential that reads or the chat", async () => {
+    const desk = workspace();
+    await add(desk);
+    const { as } = desk;
     const start = { server: "helpdesk", page: "mcp" };
+    const started = await result("mcp.signin.start", start, as("sam@acme.com", CLI));
+    await result("mcp.signin.finish", desk.desk.agree(pageOf(started)), as("sam@acme.com"));
+    expect(await statusOf(desk, "sam@acme.com")).toBe("ready");
+    const reads = as("sam@acme.com", { ...CLI, scope: "read" });
+    expect(refusal(await runCommand("mcp.signin.start", start, reads))).toMatch(/^forbidden: /u);
     const token = as("sam@acme.com", { name: "web", via: "token" });
     expect((await runCommand("mcp.signin.start", start, token)).ok).toBe(false);
     expect((await runCommand("mcp.signin.start", start, as("sam@acme.com", CHAT))).ok).toBe(false);
@@ -453,12 +461,37 @@ describe("a call", () => {
     });
   });
 
-  it("is only for the chat: not the web API, scripts, or Dipper's own MCP server", async () => {
+  it("requires a one-call CLI confirmation for Ask first, never for reads on Always allow", async () => {
+    const desk = workspace();
+    await add(desk);
+    await signIn(desk, "sam@acme.com");
+    const reply = { server: "helpdesk", tool: "reply_ticket" };
+    const cli = desk.as("sam@acme.com", CLI);
+    const confirmed = { ...reply, confirm: true };
+    expect(refusal(await runCommand("mcp.call", reply, cli))).toMatch(/^forbidden: .*--confirm/u);
+    expect(refusal(await runCommand("mcp.call", confirmed, cli))).toBe("It ran.");
+    const search = { ...reply, tool: "search_tickets" };
+    expect(refusal(await runCommand("mcp.call", search, cli))).toBe("It ran.");
+    const chat = desk.as("sam@acme.com", CHAT);
+    expect(refusal(await runCommand("mcp.call", confirmed, chat))).toMatch(/^forbidden: /u);
+    const reads = desk.as("sam@acme.com", { ...CLI, scope: "read" });
+    expect(refusal(await runCommand("mcp.call", confirmed, reads))).toMatch(/^forbidden: /u);
+    const never = { server: "helpdesk", changes: "never" };
+    await result("mcp.limit.set", never, desk.as("maya@acme.com"));
+    expect(refusal(await runCommand("mcp.call", confirmed, cli))).toMatch(
+      /^forbidden: .*never run/u,
+    );
+    const alone = { ...cli, mcp: undefined };
+    expect(refusal(await runCommand("mcp.call", reply, alone))).toMatch(
+      /^not_set_up: .*running web server/u,
+    );
+  });
+
+  it("is not for the web API, scripts, or Dipper's own MCP server", async () => {
     const { as } = workspace();
     const input = { server: "helpdesk", tool: "search_tickets" };
     for (const surface of [
       WEB,
-      { name: "cli" },
       { name: "sandbox" },
       { name: "mcp", scope: "write", profile: "developer" },
     ] as const) {

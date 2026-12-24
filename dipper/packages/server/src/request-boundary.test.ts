@@ -119,6 +119,16 @@ describe("web request boundary", () => {
     expect(handler).toHaveBeenCalledTimes(calls);
   });
 
+  it("takes a whole CSV file for a seed", async () => {
+    const reply = await call(
+      port(),
+      "/api/commands/dbt.seed.draft?as=sam@acme.com",
+      { "content-type": "application/json" },
+      JSON.stringify({ csv: "x".repeat(2_000_000) }),
+    );
+    expect(reply.status).not.toBe(413);
+  });
+
   it("rejects same-host Origin lookalikes and paths without treating them as origins", async () => {
     const origin = `http://127.0.0.1:${String(port())}`;
     for (const value of [`${origin}/`, `${origin}, ${origin}`, origin.replace("http:", "https:")]) {

@@ -2,11 +2,10 @@
 // and its others against the left. Each is fitted to its own lines in round steps, as many as the
 // other's, so the two share one grid (data/combo-axes.ts), and each is written as its first
 // measure is.
-import type { AxisEnds } from "@dipper/core/browser";
+import type { AxisEnds, ChartData, ChartSeries } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
 import { Grid, rangeOf } from "@dipper/charts";
 import { fittedAxes } from "../data/combo-axes.ts";
-import type { ChartData, ChartSeries } from "../data/series.ts";
 import { domainsOf, LEFT, RIGHT, sideAxis } from "./two-axes.tsx";
 
 /** A chart's value axes: the one of every series chart, or a line chart's two. */

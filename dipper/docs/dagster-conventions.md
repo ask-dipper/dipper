@@ -100,13 +100,13 @@ Each run Dipper starts carries two tags, so Dagster's run history shows who star
 | Tag | Value |
 | --- | --- |
 | `dipper/started-by` | The person's email |
-| `dipper/surface` | `web`, `chat`, `mcp`, or `cli` |
+| `dipper/surface` | `web`, `chat`, `mcp`, `cli`, or `schedule` for a build Dipper starts by itself |
 
 The run waits its turn in Dagster's queue like any other.
 
 ## History
 
-Dipper loads a load's past days (`load.history`, `load.history.start`, `load.history.cancel`, [data stack](../concept/data-stack.md#history)) where the load's job keeps tables by day:
+Dipper loads a load's past days (`load.history`, `load.history.preview`, `load.history.start`, `load.history.cancel`, [data stack](../concept/data-stack.md#history)) where the load's job keeps tables by day:
 
 - **Daily partitions.** Give the job's assets that are kept by day a daily time-window partition, keyed `YYYY-MM-DD`, in the client's reporting time zone. Dipper reads the days as the job's partition keys, first to last, and never works out a date itself, so today is a day only when the partitions include it (`end_offset=1`). A job with no daily partitions has no history in Dipper. `load.list` marks a load `byDay` when its repository has a partition set for its job, which Dagster makes for a job with partitioned assets, so give partitions only to jobs that keep tables by day.
 - **Days per run.** A backfill policy on those assets sets the most days one run loads, such as `dg.BackfillPolicy.multi_run(7)`. Without one, each run loads one day.

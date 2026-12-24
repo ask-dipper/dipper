@@ -1,10 +1,14 @@
 // A scatter plot on the page: its dataset's rows as points, an error when an axis isn't a number,
 // or a table when it has more points than a plot can hold.
-import { scatter, type DatasetResult, type ScatterComponent } from "@dipper/core/browser";
+import {
+  scatter,
+  type DatasetResult,
+  type ScatterComponent,
+  scatterOverlays,
+  scatterData,
+} from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { columnLabel } from "../../data/format.ts";
-import { scatterOverlays } from "../../data/scatter-overlays.ts";
-import { scatterData } from "../../data/scatter.ts";
 import { usePage } from "../../page.ts";
 import { ChartSkeleton, DotsPlot } from "../../states/skeleton.tsx";
 import { TileEmpty, TileError } from "../../states/tile-states.tsx";

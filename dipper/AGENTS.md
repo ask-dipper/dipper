@@ -14,6 +14,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - [README.md](README.md) maps the folder. Each package and top-level folder has an `AGENTS.md` (its
   `CLAUDE.md` imports it) saying where things are in it; read it before you change that folder.
   `prototypes/` holds throwaway spikes outside every check. *(advice)*
+- Everything Dipper does is a command the CLI offers. Other surfaces carry those commands. Only the user adds to [cli-exceptions.json](cli-exceptions.json); [command conventions](docs/command-conventions.md#everything-is-a-command) explain the checks. *(check: `scripts/checks/cli.ts`)*
 - Use Node 24, pinned pnpm, and uv from `dipper/`. Node runs TypeScript directly.
   pnpm installs the pinned Bun runtime for tests. *(check: `package.json`, `pyproject.toml`)*
 - `pnpm stack` loads Acme, the made-up client in `fixtures/client`, into `~/.dipper/acme`, copies it once to `repo/` there, its own git repo

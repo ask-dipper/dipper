@@ -4,11 +4,10 @@ import {
   openMcpServers,
   pickerIsOn,
   serverAddresses,
-  signRenderToken,
   type Capture,
   type Config,
   type McpServers,
-  type Stores,
+  type OpenStores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
@@ -17,16 +16,19 @@ import { supportRoutes } from "./support.ts";
 import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
+import { cliDownloadRoutes } from "./cli-download.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
-import { codeTools } from "./code-tools.ts";
+import { commandRoutes, contextOf } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
+import { heldAnswerRoutes } from "./held-answers.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
+import { servicesFor, type Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
+import { openPasses } from "./timers.ts";
 import { memoryOnly } from "./usage.ts";
 import { log } from "./telemetry/log.ts";
 import { requestId } from "./telemetry/request-id.ts";
@@ -48,11 +50,13 @@ export interface ServerOptions {
    * Where usage events and pins are kept, which main.ts opens in the stack's Postgres. Without
    * it, they are kept in memory while the server runs.
    */
-  readonly stores?: Stores;
+  readonly stores?: OpenStores;
   /** The MCP servers the chat uses, which main.ts opens. Without them, the server opens its own. */
   readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
+  /** What this server does for commands, which main.ts shares with the agent. */
+  readonly services?: Services | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
@@ -77,20 +81,6 @@ function verifiedWebUrl(config: Config, signIn: SignIn | undefined, picker: bool
     );
   }
   return config.webUrl;
-}
-
-/** How answer PNG rendering authenticates: render tokens when auth is set, else local picker. */
-function answerRendering(config: Config, picker: boolean) {
-  const secret = config.auth?.secret;
-  const renderToken =
-    secret === undefined
-      ? undefined
-      : (email: string, conversation: string, callId: string) =>
-          signRenderToken(secret, { email, scope: { kind: "answer", conversation, callId } });
-  return {
-    pagesUrl: picker || secret !== undefined ? config.webUrl : undefined,
-    renderToken,
-  };
 }
 
 /** Common response headers, including on errors before the routes run. */
@@ -122,82 +112,61 @@ function mountMcp(
   app: express.Express,
   config: Config,
   signIn: SignIn | undefined,
-  {
-    stores,
-    capture,
-    agent,
-    mcp,
-  }: {
-    readonly stores: Stores;
-    readonly capture: ServerOptions["capture"];
-    readonly agent: ServerOptions["agent"];
-    readonly mcp: McpServers;
-  },
+  services: Services,
 ): void {
   app.all(
     "/mcp{/*rest}",
     express.json({ limit: "2mb" }),
     keepMcpReply,
     mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
-      stores,
-      report: reportDraft,
+      services,
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
-      capture,
-      aiCatalog: agent?.aiCatalog,
-      code: codeTools,
-      mcp,
-      tokens: signIn?.tokens,
     }),
   );
 }
 
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
-  const { agent, signIn, stores = memoryOnly() } = options;
+  const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.mcpVault) } = options;
+  const ports = portsOf(agent);
+  const schedule = openPasses(config, stores, ports);
+  const {
+    services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule, capture }),
+  } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, { stores, mcp, agent, capture: options.capture });
+  mountMcp(app, config, signIn, services);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
   app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
-  const answers = {
-    whoIs,
-    feedback: stores.feedback,
-    ...answerRendering(config, picker),
-    capture: options.capture,
-  };
-  const ports = portsOf(agent);
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   app.use(
     supportRoutes({
-      ...answers,
-      contextOf: chatAgentOptions(config, stores, { tokens: signIn?.tokens, mcp }).contextOf,
-      agent: ports,
+      whoIs,
+      feedback: stores.feedback,
+      contextOf: chatAgentOptions(config, stores, services).contextOf,
     }),
   );
-  app.use(
-    commandRoutes(config, whoIs, {
-      signIn,
-      stores,
-      mcp,
-      agent: ports,
-    }),
-  );
+  app.use(heldAnswerRoutes(whoIs));
+  const kept = { signsIn: signIn !== undefined, services, sessionIdOf: signIn?.sessionIdOf };
+  app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({
       agent,
-      ...answers,
+      whoIs,
+      contextOf: async (person, request) => contextOf(config, person, request, kept),
       signsIn: signIn !== undefined,
       shutdown: options.shutdown,
     }),
   );
+  app.use(cliDownloadRoutes(config));
   const server = createServer(app);
   await mountClient(app, options.dev ? server : undefined);
   app.use(answerError);
@@ -219,7 +188,9 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
     app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
-  // An Ask message, a local chart table or CSV upload may be larger than a normal command.
+  // An Ask message, a local chart table or CSV upload may be large, and a CLI sends such files as
+  // a command's input.
+  app.post("/api/commands/:name", express.json({ limit: MESSAGE_LIMIT }));
   app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
   app.post(
     ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],

@@ -65,7 +65,11 @@ function destination(): CubeConnection {
 
 async function compare(cube: CubeConnection) {
   const query = async (email: string, input: unknown) =>
-    runCommand("query.run", input, await contextFor({ ...config, cube }, email, { name: "cli" }));
+    runCommand(
+      "query.run",
+      input,
+      await contextFor({ ...config, cube }, email, { name: "cli", via: "process", scope: "write" }),
+    );
   const rows = async (input: unknown) => {
     const result = answer(QueryResult, await query("dev@acme.com", input));
     expect(result.truncated).toBe(false);
@@ -105,7 +109,11 @@ async function direct(cube: CubeConnection, groups: string[], query: LoadQuery) 
 it("moves a model to an independent Cube without changing totals, joins or access", async () => {
   const target = destination();
   expect(target.apiUrl).not.toBe(config.cube.apiUrl);
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/shipments.yml";
   const text = await readFile(resolve(root, "fixtures/portability", file), "utf8");
   const original = await withCubeDraft(context, { file, text }, compare);

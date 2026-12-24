@@ -22,6 +22,30 @@ Check whether it reads, changes a draft, takes effect immediately, or acts outsi
 Check that discovery agrees with the permissions the connection has. If you introduce a new
 namespace, put it in one task in `packages/cli/src/help.ts` so people can find it from `dipper --help`.
 
+## Everything is a command
+
+Dipper is a command line with other surfaces on top, so anything you add works from the CLI first.
+`pnpm check:cli`, part of `pnpm check-fast`, fails when it doesn't. Each rule has a name, which is
+also its section in `cli-exceptions.json`:
+
+| Rule | It fails when | Do this |
+|---|---|---|
+| `commands` | The CLI doesn't offer a command | Let `offers` in `packages/core/src/surface.ts` offer it |
+| `routes` | The web server answers an address that `packages/server/src/routes.ts` doesn't list, the table lists one the server no longer has, or it names a command there isn't | Make a command do the work. The route only parses, runs it, and replies. List the route with the command's name |
+| `browser` | Code in `packages/ui/src/client` calls the network outside `api.ts`, calls a route by its address outside `chat-api.ts`, or names an address the table doesn't have | Run the command through `api.ts` |
+| `changes` | The web server, the agent, or the MCP server calls a store or a port that changes something, writes a file, runs a command's own `execute`, or calls a core function that does one of these further down | Move the change into a command and call `runCommand` |
+| `drawing` | Only a page can reach a function or constant that `@dipper/core/browser` or `@dipper/contracts` exports | Return what it works out from a command. A page may still use it |
+| `settings` | A value in the schema of `dipper.config.yaml`, or one Dipper reads from `client.yaml` itself, isn't one `settings.list` lists | Add it to the settings commands |
+| `refusals` | A string in core tells someone to edit a file by hand or to use the web app | Name the command that does it |
+
+A change is any member of a store or a port on `Context` that `scripts/checks/cli/reads.ts` doesn't
+list as only reading, so a new store method counts as one until it is listed.
+
+Each exception has a written reason. One that starts with `stays:` has no meaning in a terminal, and
+any other starts with the area of work that will remove it. Only the user adds one. `pnpm fix` drops
+those the code no longer needs. The check can't see everything: it doesn't know whether a listed
+route really runs the command it names, or whether a command the CLI offers works there, so test both.
+
 ## Find a command from a task
 
 Search Dipper's own docs first if you know the task but not the command. For example:

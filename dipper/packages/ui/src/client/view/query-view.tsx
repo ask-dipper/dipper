@@ -2,7 +2,12 @@
 // to the same rows as a table, and the time the data is complete up to, as every chat answer
 // shows it (concept/chat.md). It draws the rows the tool returned, and never queries again. A
 // small bird signs the card's bottom right corner, and says "Made with Dipper" on hover.
-import type { DatasetResult, QueryResult, ThemeResult } from "@dipper/core/browser";
+import {
+  type DatasetResult,
+  type QueryResult,
+  type ThemeResult,
+  chartData,
+} from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { ChartTable } from "../components/chart-table.tsx";
@@ -14,7 +19,6 @@ import { AsOfTime } from "../components/as-of-time.tsx";
 import { Bird } from "../brand/bird.tsx";
 import { comboData } from "../data/combo.ts";
 import { titleOf } from "../data/format.ts";
-import { chartData } from "../data/series.ts";
 import type { QueryContext } from "../host-api.ts";
 import { QueryDetails } from "./query-details.tsx";
 import { shapeOf, unitSplit, type Shape } from "./shape.ts";

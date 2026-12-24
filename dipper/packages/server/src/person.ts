@@ -4,6 +4,8 @@
 // page's API calls, with the header's picker listing the people in access.yaml. A web server at
 // any other address has no picker.
 import {
+  CommandError,
+  contextFor,
   failure,
   accessLists,
   parseAccess,
@@ -11,15 +13,21 @@ import {
   policyNamesOf,
   readAccessFile,
   RENDER_COOKIE,
+  runCommand,
+  verifyOperatorToken,
   verifyRenderToken,
+  Whoami,
   type Access,
   type Config,
   type RenderClaims,
   type Session,
+  type RenderScope,
 } from "@dipper/core";
 import type { McpPerson } from "@dipper/mcp-server";
 import { Router, type Request, type Response } from "express";
-import type { Profile, SignIn } from "./sign-in.ts";
+import { Value } from "typebox/value";
+import type { CliSignIn } from "./device-sign-in.ts";
+import type { SignIn } from "./sign-in.ts";
 
 const COOKIE = "dipper_as";
 
@@ -79,11 +87,14 @@ interface InteractivePerson {
 }
 
 /**
- * Someone signed in or picked on this machine can make changes. Only a session can manage
- * tokens. A personal token only reads, and a render token must name the page it can draw.
+ * Someone signed in or picked on this machine can make changes. A CLI makes the changes its
+ * sign-in allows, and one on the server's own machine sends an operator credential. A personal
+ * token only reads, and a render token must name the page it can draw.
  */
 export type RequestPerson =
   | InteractivePerson
+  | ({ readonly via: "signin" } & CliSignIn)
+  | { readonly via: "operator"; readonly email: string }
   | { readonly via: "token"; readonly email: string }
   | ({ readonly via: "render" } & RenderClaims);
 
@@ -91,10 +102,33 @@ export function isInteractive(person: RequestPerson | undefined): person is Inte
   return person?.via === "picker" || person?.via === "session";
 }
 
+/** The person an operator credential in this Authorization header names. */
+function operatorOf(config: Config, authorization: string | undefined): string | undefined {
+  const token = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
+  return config.auth === undefined || token === undefined
+    ? undefined
+    : verifyOperatorToken(config.auth.secret, token)?.email;
+}
+
+/** Who a CLI's own credential names, ahead of any cookie, since a browser never sends one. */
+async function cliPersonOf(
+  config: Config,
+  signIn: SignIn | undefined,
+  { authorization }: Request["headers"],
+): Promise<RequestPerson | undefined> {
+  const operator = operatorOf(config, authorization);
+  if (operator !== undefined) {
+    return { email: operator, via: "operator" };
+  }
+  const cli = await signIn?.cliPersonOf(authorization);
+  return cli === undefined ? undefined : { ...cli, via: "signin" };
+}
+
 /**
  * Finds who a request is made as: a valid headless render token first (so an app input named `as`
  * cannot override a tokenized capture on a loopback server), else the picked person when the
- * picker works, else who signed in, else the owner of the personal API token the request sends.
+ * picker works, else a CLI's credential, else who signed in, else the owner of the personal API
+ * token the request sends.
  */
 export function identify(
   config: Config,
@@ -109,6 +143,10 @@ export function identify(
     const picked = picker ? personOf(request) : undefined;
     if (picked !== undefined) {
       return { email: picked, via: "picker" };
+    }
+    const cli = await cliPersonOf(config, signIn, request.headers);
+    if (cli !== undefined) {
+      return cli;
     }
     const session = await signIn?.emailOf(request.headers);
     if (session !== undefined) {
@@ -130,9 +168,9 @@ export function refuseNobody(response: Response, signsIn: boolean): void {
 
 /**
  * Finds who an MCP request acts as: the picked person when the picker works, who may change what
- * they can as on the page (concept/commands.md), else the person whose access token or personal
- * API token the app sends, who may change things only with an app's token granted `write`. Each
- * says how it connected, since a read-only personal token isn't shown the write tools.
+ * they can as on the page (concept/commands.md), else the person whose CLI sign-in, access token or
+ * personal API token the request sends, who may change things only with a sign-in or an app's token
+ * granted `write`. Each says how it connected, since a personal token isn't shown the write tools.
  */
 export function identifyMcp(
   config: Config,
@@ -153,9 +191,12 @@ interface SessionFacts {
   readonly picker: boolean;
   /** The person picked, when the picker works. */
   readonly picked: string | undefined;
-  readonly signedIn: Profile | undefined;
+  /** The email of whoever signed in. */
+  readonly signedIn: string | undefined;
   /** The person a headless render token draws as, when neither picked nor signed in. */
   readonly rendered?: string | undefined;
+  /** What whoami says of the viewing person, when access.yaml lists them. */
+  readonly who: Whoami | undefined;
   readonly methods: SignIn["methods"];
 }
 
@@ -172,60 +213,87 @@ function pickable(access: Access): Session["people"] {
   }));
 }
 
-/** The name and picture of whoever signed in, unless the page shows a picked person. */
-function ownProfile(
-  picked: string | undefined,
-  signedIn: Profile | undefined,
-): Pick<Session, "name" | "image"> {
-  const own = picked === undefined ? signedIn : undefined;
+/** The access a page shows for nobody, or for someone access.yaml doesn't list. */
+const NO_ACCESS = { admin: false, role: null, groups: [], admins: [] };
+
+/** What whoami says, in the shape the page reads: Cube takes groups and scopes as one list. */
+function accessOf(who: Whoami): Pick<Session, "admin" | "support" | "role" | "groups" | "admins"> {
   return {
-    ...(own?.name === undefined ? {} : { name: own.name }),
-    ...(own?.image === undefined ? {} : { image: own.image }),
+    admin: who.admin,
+    ...(who.support ? { support: true } : {}),
+    role: who.role,
+    groups: policyNamesOf(who),
+    admins: who.admins,
   };
 }
 
-/**
- * Whether the viewing person is an admin or the support account, their role and groups, and the
- * admins who can change them.
- */
-function accessOf(
-  access: Access,
-  current: string | null,
-): Pick<Session, "admin" | "support" | "role" | "groups" | "admins"> {
-  const person = access.people.find(
-    (listed) => listed.email.toLowerCase() === current?.toLowerCase(),
-  );
-  return person === undefined
-    ? { admin: false, role: null, groups: [], admins: [] }
-    : {
-        admin: person.admin,
-        ...(person.support ? { support: true } : {}),
-        role: person.role,
-        groups: policyNamesOf(person),
-        admins: access.people.filter((listed) => listed.admin).map((listed) => listed.email),
-      };
+/** The name and picture of whoever signed in, never of someone picked or drawn for. */
+function ownProfile({ name, image }: Whoami): Pick<Session, "name" | "image"> {
+  return { ...(name === undefined ? {} : { name }), ...(image === undefined ? {} : { image }) };
 }
 
-/** The page's session: who is viewing, and, for Settings, their profile, role, groups, and admins. */
+/** The page's session: who whoami says is viewing, and how they and others can sign in. */
 export function sessionOf({
   access,
   picker,
   picked,
   signedIn,
   rendered,
+  who,
   methods,
 }: SessionFacts): Session {
-  const current = picked ?? signedIn?.email ?? rendered ?? null;
-  const parsed = parseAccess(access);
   return {
-    current,
+    current: picked ?? signedIn ?? rendered ?? null,
     signedIn: signedIn !== undefined,
     picked: picked !== undefined,
-    ...ownProfile(picked, signedIn),
-    ...accessOf(parsed, current),
-    people: picker ? pickable(parsed) : [],
+    ...(who === undefined || picked !== undefined || signedIn === undefined ? {} : ownProfile(who)),
+    ...(who === undefined ? NO_ACCESS : accessOf(who)),
+    people: picker ? pickable(parseAccess(access)) : [],
     methods: [...methods],
   };
+}
+
+/** Runs whoami as the person, or answers undefined for someone access.yaml doesn't list. */
+async function whoamiAs(
+  config: Config,
+  signIn: SignIn | undefined,
+  email: string | undefined,
+  via: "picker" | "session" | "render",
+): Promise<Whoami | undefined> {
+  if (email === undefined) {
+    return undefined;
+  }
+  const surface = { name: "web", via } as const;
+  try {
+    const context = await contextFor(config, email, surface, { accounts: signIn?.accounts });
+    const reply = await runCommand("whoami", {}, context);
+    return reply.ok ? Value.Parse(Whoami, reply.result) : undefined;
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "forbidden") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** Who is viewing, however the request says so, and what whoami says of them. */
+async function viewerOf(
+  config: Config,
+  signIn: SignIn | undefined,
+  request: Request,
+): Promise<Pick<SessionFacts, "picked" | "signedIn" | "rendered" | "who">> {
+  const render = await renderClaimsOf(config, request);
+  if (render !== undefined) {
+    const { email } = render;
+    const who = await whoamiAs(config, signIn, email, "render");
+    return { picked: undefined, signedIn: undefined, rendered: email, who };
+  }
+  const picked = pickerIsOn(config) ? personOf(request) : undefined;
+  const signedIn = await signIn?.emailOf(request.headers);
+  const who = await (picked === undefined
+    ? whoamiAs(config, signIn, signedIn, "session")
+    : whoamiAs(config, signIn, picked, "picker"));
+  return { picked, signedIn, who };
 }
 
 /**
@@ -249,16 +317,20 @@ export function personRoutes(config: Config, signIn: SignIn | undefined): Router
     });
   }
   router.get("/api/session", async (request, response) => {
-    const render = await renderClaimsOf(config, request);
-    const picked = render === undefined && picker ? personOf(request) : undefined;
-    const signedIn = render === undefined ? await signIn?.profileOf(request.headers) : undefined;
-    const rendered = render?.email;
+    const viewer = await viewerOf(config, signIn, request);
     const access = await readAccessFile(config.repoDir);
     const methods = signIn?.methods ?? [];
     response.json({
-      ...sessionOf({ access, picker, picked, signedIn, rendered, methods }),
+      ...sessionOf({ access, picker, methods, ...viewer }),
       ...(config.sampleDataHealth === true ? { sampleDataHealth: true } : {}),
     });
   });
   return router;
 }
+
+/** Whether the token was minted to draw this answer. */
+export const drawsAnswer = (
+  scope: RenderScope,
+  { conversation, call }: { readonly conversation: string; readonly call: string },
+): boolean =>
+  scope.kind === "answer" && scope.conversation === conversation && scope.callId === call;

@@ -13,7 +13,7 @@ import {
   neededSettings,
   settingsForSourceAdd,
 } from "../sources/client-yaml.ts";
-import { hostsOf, keyStatus } from "../sources/keys.ts";
+import { hostsOf, keyStatus, noKeyForm } from "../sources/keys.ts";
 import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
 import { findKeyed, findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
@@ -127,10 +127,7 @@ export const sourceKeyForm = defineCommand({
     const { placement, all } = await placementFor(context, source, connection, findKeyed);
     const { form } = placement.preset;
     if (form === undefined) {
-      throw new CommandError(
-        "invalid_input",
-        `${placement.file} has no form. An operator writes it in Dipper Connectors' settings folder by hand.`,
-      );
+      throw new CommandError("invalid_input", noKeyForm(placement.file));
     }
     const shared = all
       .filter((each) => each.file === placement.preset.file)

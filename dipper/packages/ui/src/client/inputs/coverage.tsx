@@ -5,6 +5,7 @@ import {
   isDerived,
   placedComponents,
   type App,
+  inputLabel,
 } from "@dipper/core/browser";
 import { FilterIcon } from "lucide-react";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 
 import { cardDatasets } from "../data/use-datasets.ts";
-import { inputLabel } from "./label.ts";
 
 function coverageOf(app: App) {
   const datasets = app.datasets ?? {};

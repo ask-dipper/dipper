@@ -39,9 +39,9 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | Pins and each person's choice of Home metrics | The contract term | A person can unpin, or go back to the workspace's metrics, at any time, which deletes the row |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
-| An alert's runs, with each check's row | 90 days | Deleted |
+| An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
 | Routines | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
-| A routine's runs and summaries | 365 days | Deleted |
+| A routine's runs and summaries | 365 days | Deleted by the retention pass, with or without an AI model |
 | A person's sign-in to an [MCP server](mcp-servers.md#sign-ins-and-keys), sealed | Until they sign out, lose access, or the provider won't renew it, or the server is removed | Deleted from Dipper. The provider keeps its own record |
 | An MCP server's shared key or client secret, sealed | Until someone removes it or the server | Deleted |
 | A person's own settings for MCP servers' tools | Until the server is removed | Deleted |

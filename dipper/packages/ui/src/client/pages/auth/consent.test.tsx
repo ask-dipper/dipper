@@ -27,6 +27,7 @@ it("leads with the client's host and separates reading from optional changes", a
   expect(screen.getByText(/Example Chat/)).toBeDefined();
   expect(screen.getByRole("heading", { name: "What it can read" })).toBeDefined();
   expect(screen.getByRole("heading", { name: "If you allow changes" })).toBeDefined();
+  expect(screen.getByText(/run your alerts and send you email/i)).toBeDefined();
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
     "Allow reading and changes",
     "Allow reading only",

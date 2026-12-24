@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
 ---
 
 # Connect a tool
@@ -58,13 +58,22 @@ created switched off.
 The key is stored separately and never appears in that file. Afterwards, Dipper
 shows whether a key is set, who set it and when. It never shows the key itself.
 
+## Change a source’s settings
+
+Ask Dipper in chat, such as “read the prices tab from row 3” or “bill BigQuery
+to our new project.” It asks you to confirm, and the next load uses the change.
+A setting that says which data loads, such as the store or the dataset, can only
+change while nothing is loaded: Dipper says how to start the source over.
+
 ## Troubleshooting
 
 - **Dipper says a key is missing.** Fill in the form before you turn the source
   on.
 - **The first load finishes with no rows.** The source’s start date may be in
-  the future. Moving a start date later needs whoever hosts your workspace.
-  To go earlier, [extend the history](load-history.md).
+  the future. For a source that stores data one day at a time,
+  [move its start earlier](load-history.md). For any other, ask Dipper to start
+  it over: turn it off, delete what it loaded, and turn it on again with an
+  earlier date.
 - **Dipper Connectors needs an update.** Dipper’s source and load
   commands need a newer version of the loading service. Ask whoever hosts your
   workspace to update it. Your queries and apps still work.

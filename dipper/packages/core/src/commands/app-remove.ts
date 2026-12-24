@@ -1,4 +1,4 @@
-import { AppId } from "@dipper/contracts";
+import { AppId, type App } from "@dipper/contracts";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import Type from "typebox";
@@ -38,6 +38,33 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
   }
 }
 
+/**
+ * What a custom app stores, its tables' rows and each person's preferences, lives in the database,
+ * not the repo. So the app can't go while they can't be reached: a later app with its ID would
+ * find them. What it declares now doesn't say what an earlier version of it stored.
+ */
+function mustReachRows(ctx: Context, app: App): void {
+  if (app.custom !== undefined && ctx.customState === undefined) {
+    throw new CommandError(
+      "not_set_up",
+      `${app.title} may have rows or preferences in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
+    );
+  }
+}
+
+/** Clears a custom app's rows, or says why they stay. The app's files are already gone. */
+async function clearRows(ctx: Context, id: string): Promise<{ rowsLeft?: string }> {
+  try {
+    await ctx.customState?.clearApp(id);
+    return {};
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return {
+      rowsLeft: `The app is deleted, but the rows and preferences it kept are still in Dipper's database: ${reason}`,
+    };
+  }
+}
+
 /** The app's files a commit can remove: all of them, or in a git repo the ones Git tracks. */
 async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Promise<string[]> {
   const files = await listAppRepoFiles(repoDir, id);
@@ -52,9 +79,17 @@ async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Pr
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. A custom app's stored rows go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
-  output: Type.Object({ app: AppId }, strict),
+  output: Type.Object(
+    {
+      app: AppId,
+      rowsLeft: Type.Optional(
+        Type.String({ description: "Set when a custom app's stored rows couldn't be cleared." }),
+      ),
+    },
+    strict,
+  ),
   effects: "write",
   role: "editor",
   mcp: false,
@@ -62,6 +97,7 @@ export const appRemove = defineCommand({
     withRepoChange(ctx, async (change, { gitRoot }) => {
       const app = await findApp(ctx, id);
       mustEdit(app, ctx.person);
+      mustReachRows(ctx, app);
       await checkUse(ctx, id);
       const primary = appFile(id);
       const extra = (await committedFiles(ctx.repoDir, id, gitRoot))
@@ -75,9 +111,7 @@ export const appRemove = defineCommand({
       }));
       // Files Git never tracked, such as .DS_Store, would otherwise wait for the next app of this name.
       await rm(join(ctx.repoDir, dirname(primary)), { recursive: true, force: true });
-      if (app.custom !== undefined) {
-        await ctx.customState?.clearApp(id);
-      }
-      return { result: { app: id } };
+      const rows = app.custom === undefined ? {} : await clearRows(ctx, id);
+      return { result: { app: id, ...rows } };
     }),
 });

@@ -2,6 +2,7 @@
 // numbered list ordinals, natural component heights, and block duplication.
 import {
   freeName,
+  newBlockId,
   type Component,
   type DocumentBlock,
   type DocumentHeadingLevel,
@@ -79,9 +80,6 @@ export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   }
   return out;
 }
-
-/** A new block's ID. It is random, so two people who add a block at once never pick the same. */
-export const newBlockId = (): string => `b${crypto.randomUUID().slice(0, 8)}`;
 
 /** Each heading level's element, below the page's own `h1`. */
 export const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;

@@ -11,6 +11,7 @@ import {
   type DriverNodeOrigin,
   type DriverTreeComponent,
   type ResolvedDriverNode,
+  driverNodeTitle,
 } from "@dipper/core/browser";
 import { Dialog } from "radix-ui";
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -26,7 +27,6 @@ import {
   type DriverTreeCanvasProps,
   type SplitCallbacks,
 } from "./driver-tree/canvas.tsx";
-import { nodeTitle } from "./driver-tree/format.ts";
 import { buildDriverNodeSelections } from "./driver-tree/node-selection.ts";
 import { useTreeData } from "./driver-tree/use-tree-data.ts";
 import { useTreeSplits } from "./driver-tree/use-tree-splits.ts";
@@ -266,7 +266,7 @@ export function DriverTreeView({
   readonly component: DriverTreeComponent;
 }): ReactNode {
   const canvasProps = useCanvasProps(component);
-  const title = component.title ?? nodeTitle(canvasProps.root);
+  const title = component.title ?? driverNodeTitle(canvasProps.root);
   const Tree = Array.isArray(usePage().app.layout) ? EmbeddedTree : FullPageTree;
   return <Tree id={component.id} title={title} canvasProps={canvasProps} />;
 }

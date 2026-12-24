@@ -28,5 +28,5 @@ palette: ocean                 # a built-in palette, or 8 custom colors
   - Each series color has at least 3:1 contrast against the chart background.
   - Series colors stay distinguishable under simulated common color blindness.
   - culori computes all three: WCAG contrast, color-blindness simulation, and the color distance that decides whether two colors are distinguishable.
-- **Scope.** Each client has a default theme.
+- **Scope.** Each client has a default theme. `theme.palette.set` changes its palette, for admins: a built-in palette or 8 colors, refused with the reason when a check fails. It writes the theme file, or makes one for a client with none, and commits as the person.
 - **Inside chat apps.** In Claude and ChatGPT, views follow the host's light or dark mode. Charts keep the client's palette, series colors, and good and bad colors.

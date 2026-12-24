@@ -1,6 +1,6 @@
 // Every change to an open document, as an editor transaction. The editor keeps the undo history,
 // and use-document-saves.ts sends what a transaction changed.
-import { MAX_DOCUMENT_BLOCKS, type DocumentBlock } from "@dipper/core/browser";
+import { MAX_DOCUMENT_BLOCKS, newBlockId, type DocumentBlock } from "@dipper/core/browser";
 import { Fragment, Slice, type Node, type Schema } from "@tiptap/pm/model";
 import {
   NodeSelection,
@@ -20,7 +20,7 @@ import {
   idOf,
   rememberBlocks,
 } from "./document-schema.ts";
-import { duplicateBlock, newBlockId } from "./blocks.ts";
+import { duplicateBlock } from "./blocks.ts";
 
 /** Marks a transaction that shows the server's blocks, which is nothing to save or undo. */
 export const FROM_SERVER = "documentFromServer";

@@ -28,7 +28,7 @@ export const navigation = [
   },
   {
     title: "Automate and connect",
-    names: ["alerts", "routines", "skills", "mcp-servers", "external-chat"],
+    names: ["alerts", "routines", "skills", "mcp-servers", "external-chat", "terminal"],
   },
   {
     title: "Notes and lineage",

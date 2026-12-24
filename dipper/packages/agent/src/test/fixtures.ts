@@ -24,7 +24,7 @@ export interface TestAgent {
   readonly faux: FauxProviderHandle;
 }
 
-export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError"> {
+export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" | "routines"> {
   /** The client's monthly amounts, in place of the repo's. */
   readonly caps?: Caps;
   readonly repoDir: string;

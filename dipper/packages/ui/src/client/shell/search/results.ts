@@ -2,9 +2,14 @@
 // pinned apps, recently opened apps, the other apps, the hubs, then actions. With a query: the
 // apps, hubs, metrics, and actions that match, best first, so Enter opens the best match. An app
 // also matches by its components' titles, which app.list gives with each app.
-import type { AppSummary, HubSummary, Metric, SkillSummary } from "@dipper/core/browser";
+import {
+  type AppSummary,
+  type HubSummary,
+  type Metric,
+  type SkillSummary,
+  matchScore,
+} from "@dipper/core/browser";
 import type { ComponentType } from "react";
-import { matchScore } from "../../data/name-score.ts";
 
 /** Everything search looks through. data.ts loads it when the box first opens. */
 export interface SearchData {

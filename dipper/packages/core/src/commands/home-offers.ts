@@ -4,7 +4,8 @@
 import Type from "typebox";
 import { defineCommand, mayRun, type Context } from "../command.ts";
 import { START_LIST, type HomeMark } from "../home/offer-store.ts";
-import { HOME_THINGS, HomeThingId, HomeOffers } from "../home/offers.ts";
+import { todayIn } from "../dates/calendar.ts";
+import { HOME_THINGS, HomeThingId, HomeOffers, shownOffers } from "../home/offers.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
 import { personOf } from "../access/person.ts";
@@ -36,12 +37,14 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
 /** The things Dipper itself can tell are done, from what it keeps for the person. */
 async function keptDone(context: Context): Promise<ReadonlySet<HomeThingId>> {
   const person = personOf(context);
-  const [pins, alerts, routines] = await Promise.all([
+  const [conversations, pins, alerts, routines] = await Promise.all([
+    context.conversations?.list(context.person.email) ?? [],
     context.pins?.list(person) ?? [],
     context.alerts?.list(person) ?? [],
     context.routines?.list({ owner: person }) ?? [],
   ]);
   const keeps: [HomeThingId, readonly unknown[]][] = [
+    ["ask", conversations],
     ["pin", pins],
     ["alert", alerts],
     ["repeat", routines],
@@ -63,7 +66,7 @@ async function offersOf(context: Context): Promise<HomeOffers> {
     context.homeOffers?.list(personOf(context)) ?? [],
   ]);
   const marked = new Map(marks.map(({ thing, state }) => [thing, state]));
-  return {
+  const offers: HomeOffers = {
     things: HOME_THINGS.filter(
       ({ id }) => mayRun(context.person, FOR[id]) && works(context, id),
     ).map((thing) => ({
@@ -74,12 +77,18 @@ async function offersOf(context: Context): Promise<HomeOffers> {
     startHidden: marked.has(START_LIST),
     canMark: context.homeOffers !== undefined,
   };
+  // A standalone process cannot see the person's conversations.
+  if (context.served !== true && context.conversations === undefined) {
+    return offers;
+  }
+  const shown = shownOffers(offers, todayIn(context.timezone, context.now()));
+  return shown === undefined ? offers : { ...offers, shown };
 }
 
 export const homeOfferList = defineCommand({
   name: "home.offer.list",
   description:
-    "Lists the things to do in Dipper that the person's home page can offer them: each thing for their role, whether they have done it, and whether they hid it. A pin, an alert, or a routine of theirs counts as done, and so does a thing they marked with home.offer.mark. It runs no query.",
+    "Lists the things to do in Dipper that the person's home page can offer them: each thing for their role, whether they have done it, whether they hid it, and which of them the page shows now. A conversation, a pin, an alert, or a routine of theirs counts as done, and so does a thing they marked with home.offer.mark. Without the web server, done counts only what the local stores record, not conversations, and shown is omitted. It runs no query.",
   input: NOTHING,
   output: HomeOffers,
   effects: "read",

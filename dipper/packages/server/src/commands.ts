@@ -18,68 +18,63 @@ import {
   type Context,
   type Envelope,
   type RenderScope,
-  type McpServers,
-  type Stores,
   type Surface,
 } from "@dipper/core";
-import { codeTools } from "./code-tools.ts";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import type { AgentPorts } from "./agent-ports.ts";
-import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
+import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
+import type { Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
-import { errorName, log } from "./telemetry/log.ts";
-
-/**
- * The context a command runs in for the person. The command layer decides who reaches the tokens,
- * and records each call in the usage log.
- */
-async function contextOf(
-  config: Config,
-  person: RequestPerson,
-  { signIn, stores, mcp, agent }: Kept,
-) {
-  const { routineRunner, summaryWriter, conversations, aiCatalog } = await agent();
-  const surface: Surface = { name: "web", via: person.via };
-  const context = await contextFor(config, person.email, surface, {
-    report: reportDraft,
-    stores,
-    tokens: signIn?.tokens,
-    invites: signIn?.invites,
-    mcp,
-    routineRunner,
-    aiCatalog,
-    code: codeTools,
-  });
-  if (!isInteractive(person)) {
-    return context;
-  }
-  return {
-    ...context,
-    summaryWriter,
-    ...(conversations === undefined
-      ? {}
-      : {
-          conversations: async () =>
-            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-        }),
-  };
-}
-
-/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
-export function reportDraft(error: unknown): void {
-  log("warn", "draft_unreadable", { error: errorName(error) });
-}
 
 /** What the server keeps between requests and hands to commands. */
-interface Kept {
-  /** What the chat's agent offers, as it is at each request. */
-  readonly agent: AgentPorts;
-  readonly signIn: SignIn | undefined;
-  /** Usage events, pins, alerts, and routines. */
-  readonly stores: Stores;
-  /** The MCP servers, which hold the sign-ins in progress. */
-  readonly mcp: McpServers;
+export interface Kept {
+  /** Whether people sign in here, so a refusal can say to. */
+  readonly signsIn: boolean;
+  readonly services: Services;
+  /** Reads which sign-in a request came from. Unset where nobody signs in. */
+  readonly sessionIdOf?: SignIn["sessionIdOf"] | undefined;
+}
+
+/**
+ * Where the call came from. A credential decides what it may do, and the CLI's own header only
+ * names the CLI in the usage log. On a stack where nobody signs in there is no credential: whoever
+ * reaches this machine picks who they are, in the browser and on the CLI alike.
+ */
+export function surfaceOf(
+  person: RequestPerson,
+  { cli, signsIn }: { readonly cli: boolean; readonly signsIn: boolean },
+): Surface {
+  switch (person.via) {
+    case "signin":
+      return { name: "cli", via: "signin", scope: person.scope };
+    case "operator":
+      return { name: "cli", via: "operator", scope: "write" };
+    case "token":
+      return cli ? { name: "cli", via: "token", scope: "read" } : { name: "web", via: "token" };
+    case "picker":
+      return cli && !signsIn
+        ? { name: "cli", via: "operator", scope: "write" }
+        : { name: "web", via: "picker" };
+    case "session":
+    case "render":
+      return { name: "web", via: person.via };
+  }
+}
+
+/** The context a command runs in for the person, with everything this server can do for one. */
+export async function contextOf(
+  config: Config,
+  person: RequestPerson,
+  request: Request,
+  { signsIn, services, sessionIdOf }: Kept,
+): Promise<Context> {
+  const cli = request.headers["x-dipper-client"] === "cli";
+  const surface = surfaceOf(person, { cli, signsIn });
+  return contextFor(config, person.email, surface, {
+    ...(await services()),
+    currentSession: async () => sessionIdOf?.(request.headers),
+  });
 }
 
 type PersonHandler = (
@@ -101,12 +96,12 @@ export function commandRoutes(
     async (request: Request, response: Response): Promise<void> => {
       const person = await whoIs(request);
       if (person === undefined) {
-        refuseNobody(response, kept.signIn !== undefined);
+        refuseNobody(response, kept.signsIn);
         return;
       }
       let context: Context;
       try {
-        context = await contextOf(config, person, kept);
+        context = await contextOf(config, person, request, kept);
       } catch (error) {
         if (error instanceof CommandError && error.code === "forbidden") {
           response.json(failure("forbidden", error.message));
@@ -204,7 +199,7 @@ async function sendData(
   }
 }
 
-function refuseRenderCommand(
+export function refuseRenderCommand(
   person: RequestPerson,
   name: string,
   input: unknown,
@@ -238,11 +233,16 @@ const RENDER_SCOPE_REFUSAL =
   "A headless render token can only read the single page it was minted to draw.";
 const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
 
+const OneAnswer = Type.Object({ conversation: Type.String(), call: Type.String() });
+
+const readsAnswer = (scope: RenderScope, input: unknown): boolean =>
+  Value.Check(OneAnswer, input) && drawsAnswer(scope, input);
+
 /** Whether a render token's signed scope permits running this read command with this input. */
 function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
   const shared = RENDER_SHARED_COMMANDS.has(name);
   if (scope.kind !== "app") {
-    return shared;
+    return shared || (name === "conversation.answer.get" && readsAnswer(scope, input));
   }
   if (shared || name === "event.list") {
     return true;

@@ -38,6 +38,9 @@ export interface DriverNodeOrigin {
 
 const MAX_SPLIT_CHILDREN = 6;
 
+/** A node this far below the root, or further, can't be split. The root is at 0. */
+export const MAX_SPLIT_DEPTH = 5;
+
 interface SliceEntry {
   readonly rawValue: string | null;
   readonly label: string;

@@ -1,6 +1,7 @@
 // Shared validation, view formatting, and run-outcome transitions for routines.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { isIntraday, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
@@ -183,10 +184,15 @@ async function resolveOneOffConversation(
     }
     return origin;
   }
-  if (
-    context.routineRunner !== undefined &&
-    !(await context.routineRunner.hasConversation(owner, conversation))
-  ) {
+  if (context.routineRunner === undefined) {
+    // Saved unchecked, a wrong ID would only show when the routine fires.
+    throw needsWebServer(
+      context,
+      `Checking conversation ${conversation}`,
+      "Chat isn't set up, so there is no such conversation. Leave conversation out for a new one.",
+    );
+  }
+  if (!(await context.routineRunner.hasConversation(owner, conversation))) {
     throw new CommandError("not_found", `There is no conversation ${conversation}.`);
   }
   return conversation;

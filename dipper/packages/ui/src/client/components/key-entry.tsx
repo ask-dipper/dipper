@@ -1,7 +1,7 @@
 // The form for a source's key, in the chat's card and on the settings page
 // (concept/connectors.md#the-key): its fields, the hosts it goes to, and Save. What a person enters
 // stays in this form until it goes to the command that keeps it, and it is never shown again.
-import { publicHostField, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
+import { displayedHosts, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
 import {
   useEffect,
   useId,
@@ -38,20 +38,6 @@ export function onEscape(leave: (() => void) | undefined) {
       leave();
     }
   };
-}
-
-/** Resolve the destination once for both display and submission. Old cards may have unsafe fields. */
-function displayedHosts(form: KeyForm, values: Readonly<Record<string, string>>): string[] {
-  return form.hosts.map((host) => {
-    const match = /^the (\w[\w ]*) you enter((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
-    const name = match?.[1]?.replaceAll(" ", "_");
-    const field = publicHostField(form.fields, name);
-    if (field === undefined) {
-      return host;
-    }
-    const typed = values[field.name]?.trim();
-    return typed === undefined || typed === "" ? host : typed + (match?.[2] ?? "");
-  });
 }
 
 function ChooseKeyFile({

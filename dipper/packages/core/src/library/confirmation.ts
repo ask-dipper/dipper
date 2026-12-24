@@ -1,5 +1,13 @@
 // A suggestion, a scheduled run or a previous approval cannot consent to these changes.
 const personal = [
+  // Workspace-wide settings and operations that can start builds or send email.
+  "alert.run",
+  "schedule.run",
+  "stack.migrate",
+  "settings.set",
+  "theme.palette.set",
+  "source.set",
+  "source.table.set",
   "skill.create",
   "skill.copy",
   "skill.share",

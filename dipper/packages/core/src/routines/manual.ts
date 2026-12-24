@@ -3,7 +3,7 @@ import { chatOffNow } from "../ai/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { kept } from "../kept.ts";
+import { needsWebServer } from "../kept.ts";
 import { isLimit, skipMessage } from "./decide.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import type { RoutineNotStarted, RoutineRunner } from "./runner.ts";
@@ -24,7 +24,14 @@ async function runnerOf(context: Context): Promise<RoutineRunner> {
   if (off !== undefined) {
     throw new CommandError("not_set_up", CHAT_OFF[off]);
   }
-  return kept(context.routineRunner, "Running a routine now is");
+  if (context.routineRunner === undefined) {
+    throw needsWebServer(
+      context,
+      "Running a routine now",
+      "This Dipper has no AI model to run a routine with. An admin chooses one with ai.models.set, or in Settings under AI and API keys.",
+    );
+  }
+  return context.routineRunner;
 }
 
 export async function runRoutineNow(context: Context, id: string): Promise<RoutineRunStarted> {

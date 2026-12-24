@@ -15,6 +15,10 @@ import {
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
+  ConnectionInfo,
+  NamedPerson,
+  RevokedAccess,
+  SessionInfo,
   CheckResult,
   CleanedTables,
   CubeDetails,
@@ -63,6 +67,8 @@ import {
   PersonInfo,
   PipeCheckNow,
   QueryResult,
+  type PlainSchedule,
+  type Preset,
   type QueryInput,
   RawTables,
   type RawTable,
@@ -92,15 +98,21 @@ export type Run = <T extends TSchema>(
   signal?: AbortSignal,
 ) => Promise<Static<T>>;
 
+/** A check as Dipper writes it from a preset, or as the person wrote it. */
+export type AlertCheck =
+  | { readonly preset: Preset; readonly sql?: never }
+  | { readonly preset?: never; readonly sql: string };
+
 /** What a person sets on a new alert. */
-interface NewAlert {
+interface AlertDetails {
   readonly name: string;
   readonly note?: string;
   readonly query: AlertQuery;
-  readonly sql: string;
-  readonly schedule: string;
+  readonly schedule: string | PlainSchedule;
   readonly app?: string;
 }
+
+type NewAlert = AlertDetails & AlertCheck;
 
 /** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
 export interface SeenDraft {
@@ -159,8 +171,8 @@ function alertCommands(run: Run) {
       inputs: Readonly<Record<string, unknown>>,
     ): Promise<AlertStart> => run("alert.from_dataset", { app, dataset, inputs }, AlertStart),
     /** What a check finds on current data. Nothing is saved or sent. */
-    previewAlert: async (query: AlertQuery, sql: string): Promise<CheckResult> =>
-      run("alert.preview", { query, sql }, CheckResult),
+    previewAlert: async (query: AlertQuery, check: AlertCheck): Promise<CheckResult> =>
+      run("alert.preview", { query, ...check }, CheckResult),
     createAlert: async (alert: NewAlert): Promise<AlertView> =>
       run("alert.create", alert, AlertView),
     /** The person's alerts, or everyone's for an admin. */
@@ -436,6 +448,26 @@ function tokenCommands(run: Run) {
   };
 }
 
+/** Connected apps and sign-ins: the person's own, or everyone's for an admin. */
+function accountCommands(run: Run) {
+  return {
+    listConnections: async (everyone: boolean): Promise<ConnectionInfo[]> =>
+      run("connection.list", { everyone }, Type.Array(ConnectionInfo)),
+    revokeConnection: async (id: string): Promise<void> => {
+      await run("connection.revoke", { id }, RevokedAccess);
+    },
+    listSessions: async (everyone: boolean): Promise<SessionInfo[]> =>
+      run("session.list", { everyone }, Type.Array(SessionInfo)),
+    revokeSession: async (id: string): Promise<void> => {
+      await run("session.revoke", { id }, RevokedAccess);
+    },
+    /** Changes the person's own name. */
+    updateName: async (name: string): Promise<void> => {
+      await run("person.name.set", { name }, NamedPerson);
+    },
+  };
+}
+
 function routineCommands(run: Run) {
   return {
     /** The signed-in person's routines, or everyone's summaries for an admin. */
@@ -533,6 +565,7 @@ function buildStackCommands(run: Run) {
     ...healthCommands(run),
     ...peopleCommands(run),
     ...tokenCommands(run),
+    ...accountCommands(run),
     ...mcpCommands(run),
   };
 }

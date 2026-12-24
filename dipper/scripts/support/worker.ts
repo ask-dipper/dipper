@@ -67,14 +67,12 @@ export function developerTabs(origin: string, binding: ReturnType<typeof tabBind
       return;
     }
     await rules.updateSessionRules({
-      removeRuleIds: [1],
-      addRules: [
-        {
-          id: 1,
-          action: { type: "block" },
-          condition: { tabIds: [id], urlFilter: `|${origin}/api/chat` },
-        },
-      ],
+      removeRuleIds: [1, 2],
+      addRules: ["/api/chat", "/api/commands/conversation"].map((path, place): Rule => ({
+        id: place + 1,
+        action: { type: "block" },
+        condition: { tabIds: [id], urlFilter: `|${origin}${path}` },
+      })),
     });
     await badge(id, "…", "Dipper Pi · Waiting for your developer sign-in");
     await chrome.tabs.update(id, { url: `${origin}/#dipper-pi` });
@@ -211,7 +209,7 @@ export function tabBinding(ports: Connections): {
     change(async () => {
       if (id === (await current())) {
         disconnect();
-        await rules.updateSessionRules({ removeRuleIds: [1] });
+        await rules.updateSessionRules({ removeRuleIds: [1, 2] });
       }
     });
   });

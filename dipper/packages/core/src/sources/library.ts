@@ -273,6 +273,13 @@ export async function readLibrary(
   return presetsOf(contract);
 }
 
+/** What client.yaml may set in each of its mappings, by the mapping's dotted path. */
+export async function readClientSettings(
+  setup: SourceSetup,
+): Promise<Readonly<Record<string, readonly string[]>>> {
+  return (await readContract(setup)).client_yaml.settings;
+}
+
 /** Dipper Connectors' rules for a pipe's Python: the modules its code may import. */
 export interface PipeCodeRules {
   readonly imports: readonly string[];

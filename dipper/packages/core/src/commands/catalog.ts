@@ -6,6 +6,7 @@ import Type, { IsObject } from "typebox";
 import { defineCommand, mayRun, type Command, type Context } from "../command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
+import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
 import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
@@ -42,6 +43,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     dataset: "Run an app's datasets with input values.",
     export: "Export apps and datasets as files.",
     answer: "Show a chart or table in the chat as the answer.",
+    conversation:
+      "Ask Dipper and read its replies: start, continue, stop, and remove your chats, answer what it asks, and rate or save its answers.",
     calendar: "Read the client's week start.",
     web: "Read a web page.",
   }),
@@ -49,12 +52,12 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
-    theme: "Read the client's theme.",
+    theme: "Read the workspace's chart colors, and change them.",
     view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
     home: "Read and choose the metrics and days on the person's home page, and read each one's number.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
     alert:
-      "Make, change, pause, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
+      "Make, change, pause, run, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
     routine:
       "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
   }),
@@ -69,6 +72,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
     context: "Read and update the brand context file, context.md.",
+    workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
   ...cliTask("connect", {
@@ -78,10 +82,11 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     mcp: "Use the tools of outside MCP servers the workspace added, such as Gorgias or Gmail, and set what those tools may do.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
-    stack: "Say which versions of the app and connector library run this workspace.",
+    stack:
+      "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
     toolkit:
       "Say which Dipper Connectors version the workspace runs and what newer versions change.",
-    dbt: "Draft, check, preview, publish, and remove the client's own dbt models.",
+    dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),
   ...cliTask("monitor", {
@@ -89,11 +94,18 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     freshness:
       "List how far each source's data is known to be complete. When the Cube model provides no coverage, no source has a time.",
     dagster: "List Dagster jobs, sensors, and assets.",
+    schedule: "See the work Dipper starts by itself, and make one of its scheduled passes now.",
   }),
   ...cliTask("access", {
+    whoami: "Say who you are to Dipper and what you may do.",
+    settings: "Read and change every setting of the workspace.",
     access: "Read people, roles, and groups.",
+    person: "Change your own name.",
+    token: "Make, list, and revoke personal API tokens.",
+    connection: "List and disconnect the apps that act as you, such as Claude.",
+    session: "List where you are signed in, and sign a browser or CLI out.",
     ai: "Read and choose the AI models the workspace uses, and manage their providers.",
-    usage: "Read this month's AI model spend, and set where it stops.",
+    usage: "Read this month's AI model spend, set where it stops, and see how much Dipper is used.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {
@@ -102,7 +114,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     command: "List command groups, a group's commands, and one command's details.",
   }),
   ...cliTask(undefined, {
-    token: "Make, list, and revoke personal API tokens.",
     code: "Run Python scripts over Dipper commands inside an offline sandbox.",
   }),
 ];
@@ -130,8 +141,16 @@ function metadata({
   guidance,
   effects,
   role,
-}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role">) {
-  return { name, description, ...(guidance === undefined ? {} : { guidance }), effects, role };
+  starts,
+}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role" | "starts">) {
+  return {
+    name,
+    description,
+    ...(guidance === undefined ? {} : { guidance }),
+    effects,
+    role,
+    ...(starts === undefined ? {} : { starts }),
+  };
 }
 
 /** The command's details, including its portable input schema. */
@@ -141,6 +160,7 @@ export function describeCommand(command: Command): {
   guidance?: string;
   effects: Command["effects"];
   role: Command["role"];
+  starts?: "run";
   input: ReturnType<typeof draft2020>;
 } {
   return {
@@ -223,6 +243,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.snapshot.edit", dbtChecks],
   ["dbt.seed.draft", dbtChecks],
   ["dbt.seed.edit", dbtChecks],
+  ["dbt.project.edit", dbtChecks],
   ["dbt.cleanup", ({ workspaceDagster, drops }) => workspaceDagster ?? drops !== undefined],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],
@@ -329,17 +350,6 @@ const DescribeInput = Type.Object(
   },
   { additionalProperties: false },
 );
-
-const CommandDetails = Type.Object({
-  name: Type.String(),
-  description: Type.String(),
-  guidance: Type.Optional(Type.String()),
-  guides: Type.Optional(Type.Array(Type.String())),
-  effects: Type.String(),
-  role: Type.String(),
-  input: Type.Optional(Type.Unknown()),
-  component: Type.Optional(Type.Unknown()),
-});
 
 const BatchDetails = Type.Object({
   commands: Type.Array(CommandDetails),

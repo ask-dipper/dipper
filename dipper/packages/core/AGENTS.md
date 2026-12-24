@@ -41,10 +41,17 @@ rules apply here too.
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are
   due (`dueSince`). Whether a run ended is `runEnded` in `loads/waiting.ts`, and whether a history
   load is still going is `historyGoing` in `loads/history.ts`.
+- Work Dipper starts by itself is a pass in `schedule/work.ts`, named in `schedule/passes.ts`.
+  `schedule/open.ts` runs each under a lease and records it, for the web server's timers and for
+  `schedule.run` alike.
 - `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only
   schemas, types, and pure functions that reach no Node module.
 - App file and edit schemas come from `@dipper/contracts`. `apps/` owns their execution,
   permissions, drafts, and reads.
+- What a page works out over an app's rows lives here, so the page and `app.check` share one copy:
+  `apps/charts/` (series, stacks, reference lines, trendlines), `apps/check-figures.ts`, and
+  `apps/drawn-tree.ts` for driver trees. `hubs/app-inputs.ts` gives a command the inputs an app has
+  in a hub, and `library/` scores names for search and `discover`.
 - `src/config.ts` is the one place that reads environment variables.
 - `src/skills/built-in/` holds the skills every client gets. A plugin is one of them: a skill folder
   that sets one thing up. It may hold a `reference/` folder of standard dbt models and cubes,
@@ -55,6 +62,9 @@ rules apply here too.
 
 - Write it with `defineCommand` in `src/commands/`, give it a role and a TypeBox input, and add it
   to `commands` in `src/registry.ts`. The CLI, web, chat, and MCP pick it up from there.
+- Every command runs from the CLI, and anything a page shows that it worked out comes from a command
+  too. A refusal names the command that helps, never a file to edit or the web app. `pnpm check:cli`
+  enforces this ([command conventions](../../docs/command-conventions.md#everything-is-a-command)).
 - Name it `<group>.<verb>`. A group the agent's command sets don't name is listed in every chat
   prompt, so add new groups to a set in `packages/agent/src/sections/sets.ts`.
 - `dipper --help` prints its description, and the agent's command list shows the first sentence.

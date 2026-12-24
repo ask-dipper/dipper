@@ -3,8 +3,7 @@
 // so the largest is the full color and the smallest is the palest. The bars' lengths still say
 // how large each is; the shade only repeats it. Bars over time, several series, and a comparison
 // period keep one color, where a shade would read as a series of its own.
-import type { SeriesType } from "@dipper/core/browser";
-import type { ChartData, ChartSeries } from "./series.ts";
+import type { SeriesType, ChartData, ChartSeries } from "@dipper/core/browser";
 
 /** How much of the series' color the smallest bar keeps. It still has 3:1 contrast on the card. */
 const PALEST = 70;

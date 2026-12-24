@@ -1,8 +1,15 @@
 // Turns a dataset's result into a combo chart's rows: each measure it draws as bars and each it
 // draws as a line is one series, over the same buckets as a series chart (series.ts). It draws the
 // current period only, and no dimension splits it.
-import type { DatasetResult, Formats, Stroke } from "@dipper/core/browser";
-import { chartData, type ChartData, type ChartSeries, type SeriesColors } from "./series.ts";
+import {
+  type DatasetResult,
+  type Formats,
+  type Stroke,
+  chartData,
+  type ChartData,
+  type ChartSeries,
+  type SeriesColors,
+} from "@dipper/core/browser";
 
 type SlotMap = Parameters<typeof chartData>[2];
 

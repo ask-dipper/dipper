@@ -45,5 +45,9 @@ when the amounts and units cover the same transactions. A plausible story isn't 
    and comparison values for the root and key visible nodes, naming component and node.
    Fix failed nodes and investigate any note about a mismatch. Check filters, signs,
    units, overlap and missing categories before changing the relation. Test both periods.
+   Check collapsed branches too, with expand: true.
 4. Report unverified branches, residuals and missing data. A tree that adds up can still
-   have the wrong root. Don't claim a collapsed branch was checked or publish to test it.
+   have the wrong root. Don't claim a collapsed branch was checked unless you expanded it, or publish to test it.
+
+To explain a change with a tree that exists, run `app.check` with detail: true for its
+contributions and waterfall, and splits to break a node down by a dimension.

@@ -1,13 +1,10 @@
 // What a scatter plot draws over its points (concept/apps.md#reference-lines, #trendlines): a
 // dashed vertical line at each of its x axis's reference lines, with what each is at its top, and
 // its trendline. Its y axis's reference lines are a series chart's (reference-lines.tsx).
+import type { ReferenceMark, ScatterOverlays, ScatterData, XY } from "@dipper/core/browser";
 import { scaleLinear } from "@visx/scale";
 import { useId, type ReactNode } from "react";
 import { chartCssVars, useChartStable, logDomain, type XModel } from "@dipper/charts";
-import type { ReferenceMark } from "../data/reference-lines.ts";
-import type { ScatterOverlays } from "../data/scatter-overlays.ts";
-import type { ScatterData } from "../data/scatter.ts";
-import type { XY } from "../data/trendline.ts";
 import { GAP, MarkText, TEXT_HEIGHT } from "./reference-lines.tsx";
 
 /**

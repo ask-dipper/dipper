@@ -43,7 +43,7 @@ function mustBeReadable(others: readonly ModelCube[]): void {
   if (odd !== undefined) {
     throw new CommandError(
       "invalid_file",
-      `The ${odd.name} cube reads the same mart, and it extends another cube or has an access policy line with no group, so Dipper can't tell who may see the mart's columns. Add the cube in the model by hand.`,
+      `The ${odd.name} cube reads the same mart, and it extends another cube or has an access policy line with no group, so Dipper can't tell who may see the mart's columns. Change that cube with cube.edit first, so it extends nothing and each line names a group.`,
     );
   }
 }

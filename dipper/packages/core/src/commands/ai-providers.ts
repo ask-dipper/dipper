@@ -1,7 +1,7 @@
 // ai.key.set, ai.key.remove, ai.provider.save and ai.provider.remove (concept/models-and-usage.md
 // #providers-and-keys): where the workspace's AI requests go, and the keys they carry. Only the
-// page in Settings runs these, never the chat or MCP, since an address decides who reads every
-// conversation. Only the page's form sends a key, and no result, error, or commit holds one.
+// page in Settings and the CLI run these, never the chat or MCP, since an address decides who reads every
+// conversation. Only the page's form and the CLI send a key, and no result, error, or commit holds one.
 import Type from "typebox";
 import { pricedByDipper } from "../ai/ai-catalog.ts";
 import { parseBaseUrl } from "../ai/base-url.ts";
@@ -9,7 +9,7 @@ import { checkKey, type KeyCheck } from "../ai/catalog.ts";
 import { removeProvider, ROLE_WORDS, saveProvider, unknownProvider } from "../ai/edit-settings.ts";
 import { checkReturn, forgetHeldOnHost, withoutSaved } from "../ai/host-key.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
-import { cannotKeepKeys, cleanKey, TYPESAFE_ORIGIN, type AiKeys } from "../ai/keys.ts";
+import { cannotKeepKeys, cleanKey, type AiKeys } from "../ai/keys.ts";
 import { PUBLIC_ONLY } from "../ai/network.ts";
 import { resolveProvider } from "../ai/providers.ts";
 import {
@@ -20,6 +20,7 @@ import {
   AiSettings,
   ProviderId,
   TYPESAFE,
+  TYPESAFE_ORIGIN,
 } from "../ai/schemas.ts";
 import { aiSettings, keyStatusOf, providerIdOf, roleModels, rolesOf } from "../ai/settings.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -78,7 +79,7 @@ function keysToSave({ surface, aiKeys }: Context): AiKeys {
   if (!signedIn(surface)) {
     throw new CommandError(
       "forbidden",
-      "Sign in to Dipper’s web app and enter the key on the AI and API keys page in Settings.",
+      "Sign in to Dipper’s web app and enter the key on the AI and API keys page in Settings, or run ai.key.set on its CLI.",
     );
   }
   if (aiKeys?.canSave !== true) {
@@ -91,7 +92,7 @@ export const aiKeySet = defineCommand({
   name: "ai.key.set",
   webSession: true,
   description:
-    "Checks an AI provider's key with the provider, or Jev's with TypeSafe, then keeps it encrypted on the server, for that provider's address only. Only the form on the web sends it. A key the provider refuses isn't kept. Returns where the key stands, never the key.",
+    "Checks an AI provider's key with the provider, or Jev's with TypeSafe, then keeps it encrypted on the server, for that provider's address only. Only the form on the web and the CLI send it, never an AI model. A key the provider refuses isn't kept. Returns where the key stands, never the key.",
   input: AiKeyInput,
   output: AiKeySaved,
   effects: "write",

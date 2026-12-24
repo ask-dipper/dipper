@@ -32,7 +32,8 @@ const ADD_RUN = `INSERT INTO alert_run (alert, at, outcome, check_row, error, se
 const RUNS = `SELECT ${instant("at")} AS at, outcome, check_row AS row, as_of AS "asOf", error, sent
   FROM alert_run WHERE alert = $1 ORDER BY at DESC, id DESC LIMIT $2`;
 
-const FORGET_RUNS = `DELETE FROM alert_run WHERE at < $1::timestamptz`;
+const FORGET_RUNS = `WITH gone AS (DELETE FROM alert_run WHERE at < $1::timestamptz RETURNING 1)
+  SELECT count(*)::int AS runs FROM gone`;
 
 function valuesOf(alert: StoredAlert): unknown[] {
   return [

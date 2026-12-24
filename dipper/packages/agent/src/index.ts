@@ -22,14 +22,10 @@ export { offered as supportCommandFor } from "./support/commands.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export {
   ConversationNotFound,
-  ApprovalRefused,
-  SpeedRefused,
-  ThinkingLevelRefused,
   FileRefused,
   ImagesNotSupported,
   ImageRefused,
   ModelNotReady,
-  UsageCeilingReached,
 } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
 export type { AgentEvent, CommandRun } from "./types.ts";

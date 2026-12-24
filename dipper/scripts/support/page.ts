@@ -120,6 +120,7 @@ export function connectPage(
   request: typeof pageRequests,
   events: typeof connectEvents,
   valid: typeof record,
+  intercept: typeof interceptChat,
 ): void {
   if (window !== window.top || location.origin !== origin) {
     return;
@@ -157,11 +158,21 @@ export function connectPage(
     return new Blob([bytes], { type: image["mimeType"] });
   };
   events(origin);
+  intercept(origin, call);
+}
+
+export function interceptChat(origin: string, call: ReturnType<typeof pageRequests>): void {
   const original = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     if (url.origin !== origin) {
       return original(input, init);
+    }
+    if (/^\/api\/commands\/conversation\./i.test(decodeURIComponent(url.pathname))) {
+      return Response.json(
+        { ok: false, error: { code: "forbidden", message: "This tab uses developer chat only." } },
+        { status: 403 },
+      );
     }
     if (!/^\/api\/chat(?:\/|$)/i.test(url.pathname)) {
       const result = await original(input, init);

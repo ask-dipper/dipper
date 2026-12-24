@@ -1,7 +1,12 @@
-import type { Column, DatasetResult } from "@dipper/core/browser";
+import {
+  type Column,
+  type DatasetResult,
+  scatterOverlays,
+  type ScatterOverlaySpec,
+  scatterData,
+  type ScatterSpec,
+} from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { scatterOverlays, type ScatterOverlaySpec } from "../data/scatter-overlays.ts";
-import { scatterData, type ScatterSpec } from "../data/scatter.ts";
 import { CHANNEL, ORDERS, resultOf, REVENUE } from "../../../stories/sample.ts";
 import { ScatterChart } from "./scatter-chart.tsx";
 

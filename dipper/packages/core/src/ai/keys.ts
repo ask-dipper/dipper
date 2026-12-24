@@ -16,10 +16,7 @@ import { strict } from "../strict.ts";
 import { parseBaseUrl } from "./base-url.ts";
 import { heldLimitIn, type HeldLimit } from "./held-limit.ts";
 import { aiPreset } from "./presets.ts";
-import { ProviderId, TYPESAFE, type AiKeyStatus } from "./schemas.ts";
-
-/** Where TypeSafe's key goes. */
-export const TYPESAFE_ORIGIN = "https://api.typesafe.ai";
+import { ProviderId, TYPESAFE, TYPESAFE_ORIGIN, type AiKeyStatus } from "./schemas.ts";
 
 interface NewAiKey {
   readonly provider: string;

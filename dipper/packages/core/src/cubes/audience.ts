@@ -43,7 +43,7 @@ function groupsNow(cube: ModelCube): string[] {
   if (cube.extends !== undefined || policy?.some((entry) => entry.group === undefined) === true) {
     throw new CommandError(
       "invalid_file",
-      `The ${cube.name} cube extends another cube or has an access policy line with no group, so Dipper can't tell who sees it now. Change who sees it in the client repo.`,
+      `The ${cube.name} cube extends another cube or has an access policy line with no group, so Dipper can't tell who sees it now. Change who sees it with cube.edit, which changes the file itself.`,
     );
   }
   return policy === undefined ? [EVERYONE] : policy.flatMap(({ group }) => group ?? []);

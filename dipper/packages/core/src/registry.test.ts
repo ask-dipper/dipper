@@ -5,14 +5,15 @@ import { metricDraft } from "./commands/metric-drafts.ts";
 import { segmentDraft } from "./commands/segment-commands.ts";
 import { DRAFT_KINDS } from "./commands/draft.ts";
 import { commandIndex, commands } from "./registry.ts";
+import { CONFIG_SETTINGS } from "./settings/keys.ts";
 import { isRecord } from "./json.ts";
 
 /** A dotted word, such as a command name (load.list), a file (access.yaml), or a draft kind. */
 const DOTTED = /\b[a-z][a-z_]*(?:\.[a-z_]+)+\b/g;
 /** A file a command's text names, such as toolkit.env or dipper.config.yaml. */
 const FILE = /\.(?:env|ya?ml|md|json|js|sql|csv)$/;
-/** dipper.config.yaml keys that start like a command group. */
-const CONFIG_KEYS = new Set(["home.refresh"]);
+/** dipper.config.yaml's keys, which can start like a command group, such as usage.ceiling. */
+const CONFIG_KEYS = new Set(CONFIG_SETTINGS.map(({ key }) => key));
 
 describe("the registry's command names", () => {
   it("keeps data search independent of the retired catalogue and its workflows", () => {
@@ -78,7 +79,7 @@ describe("the registry's command lines", () => {
   });
 });
 
-/** Where a command's result names a run in Dagster it started (followed.ts). */
+/** Where a command's result names a run in Dagster it started (following.ts). */
 const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck", "build"];
 /** Commands that return details about a preexisting run. */
 const EXISTING_RUN = new Set([

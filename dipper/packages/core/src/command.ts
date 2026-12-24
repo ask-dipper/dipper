@@ -9,6 +9,9 @@ import type { AiHost } from "./ai/host.ts";
 import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork } from "./ai/network.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
+import type { HeldAnswers } from "./apps/held-answers.ts";
+import type { Conversations } from "./chat/conversations.ts";
+import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { hasRole, type Person, type Role } from "./access/access.ts";
@@ -23,8 +26,12 @@ import type { SourceSetup } from "./sources/library.ts";
 import type { WarehouseFacts } from "./warehouse/settings.ts";
 import { CommandError, type ErrorCode } from "./errors.ts";
 import { describeErrors, describeKeys } from "./schema/describe.ts";
+import type { Feature } from "./features.ts";
+import type { SchemaUpdate } from "./db/tables.ts";
 import type { Quiet } from "./schedule/cron.ts";
+import type { Schedule } from "./schedule/passes.ts";
 import type { Invites } from "./access/invites.ts";
+import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
 import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
@@ -45,7 +52,17 @@ type Effects = "read" | "write" | "external";
  * developer on this machine may use the picker. The rules for each surface are in surface.ts.
  */
 export type Surface =
-  | { readonly name: "cli" }
+  | {
+      readonly name: "cli";
+      /**
+       * How the CLI reached the command: in its own process beside the client repo, through the
+       * web server with an operator credential (operator-token.ts), or from another machine with
+       * `dipper login` ("signin") or a personal token.
+       */
+      readonly via: "process" | "operator" | "signin" | "token";
+      /** `dipper login --read-only` and every personal token only read. */
+      readonly scope: "read" | "write";
+    }
   | {
       readonly name: "mcp";
       /**
@@ -63,6 +80,8 @@ export type Surface =
   | { readonly name: "web"; readonly via: "picker" | "session" | "token" | "render" }
   /** Dipper's in-app agent, running a command for the person in a conversation. */
   | { readonly name: "chat" }
+  /** Dipper itself, doing work that starts on a schedule, as the person it is for. */
+  | { readonly name: "schedule" }
   /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
   | {
       readonly name: "sandbox";
@@ -95,11 +114,21 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Private skill records, outside the client repo. */
   readonly libraryDir?: string;
-  /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
-  readonly conversations?: () => Promise<
-    readonly { readonly id: string; readonly createdAt: string }[]
-  >;
+  /**
+   * People's chats, for conversation.*, which only the running web server holds. Unset anywhere
+   * else, and where no AI model is set.
+   */
+  readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page, for answer.export to draw. Only the web server has pages. */
+  readonly heldAnswers?: HeldAnswers | undefined;
+  /** Where conversation.rate keeps a rating of Dipper's reply. */
+  readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
+  /**
+   * True in the web server, whatever surface the call came from, so a refusal can say what the
+   * server lacks. Unset in any other process, which has none of the server's services.
+   */
+  readonly served?: boolean | undefined;
   /** The keys admins entered for AI providers, and whether the server has one (ai/keys.ts). */
   readonly aiKeys?: AiKeys | undefined;
   /** What whoever hosts Dipper lets the server's own AI keys be used for (ai/host.ts). */
@@ -119,14 +148,22 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly pagesUrl?: string | undefined;
   /** The current instant. Tests pass a fixed one. */
   readonly now: () => Date;
+  /** Whether people sign in to this Dipper, even where sign-in's stores below aren't at hand. */
+  readonly signsIn?: boolean;
+  /** On this stack an agent's person may come from the local picker, not a sign-in. */
+  readonly pickerEnabled?: boolean;
   /**
-   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, as in the CLI. Only
-   * someone signed in to the web app reaches them, whatever the surface passes.
+   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, and outside the web
+   * server. The token commands also check the surface (signedIn in surface.ts).
    */
   readonly tokens?: TokenStore | undefined;
+  /** Names, connected apps, and sign-ins, which sign-in keeps. Unset where `tokens` is. */
+  readonly accounts?: AccountStore | undefined;
+  /** The ID of the sign-in this call came from, for session.list. Never its token. */
+  readonly currentSession?: (() => Promise<string | undefined>) | undefined;
   /**
-   * Invite emails, and who has signed in, which sign-in keeps. Unset where Dipper sends no email
-   * or nobody signs in, as in the CLI.
+   * Invite emails, and who has signed in, which sign-in keeps. Unset where nobody signs in, and
+   * outside the web server.
    */
   readonly invites?: Invites | undefined;
   /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
@@ -198,6 +235,12 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly attachedFiles?: AttachedFiles;
   /** Runs scheduled prompts and skills in chat conversations (concept/routines.md). */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** The scheduled passes, for schedule.* and alert.run. Unset where nothing keeps alerts. */
+  readonly schedule?: Schedule | undefined;
+  /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
+  readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
+  /** Which of Dipper's optional features are set up, for stack.config. */
+  readonly features?: readonly Feature[];
 }
 
 /**
@@ -245,11 +288,11 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly mcp?: false | "developer";
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
-  /** True for a command only the in-app agent runs, such as answer.chart. */
+  /** True for a command only the in-app agent and the CLI run, such as answer.chart. */
   readonly chatOnly?: true;
-  /** True for a command only agents run, in the chat or over MCP, such as code.run. */
+  /** True for a command only agents, in the chat or over MCP, and the CLI run, such as code.run. */
   readonly agentsOnly?: true;
-  /** True for commands that discovery should offer only in a signed-in web session. */
+  /** True for commands offered only to someone signed in to the web app, or on a CLI that may write. */
   readonly webSession?: true;
   /** True for a command only a support account may run. */
   readonly support?: true;
@@ -272,7 +315,7 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly unasked?: true;
   /**
    * "run" for a command whose result is a run it started in Dagster, such as load.start, which
-   * the chat follows and the CLI's --wait waits on (concept/commands.md, followed.ts).
+   * the chat follows and the CLI's --wait waits on (concept/commands.md, following.ts).
    */
   readonly starts?: "run";
   readonly run: (input: Static<I>, context: Context) => Promise<Outcome<Static<O>>>;

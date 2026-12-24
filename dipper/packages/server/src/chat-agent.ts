@@ -3,18 +3,8 @@
 // ledger each run's AI model use is written to; and AI usage alerts and failures in the agent's
 // background work, in the server's log (concept/models-and-usage.md#caps).
 import type { AgentOptions } from "@dipper/agent";
-import { codeTools } from "./code-tools.ts";
-import {
-  contextFor,
-  proxyWebReader,
-  type Config,
-  type McpServers,
-  type Context,
-  type Stores,
-  type TokenStore,
-  type UsageAlert,
-} from "@dipper/core";
-import { reportDraft } from "./commands.ts";
+import { contextFor, type Config, type Context, type Stores, type UsageAlert } from "@dipper/core";
+import type { Services } from "./services.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
 /** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data or name. */
@@ -66,28 +56,20 @@ type ChatAgentOptions = Required<
 >;
 
 /**
- * The agent's options for this server: the person's context with its web reader, the ledger, the review list its gaps
- * go to, and the alert and failure logs. It names no tracer, so the agent's runs are traced nowhere
- * until a backend is added (concept/measurement.md#errors-logs-and-traces). Sign-in's token store
- * goes along so a person taken off access.yaml in chat loses their tokens too; the token commands
- * themselves refuse chat.
+ * The agent's options for this server: the person's context with the server's services, the ledger,
+ * the review list its gaps go to, and the alert and failure logs. It names no tracer, so the
+ * agent's runs are traced nowhere until a backend is added
+ * (concept/measurement.md#errors-logs-and-traces). The services reach sign-in, so a person taken
+ * off access.yaml in chat loses their sign-ins and tokens too; the token commands themselves
+ * refuse chat.
  */
 export function chatAgentOptions(
   config: Config,
   stores: Stores,
-  { tokens, mcp }: { readonly tokens?: TokenStore | undefined; readonly mcp: McpServers },
+  services: Services,
 ): ChatAgentOptions {
-  // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
-  // it can't read pages (concept/agent-runtime.md#untrusted-content).
-  const proxy = config.outboundProxyUrl;
-  const web = proxy === undefined ? undefined : proxyWebReader(proxy);
   const contextOf = async (email: string): Promise<Context> =>
-    contextFor(
-      config,
-      email,
-      { name: "chat" },
-      { report: reportDraft, stores, web, tokens, mcp, code: codeTools },
-    );
+    contextFor(config, email, { name: "chat" }, await services());
   return {
     contextOf,
     feedback: stores.feedback,

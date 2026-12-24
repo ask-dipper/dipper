@@ -2,7 +2,8 @@
 // at the same time compose. Each schema can become a command's input, with the app's id added.
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
-import { AppDocument, DocumentBlock, MAX_DOCUMENT_BLOCKS } from "../document.ts";
+import { AppDocument, DocumentBlock, MAX_BLOCK_TEXT, MAX_DOCUMENT_BLOCKS } from "../document.ts";
+import { AppId } from "../id.ts";
 import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
@@ -303,3 +304,62 @@ export const AppOp = Type.Union([
   RemoveDocumentBlock,
 ]);
 export type AppOp = Static<typeof AppOp>;
+
+const CopyComponent = Type.Object(
+  {
+    op: Type.Literal("component.copy"),
+    from: { ...AppId, description: "The app to copy from. The person must be able to see it." },
+    component: { ...Name, description: "The component's id in that app." },
+    id: Type.Optional({
+      ...Name,
+      description:
+        "The copy's id. Left out, the component keeps its id, with a number added when it is taken.",
+    }),
+    block: Type.Optional({
+      ...Name,
+      description: "In a document, the new block's id. Left out, a new one.",
+    }),
+    position: BlockPosition,
+    at: Type.Optional(Request),
+  },
+  about(
+    "Copies a chart, table, map or KPI from another published app, with the datasets, inputs and segments it reads. Names already taken here get a number, and an identical dataset or input is reused. The copy is independent: later changes to either app leave the other alone. In a document it becomes a block at position. In a dashboard it goes where at says, or in the first free place at its own size.",
+  ),
+);
+export type CopyComponent = Static<typeof CopyComponent>;
+
+/** Where a new live value goes in the text document.metric.insert is given. */
+export const METRIC_SLOT = "{{metric}}";
+
+const InsertDocumentMetric = Type.Object(
+  {
+    op: Type.Literal("document.metric.insert"),
+    block: {
+      ...Name,
+      description:
+        "The text, bullet or numbered block to write in, or a component block for the text beside it.",
+    },
+    metric: Type.String({
+      minLength: 1,
+      description: "The metric's name, such as orders.net_revenue, from metric.list or discover.",
+    }),
+    text: Type.Optional(
+      Type.String({
+        maxLength: MAX_BLOCK_TEXT,
+        description: `The block's whole new text, with ${METRIC_SLOT} where the value goes, such as "Revenue reached ${METRIC_SLOT} last month." Left out, the value goes at the end of the text the block has.`,
+      }),
+    ),
+  },
+  about(
+    "Puts a metric's live value in a document's text. It adds the dataset behind the value, and a date range input when the document has none, or reuses the ones it has. The value follows the document's dates and each reader's access.",
+  ),
+);
+export type InsertDocumentMetric = Static<typeof InsertDocumentMetric>;
+
+/**
+ * What app.edit takes: every op a draft keeps, and the recipes it works out into several of them
+ * before it saves. A draft never holds a recipe.
+ */
+export const AppEditOp = Type.Union([...AppOp.anyOf, CopyComponent, InsertDocumentMetric]);
+export type AppEditOp = Static<typeof AppEditOp>;
+export type AppRecipe = CopyComponent | InsertDocumentMetric;

@@ -1,4 +1,4 @@
-import { MAX_SHEETS, SheetName, type WorkbookSheet } from "@dipper/core/browser";
+import { MAX_SHEETS, SheetName } from "@dipper/core/browser";
 import {
   DatabaseIcon,
   Link2Icon,
@@ -32,7 +32,7 @@ import { CsvFile, CsvPreview } from "./csv-preview.tsx";
 interface SheetActions {
   readonly blank: (name: string) => void;
   readonly available: number;
-  readonly upload: (name: string, cells: WorkbookSheet["cells"]) => Promise<void>;
+  readonly upload: (name: string, csv: string) => Promise<void>;
 }
 
 interface TabsProps {
@@ -197,7 +197,7 @@ function SheetDialog({
   const problem = tabProblem(taken.has(title.toLowerCase()), !valid && title !== "");
   const submit = async () => {
     if (table) {
-      await actions.upload(title, table.cells);
+      await actions.upload(title, table.csv);
     } else if (!csv) {
       actions.blank(title);
     }

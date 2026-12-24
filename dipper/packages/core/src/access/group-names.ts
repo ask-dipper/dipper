@@ -256,7 +256,7 @@ function policyLines(
   const lines = policy.items.filter((entry) => isMap(entry) && entry.get("group") === group);
   if (policy.items.some((entry) => namesAmong(entry, group))) {
     return {
-      refused: `The ${name} cube in ${file} names ${group} among other groups in one access policy line. Change that line by hand first.`,
+      refused: `The ${name} cube in ${file} names ${group} among other groups in one access policy line. Take ${group} out of that line first, with cube.edit.`,
     };
   }
   if (lines.length > 0 && lines.length === policy.items.length) {

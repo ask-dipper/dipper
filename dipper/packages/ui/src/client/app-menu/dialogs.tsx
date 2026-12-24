@@ -6,8 +6,17 @@ import { navigate } from "../navigation/router.tsx";
 import { reportWrote } from "../data/change-signal.ts";
 import { BanIcon } from "lucide-react";
 import { RadioGroup as RadixRadioGroup } from "radix-ui";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
 import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../vendor/shadcn/dialog.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { RadioGroup, RadioGroupItem } from "../../vendor/shadcn/radio-group.tsx";
@@ -49,6 +58,68 @@ const confirming = ({ verb, act, ...words }: Confirming) =>
       />
     );
   };
+
+const Removed = Type.Object({ app: Type.String(), rowsLeft: Type.Optional(Type.String()) });
+
+/** Leaves a deleted app's page, and has the pages that listed it read again. */
+function leaveDeleted(): void {
+  reportWrote();
+  navigate("/apps");
+}
+
+/**
+ * Deletes the app. When what it stored couldn't be cleared, it says so before it leaves the page,
+ * since this dialog goes with the page.
+ */
+function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
+  const [rowsLeft, setRowsLeft] = useState<string>();
+  // ActionDialog closes once its action ends, before it draws what the action found.
+  const staysOpen = useRef(false);
+  if (rowsLeft !== undefined) {
+    const leave = () => {
+      onClose();
+      leaveDeleted();
+    };
+    return (
+      <Dialog open onOpenChange={leave}>
+        <DialogContent className="rounded-card shadow-pop sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{app.title} was deleted</DialogTitle>
+            <DialogDescription>{rowsLeft}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" onClick={leave}>
+              Go to Apps
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  return (
+    <ActionDialog
+      title={`Delete ${app.title}?`}
+      description="This removes the app. Git keeps the app file."
+      submit={{ label: "Delete app", busy: "Deleting…" }}
+      destructive
+      onSubmit={async () => {
+        const removed = await run("app.remove", { app: app.id, confirm: true }, Removed);
+        if (removed.rowsLeft === undefined) {
+          leaveDeleted();
+          return;
+        }
+        staysOpen.current = true;
+        setRowsLeft(removed.rowsLeft);
+      }}
+      onClose={() => {
+        if (!staysOpen.current) {
+          onClose();
+        }
+      }}
+      returnFocusTo={returnFocusTo}
+    />
+  );
+}
 
 function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const titleId = useId();
@@ -382,17 +453,7 @@ const DIALOGS = {
       callbacks.onArchived(await api.archiveApp(app.id));
     },
   }),
-  remove: confirming({
-    verb: "Delete",
-    description: "This removes the app. Git keeps the app file.",
-    submit: { label: "Delete app", busy: "Deleting…" },
-    destructive: true,
-    act: async ({ app }) => {
-      await run("app.remove", { app: app.id, confirm: true }, Type.Object({ app: Type.String() }));
-      reportWrote();
-      navigate("/apps");
-    },
-  }),
+  remove: RemoveDialog,
   history: HistoryDialog,
 } as const satisfies Readonly<Record<string, (props: DialogProps) => ReactNode>>;
 

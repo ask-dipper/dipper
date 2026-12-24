@@ -45,7 +45,8 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
         opened.toSorted((a, b) => order(b.openedAt, a.openedAt) || order(a.id, b.id)),
       );
     },
-    // No totals: nothing reads them where there is no database (rollup.ts).
+    // A process with no database keeps no totals (rollup.ts).
+    totals: async () => Promise.resolve([]),
     rollUp: async (today) => {
       const first = firstNamedDay(today);
       events = events.filter(({ at }) => dayOf(at) >= first);

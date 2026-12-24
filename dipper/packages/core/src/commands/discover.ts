@@ -1,6 +1,12 @@
 import Type, { type Static } from "typebox";
-import { listApps } from "../apps/files.ts";
-import { FoundApp } from "@dipper/contracts";
+import { visibleApps } from "../apps/files.ts";
+import { FoundApp, type App } from "@dipper/contracts";
+import { placedComponents } from "../apps/tree.ts";
+import { visibleHubs, type VisibleHub } from "../hubs/files.ts";
+import { HubId } from "../hubs/schema.ts";
+import { finder, textsOf } from "../library/found.ts";
+import { skillsFor } from "../skills/repo.ts";
+import type { Skill } from "../skills/file.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { visibleMeta } from "../cube/request.ts";
@@ -8,7 +14,7 @@ import { Definition, definitionsOf } from "../cube/definitions.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import { Term } from "../terms/term.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
-import { catalogKeys, keysOf, namedIn } from "../model/match-names.ts";
+import { keysOf, namedIn } from "../model/match-names.ts";
 
 const FoundTerm = Type.Object({
   ...Term.properties,
@@ -18,20 +24,27 @@ const FoundTerm = Type.Object({
 });
 type FoundTerm = Static<typeof FoundTerm>;
 
-/** What a search reads in an entry: its name, title, description, and aliases. */
-interface Searchable {
-  readonly title: string;
-  readonly description?: string;
-  readonly aliases?: readonly string[];
-  readonly exact?: true;
-}
+const FoundHub = Type.Object({
+  id: HubId,
+  title: Type.String(),
+  description: Type.Optional(Type.String()),
+  apps: Type.Array(Type.String(), { description: "The ids of the apps it holds." }),
+});
+
+const FoundSkill = Type.Object({
+  name: Type.String({ description: "The skill's name, which skill.get reads." }),
+  description: Type.String(),
+});
+
+/** The most of a found app's component titles listed. */
+const MOST_SHOWN = 5;
 
 export const discover = defineCommand({
   name: "discover",
   summary: "Finds metrics, dimensions, and apps by the words people use.",
   example: { text: "net revenue" },
   description:
-    "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps the person's groups can see. Scores one point per whole word in name, title, description, or aliases (singular matches plural). Exact title or alias matches come first, then highest scores. Empty text lists everything. Words naming more than one entry appear under ambiguous, and match reports exact, partial, or none for non-empty searches.",
+    "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps, hubs, and skills the person can open. Scores one point per whole word in name, title, description, aliases, or an app's component titles (singular matches plural), and less for a title spelled close to a word nothing has. Exact title or alias matches come first, then highest scores. Empty text lists everything but skills. Words naming more than one entry appear under ambiguous, and match reports exact, partial, close, or none for non-empty searches.",
   input: Type.Object(
     {
       text: Type.Optional(
@@ -54,9 +67,9 @@ export const discover = defineCommand({
   ),
   output: Type.Object({
     match: Type.Optional(
-      Type.Enum(["exact", "partial", "none"], {
+      Type.Enum(["exact", "partial", "close", "none"], {
         description:
-          "Whether the search text matched a title or alias exactly (exact), only matched loose keywords (partial), or found nothing (none). Omitted when text is empty.",
+          "Whether the search text matched a title or alias exactly (exact), only matched loose keywords (partial), only matched by a close spelling, so check it is what was meant (close), or found nothing (none). Omitted when text is empty.",
       }),
     ),
     definitions: Type.Array(Definition, {
@@ -65,7 +78,19 @@ export const discover = defineCommand({
     terms: Type.Array(FoundTerm, {
       description: "The terms that match: words the brand uses that have no data yet.",
     }),
-    apps: Type.Array(FoundApp, { description: "The apps that match." }),
+    apps: Type.Array(
+      Type.Object({
+        ...FoundApp.properties,
+        shows: Type.Optional(
+          Type.Array(Type.String(), {
+            description: "The titles of its components that match, 5 at most.",
+          }),
+        ),
+      }),
+      { description: "The apps that match." },
+    ),
+    hubs: Type.Array(FoundHub, { description: "The hubs that match, by title or description." }),
+    skills: Type.Array(FoundSkill, { description: "The skills whose name matches." }),
     ambiguous: Type.Array(
       Type.Object({
         words: Type.String({ description: "The words in the text, such as sales." }),
@@ -78,7 +103,7 @@ export const discover = defineCommand({
     ),
   }),
   guidance:
-    "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives member names, dates for matching metrics in chat, and app ids. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. To list every metric or read one's whole definition, use metric.list instead.",
+    "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   role: "viewer",
   run: async ({ text, query, include_unlisted }, context) => {
@@ -92,9 +117,11 @@ export const discover = defineCommand({
       );
     }
     const search = text ?? query ?? "";
-    const [meta, apps, terms, reach] = await Promise.all([
+    const [meta, apps, hubs, skills, terms, reach] = await Promise.all([
       visibleMeta(context),
-      listApps(context),
+      visibleApps(context),
+      visibleHubs(context),
+      skillsFor(context),
       readTerms(context.repoDir),
       readModelReach(context.repoDir),
     ]);
@@ -106,43 +133,92 @@ export const discover = defineCommand({
     const marked = definitions.map((definition): Definition =>
       exact.has(definition.name) ? { ...definition, exact: true } : definition,
     );
-    const matches = ranked(marked, words, (definition) => definition.name);
-    if (context.surface.name === "chat") {
-      includeDates(matches, definitions);
-    }
     const markedTerms = terms.map((term): FoundTerm =>
       exact.has(term.id) ? { ...term, exact: true } : term,
     );
-    const matchedTerms = ranked(markedTerms, words, (term) => term.id);
-    const matchedApps = ranked(apps, words, (app) => app.id);
-    const match = matchKind(words.length, exact.size, [matches, matchedTerms, matchedApps]);
-    return {
-      result: {
-        ...(match === undefined ? {} : { match }),
-        definitions: matches,
-        terms: matchedTerms,
-        apps: matchedApps,
-        ambiguous,
+    const catalogs = {
+      definitions: { entries: marked, nameOf: ({ name }: Definition) => name },
+      terms: { entries: markedTerms, nameOf: ({ id }: FoundTerm) => id },
+      apps: { entries: apps.flatMap(searchedApp), nameOf: ({ id }: SearchedApp) => id },
+      hubs: { entries: hubs.map(searchedHub), nameOf: ({ id }: Static<typeof FoundHub>) => id },
+      skills: {
+        entries: words.length === 0 ? [] : skills.map(searchedSkill),
+        nameOf: ({ name }: SearchedSkill) => name,
       },
     };
+    const { find, matches, onlyNear } = finder(search, words, [
+      ...textsOf(catalogs.definitions),
+      ...textsOf(catalogs.terms),
+      ...textsOf(catalogs.apps),
+      ...textsOf(catalogs.hubs),
+      ...textsOf(catalogs.skills),
+    ]);
+    const found = {
+      definitions: find(catalogs.definitions),
+      terms: find(catalogs.terms),
+      apps: find(catalogs.apps).map((app) => foundApp(app, matches)),
+      hubs: find(catalogs.hubs),
+      skills: find(catalogs.skills).map(({ name, does }) => ({ name, description: does })),
+    };
+    const match = matchKind(words.length, exact.size, Object.values(found), onlyNear());
+    includeDates(found.definitions, definitions);
+    return { result: { ...(match === undefined ? {} : { match }), ...found, ambiguous } };
   },
+});
+
+type SearchedApp = FoundApp & { readonly shows: readonly string[] };
+
+/** An app that isn't archived, with its components' titles, as the app's own search reads it. */
+function searchedApp(app: App): SearchedApp[] {
+  const { id, title, description, archived } = app;
+  const shows = placedComponents(app).flatMap(({ component }) => component.title ?? []);
+  const about = description === undefined ? {} : { description };
+  return archived === undefined ? [{ id, title, ...about, shows }] : [];
+}
+
+/** The app with only the component titles that match. */
+function foundApp({ shows, ...app }: SearchedApp, matches: (title: string) => boolean) {
+  const named = shows.filter(matches);
+  return named.length === 0 ? app : { ...app, shows: [...new Set(named)].slice(0, MOST_SHOWN) };
+}
+
+function searchedHub({ hub, apps }: VisibleHub): Static<typeof FoundHub> {
+  const { id, title, description } = hub;
+  return { id, title, ...(description === undefined ? {} : { description }), apps };
+}
+
+/** A skill is found by its name: its description names too many things it only works with. */
+interface SearchedSkill {
+  readonly name: string;
+  readonly title: string;
+  readonly does: string;
+}
+
+const searchedSkill = ({ name, description }: Skill): SearchedSkill => ({
+  name,
+  title: name.replaceAll("-", " "),
+  does: description,
 });
 
 function matchKind(
   wordCount: number,
   exactCount: number,
   lists: readonly (readonly unknown[])[],
-): "exact" | "partial" | "none" | undefined {
+  onlyNear: boolean,
+): "exact" | "partial" | "close" | "none" | undefined {
   if (wordCount === 0) {
     return undefined;
   }
   if (exactCount > 0) {
     return "exact";
   }
-  return lists.some((list) => list.length > 0) ? "partial" : "none";
+  if (lists.every((list) => list.length === 0)) {
+    return "none";
+  }
+  return onlyNear ? "close" : "partial";
 }
 
-/** In chat, keep date choices beside the metrics they filter, including summary copies. */
+/** Keeps date choices beside the metrics they filter, including summary copies. */
 function includeDates(matches: Definition[], definitions: readonly Definition[]): void {
   const found = new Set(matches.map(({ name }) => name));
   const measures = matches.flatMap(({ kind, name, copies }) =>
@@ -160,34 +236,4 @@ function includeDates(matches: Definition[], definitions: readonly Definition[])
       matches.push(date);
     }
   }
-}
-
-/**
- * The entries that match a word, or every entry when there are none. Exact matches come first,
- * then the highest scores, then by name.
- */
-function ranked<T extends Searchable>(
-  entries: readonly T[],
-  words: readonly string[],
-  nameOf: (entry: T) => string,
-): T[] {
-  const keys = catalogKeys();
-  const scored = entries.map((entry) => {
-    if (words.length === 0) {
-      return { entry, score: 0 };
-    }
-    const { title, description = "", aliases = [] } = entry;
-    const own = new Set(keys([nameOf(entry), title, description, ...aliases].join(" ")));
-    return { entry, score: words.filter((word) => own.has(word)).length };
-  });
-  const exactness = (entry: T) => (entry.exact === true ? 1 : 0);
-  return scored
-    .filter(({ score }) => words.length === 0 || score > 0)
-    .toSorted(
-      (a, b) =>
-        exactness(b.entry) - exactness(a.entry) ||
-        b.score - a.score ||
-        nameOf(a.entry).localeCompare(nameOf(b.entry)),
-    )
-    .map(({ entry }) => entry);
 }

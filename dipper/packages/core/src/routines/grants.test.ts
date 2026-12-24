@@ -93,6 +93,9 @@ describe("grantTargetOf", () => {
     ["source.table.add", { source: "meta", table: "ads", connection: "" }],
     ["source.table.add", { source: "meta" }],
     ["access.edit", { ops: [] }],
+    ["alert.run", { id: "low-sales" }],
+    ["schedule.run", { pass: "alerts" }],
+    ["stack.migrate", {}],
     ["new.thing", {}],
   ])("never grants %s %j", (command, input) => {
     expect(grantTargetOf(command, input)).toBeUndefined();

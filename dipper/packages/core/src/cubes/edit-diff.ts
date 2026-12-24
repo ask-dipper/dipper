@@ -72,7 +72,7 @@ export function sideOf(file: string, text: string, name: string): FileSide {
   if (/\{%|\{\{|\{#/.test(text)) {
     throw new CommandError(
       "invalid_file",
-      `${file} uses Jinja, which Dipper can't read, so it is edited in the client repo. Dipper has no command for that yet.`,
+      `${file} uses Jinja. cube.edit can change only plain YAML, not templates.`,
     );
   }
   const checked = checkYaml(CubeFile, text);

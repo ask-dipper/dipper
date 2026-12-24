@@ -201,6 +201,24 @@ export const WorkbookOp = Type.Union([
   ),
   Type.Object({ op: Type.Literal("addSheet"), sheetId: SheetId, name: SheetName }, strict),
   Type.Object(
+    {
+      op: Type.Literal("importCsv"),
+      sheetId: SheetId,
+      name: SheetName,
+      csv: Type.String({
+        minLength: 1,
+        maxLength: MAX_WORKBOOK_BYTES,
+        description:
+          "The CSV's text, header row first: up to 52 columns, 1,000 rows and 500 KB. From a terminal, --input-file sends a long one.",
+      }),
+    },
+    {
+      ...strict,
+      description:
+        "Add an editable tab with a CSV's rows. Each column of numbers, percentages or true and false becomes that type. IDs, dates and text that looks like a formula stay as written. The copy never refreshes.",
+    },
+  ),
+  Type.Object(
     { op: Type.Literal("renameSheet"), sheetId: SheetId, name: SheetName },
     { ...strict, description: "Rename a tab and update its formula references." },
   ),

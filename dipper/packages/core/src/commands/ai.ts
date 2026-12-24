@@ -20,7 +20,7 @@ import { pricedByDipper, type AiCatalog, type AiTrial } from "../ai/ai-catalog.t
 import { defineCommand, type Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
-import { kept } from "../kept.ts";
+import { kept, needsWebServer } from "../kept.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { limitMessage } from "../usage/caps.ts";
 import { atLimit, bookGeneration } from "../usage/generation.ts";
@@ -151,7 +151,7 @@ async function checkKnown(context: Context, aiCatalog: AiCatalog, model: string)
 async function tryModel(context: Context, model: string): Promise<AiModelTested> {
   const { aiCatalog } = context;
   if (aiCatalog === undefined) {
-    throw new CommandError("not_set_up", "Dipper's web app tries models. This doesn't run them.");
+    throw needsWebServer(context, "Trying an AI model", "This web server knows no AI models.");
   }
   await checkKnown(context, aiCatalog, model);
   const ledger = kept(context.ledger, "AI model use is");

@@ -126,6 +126,13 @@ export const McpClient = Type.Object({
 });
 export type McpClient = Static<typeof McpClient>;
 
+/** A CLI asking to sign in as the person. Its scope is there only for the one who may answer it. */
+export const DeviceAuthorization = Type.Object({
+  status: Type.String(),
+  scope: Type.Optional(Type.String()),
+});
+export type DeviceAuthorization = Static<typeof DeviceAuthorization>;
+
 /** What a rename or a removal returns: the name after it, and the files it rewrote. */
 const MovedAccessName = (kind: "group" | "scope") =>
   Type.Object({
@@ -135,7 +142,18 @@ const MovedAccessName = (kind: "group" | "scope") =>
     }),
   });
 
+/** What became of the credentials of the people a change listed or took off. */
+export const SignInsEnded = Type.Object({
+  ended: Type.Boolean({
+    description:
+      "Whether their browser and CLI sign-ins, connected apps, and API tokens all ended with the change.",
+  }),
+  note: Type.Optional(Type.String({ description: "What is left to do when they didn't end." })),
+});
+export type SignInsEnded = Static<typeof SignInsEnded>;
+
 export const AccessEdited = Type.Object({
+  signIns: Type.Optional(SignInsEnded),
   results: Type.Array(
     Type.Union([
       PersonInfo,

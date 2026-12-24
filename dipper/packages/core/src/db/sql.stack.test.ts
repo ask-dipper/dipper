@@ -23,23 +23,38 @@ import {
   playPins,
   playRanges,
 } from "./scenarios.ts";
-import { postgresStores } from "../stores.ts";
+import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
+import { sqlPasses } from "../schedule/pass-sql.ts";
+import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "./changes.ts";
 import { updateSchema } from "./tables.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 
 const DATABASE = "dipper_usage_test";
 const UPGRADED = "dipper_ledger_upgrade_test";
-const databases = testDatabases(DATABASE, UPGRADED);
+const MIGRATED = "dipper_migrate_test";
+const databases = testDatabases(DATABASE, UPGRADED, MIGRATED);
 const DATABASE_URL = databases.urlOf(DATABASE);
 const connect = () => databases.connect(DATABASE);
 
-it("doesn't make tables for a command, and won't open where the web server made none", async () => {
-  expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(/does not exist/);
+it("doesn't make tables for a command, and won't open where nothing made them", async () => {
+  expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(
+    /no tables yet\. Run stack\.migrate/,
+  );
   const { rows } = await connect().query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
   );
   expect(rows).toEqual([]);
+});
+
+it("makes its tables for stack.migrate before any server started, and only once", async () => {
+  const databaseUrl = databases.urlOf(MIGRATED);
+  const migrate = storeMigration({ auth: { secret: "s".repeat(32), databaseUrl } }, fail);
+  const newest = CHANGES.length;
+  expect(await migrate?.()).toEqual({ from: 0, to: newest });
+  expect(await migrate?.()).toEqual({ from: newest, to: newest });
+  await (await postgresStores(databaseUrl, fail)).close();
+  expect(storeMigration({}, fail)).toBeUndefined();
 });
 
 it("makes its tables as the web server starts, and opens again over the same tables", async () => {
@@ -301,4 +316,8 @@ it("keeps alerts and their runs as memory does", async () => {
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
   expect(await playRoutines(sqlRoutines(sql))).toEqual(ROUTINE_ANSWERS);
+});
+
+it("keeps the scheduled passes and their leases as memory does", async () => {
+  expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
 });

@@ -1,11 +1,10 @@
 // One reference line's value, color, measure, and label (concept/apps.md#reference-lines). A
 // target has a value and a color. An average or a median has the measure it is of, when the chart
 // draws several, and draws in that measure's color.
-import { THEME_COLORS, type ReferenceLine } from "@dipper/core/browser";
+import { THEME_COLORS, type ReferenceLine, themeColor } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Choice } from "../../inputs/fields.tsx";
 import { columnLabel } from "../../data/format.ts";
-import { themeColor } from "../../data/reference-lines.ts";
 import type { ShownField } from "./fields.ts";
 import { parsed } from "./numbers.ts";
 import { MENU_BOX, TitleBox } from "./title-box.tsx";

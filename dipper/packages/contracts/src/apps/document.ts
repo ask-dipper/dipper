@@ -6,7 +6,7 @@ import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 
 export const MAX_DOCUMENT_BLOCKS = 200;
-const MAX_BLOCK_TEXT = 20_000;
+export const MAX_BLOCK_TEXT = 20_000;
 const MAX_HEADING_TEXT = 240;
 
 const DocumentTextBlock = Type.Object(
@@ -148,15 +148,14 @@ export function splitInlineMetricParts(text: string): InlineMetricPart[] {
   let lastIndex = 0;
   for (const match of text.matchAll(re)) {
     const start = match.index;
-    const dataset = match[1];
-    const measure = match[2];
-    if (dataset === undefined || measure === undefined) {
+    const ref = parseMetricToken(match[0]);
+    if (ref === undefined) {
       continue;
     }
     if (start > lastIndex) {
       parts.push({ kind: "text", value: text.slice(lastIndex, start) });
     }
-    parts.push({ kind: "metric", ref: { token: match[0], dataset, measure } });
+    parts.push({ kind: "metric", ref });
     lastIndex = start + match[0].length;
   }
   if (lastIndex < text.length) {

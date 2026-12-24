@@ -76,7 +76,7 @@ function inOrder(
 
 export const accessEdit = defineCommand({
   name: "access.edit",
-  description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. person.add, person.change, and person.remove list, change, and take off a person; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
+  description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. The person ops add, change, and remove someone; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
   input: Type.Object(
     {
       ops: Type.Array(Op, {
@@ -101,7 +101,7 @@ export const accessEdit = defineCommand({
     }
     const moved = new Set<string>();
     const { result } = await changeAccess(context, noteMoves(inOrder(context, ops), moved));
-    await revokeTokensOf(context, moved);
-    return { result };
+    const signIns = await revokeTokensOf(context, moved);
+    return { result: { ...result, ...(signIns === undefined ? {} : { signIns }) } };
   },
 });

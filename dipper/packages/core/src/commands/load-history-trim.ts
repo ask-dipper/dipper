@@ -159,6 +159,14 @@ async function verified(context: Context, confirm: Confirm) {
   return fields;
 }
 
+const TrimStarted = Type.Object({
+  ...LoadStarted.properties,
+  next: Type.String({ description: "What happens once the trim succeeds, and who starts it." }),
+});
+
+const AFTER_TRIM =
+  "Reports keep the older rows until the linked reporting build succeeds. The web server starts that build within a minute of the trim succeeding. With no web server running, start it with load.history.trim.rebuild and this run's ID, or schedule.run for trim_builds.";
+
 export const loadHistoryTrimApply = defineCommand({
   name: "load.history.trim.apply",
   description: "Applies a confirmed preview and removes older rows from the current warehouse.",
@@ -168,7 +176,7 @@ export const loadHistoryTrimApply = defineCommand({
     { ...Inputs, preview: Type.String(), projectCheck: Type.String() },
     { additionalProperties: false },
   ),
-  output: LoadStarted,
+  output: TrimStarted,
   effects: "write",
   starts: "run",
   ...FOR_DEVELOPERS,
@@ -199,7 +207,7 @@ export const loadHistoryTrimApply = defineCommand({
       },
       context.signal,
     );
-    return { result: { run } };
+    return { result: { run, next: AFTER_TRIM } };
   },
 });
 

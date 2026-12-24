@@ -4,7 +4,9 @@ import Type, { type Static } from "typebox";
 import { AppId } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { DateRangeValue } from "../dates/expression.ts";
+import { PlainSchedule } from "../schedule/plain.ts";
 import { SAME_AS } from "../strict.ts";
+import { Preset, TRIGGERED } from "./preset.ts";
 
 /** The most active alerts one person may have. */
 export const MAX_ACTIVE = 25;
@@ -70,9 +72,16 @@ const AlertOptions = Type.Object(
   { additionalProperties: false },
 );
 
-/** What a person sets on an alert. */
+/** What a person sets on an alert. Its check is a preset or sql. */
 export const AlertSettings = {
-  name: Type.String({ pattern: "\\S", maxLength: 120, description: "What the alert is about." }),
+  name: Type.Optional(
+    Type.String({
+      pattern: "\\S",
+      maxLength: 120,
+      description:
+        "What the alert is about. A preset names itself when this is left out, such as Net revenue goes above 50000.",
+    }),
+  ),
   note: Type.Optional(
     Type.String({
       maxLength: 200,
@@ -80,17 +89,23 @@ export const AlertSettings = {
     }),
   ),
   query: AlertQuery,
-  sql: Type.String({
-    minLength: 1,
-    description:
-      "The check: one DuckDB SELECT over the query's rows, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
-  }),
-  schedule: Type.String({
-    // One minute of the hour, so no schedule runs more than once an hour.
-    pattern: "^[0-5]?\\d(\\s+\\S+){4}$",
-    description:
-      "When the check runs: a five-field cron expression in the client's time zone, such as 0 9 * * 1-5 for weekdays at 9:00 AM. The minute is one number, so it runs once an hour at most.",
-  }),
+  preset: Type.Optional(Preset),
+  sql: Type.Optional(
+    Type.String({
+      minLength: 1,
+      description:
+        "The check in place of a preset: one DuckDB SELECT over the query's rows, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
+    }),
+  ),
+  schedule: Type.Union([
+    PlainSchedule,
+    Type.String({
+      // One minute of the hour, so no schedule runs more than once an hour.
+      pattern: "^[0-5]?\\d(\\s+\\S+){4}$",
+      description:
+        "When the check runs: a five-field cron expression in the client's time zone, such as 0 9 * * 1-5 for weekdays at 9:00 AM. The minute is one number, so it runs once an hour at most.",
+    }),
+  ]),
   options: Type.Optional(AlertOptions),
   app: Type.Optional(
     Type.Unsafe<string>({ ...AppId, description: "The app the alert came from." }),
@@ -152,8 +167,15 @@ export const AlertRun = Type.Object({
 });
 export type AlertRun = Static<typeof AlertRun>;
 
-/** The column of the check's row that only says whether the condition is met. */
-export const TRIGGERED = "triggered";
+/** What running an alert now did, before the command says who may read it. */
+export interface AlertRunNow {
+  /** The run as it is kept, or undefined when the alert was paused instead of run. */
+  readonly run: AlertRun | undefined;
+  /** Why Dipper paused the alert instead, such as an owner who can no longer see its data. */
+  readonly stopped: string | undefined;
+  /** Whether the run had a message to send. `run.sent` says whether it went out. */
+  readonly message: boolean;
+}
 
 /**
  * The check's values as the app writes them, each with its column's name, without the column
