@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { expect, it } from "bun:test";
 import { resultOf } from "../command.ts";
 import { runCommand } from "../registry.ts";
+import { memoryHomeMetrics } from "../home/metrics.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { commitAll } from "./client-repo.ts";
@@ -52,4 +53,21 @@ it("renames the cube in the copy_of of another cube's metrics", async () => {
   const renamed = resultOf(await runCommand("model.rename", PURCHASES, who));
   expect(renamed).toMatchObject({ files: ["model/cubes/orders.yml", file, "apps/sales/app.yaml"] });
   expect(await read(file)).toBe(daily("purchases"));
+});
+
+it("moves a metric the cube inherits on people's Home", async () => {
+  const kid = `cubes:
+  - name: kid
+    extends: orders
+    measures:
+      - name: extra
+        type: count
+`;
+  const { who } = await omar({ "model/cubes/kid.yml": kid }, ["kid2.extra"]);
+  const homeChoices = memoryHomeMetrics();
+  await homeChoices.set("sam@acme.com", ["kid.count", "kid.extra"], "2026-11-18T14:00:00.000Z");
+  const rename = { kind: "cube", name: "kid", to: "kid2" };
+  const renamed = await runCommand("model.rename", rename, { ...who, homeChoices });
+  expect(resultOf(renamed)).toMatchObject({ also: ["people's Home"] });
+  expect(await homeChoices.get("sam@acme.com")).toEqual(["kid2.count", "kid2.extra"]);
 });

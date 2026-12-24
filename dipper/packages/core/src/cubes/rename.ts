@@ -12,7 +12,14 @@ import {
   runnableMemberOf,
   type Located,
 } from "../model/model.ts";
-import { allMembersOf, cubeRefs, renameInSql, renameInText, textUses } from "../model/refs.ts";
+import {
+  allMembersOf,
+  cubeRefs,
+  cubesExtended,
+  renameInSql,
+  renameInText,
+  textUses,
+} from "../model/refs.ts";
 import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
 import type { Rewritten } from "../model-uses.ts";
 import { applySplices, swap, type Splice } from "../model/write.ts";
@@ -124,6 +131,8 @@ async function planRename(context: Context, from: string, to: string): Promise<R
     throw new CommandError("invalid_file", `${home.file} couldn't be rewritten with ${to}.`);
   }
   const members = allMembersOf(model, home.cube);
+  const cubes = cubesExtended(model, home.cube) ?? [home.cube];
+  const metrics = new Set(cubes.flatMap(({ measures = [] }) => measures.map(({ name }) => name)));
   const refs = cubeRefs({ cube: from, members: members ?? membersOf(home.cube) }, to);
   // A cube that extends one the model doesn't have may be named by members Dipper can't list. Any
   // name is found then, but text changes only for the cube's own.
@@ -139,7 +148,7 @@ async function planRename(context: Context, from: string, to: string): Promise<R
     check: runnableMemberOf(renamed.cube),
     swap: (text) => renameInText(text, refs),
     swapSql: (sql, sqlContext) => renameInSql(sql, anyRefs, sqlContext),
-    metrics: (home.cube.measures ?? []).map(({ name }) => [`${from}.${name}`, `${to}.${name}`]),
+    metrics: [...metrics].map((metric) => [`${from}.${metric}`, `${to}.${metric}`]),
   };
 }
 
