@@ -92,6 +92,55 @@ it("a group query exposes only the common catalog, confirms every result, and ch
   );
 });
 
+it("formats group answers like the app only after everyone’s unrounded values agree", async () => {
+  plan = { kind: "query", query: { measures: ["orders.cogs"] } };
+  const costRow = (value: string) => ({
+    annotation: {
+      measures: {
+        "orders.cogs": {
+          type: "number",
+          title: "Orders Cost",
+          shortTitle: "Cost",
+          format: "currency",
+        },
+      },
+      dimensions: {},
+      timeDimensions: {},
+    },
+    data: [{ "orders.cogs": value }],
+  });
+  cube.replies.push(...["71552.10", "71552.10", "71552.10"].map(costRow));
+  const shared = await send("@Dipper costs?", ["@sam"]);
+  expect(shared.messages.at(-1)?.text).toBe("Cost: $71,552");
+  cube.replies.push(...["71552.10", "71552.10", "71552.11"].map(costRow));
+  const hidden = await send("@Dipper costs?", ["@sam"]);
+  expect(hidden.messages.at(-1)?.text).toContain("everyone");
+  expect(JSON.stringify(hidden)).not.toMatch(/71,?552/);
+});
+
+it("uses full titles when two measures in the same answer have the same short name", async () => {
+  plan = { kind: "query", query: { measures: ["orders.count", "orders.cogs"] } };
+  const row = {
+    annotation: {
+      measures: {
+        "orders.count": { type: "number", title: "Order count", shortTitle: "Total" },
+        "orders.cogs": {
+          type: "number",
+          title: "Order cost",
+          shortTitle: "Total",
+          format: "currency",
+        },
+      },
+      dimensions: {},
+      timeDimensions: {},
+    },
+    data: [{ "orders.count": "1250", "orders.cogs": "21510" }],
+  };
+  cube.replies.push(row, row, row);
+  const reply = await send("@Dipper order count and cost?", ["@sam"]);
+  expect(reply.messages.at(-1)?.text).toBe("Order count: 1,250 · Order cost: $21,510");
+});
+
 it("a hidden measure and a non-monotone row result are never disclosed, even if the planner asks", async () => {
   plan = { kind: "query", query: { measures: ["orders.cogs"] } };
   expect((await send("@dipper costs?")).messages.at(-1)?.text).toContain("everyone");
@@ -100,7 +149,7 @@ it("a hidden measure and a non-monotone row result are never disclosed, even if 
   cube.replies.push(...[34251, 34251, 65].map(table));
   const mixed = await send("@Dipper count");
   expect(mixed.messages.at(-1)?.text).toContain("everyone");
-  expect(JSON.stringify(mixed)).not.toContain("34251");
+  expect(JSON.stringify(mixed)).not.toMatch(/34,?251/);
 });
 
 it("access changes hide an earlier data reply and a new participant must pass the same proof", async () => {
@@ -108,7 +157,7 @@ it("access changes hide an earlier data reply and a new participant must pass th
   const row = cubeReply([{ "orders.cogs": "65001" }], { measures: { "orders.cogs": "Cost" } });
   cube.replies.push(row, row, row);
   const before = await send("@Dipper costs?", ["@sam"]);
-  expect(before.messages.at(-1)?.text).toContain("65001");
+  expect(before.messages.at(-1)?.text).toContain("65,001");
   expect((await add(before, ["@ana"])).ok).toBe(false);
   await writeFile(
     join(maya.repoDir, "access.yaml"),
@@ -118,7 +167,7 @@ it("access changes hide an earlier data reply and a new participant must pass th
     ),
   );
   const after = answer(InboxItem, await runCommand("inbox.get", { id: before.id }, sam));
-  expect(JSON.stringify(after)).not.toContain("65001");
+  expect(JSON.stringify(after)).not.toMatch(/65,?001/);
   expect(JSON.stringify(after)).not.toContain("orders.cogs");
 });
 
@@ -141,10 +190,10 @@ it("rechecks the current model policy even when the people have not changed", as
   const row = cubeReply([{ "orders.cogs": "71552" }], { measures: { "orders.cogs": "Cost" } });
   cube.replies.push(row, row, row);
   const before = await send("@Dipper costs?", ["@sam"]);
-  expect(before.messages.at(-1)?.text).toContain("71552");
+  expect(before.messages.at(-1)?.text).toContain("71,552");
   cube.members.delete("finance");
   const after = answer(InboxItem, await runCommand("inbox.get", { id: before.id }, sam));
-  expect(JSON.stringify(after)).not.toContain("71552");
+  expect(JSON.stringify(after)).not.toMatch(/71,?552/);
 });
 
 it("adding or retitling a restricted app never gives a new reader the generated request details", async () => {
@@ -186,11 +235,11 @@ const graph = {
 it("a chart from Dipper checks every participant, stores no rows, and requires current access to reopen", async () => {
   chartCatalog();
   plan = graph;
-  cube.replies.push(...[8415, 8415, 8415, 8415].map(table));
+  cube.replies.push(...[84152371, 84152371, 84152371, 84152371].map(table));
   const item = await send("@Dipper could you draw a chart of November orders?");
   const message = item.messages.at(-1);
   expect(message?.attachments).toEqual([{ ...graph, date: "orders.placed", title: "Orders" }]);
-  expect(JSON.stringify(message)).not.toContain("8415");
+  expect(JSON.stringify(message)).not.toMatch(/84,?152,?371/);
   expect(message?.query).toBeUndefined();
   expect(cube.queries).toHaveLength(4);
   const lookup = { id: item.id, message: message?.id, attachment: 0 };

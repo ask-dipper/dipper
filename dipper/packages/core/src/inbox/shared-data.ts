@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Value } from "typebox/value";
+import { columnLabel, formatCell } from "@dipper/contracts";
 import type { Access, Person } from "../access/access.ts";
 import type { Commands, Context } from "../command.ts";
 import { membersOf } from "../cube/client.ts";
@@ -184,8 +185,15 @@ function display({ columns, rows, truncated }: QueryResult): string {
   if (rows.length === 0) {
     return "No matching rows.";
   }
+  const useShort = new Set(columns.map(columnLabel)).size === columns.length;
+  const fields = columns.map((column) => ({
+    title: useShort ? columnLabel(column) : column.title,
+    column,
+  }));
   const lines = rows.map((row) =>
-    columns.map(({ title, name }) => `${title}: ${String(row[name] ?? "—")}`).join(" · "),
+    fields
+      .map(({ title, column }) => `${title}: ${formatCell(row[column.name], column)}`)
+      .join(" · "),
   );
   if (truncated || rows.length === 25) {
     lines.push("Showing up to 25 rows.");

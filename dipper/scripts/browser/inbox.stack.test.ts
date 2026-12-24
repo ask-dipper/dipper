@@ -192,6 +192,7 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
   const publicAnswer = page.getByText(/Revenue:.*[0-9]/i).first();
   await publicAnswer.waitFor();
   const revenue = await publicAnswer.innerText();
+  expect(revenue).toMatch(/Net revenue: \$[\d,]+/i);
   await page
     .getByRole("textbox", { name: "Reply" })
     .fill("@Dipper chart net revenue in December from the 12th through the 20th.");
