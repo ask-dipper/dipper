@@ -92,7 +92,8 @@ with the client's `reporting_time_zone`:
 ## Settings
 
 TikTok can return an error in a successful HTTP response. Ingestion masks
-echoes of the `Access-Token` header in both API and HTTP errors.
+echoes of the `Access-Token` header in both API and HTTP errors. It keeps
+the response for retries without chaining the original HTTP error.
 
 In `client.yaml`, under `sources.tiktok_ads`:
 
