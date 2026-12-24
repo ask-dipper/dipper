@@ -177,7 +177,6 @@ it("keeps a turn of Dipper's own that meets a question until the person answers"
 
 it("goes on with an answer that arrives while a later run asks another question", async () => {
   const t = await open();
-  const read = Promise.withResolvers<undefined>();
   t.script(
     { reply: calls(ASK) },
     {
@@ -189,18 +188,16 @@ it("goes on with an answer that arrives while a later run asks another question"
     },
     {
       reply: answered("Wholesale it is."),
-      before: async () => {
-        read.resolve(undefined);
-        return Promise.resolve();
-      },
+      // Long enough for a wait that ends too early to show.
+      before: async () => Bun.sleep(100),
     },
   );
   await t.send("Revenue?");
   await t.settled();
   await t.remind("Check the returns.");
-  await read.promise;
-  expect(t.lastRead().at(-1)).toBe("Channel: Wholesale.");
+  // The run stops for its question and the next one answers, with no gap for a waiting caller.
   await t.settled();
+  expect(t.lastRead().at(-1)).toBe("Channel: Wholesale.");
   expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Wholesale it is." });
   // The later question still waits.
   expect(await t.cards()).toHaveLength(1);

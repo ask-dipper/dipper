@@ -1,6 +1,6 @@
 // What happens in the background once the run a message started ends: its reply waits to be read.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { SessionFailed, type Conversation } from "@earendil-works/pi-durable";
+import { SessionFailed, type Conversation, type Harness } from "@earendil-works/pi-durable";
+import { quiet } from "./running.ts";
 
 /** Where a background failure goes, and whether the agent is closing. */
 export interface Sink {
@@ -23,12 +23,12 @@ export function droppedOnClose(error: unknown, closed: boolean): boolean {
  * goes to the agent's error sink.
  */
 export function onceIdle(
+  harness: Harness,
   conversation: Conversation,
   sink: Sink,
   handle: () => Promise<void>,
 ): void {
-  conversation
-    .waitForIdle(BACKGROUND_CONTEXT)
+  quiet(harness, conversation)
     .then(handle)
     .catch((error: unknown) => {
       if (!droppedOnClose(error, sink.closed())) {

@@ -515,7 +515,7 @@ function afterRunner(
       recorder.record(conversation, personKey(email));
     }
     // In the background, so send doesn't wait for the agent's answer. Failures go to onError.
-    onceIdle(conversation, { onError, closed }, async () => {
+    onceIdle(store.harness, conversation, { onError, closed }, async () => {
       if (
         !(await finishWaiting(store, conversation, personKey(email), {
           routines,

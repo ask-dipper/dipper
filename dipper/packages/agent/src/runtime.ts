@@ -8,6 +8,7 @@ import type { CsvFile } from "./browser.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import { resumeQueued } from "./conversations/queued.ts";
+import { startRunning, stopRunning } from "./conversations/running.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -139,12 +140,18 @@ export function runStopper(
   report: (error: unknown) => void = throwLater,
 ): Runtime["stopRun"] {
   return async ({ conversationId, taskId, asked }) => {
+    const at = { harness: harness(), conversation: conversationId };
+    const stop = `stop-${String(taskId)}`;
+    // What waits for a reply waits through the stop, so it sees the run that follows.
+    startRunning(at, stop);
     try {
       await harness().abortTask(taskId, BACKGROUND_CONTEXT);
       await harness().waitForTask(taskId, BACKGROUND_CONTEXT);
       await resumeQueued(harness(), conversationId, asked);
     } catch (error) {
       report(error);
+    } finally {
+      stopRunning(at, stop);
     }
   };
 }
