@@ -70,7 +70,7 @@
   --theme-accent-strong: var(--theme-accent-coral-strong);
   --theme-accent-tint: var(--theme-accent-coral-tint);
   /* The person's chat bubble: the page with a wash of the accent. accents.test.ts checks its text. */
-  --theme-bubble-wash: 13%;
+  --theme-bubble-wash: 19%;
   --theme-bubble: color-mix(
     in srgb,
     var(--theme-accent) var(--theme-bubble-wash),
@@ -139,7 +139,7 @@
   color-scheme: dark;
 
   /* Stronger than in light mode, where a thin wash on a dark page goes muddy. */
-  --theme-bubble-wash: 19%;
+  --theme-bubble-wash: 28%;
 
   --theme-page: #0e1117;
   --theme-card: #171a20;
