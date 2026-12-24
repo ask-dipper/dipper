@@ -46,6 +46,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Copy a chart or insert a live metric with `app.edit` operations `component.copy` and `document.metric.insert`. Import a CSV as a spreadsheet tab with `app.workbook.edit` and `importCsv`. `dbt.seed.draft` accepts CSVs up to 2,000,000 bytes from the CLI and web API. AI input stays limited to 20,000 characters. Upgrade step: none.
 - `app.custom.check` reports whether it compiled the code. `app.remove` refuses to delete a custom app without access to its stored rows and reports any rows it couldn't clear. Upgrade step: connect the stack database when deleting custom apps from the CLI.
 - Developers can run the workspace checks with `workspace.validate`. On the host machine, `dipper host` lists and runs operator scripts, including `dipper host backup` for a private copy of the database and data folder with restore instructions. Upgrade step: none.
+- Claude, ChatGPT and other MCP hosts now read your brand's context before Dipper's list of commands, so a host that cuts long instructions short, such as Claude Code, still gets it. A long command list names only its groups. Upgrade step: none.
+- `dipper mcp` checks a person's access again on every call: someone who becomes a developer while connected is still asked before a change, and someone removed from `access.yaml` can no longer load a skill's steps. Upgrade step: none.
+- Error messages beside a form or list now share one size and color across the app. Upgrade step: none.
 
 ## 0.11.0
 

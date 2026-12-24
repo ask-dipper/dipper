@@ -21,6 +21,7 @@ import { useSearch } from "../../navigation/location.tsx";
 import { usePage } from "../../page.ts";
 import { Frame } from "../frame.tsx";
 import { MarkdownText } from "../markdown.tsx";
+import { Problem } from "../../states/problem.tsx";
 
 const MINUTE = 60_000;
 const EMPTY = { text: null, updatedAt: null };
@@ -222,11 +223,7 @@ function SummaryBody({
       className="flex h-full flex-col gap-2 overflow-auto wrap-anywhere"
     >
       <FixedLabels component={component} />
-      {failed ? (
-        <p role="alert" className="text-xs text-bad">
-          {result.problem}
-        </p>
-      ) : null}
+      {failed ? <Problem text={result.problem} /> : null}
       {result.text === null ? (
         failed ? null : (
           <p className="text-sm text-fg-2">

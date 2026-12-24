@@ -28,6 +28,7 @@ import {
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import type { Snapshot } from "./csv.ts";
 import { CsvFile, CsvPreview } from "./csv-preview.tsx";
+import { Problem } from "../states/problem.tsx";
 
 interface SheetActions {
   readonly blank: (name: string) => void;
@@ -159,11 +160,7 @@ export function NameField({
           setName(event.target.value);
         }}
       />
-      {problem === undefined ? null : (
-        <span role="alert" className="text-sm text-destructive">
-          {problem}
-        </span>
-      )}
+      <Problem text={problem} />
     </div>
   );
 }

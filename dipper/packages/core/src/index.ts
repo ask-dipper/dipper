@@ -266,6 +266,7 @@ export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPicture } from "./commands/screenshot.ts";
+export { writesCustomDraft } from "./apps/components/picture.ts";
 export {
   APP_PACKAGES,
   importProblem,

@@ -26,19 +26,10 @@ import Type from "typebox";
 import { appendPicture, toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
-/** The commands the external MCP reaches on a profile, which the command layer decides. */
-function offeredOn(profile: McpProfile) {
-  const offered = commandsOn({ name: "mcp", profile });
-  return {
-    read: offered.filter(({ effects }) => effects === "read"),
-    write: offered.filter(({ effects }) => effects === "write"),
-  };
-}
-
-const OFFERED = { analyst: offeredOn("analyst"), developer: offeredOn("developer") } as const;
-
 /** The read commands every profile offers, which the fixed tools run. */
-const offered = OFFERED.analyst.read;
+const offered = commandsOn({ name: "mcp", profile: "analyst" }).filter(
+  ({ effects }) => effects === "read",
+);
 
 /** Who a request acts as, whether their sign-in lets them change anything, and how they connected. */
 export interface McpPerson {
@@ -170,21 +161,20 @@ export type ContextResult = { readonly context: Context } | { readonly error: st
 
 interface ToolOptions {
   readonly person: McpPerson | undefined;
-  readonly profile: McpProfile;
   readonly context: () => Promise<ContextResult>;
   readonly viewHtml: (() => Promise<string>) | undefined;
 }
 
-/** Offer the same fixed tools on both profiles. The profile limits what the run tools reach. */
-export function registerTools(
-  server: McpServer,
-  { person, profile, context, viewHtml }: ToolOptions,
-): void {
+/**
+ * Offer the same fixed tools on both profiles. Each call's context holds the profile, which limits
+ * what the run tools reach.
+ */
+export function registerTools(server: McpServer, { person, context, viewHtml }: ToolOptions): void {
   const run: Run = async (name, input) => runAs(context, name, input);
   registerCommandTools(server, run, viewHtml);
-  registerRunTool(server, run, "read", profile);
+  registerRunTool(server, context, "read");
   if (seesChanges(person)) {
-    registerRunTool(server, run, "write", profile);
+    registerRunTool(server, context, "write");
   }
 }
 
@@ -258,17 +248,13 @@ const RUN_DESCRIPTIONS = {
  * run_read_command and run_write_command: any command with an MCP adapter, by name, or a script
  * that calls several. The read tool runs only read commands and scripts that only read, so hosts
  * run it without asking. The write tool runs one write command, or a script that reads and edits
- * drafts.
+ * drafts. Which is which is decided at each call, since a local connection outlives a change of role.
  */
 function registerRunTool(
   server: McpServer,
-  run: Run,
+  context: () => Promise<ContextResult>,
   effects: "read" | "write",
-  profile: McpProfile,
 ): void {
-  const { read, write } = OFFERED[profile];
-  const [others, otherTool] =
-    effects === "read" ? [write, "run_write_command"] : [read, "run_read_command"];
   server.registerTool(
     `run_${effects}_command`,
     {
@@ -287,13 +273,9 @@ function registerRunTool(
       }
       const { command, input = {}, code } = args;
       if (command === undefined) {
-        return run(SCRIPT_COMMAND[effects], { code });
+        return runAs(context, SCRIPT_COMMAND[effects], { code });
       }
-      if (others.some(({ name }) => name === command)) {
-        const wrong = `${command} isn't a ${effects} command. Run it with ${otherTool}.`;
-        return toolResult(failure("invalid_input", wrong));
-      }
-      return run(command, input);
+      return runAs(context, command, input, effects);
     },
   );
 }
@@ -315,18 +297,37 @@ export function jsonSchema(
   };
 }
 
+/** Why a run tool won't run a command the connection offers through the other one. */
+function wrongTool(
+  name: string,
+  { surface }: Context,
+  expected: "read" | "write",
+): string | undefined {
+  const command = commandsOn(surface).find((each) => each.name === name);
+  if (command === undefined || command.effects === expected) {
+    return undefined;
+  }
+  return `${name} isn't a ${expected} command. Run it with run_${command.effects}_command.`;
+}
+
 /**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
+ * With `expected`, a command that does anything else is refused.
  */
 async function runAs(
   context: () => Promise<ContextResult>,
   name: string,
   input: unknown,
+  expected?: "read" | "write",
 ): Promise<CallToolResult> {
   const opened = await context();
   if ("error" in opened) {
     return toolResult(failure("forbidden", opened.error));
+  }
+  const wrong = expected === undefined ? undefined : wrongTool(name, opened.context, expected);
+  if (wrong !== undefined) {
+    return toolResult(failure("invalid_input", wrong));
   }
   const envelope = await runCommand(name, input, opened.context);
   const called = toolResult(replyForModel(name, envelope));
