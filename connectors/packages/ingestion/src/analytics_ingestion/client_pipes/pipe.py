@@ -198,7 +198,8 @@ def _endpoint(resource: Mapping[str, object], where: str) -> None:
 
 def _merge_key(resource: Mapping[str, object], name: str) -> None:
     """dlt appends every row again when a merge has no key to match on. Its
-    ``scd2`` strategy compares whole rows, so it needs none."""
+    ``scd2`` strategy compares whole rows, so it needs none. A key given only as
+    a hint under ``columns`` would merge, but is refused to keep one spelling."""
     written = resource.get("write_disposition")
     how = (
         mapping(cast(object, written), f"{name}.write_disposition")
@@ -208,7 +209,10 @@ def _merge_key(resource: Mapping[str, object], name: str) -> None:
     if how.get("disposition") != "merge" or how.get("strategy") == "scd2":
         return
     if not resource.get("primary_key") and not resource.get("merge_key"):
-        raise PipeError(f"{name} merges, so it needs a primary_key to match rows on")
+        raise PipeError(
+            f"{name} merges, so it needs a primary_key to match rows on. "
+            "One under columns doesn't count"
+        )
 
 
 def _described(resources: Sequence[object], value: object) -> None:

@@ -112,8 +112,11 @@ resources:
   than reporting the earlier read as fresh.
   Any append pipe can repeat rows if the warehouse committed them before dlt
   marked the job complete. Use merge with a stable key when repeats matter.
-  A merge without a `primary_key` or `merge_key` would append too, so it is
-  refused; only dlt's `scd2` strategy needs no key.
+  A merge without any key would append too, so a resource that merges must
+  set `primary_key` or `merge_key` itself or in `resource_defaults`; only
+  dlt's `scd2` strategy needs no key. A key given only as a hint under
+  `columns` is refused as well, though dlt would merge on it: set it as the
+  resource's `primary_key` or `merge_key`, whichever the hint was.
 - **First load after switching JSON readers.** A cursor can hold hashes of
   the rows at its last value. The JSON spelling of a number can change
   those hashes. The first load checks the saved cursor before appending.
