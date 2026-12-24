@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { FrameLocator, Page } from "playwright";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
-import { withRenderedPage, type Capture } from "../render.ts";
+import { withRenderedPage, type RenderTarget } from "../render.ts";
 import {
   InteractionTrace,
   MAX_INTERACTION_READS,
@@ -268,23 +268,27 @@ async function exercise(
 }
 
 export async function interact(
-  target: Pick<Capture, "url" | "renderToken" | "signal">,
+  target: RenderTarget,
   steps: InteractionStep[],
 ): Promise<InteractionReport> {
   const errors: string[] = [];
-  const deadline = AbortSignal.timeout(RUN_TIMEOUT);
-  const signal =
-    target.signal === undefined ? deadline : AbortSignal.any([target.signal, deadline]);
+  const deadline = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const signal = AbortSignal.any([deadline.signal, ...(target.signal ? [target.signal] : [])]);
   try {
     return await withRenderedPage(
       { ...target, signal },
       async (page) => exercise(page, steps, errors),
       (page) => {
         observeErrors(page, errors);
+        // Counted from the browser's start, so waiting for one takes none of it.
+        timer = setTimeout(() => {
+          deadline.abort();
+        }, RUN_TIMEOUT);
       },
     );
   } catch (error) {
-    if (error instanceof CommandError && !deadline.aborted) {
+    if (error instanceof CommandError && !deadline.signal.aborted) {
       throw error;
     }
     throw new CommandError(
@@ -292,5 +296,7 @@ export async function interact(
       "Couldn't finish the interaction in the app's sandbox. No result was verified.",
       { cause: error },
     );
+  } finally {
+    clearTimeout(timer);
   }
 }

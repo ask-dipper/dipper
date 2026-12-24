@@ -6,6 +6,7 @@ import { ROW_LIMIT, SQL_ROW_LIMIT } from "../cube/schema.ts";
 import type { SqlTable } from "../derived/tables.ts";
 import type { RunSql } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
+import { needsMainThread } from "../main-thread.ts";
 import {
   prepareSql,
   sqlParameters,
@@ -58,6 +59,7 @@ type Period = "current" | "comparison";
  * upstream that is missing rows, since SQL over part of the data gives a wrong answer.
  */
 export async function runDerived(run: DerivedRun): Promise<Ran> {
+  needsMainThread("DuckDB");
   const { app, name, values, runSql } = run;
   const inputs = app.inputs ?? {};
   const upstreams = await loadUpstreams(run);

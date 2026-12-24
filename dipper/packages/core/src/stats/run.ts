@@ -1,4 +1,5 @@
-// Every statistics command reads Cube itself under the caller's access and one 30-second deadline.
+// Every statistics command reads Cube itself under the caller's access, for at most 30 seconds. The
+// calculation over the rows then has 30 seconds of its own, once it has its turn.
 import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { loadQuery, membersOf } from "../cube/client.ts";
@@ -12,7 +13,7 @@ import type { Sandbox } from "../sandbox/sandbox.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { eventsBetween } from "../events/file.ts";
 import { within } from "../upstream.ts";
-import { calculate } from "./client.ts";
+import { calculate, type StatisticsCaller } from "./client.ts";
 import { customerRows } from "./customers.ts";
 import { axisOf, candidateSeasons, checkSpacing, checkValues, completeRows } from "./periods.ts";
 import type {
@@ -36,7 +37,13 @@ type CustomerIntent =
   | (Static<typeof ClusterInput> & { readonly method: "cluster" })
   | (Static<typeof DriversInput> & { readonly method: "drivers" });
 type StatisticsIntent = SeriesIntent | CustomerIntent;
-type BoundedContext = Context & { readonly signal: AbortSignal; readonly sandbox: Sandbox };
+type BoundedContext = Context & {
+  /** Fires when reading Cube has taken too long, or the caller stops waiting. */
+  readonly signal: AbortSignal;
+  readonly sandbox: Sandbox;
+  /** The caller alone, so the calculation isn't held to the reads' deadline. */
+  readonly caller: StatisticsCaller;
+};
 
 interface PreparedStatistics {
   readonly asOf: string | null;
@@ -45,7 +52,7 @@ interface PreparedStatistics {
   readonly body: StatisticsRequest;
 }
 
-/** Stop query paging and the calculation together, rather than granting each another 30 seconds. */
+/** One deadline for all of a command's reads, rather than another 30 seconds for each. */
 export function bounded(context: Context): BoundedContext {
   if (context.sandbox === undefined) {
     throw sandboxUnavailableError(context, "Statistics");
@@ -54,6 +61,7 @@ export function bounded(context: Context): BoundedContext {
     ...context,
     sandbox: context.sandbox,
     signal: within(30_000, context.signal),
+    caller: { owner: context.person.email, signal: context.signal },
   };
 }
 
@@ -70,7 +78,7 @@ export async function runStatistics(
     input.method === "cluster" || input.method === "drivers"
       ? await prepareCustomers(input, fields, context, asOf)
       : await prepareSeries(input, fields, context, asOf);
-  const result = await calculate(context.sandbox, prepared.body, context.signal);
+  const result = await calculate(context.sandbox, prepared.body, context.caller);
   result.warnings.push(...prepared.warnings);
   if (input.query.limit !== undefined) {
     result.warnings.push("The query has a row limit, so this describes only the rows within it.");

@@ -32,7 +32,7 @@ RESTOCK_THRESHOLD = 40
 
 def catalog_extra_rows(now: datetime) -> Iterator[StagedRow]:
     """Emit Shopify products, variants, collections, tags, and publications."""
-    today = now.astimezone(UTC).date()
+    today = now.astimezone(ZONE).date()
     collection_ids = {
         handle: gid("Collection", idx) for idx, (handle, _, _) in enumerate(COLLECTIONS, 1)
     }

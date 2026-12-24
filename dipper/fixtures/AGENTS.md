@@ -22,7 +22,7 @@ repo.
 
 - Many tests read Acme's exact numbers and files. After a change here, run the tests that read
   what you changed, and `pnpm test:stack`: the stack serves this model and these marts.
-- `pnpm acme` rebuilds the lake and marts; `pnpm acme:reset` copies this folder again to
+- `pnpm acme` rebuilds the lake and marts when this folder or the day has changed; `pnpm acme:reset` copies this folder again to
   `~/.dipper/acme/repo`. The stack reads that copy, not this folder, until you reset it.
 - Keep it made up: no real brand's names, numbers, or customers. Data files are generated, never
   committed.

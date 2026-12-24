@@ -1,8 +1,9 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { ifRefused } from "../errors.ts";
-import { modelFiles, readModel, VIEWS_DIR, type Located } from "../model/model.ts";
-import { checkYaml } from "../parse.ts";
+import { modelFiles, modelYaml, readModel, VIEWS_DIR, type Located } from "../model/model.ts";
+import { checkRead } from "../parse.ts";
+import { perFile } from "../repo/live-files.ts";
 
 const Name = "[A-Za-z_][A-Za-z0-9_]*";
 const Managed = Type.Object({ made_in_dipper: Type.Literal(true) });
@@ -28,23 +29,34 @@ export interface CubeCoverageMeta {
   readonly meta: unknown;
 }
 
+/** Each managed view one file defines, with every cube on its paths. */
+const managedViewsIn = perFile((entry): { name: string; sources: string[] }[] => {
+  const checked = checkRead(ViewFile, modelYaml(entry), {});
+  if ("problems" in checked) {
+    return [];
+  }
+  return (checked.value.views ?? []).flatMap((view) =>
+    Value.Check(View, view)
+      ? [
+          {
+            name: view.name,
+            sources: [...new Set(view.cubes.flatMap(({ join_path }) => join_path.split(".")))],
+          },
+        ]
+      : [],
+  );
+});
+
 /** Read the current source cubes' metadata for each requested view, including the intermediate hops. */
 export async function viewCoverageMeta(
   repoDir: string,
   names: readonly string[],
 ): Promise<Map<string, CubeCoverageMeta[]>> {
   const paths = new Map(
-    (await modelFiles(repoDir, VIEWS_DIR)).flatMap(({ text }) => {
-      const checked = checkYaml(ViewFile, text, {});
-      if ("problems" in checked) {
-        return [];
-      }
-      return (checked.value.views ?? []).flatMap((view): [string, Set<string>][] =>
-        Value.Check(View, view) && names.includes(view.name)
-          ? [[view.name, new Set(view.cubes.flatMap(({ join_path }) => join_path.split(".")))]]
-          : [],
-      );
-    }),
+    (await modelFiles(repoDir, VIEWS_DIR))
+      .flatMap(managedViewsIn)
+      .filter(({ name }) => names.includes(name))
+      .map(({ name, sources }) => [name, sources]),
   );
   if (paths.size === 0) {
     return new Map();
@@ -54,7 +66,7 @@ export async function viewCoverageMeta(
   return new Map(
     [...paths].map(([name, sources]) => [
       name,
-      [...sources].map((cube) => ({ name: cube, meta: meta.get(cube) })),
+      sources.map((cube) => ({ name: cube, meta: meta.get(cube) })),
     ]),
   );
 }

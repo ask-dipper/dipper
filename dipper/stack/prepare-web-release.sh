@@ -14,14 +14,18 @@ if [[ $(git rev-parse HEAD) != "$commit" || -n $(git status --porcelain) ]]; the
   exit 2
 fi
 pnpm install --frozen-lockfile
+# Outside the marker below, so a restart that couldn't reach GitHub is made good by a later one.
+# Without this library the server reads everything in TypeScript, only slower for large files.
+if [[ -f packages/core/src/native/download.ts ]]; then
+  pnpm setup:native || echo "The optional native library could not be installed. Using TypeScript." >&2
+fi
 # Keep the completion marker in this worktree's private git directory. A later restart
 # can then distinguish a damaged build (even a missing dist/) from a first build.
 marker=$(git rev-parse --git-path dipper-web-built)
 if [[ ! -f $marker ]]; then
-  # A host without a working Rust toolchain can still serve every download through the
-  # TypeScript reader.
-  if command -v cargo >/dev/null; then
-    pnpm setup:native || echo "The optional Cube reader could not be built. Using TypeScript." >&2
+  # Older tags can only build the library, which takes a Rust toolchain.
+  if [[ ! -f packages/core/src/native/download.ts ]] && command -v cargo >/dev/null; then
+    pnpm setup:native || echo "The optional native library could not be built. Using TypeScript." >&2
   fi
   pnpm --filter @dipper/ui build
 fi

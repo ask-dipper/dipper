@@ -9,6 +9,31 @@ export const MARKDOWN_PARTS = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\
 /** A checked value, or every problem that kept it from passing. */
 export type Checked<T> = { readonly value: T } | { readonly problems: readonly string[] };
 
+/** Parses YAML text, returning the problem instead of throwing. An empty file's value is null. */
+export function readYaml(text: string): Checked<unknown> {
+  try {
+    return { value: parse(text) };
+  } catch (error) {
+    if (error instanceof YAMLParseError) {
+      return { problems: [error.message] };
+    }
+    throw error;
+  }
+}
+
+/** Checks YAML readYaml has parsed against a schema. An empty file reads as `empty` when given. */
+export function checkRead<const T extends TSchema>(
+  schema: T,
+  read: Checked<unknown>,
+  empty?: Static<T>,
+): Checked<Static<T>> {
+  if ("problems" in read) {
+    return read;
+  }
+  const value = read.value ?? empty;
+  return Value.Check(schema, value) ? { value } : { problems: [describeErrors(schema, value)] };
+}
+
 /**
  * Parses YAML text and checks it against a schema, returning the problems instead of throwing, so
  * validation can report every file's problems at once. An empty file reads as `empty` when given.
@@ -18,16 +43,7 @@ export function checkYaml<const T extends TSchema>(
   text: string,
   empty?: Static<T>,
 ): Checked<Static<T>> {
-  let value: unknown;
-  try {
-    value = parse(text) ?? empty;
-  } catch (error) {
-    if (error instanceof YAMLParseError) {
-      return { problems: [error.message] };
-    }
-    throw error;
-  }
-  return Value.Check(schema, value) ? { value } : { problems: [describeErrors(schema, value)] };
+  return checkRead(schema, readYaml(text), empty);
 }
 
 /** Adds the problems a schema can't show, listed by `problemsOf`, to a value that passed it. */

@@ -8,8 +8,8 @@ import { appendTo, columnReader, type SqlPage } from "./column-page.ts";
 import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 
-/** The longest reading a query's rows for SQL may take. */
-const SQL_READ_TIME_LIMIT_MS = 2 * 60_000;
+/** The longest reading a query's rows for SQL may take, each page's wait for its turn included. */
+export const SQL_READ_TIME_LIMIT_MS = 2 * 60_000;
 
 export interface SqlRead {
   /** Also asks Cube how many rows the query has in all. */
@@ -111,7 +111,7 @@ export async function loadEveryRow(
 }
 
 /** App datasets and date ranges waiting their turn in DuckDB need their rows together. */
-async function collected(
+export async function collected(
   pages: AsyncIterable<SqlPage>,
   columns?: QueryResult["columns"],
 ): Promise<QueryResult> {
@@ -121,7 +121,8 @@ async function collected(
       checkSqlColumns(columns, page);
     }
     result.columns = page.columns;
-    result.truncated = page.truncated;
+    // Pages from several date ranges may follow one that left rows out.
+    result.truncated ||= page.truncated;
     appendTo(result.rows, page);
   }
   return result;

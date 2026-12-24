@@ -26,16 +26,25 @@ done
 # Keep it set to empty so stack/env.sh does not restore DIPPER_CLIENT_DIR from .env.
 export DIPPER_CLIENT_DIR=
 
+# Say what is missing before anything downloads or starts.
+stack/client.sh scripts/preflight.sh demo
+
 if pnpm acme:sync-contract --check >/dev/null 2>&1; then
   echo "Verified Acme staging contract matches Dipper Connectors."
 fi
 
 if [[ $reset -eq 1 ]]; then
   pnpm acme:reset
+  pnpm acme --fresh
 fi
 
-pnpm stack
+stack/client.sh stack/up.sh --no-sandbox
 stack/client.sh node scripts/demo.ts "$@"
+pnpm setup:native --prebuilt || true
+
+# The demo opens without this image, and the build takes minutes the first time.
+sandbox_log=$HOME/.dipper/acme/sandbox-build.log
+stack/client.sh stack/up.sh --sandbox-only </dev/null >"$sandbox_log" 2>&1 &
 
 cat <<'EOF'
 
@@ -47,7 +56,10 @@ Acme demo stack is ready:
   Try 25% in Plan B3. Review the staffing change before publishing.
   Hubs:      Sales, Marketing, Retention & Ops
   Data health: /data-health (sample runs and loads)
+
 EOF
+echo "Code runs and statistics work once their image is built, which goes on in the background."
+echo "Its log is $sandbox_log."
 
 export DIPPER_SAMPLE_DATA_HEALTH=1
 

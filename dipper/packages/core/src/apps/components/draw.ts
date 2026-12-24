@@ -10,8 +10,8 @@ import { customCards, filesIn, type CodeFiles } from "./code.ts";
 
 type Card = ReturnType<typeof customCards>[number];
 
-const drawnInChromium: DrawCheck = async (capture) =>
-  withRenderedPage(capture, async (page) => {
+const drawnInChromium: DrawCheck = async (target) =>
+  withRenderedPage(target, async (page) => {
     const failures: Record<string, string> = {};
     for (const failed of await page.locator("[data-code-error]").all()) {
       const id = await failed.getAttribute("data-code-of");
@@ -59,7 +59,6 @@ async function undrawn(
   const failures = await (context.drawCheck ?? drawnInChromium)({
     ...target,
     url: url.href,
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
   });
   return cards.flatMap(({ card }) => {
     const failure = failures[card.id];

@@ -1,6 +1,7 @@
 import type { App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import type { RenderTarget } from "./render.ts";
 import { placedComponents } from "./tree.ts";
 import { inputsToSearch } from "./url.ts";
 
@@ -20,7 +21,7 @@ export function appCaptureTarget(
   inputs: Readonly<Record<string, unknown>>,
   context: Context,
   missing: string,
-): { readonly url: string; readonly renderToken?: string } {
+): RenderTarget {
   if (app.workbook !== undefined) {
     throw new CommandError(
       "invalid_input",
@@ -44,16 +45,19 @@ export function pageTarget(
   search: URLSearchParams,
   context: Context,
   missing: string,
-): { readonly url: string; readonly renderToken?: string } {
+): RenderTarget {
   if (context.webUrl === undefined) {
     throw new CommandError("upstream", missing);
   }
-  if (context.renderToken !== undefined) {
+  const caller = { owner: context.person.email, signal: context.signal };
+  const { renderToken } = context;
+  if (renderToken !== undefined) {
     return {
+      ...caller,
       url: `${context.webUrl}/apps/${app.id}?${search.toString()}`,
-      renderToken: context.renderToken({ kind: "app", app: app.id }),
+      renderToken: () => renderToken({ kind: "app", app: app.id }),
     };
   }
   search.set("as", context.person.email);
-  return { url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
+  return { ...caller, url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
 }

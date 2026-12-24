@@ -11,12 +11,12 @@ const NO_PNG =
   "PNG downloads need Dipper's web server on this machine (DIPPER_WEB_URL), so they don't work here yet.";
 
 /** Who the answer is drawn for, and what draws it. Without `renderToken`, the local picker. */
-export interface AnswerSite extends Pick<Context, "webUrl" | "renderToken" | "capture"> {
+export interface AnswerSite extends Pick<Context, "webUrl" | "renderToken" | "capture" | "signal"> {
   readonly email: string;
 }
 
 export async function answerPicture(
-  { webUrl, renderToken, email, capture = capturePage }: AnswerSite,
+  { webUrl, renderToken, email, signal, capture = capturePage }: AnswerSite,
   conversation: string,
   callId: string,
 ): Promise<Buffer> {
@@ -27,8 +27,8 @@ export async function answerPicture(
   const target =
     renderToken === undefined
       ? { url: `${url}?as=${encodeURIComponent(email)}` }
-      : { url, renderToken: renderToken({ kind: "answer", conversation, callId }) };
-  return capture({ ...target, format: "png", component: ANSWER });
+      : { url, renderToken: () => renderToken({ kind: "answer", conversation, callId }) };
+  return capture({ ...target, owner: email, signal, format: "png", component: ANSWER });
 }
 
 /** A picture of an answer that is in no conversation, on a page the web server lends it. */

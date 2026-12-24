@@ -18,7 +18,6 @@ import {
 import {
   granularitiesOf,
   memberRefs,
-  namesDotted,
   ownBracedPattern,
   ownCubeDotPattern,
   renameInSql,
@@ -161,7 +160,7 @@ function checkOf({ cube }: Located, { list }: Kind, name: string): CubeQuery | u
 function otherModelFiles(model: readonly Located[], home: string, refs: Refs): Rewritten[] {
   const files = new Map(model.map(({ file, text }) => [file, text]));
   return [...files]
-    .filter(([file, text]) => file !== home && namesDotted(text, refs))
+    .filter(([file, text]) => file !== home && textUses(text, refs))
     .map(([file, before]) => ({ file, before, text: renameInText(before, refs) }));
 }
 
