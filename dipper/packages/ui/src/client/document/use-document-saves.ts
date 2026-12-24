@@ -3,7 +3,7 @@
 import type { AppOp, DocumentBlock } from "@dipper/core/browser";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Value } from "typebox/value";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import { diffBlockOps } from "./block-history.ts";
@@ -301,6 +301,16 @@ class SaveQueue {
     }
   };
 
+  /** Whether the page holds anything the server hasn't said it has. */
+  pending(): boolean {
+    return (
+      this.inFlight !== undefined ||
+      this.refused !== undefined ||
+      this.needs.length > 0 ||
+      diffBlockOps(this.sent, this.page()).length > 0
+    );
+  }
+
   /** Notes a removal, on top of any that is still to save. */
   private removed(before: Blocks, after: Blocks): void {
     const { removal } = this;
@@ -355,6 +365,34 @@ class SaveQueue {
   };
 }
 
+/**
+ * Asks before the tab closes on unsaved work, which React's cleanup never sees, and saves when the
+ * tab is hidden, as it may not come back.
+ */
+function useSaveBeforeClosing(queue: SaveQueue, canSave: boolean): void {
+  useEffect(() => {
+    if (!canSave) {
+      return undefined;
+    }
+    const closing = (event: BeforeUnloadEvent) => {
+      if (queue.pending()) {
+        event.preventDefault();
+      }
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") {
+        queue.flush();
+      }
+    };
+    window.addEventListener("beforeunload", closing);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("beforeunload", closing);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [queue, canSave]);
+}
+
 export function useDocumentSaves(options: SavesOptions): DocumentSaves {
   const { editor, serverBlocks } = options;
   const [shown, setShown] = useState<Shown>({ blocks: serverBlocks, saving: false });
@@ -378,6 +416,8 @@ export function useDocumentSaves(options: SavesOptions): DocumentSaves {
       queue.close();
     };
   }, [editor, queue]);
+
+  useSaveBeforeClosing(queue, options.edit !== undefined || options.editBatch !== undefined);
 
   const saveWith = useCallback(
     (ops: readonly AppOp[], change: () => void) => {
