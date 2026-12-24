@@ -4,9 +4,8 @@
 // back to asking the person, so every failure comes back as a reason.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { TYPESAFE_ORIGIN } from "../ai/schemas.ts";
 import { isTimeout, within } from "../upstream.ts";
-
-const TYPESAFE_URL = "https://api.typesafe.ai";
 
 /** A decision that takes longer than this isn't worth the wait: the person is asked instead. */
 const TIMEOUT_MS = 3000;
@@ -76,7 +75,7 @@ function probabilitiesOf(
  */
 export function typesafeDecider(
   settings: DecisionSettings,
-  { url = TYPESAFE_URL, timeoutMs = TIMEOUT_MS } = {},
+  { url = TYPESAFE_ORIGIN, timeoutMs = TIMEOUT_MS } = {},
 ): Decider {
   return async ({ state, questions }, signal) => {
     const body = {
