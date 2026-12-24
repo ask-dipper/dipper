@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -38,6 +39,18 @@ def text(value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Expected nonempty text")
     return value
+
+
+def descendants(manifest: object, ids: Iterable[str]) -> set[str]:
+    """``ids`` and every node that depends on one of them."""
+    children = mapping(mapping(manifest)["child_map"])
+    queue, seen = list(ids), set[str]()
+    while queue:
+        id_ = queue.pop()
+        if id_ not in seen:
+            seen.add(id_)
+            queue += map(text, sequence(children.get(id_) or []))
+    return seen
 
 
 def identifier(value: object) -> str:

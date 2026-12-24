@@ -42,6 +42,7 @@ from analytics_client_config import load
 
 from analytics_transformations.dbt_runs import (
     PARSED_MANIFEST,
+    TOOLKIT_PACKAGE,
     Narrowing,
     Unloaded,
     Where,
@@ -49,6 +50,7 @@ from analytics_transformations.dbt_runs import (
 )
 from analytics_transformations.dbt_settings import comparable, settings
 from analytics_transformations.manifest_values import (
+    descendants,
     mapping,
     read_json,
     sequence,
@@ -65,7 +67,6 @@ CHECKED_TYPES = ("model", "seed", "snapshot", "test", "unit_test", "function")
 RELATION_TYPES = ("model", "seed", "snapshot", "function")
 # Resource types selected beside models before narrowing tests after loads.
 NODE_TYPES = ("seed", "snapshot", "test", "unit_test", "function")
-TOOLKIT_PACKAGE = "analytics_toolkit"
 UNION_CONNECTIONS = f"macro.{TOOLKIT_PACKAGE}.union_connections"
 # What starts each of the toolkit's own hooks, which a kept view needs no
 # rerun of: one checks its config, the other comments it.
@@ -275,18 +276,6 @@ def moved(manifest: object, kept: KeptBuild) -> set[str]:
     now = _uncompared(manifest)
     before = _uncompared(kept.manifest)
     return {id_ for id_, found in now.items() if before.get(id_, found) != found}
-
-
-def descendants(manifest: object, ids: Iterable[str]) -> set[str]:
-    """``ids`` and every node that depends on one of them."""
-    children = mapping(mapping(manifest).get("child_map") or {})
-    queue, seen = list(ids), set[str]()
-    while queue:
-        id_ = queue.pop()
-        if id_ not in seen:
-            seen.add(id_)
-            queue += map(text, sequence(children.get(id_) or []))
-    return seen
 
 
 def depends_on(node: object, kind: str) -> list[str]:

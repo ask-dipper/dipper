@@ -25,7 +25,8 @@ def _manifest(adapter: str, *views: str) -> dict[str, object]:
         "fqn": ["p", "t"],
         "config": {"materialized": "table"},
     }
-    return {"metadata": {"adapter_type": adapter}, "nodes": nodes}
+    metadata = {"adapter_type": adapter}
+    return {"metadata": metadata, "nodes": nodes, "child_map": {}}
 
 
 def _kept_node(node: dict[str, object]) -> dbt_state.KeptBuild:

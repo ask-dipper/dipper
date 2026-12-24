@@ -1,7 +1,13 @@
 import json
 from pathlib import Path
 
-from analytics_transformations.dbt_runs import NodeResult, failure_reason, results
+from analytics_transformations.dbt_runs import (
+    NodeResult,
+    Unloaded,
+    failure_reason,
+    results,
+    skipped_dependents,
+)
 
 
 def _write_results(target: Path, items: list[dict[str, object]]) -> None:
@@ -75,3 +81,22 @@ def test_a_failure_reason_names_every_failed_node_before_their_messages() -> Non
     assert failure_reason("dbt build failed with exit code 1", []) == (
         "dbt build failed with exit code 1"
     )
+
+
+def test_a_model_that_reads_skipped_staging_through_a_function_is_named() -> None:
+    staging = "model.analytics_toolkit.stg_events"
+    function, model = "function.client.event_label", "model.client.fct_events"
+    ours, theirs = {"package_name": "analytics_toolkit"}, {"package_name": "client"}
+    manifest = {
+        "nodes": {
+            staging: ours,
+            model: {**theirs, "depends_on": {"nodes": [function]}},
+            "model.client.fct_orders": theirs,
+        },
+        "functions": {function: {**theirs, "depends_on": {"nodes": [staging]}}},
+        "child_map": {staging: [function], function: [model], model: []},
+    }
+
+    blocked = skipped_dependents(manifest, Unloaded(models=(staging,)))
+
+    assert blocked == [function, model]
