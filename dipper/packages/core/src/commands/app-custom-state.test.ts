@@ -13,6 +13,8 @@ import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
+import { answer } from "../test/result.ts";
+import { failed } from "./client-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -209,6 +211,54 @@ describe("app.table.*", () => {
       call("omar@acme.com", "app.table.delete", { table: "winback_notes", id });
     expect(await remove()).toEqual({ ok: true, result: { deleted: true, id } });
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("keeps both of two updates to different columns made at once", async () => {
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", note: "first" },
+    });
+    const { id } = answer(CustomRecord, inserted);
+    // Both read the record before either writes it.
+    const store = customState;
+    const bothRead = Promise.withResolvers<undefined>();
+    let reads = 0;
+    customState = {
+      ...store,
+      getRecord: async (ref) => {
+        const found = await store.getRecord(ref);
+        reads += 1;
+        if (reads === 2) {
+          bothRead.resolve(undefined);
+        }
+        await bothRead.promise;
+        return found;
+      },
+    };
+    const update = async (patch: object) =>
+      call("li@acme.com", "app.table.update", { table: "winback_notes", id, patch });
+    const updates = await Promise.all([update({ note: "second" }), update({ stage: "replied" })]);
+    expect(updates).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await call("sam@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject({
+      result: { records: [{ version: 3, data: { note: "second", stage: "replied" } }] },
+    });
+  });
+
+  it("answers conflict when a record keeps changing under an update", async () => {
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", note: "first" },
+    });
+    const { id } = answer(CustomRecord, inserted);
+    customState = {
+      ...customState,
+      updateRecord: async () => Promise.resolve({ status: "conflict" }),
+    };
+    const input = { table: "winback_notes", id, patch: { note: "second" } };
+    const refused = await call("li@acme.com", "app.table.update", input);
+    expect(refused).toEqual(
+      failed("conflict", `Record ${id} in winback_notes keeps changing. Try again.`),
+    );
   });
 
   it("enforces table write policies (viewers vs editors vs owner)", async () => {

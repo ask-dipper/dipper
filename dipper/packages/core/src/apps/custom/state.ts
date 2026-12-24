@@ -297,7 +297,14 @@ export async function insertCustomRecord(
   });
 }
 
-/** Updates one schema-checked record, honoring optional optimistic concurrency version. */
+/** How often an update without a version merges again when someone else changed the record. */
+const UPDATE_TRIES = 5;
+
+/**
+ * Merges column updates into one schema-checked record. With a version, a record that changed since
+ * is a conflict. Without one, the update merges again into the newer record, so two people who
+ * change different columns at once both keep theirs.
+ */
 export async function updateCustomRecord(
   context: Context,
   input: TableInput & {
@@ -308,30 +315,35 @@ export async function updateCustomRecord(
 ): Promise<CustomRecord> {
   const { store, schema, where } = await openTable(context, input, "write");
   const { id, version } = input;
-  const existing = await store.getRecord({ ...where, id });
-  if (existing === undefined) {
-    throw recordNotFound(id, schema.name);
+  const tries = version === undefined ? UPDATE_TRIES : 1;
+  for (let tried = 0; tried < tries; tried += 1) {
+    const existing = await store.getRecord({ ...where, id });
+    if (existing === undefined) {
+      throw recordNotFound(id, schema.name);
+    }
+    const data = normalizePatch(schema, existing.data, input.patch);
+    const updated = await store.updateRecord({
+      ...where,
+      id,
+      entityKey: entityKeyOf(schema, data),
+      data,
+      person: context.person.email,
+      at: context.now().toISOString(),
+      expectedVersion: version ?? existing.version,
+    });
+    if (updated.status === "not_found") {
+      throw recordNotFound(id, schema.name);
+    }
+    if (updated.status === "ok") {
+      return updated.record;
+    }
   }
-  const data = normalizePatch(schema, existing.data, input.patch);
-  const updated = await store.updateRecord({
-    ...where,
-    id,
-    entityKey: entityKeyOf(schema, data),
-    data,
-    person: context.person.email,
-    at: context.now().toISOString(),
-    expectedVersion: version,
-  });
-  if (updated.status === "conflict") {
-    throw new CommandError(
-      "conflict",
-      `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
-    );
-  }
-  if (updated.status === "not_found") {
-    throw recordNotFound(id, schema.name);
-  }
-  return updated.record;
+  throw new CommandError(
+    "conflict",
+    version === undefined
+      ? `Record ${id} in ${schema.name} keeps changing. Try again.`
+      : `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
+  );
 }
 
 /** Deletes one record from a declared custom app operational table. */
