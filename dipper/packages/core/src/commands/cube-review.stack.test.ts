@@ -104,9 +104,12 @@ it("matches private ZIPs, cities, and states to metros on the cube's own SQL", a
       who,
     ),
   );
-  const coverage: unknown = expect.arrayContaining([{ status: "Outside US", count: 1 }]);
+  const coverage: unknown = expect.arrayContaining([
+    { status: "ZIP and city", count: 2 },
+    { status: "City and state", count: 1 },
+    { status: "Outside US", count: 1 },
+  ]);
   expect(result).toMatchObject({ coverage });
-  expect(JSON.stringify(result)).toMatch(/"status":"(ZIP|ZIP and city|City and state)"/);
 });
 
 it("previews a one-to-one join over a review and a cube nobody has published", async () => {
