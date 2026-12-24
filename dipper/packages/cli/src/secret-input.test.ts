@@ -119,11 +119,12 @@ test("reads a JSON key from its file", async () => {
   await writeFile(file, '{"private_key":"k"}');
   for (const path of [file, `'${file}'`, '"~/my key.json"', "~/my\\ key.json"]) {
     expect((await type([path, "y"])).code).toBe(0);
+    expect(host.got.at(-1)?.body).toMatchObject({ values: { account: '{"private_key":"k"}' } });
   }
   const pasted = await type(['{"private_key":"never-print-this"}']);
   expect(pasted.code).toBe(1);
   expect(pasted.err + pasted.shown + pasted.out).not.toContain("never-print-this");
-  expect(host.got.at(-1)?.body).toMatchObject({ values: { account: '{"private_key":"k"}' } });
+  expect(host.got.at(-1)?.path).toBe("/api/commands/source.key.form");
 });
 
 test("a script gives the whole input, and a key on the command line is refused without quoting it", async () => {
