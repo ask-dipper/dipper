@@ -37,7 +37,7 @@ const HOW =
 
 export const sourceSet = defineCommand({
   name: "source.set",
-  description: `Changes settings of a source that is on, for developers, such as the project BigQuery bills or the customer metafields Shopify loads. ${HOW} A setting that says which data loads, such as a store or a dataset, changes only while nothing is loaded. history_start only moves later here: load.history.extend moves it earlier and loads the days. Its schedule and tables have commands of their own.`,
+  description: `Changes settings of a source that is on, for developers, such as the project BigQuery bills or the customer metafields Shopify loads. ${HOW} A setting that says which data loads, such as a store or a dataset, changes only while nothing is loaded. history_start only moves later here: load.history.extend moves it earlier where load.history says canExtend, and otherwise the source is started over. Its schedule and tables have commands of their own.`,
   guidance:
     "Use when a developer asks to change a source that is on. source.list's takes says what each setting is: never guess a value. Say what it is now and ask. When it's refused because rows are loaded, say so and offer the commands it names, never a hand edit.",
   input: Type.Object({ ...place, settings: Settings }, { additionalProperties: false }),

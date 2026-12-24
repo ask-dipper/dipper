@@ -9,6 +9,7 @@ import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
+import { readExpression } from "./jinja.ts";
 import { readSql, statementsOf, stripComments } from "./sql.ts";
 
 /** The one draft every file of the project shares, which its check and scratch build go by. */
@@ -57,6 +58,20 @@ const DBT_AS_VALUE = /[=(,[~:|]\s*dbt\b(?!\s*\.)|\bdbt\s*[[|]/u;
 const BUILT_IN =
   /\{%[-+]?\s*macro\s+(\w+__\w+|generate_(?:schema|alias|database)_name|ref|source|config|is_incremental|this|get_(?:create|replace|drop|rename|alter|insert|delete|merge|incremental|snapshot|intermediate|test|true|unit_test|where|limit|show|grant|revoke|dcl|empty|csv|assert|or_create|column|relation|catalog)\w*|(?:make|create|drop|rename|truncate|alter|load|run|reset|persist|refresh|snapshot|should|strategy|list|incremental_validate|build_snapshot|materialized_view|process_schema|sync_column|check_for_schema|scalar_function|function_execute)_\w+|post_snapshot|handle_existing_table|copy_grants|validate_sql|set_sql_header|collect_freshness\w*)\b/u;
 
+/** A whole {{ config(...) }}, as a test states its own settings. */
+const CONFIG_CALL = /\{\{-?\s*(config\([\s\S]*?\))\s*-?\}\}/gu;
+
+/** Any other use of config but reading a setting, since a key put together in Jinja can hide a hook. */
+const SETS_CONFIG = /\bconfig\b(?!\s*\.\s*(?:get|require)\b)/u;
+
+/** Whether a macro sets config dbt acts on: a grant, or anything but plain values by name. */
+const setsConfig = (plain: string): boolean =>
+  SETS_CONFIG.test(
+    plain.replace(CONFIG_CALL, (whole, call: string) =>
+      "problem" in readExpression(call) || /\bgrants\b/u.test(call) ? whole : " ",
+    ),
+  );
+
 /** What each Jinja tag holds, where quoted text can become SQL. */
 const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
 
@@ -67,6 +82,11 @@ function macroProblems(text: string): string[] {
   if (reaches !== undefined) {
     problems.push(
       `It uses ${reaches.trim()}. A macro drafted in Dipper returns SQL text only: it can't run SQL of its own, read an environment variable, or use dbt's internals, since a check would run it with the warehouse's write login.`,
+    );
+  }
+  if (setsConfig(plain)) {
+    problems.push(
+      "It sets config. Only a {{ config(...) }} of plain values, with no grants, is allowed, since dbt runs hooks and grants with the warehouse's write login.",
     );
   }
   const named = BUILT_IN.exec(plain)?.[1];
@@ -102,7 +122,7 @@ function yamlOf(text: string): { value: unknown } | { problem: string } {
     : { problem: `It isn't YAML dbt can read: ${error.message}` };
 }
 
-/** Settings of dbt_project.yml that run SQL, or say which project, login, or database this is. */
+/** Settings of dbt_project.yml that run SQL, share tables, or say which project, login, or database this is. */
 const FROZEN = new Set([
   "name",
   "profile",
@@ -113,6 +133,7 @@ const FROZEN = new Set([
   "pre_hook",
   "post_hook",
   "sql_header",
+  "grants",
   "database",
   "catalog",
   "query_comment",
@@ -154,8 +175,62 @@ function projectProblems(before: unknown, after: unknown): string[] {
   return changed.length === 0
     ? []
     : [
-        `It changes ${changed.join(", ")}. The project's name, profile, and databases, and the SQL its hooks run, stay as they are, since a check would already use them on the live warehouse.`,
+        `It changes ${changed.join(", ")}. The project's name, profile, databases, and grants, and the SQL its hooks run, stay as they are, since a check would already use them on the live warehouse.`,
       ];
+}
+
+interface Said {
+  /** The keys that lead to the text. A list's places are left out, so moving an entry changes nothing. */
+  readonly path: readonly string[];
+  readonly text: string;
+}
+
+/** Every text a YAML value holds, its keys too, however deep. */
+function textsIn(value: unknown, path: readonly string[] = []): Said[] {
+  if (typeof value === "string") {
+    return [{ path, text: value }];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((each) => textsIn(each, path));
+  }
+  return Value.Check(Mapping, value)
+    ? Object.entries(value).flatMap(([key, inner]) => [
+        { path, text: key },
+        ...textsIn(inner, [...path, key]),
+      ])
+    : [];
+}
+
+/** Text dbt renders as Jinja: in braces, or a bare call it puts in braces itself. */
+const RENDERED = /\{[{%#]|^\s*(?:env_var|ref|var|source|doc)\s*\(|\benv_var\b/u;
+
+/** A bare ref() or source(), which only names a table, as a relationships test does. */
+const namesTable = (text: string): boolean =>
+  /^\s*(?:ref|source)\s*\(/u.test(text) && !("problem" in readExpression(text.trim()));
+
+/** Whether the text is only read by people, so a semicolon in it ends no statement. */
+const isProse = ({ path }: Said): boolean =>
+  (path.at(-1) === "description" || path.includes("meta")) &&
+  !path.includes("arguments") &&
+  !path.includes("vars");
+
+/**
+ * Refuses text that is new in the file and could reach the warehouse as more than a value. dbt
+ * renders a test's arguments with everything a macro can call, in a check's build too.
+ */
+function textProblems(before: unknown, after: unknown): string[] {
+  const kept = new Set(textsIn(before).map((said) => JSON.stringify(said)));
+  const added = textsIn(after).filter((said) => !kept.has(JSON.stringify(said)));
+  return [
+    ...(added.some(({ text }) => RENDERED.test(text) && !namesTable(text))
+      ? [
+          "It adds or changes Jinja, which could run SQL or read an environment variable that may be a secret. Jinja already in the file can stay as it is, and a test can name a table with ref('model') or source('source', 'table').",
+        ]
+      : []),
+    ...(added.some((said) => said.text.includes(";") && !isProse(said))
+      ? ["Text outside a description must have no semicolon, since a test puts it in its SQL."]
+      : []),
+  ];
 }
 
 const Packages = Type.Object({ packages: Type.Array(Type.Unknown()) });
@@ -194,17 +269,9 @@ function yamlProblems(file: string, before: string | undefined, text: string): s
   }
   const was = before === undefined ? undefined : yamlOf(before);
   const old = was !== undefined && "value" in was ? was.value : undefined;
-  if (file === PACKAGES) {
-    return packageProblems(old, after.value);
-  }
-  // Counted in the values, since YAML can write a letter as an escape.
-  const secret = (value: unknown) => JSON.stringify([value]).split("env_var").length;
-  const reads =
-    secret(after.value) > secret(old)
-      ? ["It reads an environment variable, which may be a secret."]
-      : [];
   // dbt takes a model's properties, hooks included, from a .yml in any of the project's folders.
-  return [...projectProblems(old, after.value), ...reads];
+  const settings = file === PACKAGES ? packageProblems : projectProblems;
+  return [...settings(old, after.value), ...textProblems(old, after.value)];
 }
 
 /** Refuses a file dbt couldn't be trusted to run, with every reason. */

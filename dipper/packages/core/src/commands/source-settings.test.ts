@@ -163,6 +163,19 @@ test("source.set refuses what another command changes, and names that command.",
   expect(await clientYaml()).toBe(YAML);
 });
 
+test("An earlier first day names the way back for a source load.history.extend can't move.", async () => {
+  const { context, clientYaml } = await setup();
+  const settings = { history_start: "2024-01-01T00:00:00Z" };
+  expect(
+    await runCommand("source.set", { source: "loop_returns", settings }, context),
+  ).toMatchObject(
+    refusal(
+      "where load.history says canExtend, and load.history.start then loads those days. Otherwise source.remove, source.data.remove, and source.add start it over",
+    ),
+  );
+  expect(await clientYaml()).toBe(YAML);
+});
+
 test("A later first day needs no empty table.", async () => {
   const { context, clientYaml } = await setup();
   const settings = { history_start: "2025-06-01T00:00:00Z" };

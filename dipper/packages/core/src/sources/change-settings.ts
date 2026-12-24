@@ -96,7 +96,7 @@ function mustBeLater({ before, after }: Changed, label: string): void {
   ) {
     throw new CommandError(
       "invalid_input",
-      `${label}'s history starts on ${before}. load.history.extend moves it earlier, and loads the days between.`,
+      `${label}'s history starts on ${before}, and only moves later here. load.history.extend moves it earlier where load.history says canExtend, and load.history.start then loads those days. Otherwise source.remove, source.data.remove, and source.add start it over from an earlier day.`,
     );
   }
 }

@@ -181,7 +181,7 @@ test("A file that could reach past a check's scratch build is refused, with the 
     // dbt reads properties, hooks included, from any .yml in these folders.
     [patch("macros", 'pre_hook: "drop table x"'), "pre_hook"],
     [patch("tests", 'post-hook: ["drop table x"]'), "post-hook"],
-    [patch("macros", "note: \"{{ \\x65nv_var('SECRET') }}\""), "environment variable"],
+    [patch("macros", "note: \"{{ \\x65nv_var('SECRET') }}\""), "Jinja"],
   );
   for (const [input, message] of refused) {
     expect(await edit(context, input)).toMatchObject(refusal(message));
@@ -189,6 +189,116 @@ test("A file that could reach past a check's scratch build is refused, with the 
   for (const file of ["transform/profiles.yml", "transform/macros/../../client.yaml", ".env"]) {
     expect(await edit(context, { file, text: "x" })).toMatchObject({ ok: false });
   }
+});
+
+test("A YAML file takes no new Jinja, second statement, or grant, which a check would run live.", async () => {
+  const { context } = await setup();
+  const { context: withVariable, repoDir } = await setup();
+  const testOn = (folder: string, argument: string) => ({
+    file: `transform/${folder}/orders.yml`,
+    text: `models:\n  - name: fct_orders\n    data_tests:\n      - accepted_values:\n          arguments:\n            ${argument}\n`,
+  });
+  const grants = "+grants: { select: [everyone] }";
+  const refused: [object, string][] = [
+    ...["macros", "tests"].flatMap((folder): [object, string][] => [
+      [testOn(folder, `values: ["{{ run_query('drop table x') }}"]`), "Jinja"],
+      [testOn(folder, `values: ["\\x7b{ adapter.drop_schema('x') }}"]`), "Jinja"],
+      [testOn(folder, `"{% do run_query('drop table x') %}": 1`), "Jinja"],
+      // dbt renders text that looks like one of these calls as if it were in braces.
+      [testOn(folder, `values: "env_var('SECRET')"`), "Jinja"],
+      [testOn(folder, `values: "ref('a') ~ run_query('drop table x')"`), "Jinja"],
+      [testOn(folder, `expression: "1); drop table x; --"`), "semicolon"],
+      [
+        {
+          file: `transform/${folder}/orders.yml`,
+          text: "models:\n  - name: fct_orders\n    config:\n      grants: { select: [everyone] }\n",
+        },
+        "config.grants",
+      ],
+    ]),
+    [
+      {
+        file: "transform/dbt_project.yml",
+        edits: [{ old: "+materialized: view", new: `+materialized: view\n      ${grants}` }],
+      },
+      "+grants",
+    ],
+    [
+      {
+        file: "transform/packages.yml",
+        edits: [
+          {
+            old: "packages:\n",
+            new: "packages:\n  - package: a/b\n    version: \"{{ env_var('SECRET') }}\"\n",
+          },
+        ],
+      },
+      "Jinja",
+    ],
+  ];
+  for (const [input, message] of refused) {
+    expect(await edit(context, input)).toMatchObject(refusal(message));
+  }
+
+  // One variable for another is a new one, however many there were.
+  const file = "transform/dbt_project.yml";
+  const vars = `${PROJECT}vars:\n  zone: "{{ env_var('ZONE') }}"\n`;
+  await writeFile(join(repoDir, file), vars);
+  const swap = { file, edits: [{ old: "ZONE", new: "SECRET" }] };
+  expect(await edit(withVariable, swap)).toMatchObject(refusal("Jinja"));
+  const other = { file, edits: [{ old: "+materialized: view", new: "+materialized: table" }] };
+  expect(await edit(withVariable, other)).toMatchObject({ ok: true });
+});
+
+test("A test's properties name a model with ref, and keep the Jinja and grants they had.", async () => {
+  const { context, repoDir } = await setup();
+  const properties = `models:
+  - name: fct_orders
+    description: Paid orders; refunds are apart.
+    data_tests:
+      - relationships:
+          arguments:
+            to: ref('dim_customers')
+            field: id
+`;
+  const file = "transform/tests/orders.yml";
+  expect(await edit(context, { file, text: properties })).toMatchObject({ ok: true });
+
+  const published = "transform/macros/orders.yml";
+  const had = `models:
+  - name: fct_orders
+    config: { grants: { select: [analyst] } }
+    data_tests:
+      - in_zone: { zone: "{{ env_var('ZONE') }}" }
+`;
+  await writeFile(join(repoDir, published), had);
+  expect(await runCommand("dbt.project.get", { file: published }, context)).toMatchObject({
+    ok: true,
+    result: { published: had },
+  });
+  // A test added above it moves the old one down, which changes nothing in it.
+  const above = { old: "      - in_zone", new: "      - has_rows\n      - in_zone" };
+  expect(await edit(context, { file: published, edits: [above], version: 1 })).toMatchObject({
+    ok: true,
+  });
+});
+
+test("A macro sets no config but a test's own plain settings, so it can't grant or hook.", async () => {
+  const { context } = await setup();
+  const file = "transform/tests/generic/positive.sql";
+  const generic = (config: string) => ({
+    file,
+    text: `{% test positive(model, column_name) %}${config}select * from {{ model }} where {{ column_name }} < 0{% endtest %}`,
+  });
+  for (const config of [
+    "{{ config(grants={'select': ['everyone']}) }}",
+    "{{ config(**{'gra' ~ 'nts': {'select': ['everyone']}}) }}",
+    "{{ config({'pre' ~ '_hook': 'drop table x'}) }}",
+    "{% set c = config %}{{ c(**{'pre' ~ '_hook': 'drop table x'}) }}",
+  ]) {
+    expect(await edit(context, generic(config))).toMatchObject(refusal("config"));
+  }
+  expect(await edit(context, generic("{{ config(severity='warn') }}"))).toMatchObject({ ok: true });
 });
 
 test("A package from dbt's hub and a one-off test are drafted as they are.", async () => {

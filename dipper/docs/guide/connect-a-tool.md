@@ -70,8 +70,10 @@ change while nothing is loaded: Dipper says how to start the source over.
 - **Dipper says a key is missing.** Fill in the form before you turn the source
   on.
 - **The first load finishes with no rows.** The source’s start date may be in
-  the future. Ask Dipper to change it.
-  To go earlier than the first load, [extend the history](load-history.md).
+  the future. For a source that stores data one day at a time,
+  [move its start earlier](load-history.md). For any other, ask Dipper to start
+  it over: turn it off, delete what it loaded, and turn it on again with an
+  earlier date.
 - **You’re told your Pipelines toolkit is too old.** Dipper’s source and load
   commands need a newer version of the loading service. Ask whoever hosts your
   workspace to update it. Your queries and apps still work.
