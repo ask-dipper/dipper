@@ -49,6 +49,7 @@ from analytics_ingestion.google_sheets.source_declaration import (
 )
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.google import service_account_credentials
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.settings_file import SettingsFile, json_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource
@@ -103,10 +104,16 @@ def access_token(env: Mapping[str, str], file: SettingsFile) -> str:
     return token
 
 
+def _client(token: str) -> RESTClient:
+    return RESTClient(
+        base_url=API, auth=BearerTokenAuth(token), session=retrying_session()
+    )
+
+
 def tabs_of(token: str, spreadsheet_id: str) -> tuple[Tab, ...]:
     """Every tab the spreadsheet has now. Fails, naming the spreadsheet, when
     Google can't show it to the service account."""
-    client = RESTClient(base_url=API, auth=BearerTokenAuth(token))
+    client = _client(token)
     response = client.get(
         quote(spreadsheet_id, safe=""),
         params={"fields": "sheets.properties(sheetId,title)"},
@@ -142,7 +149,7 @@ def read(
     when a load reads it, so a load lists only its own tabs' spreadsheets,
     each once, and a tab that is gone fails only the loads that read it."""
     token = access_token(env, file)
-    client = RESTClient(base_url=API, auth=BearerTokenAuth(token))
+    client = _client(token)
     listed = cache(partial(tabs_of, token))
 
     def values(tab: SheetTab) -> object:
