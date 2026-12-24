@@ -176,6 +176,19 @@ export function shapesProblems(
 /** Runs git and returns what it prints. */
 type Git = (args: readonly string[]) => string;
 
+/** Whether a commit has changes/. An older one kept its entries in CHANGELOG.md. */
+function keepsEntryFiles(run: Git, commit: string): boolean {
+  return run(["ls-tree", "--name-only", commit, "--", CHANGES]).trim() !== "";
+}
+
+/** The paths of the entries a commit added or changed. Taking one away describes nothing. */
+function entriesIn(run: Git, commit: string): string[] {
+  const place = keepsEntryFiles(run, commit) ? CHANGES : "CHANGELOG.md";
+  const diff = ["diff", "--name-only", "--relative", "--no-renames", "-z", "--diff-filter=AM"];
+  const changed = run([...diff, `${commit}^1`, commit, "--", place]).split("\0");
+  return place === CHANGES ? changed.filter(isEntryPath) : changed.filter((path) => path !== "");
+}
+
 /** The entry files as they are at a commit. */
 function entryFilesAt(run: Git, commit: string): EntryFile[] {
   return run(["ls-tree", "--name-only", "-z", commit, "--", `${CHANGES}/`])
@@ -187,7 +200,11 @@ function entryFilesAt(run: Git, commit: string): EntryFile[] {
 /** Why a commit that changed VERSION isn't a release: the release job's commit, with its tag. */
 function releaseProblems(run: Git, commit: string, repaired: Set<string>): string[] {
   const version = readVersion(run(["show", `${commit}:./VERSION`]));
-  const changelog = run(["show", `${commit}:./CHANGELOG.md`]);
+  const text = run(["show", `${commit}:./CHANGELOG.md`]);
+  // A release from before changes/ left an empty "## Unreleased" on top.
+  const changelog = keepsEntryFiles(run, commit)
+    ? text
+    : text.replace(/^## Unreleased\n+(?=## )/mu, "");
   const problems = versionProblems(version, changelog);
   const left = entryFilesAt(run, commit).map(({ path }) => path);
   if (left.length > 0) {
@@ -213,11 +230,6 @@ function collectRepairs(body: string, references: Set<string>): void {
   }
 }
 
-/** Whether a commit has changes/. Older ones kept their entries in CHANGELOG.md, checked back then. */
-function keepsEntryFiles(run: Git, commit: string): boolean {
-  return run(["ls-tree", "--name-only", commit, "--", CHANGES]).trim() !== "";
-}
-
 /**
  * Checks each first-parent change included in a push to main against that change's parent. A
  * commit that changed VERSION passes when it is a release, as the release job's commit is.
@@ -233,19 +245,15 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
   }
   // Read newest first so a tagged release can cover an earlier missing note.
   return commits
-    .filter((commit) => keepsEntryFiles(run, commit))
     .map((commit) => {
       const diff = ["diff", "--name-only", "--relative", "--no-renames", "-z"];
-      const between = [`${commit}^1`, commit, "--"];
-      const changed = [
-        ...run([...diff, ...between, ...WATCHED, "VERSION"]).split("\0"),
-        // Taking an entry away describes nothing.
-        ...run([...diff, "--diff-filter=AM", ...between, CHANGES]).split("\0"),
-      ];
+      const watched = [...WATCHED, "VERSION"];
+      const changed = run([...diff, `${commit}^1`, commit, "--", ...watched]).split("\0");
       const released = changed.includes("VERSION") ? releaseProblems(run, commit, repaired) : [];
-      const rules = repaired.has(commit)
-        ? []
-        : changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
+      const rules =
+        repaired.has(commit) || entriesIn(run, commit).length > 0
+          ? []
+          : changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
       return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
     })
     .reverse()

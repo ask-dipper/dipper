@@ -157,13 +157,19 @@ describe("mergedChangelogProblems", () => {
     expect(problems()).toEqual([]);
   });
 
-  it("leaves out commits from before the entries had files", async () => {
+  it("holds commits from before changes/ to an entry in CHANGELOG.md", async () => {
     const { run, commit } = await mainWithEntry();
     const none = { "changes/README.md": undefined, [ENTRY]: undefined };
-    const old = await commit("Before", none);
-    await commit("Old style", { [SHAPES_FILE]: '{"a":"b"}\n', "CHANGELOG.md": UNRELEASED });
+    const old = await commit("Before", { ...none, "CHANGELOG.md": `${CHANGELOG}\n` });
+    await commit("Logged", { [SHAPES_FILE]: '{"a":"b"}\n', "CHANGELOG.md": UNRELEASED });
+    const released = UNRELEASED.replace("## Unreleased", "## Unreleased\n\n## 1.2.0");
+    await commit("Release v1.2.0", { VERSION: "1.2.0\n", "CHANGELOG.md": released });
+    run(["tag", "--annotate", "v1.2.0", "--message=Dipper 1.2.0"]);
+    const unlogged = await commit("Unlogged", { [SHAPES_FILE]: '{"a":"c"}\n' });
     await commit("Move entries", { "changes/README.md": "How.\n", [ENTRY]: NEW });
-    expect(mergedChangelogProblems(run, old)).toEqual([]);
+    const [only = "", ...others] = mergedChangelogProblems(run, old);
+    expect(only).toContain(`${unlogged.slice(0, 12)}: ${SHAPES_FILE} changed`);
+    expect(others).toEqual([]);
   });
 });
 

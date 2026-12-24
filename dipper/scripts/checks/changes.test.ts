@@ -10,12 +10,14 @@ const BREAKING = "- Breaking: `query.run` takes `measures` only. Upgrade step: r
 it("reads the folder's files by name, without its guide", async () => {
   const root = await tempFolder();
   mkdirSync(join(root, "changes"));
-  for (const name of ["README.md", "b.md", "a.md"]) {
+  mkdirSync(join(root, "changes", "sub"));
+  for (const name of ["README.md", ".DS_Store", "b.md", "a.md"]) {
     writeFileSync(join(root, "changes", name), `${name}\n`);
   }
   expect(entryFiles(root)).toEqual([
     { path: "changes/a.md", text: "a.md\n" },
     { path: "changes/b.md", text: "b.md\n" },
+    { path: "changes/sub", text: "" },
   ]);
   expect(isEntryPath("changes/README.md")).toBe(false);
   expect(isEntryPath("docs/changes/a.md")).toBe(false);
@@ -51,10 +53,13 @@ describe("entryProblems", () => {
 
   it.each([
     ["changes/Faster Charts.md", PLAIN, /isn't an entry/u],
+    ["changes/sub", "", /isn't an entry/u],
     ["changes/notes.txt", PLAIN, /isn't an entry/u],
     ["changes/a.md", "", /holds only bullets/u],
     ["changes/a.md", "Charts load faster. Upgrade step: none.", /holds only bullets/u],
     ["changes/a.md", `${PLAIN}\n\n## 1.0.0\n`, /no headings/u],
+    ["changes/a.md", `${PLAIN}\n* Breaking: gone. Upgrade step: none.\n`, /holds only bullets/u],
+    ["changes/a.md", `${PLAIN}\n\nMore text.\n`, /holds only bullets/u],
     ["changes/a.md", `${PLAIN}\n- Tables too.\n`, /no upgrade step: "Tables too\."/u],
     ["changes/a.md", "- Charts. Upgrade step:\n", /no upgrade step/u],
   ])("refuses %s holding %j", (path, text, problem) => {

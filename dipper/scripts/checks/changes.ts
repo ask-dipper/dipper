@@ -14,18 +14,21 @@ export interface EntryFile {
   readonly text: string;
 }
 
-/** Whether a path, relative to dipper/, is in the folder of entries and isn't its guide. */
+/** Whether a path, relative to dipper/, is in the folder of entries and isn't its guide or hidden. */
 export function isEntryPath(path: string): boolean {
-  return path.startsWith(`${CHANGES}/`) && path !== GUIDE;
+  return path.startsWith(`${CHANGES}/`) && !path.startsWith(`${CHANGES}/.`) && path !== GUIDE;
 }
 
-/** The entry files of a checkout, by name. */
+/** The entry files of a checkout, by name. A folder there has no text, and `entryProblems` refuses it. */
 export function entryFiles(root: string): EntryFile[] {
-  return readdirSync(resolve(root, CHANGES))
-    .map((name) => `${CHANGES}/${name}`)
-    .filter(isEntryPath)
-    .toSorted()
-    .map((path) => ({ path, text: readFileSync(resolve(root, path), "utf8") }));
+  return readdirSync(resolve(root, CHANGES), { withFileTypes: true })
+    .map((item) => ({ path: `${CHANGES}/${item.name}`, folder: item.isDirectory() }))
+    .filter(({ path }) => isEntryPath(path))
+    .toSorted((a, b) => (a.path < b.path ? -1 : 1))
+    .map(({ path, folder }) => ({
+      path,
+      text: folder ? "" : readFileSync(resolve(root, path), "utf8"),
+    }));
 }
 
 /** The bullets of a changelog section, without their "- ", each with its wrapped lines. */
@@ -46,8 +49,12 @@ export function entryProblems({ path, text }: EntryFile): string[] {
       `${path} isn't an entry. Name it after the change, such as ${CHANGES}/faster-charts.md.`,
     ];
   }
-  if (!text.startsWith("- ") || /^#/mu.test(text)) {
-    return [`${path} holds only bullets, each starting with "- ", and no headings.`];
+  // Any other line would join the entry above it, and a breaking one there wouldn't count.
+  if (!text.startsWith("- ") || /^(?!- )\S/mu.test(text)) {
+    return [
+      `${path} holds only bullets, each starting with "- ", with any wrapped lines indented. ` +
+        "It has no headings or other text.",
+    ];
   }
   return entries(text)
     .filter((entry) => !/Upgrade step:\s*\S/u.test(entry))
