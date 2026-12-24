@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
-import type { ChatApi, ConversationSetting } from "./chat-api.ts";
+import type { ChatApi, ConversationSetting, Watcher } from "./chat-api.ts";
 import { ChatSession } from "./chat-session.ts";
 
 it("retries an earlier follow-up with its own request ID and page after a later send succeeds", async () => {
@@ -175,4 +175,27 @@ it("starts a chat with the settings picked before it, and the model's own thinki
   ]);
   expect(saves).toEqual([]);
   disconnect();
+});
+
+it("sees that an answer ended while nothing watched it, but trusts no idle before a run", async () => {
+  let watcher: Watcher | undefined;
+  const { session, shown, disconnect } = await opened({
+    watch: (_id, watching) => {
+      watcher = watching;
+      queueMicrotask(watching.onOpen);
+      return () => undefined;
+    },
+  });
+  session.select("c1");
+  session.send({ text: "How were sales?" });
+  await settled();
+  watcher?.onEvent({ type: "idle" });
+  expect(shown().view.running).toBe(true);
+  // The panel goes while chat is off, and comes back once the answer is done.
+  disconnect();
+  const again = session.connect();
+  await settled();
+  watcher?.onEvent({ type: "idle" });
+  expect(shown().view.running).toBe(false);
+  again();
 });

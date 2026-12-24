@@ -46,7 +46,8 @@ Nothing outside Dipper wakes it, so the app server makes a pass over each kind o
 
 - **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.
 - **Never twice at once.** A pass, and one alert's run, holds a lease in the stack's Postgres, which every process respects. A process that dies loses its lease within two minutes.
-- **Without the app server,** the CLI makes the passes that need nothing only it has: `routines` and `summaries` need its agent, `home_mirror` the mirror file it opens, and `alerts` the email it sends, on a stack that has email set up. The commands say so.
+- **Without the app server,** the CLI makes the passes that need nothing only it has: `routines` and `summaries` need its agent, and `home_mirror` the mirror file it opens. The commands say so. Alerts email from any process, since each has the stack's email settings.
+- **While chat is [off](models-and-usage.md#turning-chat-off),** `routines` and `summaries` start nothing and record nothing, `schedule.run` refuses them, and `schedule.status` says why instead of calling them late. The other passes go on.
 - **Nobody's call.** A pass acts as each alert's, routine's, or app's owner, and is [recorded](measurement.md#usage-events) as Dipper's own work.
 
 The same goes for setting the stack up. `stack.migrate` makes or updates the tables Dipper keeps in Postgres, before any app server has started or after an upgrade. The app server does it too as it starts, and also makes the sign-in tables, which stay with it. `stack.config` lists the optional features with whether each is set up and which settings do it, never a value.

@@ -1,8 +1,7 @@
 // Invite emails (concept/access.md#invites): tells a person access.yaml lists that they can sign
 // in, and says who has signed in before. The email's link opens the sign-in page with their
 // address filled in. It signs nobody in, so a forwarded invite lets nobody in.
-import type { Invite, Invites } from "@dipper/core";
-import type { Mail } from "./email.ts";
+import type { Invite, Invites, Mail } from "@dipper/core";
 import { linkCap } from "./limits.ts";
 
 const HOUR_MS = 60 * 60 * 1000;

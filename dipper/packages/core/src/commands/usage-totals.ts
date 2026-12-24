@@ -6,7 +6,8 @@ import { defineCommand } from "../command.ts";
 import { addDays, Day } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import { DailyTotal, dayOf } from "../usage/rollup.ts";
+import { DailyTotal } from "../usage/events.ts";
+import { dayOf } from "../usage/rollup.ts";
 
 const DEFAULT_DAYS = 30;
 const MAX_ROWS = 5000;

@@ -3,7 +3,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readClientConfig } from "../context.ts";
-import { routingChosen } from "../ai/settings-file.ts";
+import { CHAT_OFF, routingChosen } from "../ai/settings-file.ts";
+import type { RoutineRunner } from "../routines/runner.ts";
+import { runDueRoutines } from "../routines/scheduler.ts";
+import { memoryRoutines } from "../routines/store.ts";
 import { aiAdmin, fakeCatalog, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
 import { ACCESS, failed, logOf } from "./client-repo.ts";
 
@@ -41,7 +44,8 @@ describe("ai.settings.get", () => {
     expect(await admin.run("ai.settings.get")).toMatchObject({
       ok: true,
       result: {
-        chat: "off",
+        chat: "not_set_up",
+        enabled: true,
         regular: {
           model: "openai/gpt-6.2-sol",
           name: "GPT-6.2 Sol",
@@ -126,6 +130,141 @@ describe("ai.model.list", () => {
     expect(fake.asked.at(-1)).toBe("/open/models ");
     expect(await admin.run("ai.model.list", { provider: "nobody" })).toMatchObject(
       code("not_found"),
+    );
+  });
+});
+
+describe("chat's switch in ai.models.set", () => {
+  const ON = `${PLAIN}models:\n  primary: anthropic/claude-large\n  thinking: low\n`;
+  const OFF = `${ON}  enabled: false\n`;
+
+  it("turns chat off and on again as the admin, and keeps everything else", async () => {
+    const admin = await aiAdmin(ON, SERVER, true);
+    expect(await admin.run("ai.models.set", { enabled: false })).toMatchObject({
+      result: { chat: "off", enabled: false, regular: { model: CLAUDE.model, ready: true } },
+    });
+    expect(await admin.file()).toBe(OFF);
+    expect(await admin.run("ai.settings.get")).toMatchObject({ result: { chat: "off" } });
+    expect(await admin.run("ai.models.set", { enabled: true })).toMatchObject({
+      result: { chat: "on", enabled: true },
+    });
+    expect(await admin.file()).toBe(ON);
+    expect((await logOf(admin.context.repoDir)).slice(0, 2)).toEqual([
+      "maya@acme.com: Turn AI chat on",
+      "maya@acme.com: Turn AI chat off",
+    ]);
+  });
+
+  it("stays off while models are chosen, until it is turned on", async () => {
+    const admin = await aiAdmin(OFF, SERVER);
+    const luna = { model: "openai/gpt-6-luna" };
+    expect(await admin.run("ai.models.set", { regular: luna, routing: true })).toMatchObject({
+      result: { chat: "off", regular: luna },
+    });
+    expect(await admin.run("ai.models.set", { regular: null })).toMatchObject({
+      result: { chat: "off" },
+    });
+    expect(await admin.run("ai.models.set", { regular: CLAUDE, enabled: true })).toMatchObject({
+      result: { chat: "on", regular: CLAUDE },
+    });
+  });
+
+  it("needs a regular model first", async () => {
+    const admin = await aiAdmin(PLAIN, SERVER);
+    expect(await admin.run("ai.models.set", { enabled: true })).toEqual(
+      failed("conflict", "Choose the regular model first, which turns chat on."),
+    );
+    expect(await admin.run("ai.models.set", { enabled: false })).toEqual(
+      failed("conflict", "Chat isn't set up, so there is nothing to turn off."),
+    );
+    const pinned = { aiCatalog: fakeCatalog(undefined, "openai/gpt-6.2-sol") };
+    expect(await admin.run("ai.models.set", { enabled: false }, pinned)).toEqual(
+      failed(
+        "conflict",
+        "Chat runs on openai/gpt-6.2-sol, which the server was started with, and nobody chose a regular model yet. Choose one first, then turn chat off.",
+      ),
+    );
+    expect(await admin.file()).toBe(PLAIN);
+  });
+
+  it("still tries models while chat is off", async () => {
+    const admin = await aiAdmin(OFF, SERVER);
+    expect(await admin.run("ai.model.test", CLAUDE)).toMatchObject({ result: { ok: true } });
+  });
+
+  it("waits, like the other choices, while the server has a model of its own", async () => {
+    const admin = await aiAdmin(ON, SERVER);
+    const pinned = { aiCatalog: fakeCatalog(undefined, "openai/gpt-6.2-sol") };
+    expect(await admin.run("ai.models.set", { enabled: false }, pinned)).toMatchObject({
+      result: { chat: "on", enabled: false },
+    });
+    expect(await admin.run("ai.settings.get")).toMatchObject({ result: { chat: "off" } });
+  });
+
+  it("leaves routines due when chat goes off as they start", async () => {
+    const routines = memoryRoutines();
+    const now = new Date("2026-11-18T14:05:00.000Z");
+    const admin = await aiAdmin(ON, SERVER);
+    const once = { runAt: "2026-11-18T14:00:00.000Z", prompt: "How were sales?" };
+    const before = { routines, now: () => new Date("2026-11-18T13:00:00.000Z") };
+    expect(await admin.run("routine.create", { name: "Once", ...once }, before)).toMatchObject({
+      ok: true,
+    });
+    const [routine] = await routines.list();
+    let off = true;
+    const routineRunner: RoutineRunner = {
+      createConversation: async () => Promise.resolve("c1"),
+      hasConversation: async () => Promise.resolve(true),
+      start: async () =>
+        Promise.resolve(
+          off
+            ? { outcome: "held", conversation: null, error: CHAT_OFF.off }
+            : {
+                conversation: "c1",
+                settled: Promise.resolve({
+                  outcome: "ran",
+                  conversation: "c1",
+                  costUsd: 0,
+                  summary: "Up.",
+                  error: null,
+                }),
+              },
+        ),
+    };
+    const pass = async () =>
+      runDueRoutines({
+        store: routines,
+        runner: routineRunner,
+        settings: async () => Promise.resolve({ timezone: "America/New_York" }),
+        contextOf: async () => Promise.resolve(admin.context),
+        now: () => now,
+        report: (error) => {
+          throw error;
+        },
+      });
+    expect(await pass()).toBe(0);
+    expect(
+      await admin.run("routine.run", { id: routine?.id }, { routines, routineRunner }),
+    ).toEqual(failed("not_set_up", CHAT_OFF.off));
+    expect(await routines.list()).toMatchObject([{ state: "active", lastRun: null }]);
+    off = false;
+    expect(await pass()).toBe(1);
+    expect(await routines.list()).toMatchObject([{ state: "completed" }]);
+  });
+
+  it("says why no routine runs while chat is off", async () => {
+    const admin = await aiAdmin(OFF, SERVER);
+    const routines = memoryRoutines();
+    const more = { routines, dataDir: admin.dataDir };
+    const made = await admin.run(
+      "routine.create",
+      { name: "Sales", schedule: "0 9 * * 1", prompt: "How were sales?" },
+      more,
+    );
+    expect(made).toMatchObject({ ok: true });
+    const [routine] = await routines.list();
+    expect(await admin.run("routine.run", { id: routine?.id }, more)).toEqual(
+      failed("not_set_up", CHAT_OFF.off),
     );
   });
 });

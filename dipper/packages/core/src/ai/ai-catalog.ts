@@ -1,5 +1,6 @@
 // What Dipper knows of AI models, and how it asks one, which only packages/agent can answer, since
 // only it imports Pi. The host hands it to commands as context.aiCatalog.
+import type { UsageAlert } from "../usage/caps.ts";
 import type { LedgerTotals } from "../usage/ledger.ts";
 import type { AiModel } from "./schemas.ts";
 
@@ -29,6 +30,8 @@ export interface AiCatalog {
   readonly test: (model: string, signal?: AbortSignal) => Promise<AiTrial>;
   /** The model the server was started with, which overrides the chosen ones. */
   readonly pinnedModel?: string;
+  /** Hears when a trial's cost crosses a spending limit. */
+  readonly alert?: (event: UsageAlert) => void;
 }
 
 /**

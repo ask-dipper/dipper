@@ -1,6 +1,5 @@
 // Where usage events and their daily totals live, and the log commands record through.
-import type { RecentApp, UsageEvent, UsageLog } from "./events.ts";
-import type { DailyTotal } from "./rollup.ts";
+import type { DailyTotal, RecentApp, UsageEvent, UsageLog } from "./events.ts";
 
 /** The usage tables: Postgres on a stack (sql.ts), or memory where there is none (memory.ts). */
 export interface UsageStore {

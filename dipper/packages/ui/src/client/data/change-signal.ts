@@ -40,6 +40,9 @@ export const { report: reportRoutinesChanged, useChanges: useRoutinesChanges } =
  */
 export const { report: reportWrote, useChanges: useWrites } = changeSignal();
 
+/** The server refused a chat call because chat went off, so the shell asks again whether it is on. */
+export const { report: reportChatRefused, useChanges: useChatRefusals } = changeSignal();
+
 /**
  * A chat's run ended, so the month's AI spend went up. Only a page that shows the spend follows
  * it: a run that changed nothing else is no reason for every page to read again.

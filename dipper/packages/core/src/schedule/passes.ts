@@ -38,15 +38,15 @@ export const PassStatus = Type.Object({
   ),
   next: OrNull(
     Type.String(),
-    "When it next has work by the clock, for home_mirror and usage_rollup, or is next made, for the rest. Null when it never ran.",
+    "When it next has work by the clock, for home_mirror and usage_rollup, or is next made, for the rest. Null when it never ran, or while chat is off for one that needs it.",
   ),
   late: Type.Boolean({
     description:
-      "Whether it has missed several turns, as when no web server is running. False for one with no AI model, and for one that never ran and can't run here.",
+      "Whether it has missed several turns, as when no web server is running. False for one waiting on an AI model or on chat, and for one that never ran and can't run here.",
   }),
   unavailable: OrNull(
     Type.String(),
-    "Why the process that answered can't make this pass, such as no AI model. Null when it can.",
+    "Why the process that answered can't make this pass, such as no AI model, or chat turned off. Null when it can.",
   ),
 });
 export type PassStatus = Static<typeof PassStatus>;
@@ -54,7 +54,9 @@ export type PassStatus = Static<typeof PassStatus>;
 export const ScheduleStatus = Type.Object({
   passes: Type.Array(PassStatus),
   email: Type.Boolean({ description: "Whether alerts have an email channel to send on." }),
-  aiModel: Type.Boolean({ description: "Whether an AI model is set for routines and summaries." }),
+  aiModel: Type.Boolean({
+    description: "Whether an AI model is set and chat is on, which routines and summaries need.",
+  }),
 });
 export type ScheduleStatus = Static<typeof ScheduleStatus>;
 

@@ -1,6 +1,6 @@
 // Settings' models: choosing one, what it costs, and what changes while chat is off.
 import type { AiModelList, AiModelsInput, AiSettings } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import {
   AI_NEW,
@@ -277,14 +277,16 @@ it("doesn't say the fast model thinks like a regular model that takes no level",
 it("leads to choosing a model when another provider than the default's can answer", async () => {
   open({ ...AI_NEW, providers: [...AI_NEW.providers, GATEWAY] });
   expect(
-    await screen.findByText("Chat is off. Choose a regular model from Acme gateway to turn it on."),
+    await screen.findByText(
+      "Chat isn’t set up yet. Choose a regular model from Acme gateway to turn it on.",
+    ),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Add Anthropic key" })).toBeNull();
   await press("Choose a model");
   await pick(/^Acme Coder/u);
   await press("Use this model");
   await button("Regular model: Acme Coder");
-  expect(screen.queryByText(/^Chat is off/u)).toBeNull();
+  expect(screen.queryByText(/^Chat isn’t set up/u)).toBeNull();
 });
 
 const LIMIT = "Workspace limit, dollars a month";
@@ -355,4 +357,76 @@ it("reads the month's spend again after an answer in chat", async () => {
   spentUsd = 64;
   act(reportAnswered);
   expect(await screen.findByText("$64.00", {}, { timeout: 3000 })).toBeTruthy();
+});
+
+const chatSwitch = async (): Promise<HTMLElement> =>
+  screen.findByRole("switch", { name: "AI chat" });
+const OFF_LINE = /^An admin turned AI chat off\./u;
+
+it("asks before it turns chat off, naming what stops, and turns it on without asking", async () => {
+  const changes = open();
+  fireEvent.click(await chatSwitch());
+  const dialog = within(await screen.findByRole("dialog", { name: "Turn AI chat off?" }));
+  expect(dialog.getByText(/^Ask stops for everyone\./u)).toBeTruthy();
+  expect(dialog.getByText("Routines and app summaries pause.")).toBeTruthy();
+  expect(dialog.getByText(/^Conversations are kept/u)).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(changes).toEqual([]);
+
+  fireEvent.click(await chatSwitch());
+  await press("Turn off");
+  expect(await screen.findByText(OFF_LINE)).toBeTruthy();
+  await waitFor(async () => {
+    expect((await chatSwitch()).getAttribute("aria-checked")).toBe("false");
+  });
+  fireEvent.click(await chatSwitch());
+  await waitFor(() => {
+    expect(screen.queryByText(OFF_LINE)).toBeNull();
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(changes).toEqual([{ enabled: false }, { enabled: true }]);
+});
+
+it("takes other choices and tries models while chat is off, which stays off", async () => {
+  const changes = open({ ...AI_SETTINGS, chat: "off", enabled: false });
+  fireEvent.click(await screen.findByRole("switch", { name: ROUTING }));
+  await waitFor(() => {
+    expect(changes).toEqual([{ routing: true }]);
+  });
+  await press(`Try ${AI_SETTINGS.regular.name}`);
+  expect(await screen.findByText(/^Answered in/u)).toBeTruthy();
+  expect(screen.getByText(OFF_LINE)).toBeTruthy();
+  expect(screen.getByText(/^Ask, routines and app summaries are stopped/u)).toBeTruthy();
+  await press("Turn on chat");
+  expect(await screen.findByText("Chat is on.")).toBeTruthy();
+  expect(changes).toEqual([{ routing: true }, { enabled: true }]);
+});
+
+it("says what is still missing when chat turned on again has no key", async () => {
+  open({
+    ...AI_SETTINGS,
+    chat: "off",
+    enabled: false,
+    regular: { ...AI_SETTINGS.regular, ready: false },
+    providers: [{ ...ANTHROPIC, key: { source: "none" } }, FIREWORKS],
+  });
+  await press("Turn on chat");
+  expect(await screen.findByText(/^Chat can’t answer until Anthropic has a key\./u)).toBeTruthy();
+  expect(screen.queryByText("Chat is on.")).toBeNull();
+});
+
+it("says what the switch does from where it is, and that a pinned model goes on", async () => {
+  const pinnedModel = "openai/gpt-6.2-sol";
+  open({ ...AI_SETTINGS, pinnedModel });
+  expect(await screen.findByText(/^Turning it off stops Ask/u)).toBeTruthy();
+  fireEvent.click(await chatSwitch());
+  expect(await screen.findByText(/Once it’s started without that model:$/u)).toBeTruthy();
+  await press("Turn off");
+  expect(await screen.findByText(/^Chat still answers, because/u)).toBeTruthy();
+});
+
+it("has no switch until chat is set up", async () => {
+  open(AI_NEW);
+  await button(/^Regular model:/u);
+  expect(screen.queryByRole("switch", { name: "AI chat" })).toBeNull();
 });

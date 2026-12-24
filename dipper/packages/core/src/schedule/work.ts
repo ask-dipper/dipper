@@ -1,10 +1,13 @@
 // What each scheduled pass does, and when a process can't do it. open.ts runs them.
-import { alertDelivery, type SendMail } from "../alerts/deliver.ts";
+import { alertDelivery } from "../alerts/deliver.ts";
+import { chatOffNow } from "../ai/chat-off.ts";
+import { CHAT_OFF } from "../ai/settings-file.ts";
 import { runDueAlerts, type SchedulerParts } from "../alerts/scheduler.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../context.ts";
+import { mailOf, type SendMail } from "../email.ts";
 import { historyTrimBuildPass } from "../history-trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
@@ -32,12 +35,12 @@ export interface ScheduleServices {
   readonly log?: (event: string, fields: Readonly<Record<string, string | number>>) => void;
   /**
    * What the in-app agent does for a pass, asked at each pass, since an admin can choose its AI
-   * models while the server runs. Unset outside the web server.
+   * models, or turn chat off, while the server runs. Unset outside the web server.
    */
-  readonly agent?: () => Promise<Pick<Context, "routineRunner" | "summaryWriter">>;
+  readonly agent?: () => Promise<Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog">>;
   /** The Home mirror, which only the web server opens. */
   readonly homeMirror?: HomeMirror | undefined;
-  /** Sends email. The web server does, where the email settings are set. */
+  /** Sends email. Unset, Postmark does, where the email settings are set. Tests pass a stand-in. */
   readonly mail?: SendMail | undefined;
 }
 
@@ -56,22 +59,12 @@ export interface Pass {
   readonly everyMinutes: number;
   /** What this process lacks to make the pass, for as long as it runs. */
   readonly missing?: string | undefined;
-  /** Why there is nothing to make now, such as no AI model yet, where that can change. */
+  /** Why there is nothing to make now, such as chat being off, where that can change. */
   readonly off?: () => Promise<string | undefined>;
   /** Does what is due, and resolves with how many things that was. */
   readonly run: (turn: PassTurn) => Promise<number>;
   /** When it next has work, for one that keeps its own time. */
   readonly next?: (now: Date) => Promise<Date | undefined>;
-}
-
-/**
- * Why this process can't run an alert, if it can't: the stack sends email and this process has no
- * way to. An alert that ran here would be recorded as true with its owner never told.
- */
-export function alertsUnavailable({ config, services }: Setting): string | undefined {
-  return config.auth?.email !== undefined && services.mail === undefined
-    ? "Alerts run where their email can be sent, which is the web server. Start it, or run this command through it."
-    : undefined;
 }
 
 export interface Setting {
@@ -80,11 +73,13 @@ export interface Setting {
   readonly services: ScheduleServices;
 }
 
+/** What sends alerts' email, or undefined on a stack with none set up. */
+export const mailFor = ({ config, services }: Setting): SendMail | undefined =>
+  services.mail ?? mailOf(config);
+
 /** What a run of an alert needs, for the pass and for alert.run. */
-export function alertParts(
-  { config, stores, services }: Setting,
-  alone: Alone,
-): Omit<SchedulerParts, "now" | "report"> {
+export function alertParts(setting: Setting, alone: Alone): Omit<SchedulerParts, "now" | "report"> {
+  const { config, stores, services } = setting;
   return {
     store: stores.alerts,
     settings: async () => {
@@ -92,7 +87,7 @@ export function alertParts(
       return { timezone, ...alertSettings };
     },
     contextOf: async (owner) => ownerContext(config, owner, stores),
-    deliver: alertDelivery(config, services.mail, (kind) => {
+    deliver: alertDelivery(config, mailFor(setting), (kind) => {
       services.log?.("alert_message_sent", { kind, channel: "email" });
     }),
     alone,
@@ -104,22 +99,34 @@ const NO_MODEL =
 
 /** Why a pass that works through the web server's agent can't be made here, or can't be now. */
 function throughAgent(
-  { agent }: ScheduleServices,
+  { config: { repoDir }, services: { agent } }: Setting,
   what: string,
   port: "routineRunner" | "summaryWriter",
 ): Pick<Pass, "missing" | "off"> {
-  return agent === undefined
-    ? { missing: `${what} Dipper's running web server. Start it, or run this command through it.` }
-    : { off: async () => ((await agent())[port] === undefined ? NO_MODEL : undefined) };
+  if (agent === undefined) {
+    return {
+      missing: `${what} Dipper's running web server. Start it, or run this command through it.`,
+    };
+  }
+  return {
+    off: async () => {
+      const { [port]: does, aiCatalog } = await agent();
+      if (does !== undefined) {
+        return undefined;
+      }
+      return (await chatOffNow({ repoDir, aiCatalog })) === "off" ? CHAT_OFF.off : NO_MODEL;
+    },
+  };
 }
 
-function routinesPass({ config, stores, services }: Setting): Pass {
+function routinesPass(setting: Setting): Pass {
+  const { config, stores, services } = setting;
   // Held across passes, so a routine whose turn is still going isn't started again.
   const inFlight = new Map<string, Promise<void>>();
   return {
     about: "Starts each routine that is due, as its owner.",
     everyMinutes: 1,
-    ...throughAgent(services, "Starting routines needs", "routineRunner"),
+    ...throughAgent(setting, "Starting routines needs", "routineRunner"),
     run: async ({ now, signal, report }) => {
       const runner = (await services.agent?.())?.routineRunner;
       if (runner === undefined) {
@@ -144,19 +151,22 @@ function routinesPass({ config, stores, services }: Setting): Pass {
   };
 }
 
-function summariesPass({ config, stores, services }: Setting): Pass {
+function summariesPass(setting: Setting): Pass {
+  const { config, stores, services } = setting;
   return {
     about: "Writes each published app's dynamic summaries that are due, as the app's owner.",
     everyMinutes: 1,
-    ...throughAgent(services, "Writing summaries needs", "summaryWriter"),
+    ...throughAgent(setting, "Writing summaries needs", "summaryWriter"),
     run: async ({ now, report }) => {
-      const summaryWriter = (await services.agent?.())?.summaryWriter;
       const { weekStart } = await readClientConfig(config.repoDir);
       return runDueSummaries({
         repoDir: config.repoDir,
         weekStart,
         contextOf: async (owner) => {
-          const context = await ownerContext(config, owner, stores);
+          // An admin may turn chat off while a long pass runs.
+          const summaryWriter = (await services.agent?.())?.summaryWriter;
+          const context =
+            summaryWriter === undefined ? undefined : await ownerContext(config, owner, stores);
           return context && { ...context, now, summaryWriter };
         },
         now,
@@ -252,7 +262,6 @@ export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassNa
     alerts: {
       about: "Runs each alert's check that is due, as its owner, and emails what it finds.",
       everyMinutes: 1,
-      missing: alertsUnavailable(setting),
       run: async ({ now, report }) => runDueAlerts({ ...alertParts(setting, alone), now, report }),
     },
     routines: routinesPass(setting),

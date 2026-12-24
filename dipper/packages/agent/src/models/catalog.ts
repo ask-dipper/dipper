@@ -18,6 +18,7 @@ interface CatalogParts {
   /** Says whether a trial ran on the server's own key. */
   readonly during: HostUse["during"];
   readonly pinnedModel?: string | undefined;
+  readonly onAlert?: AiCatalog["alert"] | undefined;
 }
 
 function described(model: Model<Api>): AiModel {
@@ -125,7 +126,7 @@ export const findIn =
   };
 
 export function aiCatalog(parts: CatalogParts): AiCatalog {
-  const { base, models, refresh, ready, pinnedModel } = parts;
+  const { base, models, refresh, ready, pinnedModel, onAlert } = parts;
   return {
     known: (provider) =>
       base
@@ -147,5 +148,6 @@ export function aiCatalog(parts: CatalogParts): AiCatalog {
         : { ok: false, problem: "This model's provider has no key Dipper can use." };
     },
     ...(pinnedModel === undefined ? {} : { pinnedModel }),
+    ...(onAlert === undefined ? {} : { alert: onAlert }),
   };
 }

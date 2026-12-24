@@ -4,6 +4,7 @@
 // timer is going, and keeps when it ran, which schedule.status reads.
 import { runAlertNow } from "../alerts/scheduler.ts";
 import type { Alert, AlertRunNow } from "../alerts/schema.ts";
+import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
@@ -19,7 +20,7 @@ import {
 } from "./passes.ts";
 import {
   alertParts,
-  alertsUnavailable,
+  mailFor,
   passesOf,
   type Pass,
   type ScheduleServices,
@@ -40,7 +41,7 @@ interface Turn {
 
 /** The passes as the process that opened them uses them. */
 export interface OpenSchedule extends Schedule {
-  /** Whether this process has what the pass needs. It may still be off, as with no AI model. */
+  /** Whether this process has what the pass needs. It may still be off, as while chat is. */
   readonly canMake: (pass: PassName) => boolean;
   /**
    * Makes one pass for a timer. A pass that did something is recorded as a usage event of
@@ -155,7 +156,7 @@ async function runNow(opened: Opened, name: PassName): Promise<PassResult | "run
 
 /**
  * Makes the pass for a timer, and records it as Dipper's own call when it did something. One that
- * is off for now, such as routines before an admin chooses an AI model, does nothing.
+ * is off for now, such as routines while an admin has chat off, does nothing.
  */
 async function onTimer(
   opened: Opened,
@@ -198,7 +199,7 @@ async function passStatus(
     everyMinutes: pass.everyMinutes,
     running,
     ...timesOf(last),
-    next: last === undefined ? null : await nextOf(pass, last, now),
+    next: last === undefined || off !== undefined ? null : await nextOf(pass, last, now),
     // One that is off is never late, and one that never ran only where this process could make it.
     late:
       !running &&
@@ -221,16 +222,15 @@ async function statusOf(opened: Opened): Promise<ScheduleStatus> {
   });
   return {
     passes: await Promise.all(passes),
-    email: services.mail !== undefined || config.auth?.email !== undefined,
+    email: mailFor(opened) !== undefined,
     aiModel:
       services.agent === undefined
-        ? client.models !== undefined
+        ? chatOffReason(client.models, undefined) === undefined
         : (await services.agent()).routineRunner !== undefined,
   };
 }
 
 async function alertNow(opened: Opened, alert: Alert): Promise<AlertRunNow | "running"> {
-  refuse(alertsUnavailable(opened));
   const report = (error: unknown): void => {
     opened.services.report("alerts", error);
   };

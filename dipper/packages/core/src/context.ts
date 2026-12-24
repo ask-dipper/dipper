@@ -8,6 +8,7 @@ import { aiKeysOf } from "./ai/keys.ts";
 import {
   aiProvidersOf,
   AiProvidersFile,
+  chatOffReason,
   modelsOf,
   ModelsFile,
   type AiProvidersSettings,
@@ -391,7 +392,9 @@ export async function contextFor(
     toolkitNotes: config.pipelinesChangelog,
     schedule: options.schedule,
     migrateStores: options.migrateStores,
-    features: featuresOf(config, { aiModel: clientConfig.models !== undefined }),
+    features: featuresOf(config, {
+      chat: chatOffReason(clientConfig.models, options.aiCatalog?.pinnedModel) === undefined,
+    }),
   };
 }
 

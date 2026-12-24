@@ -128,7 +128,7 @@ const FEATURES: readonly Known[] = [
 ];
 
 /** Each optional feature, and whether the settings turn it on. */
-export function featuresOf(config: Config, client: { readonly aiModel: boolean }): Feature[] {
+export function featuresOf(config: Config, client: { readonly chat: boolean }): Feature[] {
   return [
     ...FEATURES.map(({ name, about, settings, isSet }) => ({
       name,
@@ -138,8 +138,9 @@ export function featuresOf(config: Config, client: { readonly aiModel: boolean }
     })),
     {
       name: "ai_model",
-      about: "Chat, routines, and dynamic summaries work. An admin chooses it with ai.models.set.",
-      setUp: client.aiModel,
+      about:
+        "Chat, routines, and dynamic summaries work. An admin chooses it, and turns chat off and on, with ai.models.set.",
+      setUp: client.chat,
       settings: ["models"],
     },
   ];

@@ -57,6 +57,8 @@ export { guardedFetch } from "./ai/guarded-fetch.ts";
 export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
 export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
 export {
+  CHAT_OFF,
+  chatOffReason,
   DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
   routingChosen,
@@ -65,11 +67,17 @@ export {
   type ConfiguredModel,
 } from "./ai/settings-file.ts";
 export type { AiNetwork } from "./ai/network.ts";
-export { TYPESAFE, type AiApi, type AiKeyStatus, type AiModel } from "./ai/schemas.ts";
+export {
+  TYPESAFE,
+  type AiApi,
+  type AiKeyStatus,
+  type AiModel,
+  type ChatOffReason,
+} from "./ai/schemas.ts";
 export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
-export type { ScheduleServices } from "./schedule/work.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
+export { postmarkMail, type Mail } from "./email.ts";
 export {
   scheduleInWords,
   formatQuietRoutineDivider,
@@ -83,6 +91,7 @@ export type { Routine, RoutineGrant } from "./routines/schema.ts";
 export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
+  RoutineHeld,
   RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,

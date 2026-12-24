@@ -9,7 +9,6 @@ import {
   type OpenStores,
   type PassName,
 } from "@dipper/core";
-import { postmarkMail } from "./email.ts";
 import type { AgentPorts } from "./agent-ports.ts";
 import { MINUTE_MS, startEvery, startMinuteSchedule } from "./schedule.ts";
 import { log, reportError } from "./telemetry/log.ts";
@@ -45,13 +44,11 @@ const TIMED = [
   "usage_rollup",
 ] as const satisfies readonly PassName[];
 
-/** Opens the passes over this server's stores, agent, Home mirror, email, and log. */
+/** Opens the passes over this server's stores, agent, Home mirror, and log. */
 export function openPasses(config: Config, stores: OpenStores, agent: AgentPorts): OpenSchedule {
-  const email = config.auth?.email;
   return openSchedule(config, stores, {
     agent,
     homeMirror: stores.homeMirror,
-    mail: email === undefined ? undefined : postmarkMail(email.postmarkToken, email.from),
     report: (pass, error) => {
       reportError(EVENTS[pass].failed, error);
     },

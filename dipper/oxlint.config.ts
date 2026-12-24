@@ -528,10 +528,10 @@ export default defineConfig({
       files: [
         "packages/core/src/cube/client.ts",
         "packages/core/src/dagster/client.ts",
+        "packages/core/src/email.ts",
         "packages/core/src/github/issues.ts",
         "packages/core/src/typesafe/client.ts",
         "packages/ui/src/client/api.ts",
-        "packages/server/src/email.ts",
         "scripts/test/setup.test.ts",
       ],
       rules: { "no-restricted-globals": "off" },

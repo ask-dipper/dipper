@@ -65,11 +65,12 @@ export async function runDueSummaries(pass: SummaryPass): Promise<number> {
     if (!cards.length) {
       continue;
     }
-    const ctx = await writerOf(pass, read.app.owner);
-    if (!ctx) {
-      continue;
-    }
     for (const card of cards) {
+      // Asked for each card: writing one takes a while, and an admin may turn chat off meanwhile.
+      const ctx = await writerOf(pass, read.app.owner);
+      if (!ctx) {
+        break;
+      }
       written += (await warm(ctx, { app: id, component: card.id }, start, pass.report)) ? 1 : 0;
     }
   }

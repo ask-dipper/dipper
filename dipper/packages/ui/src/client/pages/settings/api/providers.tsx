@@ -166,8 +166,8 @@ function losingText({ name, uses, key }: AiProvider, hostUsed: boolean): string 
 }
 
 /** What has to change before the key can go: a model that would be left with no key at all. */
-function removeKeyFirst({ key, uses }: AiProvider, chatOff: boolean): string | undefined {
-  const spare = key.source !== "saved" || key.hostKeyBehind === true || chatOff;
+function removeKeyFirst({ key, uses }: AiProvider, notSetUp: boolean): string | undefined {
+  const spare = key.source !== "saved" || key.hostKeyBehind === true || notSetUp;
   return spare ? undefined : removeFirst(uses.filter((role) => role !== "fallback"));
 }
 
@@ -188,7 +188,7 @@ function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNod
         ))}
         about={<span title={baseUrl}>{hostOf(baseUrl)}</span>}
         losing={losingText(provider, props.hostUsed)}
-        removeFirst={removeKeyFirst(provider, props.settings.chat === "off")}
+        removeFirst={removeKeyFirst(provider, props.settings.chat === "not_set_up")}
         rowRef={addRef}
         goes={!inUse(provider)}
         more={provider.api === null ? undefined : <ProviderItems of={provider} ask={setAsking} />}

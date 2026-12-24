@@ -19,7 +19,7 @@ export function portsOf(agent: Agent | undefined): AgentPorts {
     const { aiCatalog } = agent;
     return {
       ...(aiCatalog === undefined ? {} : { aiCatalog }),
-      // With no model chosen, chat is off, and so is everything that needs it.
+      // While chat is off, so is everything that needs it.
       ...(agent.available()
         ? {
             conversations: async (email: string) => agent.list(email),

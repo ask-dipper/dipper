@@ -8,7 +8,7 @@ import { runCommand } from "../registry.ts";
 import { Feature } from "../features.ts";
 import { answer } from "../test/result.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import type { DailyTotal } from "../usage/rollup.ts";
+import type { DailyTotal } from "../usage/events.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
 import { clientRepoWith } from "./client-repo.ts";

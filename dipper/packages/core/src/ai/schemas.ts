@@ -144,11 +144,21 @@ export const AiChosenModel = Type.Object({
 });
 export type AiChosenModel = Static<typeof AiChosenModel>;
 
+const CHAT_OFF_REASONS = ["not_set_up", "off"] as const;
+
+/** Why there is no chat: nobody chose an AI model yet, or an admin turned it off. */
+export const ChatOffReason = Type.Enum([...CHAT_OFF_REASONS]);
+export type ChatOffReason = Static<typeof ChatOffReason>;
+
 /** Everything the page shows of the workspace's AI, with no key in it. */
 export const AiSettings = Type.Object({
-  chat: Type.Enum(["on", "off", "needs_key"], {
+  chat: Type.Enum(["on", ...CHAT_OFF_REASONS, "needs_key"], {
     description:
-      "on: chat can answer. off: nobody chose a model yet. needs_key: the regular model's provider has no key.",
+      "on: chat can answer. not_set_up: nobody chose a model yet. off: an admin turned chat off. needs_key: the regular model's provider has no key.",
+  }),
+  enabled: Type.Boolean({
+    description:
+      "False once an admin turned chat off. A model the server was started with answers all the same.",
   }),
   pinnedModel: Type.Optional(
     Type.String({
@@ -226,6 +236,12 @@ export const AiModelsInput = Type.Object(
     ),
     thinking: Type.Optional(OrNull(ThinkingLevel)),
     fastThinking: Type.Optional(OrNull(ThinkingLevel)),
+    enabled: Type.Optional(
+      Type.Boolean({
+        description:
+          "False turns AI chat off for everyone: no new messages, routines, or app summaries. Conversations, models, keys, and limits stay. True turns it on again.",
+      }),
+    ),
   },
   strict,
 );

@@ -58,6 +58,18 @@ export const NewWorkspace: Story = {
   args: { api: apiWith(AI_NEW, sampleAi(AI_NEW, NOTHING_SPENT)) },
 };
 
+/** An admin turned chat off. Its models, keys, and limits are kept. */
+export const TurnedOff: Story = {
+  args: { api: apiWith({ ...AI_SETTINGS, chat: "off", enabled: false }) },
+};
+
+/** Turning chat off asks first, and names what stops. */
+export const TurningOff: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("switch", { name: "AI chat" }));
+  },
+};
+
 /** The key is in, so one button turns chat on. */
 export const ReadyToTurnOn: Story = {
   args: {

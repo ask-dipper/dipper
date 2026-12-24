@@ -3,7 +3,7 @@
 // only db/postgres.ts knows the driver.
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
-import { OPEN_COMMAND, RecentApp } from "./events.ts";
+import { DailyTotal, OPEN_COMMAND, RecentApp } from "./events.ts";
 import {
   bookedAround,
   bookedFor,
@@ -12,7 +12,7 @@ import {
   type LedgerRun,
   type UsageLedger,
 } from "./ledger.ts";
-import { DailyTotal, firstNamedDay, startOf } from "./rollup.ts";
+import { firstNamedDay, startOf } from "./rollup.ts";
 import type { UsageStore } from "./store.ts";
 
 /** A UTC day of usage_event, to group by. Filters compare `at` itself, so its index serves them. */

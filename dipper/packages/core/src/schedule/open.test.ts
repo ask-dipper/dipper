@@ -1,12 +1,12 @@
 // The scheduled passes over stores in memory: what each does without the web server, what is kept
 // and logged of it, and that two processes never make the same one at once.
-import { beforeEach, describe, expect, it, setSystemTime, afterEach } from "bun:test";
+import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith } from "../commands/client-repo.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";
 import { runCommand } from "../registry.ts";
-import type { SendMail } from "../alerts/deliver.ts";
+import type { SendMail } from "../email.ts";
 import type { OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -309,18 +309,28 @@ describe("alert.run", () => {
     });
   });
 
-  it("refuses where the stack sends email and this process can't", async () => {
+  it("emails through Postmark from any process, such as the CLI's own", async () => {
     await stores.alerts.create(LOW);
     const email = { postmarkToken: "token", from: "Dipper <sign-in@example.com>" };
     config = { ...config, auth: { secret: "s".repeat(32), databaseUrl: "postgres://db", email } };
-    const schedule = open({ mail: undefined });
-    const context = { ...fake.as("sam@acme.com", config.repoDir), ...stores, schedule };
-    expect(await runCommand("alert.run", { id: "low" }, context)).toMatchObject({
-      error: { code: "not_set_up" },
-    });
-    expect(schedule.canMake("alerts")).toBe(false);
-    expect(await stores.alerts.runs("low", 10)).toEqual([]);
-    expect(await schedule.status()).toMatchObject({ email: true });
+    ordersAre(3);
+    const { fetch } = globalThis;
+    const isPostmark = (url: unknown) => url === "https://api.postmarkapp.com/email";
+    // The fake Cube still answers over HTTP.
+    const post = spyOn(globalThis, "fetch").mockImplementation(
+      async (...args: Parameters<typeof fetch>) =>
+        isPostmark(args[0]) ? new Response("{}") : fetch(...args),
+    );
+    try {
+      expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+        result: { ran: { sent: true }, problem: null },
+      });
+      const sent = post.mock.calls.filter(([url]) => isPostmark(url));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.[1]?.body).toContain('"To":"sam@acme.com"');
+    } finally {
+      post.mockRestore();
+    }
   });
 
   it("shows a developer that it ran and not what it found", async () => {
