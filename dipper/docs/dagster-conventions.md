@@ -15,6 +15,7 @@ This page says how to connect one. If you leave `DIPPER_DAGSTER_URL` unset, `loa
 | [Settings](#settings) | A run can be given a window or another choice | The load takes no settings |
 | [The dataset tag](#the-dataset-tag) | People and the agent know where a load's rows land | The load names no dataset |
 | [Runs](#runs) | A queued run says why it waits and behind what | It says only that it is queued |
+| [Permissions](#a-start-only-connection) | Dipper offers only the schedule changes and cancels the connection allows | A Dagster with no limits allows all of them |
 | [History](#history) | Dipper loads a load's past days and skips those loaded | The load has no history to load from Dipper |
 
 ## Connection
@@ -22,6 +23,24 @@ This page says how to connect one. If you leave `DIPPER_DAGSTER_URL` unset, `loa
 - **Address.** Set `DIPPER_DAGSTER_URL` to the Dagster webserver's address, such as `http://127.0.0.1:3000`. Dipper calls `/graphql` under it.
 - **Keep the API private.** Open-source Dagster's API has no sign-in: whoever reaches it can start any job. Publish it only where the app server reaches it, never on a public address. Dipper's own roles decide who starts a load.
 - **Version.** Dipper is tested against Dagster 1.13.
+
+## A start-only connection
+
+A team can let Dipper start its refresh job and keep the schedule and cancellations to itself. The tag below can't do that: it says which jobs Dipper may start, not what else the connection allows. The service at `DIPPER_DAGSTER_URL` sets the limits, and reports them through the permission fields Dagster's own API already has:
+
+| Field | When it is false |
+| --- | --- |
+| `hasStartPermission` and `hasStopPermission` on a schedule's `scheduleState` | If either is false, Dipper never changes that schedule: not its switch, cadence, time, or calendar. `load.list` marks it `switchable: false`. |
+| `hasTerminatePermission` on a run | Dipper never cancels that run. The run commands mark it `cancelable: false`. |
+| `hasCancelPermission` on a backfill, and `hasTerminatePermission` on its runs | If any is false, Dipper never stops that history load. `load.history` marks it `cancelable: false`. |
+
+- **What people see.** The Data health page shows the schedule as plain words and the run without Cancel. The chat says whoever runs that Dagster changes it there, and asks nobody to allow it. The commands refuse with `forbidden` on every surface, before anything is sent.
+- **The service must refuse too.** Dipper's checks cover people using Dipper, not whoever else reaches the address. Have the service refuse `startSchedule`, `stopRunningSchedule`, `terminateRun`, `terminateRuns`, and `cancelPartitionBackfill`, answering `UnauthorizedError` as Dagster does. Dipper reports that as `forbidden`, even when the fields said the change was allowed.
+- **What it must allow.** Reading, and `launchRun` for the jobs it shares. Allow `scheduleDryRun` too, which starts nothing, if people should be able to use **Run now** on a schedule's row. Without it, start the load without naming a schedule.
+- **Open-source Dagster has no such mode.** Its webserver reports every permission as true, and with `--read-only` reports them all as false and refuses starts too. Use a Dagster with per-user permissions, or a gateway in front of the webserver. A gateway that only blocks the mutations isn't enough: it must also answer the fields above as false, or Dipper offers controls that then fail.
+- **Leaving a field out isn't an answer.** Dagster 1.13 has them all, so Dipper reports a reply without one as an error instead of guessing.
+
+To disconnect, unset `DIPPER_DAGSTER_URL`. Reports read Cube, so they and the Cube files stay as they are.
 
 ## The startable tag
 
@@ -72,7 +91,7 @@ tags = {"analytics/startable": "true", "analytics/dataset": "raw_klaviyo"}
 
 ## Schedules
 
-Dipper lists each schedule of a load's job with its name, description, cron line, time zone, and whether it is running, and switches it on or off (`load.schedule`), for developers. It never switches a schedule whose job isn't a load.
+Dipper lists each schedule of a load's job with its name, description, cron line, time zone, and whether it is running, and switches it on or off (`load.schedule`), for developers, where [the connection allows it](#a-start-only-connection). It never switches a schedule whose job isn't a load.
 
 - **Describe each schedule.** People read the description to tell a refresh from a daily or weekly audit before they switch or inspect one.
 - **Stopped schedules show as Off.** A schedule shipped stopped is switched on from the Data health page or the chat when the client is ready.
@@ -147,7 +166,7 @@ When Dagster refuses a preset, a newly listed pipe, or a cadence change, Dipper 
 
 ## Runs
 
-Dipper lists every run Dagster has in flight, of any job, and says why a queued one waits (`run.list`, [data stack](../concept/data-stack.md#runs)). It also cancels a run (`run.cancel`), for developers. Neither needs the startable tag: a run waits behind backfills and checks too.
+Dipper lists every run Dagster has in flight, of any job, and says why a queued one waits (`run.list`, [data stack](../concept/data-stack.md#runs)). It also cancels a run (`run.cancel`), for developers, where [the connection allows it](#a-start-only-connection). Neither needs the startable tag: a run waits behind backfills and checks too.
 
 - **Use the queued run coordinator.** Dipper reads the queue's limits from Dagster's API: `max_concurrent_runs` and `tag_concurrency_limits`. It works out the order as the coordinator does, by the `dagster/priority` tag, then oldest first. With another coordinator, runs don't queue in Dagster and Dipper has nothing to explain.
 - **Tags say what a run is for.** Dipper reads `dagster/partition`, `dagster/backfill`, `dagster/schedule_name`, and `dagster/sensor_name`, which Dagster sets, and the `dipper/…` tags it puts on runs it starts.

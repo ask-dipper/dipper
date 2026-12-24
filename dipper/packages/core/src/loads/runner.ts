@@ -42,6 +42,12 @@ export const LoadSchedule = Type.Object({
   cron: Type.String({ description: "When it runs, as Dagster's cron line." }),
   timeZone: Type.Optional(Type.String({ description: "The time zone the cron line is read in." })),
   on: Type.Boolean({ description: "Whether the schedule starts the load. Off, it never does." }),
+  switchable: Type.Optional(
+    Type.Literal(false, {
+      description:
+        "Set when the connected Dagster doesn't let Dipper change this schedule: not its switch, and not its timing. Unset, it may.",
+    }),
+  ),
   nextRunAt: Type.Optional(
     Type.String({ description: "When it next starts the load, as an ISO instant, while on." }),
   ),

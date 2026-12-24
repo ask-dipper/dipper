@@ -232,7 +232,7 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
       {actions.sampleRetry?.failedRun === run.id ? (
         <RetrySampleRun retry={actions.sampleRetry} />
       ) : null}
-      {running ? <Cancel run={run} actions={actions} /> : null}
+      {running && run.cancelable !== false ? <Cancel run={run} actions={actions} /> : null}
     </div>
   );
 }

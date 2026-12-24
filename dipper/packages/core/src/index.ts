@@ -205,6 +205,7 @@ export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
+export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
@@ -215,10 +216,11 @@ export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
-// For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
-// code run. These helpers import nothing from the test runner.
+// For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
+// Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
+export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./commands/describe-input.ts";

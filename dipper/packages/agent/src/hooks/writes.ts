@@ -100,6 +100,9 @@ function writeOpenSpec(
   shown: WritePreview,
   routine: Routine | undefined,
 ): WriteSpec | { block: string } {
+  if (shown.refusal !== undefined) {
+    return { block: shown.refusal };
+  }
   if (key.command === "load.schedule.apply" && shown.summary === undefined) {
     return {
       block:
@@ -242,7 +245,11 @@ async function askScript(
     }
     await openWrite(runtime, asking, spec, context);
   } else {
-    await keepBatch(runtime, asking, { asks, question: await runQuestion(as, asks) }, context);
+    const question = await runQuestion(as, asks);
+    if ("refused" in question) {
+      return `No changes listed under asks were queued for approval. ${question.refused}`;
+    }
+    await keepBatch(runtime, asking, { asks, question }, context);
   }
   return "Dipper asked the person about the changes the script listed under asks. End your turn now. If they allow them, Dipper runs them itself and their answer arrives as their next message with each result. Don't run them yourself.";
 }

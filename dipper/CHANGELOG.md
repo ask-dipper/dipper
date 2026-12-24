@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A team can let Dipper start its refresh job in Dagster and keep the schedule and cancellations to itself. Dipper reads Dagster's own permission fields: where the connection doesn't allow a schedule change or a cancel, the Data health page and chat don't offer it, and the commands refuse it. A Dagster that allows everything works as before. Upgrade step: none for a stack that runs Dagster 1.13. If a gateway in front of Dagster limits what Dipper may do, have it report those permissions too ([Dagster conventions](docs/dagster-conventions.md#a-start-only-connection)).
 - Select a bar or a dated line point and choose **Explain this**, **Break this down** or **Ask a question**. Each opens chat with a draft to edit and the value's series, dates, filters and comparison attached; nothing is sent. Upgrade step: none.
 - Chart event markers are easier to notice. Inspecting a date close to an event names it under **Nearby** in the tooltip and darkens its marker, selecting a line point lists every event there with its link, and markers respond to a tap and to the keyboard. Upgrade step: none.
 - A bar attached to a message in `conversation.send`, `conversation.get` and `conversation.wait` can carry the value it shows and its comparison, in `displayed`. A comparison that lines up by category has no `bucket`. Upgrade step: none.

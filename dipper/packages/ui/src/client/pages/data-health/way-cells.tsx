@@ -221,9 +221,20 @@ function Often(props: OftenProps): ReactNode {
   if (schedule === undefined) {
     return <Unscheduled {...props} />;
   }
-  if (edits === undefined) {
-    return <HowOftenWord schedule={schedule} />;
-  }
+  return edits === undefined || schedule.switchable === false ? (
+    <HowOftenWord schedule={schedule} />
+  ) : (
+    <ChangeOften load={load} schedule={schedule} edits={edits} />
+  );
+}
+
+interface ChangeOftenProps {
+  readonly load: OneLoad;
+  readonly schedule: LoadSchedule;
+  readonly edits: LoadEdits;
+}
+
+function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
   const key = rowKey(load.name, schedule.name);
   const { manage } = edits;
   const state = edits.schedules.get(key);

@@ -5,6 +5,7 @@ import { CommandError, required } from "../errors.ts";
 import { hasCustomTiming } from "./calendar.ts";
 import { calendarPath, readCalendar } from "./calendar-file.ts";
 import { scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
+import { mustChangeSchedule } from "./connection-allows.ts";
 import { readClientYaml } from "./current.ts";
 import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
@@ -109,6 +110,7 @@ export async function namedSchedule(
       `${load} has no schedule named ${schedule}. Its schedules are ${names || "none"}.`,
     );
   }
+  mustChangeSchedule(named);
   const current = scheduleSettings(await readClientYaml(context));
   requirePreset(load, named, current, context.now());
   return { found, named, current };
