@@ -9218,6 +9218,55 @@
     ]
   },
   "source_jobs": {
+    "bigquery_key_check": {
+      "source": "bigquery",
+      "tag": {
+        "analytics/startable": "true"
+      },
+      "settings": {
+        "check_bigquery_key": {
+          "connection": {
+            "type": "String",
+            "required": true
+          },
+          "table": {
+            "type": "String",
+            "required": true
+          },
+          "primary_key": {
+            "type": "String",
+            "required": true
+          },
+          "window_column": {
+            "type": "String",
+            "required": true
+          },
+          "first_day": {
+            "type": "String",
+            "required": true
+          },
+          "last_day": {
+            "type": "String",
+            "required": true
+          }
+        }
+      },
+      "max_seconds": 1800,
+      "metadata": [
+        "connection",
+        "table",
+        "primary_key",
+        "window_column",
+        "first_day",
+        "last_day",
+        "input_rows",
+        "null_key_rows",
+        "groups",
+        "excess_rows",
+        "colliding_groups"
+      ],
+      "items": {}
+    },
     "google_sheets_tabs": {
       "source": "google_sheets",
       "tag": {
@@ -9247,6 +9296,55 @@
           "title"
         ]
       }
+    },
+    "snowflake_key_check": {
+      "source": "snowflake",
+      "tag": {
+        "analytics/startable": "true"
+      },
+      "settings": {
+        "check_snowflake_key": {
+          "connection": {
+            "type": "String",
+            "required": true
+          },
+          "table": {
+            "type": "String",
+            "required": true
+          },
+          "primary_key": {
+            "type": "String",
+            "required": true
+          },
+          "window_column": {
+            "type": "String",
+            "required": true
+          },
+          "first_day": {
+            "type": "String",
+            "required": true
+          },
+          "last_day": {
+            "type": "String",
+            "required": true
+          }
+        }
+      },
+      "max_seconds": 1800,
+      "metadata": [
+        "connection",
+        "table",
+        "primary_key",
+        "window_column",
+        "first_day",
+        "last_day",
+        "input_rows",
+        "null_key_rows",
+        "groups",
+        "excess_rows",
+        "colliding_groups"
+      ],
+      "items": {}
     }
   },
   "drop_jobs": {

@@ -8,7 +8,8 @@ rules apply here too.
 - `src/command.ts` defines a command (`defineCommand`) and runs its checks: role, account flags,
   then input. `src/registry.ts` lists every command; a surface runs one only through
   `runCommand`. `src/surface.ts` holds the rules that differ by surface, such as which commands
-  each external MCP profile offers.
+  each external MCP profile offers. `src/mcp-offer.test.ts` pins those, so a new command goes in
+  one of its lists or on neither profile.
 - `src/commands/<group>.ts` holds the commands of one group, such as `loads.ts` for `load.*`. The
   work they call lives in a folder named for the thing it works on: `cube/` reads Cube, `dbt/`,
   `dagster/`, `pipes/`, `sources/`, `drafts/`, `apps/`, `repo/` (git and the repo lock), and so on.
@@ -56,9 +57,7 @@ rules apply here too.
   `apps/drawn-tree.ts` for driver trees. `hubs/app-inputs.ts` gives a command the inputs an app has
   in a hub, and `library/` scores names for search and `discover`.
 - `src/config.ts` is the one place that reads environment variables.
-- `src/skills/built-in/` holds the skills every client gets. A plugin is one of them: a skill folder
-  that sets one thing up. It may hold a `reference/` folder of standard dbt models and cubes,
-  which `skills/reference.ts` fits to a client. `src/guide/pages.ts` reads
+- `src/skills/built-in/` holds the skills every client gets. `src/guide/pages.ts` reads
   `docs/guide/` in `dipper/`.
 
 ## Adding or changing a command
