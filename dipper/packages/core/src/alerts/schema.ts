@@ -72,8 +72,11 @@ const AlertOptions = Type.Object(
   { additionalProperties: false },
 );
 
+const AlertChannel = Type.Enum(["inbox", "email", "both"]);
+
 /** What a person sets on an alert. Its check is a preset or sql. */
 export const AlertSettings = {
+  channel: Type.Optional(AlertChannel),
   name: Type.Optional(
     Type.String({
       pattern: "\\S",
@@ -124,8 +127,7 @@ export const Alert = Type.Object({
   query: AlertQuery,
   sql: Type.String(),
   schedule: Type.String(),
-  /** Where its message goes. Email is the only channel so far. */
-  channel: Type.Literal("email"),
+  channel: AlertChannel,
   options: AlertOptions,
   app: Type.Union([Type.String(), Type.Null()]),
   state: AlertState,

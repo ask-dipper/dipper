@@ -58,7 +58,7 @@ export interface SchedulerParts {
   /** The context an alert's check runs in, as its owner, or undefined when they aren't listed. */
   readonly contextOf: (owner: string) => Promise<Context | undefined>;
   /** Sends a message to an alert's owner. Unset, a message that is due isn't sent. */
-  readonly deliver?: (message: AlertMessage) => Promise<void>;
+  readonly deliver?: (message: AlertMessage, at: Date) => Promise<void>;
   readonly now: () => Date;
   /** Runs each alert's check where no other process can be running it too. */
   readonly alone: Alone;
@@ -90,7 +90,7 @@ async function send(parts: Parts, message: AlertMessage): Promise<boolean> {
     return false;
   }
   try {
-    await parts.deliver(message);
+    await parts.deliver(message, parts.at);
     return true;
   } catch (error) {
     parts.report(error);

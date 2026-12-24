@@ -1,9 +1,12 @@
 // The top bar (concept/interface.md, "Top bar"): 56 px tall with 32 px controls, and always the
-// card color, never a filled bar. Left: the bird, which links to Home, then Home, Apps, and the
+// card color, never a filled bar. Left: the bird, which links to Home, then Inbox, Home, Apps, and the
 // page's own title and "⋯" menu (slot.tsx). Center: the search box, only its icon on narrow
 // screens. Right: Ask, which opens the chat or says why there is none, and the avatar.
 import { topPage } from "@dipper/core/browser";
 import { MessageCircleIcon, SearchIcon, type LucideIcon } from "lucide-react";
+import { useAnswers, useInboxChanges } from "../data/change-signal.ts";
+import { useLoad } from "../data/load.ts";
+import { useRefreshes } from "../data/refresh.ts";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../api.ts";
@@ -18,20 +21,21 @@ import { PAGE_ICONS } from "../navigation/pages.ts";
 import { Link, type Route } from "../navigation/router.tsx";
 import { ASK_PROMPT, SEARCH_PROMPT } from "./search/palette.tsx";
 
-const TOP_BAR_PAGES = ["home", "apps"] as const;
+const TOP_BAR_PAGES = ["inbox", "home", "apps"] as const;
 
 interface PageLinkProps {
   readonly href: string;
   readonly icon: LucideIcon;
   readonly current: boolean;
   readonly children: string;
+  readonly count?: number | undefined;
 }
 
 /**
  * The current page gets accent text and a 2 px underline on the bar's edge. When there isn't
  * room beside search, each link keeps its icon, tooltip and accessible name.
  */
-function PageLink({ href, icon: Icon, current, children }: PageLinkProps): ReactNode {
+function PageLink({ href, icon: Icon, current, count, children }: PageLinkProps): ReactNode {
   return (
     <Link
       href={href}
@@ -45,6 +49,14 @@ function PageLink({ href, icon: Icon, current, children }: PageLinkProps): React
     >
       <Icon />
       <span className="@max-[20rem]/nav:sr-only">{children}</span>
+      {count !== undefined && count > 0 ? (
+        <span
+          aria-label={`${String(count)} unread`}
+          className="min-w-4 rounded-full bg-brand-tint px-1 text-center text-[11px] font-semibold text-brand-strong tabular-nums @max-[20rem]/nav:absolute @max-[20rem]/nav:-right-0.5 @max-[20rem]/nav:-top-0.5"
+        >
+          {count > 99 ? "99+" : count}
+        </span>
+      ) : null}
       {current ? (
         <Selection
           group="top-bar-current"
@@ -57,7 +69,7 @@ function PageLink({ href, icon: Icon, current, children }: PageLinkProps): React
 
 export interface TopBarProps {
   readonly session: Session;
-  readonly api: Pick<Api, "signOut">;
+  readonly api: Pick<Api, "signOut" | "inboxCount">;
   /** The link to light up, from the route on screen. */
   readonly current: Route["current"];
   readonly onOpenSearch: () => void;
@@ -97,7 +109,7 @@ function AskButton({
       )}
     >
       <MessageCircleIcon />
-      Ask
+      <span className="max-[400px]:sr-only">Ask</span>
       {unread === true ? <UnreadDot /> : null}
     </button>
   );
@@ -128,8 +140,10 @@ function SearchButton({ onClick, prompt }: { onClick: () => void; prompt: string
 
 export function TopBar(props: TopBarProps): ReactNode {
   const { session, api, current, onOpenSearch, slotRef, chat, chatOff } = props;
+  const again = useRefreshes(30_000) + useInboxChanges() + useAnswers();
+  const count = useLoad(session.current !== null ? api.inboxCount : undefined, { again });
   return (
-    <header className="sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-card px-4 lg:grid-cols-[1fr_18rem_1fr] xl:grid-cols-[1fr_minmax(240px,560px)_1fr]">
+    <header className="sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-1 border-b bg-card px-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:px-4 lg:grid-cols-[1fr_18rem_1fr] xl:grid-cols-[1fr_minmax(240px,560px)_1fr]">
       <div className="@container/nav flex min-w-0 items-center gap-2">
         <Link
           href={topPage("home").path}
@@ -142,7 +156,13 @@ export function TopBar(props: TopBarProps): ReactNode {
           {TOP_BAR_PAGES.map((id) => {
             const page = topPage(id);
             return (
-              <PageLink key={id} href={page.path} icon={PAGE_ICONS[id]} current={current === id}>
+              <PageLink
+                key={id}
+                href={page.path}
+                icon={PAGE_ICONS[id]}
+                current={current === id}
+                count={id === "inbox" && count.state === "loaded" ? count.value : undefined}
+              >
                 {page.title}
               </PageLink>
             );

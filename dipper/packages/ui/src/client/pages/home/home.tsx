@@ -355,7 +355,7 @@ interface HomeQuestionProps {
 function HomeQuestion({ chat, apps, hubs }: HomeQuestionProps): ReactNode {
   const catalog = useChatCatalog();
   const value = useMemo(
-    () => ({ ...catalog, places: placesOf(listOf(apps), listOf(hubs)) }),
+    () => ({ ...catalog, places: { ...catalog.places, ...placesOf(listOf(apps), listOf(hubs)) } }),
     [catalog, apps, hubs],
   );
   return (

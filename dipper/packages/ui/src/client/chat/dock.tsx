@@ -160,13 +160,17 @@ function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps)
   const status = useLoad(box?.status);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
   const places = useCurrent(opened ? api?.places : undefined);
+  const people = useCurrent(box?.people);
   const catalog = useMemo(
     () => ({
       skills,
-      places: places.state === "loaded" ? places.value : NO_PLACES,
+      places: {
+        ...(places.state === "loaded" ? places.value : NO_PLACES),
+        people: people.state === "loaded" ? people.value : [],
+      },
       seesImages: status.state === "loaded" && status.value.images,
     }),
-    [skills, places, status],
+    [skills, places, people, status],
   );
   return (
     <MetricsProvider value={metrics}>
@@ -457,7 +461,7 @@ export function WithChat({
         api={panel?.api}
         listMetrics={panel === undefined ? undefined : dock.listMetrics}
         home={path === "/"}
-        opened={panel?.opened === true}
+        opened={panel?.opened === true || path?.startsWith("/inbox") === true}
       >
         <div className="flex flex-1">
           {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}

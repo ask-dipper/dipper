@@ -57,6 +57,20 @@ export interface Conversations {
   /** The conversation with its history, or undefined when the person has none with this ID. */
   readonly get: (email: string, id: string) => Promise<ConversationDetail | undefined>;
   readonly create: (email: string, options?: NewConversation) => Promise<ConversationSummary>;
+  /** Adds an inbox notice without starting an AI turn. Returns the private conversation ID. */
+  readonly notice?: (
+    email: string,
+    options: {
+      readonly conversation?: string | undefined;
+      readonly title: string;
+      readonly text: string;
+      readonly requestId: string;
+      /** A new private investigation must ask before every write. */
+      readonly investigation?: true;
+      /** A private reference to read on demand, without copying coworkers' words into chat. */
+      readonly thread?: string;
+    },
+  ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */
   readonly send: (email: string, id: string, message: Static<typeof NewMessage>) => Promise<void>;
   /**

@@ -13,6 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from "../../../vendor/shadcn/table.tsx";
+import { Delivery } from "../../components/alert/delivery.tsx";
+import { useAction } from "../../data/action.ts";
+import { Problem } from "../../states/problem.tsx";
 import { api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
@@ -23,8 +26,15 @@ import { OUTCOMES, StateOf } from "../../alerts/table.tsx";
 import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
 
-export function AlertPage({ id }: { readonly id: string }): ReactNode {
+export function AlertPage({
+  id,
+  me,
+}: {
+  readonly id: string;
+  readonly me?: string | null;
+}): ReactNode {
   const alert = useLoad(useCallback(async () => api.getAlert(id), [id]));
+  const action = useAction({ again: true });
   const runs = useLoad(useCallback(async () => api.alertRuns(id), [id]));
   const clock = useClock(api);
   usePageTitle(alert.state === "loaded" ? `${alert.value.name} · Alerts` : "Alerts");
@@ -39,6 +49,20 @@ export function AlertPage({ id }: { readonly id: string }): ReactNode {
       <Loaded load={alert}>
         {(found) => (clock === undefined ? null : <About alert={found} clock={clock} />)}
       </Loaded>
+      {alert.state === "loaded" && me?.toLowerCase() === alert.value.owner ? (
+        <fieldset disabled={action.busy} className={`${CARD} px-6 py-4`}>
+          <Delivery
+            value={alert.value.channel}
+            onChange={(channel) => {
+              action.run(async () => {
+                const saved = await api.changeAlertDelivery(id, channel);
+                alert.change(() => saved);
+              });
+            }}
+          />
+          <Problem text={action.problem} />
+        </fieldset>
+      ) : null}
       <section aria-label="Runs" className={`${CARD} flex flex-col gap-3 px-6 py-5`}>
         <header className="flex flex-col gap-0.5">
           <h2 className="text-[18px] font-semibold text-foreground">Runs</h2>

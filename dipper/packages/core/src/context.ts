@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";
+import { mailOf } from "./email.ts";
 import { findPerson } from "./access/access.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
 import { aiHostOf } from "./ai/host.ts";
@@ -273,6 +274,7 @@ export interface ContextOptions extends SignInServices {
   /** Updates the stack's database for stack.migrate (storeMigration). */
   readonly migrateStores?: Context["migrateStores"];
   /** Writes dynamic summaries, with the agent's fast AI model. */
+  readonly inboxWriter?: Context["inboxWriter"];
   readonly summaryWriter?: Context["summaryWriter"];
   /** True when the web server builds the context. */
   readonly served?: boolean | undefined;
@@ -329,6 +331,7 @@ function servicesOf(
     heldAnswers,
     feedback,
     summaryWriter,
+    inboxWriter,
     served,
     ...signIn
   }: ContextOptions,
@@ -344,6 +347,7 @@ function servicesOf(
   | "heldAnswers"
   | "feedback"
   | "summaryWriter"
+  | "inboxWriter"
   | "served"
 > {
   const reader =
@@ -359,6 +363,7 @@ function servicesOf(
     heldAnswers,
     feedback,
     summaryWriter,
+    inboxWriter,
     served,
   };
 }
@@ -421,6 +426,7 @@ export async function contextFor(
     aiNetwork: aiNetworkOf(config),
     aiCatalog: options.aiCatalog,
     pagesUrl,
+    inboxMail: mailOf(config),
     now,
     ...draftsOf(config.dataDir, options.report),
     ...servicesOf(config, options),

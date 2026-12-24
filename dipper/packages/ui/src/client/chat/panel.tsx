@@ -1,7 +1,6 @@
 // Ask Dipper floats over the page or expands to fill it below the top bar.
 import {
   memo,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +10,7 @@ import {
 } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { useFollowReplies } from "../components/use-follow-replies.ts";
 import { useHeight } from "./height.ts";
 import { MoveChat, SheetContext, SheetWelcome } from "./sheet-context.tsx";
 import type { OpenApp } from "../data/open-app.ts";
@@ -258,7 +258,7 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
     case "answers":
       return <AnsweredQuestions sets={row.sets} />;
     case "divider":
-      return <DateDivider label={row.text} />;
+      return <DateDivider label={row.text} inbox={row.inbox} />;
   }
 }
 
@@ -270,43 +270,7 @@ function ReplyScroller({
   readonly conversation: string | undefined;
   readonly children: ReactNode;
 }) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const contents = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const box = viewport.current;
-    const list = contents.current;
-    if (box === null || list === null) {
-      return;
-    }
-    // The last bottom we followed, or undefined while the person reads older messages.
-    let bottom: { top: number; height: number } | undefined = { top: 0, height: 0 };
-    const follow = (): void => {
-      if (bottom !== undefined) {
-        box.scrollTo({ top: box.scrollHeight });
-        bottom = { top: box.scrollTop, height: box.clientHeight };
-      }
-    };
-    const onScroll = (): void => {
-      const top = box.scrollTop;
-      // scrollTop can be fractional even when the other measurements are rounded.
-      const atEnd = (height: number) => box.scrollHeight - height - top <= 2;
-      // A late scroll event or the browser anchoring a row as Markdown loads can move
-      // us down. On resize the text may reflow at the old height before the box shrinks.
-      if (bottom !== undefined && (top >= bottom.top || atEnd(bottom.height))) {
-        return;
-      }
-      const height = box.clientHeight;
-      bottom = atEnd(height) ? { top, height } : undefined;
-    };
-    const observer = new ResizeObserver(follow);
-    observer.observe(box);
-    observer.observe(list);
-    box.addEventListener("scroll", onScroll);
-    return () => {
-      observer.disconnect();
-      box.removeEventListener("scroll", onScroll);
-    };
-  }, [conversation]);
+  const { viewport, contents } = useFollowReplies(conversation);
   return (
     // relative keeps hidden screen-reader text inside the scroller, so it can't stretch the page.
     // It scrolls up and down only: anything wider scrolls sideways in its own card. At either end,
@@ -838,6 +802,27 @@ function ConversationColumn({
         onEscape={onEscape}
       />
     </div>
+  );
+}
+
+/** Reuse the actual transcript, approvals and composer in the private side of Inbox. */
+export function InboxConversation({
+  chat,
+  api,
+  off,
+  onEscape,
+}: Pick<ChatPanelProps, "chat" | "api" | "off"> & { readonly onEscape: () => void }): ReactNode {
+  const transcript = useTranscript(chat.view);
+  return (
+    <ConversationColumn
+      {...transcript}
+      expanded
+      hasPreview={false}
+      chat={chat}
+      api={api}
+      off={off}
+      onEscape={onEscape}
+    />
   );
 }
 

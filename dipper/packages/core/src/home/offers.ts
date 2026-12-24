@@ -8,6 +8,7 @@ import Type, { type Static } from "typebox";
 
 /** A thing's name. Its words and its button are the web app's. */
 export const HomeThingId = Type.Union([
+  Type.Literal("inbox"),
   Type.Literal("ask"),
   Type.Literal("pin"),
   Type.Literal("skill"),
@@ -31,6 +32,10 @@ interface CatalogThing {
   readonly tier: "start" | "more";
   /** The day of the release that added it, such as 2026-12-08, for a thing added after the first. */
   readonly added?: string;
+}
+
+function addition(id: HomeThingId, added: string): CatalogThing {
+  return { id, tier: "more", added };
 }
 
 /**
@@ -63,13 +68,14 @@ export const HOME_THINGS: readonly CatalogThing[] = [
   { id: "build", tier: "start" },
   { id: "write-skill", tier: "start" },
   { id: "repeat", tier: "more" },
-  { id: "spreadsheet", tier: "more", added: "2026-12-12" },
-  { id: "schedules", tier: "more", added: "2026-12-13" },
-  { id: "metro-map", tier: "more", added: "2026-12-19" },
-  { id: "dynamic-summary", tier: "more", added: "2026-12-18" },
-  { id: "test-custom-app", tier: "more", added: "2026-12-20" },
-  { id: "ai-settings", tier: "more", added: "2026-12-23" },
-  { id: "mcp-servers", tier: "more", added: "2026-12-23" },
+  addition("spreadsheet", "2026-12-12"),
+  addition("schedules", "2026-12-13"),
+  addition("metro-map", "2026-12-19"),
+  addition("dynamic-summary", "2026-12-18"),
+  addition("test-custom-app", "2026-12-20"),
+  addition("ai-settings", "2026-12-23"),
+  addition("mcp-servers", "2026-12-23"),
+  addition("inbox", "2026-12-24"),
 ];
 
 /** One thing as it stands for a person. */

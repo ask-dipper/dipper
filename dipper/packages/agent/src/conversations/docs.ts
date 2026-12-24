@@ -83,6 +83,9 @@ const Info = Type.Object({
    * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).
    */
   approval: Type.Optional(ApprovalMode),
+  /** Persist the provenance across questions, restarts and even deletion of the routine. */
+  investigation: Type.Optional(Type.Literal(true)),
+  routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
 });
 
 export type ConversationInfo = Static<typeof Info>;

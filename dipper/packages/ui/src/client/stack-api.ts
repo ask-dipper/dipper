@@ -108,6 +108,7 @@ export type AlertCheck =
 
 /** What a person sets on a new alert. */
 interface AlertDetails {
+  readonly channel?: AlertView["channel"];
   readonly name: string;
   readonly note?: string;
   readonly query: AlertQuery;
@@ -182,6 +183,8 @@ function alertCommands(run: Run) {
     listAlerts: async (everyone: boolean): Promise<AlertView[]> =>
       run("alert.list", { everyone }, Type.Array(AlertView)),
     getAlert: async (id: string): Promise<AlertView> => run("alert.get", { id }, AlertView),
+    changeAlertDelivery: async (id: string, channel: AlertView["channel"]) =>
+      run("alert.update", { id, channel }, AlertView),
     pauseAlert: async (id: string): Promise<AlertView> => run("alert.pause", { id }, AlertView),
     resumeAlert: async (id: string): Promise<AlertView> => run("alert.resume", { id }, AlertView),
     removeAlert: async (id: string): Promise<void> => {

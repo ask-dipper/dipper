@@ -1,8 +1,10 @@
 // One definition per action (concept/commands.md). Surfaces run commands only through here, so
 // the role check and input check apply on every surface.
+import type { SendMail } from "./email.ts";
 import type { Caps } from "./usage/caps.ts";
 export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
+import type { InboxWriter } from "./inbox/inbox-writer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
 import type { AiHost } from "./ai/host.ts";
@@ -124,6 +126,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly heldAnswers?: HeldAnswers | undefined;
   /** Where conversation.rate keeps a rating of Dipper's reply. */
   readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
+  readonly inboxWriter?: InboxWriter | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
   /**
    * True in the web server, whatever surface the call came from, so a refusal can say what the
@@ -219,6 +222,9 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.
    */
   readonly confirmed?: string;
+  readonly inboxMail?: SendMail | undefined;
+  /** Only the agent's executor of a stored, answered call sets this. */
+  readonly inboxApproved?: boolean;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
   /** The connector library and settings folder for source.*. Unset where they aren't set up. */
@@ -233,7 +239,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    */
   readonly toolkitNotes?: string | undefined;
   /** The chat conversation a call came from. Unset for a call from anywhere else. */
-  readonly origin?: { readonly conversation: string };
+  readonly origin?: {
+    readonly conversation: string;
+    readonly routine?: string;
+    readonly fromMessage?: boolean;
+  };
   /** Reads a saved table by name, only from the conversation this call came from. */
   readonly chartResult?: (ref: string) => Promise<ChartResult | undefined>;
   /**
@@ -341,6 +351,15 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
 /** A defined command. Its input is checked against the schema before it runs. */
 export interface Command extends Omit<CommandSpec<TSchema, TSchema>, "run"> {
   readonly execute: (input: unknown, context: Context) => Promise<Envelope>;
+}
+
+/** Runs a command by name with unchecked input, as every surface does. */
+type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
+
+/** Registry access for a command that runs other checked commands. */
+export interface Commands {
+  readonly run: RunCommand;
+  readonly find: (name: string) => Command | undefined;
 }
 
 export type Failure = Extract<Envelope, { ok: false }>;

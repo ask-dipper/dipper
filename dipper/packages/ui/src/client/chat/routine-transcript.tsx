@@ -2,6 +2,7 @@
 // recurring runs, and top-of-transcript history pagination.
 import { ChevronRightIcon, HistoryIcon } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Link } from "../navigation/router.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import {
@@ -13,11 +14,25 @@ import {
 import type { TranscriptEntry } from "./rows.ts";
 
 /** Visual horizontal separator marking the start of one scheduled run in chat history. */
-export function DateDivider({ label }: { readonly label: string }): ReactNode {
+export function DateDivider({
+  label,
+  inbox,
+}: {
+  readonly label: string;
+  readonly inbox?: string | undefined;
+}): ReactNode {
   return (
     <div role="separator" className="flex items-center gap-3 py-1">
       <span className="h-px flex-1 bg-border" />
-      <span className="shrink-0 text-[12px] font-medium text-fg-3 tabular-nums">{label}</span>
+      <span className="min-w-0 text-center text-[12px] font-medium wrap-anywhere text-fg-3 tabular-nums">
+        {inbox !== undefined ? (
+          <Link className="text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </span>
       <span className="h-px flex-1 bg-border" />
     </div>
   );
@@ -25,9 +40,11 @@ export function DateDivider({ label }: { readonly label: string }): ReactNode {
 
 function QuietRunRow({
   label,
+  inbox,
   children,
 }: {
   readonly label: string;
+  readonly inbox?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
   const [open, setOpen] = useState(false);
@@ -41,14 +58,22 @@ function QuietRunRow({
           onClick={() => {
             setOpen(!open);
           }}
-          className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ChevronRightIcon
             aria-hidden
             className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
           />
-          <span>{label}</span>
+          <span className="wrap-anywhere">{label}</span>
         </button>
+        {inbox !== undefined ? (
+          <Link
+            href={`/inbox/${inbox}`}
+            className="shrink-0 text-xs text-brand-strong hover:underline"
+          >
+            View message
+          </Link>
+        ) : null}
         <span className="h-px flex-1 bg-border" />
       </div>
       {open ? <div className="ml-2 flex flex-col gap-3 pb-1">{children}</div> : null}
@@ -112,7 +137,11 @@ export function RoutineTranscriptBlocks({
       {hiddenRuns > 0 ? <EarlierRunsButton count={hiddenRuns} onShowMore={showMore} /> : null}
       {visible.map((block) =>
         block.kind === "quiet" ? (
-          <QuietRunRow key={block.divider.key} label={block.divider.row.text}>
+          <QuietRunRow
+            key={block.divider.key}
+            label={block.divider.row.text}
+            inbox={block.divider.row.inbox}
+          >
             {block.entries.map((entry) => (
               <Fragment key={entry.key}>{renderEntry(entry, true)}</Fragment>
             ))}

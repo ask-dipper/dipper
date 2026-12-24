@@ -263,6 +263,8 @@ export const HistoryItem = Type.Union([
   /** Dipper's own line, such as when a run the agent started ended or a scheduled routine ran. */
   Type.Object({
     type: Type.Literal("dipper"),
+    inbox: Type.Optional(Type.String()),
+    message: Type.Optional(Type.String()),
     text: Type.String(),
     at: Type.Optional(Type.String()),
     quiet: Type.Optional(Type.Boolean()),

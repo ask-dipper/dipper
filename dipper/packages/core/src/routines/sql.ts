@@ -9,7 +9,7 @@ const LAST_RUN = `(SELECT jsonb_build_object('at', ${instant("r.at")}, 'outcome'
 
 const SPEND_USD = `coalesce((SELECT sum(r.cost_usd) FROM routine_run r WHERE r.routine = rt.id), 0)::float8`;
 
-const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule,
+const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.senders,
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
@@ -17,12 +17,16 @@ const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule,
   ${LAST_RUN} AS "lastRun", ${SPEND_USD} AS "spendUsd"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, senders)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb)`;
 
-const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
-    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9
-  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
+// Prune the queue in the same statement as the owner's edit. Messages from retained
+// senders keep their order. Switching to a schedule retires the whole previous queue.
+const SET_SETTINGS = `WITH edited AS (UPDATE routine SET name = $2, schedule = $3, run_at = $4,
+    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9, senders = $11::jsonb
+  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id,senders),
+  pruned AS (DELETE FROM inbox_trigger t USING edited e WHERE t.routine=e.id AND NOT coalesce(e.senders ? t.sender,false))
+  SELECT id FROM edited`;
 
 const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
     updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
@@ -45,8 +49,10 @@ const REMOVE = `DELETE FROM routine WHERE id = $1`;
 const ADD_RUN = `INSERT INTO routine_run (routine, at, outcome, summary, error, conversation, cost_usd, request_id, continuation)
   SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb WHERE EXISTS (SELECT FROM routine WHERE id = $1)
   ON CONFLICT (routine, request_id) DO UPDATE SET outcome = excluded.outcome,
-    summary = excluded.summary, error = excluded.error, cost_usd = excluded.cost_usd, continuation = NULL
-  WHERE routine_run.outcome = 'waiting' AND excluded.outcome <> 'waiting'
+    summary = excluded.summary, error = excluded.error, cost_usd = excluded.cost_usd, continuation = excluded.continuation
+  WHERE routine_run.outcome = 'waiting' AND (excluded.outcome <> 'waiting'
+    OR (excluded.continuation->>'questionId' IS NOT NULL
+      AND excluded.continuation->>'questionId' IS DISTINCT FROM routine_run.continuation->>'questionId'))
   RETURNING id`;
 
 const WAITING = `SELECT routine AS "routineId", request_id AS "requestId", ${instant("at")} AS at, continuation
@@ -83,11 +89,17 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.pausedReason,
     routine.createdAt,
     routine.updatedAt,
+    JSON.stringify(routine.senders ?? null),
   ];
 }
 
 function escapeLike(text: string): string {
   return text.replaceAll(/[\\%_]/g, "\\$&");
+}
+
+// A scheduled routine has no sender selection, just as in the in-memory store.
+function withTrigger({ senders, ...rest }: Routine): Routine {
+  return senders ? { ...rest, senders } : rest;
 }
 
 /** Routines in Postgres. */
@@ -105,11 +117,15 @@ export function sqlRoutines(sql: Sql): RoutineStore {
   });
   return {
     ...crud,
+    get: async (id) => {
+      const routine = await crud.get(id);
+      return routine && withTrigger(routine);
+    },
     list: async (filter) =>
       rowsOf(
         Routine,
         (await sql.query(LIST, [filter?.owner ?? null, filter?.conversation ?? null])).rows,
-      ),
+      ).map(withTrigger),
     setSettings: async (id, settings, prev) => {
       const { name, schedule, runAt, prompt, skill, skillInputs, delivery, updatedAt } = settings;
       const { rows } = await sql.query(SET_SETTINGS, [
@@ -123,6 +139,7 @@ export function sqlRoutines(sql: Sql): RoutineStore {
         delivery,
         updatedAt,
         prev,
+        JSON.stringify(settings.senders ?? null),
       ]);
       return rows.length > 0;
     },

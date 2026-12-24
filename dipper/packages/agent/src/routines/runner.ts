@@ -34,7 +34,7 @@ import {
   type Store,
 } from "../conversations/conversations.ts";
 import { resetQuestions } from "../conversations/questions-state.ts";
-import { SetRulesDoc } from "../conversations/docs.ts";
+import { InfoDoc, SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { ModelNotReady } from "../errors.ts";
 import type { Runtime } from "../runtime.ts";
@@ -80,7 +80,7 @@ async function resolveTargetConversation(
 function entryData(
   routine: Routine,
   timezone: string,
-  { requestId, at }: { readonly requestId: string; readonly at: Date },
+  { requestId, at, trigger }: Pick<RoutineRunOptions, "requestId" | "at" | "trigger">,
 ) {
   return {
     routineId: routine.id,
@@ -88,7 +88,10 @@ function entryData(
     kind: routine.kind,
     requestId,
     at: at.toISOString(),
-    line: routineLine(routine, timezone, at),
+    line:
+      routineLine(routine, timezone, at) +
+      (trigger ? ` · ${trigger.sender} · ${trigger.subject}` : ""),
+    ...(trigger ? { inbox: trigger.thread, message: trigger.message } : {}),
   };
 }
 
@@ -97,6 +100,7 @@ interface UnrunDetails {
   readonly timezone: string;
   readonly requestId: string;
   readonly at: Date;
+  readonly trigger?: RoutineRunOptions["trigger"];
   readonly did: "skipped" | "could not run" | "paused";
   /** What the line in the conversation says of the routine. Left out, that it is paused. */
   readonly stopped?: "skipped" | "didn't run";
@@ -216,7 +220,7 @@ async function checkRunAvailability(
     return held;
   }
   const { requestId, at } = options;
-  const run = { routine, timezone: as.timezone, requestId, at };
+  const run = { routine, timezone: as.timezone, requestId, at, trigger: options.trigger };
   const reached = await reachedLimit(parts.spending, routine.owner, model);
   if (reached !== undefined) {
     const error = await whyStopped(parts.spending, routine.owner, reached);
@@ -284,6 +288,7 @@ async function prepareRun(
       timezone: as.timezone,
       requestId: options.requestId,
       at: options.at,
+      trigger: options.trigger,
       did: "could not run",
       reason: skillResult.error,
     });
@@ -325,6 +330,13 @@ async function prepareConversationTurn(
     );
   }
   await conversation.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, conversation.id);
+    info.routine = {
+      id: routine.id,
+      fromMessage:
+        options.trigger !== undefined ||
+        (routine.kind === "one_off" && info.routine?.fromMessage === true),
+    };
     if (routine.kind === "recurring") {
       (await tx.doc(SetRulesDoc, conversation.id)).delivered = {};
       await resetQuestions(tx, conversation.id);
@@ -348,7 +360,7 @@ async function submitRoutineInput(
     await conversation.submit(
       {
         type: "input",
-        content: routineTurnPrompt(routine, skill, { previousRun: options.previousRun }),
+        content: routineTurnPrompt(routine, skill, options),
         whenBusy: routine.kind === "recurring" ? "reject" : "steer",
         requestId: options.requestId,
         entry: {

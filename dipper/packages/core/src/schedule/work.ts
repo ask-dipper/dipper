@@ -37,7 +37,9 @@ export interface ScheduleServices {
    * What the in-app agent does for a pass, asked at each pass, since an admin can choose its AI
    * models, or turn chat off, while the server runs. Unset outside the web server.
    */
-  readonly agent?: () => Promise<Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog">>;
+  readonly agent?: () => Promise<
+    Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
+  >;
   /** The Home mirror, which only the web server opens. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Sends email. Unset, Postmark does, where the email settings are set. Tests pass a stand-in. */
@@ -87,8 +89,14 @@ export function alertParts(setting: Setting, alone: Alone): Omit<SchedulerParts,
       return { timezone, ...alertSettings };
     },
     contextOf: async (owner) => ownerContext(config, owner, stores),
-    deliver: alertDelivery(config, mailFor(setting), (kind) => {
-      services.log?.("alert_message_sent", { kind, channel: "email" });
+    deliver: alertDelivery(config, {
+      mail: mailFor(setting),
+      inbox: stores.inbox,
+      conversations: async () => (await services.agent?.())?.conversations,
+      sent: (kind, channel) => services.log?.("alert_message_sent", { kind, channel }),
+      report: (error) => {
+        services.report("alerts", error);
+      },
     }),
     alone,
   };

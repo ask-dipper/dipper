@@ -5,6 +5,7 @@ import { findTopPage, pathOf, TOP_PAGES, type Destination } from "../web/view.ts
 
 /** What a tag can name: a metric or dimension, an app, a hub, a page, or a component of the open app. */
 export const MENTION_KINDS = [
+  "person",
   "metric",
   "app",
   "hub",
@@ -77,6 +78,7 @@ export function mentionPath({ kind, id }: Pick<Mention, "kind" | "id">): string 
       return pathOf({ page: "hub", hub: id });
     case "page":
       return findTopPage(id)?.path;
+    case "person":
     case "note":
     case "context":
     case "metric":

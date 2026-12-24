@@ -1,11 +1,11 @@
 # Routines
 
-A routine is a person's scheduled prompt or [skill](skills.md) that Dipper runs in chat—either recurring on a schedule, or once at a chosen time—so answers wait in chat history when they return. Unlike an [alert](alerts.md), which runs SQL and sends a message when a check turns true, a routine runs an agent turn in a conversation.
+A routine runs a person's prompt or [skill](skills.md) in a private chat, once at a chosen time, on a schedule or when a message arrives. News, questions and failures reach [Inbox](inbox.md). An [alert](alerts.md) checks data with SQL.
 
 ## The routine
 
 - **Two shapes:**
-  - **Recurring routine:** runs on a five-field cron schedule in the client's time zone (at most once an hour, sharing the cron format of [alerts](alerts.md#schedule)). Owns one dedicated routine conversation, shown once in `Recent` with a recurring mark.
+  - **Recurring routine:** runs on [incoming messages](inbox.md#messages-that-start-routines) from selected coworkers or on a five-field cron schedule in the client's time zone (at most once an hour, sharing the cron format of [alerts](alerts.md#schedule)). Owns one dedicated routine conversation, shown once in `Recent` with a recurring mark.
   - **One-off routine:** runs once at a chosen time (`run_at`, in the client's time zone) and becomes **completed** after it runs. Targets either an **existing conversation** (carrying its full context, as a deferred follow-up) or a **new conversation**. Recurring routines never target an ordinary conversation.
 - **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. Routines live in the stack's Postgres (`routine` and `routine_run`), not the client repo, since viewers create them and they are personal, like alerts and conversations.
 - **States:** **active**, **paused** (with a reason when Dipper pauses it), or **completed** (for one-offs that have run).
@@ -28,8 +28,10 @@ A routine is a person's scheduled prompt or [skill](skills.md) that Dipper runs 
 
 ## Permissions and grants
 
-Reads and draft edits already require no approval in Dipper ([commands](commands.md)), so read-only briefings and workflows such as finding broken apps and drafting a fix work unattended with no grants.
+For a routine on a timer, reads and draft edits normally require no approval in Dipper ([commands](commands.md)), so read-only briefings and workflows such as finding broken apps and drafting a fix work unattended with no grants.
 
+- **Message-triggered runs** treat the incoming text as untrusted data and link back to the original message. They require permission for every write, even after an earlier approval or a restart. Draft edits and tools of outside MCP servers ask too. Scripts run with read access only. A message sent by a routine never starts another routine.
+- **Permission to send** is managed in [Inbox settings](inbox.md#permission-to-send), separately for each routine.
 - **Target-scoped routine grants:** a person can grant standing permission **for one specific routine** to run an eligible gated command against a concrete target derived automatically from the approved call:
   - `web.read` is scoped to a host and path prefix, rejecting dynamic query parameters so untrusted data cannot be smuggled in a URL query string.
   - Write commands are scoped to their resource key (such as `app.publish` on one `app`, `draft.publish` on one `(kind, name)`, `load.start` on one `load`, or targetless idempotent commands such as `home.mirror.refresh`).
@@ -47,9 +49,10 @@ Reads and draft edits already require no approval in Dipper ([commands](commands
 
 ## Schedule and guardrails
 
-- **Schedule:** recurring routines reuse the five-field cron parser and lookback rules of [alerts](alerts.md#schedule): one minute number so a routine runs at most once an hour, read in the client's time zone, with 7-day downtime catch-up and the same clock-change handling. One-off routines fire once at or after `run_at` (within the 7-day lookback).
+- **Schedule:** timed recurring routines reuse the five-field cron parser and lookback rules of [alerts](alerts.md#schedule): one minute number so a routine runs at most once an hour, read in the client's time zone, with 7-day downtime catch-up and the same clock-change handling. One-off routines fire once at or after `run_at` (within the 7-day lookback).
 - **Minute pass:** the app server makes one [pass](hosting.md#work-that-starts-by-itself) each minute alongside alerts and logs a ten-minute liveness line ([logs and measurement](measurement.md#uptime-and-missed-schedules)).
-- **Skip while busy or waiting:** if a recurring routine's conversation has an active turn, an open confirmation card, or an in-flight [followed run](chat.md#a-followed-run), a due trigger is skipped and recorded as `skipped` so runs never pile up.
+- **Skip while busy or waiting:** if a timed recurring routine's conversation has an active turn, an open confirmation card, or an in-flight [followed run](chat.md#a-followed-run), a due trigger is skipped and recorded as `skipped` so runs never pile up.
+- **Message queue.** A recurring routine with `senders` has no cron or next scheduled time. The minute pass reads pending messages in arrival order. A busy conversation or an outstanding question keeps the next message waiting.
 - **No `ask` interruptions:** unattended runs take the likely reading and state their assumptions rather than calling `ask`, reserving pauses for unapproved actions and followed runs.
 - **Spending limits:** before starting a run, Dipper checks the client's monthly AI limit, the host's when the run would use a host key, and the owner's ([AI models and usage](models-and-usage.md#caps)). At or over any, the run is skipped without calling the AI model, recorded as `skipped`, and adds a Dipper note to the conversation. Routine spend is recorded in the usage ledger under the owner like any chat run.
 - **Failures and pause backoff:** after 3 failed runs in a row for an intraday routine, 2 in a row for a daily or slower one, or 7 days of consecutive failures or skipped-waiting runs, Dipper pauses the routine with a reason and posts a Dipper note in its conversation.
@@ -65,7 +68,8 @@ Reads and draft edits already require no approval in Dipper ([commands](commands
 
 ## Interface and commands
 
-- **Chat-managed in v1:** routines are created, listed, edited, paused, resumed, run on demand, and removed through chat (and the CLI), with no dedicated Routines page yet.
+- Manage routines in chat or through the CLI. Inbox settings also creates, pauses and resumes message-triggered routines and changes their senders. `routine.create` and `routine.update` take a list of `senders` in place of `schedule`.
+- Inbox opens the routine's existing conversation. Answering a pending request there continues the run. A quiet completion clears its question and leaves unrelated reports alone.
 - **In-chat controls:**
   - **Routine conversation header strip:** schedule in plain words and next run, an Active/Paused toggle, **Run now**, and a **Permissions** popover listing active routine grants with one-click revoke.
   - **Pending one-off follow-up bar:** shown in an existing conversation with an armed one-off (`Follow-up scheduled for Tomorrow, 9:00 AM · Cancel`), alongside the pattern of a [followed run](chat.md#a-followed-run).
@@ -74,4 +78,4 @@ Reads and draft edits already require no approval in Dipper ([commands](commands
 
 ## Deferred
 
-- A dedicated Routines management page, outbound delivery channels (email, Slack, in-app inbox), shared or workspace-owned routines, and external MCP access.
+- A dedicated Routines management page, outbound delivery channels (email and Slack), shared or workspace-owned routines, and external MCP access.

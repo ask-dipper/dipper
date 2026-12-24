@@ -2,7 +2,7 @@
 import { afterEach } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { readTestStack, toolEnv } from "@dipper/core";
+import { contextFor, readTestStack, toolEnv, type OpenStores } from "@dipper/core";
 import {
   closeServers,
   copyRepoSnapshot,
@@ -50,6 +50,8 @@ export interface BrowserSession {
 export interface BrowserOptions {
   /** Initial signed-in person from Acme's access.yaml. */
   readonly email: string;
+  /** Share the same personal data with the scripted agent and the real server. */
+  readonly stores?: OpenStores;
   /** Scripted chat replies. When set, chat is enabled on the real server. */
   readonly replies?: readonly (ScriptedReply | (() => ScriptedReply))[];
   /** Custom repo copy for tests that mutate files, instead of the shared stack repo. */
@@ -83,7 +85,7 @@ async function createAgent(
   stack: ReturnType<typeof readTestStack>,
   repoDir: string,
   dataDir: string,
-  replies: readonly (ScriptedReply | (() => ScriptedReply))[] | undefined,
+  { replies, stores }: BrowserOptions,
 ) {
   if (replies === undefined) {
     return undefined;
@@ -93,6 +95,13 @@ async function createAgent(
     apiUrl: stack.cube.apiUrl,
     cube: stack.cube,
     dataDir,
+    ...(stores
+      ? {
+          routines: stores.routines,
+          captureContext: async (email) =>
+            contextFor({ ...stack, repoDir, dataDir }, email, { name: "chat" }, { stores }),
+        }
+      : {}),
     replies,
   });
 }
@@ -118,9 +127,9 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
     emailOf: async (headers) => Promise.resolve(cookieEmail(headers.cookie)),
   });
 
-  const agent = await createAgent(stack, repoDir, dataDir, options.replies);
+  const agent = await createAgent(stack, repoDir, dataDir, options);
   const { origin } = await startTestServer(
-    { signIn, agent },
+    { signIn, agent, ...(options.stores ? { stores: options.stores } : {}) },
     { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
   );
   const page = await openTestPage();

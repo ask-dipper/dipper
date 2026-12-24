@@ -12,6 +12,7 @@ import {
 } from "../conversations/router.ts";
 import { defaultThinkingOf, thinkingOptionsOf } from "../conversations/thinking.ts";
 import type { Judge } from "../hooks/judge.ts";
+import { inboxWriter } from "../usage/inbox-writer.ts";
 import { summaryWriter } from "../usage/summary-writer.ts";
 import type { LiveSettings, ModelSettings } from "./live-settings.ts";
 import { modelRef } from "./model-ref.ts";
@@ -30,6 +31,7 @@ export interface CurrentModels {
   /** Optional Turn-1 binary model router. */
   readonly router: ModelRouterConfig | undefined;
   readonly judge: Judge | undefined;
+  readonly inboxWriter: ReturnType<typeof inboxWriter>;
   readonly summaryWriter: SummaryWriter | undefined;
 }
 
@@ -80,6 +82,12 @@ export function currentModels(
       thinking: thinkingOptionsOf(models, model, primary),
       router: routerOf(settings, report),
       judge: settings.judge,
+      inboxWriter: inboxWriter(
+        models,
+        settings.summaryModel ?? settings.model,
+        onAlert,
+        live.hostKeys?.use.during,
+      ),
       summaryWriter:
         settings.summaryModel === undefined
           ? undefined

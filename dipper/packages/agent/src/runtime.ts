@@ -51,6 +51,8 @@ export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "ro
     /** A signed-in workspace only returns notes the person asks for explicitly. */
     readonly notes?: "automatic" | "explicit";
     /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
+    readonly addressMessage?: (input: unknown) => Promise<unknown>;
+    readonly maySendUnasked?: (input: unknown, origin: Context["origin"]) => Promise<boolean>;
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (
@@ -155,7 +157,7 @@ export async function callContext(
     const questions = await questionSnapshot(api, api.conversationId, context);
     return questions?.hosts ?? [];
   });
-  const as = { ...owner, origin: { conversation: String(api.conversationId) } };
+  const as = owner;
   const signal = context.abortSignal;
   return {
     ...as,
@@ -175,5 +177,13 @@ export async function ownerContext(
   if (info === undefined || info.owner === "") {
     throw new Error("This conversation has no owner.");
   }
-  return runtime.backend.contextOf(info.owner, hosts, String(conversationId));
+  const conversation = String(conversationId);
+  const as = await runtime.backend.contextOf(info.owner, hosts, conversation);
+  const source = info.routine
+    ? { routine: info.routine.id, fromMessage: info.routine.fromMessage }
+    : {};
+  return {
+    ...as,
+    origin: { conversation, ...source, ...(info.investigation ? { fromMessage: true } : {}) },
+  };
 }

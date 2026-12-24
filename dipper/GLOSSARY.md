@@ -241,6 +241,26 @@ Turn a placeholder into a real component, with a dataset and a query.
 A component that heads the components below it: a title over a line across the page.
 _Avoid_: divider, heading, separator (for the component)
 
+## Inbox
+
+**Inbox**
+Where a person receives routine reports and questions, alerts and messages from coworkers. Read and Done states belong to each reader.
+
+**Thread**
+A message and its replies, shared with the people named in it. A private chat stays with its owner.
+
+**Request**
+An exact set of commands or an investigation one named person can allow or decline in a thread.
+
+**Permission to send**
+A person's choice to let Dipper message particular coworkers without asking in their chats or in one routine.
+
+**Message-triggered routine**
+A recurring routine that runs when a chosen coworker sends a message. Each change needs the owner's answer.
+
+**Group thread**
+One shared history for several people. A mention of **@Dipper** asks for a reply that everyone in the thread can see.
+
 ## Alerts
 
 **Alert**:
@@ -257,7 +277,7 @@ A number a person types into an alert. A target is always a measure in the Cube 
 _Avoid_: target, goal, limit (for a typed number)
 
 **Channel**:
-Where an alert's message goes, such as email.
+Where an alert's message goes. Choose Inbox, email or both.
 _Avoid_: destination, integration. A Slack channel is always "Slack channel"
 
 **Quiet period**:
@@ -267,7 +287,7 @@ _Avoid_: quiet hours, snooze, do not disturb
 ## Routines
 
 **Routine**:
-A person's scheduled prompt or skill that Dipper runs in chat—recurring on a cron schedule in its own routine conversation, or once at a chosen time in an existing or new conversation. Active, paused, or completed.
+A person's prompt or skill that Dipper runs in chat. A recurring routine runs on a schedule or on messages from chosen coworkers in its own conversation. A one-off runs once at a chosen time in an existing or new conversation. Active, paused, or completed.
 _Avoid_: cron job, scheduled task, automation (as a noun)
 
 **Approval mode**:

@@ -35,7 +35,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
   },
   { name: "apps", groups: ["app", "hub", "input", "theme", "pin"] },
   { name: "alerts", groups: ["alert", "schedule"] },
-  { name: "routines", groups: ["routine"] },
+  { name: "routines", groups: ["routine", "inbox"] },
   { name: "brand", groups: ["term", "event", "context"] },
   { name: "skills", groups: ["skill"] },
   { name: "loads", groups: ["load", "lake", "run", "source", "dagster", "toolkit"] },

@@ -1,84 +1,11 @@
 // The conversation.* commands over a real agent on the faux AI model: sending, waiting, answering,
 // and who reaches what. The caller is on the CLI, as someone at a terminal is.
-import { contextFor, memoryStores, runCommand, type Context, type WebReader } from "@dipper/core";
-import { expect, it, onTestFinished } from "bun:test";
+import { runCommand, type WebReader } from "@dipper/core";
+import { expect, it } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import Type, { type Static, type TSchema } from "typebox";
-import { Value } from "typebox/value";
-import { ConversationDetail, HistoryItem, OpenQuestions } from "../browser.ts";
-import { testAgent, type TestAgentOptions } from "../test/fixtures.ts";
-
-const MAYA = "maya@acme.com";
-const SAM = "sam@acme.com";
-const config = {
-  repoDir: "fixtures/client",
-  cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
-};
-
-const Started = Type.Object({ id: Type.String() });
-const Sent = Type.Object({ message: Type.String(), cursor: Type.Integer() });
-const Waited = Type.Object({
-  working: Type.Boolean(),
-  problem: Type.Optional(Type.String()),
-  messages: Type.Array(HistoryItem),
-  questions: Type.Array(OpenQuestions),
-  cursor: Type.Integer(),
-});
-
-interface Options extends Pick<TestAgentOptions, "responses" | "tokensPerSecond" | "judge"> {
-  readonly web?: WebReader;
-  /** Holds a pin back until it resolves. */
-  readonly pinning?: () => Promise<void>;
-}
-
-async function open({ web, pinning, ...options }: Options) {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
-  const { agent } = await testAgent({
-    ...options,
-    repoDir: config.repoDir,
-    apiUrl: config.cube.apiUrl,
-    routines: stores.routines,
-    captureContext: async (email) => ({
-      ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
-      pins: {
-        ...stores.pins,
-        pin: async (...pin) => {
-          await pinning?.();
-          await stores.pins.pin(...pin);
-        },
-      },
-    }),
-  });
-  onTestFinished(async () => agent.close());
-  const as = async (email: string): Promise<Context> =>
-    contextFor(
-      config,
-      email,
-      { name: "cli", via: "operator", scope: "write" },
-      {
-        stores,
-        conversations: agent,
-        routineRunner: agent.routineRunner,
-        feedback: stores.feedback,
-      },
-    );
-  const context = await as(MAYA);
-  const run = async <T extends TSchema>(
-    name: string,
-    input: object,
-    schema: T,
-  ): Promise<Static<T>> => {
-    const answer = await runCommand(name, input, context);
-    return Value.Parse(schema, answer.ok ? answer.result : answer);
-  };
-  const codeOf = async (name: string, input: object, by = context): Promise<string> => {
-    const answer = await runCommand(name, input, by);
-    return answer.ok ? "ok" : answer.error.code;
-  };
-  return { agent, as, run, codeOf, context, stores };
-}
+import Type, { type Static } from "typebox";
+import { ConversationDetail } from "../browser.ts";
+import { MAYA, SAM, open, Started, Sent, Waited } from "../test/conversation.ts";
 
 const said = (messages: Static<typeof Waited>["messages"]): string[] =>
   messages.flatMap((item) => (item.type === "agent" ? [item.text] : []));

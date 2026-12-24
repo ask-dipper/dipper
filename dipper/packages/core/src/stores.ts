@@ -1,5 +1,7 @@
 // Opens the stores a surface hands to commands: in the stack's Postgres, or in memory where there
 // is no database.
+import { sqlInbox } from "./inbox/sql.ts";
+import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
 import { memoryAlerts } from "./alerts/store.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
@@ -38,6 +40,7 @@ function opened(
   return {
     usage: log,
     ...rest,
+    routines: { ...rest.routines, inbox: rest.inbox },
     rollUp: usage.rollUp,
     settled: log.settled,
     close: async () => {
@@ -49,6 +52,8 @@ function opened(
 
 /** Stores that last as long as the process, for a web server with no database, and for tests. */
 export function memoryStores(report: Report): OpenStores {
+  const inbox = memoryInbox((id) => routines.latestNotice(id));
+  const routines = memoryRoutines(inbox.keepSenders);
   return opened(
     {
       usage: memoryUsage(),
@@ -58,7 +63,8 @@ export function memoryStores(report: Report): OpenStores {
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
-      routines: memoryRoutines(),
+      inbox,
+      routines,
       passes: memoryPasses(),
       mcpChoices: memoryMcpChoices(),
       mcpVault: memoryMcpVault(),
@@ -104,6 +110,7 @@ async function sqlStores(
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),
+      inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
       mcpChoices: sqlMcpChoices(sql),

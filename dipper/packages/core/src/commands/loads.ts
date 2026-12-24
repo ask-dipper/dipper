@@ -62,7 +62,8 @@ export const loadStart = defineCommand({
     await namedLoad(context, load);
     const tags = actor(context);
     const run = await loadsOf(context).start({ load, settings, tags, schedule }, context.signal);
-    return { result: { run: await withWaiting(context, run) } };
+    // A queue lookup is optional. Once Dagster has accepted the launch, always return its ID.
+    return { result: { run: await withWaiting(context, run).catch(() => run) } };
   },
 });
 

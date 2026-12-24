@@ -1,4 +1,6 @@
 import {
+  addressed,
+  resultOf,
   feedbackFooter,
   runCommand,
   skillsFor,
@@ -32,7 +34,16 @@ export function hostedBackend(
       return {
         ...owner,
         mcpCallFirst: async (input) => mcpCallFirst(owner, input),
-        run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
+        addressMessage: async (input) => addressed(owner, input),
+        maySendUnasked: async (input, origin) =>
+          resultOf(
+            await runCommand("inbox.check", input, {
+              ...owner,
+              ...(origin ? { origin } : {}),
+            }),
+          ) === true,
+        run: async (name, input, call, answered) =>
+          runCommand(name, input, { ...owner, ...call, inboxApproved: answered }),
         prompt: () => promptContent(owner),
         preview: async (name, input, detail) => {
           if (

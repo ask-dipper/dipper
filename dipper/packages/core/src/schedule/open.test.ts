@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith } from "../commands/client-repo.ts";
+import { alertDelivery } from "../alerts/deliver.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
@@ -331,6 +332,33 @@ describe("alert.run", () => {
     expect(await stores.alerts.get("low")).toMatchObject({ state: "paused" });
   });
 
+  it("delivers to one inbox thread even without an email service or a model", async () => {
+    await stores.alerts.create({ ...LOW, channel: "both" });
+    for (const count of [3, 5]) {
+      ordersAre(count);
+      expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+        result: { ran: { sent: true }, problem: null },
+      });
+    }
+    const inbox = await stores.inbox.list(LOW.owner);
+    expect(inbox).toMatchObject([{ source: "alert", subject: LOW.name, unread: true }]);
+    const thread = await stores.inbox.get(LOW.owner, inbox[0]?.id ?? "");
+    expect(thread?.messages).toHaveLength(2);
+    expect(thread?.messages[1]?.text).toContain("5");
+    expect(mails).toHaveLength(0);
+  });
+
+  it("keeps the alert in Inbox when the conversation store is unavailable", async () => {
+    await stores.alerts.create({ ...LOW, channel: "inbox" });
+    ordersAre(3);
+    const agent = async () => Promise.reject(new Error("Chat unavailable"));
+    const reply = await run(LOW.owner, { agent });
+    expect(reply).toMatchObject({ result: { ran: { sent: true }, problem: null } });
+    expect(await stores.inbox.list(LOW.owner)).toMatchObject([{ source: "alert", unread: true }]);
+    expect(mails).toHaveLength(0);
+    expect(reported).toHaveLength(1);
+  });
+
   it("says when there is no email to send on", async () => {
     await stores.alerts.create(LOW);
     ordersAre(3);
@@ -403,4 +431,46 @@ describe("alert.run", () => {
     expect(await run("nia@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(fake.queries).toEqual([]);
   });
+});
+
+it("shows stored notices during a chat outage and catches up the same alert conversation on recovery", async () => {
+  const notices: string[] = [];
+  const conversations: (string | undefined)[] = [];
+  const sent: string[] = [];
+  let online = true;
+  const alert = { ...LOW, channel: "inbox" as const };
+  const deliver = alertDelivery(config, {
+    inbox: stores.inbox,
+    mail: undefined,
+    sent: (kind) => sent.push(kind),
+    report: (error) => {
+      throw error;
+    },
+    conversations: async () =>
+      Promise.resolve(
+        online
+          ? {
+              notice: async (_owner, entry) => {
+                conversations.push(entry.conversation);
+                notices.push(entry.text);
+                return Promise.resolve("one");
+              },
+            }
+          : undefined,
+      ),
+  });
+  const check = { alert, check: "withheld" as const, asOf: null };
+  await deliver({ ...check, kind: "triggered" }, NOW);
+  online = false;
+  await deliver({ ...check, kind: "cleared" }, NOW);
+  const [row] = await stores.inbox.list(alert.owner);
+  expect(row?.conversation).toBeUndefined();
+  expect(row?.preview).toContain("back to normal");
+  online = true;
+  await deliver({ ...check, kind: "triggered" }, NOW);
+  expect(notices).toHaveLength(3);
+  expect(conversations).toEqual([undefined, "one", "one"]);
+  expect(sent).toEqual(["triggered", "cleared", "triggered"]);
+  expect(notices[1]).toContain("back to normal");
+  expect(await stores.inbox.list(alert.owner)).toMatchObject([{ conversation: "one" }]);
 });

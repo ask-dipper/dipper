@@ -15,6 +15,7 @@ import {
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
+  InboxSend,
   Audience,
   audienceText,
   cronOf,
@@ -55,7 +56,11 @@ function alertWording(input: unknown): Wording {
     question: `Activate the alert “${String(name)}”?`,
     allowing: [
       timing(input),
-      "Email me when this check becomes true.",
+      d.get("channel") === "inbox"
+        ? "Tell me in my inbox when this check becomes true."
+        : d.get("channel") === "email"
+          ? "Email me when this check becomes true."
+          : "Tell me in my inbox and by email when this check becomes true.",
       watched ?? String(d.get("sql")),
       JSON.stringify(d.get("query")),
       JSON.stringify(d.get("options")),
@@ -161,6 +166,19 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
     : undefined;
 };
 
+const messageWording: Worded = (input) => {
+  if (!Value.Check(InboxSend, input)) {
+    return undefined;
+  }
+  const { to, text, subject, attachments, request } = input;
+  const extras = [attachments, request].flatMap((part) => (part ? [JSON.stringify(part)] : []));
+  const who = to !== undefined && to.length > 0 ? listed(to) : "yourself";
+  return {
+    question: `Send this message to ${who}?`,
+    allowing: [subject, text, ...extras].filter(Boolean).join("\n\n"),
+  };
+};
+
 /** Every command with words of its own. Any other write gets the plain question. */
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
@@ -175,6 +193,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
   ["alert.create", alertWording],
+  ["inbox.send", messageWording],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],
   ["skill.share", shareWording],

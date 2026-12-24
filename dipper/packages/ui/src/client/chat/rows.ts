@@ -96,6 +96,7 @@ export type Row =
   /** Scheduled routine run start divider (concept/routines.md#runs-and-memory). */
   | {
       readonly kind: "divider";
+      readonly inbox?: string | undefined;
       readonly text: string;
       readonly at: string;
       readonly quiet?: true;
@@ -254,6 +255,9 @@ function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row
     ? { kind: "dipper", text: item.text }
     : {
         kind: "divider",
+        ...(item.inbox !== undefined
+          ? { inbox: item.inbox + (item.message !== undefined ? `#${item.message}` : "") }
+          : {}),
         text: item.text,
         at: item.at,
         ...(item.quiet === true ? { quiet: true } : {}),

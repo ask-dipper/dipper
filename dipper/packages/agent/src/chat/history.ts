@@ -4,6 +4,7 @@
 // screenshot the agent took, by reference.
 import type { Message } from "@earendil-works/pi-ai";
 import type { EntryRecord } from "@earendil-works/pi-durable";
+import { NOTICE } from "../conversations/notice.ts";
 import { readTranscript, type Transcript } from "../content/transcript.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
@@ -189,7 +190,11 @@ function applyRoutineOutcome(entry: EntryRecord, reading: Reading): boolean {
   const index = reading.routineIndex.get(outcome.requestId);
   const existing = index === undefined ? undefined : reading.items[index];
   if (index !== undefined && existing?.type === "dipper") {
-    reading.items[index] = { ...existing, text: outcome.line, quiet: true };
+    reading.items[index] = {
+      ...existing,
+      text: existing.inbox !== undefined ? `${existing.text} · Quiet` : outcome.line,
+      quiet: true,
+    };
   }
   return true;
 }
@@ -205,7 +210,8 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
   reading.items.push({
     type: "dipper",
     text: info.line,
-    ...(info.ran ? { at: info.at } : {}),
+    ...(info.inbox !== undefined ? { inbox: info.inbox, message: info.message } : {}),
+    ...(info.ran || info.inbox !== undefined ? { at: info.at } : {}),
   });
   return true;
 }
@@ -233,6 +239,10 @@ function readModelEntry(entry: EntryRecord, reading: Reading): void {
 
 /** Adds what one transcript entry shows to the history. */
 function readEntry(entry: EntryRecord, reading: Reading): void {
+  if (entry.kind === NOTICE && typeof entry.data === "string") {
+    reading.items.push({ type: "dipper", text: entry.data });
+    return;
+  }
   const followed = followedOf(entry);
   if (followed !== undefined) {
     reading.items.push({ type: "dipper", text: followed });

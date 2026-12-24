@@ -249,4 +249,39 @@ export const CHANGES: readonly (readonly string[])[] = [
       until timestamptz NOT NULL
     )`,
   ],
+  // One shared body, with a private read and Done state for each recipient.
+  [
+    `CREATE TABLE IF NOT EXISTS inbox_thread (
+      id text PRIMARY KEY,
+      version integer NOT NULL,
+      body jsonb NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS inbox_member (
+      thread text NOT NULL REFERENCES inbox_thread(id) ON DELETE CASCADE,
+      person text NOT NULL,
+      version integer NOT NULL,
+      updated_at timestamptz NOT NULL,
+      summary jsonb NOT NULL,
+      unread boolean NOT NULL,
+      done boolean NOT NULL,
+      needs_answer boolean NOT NULL,
+      discussion text,
+      PRIMARY KEY (thread,person)
+    )`,
+    "CREATE INDEX IF NOT EXISTS inbox_person ON inbox_member(person,updated_at DESC)",
+    `CREATE TABLE IF NOT EXISTS inbox_permission (
+      owner text NOT NULL, id text NOT NULL, grant_body jsonb NOT NULL,
+      PRIMARY KEY (owner,id)
+    )`,
+    "ALTER TABLE routine ADD COLUMN IF NOT EXISTS senders jsonb",
+    `CREATE TABLE IF NOT EXISTS inbox_trigger (
+      routine text NOT NULL REFERENCES routine(id) ON DELETE CASCADE,
+      thread text NOT NULL REFERENCES inbox_thread(id) ON DELETE CASCADE,
+      message text NOT NULL,
+      sender text NOT NULL,
+      position bigserial,
+      PRIMARY KEY (routine,message)
+    )`,
+    "CREATE INDEX IF NOT EXISTS inbox_trigger_order ON inbox_trigger(routine,position)",
+  ],
 ];

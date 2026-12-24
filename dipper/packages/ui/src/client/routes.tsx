@@ -28,6 +28,9 @@ function pageView<Props extends object>(load: () => Promise<ComponentType<Props>
 const { View: AnswerPage } = pageView(
   async () => (await import("./chat/answer-page.tsx")).AnswerPage,
 );
+const { View: InboxPage } = pageView(
+  async () => (await import("./pages/inbox/inbox.tsx")).InboxPage,
+);
 const { View: AlertPage } = pageView(
   async () => (await import("./pages/alerts/alert-page.tsx")).AlertPage,
 );
@@ -161,6 +164,8 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
 
 export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
   return [
+    page("/inbox", () => <InboxPage me={session.current ?? ""} />, "inbox"),
+    page("/inbox/:id", ({ id }) => <InboxPage me={session.current ?? ""} open={id} />, "inbox"),
     page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
     page("/apps", () => <AppsWithMenus />, "apps"),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
@@ -176,7 +181,7 @@ export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "
       ),
     ),
     page("/alerts", () => <AlertsPage />),
-    page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} />),
+    page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
     ...(chat === undefined
       ? []

@@ -18,6 +18,7 @@ const EVERYONE: Gate = { role: "viewer" };
 
 /** Who each thing is for: the people who may run the commands it needs. */
 const FOR: Readonly<Record<HomeThingId, Gate>> = {
+  inbox: EVERYONE,
   ask: EVERYONE,
   pin: EVERYONE,
   skill: EVERYONE,
