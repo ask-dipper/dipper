@@ -532,6 +532,17 @@ describe("typing in a document while the server answers", () => {
     expect(lines()).toEqual(["text: One", "text: New", "text: Two"]);
   });
 
+  it("puts back a removed block whose words the split block above also has", async () => {
+    const { settle } = open([text("a", "Sales rose a lot"), text("b", "a")]);
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "b"));
+    });
+    caretIn("a", "Sales rose".length);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: Sales rose", "text:  a lot", "text: a"]);
+  });
+
   it("puts a joined heading back as a heading when it was split again", async () => {
     const { settle } = open([
       text("a", "One"),

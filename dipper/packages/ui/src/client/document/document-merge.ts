@@ -72,16 +72,18 @@ export interface Removal {
   readonly after: Blocks;
 }
 
-/** A block that a refusal puts back, with the one above it and the joined words of both. */
+/** The words of a block that a refusal puts back, and of the one above it: before, now, and joined. */
 interface Join {
+  readonly was: string;
   readonly over: string;
   readonly whole: string;
   readonly end: string;
 }
 
 /** Whether a split took the end of the joined words out of the block above and into this one. */
-function isSplitOff({ over, whole, end }: Join, above: string, part: string): boolean {
-  const wasJoined = end !== "" && whole.includes(end);
+function isSplitOff({ was, over, whole, end }: Join, above: string, part: string): boolean {
+  // A block that was removed on its own is no part of the one above, whatever words they share.
+  const wasJoined = end !== "" && whole.startsWith(was + end);
   // Only while the block above loses nothing more when the join is taken back.
   const isWhole = editAgain(over, whole, above) === above;
   return wasJoined && isWhole && (part.includes(end) || (above + part).includes(whole));
@@ -124,7 +126,7 @@ export function splitAgain(
     }
     const { above, part } = split;
     const [over, whole] = [textOf(theirs.get(above.id)), textOf(joined.get(above.id))];
-    const join = { over, whole, end: textOf(gone) };
+    const join = { was: textOf(before[index - 1]), over, whole, end: textOf(gone) };
     // Someone else's words in the block that was put back stay beside the ones on the page.
     if (textOf(kept) === join.end && isSplitOff(join, textOf(above), textOf(part))) {
       back.set(part.id, asKept(above, part, kept));
