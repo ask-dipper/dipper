@@ -36,11 +36,15 @@ first whether an upgrade needs any step.
   refused. Upgrade step: move the sign-in to `client.auth` with a setting, and
   replace any key that was committed.
 
-- Breaking: a pipe resource that merges without a `primary_key` or `merge_key`
-  is refused, since each load added every row again. dlt's `scd2` strategy still
-  needs no key, and a resource that names a Python function needs a
-  `primary_key`. Upgrade step: add a `primary_key` to each such resource; if its
-  table already has duplicate rows, reload the pipe's data.
+- Breaking: a pipe resource that merges must set `primary_key` or `merge_key`
+  itself or in `resource_defaults`, or it is refused. Without any key, each load
+  added every row again. A key given only as a hint under `columns` did merge
+  correctly, but is refused too. dlt's `scd2` strategy still needs no key, and a
+  resource that names a Python function needs a `primary_key`. Upgrade step: if
+  the key is under `columns`, set it on the resource under the same name
+  (`primary_key` or `merge_key`), with no reload needed. If there is no key, add
+  a `primary_key`, and reload the pipe's data if its table already has duplicate
+  rows.
 
 - Fix: Fairing, Gorgias, Loop Returns, Okendo, Postscript, Rivo, Roster and
   Extensiv loads now fail when the API answers with status 200 but without the
