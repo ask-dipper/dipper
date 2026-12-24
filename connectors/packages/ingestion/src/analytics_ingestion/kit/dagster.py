@@ -52,7 +52,7 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
 from dagster._core.scheduler.instigation import InstigatorStatus
 from dagster._core.storage.tags import SCHEDULE_NAME_TAG, SCHEDULED_EXECUTION_TIME_TAG
 
-from analytics_ingestion.kit.calendar_ticks import Timer, dry_run
+from analytics_ingestion.kit.calendar_ticks import Timer, dry_run, is_repair
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.runtime import (
     SECRETS_ROOT_VARIABLE,
@@ -216,10 +216,10 @@ def refresh_schedule(
             for request in requests(context):
                 if isinstance(request, dg.SkipReason):
                     yield request
-                elif not (request.run_key or "").endswith(
-                    ":repair"
-                ) or timer.needs_repair(context, name):
-                    yield timer.request(context, name, request)
+                    continue
+                if is_repair(request.run_key) and not timer.needs_repair(context, name):
+                    continue
+                yield timer.request(context, name, request)
             return
         at = tick(context)
         run = dg.RunRequest(run_key=f"{job}:{at.isoformat()}", tags=REFRESH_PRIORITY)

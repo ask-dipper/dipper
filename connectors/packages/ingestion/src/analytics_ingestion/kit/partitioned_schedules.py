@@ -14,7 +14,7 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
 )
 
-from analytics_ingestion.kit.calendar_ticks import Timer, audit_schedule_name
+from analytics_ingestion.kit.calendar_ticks import REPAIR, Timer, audit_schedule_name
 from analytics_ingestion.kit.dagster import (
     BACKGROUND_PRIORITY,
     NIGHTLY_HOUR,
@@ -243,7 +243,7 @@ def plan_schedules(
             # the usual run, which is always last.
             repair = index < len(ranges) - 1
             yield dg.RunRequest(
-                run_key=f"{run_key}:repair" if repair else run_key,
+                run_key=f"{run_key}{REPAIR}" if repair else run_key,
                 asset_selection=windowed if repair else chosen,
                 tags=tags,
             )

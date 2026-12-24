@@ -35,6 +35,9 @@ from dagster._core.storage.tags import (
 
 from analytics_ingestion.kit.parse import json_object
 
+# Ends the run key of a refresh's separate run for older days.
+REPAIR = ":repair"
+
 
 def audit_schedule_name(job: str, slot: AuditSlot) -> str:
     """``<job without _load>_<slot>_audit_schedule``: the audit of ``job``."""
@@ -217,8 +220,8 @@ def dry_run(context: dg.ScheduleEvaluationContext) -> bool:
     return bool(at and key and key[-1] == at.strftime("%Y%m%d_%H%M%S"))
 
 
-def _repair(run: dg.DagsterRun) -> bool:
-    return run.tags.get(RUN_KEY_TAG, "").endswith(":repair")
+def is_repair(run_key: str | None) -> bool:
+    return (run_key or "").endswith(REPAIR)
 
 
 def _succeeded(instance: dg.DagsterInstance, job: str, local: datetime) -> bool:
@@ -229,7 +232,7 @@ def _succeeded(instance: dg.DagsterInstance, job: str, local: datetime) -> bool:
         name = run.tags.get(SCHEDULE_NAME_TAG, "")
         if BACKFILL_ID_TAG in run.tags or name.endswith(_AUDIT_SUFFIXES):
             continue
-        if _repair(run):
+        if is_repair(run.tags.get(RUN_KEY_TAG)):
             continue
         if run.status != dg.DagsterRunStatus.SUCCESS:
             return False
@@ -336,7 +339,8 @@ class Timer:
             return True
         tags = self._dependency_tags(self._local(context), name)
         return not any(
-            _repair(run) and run.status != dg.DagsterRunStatus.NOT_STARTED
+            is_repair(run.tags.get(RUN_KEY_TAG))
+            and run.status != dg.DagsterRunStatus.NOT_STARTED
             for run in context.instance.get_runs(filters=dg.RunsFilter(tags=tags))
         )
 
@@ -376,7 +380,7 @@ class Timer:
         if not self.calendar or not self.calendar.after or dry_run(context):
             return run
         tags = self._dependency_tags(self._local(context), name)
-        suffix = ":repair" if (run.run_key or "").endswith(":repair") else ""
+        suffix = REPAIR if is_repair(run.run_key) else ""
         return run.with_replaced_attrs(
             run_key=tags[DEPENDENCY_DAY] + suffix, tags={**(run.tags or {}), **tags}
         )
@@ -403,7 +407,9 @@ def _resume(
     # key. Associate only never-submitted requests with the recovering tick:
     # the daemon then queues the original run ID, selection and partition range.
     if any(
-        not _repair(r) and r.status != dg.DagsterRunStatus.NOT_STARTED for r in runs
+        not is_repair(r.tags.get(RUN_KEY_TAG))
+        and r.status != dg.DagsterRunStatus.NOT_STARTED
+        for r in runs
     ):
         return dg.SkipReason("Already dispatched for this local day")
     at = local.astimezone(UTC).isoformat()
