@@ -14,6 +14,7 @@ from analytics_client_config.run_tags import (
     STARTABLE,
     TIME_SETTING,
 )
+from dlt.pipeline.pipeline import Pipeline
 from dulwich import porcelain
 
 from analytics_ingestion.client_pipes.load import LoadFailed, load_pipe
@@ -59,6 +60,7 @@ def test_a_load_reads_the_published_pipe_into_its_raw_dataset(
         "rows": 250,
     }
     assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 250
+    assert not list((tmp_path / "state").rglob("completed_jobs/*"))
     assert {r.headers["Authorization"] for r in api.requests} == {f"Bearer {TOKEN}"}
 
 
@@ -84,12 +86,36 @@ INCREMENTAL = PIPE.replace(
 UNKEYED = INCREMENTAL.replace("resource_defaults: {primary_key: id}", "")
 
 
+def _pipeline(env: dict[str, str]) -> Pipeline:
+    where = target(env, "helpdesk")
+    dataset = "raw_helpdesk"
+    return where.pipeline(where.pipeline_name(dataset, "api.example.com"), dataset)
+
+
+def test_a_load_finishes_pending_rows_then_reports_only_the_new_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = FakeApi(rows=1).install(monkeypatch)
+    env, _repo = _environment(tmp_path, INCREMENTAL)
+    _ = load_pipe(env, "helpdesk")
+
+    _ = FakeApi(rows=3).install(monkeypatch)
+    pipeline = _pipeline(env)
+    pipe = parse_pipe("helpdesk", INCREMENTAL)
+    _ = pipeline.extract(pipe_source(pipe, {"api_token": TOKEN}))
+    assert pipeline.has_pending_data
+
+    api = FakeApi(rows=6).install(monkeypatch)
+    metadata = load_pipe(env, "helpdesk")
+
+    assert api.requests
+    assert metadata["rows"] == 3
+    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 6
+
+
 def _before_json_change(env: dict[str, str], text: str) -> None:
     pipe = parse_pipe("helpdesk", text)
-    where = target(env, pipe.name)
-    dataset = "raw_helpdesk"
-    pipeline = where.pipeline(where.pipeline_name(dataset, "api.example.com"), dataset)
-    _ = pipeline.run(pipe_source(pipe, {"api_token": TOKEN}))
+    _ = _pipeline(env).run(pipe_source(pipe, {"api_token": TOKEN}))
 
 
 def test_an_old_row_hash_needs_a_safe_first_load_after_changing_json(

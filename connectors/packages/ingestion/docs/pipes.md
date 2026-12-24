@@ -93,8 +93,11 @@ resources:
   ([ADR 0050](../../../docs/adrs/0050-load-a-clients-published-pipes-on-a-schedule.md)).
   Each run reads the file again from the latest commit, never a draft's
   branch, and loads every resource into `raw_<name>` under the same rules as a
-  check, keeping its dlt state so incremental cursors resume. Its run
-  metadata holds the commit, dataset, hosts, tables and row count. A pipe
+  check, keeping its dlt state so incremental cursors resume. Published loads
+  follow the [write policy](adding-a-source.md#write-policy): they finish
+  pending packages before reading the API and remove completed job files.
+  Run metadata holds the commit, dataset, hosts, tables and row count. Only
+  the new read contributes tables and rows, not recovered packages. A pipe
   that is missing or breaks a rule fails only its own run. Listing a pipe
   needs `ANALYTICS_CLIENT_REPO`; without it definitions stop loading. A
   pipe's name may not be a toolkit source's or connector's, such as

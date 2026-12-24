@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Published pipe loads finish pending packages before reading fresh data,
+  count only the new read, remove completed job files and reject unsafe dlt
+  loader settings. Upgrade step: none.
+
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands
   in `connectors/` instead of `pipelines/`. Update automation to use `connectors.yml`,
