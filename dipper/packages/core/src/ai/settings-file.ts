@@ -14,6 +14,7 @@ import {
   AiPrice,
   ProviderId,
   type AiModel,
+  type ChatOffReason,
 } from "./schemas.ts";
 
 /** The regular model when the workspace leaves `models.primary` unset. */
@@ -65,6 +66,9 @@ export const AiProvidersFile = Type.Record(ProviderId, ProviderEntry, {
 
 export const ModelsFile = Type.Object(
   {
+    enabled: Type.Optional(
+      Type.Boolean({ description: "False: an admin turned chat off. Left out, chat is on." }),
+    ),
     primary: Type.Optional(AiModelName),
     fast: Type.Optional(AiModelName),
     fallback: Type.Optional(AiModelName),
@@ -109,6 +113,8 @@ export type AiProvidersSettings = Readonly<Record<string, AiProviderSettings>>;
 
 /** The in-app agent's AI models, from `models` in the file. */
 export interface ClientModels {
+  /** False once an admin turned chat off. Nothing else here changes with it. */
+  readonly enabled?: boolean;
   readonly primary: string;
   readonly fast?: string;
   readonly fallback?: string;
@@ -211,6 +217,27 @@ export function modelsOf(models: Static<typeof ModelsFile> | undefined): ClientM
       ...(router.threshold === undefined ? {} : { threshold: router.threshold }),
     },
   };
+}
+
+/** What Dipper answers in place of a chat, a routine, or anything else that needs its AI. */
+export const CHAT_OFF: Readonly<Record<ChatOffReason, string>> = {
+  not_set_up:
+    "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.",
+  off: "An admin turned AI chat off. An admin can turn it on again in Settings, under AI and API keys.",
+};
+
+/** Why there is no chat, if there is none. A model the server was started with always answers. */
+export function chatOffReason(
+  models: ClientModels | undefined,
+  pinnedModel: string | undefined,
+): ChatOffReason | undefined {
+  if (pinnedModel !== undefined) {
+    return undefined;
+  }
+  if (models === undefined) {
+    return "not_set_up";
+  }
+  return models.enabled === false ? "off" : undefined;
 }
 
 /** Whether simple conversations should go to the fast model, once TypeSafe has a key too. */

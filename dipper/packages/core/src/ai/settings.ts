@@ -19,6 +19,7 @@ import {
   type AiSettings,
 } from "./schemas.ts";
 import {
+  chatOffReason,
   configuredModels,
   DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
@@ -199,13 +200,9 @@ function chatState(
   { models }: AiConfig,
   regular: AiChosenModel,
 ): AiSettings["chat"] {
-  if (context.aiCatalog?.pinnedModel !== undefined) {
-    return "on";
-  }
-  if (models === undefined) {
-    return "off";
-  }
-  return regular.ready ? "on" : "needs_key";
+  const { pinnedModel } = context.aiCatalog ?? {};
+  const answers = pinnedModel !== undefined || regular.ready;
+  return chatOffReason(models, pinnedModel) ?? (answers ? "on" : "needs_key");
 }
 
 function routingOf(
@@ -241,6 +238,7 @@ export async function aiSettings(context: Context, config: AiConfig): Promise<Ai
   const pinnedModel = context.aiCatalog?.pinnedModel;
   return {
     chat: chatState(context, config, regular),
+    enabled: models?.enabled !== false,
     ...(pinnedModel === undefined ? {} : { pinnedModel }),
     regular,
     fast,

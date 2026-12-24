@@ -31,6 +31,14 @@ export type RoutineNotStarted =
       readonly fatal: boolean;
     };
 
+/** Chat is off, so the routine stays as it is, still due. This is no run, and nothing records it. */
+export interface RoutineHeld {
+  readonly outcome: "held";
+  readonly conversation: string | null;
+  /** Why there is no chat, and who can change that. */
+  readonly error: string;
+}
+
 /** A turn that started can wait, report, stay quiet or fail. It cannot be skipped. */
 export type RoutineTurnResult = {
   readonly conversation: string;
@@ -51,6 +59,7 @@ export type RoutineRunResult = RoutineNotStarted | RoutineTurnResult;
 /** Only a turn that started has a result still to come. */
 export type RoutineStart =
   | RoutineNotStarted
+  | RoutineHeld
   | { readonly conversation: string; readonly settled: Promise<RoutineTurnResult> };
 
 export interface RoutineRunOptions {

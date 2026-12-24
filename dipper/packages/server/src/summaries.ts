@@ -19,9 +19,8 @@ export function startSummaries(
   return startMinuteSchedule(
     async () => {
       await agent.refresh();
-      const { summaryWriter } = agent;
-      // No model chosen, or its key is missing: nothing is due until an admin sets it.
-      if (summaryWriter === undefined) {
+      // No model chosen, its key missing, or chat off: nothing is due until an admin changes that.
+      if (agent.summaryWriter === undefined) {
         return 0;
       }
       const { weekStart } = await readClientConfig(config.repoDir);
@@ -29,7 +28,11 @@ export function startSummaries(
         repoDir: config.repoDir,
         weekStart,
         contextOf: async (owner) => {
-          const context = await ownerContext(config, owner, stores);
+          // An admin may turn chat off while a long pass runs.
+          await agent.refresh();
+          const { summaryWriter } = agent;
+          const context =
+            summaryWriter === undefined ? undefined : await ownerContext(config, owner, stores);
           return context && { ...context, now: () => new Date(), summaryWriter };
         },
         report: (error) => {

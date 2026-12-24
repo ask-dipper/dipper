@@ -105,6 +105,24 @@ they [connect the tool](connect-a-tool.md).
 You can also ask Dipper in chat which models you use, or to change them. Keys
 and addresses change only on this page.
 
+### Turn AI chat off
+
+To stop AI for the whole workspace, switch **AI chat** off under **Models** on the
+same page, then confirm. **Ask** stops for everyone, and routines and app
+summaries pause. An answer already under way finishes. Conversations, models,
+keys and limits are kept, and apps, metrics and search work as before.
+
+Switch it on again whenever you like: everything comes back as it was, and a
+routine that missed its time in the last week runs once. A one-time routine more
+than a week late is paused instead, and says why.
+
+While it’s off, you can still change models and use **Try it**. If the page says
+the server was started with a model, chat goes on until whoever hosts your Dipper
+starts it without one.
+
+You can also ask Dipper in chat to turn it off. Chat that is off can’t turn itself
+on again, so an admin does that on this page.
+
 ## Set spending limits
 
 Under **Spending limits** on the same page, enter an amount in US dollars a
