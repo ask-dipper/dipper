@@ -48,7 +48,6 @@ from analytics_ingestion.client_pipes import load as pipe_load
 from analytics_ingestion.client_pipes.code_rules import ALLOWED_IMPORTS
 from analytics_ingestion.client_pipes.code_run import Limits
 from analytics_ingestion.defs import client_pipes as pipe_defs
-from analytics_ingestion.defs import google_sheets_tabs as sheet_tabs_defs
 from analytics_ingestion.defs import raw_look as raw_look_defs
 from analytics_ingestion.defs import (
     source_check,
@@ -58,8 +57,8 @@ from analytics_ingestion.defs import (
     source_table_drop,
     source_table_empty,
 )
+from analytics_ingestion.defs.source_jobs import build_job
 from analytics_ingestion.kit import coverage, raw_look
-from analytics_ingestion.kit.prune import EMPTIED
 from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
 from analytics_ingestion.registry import default_registry
@@ -69,7 +68,7 @@ from tests.source_environment import (
     SOURCES,
     VERACORE_CONNECTION,
 )
-from tests.test_source_contract import load
+from tests.test_source_contract import SOURCE_JOBS, load
 
 SNAPSHOT = Path(__file__).parent / "fixtures" / "contract.json"
 # The fixture client's connection of each connection source; a client names
@@ -84,7 +83,7 @@ CONNECTIONS = {
 # Startable jobs that no source's entry in client.yaml brings; the record
 # lists each source's own under ``startable_jobs.by_source``.
 SHARED_STARTABLE_JOBS = {
-    sheet_tabs_defs.JOB_NAME: "lookup",
+    **dict.fromkeys(SOURCE_JOBS, "lookup"),
     raw_look_defs.JOB_NAME: "lookup",
     source_drop.JOB_NAME: "maintenance",
     source_history_trim.JOB_NAME: "maintenance",
@@ -271,16 +270,21 @@ def raw_look_job() -> dict[str, object]:
     }
 
 
-def google_sheets_tabs_job() -> dict[str, object]:
-    """The job that lists a spreadsheet's tabs, each by ID and title."""
-    loaded = dg.Definitions(jobs=[sheet_tabs_defs.job])
+def source_jobs() -> dict[str, object]:
+    """The jobs sources declare beside their loads, each with its source."""
     return {
-        "name": sheet_tabs_defs.JOB_NAME,
-        "tag": STARTABLE,
-        "settings": typed(describe(loaded, sheet_tabs_defs.JOB_NAME)["settings"]),
-        "max_seconds": sheet_tabs_defs.MAX_SECONDS,
-        "metadata": list(sheet_tabs_defs.METADATA),
-        "tab": ["tab_id", "title"],
+        job.name: {
+            "source": declaration.name,
+            "tag": STARTABLE,
+            "settings": typed(
+                describe(dg.Definitions(jobs=[build_job(job)]), job.name)["settings"]
+            ),
+            "max_seconds": job.max_seconds,
+            "metadata": list(job.reports),
+            "items": {name: list(fields) for name, fields in job.items.items()},
+        }
+        for declaration in default_registry().declarations.values()
+        for job in declaration.jobs
     }
 
 
@@ -326,10 +330,8 @@ def drop_jobs() -> dict[str, object]:
         for source in sorted(HISTORY_TRIM_SOURCES)
     }
     # What a load that the job can confirm reports when it fails.
-    jobs[source_table_empty.JOB_NAME]["refused_load"] = {
-        "refusal_kind": EMPTIED,
-        "failure_metadata": ["refusal_kind", "source", "table"],
-    }
+    refused = dict(source_table_empty.REFUSED_LOAD)
+    jobs[source_table_empty.JOB_NAME]["refused_load"] = refused
     return {"tag": STARTABLE, "jobs": jobs}
 
 
@@ -426,7 +428,7 @@ def fragment(monkeypatch: pytest.MonkeyPatch, root: Path) -> dict[str, object]:
         },
         "client_pipes": client_pipes(),
         "raw_look": raw_look_job(),
-        "google_sheets_tabs": google_sheets_tabs_job(),
+        "source_jobs": source_jobs(),
         "drop_jobs": drop_jobs(),
         "secrets_folder": {
             "variable": SECRETS_ROOT_VARIABLE,

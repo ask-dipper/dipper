@@ -283,8 +283,17 @@ function FormActions({
   mode,
   form,
 }: Omit<FormProps, "loads"> & { readonly mode: Mode; readonly form: Fields }): ReactNode {
+  const emptyAudit =
+    mode === "Timing" &&
+    selected.some((row) => row.audit) &&
+    form.rules.every((rule) => rule.enabled === false);
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+      {emptyAudit ? (
+        <p className="w-full text-[13px] text-fg-2">
+          Keep at least one audit window enabled. To stop starts temporarily, choose Pause or skip.
+        </p>
+      ) : null}
       {selected.some((row) => hasCustomTiming(row.timing.value, Date.now())) ? (
         <Button
           variant="ghost"
@@ -304,7 +313,9 @@ function FormActions({
       </Button>
       <Button
         size="sm"
-        disabled={!selected.length || (mode === "After loads" && !form.parents.length)}
+        disabled={
+          emptyAudit || !selected.length || (mode === "After loads" && !form.parents.length)
+        }
         onClick={() => {
           review(request(selected, mode, form));
         }}

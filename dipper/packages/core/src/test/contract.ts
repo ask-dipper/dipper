@@ -51,7 +51,10 @@ const Published = Type.Object({
     jobs: Type.Record(Type.String(), Type.Object({ settings: Settings })),
   }),
   raw_look: NamedJob,
-  google_sheets_tabs: NamedJob,
+  // Each job a source offers beside its loads. Toolkits up to 8.2.0 publish the one there was, the
+  // lookup of a spreadsheet's tabs, under a key of its own.
+  source_jobs: Type.Optional(Type.Record(Type.String(), Type.Object({ settings: Settings }))),
+  google_sheets_tabs: Type.Optional(NamedJob),
   client_pipes: Type.Object({
     check_job: Type.Intersect([NamedJob, Type.Object({ dataset: Type.String() })]),
     load_job: Type.Object({ name: Type.String() }),
@@ -66,7 +69,7 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
  * to upgrade where Dagster doesn't have it.
  */
-const JOBS_SINCE: Readonly<Record<string, string>> = { source_table_empty: "8.3.0" };
+const JOBS_SINCE: Readonly<Record<string, string>> = { source_table_empty: "9.0.0" };
 
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
@@ -87,9 +90,12 @@ function jobProblems(contract: Published, named: readonly string[]): string[] {
   const jobs = new Map([
     ...Object.entries(contract.dbt_jobs.jobs),
     ...Object.entries(contract.drop_jobs.jobs).map(([name, job]) => [name, job.settings] as const),
-    ...[contract.raw_look, contract.google_sheets_tabs, check].map(
-      ({ name, settings }) => [name, settings] as const,
+    ...Object.entries(contract.source_jobs ?? {}).map(
+      ([name, job]) => [name, job.settings] as const,
     ),
+    ...[contract.raw_look, contract.google_sheets_tabs ?? [], check]
+      .flat()
+      .map(({ name, settings }) => [name, settings] as const),
   ]);
   const names = new Set([...jobs.keys(), lake.move_job, lake.rollback_job]);
   const missing = named.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);

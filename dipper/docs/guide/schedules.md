@@ -41,7 +41,9 @@ for weekends. Choose a time zone and list any dates to skip.
 
 - Windows include the start time but stop before the end time. Split overnight
   hours at midnight. Disable a window to keep it for later, or remove it.
-  Removing the last window leaves no automatic starts. It keeps the source.
+  Removing the last refresh window leaves no automatic starts. It keeps the
+  source. For an audit, keep at least one window enabled or choose **Restore
+  regular timing**. Choose **Pause or skip** for a temporary break.
 - A monthly run on the 31st skips shorter months. The first weekday means
   Monday to Friday, not a holiday calendar.
 - Custom windows skip missing times when clocks go forward and use the second

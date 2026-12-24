@@ -1132,7 +1132,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -1146,7 +1163,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -1274,7 +1308,24 @@
                             "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                           },
                           "calendar": {
-                            "$ref": "#/$defs/calendar"
+                            "allOf": [
+                              {
+                                "$ref": "#/$defs/calendar"
+                              },
+                              {
+                                "properties": {
+                                  "rules": {
+                                    "contains": {
+                                      "properties": {
+                                        "enabled": {
+                                          "const": true
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
                           }
                         }
                       },
@@ -1288,7 +1339,24 @@
                             "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                           },
                           "calendar": {
-                            "$ref": "#/$defs/calendar",
+                            "allOf": [
+                              {
+                                "$ref": "#/$defs/calendar"
+                              },
+                              {
+                                "properties": {
+                                  "rules": {
+                                    "contains": {
+                                      "properties": {
+                                        "enabled": {
+                                          "const": true
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ],
                             "not": {
                               "required": [
                                 "after"
@@ -2095,7 +2163,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -2768,7 +2853,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -2993,7 +3095,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -3007,7 +3126,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -3237,7 +3373,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -3251,7 +3404,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -3486,7 +3656,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -3711,7 +3898,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -3898,7 +4102,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -4123,7 +4344,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -4348,7 +4586,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -4362,7 +4617,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -4591,7 +4863,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -4933,7 +5222,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -5119,7 +5425,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -5306,7 +5629,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -5531,7 +5871,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -5756,7 +6113,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -5770,7 +6144,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -6028,7 +6419,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -6042,7 +6450,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -6606,7 +7031,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -7005,7 +7447,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -7019,7 +7478,24 @@
                       "description": "The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar",
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ],
                       "not": {
                         "required": [
                           "after"
@@ -7432,7 +7908,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -7825,7 +8318,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -8448,7 +8958,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }
@@ -8676,7 +9203,24 @@
                       "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
                     },
                     "calendar": {
-                      "$ref": "#/$defs/calendar"
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/calendar"
+                        },
+                        {
+                          "properties": {
+                            "rules": {
+                              "contains": {
+                                "properties": {
+                                  "enabled": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 }

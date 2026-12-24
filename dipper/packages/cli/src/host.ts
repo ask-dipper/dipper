@@ -90,6 +90,17 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
+    "lake-reader",
+    {
+      usage:
+        "lake-reader --client <client> bucket <s3 prefix> <reader settings file> | disk <volume>",
+      about:
+        "During a lake cutover, point the client's Cube at the lake's new root. For disk, check the volume against the catalog first.",
+      run: ["stack/lake-reader.sh"],
+      picksClient: true,
+    },
+  ],
+  [
     "support",
     {
       usage: "support <workspace address> --as <email>",
@@ -128,7 +139,7 @@ Runs this machine's operator scripts from this checkout of Dipper. <client> is a
 
 ${LINES.join("\n")}
 
-Moving a lake to a bucket has a host step too: lake.prepare copies and verifies it, then docs/new-client.md says which settings to change before host restart.`;
+Moving a lake has host steps: lake.move.start copies and verifies it, then docs/new-client.md says when to run lake-reader during the cutover.`;
 
 /** The client's folder, as stack/web.sh finds it: `clients` holds the ones given by name. */
 function clientDir(client: string, clients: string): { dir: string } | { error: string } {

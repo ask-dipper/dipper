@@ -9,6 +9,7 @@ from analytics_ingestion.definitions import defs
 from analytics_ingestion.defs.sources import defs as orders
 from tests.client_files import write_client
 from tests.source_environment import write_settings
+from tests.test_source_contract import SOURCE_JOBS
 
 
 def test_only_listed_sources_register(
@@ -29,7 +30,7 @@ def test_only_listed_sources_register(
         "raw_upgrade",
         "source_table_drop",
         "source_table_empty",
-        "google_sheets_tabs",
+        *SOURCE_JOBS,
         "raw_look",
         "scaffold_check",
         "source_drop",
@@ -65,7 +66,7 @@ def test_no_listed_source_leaves_the_jobs_that_load_nothing(
     assert {job.name for job in defs().jobs or []} == {
         "source_table_drop",
         "source_table_empty",
-        "google_sheets_tabs",
+        *SOURCE_JOBS,
         "raw_look",
         "scaffold_check",
         "source_drop",

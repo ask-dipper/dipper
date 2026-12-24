@@ -68,7 +68,6 @@ def build_definitions(config: ClientConfig, env: Mapping[str, str]) -> dg.Defini
                 **WORK_LANE,
                 **startable_tags("maintenance"),
                 **DBT_PROJECT,
-                "dagster/max_retries": "0",
             },
         )
         for name, description in (

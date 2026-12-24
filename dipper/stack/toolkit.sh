@@ -95,3 +95,15 @@ toolkit_warehouse() {
   fi
   echo "$warehouse"
 }
+
+# Check with the candidate parser while the previous location is still available
+# to repair the file. No credentials, network, or other client files are needed.
+# toolkit_check <client.yaml> <version>
+toolkit_check() {
+  docker run --rm --pull never --network none \
+    --mount "type=bind,source=$1,target=/etc/analytics/client.yaml,readonly" \
+    --entrypoint analytics-client-config "analytics-ingestion:$2" check /etc/analytics/client.yaml || {
+    echo "Could not validate $1. Nothing was stopped. For an invalid audit calendar, repair it in Dipper before restarting." >&2
+    return 1
+  }
+}

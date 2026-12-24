@@ -38,6 +38,7 @@ from analytics_ingestion.kit.migrated_schema import restore_migrated_schema
 from analytics_ingestion.kit.partitioned import EPOCH
 from analytics_ingestion.kit.prune import (
     CONFIRM_JOB,
+    EMPTIED,
     Listing,
     delete_emptied,
     preview_emptied,
@@ -55,6 +56,11 @@ from analytics_ingestion.registry import default_registry
 JOB_NAME = CONFIRM_JOB
 OP_NAME = "confirm_empty_table"
 METADATA = ("source", "table", "mode", "rows")
+# What a load this job can confirm reports when it fails, for the contract.
+REFUSED_LOAD = {
+    "refusal_kind": EMPTIED,
+    "failure_metadata": ["refusal_kind", "source", "table"],
+}
 
 
 class EmptyTableConfig(dg.Config):

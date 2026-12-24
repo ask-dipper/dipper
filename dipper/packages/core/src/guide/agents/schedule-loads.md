@@ -39,6 +39,8 @@ with `command.describe` before proposing the change.
   schedule's time zone. A tab-specific change overrides its inherited timing.
 - **Windows, pauses, skips, dependencies or a batch:** use `load.schedule.preview`.
   Include one change per schedule, including audits for a whole-load pause.
+  Keep at least one audit window enabled or reset to the preset. Use a timed
+  pause instead of removing every audit start.
   Custom timing replaces existing settings: preserve holds and exceptions. Split overnight
   windows at midnight. The end is exclusive. Respect the minimum gap across windows.
   For undo give undo: latest instead of changes. Review the result before applying.

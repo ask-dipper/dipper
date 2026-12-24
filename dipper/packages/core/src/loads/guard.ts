@@ -11,7 +11,7 @@ import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
-import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
+import type { Load, LoadList, LoadRunner, LoadSchedule, LocationFailure } from "./runner.ts";
 
 /** Tags sent to Dagster for a run started by a person. */
 export function actor(context: Context): Record<string, string> {
@@ -37,13 +37,26 @@ export function trimJobsOf({ trims }: Context): HistoryTrims {
   return required(trims, NO_TRIMS);
 }
 
+/** Read healthy loads and any failed locations in the same Dagster snapshot. */
+export async function loadListing(context: Context): Promise<LoadList> {
+  const failedLocations: LocationFailure[] = [];
+  const loads = await listedLoads(context, undefined, (failure) => {
+    failedLocations.push(failure);
+  });
+  return {
+    loads,
+    ...(failedLocations.length ? { failedLocations } : {}),
+  };
+}
+
 /** Use the same source origins and inclusion rule for discovery, single jobs and batches. */
-export async function listedLoads(context: Context, only?: string): Promise<Load[]> {
+export async function listedLoads(
+  context: Context,
+  only?: string,
+  failed?: (failure: LocationFailure) => void,
+): Promise<Load[]> {
   const runner = loadsOf(context);
-  const loads =
-    only === undefined
-      ? await runner.list(context.signal)
-      : await runner.list(context.signal, only);
+  const loads = await runner.list(context.signal, only, failed);
   return listableLoads(await loadsShown(context, loads));
 }
 

@@ -9,6 +9,7 @@ import analytics_ingestion
 from analytics_ingestion.definitions import defs
 from tests.source_environment import SOURCES, write_environment
 from tests.test_kit import ducklake
+from tests.test_source_contract import SOURCE_JOBS
 
 CHECKS = Path(__file__).parent / "client.yaml"
 
@@ -22,7 +23,7 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     assert {job.name for job in loaded.jobs or []} == {
         "source_table_drop",
         "source_table_empty",
-        "google_sheets_tabs",
+        *SOURCE_JOBS,
         "raw_look",
         "scaffold_check",
         "source_drop",
@@ -79,4 +80,48 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
         "pipe_helpdesk_load",
         "raw_upgrade",
     }
-    assert {name for name, tags in lanes.items() if tags != WORK_LANE} == set()
+    elsewhere = {name for name, tags in lanes.items() if tags != WORK_LANE}
+    assert not elsewhere, (
+        f"{sorted(elsewhere)}: give each job WORK_LANE, or give it CHECK_LANE or "
+        "RULES_LANE (analytics_client_config.run_tags) and name it above"
+    )
+
+
+def test_only_loads_are_ever_run_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The instance relaunches no run, unless its job says so (ADR 0102): a load
+    # once, when it crashes. The backup and the jobs that delete say no
+    # themselves, whatever the instance.
+    after_a_crash = {
+        "dagster/max_retries": "1",
+        "dagster/retry_on_asset_or_op_failure": "false",
+    }
+    never = {
+        "lake_backup",
+        "lake_maintenance",
+        "raw_upgrade",
+        "source_check_drop",
+        "source_drop",
+        "source_history_trim",
+        "source_table_drop",
+    }
+    retries = {
+        job.name: {k: v for k, v in (job.tags or {}).items() if "retr" in k}
+        for job in load_all_definitions(monkeypatch, tmp_path).jobs or []
+    }
+    loads = {name for name in retries if name.endswith("_load")}
+    assert {"pipe_helpdesk_load", "shopify_orders_load"} <= loads
+    assert {name: tags for name, tags in retries.items() if tags} == {
+        **dict.fromkeys(loads, after_a_crash),
+        **dict.fromkeys(never, {"dagster/max_retries": "0"}),
+    }
+
+
+def test_the_backup_age_check_soon_frees_the_rules_lane(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A hung storage call would hold up rules checks of drafts.
+    loaded = load_all_definitions(monkeypatch, tmp_path)
+    job = loaded.resolve_job_def("lake_backup_freshness")
+    assert job.tags["dagster/max_runtime"] == "300"

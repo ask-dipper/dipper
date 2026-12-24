@@ -278,3 +278,40 @@ def test_only_the_shared_declaration_works_out_audit_slots() -> None:
 def test_a_weekly_audit_needs_a_windowed_source() -> None:
     with pytest.raises(ValueError, match="only a windowed source"):
         _ = replace(snowflake.SOURCE, windowed=False, weekly_audit=True)
+
+
+@pytest.mark.parametrize("slot", ["daily", "weekly"])
+@pytest.mark.parametrize(
+    "rules",
+    [[], [{"start": "08:00", "enabled": False}, {"start": "16:00", "enabled": False}]],
+)
+def test_audit_needs_an_enabled_window(slot: str, rules: list[object]) -> None:
+    audit = {"calendar": {"rules": rules}}
+    body = _windowed_schedule({"refresh": "hourly", "audits": {slot: audit}})
+    with pytest.raises(
+        ConfigError,
+        match=rf"schedule\.audits\.{slot}\.calendar\.rules.*enable.*pauseUntil",
+    ):
+        parse(_wrap("sources", "klaviyo", body))
+    with pytest.raises(ValidationError):
+        validate(
+            body, DEFAULT_REGISTRY.blocks["sources.klaviyo"], cls=Draft202012Validator
+        )
+    _both_accept(
+        "pipes",
+        "sample",
+        {"schedule": {"refresh": "daily", **audit}},
+        block="pipes.<pipe>",
+    )
+
+
+def test_audits_allow_a_pause_and_partly_disabled_windows() -> None:
+    daily = {"calendar": {"pauseUntil": "2027-01-02T00:00:00Z"}}
+    rules = [{"start": "08:00", "enabled": False}, {"start": "16:00", "weekdays": [5]}]
+    weekly = {"calendar": {"rules": rules}}
+    audits = {"daily": daily, "weekly": weekly}
+    _both_accept(
+        "sources",
+        "klaviyo",
+        _windowed_schedule({"refresh": "hourly", "audits": audits}),
+    )

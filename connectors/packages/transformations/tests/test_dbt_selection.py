@@ -10,7 +10,12 @@ from typing import cast
 
 import pytest
 import yaml
-from analytics_client_config import CONNECTION_SOURCES, SAMPLE_SOURCES, SOURCE_NAMES
+from analytics_client_config import (
+    CONNECTION_SOURCES,
+    CONNECTORS,
+    SAMPLE_SOURCES,
+    SOURCE_NAMES,
+)
 
 from tests import dbt_selection
 
@@ -269,6 +274,23 @@ def test_dbt_project_gates_are_built_from_the_staging_folders() -> None:
         assert found == enabled, section
     tests = project["data_tests"][name]
     assert tests["shopify_orders"] == {"+enabled": enabled["shopify_orders"]}
+
+
+def test_a_sources_macros_live_in_its_folder() -> None:
+    """A macro of one source, named for it or reading its raw tables, lives in
+    ``macros/<source>/``, never beside the shared ones (ADR 0070)."""
+    root = ROOT / "dbt/macros"
+    folders = {path.name for path in root.iterdir() if path.is_dir()}
+    assert folders <= set(SOURCE_NAMES)
+    names = "|".join(sorted({*SOURCE_NAMES, *CONNECTORS.values()}))
+    # A shared macro's ``snowflake__`` names the warehouse, not the source.
+    owned = re.compile(
+        rf"macro\s+(?:{names})_(?!_)|source\(\s*['\"](?:{names})['\"]", re.IGNORECASE
+    )
+    shared = [
+        path.name for path in root.glob("*.sql") if owned.search(path.read_text())
+    ]
+    assert shared == []
 
 
 # dbt renders a source's properties without the project's macros, so each

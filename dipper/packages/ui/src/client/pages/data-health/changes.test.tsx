@@ -9,6 +9,7 @@ import { FirstSchedule } from "./first-schedule.tsx";
 import { HistoryRunning } from "./history-run.tsx";
 import { useScheduleManager } from "./manage-schedules.tsx";
 import { RunDetails } from "./run-details.tsx";
+import { ScheduleForm } from "./schedule-form.tsx";
 
 const clock = { now: HEALTH_NOW, timezone: "America/New_York" };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -224,7 +225,7 @@ it("confirms an emptied table from its failed load, with the rows named before t
             id: "run-1",
             status: "failed",
             reason: "Nothing pruned.",
-            failure: { details: { refusal_kind: "source_emptied", ...at } },
+            failure: { emptied: at },
           }),
         emptyTable: {
           preview: preview.call,
@@ -263,4 +264,34 @@ it("confirms an emptied table from its failed load, with the rows named before t
   await apply.answer({ ...at, run: { id: "apply-1", status: "queued" } });
   expect(await screen.findByText(/Deleted 1,234 rows of discounts/u)).toBeTruthy();
   expect(read).toBeGreaterThan(2);
+});
+
+it("blocks review while an audit has no enabled windows but permits an empty refresh", () => {
+  const choice = {
+    key: "orders",
+    title: "Orders",
+    load: "orders",
+    location: "ingestion",
+    schedule: "daily",
+    audit: true,
+    timing: { zone: "UTC", cron: "0 6 * * *", value: { rules: [{ start: "06:00" }] } },
+    on: true,
+    when: "Daily",
+  };
+  const form = (audit: boolean) => (
+    <ScheduleForm
+      selected={[{ ...choice, audit }]}
+      loads={[]}
+      review={() => undefined}
+      close={() => undefined}
+    />
+  );
+  const { rerender } = render(form(true));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Window 1" }));
+  expect(button("Review changes").disabled).toBe(true);
+  expect(screen.getByText(/keep at least one audit window enabled/i)).toBeDefined();
+  click("Remove window 1");
+  expect(button("Review changes").disabled).toBe(true);
+  rerender(form(false));
+  expect(button("Review changes").disabled).toBe(false);
 });

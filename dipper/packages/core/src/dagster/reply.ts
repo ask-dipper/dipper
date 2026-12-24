@@ -15,3 +15,11 @@ export function tagValue(tags: Static<typeof Tags> = [], key: string): string | 
 /** Tags as Dagster takes them. */
 export const tagList = (tags: Readonly<Record<string, string>>): Static<typeof Tags> =>
   Object.entries(tags).map(([key, value]) => ({ key, value }));
+
+export const LocationResult = Nullable(
+  Type.Object({
+    __typename: Type.String(),
+    message: Type.Optional(Type.String()),
+    causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
+  }),
+);
