@@ -11,6 +11,8 @@ lets a client name a daily or weekly refresh's time of day, and by
 fast windowed refreshes from described, time-configurable audit schedules.
 [0100](0100-keep-audit-starts-on-custom-calendars.md) amends
 timing within a lane.
+[0104](0104-allow-quarter-hourly-and-half-hourly-refreshes.md)
+amends the lanes and cadences, moving Shopify sessions out of the hourly lane.
 
 ## Context
 

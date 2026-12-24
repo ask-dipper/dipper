@@ -266,6 +266,8 @@ export interface ContextOptions extends SignInServices {
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** Runs scripts. Unset, the config's Docker image does. Tests pass a stand-in. */
+  readonly sandbox?: Context["sandbox"];
   /** The scheduled passes this process opened (schedule/open.ts). */
   readonly schedule?: Context["schedule"];
   /** Updates the stack's database for stack.migrate (storeMigration). */
@@ -413,6 +415,7 @@ export async function contextFor(
     ...renderingOf(config, person.email, surface, now),
     ...options.code,
     ...(options.capture === undefined ? {} : { capture: options.capture }),
+    ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     aiKeys: aiKeysOf(config),
     aiHost: aiHostOf(config),
     aiNetwork: aiNetworkOf(config),

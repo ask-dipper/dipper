@@ -22,6 +22,7 @@ from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.repository import read_pipe_file
 from analytics_ingestion.client_pipes.source import pipe_source, read_secrets
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.writes import open_writes, row_counts
 
 # The client repository's latest commit: what the client has published.
 PUBLISHED = "HEAD"
@@ -53,16 +54,17 @@ def load_pipe(env: Mapping[str, str], name: str) -> Metadata:
         where.pipeline_name(dataset, ",".join(sorted(pipe.hosts))), dataset
     )
     try:
+        writes = open_writes(pipeline)
         source = pipe_source(pipe, secrets)
         for resource in source.resources.values():
             protect_cursor(pipeline, resource)
-        _ = pipeline.run(source)
+        _ = writes.run(source)
     except PipelineStepFailed as error:
         raise LoadFailed(explain(error, pipe.private_values(secrets))) from None
-    info = pipeline.last_trace.last_normalize_info if pipeline.last_trace else None
-    counts = info.row_counts if info else {}
     tables = {
-        table: rows for table, rows in counts.items() if not table.startswith("_dlt")
+        table: rows
+        for table, rows in row_counts(writes.pipeline).items()
+        if not table.startswith("_dlt")
     }
     return {
         "commit": found.commit,

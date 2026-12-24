@@ -22,6 +22,7 @@ import analytics_ingestion
 from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads
 from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.kit.source_job import SourceJob
 from analytics_ingestion.kit.windowed import WindowedSource
 
 Declared = Mapping[str, TTableSchemaColumns]
@@ -77,6 +78,8 @@ class SourceDeclaration:
     job_per_table: bool = False
     # What the windowed rows are, named in schedule descriptions.
     rows: str | None = None
+    # What the source can be asked beside its loads, such as a spreadsheet's tabs.
+    jobs: tuple[SourceJob, ...] = ()
 
 
 @dataclass(frozen=True)

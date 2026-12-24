@@ -12,28 +12,31 @@ import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { messageText, textBlocks } from "../content/blocks.ts";
-import { shownOf, type Called } from "../conversations/shown.ts";
+import { shownAfter, shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
 import { Value } from "typebox/value";
 import { Unasked, type QuestionsState } from "../conversations/docs.ts";
 
-/** A tool call's result, with what the chat shows of it, and the screenshot it took if any. */
+/** A tool call's result, with what the chat shows of it, and the pictures it took if any. */
 function resultItem(
   message: Extract<Message, { role: "toolResult" }>,
   sources: Map<string, Called>,
-  image: ImageRef | undefined,
+  images: readonly ImageRef[],
 ): HistoryItem {
-  if (message.isError) {
-    return { type: "tool_result", callId: message.toolCallId, ok: false };
-  }
+  const ok = !message.isError;
+  const called = sources.get(message.toolCallId) ?? { tool: "" };
   return {
     type: "tool_result",
     callId: message.toolCallId,
-    ok: true,
-    ...shownOf(sources.get(message.toolCallId) ?? { tool: "" }, textBlocks(message.content)),
-    ...(image === undefined ? {} : { image }),
+    ok,
+    ...shownAfter(called, {
+      ok,
+      blocks: textBlocks(message.content),
+      details: message.details,
+      images,
+    }),
   };
 }
 
@@ -68,7 +71,7 @@ function historyOf(
       ];
     }
     case "toolResult":
-      return [resultItem(message, sources, images[0])];
+      return [resultItem(message, sources, images)];
     case "system":
       return [];
   }

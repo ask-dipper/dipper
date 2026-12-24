@@ -5,7 +5,9 @@ Date: 2026-11-17
 ## Status
 
 Accepted by the owner on 2026-11-17. The major-version rule is amended by
-[0076](0076-reserve-major-versions-for-shape-changes.md).
+[0076](0076-reserve-major-versions-for-shape-changes.md). Extended by
+[0101](0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md),
+which says what the job role tag and its values promise.
 
 ## Context
 

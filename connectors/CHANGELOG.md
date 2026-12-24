@@ -26,6 +26,24 @@ first whether an upgrade needs any step.
   Raw `docker compose` and manual deployments bypass preflight. Avoid moving
   a live `nightly` image tag before checking the candidate.
 
+- Fix: Dagster now describes the DuckLake backup and backup freshness schedules.
+  Upgrade step: none.
+
+- Fix: Published pipe loads recover pending packages before reading fresh data,
+  count only the new read and remove completed job files. An append pipe
+  without a cursor can now add two full copies on retry: the pending read
+  and the new one. Each read appends a copy. Previously the retry skipped
+  the new read and could report stale data as fresh. As before, any append
+  can repeat rows after a crash between a warehouse commit and dlt marking
+  the job complete. See [pipe recovery](packages/ingestion/docs/pipes.md).
+  Upgrade step: remove `LOAD__RAISE_ON_FAILED_JOBS=false` and
+  `LOAD__AUTO_ABORT_ON_TERMINAL_ERROR=true` if you set them.
+
+- Fix: Built-in sources no longer fail on every retry if the first extract
+  was interrupted before dlt saved its default schema. Like published pipes,
+  they read again, so the source must be able to replay those rows.
+  Upgrade step: none.
+
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 
@@ -35,6 +53,19 @@ first whether an upgrade needs any step.
 
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
+
+- Breaking: `contract.json` lists the jobs a source offers beside its loads
+  under `source_jobs.<job>`, each with its `source`. The lookup of a
+  spreadsheet's tabs moves from the top-level `google_sheets_tabs` to
+  `source_jobs.google_sheets_tabs`. There `name` is the key, and `tab` is
+  `items.tabs`. The deployed job keeps its name, its settings' names and its
+  reported metadata, and staging models are unchanged. Each setting now takes
+  only text: a run that gives one as `{"env": "<variable>"}` is refused.
+  Upgrade step: update the Dipper checkout that runs `pnpm client:restart`
+  first; the Dipper app it runs can be upgraded before or after. Change any
+  tool of your own that reads `google_sheets_tabs` in `contract.json` to read
+  `source_jobs.google_sheets_tabs`, and any that starts the job with
+  `{"env": ...}` to send the text itself.
 
 - Fix: Dagster now passes `DAGSTER_HOME` and `ANALYTICS_MIGRATION_STATUS_FILE` only
   through the launcher, without copying them into run metadata. Upgrade step: none.
@@ -51,9 +82,18 @@ first whether an upgrade needs any step.
   (`schedule_tags.role_values`), and the metadata labels that a run of
   `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
 
+- Fix: [ADR 0029](docs/adrs/0029-load-every-source-into-local-duckdb.md) now says that
+  `dbt_build` and `dbt_check` leave out toolkit staging whose raw tables are missing,
+  and fail when a client's model needs it. The jobs already worked this way.
+  Upgrade step: none.
+
 - Fix: the guides name the host tools that `scripts/platform` already needed.
   Contributors who run `check` need Python 3.12 or newer (the guides said
   3.10, where `check` fails) and `uv` or `pipx`. Upgrade step: none.
+
+- Fix: the hourly `lake_backup_freshness` job now queues in the `rules` lane and
+  takes turns with rules checks. Before, it had no lane and could take the place
+  kept free for a rules check of a draft. Upgrade step: none.
 
 ## 8.2.0
 
