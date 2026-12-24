@@ -80,7 +80,8 @@ with the client's `reporting_time_zone`:
 - Coverage (`ga4` in `pipelines.coverage`) moves to the end of the window's
   last finished day, in the reporting time zone, once every report has every
   earlier day and each catalog table has loaded; a day still in progress is
-  read but not claimed.
+  read but not claimed. A finished day is claimed while GA4 may still be
+  processing it.
 
 ## Settings
 

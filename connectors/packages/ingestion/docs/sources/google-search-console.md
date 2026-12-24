@@ -65,7 +65,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
 - Coverage (`google_search_console` in `pipelines.coverage`) moves to the end
   of the window's last finished Pacific day, once every table has every
   earlier day, so a reporting zone east of Pacific never claims a Pacific day
-  still in progress. Recent days are fresh data and may still change.
+  still in progress. Recent days are fresh data: one may be claimed before
+  Google has published it, and may still change.
 
 ## Settings
 
