@@ -150,6 +150,8 @@ The reporting layer stays out of the toolkit under ADR 0039.
   ([0055](docs/adrs/0055-look-at-a-raw-dataset-through-a-job.md)).
 - `google_sheets_tabs` lists a spreadsheet's tabs, each by ID and title
   ([0068](docs/adrs/0068-name-a-google-sheets-tab-by-its-id.md)).
+- `bigquery_key_check` and `snowflake_key_check` count a candidate merge key's
+  repeats before a first load ([guide](packages/ingestion/docs/sql-keys.md#run-the-key-check)).
 - `source_table_drop` deletes one table a BigQuery, Snowflake or Google
   Sheets connection no longer lists
   ([0071](docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)).

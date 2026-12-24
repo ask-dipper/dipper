@@ -17,7 +17,7 @@ import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
-import { peersAround, personalMartColumns } from "../model/reads.ts";
+import { factsIn, peersAround } from "../model/reads.ts";
 import { isColumnName, isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 
@@ -146,10 +146,6 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
   const everyGroup = listGroups(await readAccessFile(context.repoDir));
   mustKnowGroups(everyGroup, draft.groups);
   const members = membersRead(model, home, reads.refs);
-  const martPersonal =
-    reads.columns.length > 0
-      ? await personalMartColumns(context.repoDir, home.cube, reads.columns)
-      : new Set<string>();
   const planned = planMember({
     home,
     target: named,
@@ -160,7 +156,7 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
     everyGroup,
     narrowed: draft.groups,
     peers: peersAround(model, home.cube),
-    personalMartColumns: martPersonal,
+    facts: await factsIn(context.repoDir, home.cube, reads.columns),
   });
   const retires = await termsReplacedBy(context, draft);
   return {

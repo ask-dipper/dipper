@@ -21,7 +21,8 @@ interface Base {
 
 /**
  * Works out both sides. When the range reaches today, both sides stop at yesterday, since today's
- * data is incomplete. When that leaves nothing, there is no comparison.
+ * data is incomplete, unless the value sets `includeToday`. When that leaves nothing, there is no
+ * comparison.
  */
 export function resolveComparison(
   value: DateRangeValue,
@@ -33,17 +34,21 @@ export function resolveComparison(
   if (typeof base === "string") {
     return { ok: false, reason: base };
   }
-  const current = { start: base.span.start, end: earlier(base.span.end, today) };
+  const includeToday = value.includeToday === true;
+  const cut = includeToday ? addDays(today, 1) : today;
+  const current = { start: base.span.start, end: earlier(base.span.end, cut) };
   if (current.start >= current.end) {
     return {
       ok: false,
-      reason: "The range has no full day before today, so there is nothing to compare yet.",
+      reason: includeToday
+        ? "The range starts after today, so there is nothing to compare yet."
+        : "The range has no full day before today, so there is nothing to compare yet.",
     };
   }
   return { ok: true, current, comparison: shift(current, compare, base.step, weekStart) };
 }
 
-/** A date input's dates, cut at yesterday while it is compared, so every dataset agrees. */
+/** A date input's dates, cut at yesterday while it is compared unless it includes today, so every dataset agrees. */
 export function inputDates(value: DateRangeValue, today: string, weekStart: Weekday): Resolved {
   const compared =
     value.compare === undefined

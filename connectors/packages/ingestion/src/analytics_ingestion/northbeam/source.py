@@ -40,6 +40,7 @@ a changed export fails the load.
 """
 
 import csv
+import re
 import time
 from collections.abc import Iterator, Mapping
 from datetime import date
@@ -56,6 +57,7 @@ from dlt.sources.helpers.requests import Client
 from dlt.sources.helpers.rest_client.auth import APIKeyAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.redaction import redact, redact_request, redact_response
 from analytics_ingestion.kit.schema import DECLARED_ONLY, Fields, columns
@@ -206,6 +208,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
             "Data-Client-ID": text_value(settings, "client_id"),
             "Accept": "application/json",
         },
+        session=retrying_session(),
     )
 
     def sales() -> Iterator[object]:
@@ -300,11 +303,12 @@ def _poll(api: RESTClient, export_id: str) -> requests.Response:
     try:
         return api.get(f"data-export/result/{export_id}")
     except requests.RequestException as error:
+        failed = type(error).__name__
         status = (
             "" if error.response is None else f" with HTTP {error.response.status_code}"
         )
     # The poll URL contains an untrusted export ID.
-    raise RuntimeError(f"Northbeam export result poll failed{status}")
+    raise RuntimeError(f"Northbeam export result poll failed: {failed}{status}")
 
 
 def _answer(response: requests.Response, what: str) -> dict[str, object] | None:
@@ -369,6 +373,14 @@ def _breakdowns(api: RESTClient) -> list[dict[str, object]]:
     return [{"key": key, "values": by_key[key]} for key in CONTRACT_BREAKDOWNS]
 
 
+# Names in a signed link's query whose values grant access, such as
+# X-Amz-Credential, Signature or sig. Others, such as a date, may also name the file.
+_SECRET = re.compile(
+    r"access.?(key|id)|auth|credential|key|password|secret|signature|token|^sig$",
+    re.IGNORECASE,
+)
+
+
 def _location(link: str, key: str) -> str:
     """Keep the file path but not credentials, even if repeated in the path."""
     try:
@@ -376,7 +388,8 @@ def _location(link: str, key: str) -> str:
     except ValueError:
         return "(invalid URL)"
     host = url.netloc.rsplit("@", 1)[-1]
-    hidden = [key, *(value for _, value in parse_qsl(url.query))]
+    signed = (value for name, value in parse_qsl(url.query) if _SECRET.search(name))
+    hidden = [key, *signed]
     return redact(f"{url.scheme}://{host}{url.path}", hidden)
 
 
@@ -401,7 +414,7 @@ def _rows(
     where = _location(link, key)
     first, last = between
     try:
-        with Client().session.get(link, stream=True) as response:
+        with retrying_session(Client()).get(link, stream=True) as response:
             reader = csv.reader(_lines(response))
             header = next(reader, list[str]())
             if len(header) != len(CSV_FIELDS) or set(header) != set(CSV_FIELDS):

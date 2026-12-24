@@ -130,6 +130,10 @@ Every source also needs:
   echoed credentials with `kit.redaction` before truncating the message and
   add an echo case to `tests/test_source_diagnostics.py`. Otherwise list the
   connector under `without_diagnostics` there.
+  Send every request through a session from `kit.http`: it replaces the reason
+  phrase a default HTTP error quotes, where a provider could repeat a
+  credential. `tests/test_http_reasons.py` checks every source that reads over
+  HTTP and every REST client's `session`.
   Do not add per-source `test_*_dagster.py`
   files (checked by `tests/test_source_architecture.py`), generic `SettingsFile`
   field validation, per-source raw description checks

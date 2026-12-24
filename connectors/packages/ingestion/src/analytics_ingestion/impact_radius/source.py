@@ -35,6 +35,7 @@ from dlt.sources.helpers.rest_client.paginators import PageNumberPaginator
 from analytics_ingestion.impact_radius.source_declaration import (
     SETTINGS as IMPACT_RADIUS,
 )
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import declared, json_object
 from analytics_ingestion.kit.schema import DECLARED_ONLY, text_columns
 from analytics_ingestion.kit.settings_file import text_value
@@ -103,6 +104,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
         base_url=f"{API}{quote(sid, safe='')}/",
         auth=HttpBasicAuth(sid, text_value(settings, "auth_token")),
         headers={"Accept": "application/json", "IR-Version": API_VERSION},
+        session=retrying_session(),
     )
     return impact_radius(client, text_value(settings, "campaign_id"), start, end)
 

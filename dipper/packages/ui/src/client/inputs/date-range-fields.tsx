@@ -5,7 +5,14 @@ import type { ReactNode } from "react";
 import { Calendar } from "../../vendor/shadcn/calendar.tsx";
 import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
-import { localDateOf, dayOf, withUnit, type DateRangeForm } from "./date-range.ts";
+import {
+  localDateOf,
+  dayOf,
+  endsToday,
+  withToday,
+  withUnit,
+  type DateRangeForm,
+} from "./date-range.ts";
 import { Choice } from "./fields.tsx";
 
 export interface FieldsProps {
@@ -17,6 +24,7 @@ export interface FieldsProps {
 
 export function Counted(props: FieldsProps): ReactNode {
   const { form, onChange } = props;
+  const last = form.operator === "in_last";
   return (
     <>
       <div className="flex flex-[1_0_10.5rem] gap-2">
@@ -32,17 +40,49 @@ export function Counted(props: FieldsProps): ReactNode {
         />
         <UnitChoice {...props} plural />
       </div>
-      <label className="flex min-h-6 w-full cursor-pointer items-center gap-2 text-[13px]">
-        <Checkbox
-          className="border-fg-3"
-          checked={form.completed}
-          onCheckedChange={(completed) => {
-            onChange({ ...form, completed: completed === true });
+      {last ? (
+        <Tick
+          checked={endsToday(form)}
+          onChange={(today) => {
+            onChange(withToday(form, today));
           }}
-        />
-        Completed periods only
-      </label>
+        >
+          Include today
+        </Tick>
+      ) : null}
+      {/* The last completed days are the last days without today, so that rule needs one box. */}
+      {last && form.unit === "day" ? null : (
+        <Tick
+          checked={form.completed}
+          onChange={(completed) => {
+            onChange({ ...form, completed, includeToday: false });
+          }}
+        >
+          Completed periods only
+        </Tick>
+      )}
     </>
+  );
+}
+
+interface TickProps {
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+  readonly children: string;
+}
+
+function Tick({ checked, onChange, children }: TickProps) {
+  return (
+    <label className="flex min-h-6 w-full cursor-pointer items-center gap-2 text-[13px]">
+      <Checkbox
+        className="border-fg-3"
+        checked={checked}
+        onCheckedChange={(next) => {
+          onChange(next === true);
+        }}
+      />
+      {children}
+    </label>
   );
 }
 

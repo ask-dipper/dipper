@@ -64,7 +64,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   ...cliTask("model", {
     metric: "List the metrics people can query, with their definitions.",
     segment: "Draft and remove Cube segments, reusable filters on a cube's rows.",
-    cube: "List cubes, change cube settings, draft cubes and views, join cubes, and manage cube access.",
+    cube: "List cubes, change cube settings, draft cubes and views, review columns for personal data, join cubes, and manage cube access.",
     dimension: "Read, draft, and remove Cube dimensions.",
     model: "Rename metrics, segments, dimensions, and cubes across the model and workspace.",
     lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and alerts connect.",

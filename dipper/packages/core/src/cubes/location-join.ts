@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { hashOf } from "../drafts/text-edit.ts";
@@ -6,11 +7,13 @@ import type { Context } from "../command.ts";
 import { loadQuery, type CubeConnection, type Warehouse } from "../cube/client.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
-import { editCube } from "../model/member-edit.ts";
+import { editCube, editPolicy, listMember } from "../model/member-edit.ts";
 import { membersOf, type Located, type ModelCube } from "../model/model.ts";
 import { isPersonal } from "../model/policy.ts";
-import { peersAround } from "../model/reads.ts";
-import { readersOf } from "../model/visibility.ts";
+import { sameColumn, unreviewed } from "../model/column-facts.ts";
+import { lookupsIn } from "../model/lookups.ts";
+import { isKnown, martNameOf, peersAround } from "../model/reads.ts";
+import { peersFlag, readersOf, withoutMember } from "../model/visibility.ts";
 import { warehouseTable } from "../model/warehouse.ts";
 import { addMember, dropDimension } from "../model/write.ts";
 import { requestFor } from "../query/request.ts";
@@ -20,6 +23,7 @@ import {
   isBuiltinMetro,
   isGeography,
   matchLevel,
+  readsPlainly,
 } from "./geo-file.ts";
 import { LATITUDE, LONGITUDE, resolveFields, ZIP } from "./location-fields.ts";
 import { cityKeySql, stateCodeSql, countrySql, usLocationSql } from "./us-location.ts";
@@ -32,7 +36,7 @@ function postalInput(mart: Mart, zip: string) {
   if (!ZIP.test(zip) || field?.pii !== true) {
     throw new CommandError(
       "forbidden",
-      "Use a reviewed ZIP or postal code column marked pii: true. Never expose it as a public dimension.",
+      "Use a ZIP or postal code column marked pii: true. Mark it with cube.review, and never expose it as a public dimension.",
     );
   }
 }
@@ -106,24 +110,57 @@ function checkKeys(location: USLocation, target: string) {
   }
 }
 
-function validate(
+/** Whether the column's own facts, or another cube on the same table, mark it as personal. */
+function isPrivate(
   model: readonly Located[],
   cube: ModelCube,
   mart: Mart | undefined,
-  location: USLocation,
-) {
+  column: string,
+): boolean {
+  return (
+    mart?.columns.some(({ name, pii }) => pii === true && sameColumn(name, column)) === true ||
+    peersFlag(peersAround(model, cube), column)
+  );
+}
+
+/** Where a location's columns are checked: the match it is for says which may stay private. */
+interface Checked {
+  readonly model: readonly Located[];
+  readonly cube: ModelCube;
+  readonly mart: Mart | undefined;
+  readonly location: USLocation;
+  readonly target: string;
+}
+
+/**
+ * A field that only the private lookup reads, which gives people the matched place and never the
+ * value: a ZIP, a coordinate, or a city or state marked personal. A join straight to cities or
+ * states has no lookup, and its key is the value itself.
+ */
+function isLookupOnly({ model, cube, mart, location, target }: Checked, name: string): boolean {
+  const { zip, latitude, longitude, city, state } = location;
+  if (name === zip || name === latitude || name === longitude) {
+    return true;
+  }
+  const looked = target !== "geo_cities" && !(target === "geo_states" && stateOnly(location));
+  return looked && (name === city || name === state) && isPrivate(model, cube, mart, name);
+}
+
+function validate(checked: Checked) {
+  const { model, cube, mart, location } = checked;
   const fields = Object.values(location).filter((name): name is string => typeof name === "string");
   if (new Set(fields.map((name) => name.toLowerCase())).size !== fields.length) {
     throw invalidInput("Use a distinct column for each location field.");
   }
+  const missing = fields.filter((name) => !reviewed(checked, name));
+  if (missing.length > 0) {
+    throw unreviewed(cube.name, missing);
+  }
   for (const name of fields) {
-    if (!reviewed(cube, mart, name)) {
-      throw new CommandError("forbidden", "Use only reviewed columns of this cube's source.");
-    }
     if (name === location.zip && mart) {
       postalInput(mart, name);
     }
-    if (name === location.zip || name === location.latitude || name === location.longitude) {
+    if (isLookupOnly(checked, name)) {
       privateInput(model, cube, name);
     } else {
       checkGeoAccess(model, cube, mart, name);
@@ -131,24 +168,40 @@ function validate(
   }
 }
 
-function reviewed(cube: ModelCube, mart: Mart | undefined, name: string) {
-  if (mart) {
-    return mart.columns.some((col) => col.name === name);
-  }
-  return cube.dimensions?.some((d) => d.sql === name || d.sql === `{CUBE}.${name}`) === true;
+/** A column with known facts, or one a dimension already shows. A ZIP or a coordinate needs facts. */
+function reviewed({ cube, mart, location }: Checked, name: string) {
+  const known = isKnown(mart, name);
+  const { zip, latitude, longitude } = location;
+  return known || (![zip, latitude, longitude].includes(name) && readsPlainly(cube, name));
 }
 
-function sourceOf(cube: ModelCube) {
+/** SQL a person wrote, when it still reads the same inside brackets. */
+function wrapped(cube: ModelCube, sql: string) {
+  const last = sql.slice(sql.lastIndexOf("\n") + 1);
+  if (sql.trimEnd().endsWith(";") || last.includes("--") || /[{}]/.test(sql)) {
+    throw invalidInput(
+      `The SQL of ${cube.name} ends in a semicolon or a comment, or holds braces, so the lookup can't be put around it. Take those out with cube.edit first.`,
+    );
+  }
+  return `(${sql})`;
+}
+
+function sourceOf(cube: ModelCube, mart: Mart | undefined) {
   if (
     cube.sql_table !== undefined &&
     /^[A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)*$/.test(cube.sql_table)
   ) {
     return cube.sql_table;
   }
-  if (warehouseTable(cube) !== undefined && cube.sql !== undefined) {
+  if (cube.sql !== undefined && warehouseTable(cube) !== undefined) {
     return `(${cube.sql})`;
   }
-  throw invalidInput("Use a table-backed cube or a reviewed warehouse cube, not hand-written SQL.");
+  if (cube.sql !== undefined && mart !== undefined && lookupsIn(cube) === undefined) {
+    return wrapped(cube, cube.sql);
+  }
+  throw invalidInput(
+    "Matching needs a cube on a table, or on SQL whose location columns are recorded with cube.review. A cube with lookups can't be matched.",
+  );
 }
 
 function matching(cube: ModelCube) {
@@ -182,9 +235,12 @@ function checkReference(other: Located) {
   }
 }
 
-function martMetadata(mart: Mart | undefined) {
-  return mart ? { mart: mart.name } : {};
+/** The mart the cube was on, which its new SQL no longer says. SQL of its own may name none. */
+function martMetadata(cube: ModelCube, mart: Mart | undefined) {
+  const name = martNameOf(cube) ?? (warehouseTable(cube) === undefined ? undefined : mart?.name);
+  return name === undefined ? {} : { mart: name };
 }
+
 function lookupText(
   home: Located,
   warehouse: Warehouse,
@@ -194,7 +250,7 @@ function lookupText(
 ) {
   const { cube } = home;
   const existing = matching(cube);
-  const from = existing?.from ?? sourceOf(cube);
+  const from = existing?.from ?? sourceOf(cube, mart);
   const sql = usLocationSql({ warehouse, from, location }, existing ? cube.sql : undefined);
   if (existing && sql !== cube.sql) {
     throw invalidInput(
@@ -204,7 +260,7 @@ function lookupText(
   return editCube(home.text, cube.name, {
     own: { sql_table: undefined, sql },
     meta: {
-      ...martMetadata(mart),
+      ...martMetadata(cube, mart),
       us_match: {
         version: 2,
         levels: [...(existing?.levels ?? []), level],
@@ -252,14 +308,13 @@ function validateSource(
   location: USLocation,
   target: string,
 ) {
-  if (
-    cube.extends !== undefined ||
-    (!mart && (location.zip !== undefined || location.latitude !== undefined))
-  ) {
-    throw invalidInput("Automatic matching needs reviewed source columns.");
+  if (cube.extends !== undefined) {
+    throw invalidInput(
+      `${cube.name} extends another cube, so Dipper can't tell what its columns hold. Match the cube it extends instead.`,
+    );
   }
   checkKeys(location, target);
-  validate(model, cube, mart, location);
+  validate({ model, cube, mart, location, target });
 }
 
 export function locationJoin(
@@ -292,7 +347,7 @@ export function locationJoin(
     );
   }
   const edited = lookupText(home, warehouse ?? "duckdb", location, mart, level);
-  const text = addMember(
+  const matched = addMember(
     edited,
     { cube: cube.name, list: "dimensions" },
     {
@@ -303,7 +358,7 @@ export function locationJoin(
       description: `How the US location matched, or why it is excluded from ${level} comparisons.`,
     },
   );
-  return { text, ...coverage };
+  return { text: listMember(matched, cube, dimension), ...coverage };
 }
 
 const MatchMeta = Type.Object({
@@ -315,6 +370,14 @@ const MatchMeta = Type.Object({
     levels: Type.Optional(Type.Array(Type.String())),
   }),
 });
+
+/** The file without the match status, in the cube's dimensions or its access policy. */
+function withoutStatus(text: string, cube: ModelCube, status: string): string {
+  const { access_policy: now = [] } = cube;
+  const { access_policy: next = [] } = withoutMember(cube, "dimensions", status);
+  const dropped = dropDimension(text, cube.name, status);
+  return isDeepStrictEqual(next, now) ? dropped : editPolicy(dropped, cube.name, next);
+}
 
 /** Remove only the unchanged wrapper we installed. The original warehouse
  * projection (including any row filter) stays in the SQL, not public metadata. */
@@ -348,7 +411,7 @@ export async function removeMatching(
       `${name} is used by ${uses.join(", ")}. Remove those uses first.`,
     );
   }
-  const stripped = dropDimension(text, cube.name, status);
+  const stripped = withoutStatus(text, cube, status);
   if (levels.length > 1) {
     return editCube(stripped, cube.name, {
       own: {},

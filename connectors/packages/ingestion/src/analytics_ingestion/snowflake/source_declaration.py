@@ -1,13 +1,18 @@
 """Snowflake connector declaration for ingestion."""
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from analytics_client_config import ClientConfig
 from analytics_client_config.sources import snowflake as snowflake_config
 
 from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.kit.sql_keys import key_check
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import SourceDeclaration
+
+if TYPE_CHECKING:
+    from analytics_ingestion.kit.sql import Database
 
 # One file per connection: snowflake_<connection>.json. Snowflake requires key
 # pairs, not passwords, for service users.
@@ -61,6 +66,21 @@ def _loader(
     )
 
 
+def _database(
+    config: ClientConfig, env: Mapping[str, str], connection: str
+) -> "Database":
+    from analytics_ingestion.snowflake.source import database
+
+    listed = config.sources.connections_of(snowflake_config.SOURCE)
+    return database(env, connection, listed[connection])
+
+
+KEY_CHECK = key_check(
+    "snowflake",
+    "Snowflake bills the connection's warehouse while it runs.",
+    _database,
+)
+
 SOURCE = SourceDeclaration(
     name="snowflake",
     connector="snowflake",
@@ -68,4 +88,5 @@ SOURCE = SourceDeclaration(
     loader=_loader,
     declared_columns=None,
     lists_tables=True,
+    jobs=(KEY_CHECK,),
 )

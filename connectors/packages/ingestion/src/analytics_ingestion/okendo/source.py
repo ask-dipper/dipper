@@ -31,6 +31,7 @@ from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import RESTAPIConfig
 from requests import Response
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.rest import TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource
@@ -116,6 +117,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
+            "session": retrying_session(),
             "auth": HttpBasicAuth(
                 text_value(settings, "user_id"), text_value(settings, "api_key")
             ),

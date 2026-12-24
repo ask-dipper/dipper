@@ -52,6 +52,13 @@ function fixedRange(dates: DatasetResult["current"]["dates"]) {
   return { operator: "between", start: period.first, end: period.last };
 }
 
+/** The comparison to keep on the fixed dates, with today in it if the filter includes today. */
+function comparisonOf({ compare, includeToday }: DateRangeValue) {
+  return compare === undefined
+    ? {}
+    : { compare, ...(includeToday === undefined ? {} : { includeToday }) };
+}
+
 // A derived result reports just one upstream period. Never guess which relative
 // range it belongs to, or resolve a moving window again when the question is sent.
 export function derivedInputs(
@@ -74,7 +81,7 @@ export function derivedInputs(
     }
     return {
       ...inputs,
-      [name]: value.compare === undefined ? fixed : { ...fixed, compare: value.compare },
+      [name]: { ...fixed, ...comparisonOf(value) },
     };
   }
   return inputs;

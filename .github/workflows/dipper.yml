@@ -11,7 +11,7 @@ name: Dipper
 # and scheduled runs run every unit test.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
-# Stable: scheduled and manual runs on main with entries under "## Unreleased" run every check,
+# Stable: scheduled and manual runs on main with entries in dipper/changes/ run every check,
 # including all Python tests. Once they pass, `release` commits VERSION and the changelog, tags
 # the commit v<version> and publishes it. The workflow token's push starts no new run. If only
 # publishing failed, the next run on main can publish the notes from the tag.

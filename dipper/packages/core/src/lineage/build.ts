@@ -50,6 +50,7 @@ const CUBE_DRAFT_KINDS = [
   "cube",
   "cube.access",
   "cube.edit",
+  "cube.review",
   "cube.view",
   "cube.view.edit",
 ] as const;

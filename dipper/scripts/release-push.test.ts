@@ -6,7 +6,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OWN_PATHS, ROOT } from "./checks/files.ts";
 import { NODE } from "./test/node.ts";
 
-const FILES = ["release.ts", "release-push.sh", "checks/changelog.ts", "checks/files.ts"];
+const FILES = [
+  "release.ts",
+  "release-push.sh",
+  "checks/changelog.ts",
+  "checks/changes.ts",
+  "checks/files.ts",
+];
 const IMPORTED = ["checks/last-pass.ts", "checks/py-test.ts"];
 const OURS = "dipper";
 const THEIRS = "connectors/VERSION";
@@ -72,11 +78,9 @@ beforeEach(() => {
     cpSync(resolve(ROOT, "scripts", path), join(other, OURS, "scripts", path));
   }
   write(other, `${OURS}/VERSION`, "0.3.2\n");
-  write(
-    other,
-    `${OURS}/CHANGELOG.md`,
-    "# Changelog\n\n## Unreleased\n\n- A change. Upgrade step: none.\n",
-  );
+  write(other, `${OURS}/CHANGELOG.md`, "# Changelog\n\n## 0.3.2\n\n- Older. Upgrade step: none.\n");
+  write(other, `${OURS}/changes/README.md`, "How to write an entry.\n");
+  write(other, `${OURS}/changes/a-change.md`, "- A change. Upgrade step: none.\n");
   write(other, THEIRS, "8.0.0\n");
   git(other, "add", ".");
   git(other, "commit", "--quiet", "--message", "Tested");
@@ -95,6 +99,13 @@ test("releases the tested commit with its tag", () => {
   expect(onMain("rev-parse", "main^")).toBe(tested);
   expect(onMain("rev-parse", "v0.3.3^{commit}")).toBe(onMain("rev-parse", "main"));
   expect(onMain("show", "main:dipper/VERSION")).toBe("0.3.3");
+  expect(onMain("show", "main:dipper/CHANGELOG.md")).toContain(
+    "## 0.3.3\n\n- A change. Upgrade step: none.\n\n## 0.3.2\n",
+  );
+  // The entry's file goes with the release, and the folder stays for the next one.
+  expect(onMain("ls-tree", "--name-only", "main", "dipper/changes/")).toBe(
+    "dipper/changes/README.md",
+  );
   const notes = readFileSync(join(work, "notes.md"), "utf8").trim();
   expect(onMain("for-each-ref", "refs/tags/v0.3.3", "--format=%(contents)")).toBe(
     `Dipper 0.3.3\n\n${notes}`,
@@ -108,17 +119,18 @@ test("a Dipper Connectors change on main goes under the release commit", () => {
   expect(onMain("show", `main:${THEIRS}`)).toBe("changed");
 });
 
-test.each(["dipper/packages/core/src/index.ts", ".github/workflows/stack.yml"])(
-  "a change to %s on main leaves the release to the next run",
-  (path) => {
-    const moved = push(path);
-    const { status, stdout, stderr } = release();
-    expect([status, stdout]).toEqual([0, ""]);
-    expect(stderr).toContain(path);
-    expect(onMain("rev-parse", "main")).toBe(moved);
-    expect(onMain("tag")).toBe("");
-  },
-);
+test.each([
+  "dipper/changes/another.md",
+  "dipper/packages/core/src/index.ts",
+  ".github/workflows/stack.yml",
+])("a change to %s on main leaves the release to the next run", (path) => {
+  const moved = push(path);
+  const { status, stdout, stderr } = release();
+  expect([status, stdout]).toEqual([0, ""]);
+  expect(stderr).toContain(path);
+  expect(onMain("rev-parse", "main")).toBe(moved);
+  expect(onMain("tag")).toBe("");
+});
 
 test("running it again after the release landed changes nothing", () => {
   release();

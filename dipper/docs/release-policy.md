@@ -12,7 +12,8 @@ can upgrade one without changing the other. Each has a version, changelog and pi
 | Workflow | `dipper.yml` | `connectors.yml` |
 | A client's pin | `DIPPER_VERSION` in `dipper.env` | `TOOLKIT_VERSION` in `toolkit.env` |
 
-Update the changelog for each part you change. GitHub’s “Latest” badge marks the app release.
+Update the changelog for each part you change. Dipper's entries wait in [`dipper/changes/`](../changes/README.md),
+one file per change. GitHub’s “Latest” badge marks the app release.
 Older connector releases keep their `pipelines-v<version>` tags and original folder.
 The app pin determines which [host settings](new-client.md#move-to-dipper-connectors)
 a restart uses. Migrate those settings when upgrading the app, one workspace at a time.
@@ -46,13 +47,14 @@ middle one (1.4.2 to 1.5.0).
 
 ## The changelog
 
-If a merged change missed its required entry, add the missing bullet under `## Unreleased`.
+If a merged change missed its required entry, add the missing bullet in a file in `changes/`.
 On the same line, put `<!-- repairs FULL_SHA -->` immediately before `Upgrade step:`, replacing
 `FULL_SHA` with the original main-branch commit’s full 40-character hash. This only repairs
 that commit’s missing note. It cannot authorize a manual version change.
 
-A change a person would notice adds an entry under `## Unreleased` in `CHANGELOG.md`, in the same
-pull request. The entry says what changed and ends with its upgrade step, or "Upgrade step: none."
+A change a person would notice adds an entry in the same pull request: a file of its own in
+[`changes/`](../changes/README.md), named after the change. Separate files keep open pull requests from conflicting. `CHANGELOG.md` holds
+only released versions, and only a release adds to it. The entry says what changed and ends with its upgrade step, or "Upgrade step: none."
 An entry for a breaking change starts with "Breaking:". Make breaking changes directly and write
 the upgrade step; don't keep the old shape working beside the new one.
 
@@ -64,7 +66,7 @@ adds nothing there.
 
 `pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
 passed: a change to a command's role, effects, or input or output schema, or to the files `pnpm
-client:new` writes (`scripts/client-new/files.ts`), needs a change to `CHANGELOG.md`. Commands are
+client:new` writes (`scripts/client-new/files.ts`), needs a new or changed file in `changes/`. It also refuses a file there that isn't an entry. Commands are
 tracked through `packages/core/command-shapes.json`, one fingerprint of each command's shape,
 without its wording: `pnpm check:changelog --write` updates it. Whether a change is breaking stays
 your call, and decides the next version.
@@ -76,16 +78,17 @@ The [Dipper workflow](../../.github/workflows/dipper.yml) runs after merge, not 
 **Nightly, on each push to main that changes `dipper/`, its workflows or the commit hooks.** The workflow runs checks and selects tests for everything
 since the last passing push. A newer push cancels an older one and includes its changes. After
 the checks pass, the workflow advances the `nightly` tag and updates one GitHub prerelease with
-the tested commit and its `## Unreleased` entries, even if there are none. It never moves the tag
-backwards, changes `VERSION`, clears the changelog or replaces the latest stable release.
+the tested commit and the entries in its `changes/`, even if there are none. It never moves the tag
+backwards, changes `VERSION`, moves the entries or replaces the latest stable release.
 
-**Stable, at 09:47 UTC daily or by starting the workflow on main.** When `## Unreleased` has
+**Stable, at 09:47 UTC daily or by starting the workflow on main.** When `changes/` has
 entries, even if the last push was days ago, the workflow:
 
 1. Runs all checks, every unit test, and every Python test.
 2. Once all of them pass, `scripts/release.ts` picks the next version from the entries, with the
-   rules above, and moves them under `## <version>`, below a new, empty `## Unreleased`.
-3. Commits `VERSION` and `CHANGELOG.md` to `main` as "Release v<version>", tags that commit
+   rules above, moves them to `CHANGELOG.md` under `## <version>`, breaking ones first, and deletes
+   their files.
+3. Commits that to `main` as "Release v<version>", tags that commit
    `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
 A push does not cancel a stable run. If Dipper's own files change on `main` during its checks, the
@@ -211,11 +214,12 @@ independent.
    git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly
    commit=$(git rev-parse --verify 'refs/tags/nightly^{commit}')
    echo "$commit"
-   git show "$commit:dipper/CHANGELOG.md"
+   git grep -h '^' "$commit" -- changes ':!changes/README.md'
+   git show "$commit:./CHANGELOG.md"
    ```
 
 2. Review every upgrade step since the running version, including any intervening stable releases
-   and the fetched commit's `## Unreleased` entries. Check that the commit matches the
+   and the entries in the fetched commit's `changes/`, which the first of these prints. Check that the commit matches the
    [nightly prerelease](https://github.com/ask-dipper/dipper/releases/tag/nightly).
 3. Set `DIPPER_VERSION=nightly` in the client's `dipper.env` and commit the pin. Run
    `pnpm client:restart <client> --nightly-commit "$commit"` in the same shell. If someone

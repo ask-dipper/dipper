@@ -45,7 +45,7 @@ export function resolveFields(
 
 function requiredChoice(): never {
   throw invalidInput(
-    "No single safe location is clear. Specify us_location with the intended fields and country, or name an explicit code column. Never combine different addresses.",
+    "No single safe location is clear. Specify us_location with the intended fields and country, or name an explicit code column. Never combine different addresses. A column nobody has reviewed is never suggested: record it with cube.review.",
   );
 }
 function candidates(cube: ModelCube, mart: Mart | undefined) {

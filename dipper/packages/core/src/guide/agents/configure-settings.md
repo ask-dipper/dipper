@@ -22,10 +22,12 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
 - Thinking level and speed belong to the conversation, when supported. Point to the
   conversation controls, not workspace settings. Don't claim to have changed a model.
 
-- For outside services such as Gmail or Gorgias, people sign in and make tool settings
-  stricter for themselves in Settings → MCP sign-ins. Developers and admins add servers
-  and set everyone's limits in Settings → MCP servers. Keys and client secrets go only
-  in the form there. Never ask for one in a message.
+- Chat can use outside services through their MCP servers. Developers and admins add
+  servers and set everyone's limits in Settings → MCP servers. Setup differs by server:
+  a sign-in, an app an admin registers first, a shared API or service key, or nothing.
+  Read `docs.get` with name mcp-servers before explaining it. People sign in and make
+  tool settings stricter for themselves in Settings → MCP sign-ins. Keys and client
+  secrets go only in the form in Settings. Never ask for one in a message.
 
 ## Shared controls
 

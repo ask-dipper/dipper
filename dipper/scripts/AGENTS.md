@@ -20,10 +20,10 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 - `setup-native.ts` (`pnpm setup:native`) gets the optional Rust library, prebuilt or built here.
 - `acme-data.ts` (`pnpm acme`) fills Acme's lake, and skips that while the lake is current.
 - `client-new.ts` (`pnpm client:new`) makes a new client repo; `acme-repo.ts` makes Acme's copy.
-- `checks/changelog.ts` (`pnpm check:changelog`) checks that `CHANGELOG.md` keeps up with
-  command shapes and new client repos.
+- `checks/changelog.ts` (`pnpm check:changelog`) checks that the entries in `changes/` keep up
+  with command shapes and new client repos. `checks/changes.ts` reads those files.
 - `release.ts` chooses the release channel and writes the notes for the `Dipper` workflow.
-  Only a stable release moves the changelog under a new version
+  Only a stable release moves the entries to `CHANGELOG.md`, under a new version
   ([docs/release-policy.md](../docs/release-policy.md)), and `release-push.sh` puts it on `main`.
   Only CI cuts a release.
 - `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this

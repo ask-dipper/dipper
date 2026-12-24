@@ -54,6 +54,7 @@ from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import Request, Response
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import TableSpec, resource
 from analytics_ingestion.kit.schema import Fields
@@ -158,6 +159,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
+            "session": retrying_session(),
             "auth": BearerTokenAuth(text_value(SETTINGS.read(env), "api_key")),
             "headers": {"Accept": "application/json"},
             # The client's paginator is copied for each list read, so the

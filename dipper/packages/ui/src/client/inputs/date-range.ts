@@ -7,6 +7,25 @@ import {
   type Unit,
   type Weekday,
 } from "@dipper/core/browser";
+import {
+  ArrowLeftFromLineIcon,
+  ArrowLeftIcon,
+  ArrowRightFromLineIcon,
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  CalendarIcon,
+  CalendarOffIcon,
+  CalendarRangeIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  EqualIcon,
+  EqualNotIcon,
+  FastForwardIcon,
+  HistoryIcon,
+  TimerOffIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { Value } from "typebox/value";
 
 export type Operator = DateRangeValue["operator"];
@@ -50,6 +69,27 @@ export const RULE_LABELS: Readonly<Record<Operator, string>> = {
   is_not_null: "Is not empty",
 };
 
+/** Before "All dates", which clears the filter. */
+export const ALL_DATES_ICON: LucideIcon = CalendarIcon;
+
+export const RULE_ICONS: Readonly<Record<Operator, LucideIcon>> = {
+  in_last: HistoryIcon,
+  not_in_last: TimerOffIcon,
+  in_next: FastForwardIcon,
+  in_current: CalendarClockIcon,
+  not_in_current: CalendarOffIcon,
+  is: EqualIcon,
+  is_not: EqualNotIcon,
+  on: CalendarCheckIcon,
+  before: ArrowLeftIcon,
+  on_or_before: ArrowLeftFromLineIcon,
+  after: ArrowRightIcon,
+  on_or_after: ArrowRightFromLineIcon,
+  between: CalendarRangeIcon,
+  is_null: CircleDashedIcon,
+  is_not_null: CircleCheckIcon,
+};
+
 /** The menu's five groups, from Quilt's date filter. */
 export const RULE_GROUPS: readonly { readonly title: string; readonly rules: Operator[] }[] = [
   {
@@ -75,6 +115,8 @@ export interface DateRangeForm {
   readonly count: string;
   readonly unit: Unit;
   readonly completed: boolean;
+  /** Keeps today in a compared range. A range with no comparison reaches today without it. */
+  readonly includeToday: boolean;
   readonly values: readonly string[];
   readonly date: string | null;
   readonly start: string | null;
@@ -87,6 +129,7 @@ const BLANK: DateRangeForm = {
   count: "4",
   unit: "week",
   completed: false,
+  includeToday: false,
   values: [],
   date: null,
   start: null,
@@ -116,12 +159,32 @@ export function ruleOf(form: DateRangeForm): Rule {
   if (typeof fields === "string") {
     return { ok: false, missing: fields };
   }
-  const compare = form.compare === null ? {} : { compare: form.compare };
+  const compare = form.compare === null ? {} : comparisonOf(form.compare, form.includeToday);
   const value: unknown = { operator: form.operator, ...fields, ...compare };
   // Every field but the typed count comes from a list or a calendar, so only the count can fail.
   return Value.Check(DateRangeValue, value)
     ? { ok: true, value }
     : { ok: false, missing: "Enter a whole number from 1 to 1,000." };
+}
+
+const comparisonOf = (compare: Compare, includeToday: boolean): object =>
+  includeToday ? { compare, includeToday } : { compare };
+
+/** Whether an "in the last" rule's dates end today: a comparison stops at yesterday by default. */
+export function endsToday({ completed, compare, includeToday }: DateRangeForm): boolean {
+  return !completed && (compare === null || includeToday);
+}
+
+/** The form ending today, or with the last completed period. */
+export function withToday(form: DateRangeForm, today: boolean): DateRangeForm {
+  return { ...form, completed: !today, includeToday: today };
+}
+
+/** The form with another comparison. A rule that shows it includes today keeps today. */
+export function withCompare(form: DateRangeForm, compare: Compare | null): DateRangeForm {
+  const includeToday =
+    form.operator === "in_last" && form.compare === null ? endsToday(form) : form.includeToday;
+  return { ...form, compare, includeToday };
 }
 
 /** The fields each kind of rule takes from the form, or what it still needs. */

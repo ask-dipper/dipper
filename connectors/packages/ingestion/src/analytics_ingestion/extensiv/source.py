@@ -49,7 +49,7 @@ from analytics_client_config.sources.extensiv import ExtensivConnection
 from dlt.common.configuration import configspec
 from dlt.extract.resource import DltResource
 from dlt.extract.source import DltSource
-from dlt.sources.helpers.requests import Client
+from dlt.sources.helpers.requests import Client, Session
 from dlt.sources.helpers.rest_client.auth import AuthConfigBase
 from dlt.sources.helpers.rest_client.paginators import BasePaginator
 from dlt.sources.rest_api import rest_api_source
@@ -71,6 +71,7 @@ from analytics_ingestion.extensiv.tables import (
 )
 from analytics_ingestion.extensiv.values import exact_numbers, id_or_none, typed
 from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.schema import DECLARED_ONLY
@@ -109,8 +110,10 @@ def source(name: str, connection: ExtensivConnection) -> windowed.WindowedSource
     return windowed.WindowedSource(f"{SOURCE}.{name}", TABLES, window)
 
 
-def session() -> Client:
-    return Client(request_timeout=REQUEST_TIMEOUT_SECONDS, raise_for_status=False)
+def session() -> Session:
+    return retrying_session(
+        Client(request_timeout=REQUEST_TIMEOUT_SECONDS, raise_for_status=False)
+    )
 
 
 @configspec
@@ -143,7 +146,7 @@ class ExtensivAuth(AuthConfigBase):
         return self._token
 
     def _sign_in(self) -> None:
-        response = session().session.post(
+        response = session().post(
             BASE_URL + "AuthServer/api/Token",
             headers={
                 "Authorization": f"Basic {self._basic}",
@@ -202,7 +205,7 @@ def read(
             "base_url": BASE_URL,
             "auth": auth,
             "headers": {"Accept": HAL},
-            "session": session().session,
+            "session": session(),
         },
         "resources": resources,
     }
@@ -281,7 +284,7 @@ def stock(
     customer, facility = int(connection.customer_id), int(connection.facility_id)
 
     def records() -> Iterator[list[object]]:
-        client = session().session
+        client = session()
         checked = ""
 
         def bearer() -> str:

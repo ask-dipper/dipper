@@ -4,6 +4,7 @@
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { FACTS_KEY } from "../model/column-facts.ts";
 import {
   cubesIn,
   findCube,
@@ -44,9 +45,16 @@ function copyOf(metric: YAMLMap, { from, to }: CubeRename): Splice[] {
   return cube === from ? swap(copied, copied.value, `${to}.${name}`) : [];
 }
 
+/** Where the cube's reviewed columns say one points at the renamed cube (model/column-facts.ts). */
+function namedInFacts(cube: YAMLMap, { from, to }: CubeRename): Splice[] {
+  return mapsIn(cube.getIn(["meta", FACTS_KEY], true)).flatMap((fact) =>
+    swap(fact.getIn(["relates_to", "cube"], true), from, to),
+  );
+}
+
 /**
- * Where one cube of a model file names the cube: as itself, as what it extends, in a join, or in
- * the metric one of its own is a copy of.
+ * Where one cube of a model file names the cube: as itself, as what it extends, in a join, in the
+ * metric one of its own is a copy of, or in its reviewed columns.
  */
 function namedInCube(cube: YAMLMap, rename: CubeRename): Splice[] {
   const { from, to } = rename;
@@ -55,6 +63,7 @@ function namedInCube(cube: YAMLMap, rename: CubeRename): Splice[] {
     ...swap(cube.get("extends", true), from, to),
     ...mapsIn(cube.get("joins", true)).flatMap((join) => swap(join.get("name", true), from, to)),
     ...mapsIn(cube.get("measures", true)).flatMap((metric) => copyOf(metric, rename)),
+    ...namedInFacts(cube, rename),
   ];
 }
 

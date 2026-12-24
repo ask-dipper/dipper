@@ -25,6 +25,7 @@ from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 from requests import HTTPError
 
 from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.redaction import redacted_http_error
 from analytics_ingestion.kit.runtime import read_settings
@@ -97,6 +98,7 @@ def rest_client(key: str) -> RESTClient:
         headers=dict(HEADERS),
         auth=auth(key),
         paginator=JSONLinkPaginator(next_url_path="links.next"),
+        session=retrying_session(),
     )
 
 
