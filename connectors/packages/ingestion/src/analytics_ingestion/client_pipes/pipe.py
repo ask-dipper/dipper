@@ -211,7 +211,7 @@ def _merge_key(resource: Mapping[str, object], name: str) -> None:
     if not resource.get("primary_key") and not resource.get("merge_key"):
         raise PipeError(
             f"{name} merges, so it needs a primary_key to match rows on. "
-            "One under columns doesn't count"
+            "If its key is under columns, move it to the resource under the same name"
         )
 
 

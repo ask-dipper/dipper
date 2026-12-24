@@ -106,7 +106,7 @@ function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): st
   });
   return keyless === undefined
     ? undefined
-    : `${keyless.name} merges, so it needs a primary_key to match rows on. One under columns doesn't count.`;
+    : `${keyless.name} merges, so it needs a primary_key to match rows on. If its key is under columns, move it to the resource under the same name.`;
 }
 
 /** What breaks Dipper Connectors' rules for a pipe, in words, or none. */

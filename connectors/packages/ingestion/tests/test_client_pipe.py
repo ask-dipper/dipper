@@ -81,11 +81,12 @@ def test_an_endpoint_may_not_sign_in_by_itself(change: tuple[str, str]) -> None:
         "{write_disposition: {disposition: merge, strategy: upsert}}",
         "{write_disposition: merge, primary_key: []}",
         "{write_disposition: merge, columns: {id: {primary_key: true}}}",
+        "{write_disposition: merge, columns: {day: {merge_key: true}}}",
     ],
 )
 def test_a_merge_without_a_key_is_refused(defaults: str) -> None:
     with pytest.raises(
-        PipeError, match="tickets merges, so .* under columns doesn't count"
+        PipeError, match="tickets merges, so .* to the resource under the same name"
     ):
         _ = parse_pipe("helpdesk", PIPE.replace("{primary_key: id}", defaults))
 

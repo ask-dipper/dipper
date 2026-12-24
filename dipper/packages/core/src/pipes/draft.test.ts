@@ -39,7 +39,7 @@ describe("a sign-in outside client.auth", () => {
 
 describe("a merge", () => {
   const refused = [
-    "tickets merges, so it needs a primary_key to match rows on. One under columns doesn't count.",
+    "tickets merges, so it needs a primary_key to match rows on. If its key is under columns, move it to the resource under the same name.",
   ];
   const merge = { name: "tickets", endpoint: "tickets", write_disposition: "merge" };
 
