@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { findCube, readModel, type Located } from "../model/model.ts";
+import { findCube, readModel, runnableMemberOf, type Located } from "../model/model.ts";
 import { draftedOn } from "../model/open-drafts.ts";
 import { writeChecked } from "../model/publish.ts";
 import { usesOfCube } from "../model-uses.ts";
@@ -29,16 +29,12 @@ function builtOn(model: readonly Located[], name: string): string[] {
   ]);
 }
 
-/** A query of something another cube has, for Cube to run, when the model has any. */
-function checkOf(model: readonly Located[], name: string): CubeQuery | undefined {
-  for (const { cube } of model) {
-    const [measure] = cube.measures ?? [];
-    if (cube.name !== name && measure !== undefined) {
-      return { measures: [`${cube.name}.${measure.name}`], limit: 1 };
-    }
-  }
-  return undefined;
-}
+/** A query of something another cube shows, for Cube to run, when the model has any. */
+const checkOf = (model: readonly Located[], name: string): CubeQuery | undefined =>
+  model
+    .filter(({ cube }) => cube.name !== name && cube.public !== false)
+    .map(({ cube }) => runnableMemberOf(cube))
+    .find((query) => query !== undefined);
 
 /** A removal worked out and not yet made. */
 interface Removal extends RemovedCube {
