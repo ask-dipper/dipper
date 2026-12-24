@@ -76,9 +76,13 @@ export interface Removal {
 function splitOff(whole: string, end: string, above: string, part: string): boolean {
   const wasJoined = end !== "" && whole.includes(end);
   // While the block above still has them all, the refusal takes the end out of it.
-  const moved = !above.includes(whole) && (above + part).includes(whole);
-  return wasJoined && (part.includes(end) || moved);
+  const isCut = wasJoined && !above.includes(whole);
+  return isCut && (part.includes(end) || (above + part).includes(whole));
 }
+
+/** The split-off block as the one the server kept, in the type picked for it since, if any. */
+const asKept = (part: DocumentBlock, kept: DocumentBlock): DocumentBlock =>
+  part.type === "text" ? withWords(kept, part.text) : { ...part, id: kept.id };
 
 /** The block on the page that a split made below another one, if neither list has it. */
 function newBelow(id: string | undefined, page: Blocks, known: Blocks) {
@@ -111,7 +115,7 @@ export function splitAgain(
     const end = textOf(gone);
     // Someone else's words in the block that was put back stay beside the ones on the page.
     if (textOf(kept) === end && splitOff(whole, end, textOf(above), textOf(part))) {
-      back.set(part.id, withWords(kept, textOf(part)));
+      back.set(part.id, asKept(part, kept));
     }
   }
   return back;

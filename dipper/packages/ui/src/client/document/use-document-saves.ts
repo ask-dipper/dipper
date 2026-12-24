@@ -17,7 +17,7 @@ import {
   wordsOf,
   type Removal,
 } from "./document-merge.ts";
-import { blocksOf } from "./document-schema.ts";
+import { blocksOf, idOf } from "./document-schema.ts";
 
 const SAVE_DELAY_MS = 600;
 
@@ -117,6 +117,8 @@ class SaveQueue {
   private removal: Removal | undefined;
   /** Blocks whose words were refused together, to send each on its own. */
   private apart: readonly string[] = [];
+  /** The blank paragraph kept to write on below blocks that someone else added to an empty page. */
+  private line: string | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: SavesOptions, show: (shown: Shown) => void) {
@@ -130,13 +132,32 @@ class SaveQueue {
     this.options = options;
   }
 
-  /** The blocks on the page. The blank paragraph that an empty page opens on is not one of them. */
+  /** The blank paragraph an empty page opens on, which is no block of the document until written in. */
+  private blankLine(): DocumentBlock | undefined {
+    const blocks = blocksOf(this.options.editor.state.doc);
+    const last = blocks.at(-1);
+    const isLine = blocks.length === 1 || last?.id === this.line;
+    const isSaved = this.sent.some(({ id }) => id === last?.id);
+    return isLine && !isSaved && isBlankText(last) ? last : undefined;
+  }
+
+  /** The document's blocks as they are on the page. */
   private page(): readonly DocumentBlock[] {
     const blocks = blocksOf(this.options.editor.state.doc);
-    const [first] = blocks;
-    const isEmpty =
-      blocks.length === 1 && isBlankText(first) && this.sent.every(({ id }) => id !== first?.id);
-    return isEmpty ? [] : blocks;
+    return this.blankLine() === undefined ? blocks : blocks.slice(0, -1);
+  }
+
+  /** The blank line, while the caret waits in it, so typing never goes on in someone else's block. */
+  private lineInUse(): readonly DocumentBlock[] {
+    const { editor } = this.options;
+    const { $head } = editor.state.selection;
+    const line = this.blankLine();
+    // A clear that was refused puts back the person's own blocks, which need no line below them.
+    const wasEmpty = this.sent.length === 0 || this.line !== undefined;
+    const isHere = editor.isFocused && $head.depth > 0 && idOf($head.node(1)) === line?.id;
+    const kept = wasEmpty && isHere ? [line] : [];
+    this.line = kept[0]?.id;
+    return kept;
   }
 
   /** Catches up with the server's blocks once no save is on its way, and saves what waited. */
@@ -180,7 +201,8 @@ class SaveQueue {
     }
     // The server writes a block's fields in its own order, which is no change.
     if (!Value.Equal(next, mine)) {
-      editor.view.dispatch(showBlocks(editor.state, next, renamed));
+      const blocks = [...next, ...this.lineInUse()];
+      editor.view.dispatch(showBlocks(editor.state, blocks, renamed));
       clearHistory(editor);
       onOutside();
     }

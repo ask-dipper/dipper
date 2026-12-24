@@ -46,6 +46,13 @@ describe("splitAgain", () => {
     expect([...splitAgain(before, removal, page)]).toEqual([["n", text("b", "Two more")]]);
   });
 
+  it("keeps the type picked for the new block since the split", () => {
+    const heading: DocumentBlock = { id: "n", type: "heading", level: 1, text: "Two" };
+    expect([...splitAgain(before, removal, [text("a", "One"), heading])]).toEqual([
+      ["n", { ...heading, id: "b" }],
+    ]);
+  });
+
   it("leaves a new block alone when the words are not all there, or someone changed them", () => {
     const without = [text("a", "One"), text("n", "Other")];
     expect(splitAgain(before, removal, without).size).toBe(0);
@@ -54,8 +61,10 @@ describe("splitAgain", () => {
   });
 
   it("leaves a new block alone while the words are still in the block they were joined to", () => {
-    const started = [text("a", "OneTwo"), text("n", "New")];
-    expect(splitAgain(before, removal, started).size).toBe(0);
+    for (const words of ["New", "Two more"]) {
+      const started = [text("a", "OneTwo"), text("n", words)];
+      expect(splitAgain(before, removal, started).size).toBe(0);
+    }
   });
 
   it("leaves a new block alone below one that was removed without a join", () => {

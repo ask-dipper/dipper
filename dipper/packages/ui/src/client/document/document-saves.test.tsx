@@ -427,6 +427,31 @@ describe("typing in a document while the server answers", () => {
     expect(caret()).toEqual([id, "Mine".length]);
   });
 
+  it("keeps the caret out of the first block someone else adds to an empty document", async () => {
+    const { saves, serve } = open([]);
+    const [id] = caret();
+    caretIn(id);
+    await serve([text("theirs", "Theirs")]);
+    expect(lines()).toEqual(["text: Theirs", "text:"]);
+    expect(caret()).toEqual([id, 0]);
+    await serve([text("theirs", "Theirs, longer"), text("more", "More")]);
+    expect(lines()).toEqual(["text: Theirs, longer", "text: More", "text:"]);
+    // The line to write on is nothing to save until there are words in it.
+    leave();
+    expect(saves).toEqual([]);
+    caretIn(id);
+    type("M");
+    expect(saves.map((save) => save.ops)).toEqual([
+      [{ op: "document.block.add", position: 2, block: text(id, "M") }],
+    ]);
+  });
+
+  it("shows only the saved blocks when nobody is writing on the blank paragraph", async () => {
+    const { serve } = open([]);
+    await serve([text("theirs", "Theirs")]);
+    expect(lines()).toEqual(["text: Theirs"]);
+  });
+
   it("saves nothing for the blank paragraph an empty document opens on", async () => {
     const { saves, serve, close } = open([]);
     caretIn(caret()[0]);
