@@ -5,6 +5,7 @@ import { Value } from "typebox/value";
 import { isNode, parseDocument, type Document } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
@@ -319,7 +320,7 @@ export interface DraftState {
   readonly app: App | undefined;
   /** The published app, unless it was never published or its file has problems. */
   readonly published: App | undefined;
-  /** Whether the published file changed since the draft began, besides its settings. */
+  /** Whether the published file changed since, besides its settings, or code the draft replaces. */
   readonly drift: boolean;
   /** Why the draft can't be published. */
   readonly problems: readonly string[];
@@ -357,6 +358,30 @@ export function changedSince(
   );
   const settings = changed.filter((key) => FILE_SETTINGS.includes(key));
   return { settings, drift: changed.length > settings.length };
+}
+
+/**
+ * Whether a file of code that the draft replaces is no longer the one it was when the draft began.
+ * Patches and other files' code apply to the code as it is now, so they lose nothing.
+ */
+function codeChanged(draft: DraftBody, code: CodeFiles): boolean {
+  const was = draft.base.code;
+  if (was === undefined) {
+    return false;
+  }
+  const replaced = draft.entries.flatMap((entry) => {
+    if (entry.kind === "restore") {
+      return [...Object.keys(was), ...Object.keys(code)];
+    }
+    const { op } = entry;
+    return op.op === "component.code"
+      ? Object.keys(op.files ?? {}).map((path) => `components/${op.name}/${path}`)
+      : [];
+  });
+  return replaced.some((path) => {
+    const now = code[path];
+    return was[path] !== (now === undefined ? undefined : hashOf(now));
+  });
 }
 
 /** Why the draft can't be published whatever its changes: the file it is for was taken or lost. */
@@ -410,7 +435,7 @@ export function draftState(
     files,
     app,
     published,
-    drift,
+    drift: drift || codeChanged(draft, code),
     problems: [
       ...gone,
       ...skippedProblems(skipped, titlesIn(published, app)),

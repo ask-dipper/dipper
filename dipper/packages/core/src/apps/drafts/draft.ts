@@ -390,6 +390,12 @@ async function draftToRead(
   return { app, files };
 }
 
+/** What a draft of the app as published starts from. */
+export function publishedBase(text: string, code: CodeFiles): DraftBody["base"] {
+  const hashes = Object.entries(code).map(([path, file]) => [path, hashOf(file)] as const);
+  return { text, hash: hashOf(text), code: Object.fromEntries(hashes) };
+}
+
 /** A draft with no changes yet, on this base. */
 function started(context: Context, id: string, base: DraftBody["base"]): DraftBody {
   const now = context.now().toISOString();
@@ -435,21 +441,21 @@ export async function createAppDraft(
  * A draft with no changes left moves onto the newer published file, so it can't replace what
  * changed there (concept/edit-lifecycle.md#drift).
  */
-function caughtUp(draft: DraftBody, text: string): DraftBody {
-  return draft.entries.length > 0 || draft.base.hash === null || draft.base.hash === hashOf(text)
+function caughtUp(draft: DraftBody, text: string, code: CodeFiles): DraftBody {
+  return draft.entries.length > 0 || draft.base.hash === null
     ? draft
-    : { ...draft, base: { text, hash: hashOf(text) } };
+    : { ...draft, base: publishedBase(text, code) };
 }
 
 function current(context: Context, opened: OpenedAppDraft, id: string): DraftBody | undefined {
   const { draft } = opened.stored;
-  const { text } = opened;
+  const { text, code } = opened;
   if (text === undefined) {
     return draft;
   }
   return draft === undefined
-    ? started(context, id, { text, hash: hashOf(text) })
-    : caughtUp(draft, text);
+    ? started(context, id, publishedBase(text, code))
+    : caughtUp(draft, text, code);
 }
 
 /**

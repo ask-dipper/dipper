@@ -161,6 +161,12 @@ export const DraftBody = Type.Object(
         hash: Type.Union([Type.String(), Type.Null()], {
           description: "The hash of that file as published, or null for an app never published.",
         }),
+        code: Type.Optional(
+          Type.Record(Type.String(), Type.String(), {
+            description:
+              "The hash of each file of its custom components' code then, by its path in the app's folder. Drafts from before Dipper kept these have none.",
+          }),
+        ),
       },
       strict,
     ),
@@ -240,7 +246,7 @@ export const DraftView = Type.Object(
     ),
     drift: Type.Boolean({
       description:
-        "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
+        "Whether the published file, besides its settings, or a file of code the draft replaces changed since the draft began. Publishing replaces those changes with the draft.",
     }),
     problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
     driverTrees: Type.Optional(
