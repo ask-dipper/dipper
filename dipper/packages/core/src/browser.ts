@@ -11,6 +11,7 @@ export {
   AiSettings,
   ChatOffReason,
   TYPESAFE,
+  TYPESAFE_ORIGIN,
   type AiChosenModel,
   type AiKeyStatus,
   type AiModel,
@@ -21,6 +22,10 @@ export {
   type AiRole,
 } from "./ai/schemas.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
+export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
+export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";
+export { fits, type Static, type TSchema } from "./schema/fits.ts";
+export { DeviceCode, DeviceError, DeviceToken, Whose } from "./hosts/device.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { parsedJson } from "./json.ts";

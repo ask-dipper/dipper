@@ -18,7 +18,7 @@
     "prepare": "git config core.hooksPath .githooks && pnpm setup:duckdb",
     "setup:native": "node packages/core/src/cube/build-native.ts",
     "setup:duckdb": "uv run --locked python -c \"import duckdb; [duckdb.install_extension(e) for e in ('ducklake', 'postgres', 'httpfs')]\"",
-    "dipper": "DIPPER_WEB_URL=http://127.0.0.1:5173 node packages/cli/src/launch.ts",
+    "dipper": "node packages/cli/src/launch.ts",
     "support": "node scripts/support.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
     "thread": "node scripts/thread/main.ts",

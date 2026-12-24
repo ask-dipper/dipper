@@ -187,6 +187,7 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 | --- | --- |
 | `/healthz`, `/mcp/healthz`, `/version` | `ok`, `ok`, or the release string. These run before the app's host checks; the proxy still rejects an unknown host. |
 | `/`, app deep links, `/connect`, `/connect/allow`, `/connect/device`, static assets, `/docs/` | Public shell, sign-in or documentation, not the person's dashboards or results. |
+| `/cli/dipper.mjs`, `/cli/install.sh` | The `dipper` command for people’s own computers and its installer. Dipper’s published code with this address in it, and nothing of the client’s. |
 | `/favicon.ico` | Dipper’s bird, served as an image without signing in. Check the content type, not just 200: a missing file can return the app HTML instead. |
 | `/connect/mcp` | The public shell. Providers of outside [MCP servers](guide/mcp-servers.md) send people back here after they sign in, with a one-time code in the query. Only the signed-in person who started that sign-in can finish it. |
 | `/connect/mcp-client.json` | Dipper's name, address and redirect address as JSON, for providers that read it in place of a registration. Nothing private. Served only when `DIPPER_PUBLIC_URL` is set. Their servers fetch it, so put no login or challenge in front. |

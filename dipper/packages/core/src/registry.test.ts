@@ -78,7 +78,7 @@ describe("the registry's command lines", () => {
   });
 });
 
-/** Where a command's result names a run in Dagster it started (followed.ts). */
+/** Where a command's result names a run in Dagster it started (following.ts). */
 const RUN_KEYS = ["run", "drop", "historyLoad", "projectCheck", "build"];
 /** Commands that return details about a preexisting run. */
 const EXISTING_RUN = new Set([

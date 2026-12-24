@@ -12,6 +12,7 @@ import {
   openMcpServers,
   readConfig,
   THINKING_LEVELS,
+  writeServerAddress,
   ThinkingLevel,
   type Config,
   type McpServers,
@@ -147,6 +148,8 @@ await runUntilShutdown(async (resources, shutdown) => {
     stops.push(startHomeMirror(config, stores, homeMirror));
   }
   if (config.webUrl !== undefined) {
+    // Where the CLI on this machine sends its commands, whichever port this server took.
+    resources.defer(await writeServerAddress(config, config.webUrl));
     log("info", "web_server_started", { url: config.webUrl });
   }
 });

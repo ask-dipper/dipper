@@ -23,6 +23,9 @@ export const ProviderId = Type.String({
 /** TypeSafe, which serves Jev. It holds a key like a provider's and serves no chat models. */
 export const TYPESAFE = "typesafe";
 
+/** Where Jev's key goes. */
+export const TYPESAFE_ORIGIN = "https://api.typesafe.ai";
+
 /** An AI model as provider/model. */
 export const AiModelName = Type.String({
   pattern: "^[a-z0-9][a-z0-9-]*/\\S+$",

@@ -49,13 +49,19 @@ export const appEdit = defineCommand({
 
 ## The CLI
 
-Everything Dipper does is a command, and the CLI has every one of them. Dipper is a command line with other surfaces on top, so a flag that keeps a command for one place, such as the chat, agents, or a signed-in browser, never hides it from the CLI.
+Everything Dipper does is a command, and the `dipper` CLI has every one of them. Dipper is a command line with other surfaces on top, so a flag that keeps a command for one place, such as the chat, agents, or a signed-in browser, never hides it from the CLI. It runs a command and prints its envelope, and works the same on a hosted Dipper as on a stack on this machine.
 
-- **From anywhere.** On the server's own machine the CLI names a person with `--as`. On any other computer, `dipper login` signs it in to a hosted Dipper as the person, so they, or an agent on their machine, work on it from there ([hosting](hosting.md#the-cli-and-the-web-server)).
+- **On another machine.** `dipper login <address>` signs the CLI in to a hosted Dipper as the person, who approves it in a browser, so they, or an agent on their machine, work on it from there ([hosting](hosting.md#signing-in-from-the-cli)). The CLI keeps the credential in `~/.config/dipper/credentials.json`, which only they can read. `dipper hosts`, `--host`, and `DIPPER_HOST_URL` choose between several, `dipper status` proves the sign-in works, and `dipper logout` ends it on the server too.
+- **In a script.** `DIPPER_TOKEN` sends a personal token in place of a saved sign-in ([access](access.md)). When `DIPPER_HOST_URL` is set the token goes only there, never to another host named with `--host`.
+- **On the stack's machine.** `--as <email>` names the person. The command runs on the stack's web server when one is up, with the operator's credential ([hosting](hosting.md#the-cli-and-the-web-server)), so work that lives in its process is reached too. With no server, one that doesn't take the credential, or one without the command, it runs in the CLI's own process. `--local` always does. `--as` with a named host is refused, never quietly ignored.
 - **The credential sets the limit.** `dipper login --read-only` and a personal token only read. They can't make a change, run code, write a [dynamic summary](apps.md#dynamic-summaries), or reach tokens and keys.
+- **The credential stays with its host.** The CLI refuses plain HTTP except to this machine, follows no redirect, opens only the host's own approval page, and never prints a credential. When a connection breaks after a command was sent, it says the command may have run and doesn't send it again.
 - **It doesn't ask.** Whoever runs a write on the CLI has decided to, so it runs at once, with the same role checks and in-use refusals as anywhere. That holds for a tool of an outside [MCP server](mcp-servers.md#what-may-run) set to Ask first too.
-- **Secrets are typed, not passed.** A command that takes one, such as `source.key.set`, `ai.key.set`, or `mcp.secret.set`, runs on the CLI and in the web app, and on no surface an AI model answers from.
+- **Secrets are typed, not passed.** A command that takes one, such as `source.key.set`, `ai.key.set`, or `mcp.secret.set`, runs on the CLI and in the web app, and on no surface an AI model answers from. At a terminal those three ask for the secret without showing what is typed, say where it goes, and ask for a yes, as the forms in the app do ([connectors](connectors.md)). A script gives the whole input in a file or on standard input. A secret never needs to be an argument, which the shell's history keeps.
 - **What needs the web server says so.** Run where no web server is, such a command is refused for that reason, never for a missing database or email.
+- **Help is the server's.** On another Dipper, `dipper help` and `--help` come from its `command.list` and `command.describe`, so a newer or older one is described as it is.
+- **Files.** `--out <path>` writes the file a command's result holds, such as a CSV, PNG, PDF, or screenshot, and prints its path, type, and size in its place. `--out -` writes the file itself to standard output. From a web server, a dataset's CSV arrives in pieces and is never whole in memory. A download cut short leaves no file.
+- **Installing it.** Every Dipper serves its own client at `/cli/dipper.mjs`, one file that needs only Node, and `/cli/install.sh`, which puts it in `~/.local/bin`. The client holds no command registry and nothing a stack needs, so it can only act through a server.
 
 ## Namespaces
 

@@ -1,56 +1,27 @@
-// The dipper command, apart from the process it runs in: a thin adapter that runs commands from @dipper/core and prints the envelope.
-// Away from a stack it has no database, so its calls aren't recorded as usage events and it keeps
-// no pins. With the stack's database set (DIPPER_AUTH_DATABASE_URL, with the other sign-in
-// settings), each call is recorded there, as on the web server. `validate` and `feedback-review`
-// aren't commands a client's person runs, so neither is recorded. main.ts runs it on the process's
-// arguments; tests call it here, since starting a process for each test is slow.
-import { readFileSync } from "node:fs";
-import type { Readable, Writable } from "node:stream";
-import { setTimeout as delay } from "node:timers/promises";
+// The dipper command, apart from the process it runs in: it sends each command to a Dipper and
+// prints the envelope. A command goes to a hosted Dipper the person signed in to (remote/), or with
+// --as to this machine's own stack (local.ts). `validate` and `feedback-review` aren't commands a
+// client's person runs, so neither is recorded. main.ts runs it on the process's arguments; tests
+// call it here, since starting a process for each test is slow. The client people install on their
+// own computers starts at remote-main.ts instead, without the command registry.
 import {
   commandDefinition,
   commandsFor,
   contextFor,
-  failure,
   postgresStores,
   readConfig,
   reviewSince,
   reviewText,
-  runCommand,
   validateRepo,
-  version,
-  CommandError,
   type AppEditHelpQuery,
-  type Config,
-  type Context,
-  type Envelope,
   type McpProfile,
-  type OpenStores,
 } from "@dipper/core";
-import { parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
-import { writeExportFile } from "./export-out.ts";
-import { help, USAGE } from "./help.ts";
-import { allSucceeded, waitOnRuns } from "./wait.ts";
-
-/** Where the CLI reads its settings and prints. */
-export interface Io {
-  /** The environment the settings come from. Left out, the process's. */
-  readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly out: (text: string) => void;
-  readonly err: (text: string) => void;
-  /** How --wait waits between reads of a run. Left out, it waits that long. */
-  readonly pause?: (ms: number) => Promise<void>;
-  /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
-  readonly streams?: { readonly input: Readable; readonly output: Writable };
-}
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-/** Prints an error, or a message already in words. */
-const complain = (io: Io, error: unknown): void => {
-  io.err(`dipper: ${messageOf(error)}`);
-};
+import { REVIEW, type Arguments } from "./arguments.ts";
+import { runCall } from "./execute.ts";
+import { help } from "./help.ts";
+import { argumentError, CallError, complain, reportFailure, type Io, type Output } from "./io.ts";
+import { localCaller, localConfig, openStores } from "./local.ts";
+import { runShared } from "./shared-main.ts";
 
 async function showHelp(
   io: Io,
@@ -62,11 +33,9 @@ async function showHelp(
   let scoped;
   try {
     if (email !== undefined) {
-      const context = await contextFor(readConfig(io.env), email, {
-        name: "cli",
-        via: "process",
-        scope: "write",
-      });
+      const { config } = await localConfig(io);
+      const surface = { name: "cli", via: "process", scope: "write" } as const;
+      const context = await contextFor(config, email, surface);
       scoped = commandsFor(context);
     }
   } catch (error) {
@@ -80,172 +49,6 @@ async function showHelp(
   }
   io.out(result.text);
   return 0;
-}
-
-function parseInput(
-  text: string | undefined,
-  json: boolean,
-): { ok: true; input: unknown } | ReturnType<typeof failure> {
-  if (text === undefined) {
-    return { ok: true, input: {} };
-  }
-  try {
-    const input: unknown = JSON.parse(text);
-    return { ok: true, input };
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return failure(
-        "invalid_input",
-        json ? "The input isn't valid JSON." : `The input isn't valid JSON: ${error.message}`,
-      );
-    }
-    throw error;
-  }
-}
-
-/**
- * The stack's usage events and pins, when its database is set. They open without changing its
- * tables, which only the web server does as it starts. A database that can't be reached, or is
- * behind the code, is a warning: the command still runs, unrecorded.
- */
-async function openStores(config: Config, io: Io): Promise<OpenStores | undefined> {
-  if (config.auth === undefined) {
-    return undefined;
-  }
-  try {
-    return await postgresStores(config.auth.databaseUrl, (error) => {
-      io.err(`dipper: this call wasn't recorded as usage: ${messageOf(error)}`);
-    });
-  } catch (error) {
-    io.err(`dipper: usage and pins are off, without the database: ${messageOf(error)}`);
-    return undefined;
-  }
-}
-
-/** A call to run as a person. */
-interface Call {
-  readonly email: string;
-  readonly name: string;
-  readonly text: string | undefined;
-  /** True with --wait: wait for the runs the command starts to end. */
-  readonly wait: boolean;
-  /** Output file path for export.app --out. */
-  readonly out?: string | undefined;
-}
-
-type Output = Io & { readonly json: boolean };
-
-function outputEnvelope(io: Io, envelope: Envelope): number {
-  io.out(JSON.stringify(envelope, null, 2));
-  return envelope.ok ? 0 : 1;
-}
-
-function reportFailure(io: Output, code: Parameters<typeof failure>[0], message: string): number {
-  if (io.json) {
-    return outputEnvelope(io, failure(code, message));
-  }
-  complain(io, message);
-  return 1;
-}
-
-async function closeStores(stores: OpenStores | undefined, io: Output): Promise<void> {
-  try {
-    await stores?.close();
-  } catch (error) {
-    if (!io.json) {
-      throw error;
-    }
-    io.err(`dipper: Couldn't close the usage database: ${messageOf(error)}`);
-  }
-}
-
-/**
- * Waits on the runs a command started, then prints its envelope with how each ended. Fails unless
- * every one succeeded.
- */
-async function waitAndOutput(
-  input: unknown,
-  envelope: Extract<Envelope, { ok: true }>,
-  context: Context,
-  io: Output,
-): Promise<number> {
-  try {
-    const runs = await waitOnRuns({ input, result: envelope.result }, context, {
-      pause: io.pause ?? delay,
-      say: (text) => {
-        complain(io, text);
-      },
-    });
-    io.out(JSON.stringify({ ...envelope, runs }, null, 2));
-    return allSucceeded(runs) ? 0 : 1;
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return reportFailure(
-        io,
-        error.code,
-        `The command started its run, but reading how it stands failed: ${error.message}`,
-      );
-    }
-    throw error;
-  }
-}
-
-async function run({ email, name, text, wait, out }: Call, io: Output): Promise<number> {
-  const parsed = parseInput(text, io.json);
-  if (!parsed.ok) {
-    return outputEnvelope(io, parsed);
-  }
-  let context;
-  let stores;
-  try {
-    const config = readConfig(io.env);
-    stores = await openStores(config, io);
-    const report = (error: unknown) => {
-      complain(io, error);
-    };
-    context = await contextFor(
-      config,
-      email,
-      { name: "cli", via: "process", scope: "write" },
-      { report, stores },
-    );
-  } catch (error) {
-    await closeStores(stores, io);
-    return reportFailure(
-      io,
-      error instanceof CommandError ? error.code : "not_set_up",
-      messageOf(error),
-    );
-  }
-  try {
-    const envelope = await runCommand(name, parsed.input, context);
-    if (!envelope.ok) {
-      return outputEnvelope(io, envelope);
-    }
-    if (out !== undefined) {
-      const saved = writeExportFile(out, envelope);
-      return saved.ok
-        ? outputEnvelope(io, { ok: true, result: saved.written })
-        : reportFailure(io, "invalid_input", saved.message);
-    }
-    if (wait) {
-      // Finish polling before the finally block closes the stores in this context.
-      return await waitAndOutput(parsed.input, envelope, context, io);
-    }
-    return outputEnvelope(io, envelope);
-  } catch (error) {
-    if (!io.json) {
-      throw error;
-    }
-    complain(io, error);
-    return reportFailure(
-      io,
-      "upstream",
-      "The command ended unexpectedly. A change may already have taken effect.",
-    );
-  } finally {
-    await closeStores(stores, io);
-  }
 }
 
 const MCP_USAGE =
@@ -281,7 +84,7 @@ async function runMcp(args: Arguments, io: Io): Promise<number> {
   };
   let stores;
   try {
-    const config = readConfig(io.env);
+    const { config } = await localConfig(io);
     await contextFor(config, email, { name: "mcp", scope, profile });
     stores = await openStores(config, io);
     const { localMcp } = await import("@dipper/mcp-server");
@@ -366,10 +169,6 @@ async function validate(io: Io): Promise<number> {
   return failed === 0 ? 0 : 1;
 }
 
-function argumentError(io: Output, message: string): number {
-  return reportFailure(io, "invalid_input", io.json ? message : `${message}\n\n${USAGE}`);
-}
-
 /** The two operator commands take neither a workspace identity nor command input. */
 async function runOperator(
   { action, values, positionals }: Arguments,
@@ -388,29 +187,15 @@ async function runOperator(
   return action === REVIEW ? review(io, values.days) : validate(io);
 }
 
-async function runWithFile(file: string, call: Call, io: Output): Promise<number> {
-  if (call.text !== undefined) {
-    return argumentError(io, "Use inline JSON or --input-file, not both.");
-  }
-  let text;
-  try {
-    text = readFileSync(file === "-" ? 0 : file, "utf8");
-  } catch (error) {
-    return reportFailure(io, "invalid_input", `Couldn't read JSON input: ${messageOf(error)}`);
-  }
-  return run({ ...call, text }, io);
-}
-
-function checkWorkspaceFlags(
-  name: string,
-  values: Arguments["values"],
-  io: Output,
-): number | undefined {
-  if (values.profile !== undefined || values["read-only"] === true) {
-    return argumentError(io, "--profile and --read-only are only for mcp.");
-  }
-  if (values.out !== undefined && name !== "export.app") {
-    return argumentError(io, "--out is only for export.app.");
+/** Runs a command on this machine's stack. */
+async function runWorkspace(args: Arguments, io: Output): Promise<number> {
+  const { values, positionals } = args;
+  const [name] = positionals;
+  if (name === undefined || values.as === undefined) {
+    return argumentError(
+      io,
+      "Name a workspace command and --as <email>, or run dipper login <address> to use a Dipper on another machine.",
+    );
   }
   const command = commandDefinition(name);
   if (values.wait === true && command !== undefined && command.starts !== "run") {
@@ -419,50 +204,25 @@ function checkWorkspaceFlags(
       `--wait is only for commands that start a run, such as load.start or draft.check. ${name} starts none.`,
     );
   }
-  return undefined;
-}
-
-async function runWorkspace({ values, positionals }: Arguments, io: Output): Promise<number> {
-  const [name, text] = positionals;
-  if (name === undefined || positionals.length > 2 || values.as === undefined) {
-    return argumentError(io, "Name a workspace command and --as <email>.");
-  }
-  const flagError = checkWorkspaceFlags(name, values, io);
-  if (flagError !== undefined) {
-    return flagError;
-  }
-  const call = { email: values.as, name, text, wait: values.wait === true, out: values.out };
-  const file = values["input-file"];
-  return file === undefined ? run(call, io) : runWithFile(file, call, io);
-}
-
-/** Runs the CLI on its arguments, and returns its exit code. */
-export async function main(args: string[], io: Io): Promise<number> {
-  let parsed;
+  let caller;
   try {
-    parsed = parse(args);
+    caller = await localCaller(values.as, { inProcess: values.local === true }, io);
   } catch (error) {
-    if (error instanceof TypeError) {
-      return argumentError({ ...io, json: wantsJson(args) }, error.message);
+    if (error instanceof CallError) {
+      return reportFailure(io, error.code, error.message);
     }
     throw error;
   }
-  return dispatch(parsed, { ...io, json: parsed.values.json === true });
+  try {
+    return await runCall(args, caller, io);
+  } finally {
+    await caller.close();
+  }
 }
 
 async function helpFor({ values, positionals }: Arguments, io: Output): Promise<number> {
   const [name, text] = positionals;
   const target = name === "help" ? text : name;
-  if (
-    values.days !== undefined ||
-    values["input-file"] !== undefined ||
-    positionals.length > (name === "help" ? 2 : 1)
-  ) {
-    return argumentError(io, "Help takes one namespace or command and no input.");
-  }
-  if (values.all === true && target !== undefined) {
-    return argumentError(io, "Use --all without a namespace or command.");
-  }
   return showHelp(io, target, values.all === true, values.as, {
     op: values.op,
     component: values.component,
@@ -472,36 +232,21 @@ async function helpFor({ values, positionals }: Arguments, io: Output): Promise<
   });
 }
 
-function showVersion({ values, positionals }: Arguments, io: Output): number {
-  if (positionals.length > 0 || Object.keys(values).length > 1) {
-    return argumentError(io, "Use --version on its own.");
-  }
-  io.out(version);
-  return 0;
-}
-
-async function dispatch(args: Arguments, io: Output): Promise<number> {
-  const { action, values } = args;
-  if (args.unsupportedJsonFlag) {
-    return argumentError(io, "--json is only for running workspace commands.");
-  }
-  if (action === "version") {
-    return showVersion(args, io);
-  }
+/** Runs a call on this machine's own stack. */
+async function runLocal(args: Arguments, io: Output): Promise<number> {
+  const { action } = args;
   if (action === "help") {
     return helpFor(args, io);
-  }
-  if (values.all === true) {
-    return argumentError(io, "--all is only for help.");
   }
   if (action === "mcp") {
     return runMcp(args, io);
   }
-  if (values.days !== undefined && action !== REVIEW) {
-    return argumentError(io, "--days is only for feedback-review.");
-  }
-  if (action === "validate" || action === REVIEW) {
-    return runOperator(args, io);
-  }
-  return runWorkspace(args, io);
+  return action === "validate" || action === REVIEW
+    ? runOperator(args, io)
+    : runWorkspace(args, io);
+}
+
+/** Runs the CLI on its arguments, and returns its exit code. */
+export async function main(args: string[], io: Io): Promise<number> {
+  return runShared(args, io, runLocal);
 }

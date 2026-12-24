@@ -103,7 +103,7 @@ flowchart TB
 What to notice:
 
 - The **web server** handles browser commands, chat and `/mcp` in one Node process.
-  The **CLI** can run a command directly or serve the same MCP tools over stdio with `dipper mcp`.
+  The **CLI** runs a command through a web server, here or on another machine, or directly, and can serve the same MCP tools over stdio with `dipper mcp`.
 - **The web client composes `@dipper/charts` with application data.** The renderer has no
   Dipper package dependencies. The agent, MCP server, and CLI each reach commands through
   `@dipper/core`.
@@ -387,7 +387,11 @@ Choose the surface that made the call.
 
 - **CLI** — `pnpm dipper` starts in [launch.ts](packages/cli/src/launch.ts), which loads stack
   settings only when needed. [main.ts](packages/cli/src/main.ts) connects the terminal to
-  [cli.ts](packages/cli/src/cli.ts). Follow `main` → `dispatch` → `runWorkspace` → `run`.
+  [cli.ts](packages/cli/src/cli.ts). Follow `main` → `runShared` → `runLocal` → `runCall`. A call for
+  another machine goes from [shared-main.ts](packages/cli/src/shared-main.ts) to
+  [remote/](packages/cli/src/remote/server.ts) and over HTTP. The client people install starts at
+  [remote-main.ts](packages/cli/src/remote-main.ts), which the web server bundles in
+  [cli-download.ts](packages/server/src/cli-download.ts).
 - **Browser** — `post` in [api.ts](packages/ui/src/client/api.ts) sends a command to
   `POST /api/commands/:name`. [commandRoutes](packages/server/src/commands.ts) identifies the
   caller and builds the command context. See the [client](packages/ui/ARCHITECTURE.md) and

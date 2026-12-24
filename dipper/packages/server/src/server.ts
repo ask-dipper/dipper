@@ -17,6 +17,7 @@ import { supportRoutes } from "./support.ts";
 import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
+import { cliDownloadRoutes } from "./cli-download.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
@@ -180,6 +181,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       shutdown: options.shutdown,
     }),
   );
+  app.use(cliDownloadRoutes(config));
   const server = createServer(app);
   await mountClient(app, options.dev ? server : undefined);
   app.use(answerError);

@@ -287,7 +287,7 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly unasked?: true;
   /**
    * "run" for a command whose result is a run it started in Dagster, such as load.start, which
-   * the chat follows and the CLI's --wait waits on (concept/commands.md, followed.ts).
+   * the chat follows and the CLI's --wait waits on (concept/commands.md, following.ts).
    */
   readonly starts?: "run";
   readonly run: (input: Static<I>, context: Context) => Promise<Outcome<Static<O>>>;
