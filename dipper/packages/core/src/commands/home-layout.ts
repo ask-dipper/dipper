@@ -21,7 +21,7 @@ import {
 import { HomeDesktop, HomeEdit, HomeWidget, HomeVersions } from "../home/layout.ts";
 import { numbers, pinTimes, shortcuts } from "../home/references.ts";
 import { audience, checkAddition, sharedLayout, visibleLayout } from "../home/visibility.ts";
-import { availableFilters, homeBindings, widgetComponents } from "../home/widgets.ts";
+import { availableFilters, checkFilters, homeBindings, widgetComponents } from "../home/widgets.ts";
 
 const Version = Type.Integer({
   minimum: 0,
@@ -92,15 +92,8 @@ async function edited(context: Context, data: Saved, changes: HomeEdit[]): Promi
     }
     layout = arrange(layout, change);
   }
-  if (!changes.some((change) => change.op === "filter" && change.id === undefined)) {
-    layout = { ...layout, filters: availableFilters(layout, access.apps) };
-  }
-  const validate = changes.some(
-    (change) => change.op === "filter" || (change.op === "add" && change.item.kind === "component"),
-  );
-  if (validate) {
-    homeBindings(context, visibleLayout(layout, access), access, data.range, true);
-  }
+  checkFilters(context, data.layout, layout, access.apps);
+  layout = { ...layout, filters: availableFilters(layout, access.apps) };
   const chosen =
     data.chosen ||
     JSON.stringify(numbers(data.layout.items)) !== JSON.stringify(numbers(layout.items));
