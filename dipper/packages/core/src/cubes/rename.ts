@@ -1,7 +1,7 @@
 // Renaming a cube (concept/metrics.md#renaming-a-cube): its name changes in the model and
 // everywhere the client repo names one of its members, Cube runs it under the new name first,
 // every file changes in one commit as the person, and what Dipper keeps outside the repo follows.
-import { isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {
@@ -24,15 +24,30 @@ interface CubeRename {
   readonly to: string;
 }
 
-/** Where one cube of a model file names the cube: as itself, as what it extends, or in a join. */
-function namedInCube(cube: YAMLMap, { from, to }: CubeRename): Splice[] {
-  const joins = cube.get("joins", true);
+const mapsIn = (list: unknown): YAMLMap[] =>
+  isSeq(list) ? list.items.filter((item) => isMap(item)) : [];
+
+/** Where a metric's meta says it is a copy of one of the cube's metrics. */
+function copyOf(metric: YAMLMap, { from, to }: CubeRename): Splice[] {
+  const copied = metric.getIn(["meta", "copy_of"], true);
+  if (!isScalar(copied) || typeof copied.value !== "string") {
+    return [];
+  }
+  const [cube, name = ""] = copied.value.split(".");
+  return cube === from ? swap(copied, copied.value, `${to}.${name}`) : [];
+}
+
+/**
+ * Where one cube of a model file names the cube: as itself, as what it extends, in a join, or in
+ * the metric one of its own is a copy of.
+ */
+function namedInCube(cube: YAMLMap, rename: CubeRename): Splice[] {
+  const { from, to } = rename;
   return [
     ...swap(cube.get("name", true), from, to),
     ...swap(cube.get("extends", true), from, to),
-    ...(isSeq(joins) ? joins.items : []).flatMap((join) =>
-      isMap(join) ? swap(join.get("name", true), from, to) : [],
-    ),
+    ...mapsIn(cube.get("joins", true)).flatMap((join) => swap(join.get("name", true), from, to)),
+    ...mapsIn(cube.get("measures", true)).flatMap((metric) => copyOf(metric, rename)),
   ];
 }
 
@@ -46,14 +61,12 @@ function braced(text: string, pattern: RegExp, to: string): Splice[] {
 }
 
 /**
- * A model file with the cube renamed: its own name, the joins and `extends` that name it, and
+ * A model file with the cube renamed: its own name, the joins, `extends`, and copies that name it, and
  * every SQL that names it in braces, as {orders} or {orders.count}.
  */
 function renameCubeInModel(text: string, rename: CubeRename): string {
   const cubes = parseDocument(text).get("cubes", true);
-  const names = (isSeq(cubes) ? cubes.items : []).flatMap((cube) =>
-    isMap(cube) ? namedInCube(cube, rename) : [],
-  );
+  const names = mapsIn(cubes).flatMap((cube) => namedInCube(cube, rename));
   const inSql = braced(text, new RegExp(String.raw`\{${rename.from}(?=[.}])`, "g"), rename.to);
   return applySplices(text, [...names, ...inSql]);
 }
