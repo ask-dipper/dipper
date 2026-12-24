@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import type { Input } from "@dipper/contracts";
 import { parseInput } from "./inputs.ts";
 
 const problem = (value: unknown): string => {
@@ -22,4 +23,18 @@ it("shows a date range that would do for a value of another shape", () => {
     expect(problem(value)).toStartWith("Input range: operator must be one of in_last, ");
     expect(problem(value)).toEndWith('"start":"2026-11-01","end":"2026-11-30"}.');
   }
+});
+
+it("takes a locked input's own value, whatever order its keys come in", () => {
+  const input: Input = {
+    type: "date_range",
+    locked: true,
+    default: { operator: "in_last", count: 8, unit: "week" },
+  };
+  const parsed = (value: unknown) => parseInput({}, "range", input, value, "monday");
+  expect(parsed({ unit: "week", count: 8, operator: "in_last" })).toMatchObject({ ok: true });
+  expect(parsed({ unit: "week", count: 9, operator: "in_last" })).toEqual({
+    ok: false,
+    problem: "Input range is locked.",
+  });
 });

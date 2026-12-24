@@ -92,7 +92,7 @@ export function parseInput(
       problem: `Input ${name} is used in SQL or a complex filter. Choose a value without changing its operator.`,
     };
   }
-  if (input.locked === true && JSON.stringify(value) !== JSON.stringify(startValue(input))) {
+  if (input.locked === true && !Value.Equal(value, startValue(input))) {
     return { ok: false, problem: `Input ${name} is locked.` };
   }
   const parsed = readValue(input, value, weekStart);
