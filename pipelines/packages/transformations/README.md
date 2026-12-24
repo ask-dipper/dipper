@@ -756,7 +756,8 @@ or `commit`). On a successful check with `config_from_ref: true`, `relations`
 lists the dbt node ID, catalog, schema and actual table or view name for each
 model that built. It holds no row of data. A failed check fails the run with
 metadata as far as dbt got. The job never retries and carries the startable tag,
-and `contract.json` lists it with its settings.
+and `contract.json` lists it with its settings, and the labels of its
+metadata under `dbt_jobs.metadata`.
 
 `dbt_staging_owners` parses the currently deployed project in the environment's
 normal namespace with build flags, without running hooks or executing models.

@@ -1,0 +1,334 @@
+// The Loads card, from one reading of load.list: each load Dagster offers by the name people read,
+// with a row for each schedule that starts it (concept/data-stack.md#loading). A developer changes
+// how often a schedule runs and starts a row's run here, and loads a load's past days from its
+// History dialog; the agent and the CLI do too. Anyone reads why a row's last run failed, and opens
+// or closes a connector's group, which stays as they left it while the page is open.
+import { ApiError } from "../../api.ts";
+import { Problem } from "../../states/problem.tsx";
+import type { Failed } from "../../states/loaded.tsx";
+import {
+  hasCustomTiming,
+  placeOfLoad,
+  runsAt,
+  type LoadList,
+  type LoadSchedule,
+  type OneLoad,
+} from "@dipper/core/browser";
+import { useState, type ReactNode } from "react";
+import { useAction } from "../../data/action.ts";
+import { errorMessage, listOf, type Load } from "../../data/load.ts";
+import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
+import { useOpenHistory, type HistoryReads } from "./open-history.ts";
+import { startsOpen } from "./load-groups.ts";
+import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
+import type { ScheduleEdit } from "./how-often.tsx";
+import { rowKey, type LoadEdits } from "./way-cells.tsx";
+import type { HealthCommands } from "../../stack-api.ts";
+import type { Clock } from "../../data/clock.ts";
+import { useScheduleManager } from "./manage-schedules.tsx";
+import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
+import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
+import type { RunActions } from "./run-details.tsx";
+
+let loadOrder = 0;
+
+/** Orders poll starts and completed schedule changes, even within the same clock tick. */
+export function loadStamp(): number {
+  return ++loadOrder;
+}
+
+/** The commands available on the Loads card when the person can make changes. */
+export type LoadCommands = HistoryChanges["api"] &
+  Pick<
+    HealthCommands,
+    | "listLoads"
+    | "switchSchedule"
+    | "addSchedule"
+    | "setCadence"
+    | "startLoad"
+    | "previewSchedules"
+    | "applySchedules"
+  > &
+  PipeDraftApi;
+
+interface LoadChanges extends HistoryChanges {
+  readonly api: LoadCommands;
+}
+
+interface LoadsCardProps {
+  readonly load: Load<LoadList & { readonly beganAt: number }>;
+  /** Unset until the client's time zone is known. */
+  readonly clock: Clock | undefined;
+  /** Whether the stack has a Dagster. Unset until the page knows. */
+  readonly hasDagster: boolean | undefined;
+  /** Unset for someone who may not change schedules or start loads. */
+  readonly changes?: LoadChanges | undefined;
+  /** What the loads' History buttons and dialogs read, which anyone who sees loads may. */
+  readonly history: HistoryReads;
+  /** Reads one run, for why a failed last run failed. */
+  readonly getRun: RunActions["getRun"];
+}
+
+export function LoadsCard(props: LoadsCardProps): ReactNode {
+  const { load, clock, hasDagster, changes, history, getRun } = props;
+  const { ticks } = history;
+  const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
+  const [said, say] = useState<string>();
+  const { edits, problem, shown } = useChanged(changes, beganAt, say);
+  const { open, setOpen, opened, reads } = useHistoryOpen(history);
+  const drafts = usePipeDrafts(changes?.api);
+  const listed = listOf(drafts);
+  const groups = useGroupToggles();
+  const everyday =
+    load.state === "loaded"
+      ? shown(load.value.loads.filter((each) => placeOfLoad(each) !== undefined))
+      : [];
+  const instead = notSetUp(hasDagster, changes !== undefined);
+  const manager = useScheduleManager(everyday, changes, say);
+  return (
+    <HealthCard
+      title="Loads"
+      aside={manager.button}
+      about="What brings data in, and each way it runs. Averages are over the last 20 runs."
+    >
+      <Notes
+        problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
+        said={said}
+      />
+      <Ready load={load} clock={clock} what="the loads" instead={instead}>
+        {(_, zone) =>
+          everyday.length === 0 && listed.length === 0 ? (
+            <Quiet>No loads can be started here yet.</Quiet>
+          ) : (
+            <LoadsTable
+              loads={everyday}
+              clock={zone}
+              edits={edits ? { ...edits, manage: manager.open } : undefined}
+              history={{ reads, open: setOpen }}
+              getRun={getRun}
+              groups={groups}
+              drafts={draftRows(listed, { api: changes?.api, clock: zone, ticks, notify: say })}
+            />
+          )
+        }
+      </Ready>
+      {manager.dialog}
+      {open === undefined || opened === undefined || clock === undefined ? null : (
+        <HistoryDialog
+          load={open}
+          reading={opened}
+          changes={changes}
+          clock={clock}
+          close={() => {
+            setOpen(undefined);
+          }}
+        />
+      )}
+    </HealthCard>
+  );
+}
+
+/** The load whose History dialog is open, read here for the dialog and its load's button both. */
+function useHistoryOpen(history: HistoryReads) {
+  const [open, setOpen] = useState<OneLoad>();
+  const opened = useOpenHistory(open?.name, history);
+  const reads: HistoryReads = { ...history, open: opened };
+  return { open, setOpen, opened, reads };
+}
+
+const draftsFailed = (message: string): string => `Couldn’t read the pipes’ drafts: ${message}`;
+
+/** A change that failed, and a short line on one that worked. */
+function Notes({ problem, said }: { problem: string | undefined; said: string | undefined }) {
+  return (
+    <>
+      <Problem text={problem} className="text-[13px] text-bad" />
+      {said === undefined ? null : (
+        <p role="status" className="text-[13px] text-fg-2">
+          {said}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Groups open where one of their loads last failed, until the person opens or closes them. */
+function useGroupToggles(): GroupToggles {
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isOpen: GroupToggles["isOpen"] = (group) => chosen.get(group.id) ?? startsOpen(group);
+  return {
+    isOpen,
+    toggle: (group) => {
+      setChosen((now) => new Map([...now, [group.id, !isOpen(group)]]));
+    },
+  };
+}
+
+/**
+ * One quiet line in place of an error where loads aren't set up. The server's reason is written
+ * for whoever runs the stack, so only a developer reads it.
+ */
+function notSetUp(hasDagster: boolean | undefined, isDeveloper: boolean) {
+  return ({ code, message }: Failed): ReactNode => {
+    if (code !== NOT_SET_UP) {
+      return undefined;
+    }
+    if (hasDagster === undefined) {
+      return <RowsSkeleton label="Loading the loads" />;
+    }
+    if (!hasDagster) {
+      return <Quiet>Loads aren’t connected on this Dipper.</Quiet>;
+    }
+    const plain = "Loads can’t be shown until whoever hosts this workspace updates its setup.";
+    return <Quiet>{isDeveloper ? message : plain}</Quiet>;
+  };
+}
+
+interface ChangedLoad {
+  readonly load: OneLoad;
+  readonly changedAt: number;
+}
+
+function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits["addSchedule"] {
+  return async (input) => {
+    const { load, next } = await changes.api.addSchedule(input);
+    const refresh = load?.schedules.find((s) => s.role === undefined || s.role === "refresh");
+    say(
+      refresh === undefined
+        ? next
+        : refresh.on
+          ? "Schedule added. It’s on."
+          : "Schedule added. It’s off until you switch it on.",
+    );
+    changes.started();
+  };
+}
+
+async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
+  let list: LoadList;
+  try {
+    list = await api.listLoads();
+  } catch (readError) {
+    throw new ApiError(
+      `${errorMessage(error)} Couldn’t verify the schedule: ${errorMessage(readError)}`,
+      { cause: readError },
+    );
+  }
+  const load = list.loads.find((each) => each.name === name);
+  if (load === undefined) {
+    throw error;
+  }
+  return load;
+}
+
+function active(schedule: LoadSchedule, cadence: string) {
+  return (
+    schedule.cadence?.current === cadence &&
+    !hasCustomTiming(schedule.calendar?.value, Date.now()) &&
+    runsAt(cadence, schedule.cron)
+  );
+}
+
+/** A lost response doesn't tell us whether Dagster applied the change. */
+async function writeSchedule(
+  api: LoadCommands,
+  name: string,
+  schedule: LoadSchedule,
+  edit: ScheduleEdit,
+  keep: (load: OneLoad) => void,
+): Promise<void> {
+  let load: OneLoad;
+  let failure: ApiError | undefined;
+  try {
+    load =
+      "on" in edit
+        ? await api.switchSchedule(name, schedule.name, edit.on)
+        : await api.setCadence(name, schedule.name, edit.cadence);
+  } catch (error) {
+    failure =
+      error instanceof ApiError ? error : new ApiError(errorMessage(error), { cause: error });
+    load = await verifyWrite(api, name, error);
+  }
+  keep(load);
+  const result = load.schedules.find((each) => each.name === schedule.name);
+  if (result === undefined) {
+    throw new ApiError("The schedule is no longer available.");
+  }
+  const saved = "on" in edit ? result.on === edit.on : active(result, edit.cadence);
+  if (!saved) {
+    throw failure ?? new ApiError("The schedule didn’t change. Please try again.");
+  }
+}
+
+function clearSchedule(key: string) {
+  return (now: LoadEdits["schedules"]) => {
+    const next = new Map(now);
+    next.delete(key);
+    return next;
+  };
+}
+
+/** Keep a successful write until a read that started after it comes back. */
+function useSavedLoads(beganAt: number) {
+  const [changed, setChanged] = useState<ReadonlyMap<string, ChangedLoad>>(new Map());
+  const keep = (load: OneLoad) => {
+    const changedAt = loadStamp();
+    setChanged((now) => new Map([...now, [load.name, { load, changedAt }]]));
+  };
+  const shown = (loads: readonly OneLoad[]) =>
+    loads.map((each) => {
+      const saved = changed.get(each.name);
+      return saved !== undefined && saved.changedAt >= beganAt ? saved.load : each;
+    });
+  return { keep, shown };
+}
+
+function useChanged(
+  changes: LoadChanges | undefined,
+  beganAt: number,
+  say: (text: string) => void,
+) {
+  const { keep, shown } = useSavedLoads(beganAt);
+  const { busy, problem, run } = useAction({ again: true });
+  const [starting, setStarting] = useState<string>();
+  const [schedules, setSchedules] = useState<LoadEdits["schedules"]>(new Map());
+  const edits: LoadEdits | undefined =
+    changes === undefined
+      ? undefined
+      : {
+          addSchedule: addFirst(changes, say),
+          schedules,
+          changeSchedule: async (name, schedule, edit) => {
+            const key = rowKey(name, schedule.name);
+            setSchedules((now) => new Map(now).set(key, { edit }));
+            let step = edit;
+            try {
+              if ("cadence" in edit) {
+                if (!active(schedule, edit.cadence)) {
+                  await writeSchedule(changes.api, name, schedule, edit, keep);
+                }
+                if (!schedule.on) {
+                  step = { on: true };
+                }
+              }
+              if ("on" in step) {
+                await writeSchedule(changes.api, name, schedule, step, keep);
+              }
+              setSchedules(clearSchedule(key));
+            } catch (error) {
+              setSchedules((now) =>
+                new Map(now).set(key, { edit: step, error: errorMessage(error) }),
+              );
+            }
+          },
+          start: (name, schedule) => {
+            setStarting(rowKey(name, schedule));
+            run(async () => {
+              await changes.api.startLoad(name, schedule);
+              changes.started();
+            });
+          },
+          starting: busy ? starting : undefined,
+        };
+  return { edits, problem, shown };
+}

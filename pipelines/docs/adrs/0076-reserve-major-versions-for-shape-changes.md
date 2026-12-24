@@ -42,3 +42,15 @@ telling a client which upgrades need work.
   value from the contract of the version it runs.
 - A reviewer still decides from the diff whether a contract change is a
   change of shape; no check does.
+
+## Addendum: 2026-12-23
+
+The owner decided that a check finds a change of shape.
+`scripts/contract_changes.py` compares the names and types in `contract.json`
+with the last release's, and fails a removed, renamed or retyped one, an
+optional setting made required, a new required setting or field of an existing
+job or form, or another `format` or `client_yaml.version`, until
+`## Unreleased` has a "Breaking:" entry.
+It leaves out the JSON Schemas of `client.yaml`'s blocks, where a changed rule
+is seldom a changed name. A reviewer still decides whether such a rule breaks a
+client, and whether the entry covers every change found.

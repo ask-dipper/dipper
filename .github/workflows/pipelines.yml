@@ -2,7 +2,7 @@
 # any branch when started by hand. No run starts for a pushed branch or a pull
 # request, so a pull request shows no checks: main is where a change is
 # checked, and a commit that fails there neither moves `pipelines-nightly` nor
-# becomes a stable version. Dipper's checks and releases are check.yml.
+# becomes a stable version. Dipper's checks and releases are dipper.yml.
 #
 # Pipelines has two channels (ADR 0083):
 #
@@ -45,7 +45,9 @@ on:
     paths:
       - pipelines/**
       - .github/workflows/pipelines.yml
-  # Off until the first release from this repository: schedule, cron "17 9 * * *".
+  schedule:
+    # 09:17 UTC, in the night in the Americas.
+    - cron: "17 9 * * *"
   workflow_dispatch:
     inputs:
       runner:

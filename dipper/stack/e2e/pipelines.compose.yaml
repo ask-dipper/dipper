@@ -1,0 +1,55 @@
+# Only the synthetic stack sees the fixture's host and certificate. Real pipes still verify TLS.
+services:
+  postgres:
+    networks:
+      platform:
+        aliases: [e2e-lake-catalog]
+  petstore:
+    # Reuse the same image as the Cube service for its Node runtime.
+    image: cubejs/cube:v1.8.15
+    entrypoint: [node, -e]
+    command:
+      - |
+        const { readFileSync } = require('node:fs');
+        const { createServer } = require('node:https');
+        const pets = ['Pip', 'Fig'].map((name, index) => ({
+          id: index + 1, name, status: 'available',
+          photoUrls: ['https://petstore.e2e.test/photos/fixture'],
+          tags: [{ id: 1, name: 'fixture' }],
+        }));
+        createServer({
+          cert: readFileSync('/run/e2e/server.crt'), key: readFileSync('/run/e2e/server.key'),
+        }, (request, response) => {
+          if (request.method !== 'GET' || request.url !== '/api/v3/pet/findByStatus?status=available') {
+            response.writeHead(404).end();
+          } else if (request.headers.api_key !== 'special-key') {
+            response.writeHead(403).end();
+          } else {
+            response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(pets));
+          }
+        }).listen(443);
+    volumes:
+      - ${REHEARSAL_TLS_DIR:?Generate the E2E certificate}:/run/e2e:ro
+    networks:
+      platform:
+        aliases: [petstore.e2e.test]
+  transformations:
+    # Pipelines' rehearsal.yaml, which adds the Shopify fixture, takes this build out.
+    build:
+      context: ${CLIENT_DIR}
+      dockerfile: Dockerfile.transformations
+      args: { TOOLKIT_VERSION: local }
+      additional_contexts:
+        "analytics-transformations:local": "service:transformations-toolkit"
+  webserver:
+    image: ${ANALYTICS_PROJECT}-control-plane:local
+    # Docker cannot publish a host port from an internal-only network.
+    networks: [platform, host-port]
+  daemon:
+    image: ${ANALYTICS_PROJECT}-control-plane:local
+  transformations-toolkit:
+    image: ${ANALYTICS_PROJECT}-toolkit:local
+networks:
+  platform:
+    internal: true
+  host-port:

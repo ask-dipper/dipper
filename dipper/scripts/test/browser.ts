@@ -1,0 +1,159 @@
+// Shared Playwright harness for browser E2E tests against the disposable Acme stack.
+import { afterEach } from "bun:test";
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
+import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
+import { readTestStack, toolEnv } from "@dipper/core";
+import {
+  closeServers,
+  copyRepoSnapshot,
+  fakeSignIn,
+  startTestServer,
+} from "@dipper/server/testing";
+import { destinationOf, watchRequestFailures } from "./browser-network.ts";
+import { tempFolder } from "./temp-folder.ts";
+
+// One test can open several sessions. Stop all clients before closeServers tears down
+// their shared connections, and before onTestFinished removes the temporary folders.
+const browsers: Browser[] = [];
+afterEach(async () => {
+  try {
+    await Promise.all(browsers.splice(0).map(async (browser) => browser.close()));
+  } finally {
+    await closeServers();
+  }
+});
+
+export async function openTestPage(): Promise<Page> {
+  const browser: Browser = await chromium.launch({ env: toolEnv("chromium") });
+  browsers.push(browser);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+
+  const page = await context.newPage();
+  watchRequestFailures(page);
+  return page;
+}
+
+export interface BrowserSession {
+  readonly page: Page;
+  readonly context: BrowserContext;
+  readonly origin: string;
+  readonly errors: string[];
+  /** Navigates to a path on the test server. */
+  goto(path?: string): Promise<void>;
+  /** Switches the signed-in person for subsequent page loads and API calls. */
+  signInAs(email: string): Promise<void>;
+}
+
+export interface BrowserOptions {
+  /** Initial signed-in person from Acme's access.yaml. */
+  readonly email: string;
+  /** Scripted chat replies. When set, chat is enabled on the real server. */
+  readonly replies?: readonly (ScriptedReply | (() => ScriptedReply))[];
+  /** Custom repo copy for tests that mutate files, instead of the shared stack repo. */
+  readonly repoDir?: string;
+}
+
+function cookieEmail(cookie: string | undefined): string | undefined {
+  const match = /(?:^|;\s*)e2e_user=([^;]+)/u.exec(cookie ?? "");
+  return match?.[1] === undefined ? undefined : decodeURIComponent(match[1]);
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      errors.push(`HTTP ${String(response.status())} ${destinationOf(response.url())}`);
+    }
+  });
+  return errors;
+}
+
+async function createAgent(
+  stack: ReturnType<typeof readTestStack>,
+  repoDir: string,
+  dataDir: string,
+  replies: readonly (ScriptedReply | (() => ScriptedReply))[] | undefined,
+) {
+  if (replies === undefined) {
+    return undefined;
+  }
+  return scriptedAgent({
+    repoDir,
+    apiUrl: stack.cube.apiUrl,
+    cube: stack.cube,
+    dataDir,
+    replies,
+  });
+}
+
+/** Copies the stack's Acme repo into a temp folder for tests that commit writes. */
+export async function copyAcmeRepo(): Promise<string> {
+  const dir = await tempFolder();
+  await copyRepoSnapshot(readTestStack().repoDir, dir);
+  return dir;
+}
+
+/**
+ * Boots the real Dipper web server + built UI against the disposable Acme stack and opens a
+ * Chromium page signed in as `options.email`. Cleaned up automatically when the test ends.
+ */
+export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
+  const stack = readTestStack();
+  const repoDir = options.repoDir ?? stack.repoDir;
+  const dataDir = await tempFolder();
+
+  const signIn = fakeSignIn({
+    methods: ["email"],
+    emailOf: async (headers) => Promise.resolve(cookieEmail(headers.cookie)),
+    profileOf: async (headers) => {
+      const email = cookieEmail(headers.cookie);
+      return Promise.resolve(email === undefined ? undefined : { email });
+    },
+  });
+
+  const agent = await createAgent(stack, repoDir, dataDir, options.replies);
+  const { origin } = await startTestServer(
+    { signIn, agent },
+    { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
+  );
+  const page = await openTestPage();
+  const context = page.context();
+
+  const signInAs = async (email: string) => {
+    await context.clearCookies();
+    await context.addCookies([
+      { name: "e2e_user", value: encodeURIComponent(email), url: origin, httpOnly: true },
+    ]);
+  };
+  await signInAs(options.email);
+
+  const errors = watchErrors(page);
+  const goto = async (path = "/") => {
+    await page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  };
+
+  return { page, context, origin, errors, goto, signInAs };
+}
+
+/** Opens the chat panel once the page offers it, and returns the panel. */
+export async function openChat(page: Page): Promise<Locator> {
+  await page.locator('button[title^="Ask Dipper ("]').click({ timeout: 45_000 });
+  return page.getByRole("complementary", { name: "Ask Dipper" });
+}
+
+/** Sends a message from the open chat panel. */
+export async function sendChat(panel: Locator, text: string): Promise<void> {
+  await panel.getByRole("textbox").fill(text);
+  await panel.getByRole("button", { name: "Send" }).click();
+}
