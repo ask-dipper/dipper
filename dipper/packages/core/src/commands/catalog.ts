@@ -80,7 +80,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
-    mcp: "Use the tools of outside MCP servers the workspace added, such as Gorgias or Gmail, and set what those tools may do.",
+    mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:

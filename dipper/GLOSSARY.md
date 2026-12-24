@@ -370,7 +370,7 @@ Dipper's instructions for how to do a task well across brands. The agent consult
 _Avoid_: hidden skill, system skill
 
 **MCP server**:
-An outside service whose tools Dipper's chat can use, such as Gorgias or Gmail, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
+An outside service whose tools Dipper's chat can use, such as a helpdesk or a mailbox, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
 _Avoid_: connector, integration, plugin, app
 
 **External MCP**:
