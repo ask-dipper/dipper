@@ -45,6 +45,7 @@ test("resolves shared formulas, rich text and style IDs without carrying engine 
     0: {
       0: { v: 2, si: "copied", s: "bold" },
       1: { p: { id: "text", documentStyle: {}, body: { dataStream: "Text\r\n" } } },
+      2: { p: { id: "lines", documentStyle: {}, body: { dataStream: "One\rTwo\rThree\r\n" } } },
     },
   };
   expect(
@@ -52,6 +53,7 @@ test("resolves shared formulas, rich text and style IDs without carrying engine 
   ).toEqual({
     A1: { formula: "=C1*2", bold: true },
     B1: { text: "Text" },
+    C1: { text: "One\nTwo\nThree" },
   });
 });
 
@@ -84,9 +86,11 @@ test("reopening measures each wrapped, multiline or enlarged row once and respec
       A4: { value: 5, size: 20 },
       A5: { text: "Normal" },
       B5: { text: "Cut off", wrap: "clip" },
+      // Workbooks saved before line breaks were read as "\n" hold the grid's own "\r".
+      A6: { text: "Two\rlines" },
     },
   });
-  expect(rows.map(({ startRow }) => startRow)).toEqual([0, 2, 3]);
+  expect(rows.map(({ startRow }) => startRow)).toEqual([0, 2, 3, 5]);
 });
 
 test("an in-place change clears old content and sizes without rewriting unmodified cells", () => {
