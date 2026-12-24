@@ -1,5 +1,5 @@
 // Rewrites an incompatible multi-fact query's primary cube date to calendar.day when every
-// queried fact cube joins calendar and the requested granularity is day or coarser.
+// queried fact cube joins calendar and the query reads whole days or coarser periods.
 import type { Context } from "../command.ts";
 import { CALENDAR } from "../cubes/calendar-file.ts";
 import {
@@ -11,7 +11,7 @@ import {
 } from "../cube/join-error.ts";
 import { memberOf } from "../cube/personal.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { Filter, type QueryInput } from "../cube/schema.ts";
+import { Filter, type DateRange, type QueryInput } from "../cube/schema.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import type { ModelEdits } from "../model/model.ts";
 import type { JoinReach } from "../cube/view-reach.ts";
@@ -57,8 +57,60 @@ function orderAllowed(input: QueryInput, field: string): boolean {
   });
 }
 
-function hasAllowedGranularity(input: QueryInput, field: string): boolean {
-  return timeDimensionsAllowed(input, field) && orderAllowed(input, field);
+/** A bound with a time, and the time. A date alone has none, and stands for its whole day. */
+const TIMED = /^\d{4}-\d{2}-\d{2}[T ](.+)$/u;
+const DAY_START = /^00:00(?::00(?:\.0+)?)?$/u;
+const DAY_END = /^23:59:59(?:\.\d+)?$/u;
+/** Relative dates that start or end within a day, such as "last 24 hours". */
+const WITHIN_A_DAY = /\b(?:hours?|minutes?|seconds?|now)\b/iu;
+/** Filters that keep or drop the day they name with the days before it. */
+const UP_TO_DAY_END = new Set(["afterDate", "beforeOrOnDate"]);
+
+/** Whether a bound falls between two days, so that comparing whole days with it cuts none short. */
+function cutsAt(edge: RegExp, bound: string | undefined): boolean {
+  if (bound === undefined) {
+    return true;
+  }
+  const time = TIMED.exec(bound)?.[1];
+  return time === undefined ? !WITHIN_A_DAY.test(bound) : edge.test(time);
+}
+
+function wholeDays(range: DateRange | undefined): boolean {
+  const [from, to] = typeof range === "string" ? [range, range] : (range ?? []);
+  return cutsAt(DAY_START, from) && cutsAt(DAY_END, to);
+}
+
+function filterInWholeDays(filter: Filter, field: string): boolean {
+  if (!("member" in filter)) {
+    const inner = "or" in filter ? filter.or : filter.and;
+    return inner.every((each) => filterInWholeDays(each, field));
+  }
+  if (memberOf(filter.member) !== field) {
+    return true;
+  }
+  const { operator, values = [] } = filter;
+  return operator === "inDateRange" || operator === "notInDateRange"
+    ? cutsAt(DAY_START, values[0]) && cutsAt(DAY_END, values[1])
+    : values.every((value) => cutsAt(UP_TO_DAY_END.has(operator) ? DAY_END : DAY_START, value));
+}
+
+/** Whether the query's dates on the field cover whole days, which is all calendar.day can tell apart. */
+function readsWholeDays(input: QueryInput, field: string): boolean {
+  const ranges = (input.timeDimensions ?? [])
+    .filter((time) => time.dimension === field)
+    .flatMap((time) => [time.dateRange, ...(time.compareDateRange ?? [])]);
+  return (
+    ranges.every(wholeDays) &&
+    (input.filters ?? []).every((filter) => filterInWholeDays(filter, field))
+  );
+}
+
+function readsByDay(input: QueryInput, field: string): boolean {
+  return (
+    timeDimensionsAllowed(input, field) &&
+    orderAllowed(input, field) &&
+    readsWholeDays(input, field)
+  );
 }
 
 function rewriteMember(member: string, replace: ReadonlySet<string>): string {
@@ -171,7 +223,8 @@ function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean
 /**
  * When a multi-fact query groups or filters by a cube's declared primary date that another
  * queried measure cannot join, switches that date to `calendar.day` if every fact joins
- * `calendar`, `calendar.day` is visible, and only day-or-coarser granularities are requested.
+ * `calendar`, `calendar.day` is visible, and every granularity and date bound is a whole day or
+ * coarser.
  */
 export async function withCalendarSwitch(
   input: QueryInput,
@@ -200,7 +253,7 @@ export async function withCalendarSwitch(
     cubes.flatMap(({ name, meta }) => (meta?.date === undefined ? [] : [`${name}.${meta.date}`])),
   );
   const replace = new Set(
-    unreachable.filter((field) => primary.has(field) && hasAllowedGranularity(input, field)),
+    unreachable.filter((field) => primary.has(field) && readsByDay(input, field)),
   );
   return replace.size === 0 ? input : (applyRewrite(input, replace) ?? input);
 }
