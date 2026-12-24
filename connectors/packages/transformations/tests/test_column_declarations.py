@@ -272,7 +272,7 @@ def test_unrelated_resources_and_package_models_are_ignored() -> None:
     )
 
 
-@pytest.mark.parametrize("timezone", ["Mars/Olympus", "", 9])
+@pytest.mark.parametrize("timezone", ["Mars/Olympus", "America/Indiana", "", 9])
 def test_invalid_date_timezone(timezone: object) -> None:
     assert column_problems(
         manifest(

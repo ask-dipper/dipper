@@ -139,7 +139,7 @@ def report_shop(client: ShopifyClient) -> tuple[str, ZoneInfo]:
     name = required_str(shop, "ianaTimezone")
     try:
         zone = ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):
         raise ContractError("Invalid Shopify shop ianaTimezone") from None
     return identity, zone
 

@@ -165,7 +165,7 @@ def _temporal(
             raise ValueError("derived date must reference a declared timestamp column")
         try:
             _ = ZoneInfo(text(temporal.get("timezone")))
-        except (ZoneInfoNotFoundError, ValueError) as error:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as error:
             raise ValueError(
                 "derived date requires a valid conversion timezone"
             ) from error
