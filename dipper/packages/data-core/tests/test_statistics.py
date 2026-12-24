@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 from dipper_data_core.statistics import analyze
-from dipper_data_core.statistics.schema import Request, Row
+from dipper_data_core.statistics.schema import Request, Result, Row
 
 
 def test_trend_reports_sens_slope_and_refuses_short_series() -> None:
@@ -249,3 +249,36 @@ def test_verdicts_are_plain_sentences_with_the_method_kept_apart() -> None:
     )
     assert clear.confidence.label == "Clear difference"
     assert clear.verdict.startswith("The average was 1,200 higher, and the difference is unlikely")
+
+
+def test_compare_says_so_when_the_average_and_the_rank_test_disagree() -> None:
+    noise = np.random.default_rng(32).normal(0, 5, 80)
+    current = [80 + float(n) for n in noise[:40]]
+    baseline = [100 + float(n) for n in noise[40:]]
+
+    def compared(now: list[float], before: list[float]) -> Result:
+        return analyze(
+            Request(
+                method="compare",
+                rows=_weeks(now),
+                baseline=_weeks(before),
+                value="value",
+                value_title="Net revenue",
+            )
+        )
+
+    for now, before, words in (
+        ([*current, 9000.0], baseline, ("higher", "lower")),
+        (baseline, [*current, 9000.0], ("lower", "higher")),
+    ):
+        result = compared(now, before)
+        assert result.confidence.p_value is not None
+        assert result.confidence.p_value < 0.05
+        assert result.confidence.label == "Measures disagree"
+        assert "unlikely to be chance" not in result.verdict
+        average, typical = words
+        assert f" {average}, but its values tended to be {typical}, " in result.verdict
+        assert "the two measures disagree" in result.verdict
+    agreed = compared(current, baseline)
+    assert agreed.confidence.label == "Clear difference"
+    assert "and the difference is unlikely to be chance." in agreed.verdict
