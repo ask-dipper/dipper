@@ -53,7 +53,6 @@ function routerOf(
     threshold: router.threshold ?? DEFAULT_ROUTER_THRESHOLD,
     decide: router.decide,
     report,
-    ...(router.random === undefined ? {} : { random: router.random }),
   };
 }
 

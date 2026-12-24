@@ -67,7 +67,7 @@ type Unsent =
   | undefined;
 
 interface FirstSend {
-  opened?: PromiseWithResolvers<undefined>;
+  readonly opened: PromiseWithResolvers<undefined>;
 }
 
 const refused = (error: unknown): boolean => hasCode(error, "conflict");
@@ -168,7 +168,6 @@ export class ChatSession {
   private readonly refreshConversations: () => void;
   private readonly host: ChatHost;
   private readonly listeners = new Set<() => void>();
-  private readonly openings = new Map<string, PromiseWithResolvers<undefined>>();
 
   private view: ChatView = EMPTY_VIEW;
   private connected = false;
@@ -523,7 +522,7 @@ export class ChatSession {
         this.resetConversation(conversationId);
       },
       onOpen: () => {
-        this.openings.get(target)?.resolve(undefined);
+        this.pendingFirst?.opened.resolve(undefined);
       },
       effects: this.host.watch?.(),
       kept,
@@ -547,7 +546,7 @@ export class ChatSession {
   private cancelFirstSend(): boolean {
     const attempt = this.pendingFirst;
     this.pendingFirst = undefined;
-    attempt?.opened?.resolve(undefined);
+    attempt?.opened.resolve(undefined);
     return attempt !== undefined;
   }
 
@@ -593,7 +592,7 @@ export class ChatSession {
     if (this.pendingFirst !== undefined) {
       return;
     }
-    const attempt: FirstSend = {};
+    const attempt: FirstSend = { opened: Promise.withResolvers() };
     this.pendingFirst = attempt;
     const model = this.preferred;
     const settings = createOptionsOf(
@@ -623,12 +622,8 @@ export class ChatSession {
       await this.api.remove(id).catch(() => undefined);
       return;
     }
-    const opened = Promise.withResolvers<undefined>();
-    attempt.opened = opened;
-    this.openings.set(id, opened);
     this.dispatch({ type: "began", conversation: id, model });
-    await whenOpen(opened.promise);
-    this.openings.delete(id);
+    await whenOpen(attempt.opened.promise);
     if (this.pendingFirst === attempt) {
       this.pendingFirst = undefined;
       this.dispatch({ type: "first_settled" });

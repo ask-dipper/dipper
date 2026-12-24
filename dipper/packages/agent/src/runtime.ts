@@ -89,8 +89,6 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
-  /** The approved wording must match the workspace copy after contact masking. */
-  readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
 
 export interface Runtime {

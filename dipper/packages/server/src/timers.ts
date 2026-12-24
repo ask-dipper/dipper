@@ -4,6 +4,7 @@
 // and what the log says of it.
 import {
   openSchedule,
+  PASS_NAMES,
   type Config,
   type OpenSchedule,
   type OpenStores,
@@ -33,17 +34,6 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   usage_rollup: { failed: "usage_rollup_failed" },
   retention: { failed: "retention_failed" },
 };
-
-/** Every pass, each with a timer of its own, so a slow one holds up no other. */
-const TIMED = [
-  "retention",
-  "alerts",
-  "routines",
-  "summaries",
-  "home_mirror",
-  "trim_builds",
-  "usage_rollup",
-] as const satisfies readonly PassName[];
 
 /** Opens the passes over this server's stores, agent, Home mirror, and log. */
 export function openPasses(config: Config, stores: OpenStores, agent: AgentPorts): OpenSchedule {
@@ -96,7 +86,8 @@ export function startTimers(
     }
     return startEvery(pass === "usage_rollup" ? HOUR_MS : MINUTE_MS, run, failed);
   };
-  return TIMED.filter((pass) => schedule.canMake(pass)).map((pass) => {
+  // Each has a timer of its own, so a slow one holds up no other.
+  return PASS_NAMES.filter((pass) => schedule.canMake(pass)).map((pass) => {
     const stop = start(pass);
     return async () => {
       shutdown.abort();

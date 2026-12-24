@@ -167,11 +167,7 @@ const sendCommand: PersonHandler = async ({ person, context }, request, response
   if (refuseRenderCommand(person, name, input, response)) {
     return;
   }
-  // A normal write may have a committed change to finish. Summaries can stop until
-  // generation starts, then finish booking and saving the paid result.
-  const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
-  const running = canStop ? stopOnClose(context, response) : context;
-  const answer = await runCommand(name, input, running);
+  const answer = await runCommand(name, input, stopOnClose(name, context, response));
   if (!response.closed) {
     await sendReply(request, response, name, answer);
   }
@@ -234,9 +230,14 @@ function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): 
   );
 }
 
-/** A disconnected browser no longer needs its read. */
-function stopOnClose(context: Context, response: Response): Context {
-  return { ...context, signal: closing(response) };
+/**
+ * A disconnected browser no longer needs its read. A normal write may have a committed change to
+ * finish. Summaries can stop until generation starts, then finish booking and saving the paid
+ * result.
+ */
+export function stopOnClose(name: string, context: Context, response: Response): Context {
+  const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
+  return canStop ? { ...context, signal: closing(response) } : context;
 }
 
 const DOWNLOAD_ONLY =
@@ -253,7 +254,7 @@ const sendDataset: PersonHandler = async ({ person, context }, request, response
     return;
   }
   const input: unknown = request.body ?? {};
-  const opened = await downloadDataset(input, stopOnClose(context, response));
+  const opened = await downloadDataset(input, stopOnClose("export.dataset", context, response));
   if (!opened.ok) {
     response.json(opened);
     return;
@@ -332,7 +333,7 @@ async function sendFrame(
     return;
   }
   const asked = { ...input, ...draftOf(request) };
-  const answer = await runCommand(name, asked, stopOnClose(context, response));
+  const answer = await runCommand(name, asked, stopOnClose(name, context, response));
   if (response.closed) {
     return;
   }

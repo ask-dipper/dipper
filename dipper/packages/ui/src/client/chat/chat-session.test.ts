@@ -276,8 +276,8 @@ it("drops a failed read's error once the person sends a message", async () => {
   disconnect();
 });
 
-it("ends the run and says why when the conversation is refused", async () => {
-  const { state, drop, disconnect } = await onServer("forbidden");
+it.each(["forbidden", "not_found"])("ends the run and says why on %s", async (code) => {
+  const { state, drop, disconnect } = await onServer(code);
   await drop();
   expect(state()).toEqual({ running: false, problem: "Can't reach Dipper's server." });
   disconnect();

@@ -5,7 +5,6 @@ import { recoverStreams } from "./recover-stream.ts";
 import { preparePrivateSqlite } from "@dipper/core";
 import { dirname, join } from "node:path";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import type { Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
@@ -30,13 +29,7 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
   }
 }
 
-/**
- * pi-ai's AI models. With Pi's login file, a developer's own subscription on this machine: pi-ai
- * reads the file and refreshes its sign-ins itself, so Dipper never sees them. It also fetches
- * Pi's current list of models, so a model newer than the installed Pi works; when that fetch fails
- * or takes over five seconds, the installed list applies. Without, the providers' API keys, which
- * hosted stacks set.
- */
+/** OpenAI models the installed pi-ai may not list yet, and the one each is cloned from. */
 const EXTRA_OPENAI_MODELS: readonly {
   readonly id: string;
   readonly name: string;
@@ -54,8 +47,7 @@ function withDefaultOpenAIModels(
   models: ReturnType<typeof builtinModels>,
   openAIFetch: typeof globalThis.fetch | undefined,
 ): Models {
-  const provider: Provider | undefined =
-    typeof models.getProvider === "function" ? models.getProvider("openai") : undefined;
+  const provider = models.getProvider("openai");
   if (provider === undefined) {
     return models;
   }
@@ -88,7 +80,15 @@ function withDefaultOpenAIModels(
   return models;
 }
 
-/** Opens pi-ai's models, and its own providers, which a workspace's keys and addresses go on. */
+/**
+ * Opens pi-ai's models, and its own providers, which a workspace's keys and addresses go on.
+ *
+ * With Pi's login file, the models are a developer's own subscription on this machine: pi-ai reads
+ * the file and refreshes its sign-ins itself, so Dipper never sees them. It also fetches Pi's
+ * current list of models, so a model newer than the installed Pi works; when that fetch fails or
+ * takes over five seconds, the installed list applies. With `installedOnly` it fetches nothing.
+ * Without the file, the models use the providers' API keys, which hosted stacks set.
+ */
 export async function openModels(
   piAuthFile: string | undefined,
   installedOnly = false,

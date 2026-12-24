@@ -497,12 +497,11 @@ export function DocumentView({
 }: DocumentViewProps): ReactNode {
   const { app, api } = usePage();
   const chat = usePageChat();
-  const editable = edit !== undefined;
+  const editable = edit !== undefined && editBatch !== undefined;
   const notebook = editable && mode === "notebook";
   const editing = useDocumentEditor({
     app,
     serverBlocks: doc.blocks,
-    edit,
     editBatch,
     ask: chat?.ask,
     onSetDocumentFocus,

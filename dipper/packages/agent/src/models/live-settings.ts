@@ -38,7 +38,6 @@ interface RouterSettings {
   readonly sampleRate?: number | undefined;
   readonly threshold?: number | undefined;
   readonly decide: Decider;
-  readonly random?: (() => number) | undefined;
 }
 
 /** What an admin can change while the agent runs. */

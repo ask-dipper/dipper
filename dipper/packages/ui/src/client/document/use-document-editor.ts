@@ -13,7 +13,7 @@ import { isHistoryTransaction, undoNoScroll } from "@tiptap/pm/history";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { useEditor, type Editor } from "@tiptap/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { SendBatch, SendOp } from "../data/app-edit.ts";
+import type { SendBatch } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import { usePage } from "../page.ts";
 import type { BlockMenuState, DocumentEditing } from "./block-tools.tsx";
@@ -293,21 +293,19 @@ function useImport(
 export interface DocumentEditorOptions {
   readonly app: App;
   readonly serverBlocks: readonly DocumentBlock[];
-  readonly edit: SendOp | undefined;
   readonly editBatch: SendBatch | undefined;
   readonly ask: ((message: Message) => void) | undefined;
   readonly onSetDocumentFocus: ((focus: DocumentFocus | undefined) => void) | undefined;
 }
 
 export function useDocumentEditor(options: DocumentEditorOptions): DocumentEditing {
-  const { app, serverBlocks, edit, editBatch } = options;
+  const { app, serverBlocks, editBatch } = options;
   const editor = useTiptap(serverBlocks);
   const current = (): DocumentBlock[] => blocksOf(editor.state.doc);
   const ask = useDocumentAsk(current, serverBlocks, options.ask, options.onSetDocumentFocus);
   const { saveWith, ...saves } = useDocumentSaves({
     editor,
     serverBlocks,
-    edit,
     editBatch,
     onOutside: ask.dismissPending,
   });

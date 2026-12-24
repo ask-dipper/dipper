@@ -14,6 +14,7 @@ import { LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable"
 import { markUnreadIn, type Store } from "../conversations/conversations.ts";
 import { questionSnapshot, waitingForAnswers } from "../conversations/questions-state.ts";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
+import { quiet } from "../conversations/running.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { lastAssistantMessage } from "../conversations/latest.ts";
 import { messageText } from "../content/blocks.ts";
@@ -81,15 +82,15 @@ async function applySettledOutcome(
       return routineOutcomeOf(saved)?.costUsd ?? 0;
     }
     // Claim the request and deliver it atomically, including across restarts.
-    const quiet = outcome === "quiet";
+    const unchanged = outcome === "quiet";
     const entry = await tx.appendEntry(conversationId, {
       kind: ROUTINE_OUTCOME_ENTRY,
       data: {
         routineId: routine.id,
         requestId: options.requestId,
-        quiet,
+        quiet: unchanged,
         costUsd,
-        line: quiet
+        line: unchanged
           ? formatQuietRoutineDivider(options.at.toISOString(), timezone)
           : routineLine(routine, timezone, options.at),
       },
@@ -101,7 +102,7 @@ async function applySettledOutcome(
       status: "done",
       entry: entry.id,
     });
-    if (!quiet) {
+    if (!unchanged) {
       await markUnreadIn(tx, conversationId, true, preview ?? undefined);
     }
     return costUsd;
@@ -143,7 +144,7 @@ async function classifySettled(input: SettledInput) {
 
 export async function awaitSettled(store: Store, input: SettledInput): Promise<RoutineTurnResult> {
   const { conversation, options } = input;
-  await conversation.waitForIdle(bgContext);
+  await quiet(store.harness, conversation);
   const busy = await conversation.commit(
     async (tx) => waitingOn(tx, conversation.id, String(conversation.id)),
     bgContext,

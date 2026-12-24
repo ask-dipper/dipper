@@ -41,6 +41,7 @@ const READ_BY: readonly (readonly [RegExp, string])[] = [
     /^packages\/server\/test\/model-streams\.ts$/,
     "packages/server/src/telemetry/model-streams.test.ts",
   ],
+  [/^scripts\/checks\/docs-links\.ts$/, "scripts/checks/docs-links.test.ts"],
   [/^scripts\/lint\/rules\.ts$/, "scripts/lint/rules.test.ts"],
   [
     /^scripts\/(?:release|checks\/(?:changelog|last-pass|py-test))\.ts$/,
