@@ -22,9 +22,12 @@ const DEVELOPER_DESCRIBED = new Set([
   "person",
   "routine",
   "run",
+  "schedule",
   "segment",
+  "settings",
   "skill",
   "source",
+  "stack",
   "theme",
   "usage",
 ]);

@@ -39,8 +39,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.workbook.edit": JUDGE,
   "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
-  "theme.palette.set": NEVER,
-  "settings.set": NEVER,
   "usage.limits.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,
@@ -68,19 +66,12 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "source.declare": JUDGE,
   "source.add": JUDGE,
   "source.table.add": JUDGE,
-  "source.set": NEVER,
-  "source.table.set": NEVER,
   "source.table.remove": JUDGE,
   "source.schedule.add": JUDGE,
   "source.pipe.remove": JUDGE,
   // Pausing an alert stops its emails, and removing one deletes only the alert.
   "alert.pause": JUDGE,
   "alert.remove": JUDGE,
-  // Emails the alert's owner, which can't be taken back.
-  "alert.run": NEVER,
-  // Can email, start builds, and spend on the AI model for the whole workspace.
-  "schedule.run": NEVER,
-  "stack.migrate": NEVER,
   // What deletes data in the warehouse.
   "dbt.remove": NEVER,
   "dbt.cleanup": NEVER,

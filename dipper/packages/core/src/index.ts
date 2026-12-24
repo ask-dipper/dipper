@@ -173,7 +173,6 @@ export {
 export { clientSettings, type ClientSettings } from "./config.ts";
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
-export { displayedHosts } from "./sources/schemas.ts";
 export {
   Whoami,
   type AccountProfile,

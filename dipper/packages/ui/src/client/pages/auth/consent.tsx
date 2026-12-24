@@ -97,6 +97,10 @@ function DeveloperDisclosure(): ReactNode {
             Change your name, and manage people, groups, scopes, routines, skills, Home settings and
             chart colors.
           </li>
+          <li>
+            Change workspace settings, update Dipper’s database tables and run scheduled work,
+            including sending alerts and starting builds.
+          </li>
           <li>If you’re an admin, choose the workspace’s AI models and set its spending limits.</li>
         </ul>
       </div>

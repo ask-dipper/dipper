@@ -367,7 +367,6 @@ export {
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";
-export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
 export {
   LineageConsumerKind,
   LineageEdge,
