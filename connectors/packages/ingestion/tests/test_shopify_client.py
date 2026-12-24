@@ -61,16 +61,36 @@ def client(transport: Replies, limits: ExecutionLimits | None = None) -> Shopify
     return ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
 
 
-def test_transport_and_throttle_failures_share_three_attempts() -> None:
-    throttled = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
+THROTTLED = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
+UNAVAILABLE = HttpResponse(503, None, "1", b"")
+
+
+def test_a_third_transport_failure_stops_the_read_whatever_was_throttled() -> None:
     transport = Replies(
-        [RetryableSourceError("fixture"), throttled, HttpResponse(503, None, "1", b"")]
+        [RetryableSourceError("fixture"), THROTTLED, UNAVAILABLE, UNAVAILABLE]
     )
     shopify = client(transport)
     with pytest.raises(RetryableSourceError):
         shopify.query("query { shop { id } }")
-    assert transport.posts == shopify.budget.requests_used == 3
+    assert transport.posts == shopify.budget.requests_used == 4
     assert shopify.stats.throttled == 1
+
+
+def test_a_transport_failure_after_throttles_is_retried() -> None:
+    transport = Replies([THROTTLED, THROTTLED, UNAVAILABLE, ok({"data": {}})])
+    assert client(transport).query("query") == {}
+    assert transport.posts == 4
+
+
+def test_a_read_stops_after_six_attempts_without_another_wait() -> None:
+    waits: list[float] = []
+    budget = Budget(ExecutionLimits(), sleeper=waits.append)
+    transport = Replies([*[THROTTLED] * 4, UNAVAILABLE, UNAVAILABLE])
+    shopify = ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
+    with pytest.raises(RetryableSourceError, match="503"):
+        shopify.query("query")
+    assert transport.posts == 6
+    assert waits == [2.0, 4.0, 8.0, 16.0, 1.0]
 
 
 def test_throttled_responses_back_off_exponentially_across_six_attempts() -> None:
@@ -106,12 +126,11 @@ def test_throttled_responses_back_off_exponentially_across_six_attempts() -> Non
 def test_throttled_and_429_responses_recover_and_honor_longer_retry_after() -> None:
     waits: list[float] = []
     budget = Budget(ExecutionLimits(), sleeper=waits.append)
-    throttled = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
     transport = Replies(
         [
             HttpResponse(429, None, "5", b""),
-            throttled,
-            throttled,
+            THROTTLED,
+            THROTTLED,
             ok({"data": {"shop": {"id": "gid://shopify/Shop/1"}}}),
         ]
     )
