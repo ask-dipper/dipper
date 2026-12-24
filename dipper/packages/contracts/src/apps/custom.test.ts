@@ -270,6 +270,32 @@ describe("mergePreservedTables", () => {
     expect(merged.preservedColumns).toEqual(["notes.stage"]);
   });
 
+  it("keeps a live column whose rules were relaxed after the older version", () => {
+    const older: TableSchema = {
+      name: "notes",
+      columns: [
+        { name: "body", type: "text", required: true },
+        { name: "stage", type: "text", enum: ["new", "won"] },
+        { name: "owner", type: "text", enum: ["a"] },
+      ],
+    };
+    const live: TableSchema = {
+      name: "notes",
+      columns: [
+        { name: "stage", type: "text", enum: ["new", "won", "lost"] },
+        { name: "owner", type: "text" },
+        { name: "body", type: "text" },
+      ],
+    };
+    const merged = mergePreservedTables({ notes: live }, { notes: older });
+    expect(merged.tables["notes"]?.columns).toEqual([
+      { name: "body", type: "text" },
+      { name: "stage", type: "text", enum: ["new", "won", "lost"] },
+      { name: "owner", type: "text" },
+    ]);
+    expect(checkTableMigrations({ notes: live }, merged.tables).problems).toEqual([]);
+  });
+
   it("refuses rollback when an older table has an incompatible column type conflict", () => {
     const incompatibleV1: TableSchema = {
       name: "notes",

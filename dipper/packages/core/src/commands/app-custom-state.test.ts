@@ -1,6 +1,7 @@
 // Tests for custom app personal preferences, shared operational tables, draft scratch isolation,
 // chat-surface queries, and conservative PII sharing rules (concept/custom-apps.md).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { join } from "node:path";
 import type { App } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import {
@@ -8,11 +9,13 @@ import {
   memoryCustomState,
   type CustomAppStateStore,
 } from "../apps/custom/state-store.ts";
-import { checkSharing } from "../apps/validate.ts";
+import { appCubeProblems, checkSharing } from "../apps/validate.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
+import { answer } from "../test/result.ts";
+import { failed } from "./client-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -211,6 +214,54 @@ describe("app.table.*", () => {
     expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("keeps both of two updates to different columns made at once", async () => {
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", note: "first" },
+    });
+    const { id } = answer(CustomRecord, inserted);
+    // Both read the record before either writes it.
+    const store = customState;
+    const bothRead = Promise.withResolvers<undefined>();
+    let reads = 0;
+    customState = {
+      ...store,
+      getRecord: async (ref) => {
+        const found = await store.getRecord(ref);
+        reads += 1;
+        if (reads === 2) {
+          bothRead.resolve(undefined);
+        }
+        await bothRead.promise;
+        return found;
+      },
+    };
+    const update = async (patch: object) =>
+      call("li@acme.com", "app.table.update", { table: "winback_notes", id, patch });
+    const updates = await Promise.all([update({ note: "second" }), update({ stage: "replied" })]);
+    expect(updates).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await call("sam@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject({
+      result: { records: [{ version: 3, data: { note: "second", stage: "replied" } }] },
+    });
+  });
+
+  it("answers conflict when a record keeps changing under an update", async () => {
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", note: "first" },
+    });
+    const { id } = answer(CustomRecord, inserted);
+    customState = {
+      ...customState,
+      updateRecord: async () => Promise.resolve({ status: "conflict" }),
+    };
+    const input = { table: "winback_notes", id, patch: { note: "second" } };
+    const refused = await call("li@acme.com", "app.table.update", input);
+    expect(refused).toEqual(
+      failed("conflict", `Record ${id} in winback_notes keeps changing. Try again.`),
+    );
+  });
+
   it("enforces table write policies (viewers vs editors vs owner)", async () => {
     const viewerBlocked = await call("sam@acme.com", "app.table.insert", {
       table: "winback_notes",
@@ -243,6 +294,19 @@ describe("app.table.*", () => {
       record: { quarter: "Q4", goal: 500_000 },
     });
     expect(ownerAllowed.ok).toBe(true);
+  });
+
+  it("knows the owner of an owner-only table whatever the case of their email", async () => {
+    const file = join(repo.repoDir, "apps/retention-crm/app.yaml");
+    const text = await Bun.file(file).text();
+    await Bun.write(file, text.replace("owner: omar@acme.com", "owner: Omar@acme.com"));
+    const insert = async (email: string) =>
+      call(email, "app.table.insert", {
+        table: "executive_targets",
+        record: { quarter: "Q4", goal: 1 },
+      });
+    expect(await insert("omar@acme.com")).toMatchObject({ ok: true });
+    expect(await insert("li@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
   it("isolates draft scratch records from live records and clears them on app.discard", async () => {
@@ -418,5 +482,46 @@ describe("conservative PII sharing boundary for custom apps with shared tables",
     );
     expect(withTablesScopedGroup.problems).toEqual([]);
     expect(withTablesScopedGroup.restricted).toEqual([]);
+  });
+
+  describe("where the model flags the member as personal data, which everyone sees masked", () => {
+    let flagged: FakeCube;
+
+    beforeAll(async () => {
+      flagged = await startFakeCube();
+      flagged.members.set("everyone", [
+        { name: "customers.count", kind: "measure" },
+        { name: "customers.customer_key", kind: "dimension" },
+        { name: "customers.email", kind: "dimension", meta: { pii: true } },
+      ]);
+    });
+
+    afterAll(() => {
+      flagged.close();
+    });
+
+    const review = async (tables: string[], visibility: "workspace" | "restricted") =>
+      checkSharing(customAppWithPii(tables, visibility), flagged.cube, accessNames);
+
+    it("blocks sharing it beside shared tables with people without pii", async () => {
+      const { problems, restricted } = await review(["winback_notes"], "workspace");
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/shared tables.*customers\.email/i);
+      expect(restricted).toEqual([]);
+    });
+
+    it("allows a group that carries pii, and an app with no shared tables", async () => {
+      const fine = { problems: [], restricted: [] };
+      expect(await review(["winback_notes"], "restricted")).toEqual(fine);
+      expect(await review([], "workspace")).toEqual(fine);
+    });
+
+    it("refuses it at publish as well", async () => {
+      const context = { ...repo.as("omar@acme.com"), cube: flagged.cube };
+      const app = customAppWithPii(["winback_notes"], "workspace");
+      const problems = await appCubeProblems(context, app);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/shared tables.*customers\.email/i);
+    });
   });
 });

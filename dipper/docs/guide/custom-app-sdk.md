@@ -98,7 +98,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.update(table, id, patch, options?: { version?: number })`**
-  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict.
+  - Merges column updates. Pass `version` for optimistic concurrency; stale versions fail with a conflict. Without it, the update keeps what others changed in other columns meanwhile.
   - Returns `Promise<CustomRecord>`.
   - Blocked in read-only screenshots.
 - **`dipper.tables.delete(table, id)`**
@@ -152,7 +152,8 @@ Supported column types are `text`, `number`, `integer`, `boolean`, `date`,
 `timestamp`, and `json`. `created_at`, `updated_at`, and `updated_by` are reserved
 and managed by Dipper automatically. Only additive schema changes are allowed
 after publish: you cannot drop tables, drop columns, change column types, tighten
-enums, or add required columns without a default.
+enums, or add required columns without a default. A default must be a value its own
+column takes.
 
 ## Python function contract
 

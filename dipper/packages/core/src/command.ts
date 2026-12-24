@@ -404,6 +404,21 @@ function whoRuns({
   return `${name} needs the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}.`;
 }
 
+/** Why the person may not run the command, or undefined when they may. */
+export function whyNot(
+  person: Person,
+  command: Gate & { readonly name: string },
+): string | undefined {
+  if (!hasRoleFor(person, command)) {
+    return whoRuns(command);
+  }
+  if (mayRun(person, command)) {
+    return undefined;
+  }
+  const who = command.admin === true && !person.admin ? "admins only" : "Dipper's support account";
+  return `${command.name} is for ${who}.`;
+}
+
 /**
  * The checks every command runs first: the caller's role and required account flags, then the
  * input.
@@ -413,13 +428,9 @@ function checkCall<I extends TSchema>(
   input: unknown,
   context: Context,
 ): { readonly ok: true; readonly input: Static<I> } | Failure {
-  if (!hasRoleFor(context.person, spec)) {
-    return failure("forbidden", whoRuns(spec));
-  }
-  if (!mayRun(context.person, spec)) {
-    const who =
-      spec.admin === true && !context.person.admin ? "admins only" : "Dipper's support account";
-    return failure("forbidden", `${spec.name} is for ${who}.`);
+  const refusal = whyNot(context.person, spec);
+  if (refusal !== undefined) {
+    return failure("forbidden", refusal);
   }
   if (!Value.Check(spec.input, input)) {
     // The schema's own words can name a wrong key without naming the right one, so the keys follow.

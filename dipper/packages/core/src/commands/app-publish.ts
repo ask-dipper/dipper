@@ -9,6 +9,7 @@ import {
   changeAppDraft,
   openAppDraft,
   publishAppDraft,
+  publishedBase,
   readDraftView,
   withEntries,
 } from "../apps/drafts/draft.ts";
@@ -30,7 +31,6 @@ import { AppId, CustomSavedPath } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { hashOf } from "../drafts/text-edit.ts";
 
 export const appPublish = defineCommand({
   name: "app.publish",
@@ -63,21 +63,22 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version, acknowledge }, context) => {
-    const { app, ...published } = (await isCustomApp(context, id))
+    const { app, note, ...published } = (await isCustomApp(context, id))
       ? await publishCustomDraft(context, id, { expected: version, acknowledged: acknowledge })
       : (await isWorkbookApp(context, id))
         ? await publishWorkbook(context, id, version)
         : await publishAppDraft(context, id, version);
     const summary = await summarize(context, app);
-    const note =
+    const onlyOwner =
       summary.visibility === "restricted" && summary.groups.length === 0
         ? "Only the owner and admins can see this app. Share it with app.set."
         : undefined;
+    const notes = [onlyOwner, note].filter((each) => each !== undefined);
     return {
       result: {
         app: summary,
         ...published,
-        ...(note === undefined ? {} : { note }),
+        ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
       },
     };
   },
@@ -160,7 +161,7 @@ export const appRestoreVersion = defineCommand({
         }
         const from =
           replace && now !== undefined
-            ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
+            ? { ...draft, base: publishedBase(now, code), entries: [] }
             : draft;
         return withEntries(context, from, [entry], code);
       },

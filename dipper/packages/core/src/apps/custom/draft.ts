@@ -21,12 +21,19 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
-import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
+import {
+  appIn,
+  changedSince,
+  fileGone,
+  formatted,
+  SETTINGS,
+  withSettings,
+} from "../drafts/replay.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
-import { parseTablesIn, reviewCustomApp } from "./check.ts";
+import { defaultProblems, parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CreateCustomInput, CustomFilePatch, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
@@ -154,11 +161,58 @@ interface OpenedCustom {
   readonly stored: StoredDraft;
 }
 
+/**
+ * Whether a publish that committed left this draft behind: the published files are the ones it
+ * wrote. An edit drops the note, so a draft that changed since is never taken for one.
+ */
+function wasPublished({ stored, publishedText, publishedFiles }: OpenedCustom): boolean {
+  const sent = stored.draft?.sent;
+  return (
+    sent !== undefined &&
+    publishedText !== undefined &&
+    sent.hash === hashOf(publishedText) &&
+    sent.code === customFilesHash(publishedFiles ?? {})
+  );
+}
+
+/**
+ * Opens the app's draft for the person. A draft that a publish committed but couldn't clear is
+ * cleared under the repo write lock, which `held` says the caller has.
+ */
 async function openCustom(
   context: Context,
   id: string,
-  { change }: { readonly change: boolean },
+  { change, held = false }: { readonly change: boolean; readonly held?: boolean },
 ): Promise<OpenedCustom> {
+  const opened = await readCustom(context, id, change);
+  if (!wasPublished(opened)) {
+    return opened;
+  }
+  if (!held) {
+    return withWriteLock(
+      context.repoDir,
+      async () => openCustom(context, id, { change, held: true }),
+      { signal: context.signal },
+    );
+  }
+  const version = await deleteDraft(context, id, opened.stored.version);
+  if (version === undefined) {
+    throw stale(id);
+  }
+  return { ...opened, stored: { version, draft: undefined } };
+}
+
+/** Deletes a draft. Its scratch rows go first, so a failure leaves a draft to delete again. */
+async function deleteDraft(
+  context: Context,
+  id: string,
+  version: number,
+): Promise<number | undefined> {
+  await context.customState?.clearDraftScope(id);
+  return storeOf(context.drafts).update(id, version, null);
+}
+
+async function readCustom(context: Context, id: string, change: boolean): Promise<OpenedCustom> {
   const stored = await storeOf(context.drafts).get(id);
   const publishedText = await repoText(context.repoDir, appFile(id));
   const app = await resolveCustomApp(context, id, publishedText, stored.draft, change);
@@ -236,20 +290,21 @@ function evaluateDraft(
   custom: CustomDraft,
 ): EvaluatedDraft {
   const merged = mergedDraft(opened, draft, custom);
+  const publishedApp = opened.publishedText === undefined ? undefined : opened.app;
+  const gone = fileGone(draft, opened.publishedText, publishedApp);
   const { app, problems } = parseCheckedApp(draft.app, merged.appYaml, context);
   if (app?.custom === undefined) {
-    return {
-      ...merged,
-      problems: problems.length > 0 ? problems : ["Custom app manifest is invalid."],
-    };
+    const invalid = problems.length > 0 ? problems : ["Custom app manifest is invalid."];
+    return { ...merged, problems: [...gone, ...invalid] };
   }
   const reviewed = reviewCustomApp({
     app,
     files: custom.files,
-    publishedApp: opened.publishedText === undefined ? undefined : opened.app,
+    publishedApp,
     publishedFiles: opened.publishedFiles,
   });
-  return { ...merged, app, ...reviewed };
+  const defaults = defaultProblems(reviewed.review.tables);
+  return { ...merged, app, ...reviewed, problems: [...gone, ...reviewed.problems, ...defaults] };
 }
 
 /** How the draft's saved checks went on this version, when it has any. */
@@ -319,15 +374,16 @@ async function changeCustomDraft(
   await withWriteLock(
     context.repoDir,
     async () => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
-      if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
+      const version =
+        body === null
+          ? await deleteDraft(context, id, stored.version)
+          : await storeOf(context.drafts).update(id, stored.version, body);
+      if (version === undefined) {
         throw stale(id);
-      }
-      if (body === null) {
-        await context.customState?.clearDraftScope(id);
       }
     },
     { signal: context.signal },
@@ -532,9 +588,11 @@ function buildEditedBody(
       receipt(context, now, defaultEditSummary(input, touched), touched),
     ],
   };
-  return existingDraft === undefined
-    ? newBody(context, input.app, now, nextCustom, { published: opened.publishedText })
-    : { ...existingDraft, custom: nextCustom, updatedAt: now };
+  if (existingDraft === undefined) {
+    return newBody(context, input.app, now, nextCustom, { published: opened.publishedText });
+  }
+  const { sent: _sent, ...kept } = existingDraft;
+  return { ...kept, custom: nextCustom, updatedAt: now };
 }
 
 /** Edits a custom app's shared draft atomically (starting a draft from published files if needed). */
@@ -739,7 +797,7 @@ async function clearPublishedDraft(
   marked: number,
 ): Promise<string | undefined> {
   try {
-    const cleared = await storeOf(context.drafts).update(id, marked, null);
+    const cleared = await deleteDraft(context, id, marked);
     return cleared === undefined ? "Published, but the draft remains." : undefined;
   } catch (error) {
     if (!(error instanceof Error)) {
@@ -755,20 +813,31 @@ interface PublishCustomOptions {
   readonly acknowledged?: readonly string[] | undefined;
 }
 
-/** The app the draft publishes. Throws while a check blocks it or waits for the person's word. */
+const unpublishable = (problems: readonly string[]): CommandError =>
+  new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+
+/**
+ * The app the draft publishes, and whether its code compiled. Throws while a check blocks it or
+ * waits for the person's word.
+ */
 async function publishableApp(
   context: Context,
   evaluated: EvaluatedDraft & Pick<CustomDraft, "files">,
   acknowledged: readonly string[],
-): Promise<App> {
-  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
+): Promise<{ readonly app: App; readonly compiled: boolean }> {
+  const { app, files } = evaluated;
+  if (app === undefined) {
+    throw unpublishable(evaluated.problems);
+  }
+  const found = [...evaluated.problems, ...(await appCubeProblems(context, app))];
+  const { compiled, errors } = await compile(context, { id: app.id, app, files }, found);
   const saved = await savedIn(context, evaluated);
-  const problems = withSavedProblems([...evaluated.problems, ...cube], saved);
-  if (evaluated.app === undefined || problems.length > 0) {
-    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+  const problems = withSavedProblems([...found, ...errors], saved);
+  if (problems.length > 0) {
+    throw unpublishable(problems);
   }
   mustAcknowledge(saved, acknowledged);
-  return evaluated.app;
+  return { app, compiled };
 }
 
 /** Publishes a custom app draft atomically as one git commit after running all checks. */
@@ -787,13 +856,17 @@ export async function publishCustomDraft(
       `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
     );
   }
-  const app = await publishableApp(context, { ...evaluated, files: custom.files }, acknowledged);
+  const { app, compiled } = await publishableApp(
+    context,
+    { ...evaluated, files: custom.files },
+    acknowledged,
+  );
   const message = customPublishMessage(
     app.title,
     custom.changes,
     checked.publishedText === undefined,
   );
-  return commitCustomPublish(context, {
+  const published = await commitCustomPublish(context, {
     id,
     app,
     draft,
@@ -802,6 +875,9 @@ export async function publishCustomDraft(
     files: custom.files,
     message,
   });
+  const note =
+    "The code wasn't compiled, because only Dipper's web server can, so an error in it can remain.";
+  return compiled ? published : { ...published, note };
 }
 
 function publishedUnchanged(opened: OpenedCustom, checked: OpenedCustom): boolean {
@@ -828,11 +904,11 @@ async function commitCustomPublish(
   return withWriteLock(
     context.repoDir,
     async ({ gitRoot }) => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
-      const sent = { hash: hashOf(appYaml), entries: [] };
+      const sent = { hash: hashOf(appYaml), entries: [], code: customFilesHash(files) };
       const marked = await storeOf(context.drafts).update(id, opened.stored.version, {
         ...draft,
         sent,
@@ -851,7 +927,6 @@ async function commitCustomPublish(
         await applyRepoChanges(context, changes, message, gitRoot, false);
       }
       const warning = await clearPublishedDraft(context, id, marked);
-      await context.customState?.clearDraftScope(id);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },

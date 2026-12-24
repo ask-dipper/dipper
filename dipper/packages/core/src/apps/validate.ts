@@ -11,9 +11,11 @@ import {
   type QueryParts,
   type VisibleSets,
 } from "../cube/join-error.ts";
-import { membersFor } from "../cube/request.ts";
+import { personalMembers } from "../cube/personal.ts";
+import { cubeForRequest, membersFor } from "../cube/request.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { customMinutes, missingGranularity } from "../dates/grain.ts";
+import { seesContacts } from "../privacy/mask.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
 import { reportEach, type Repo } from "../repo/validation.ts";
@@ -26,6 +28,8 @@ import {
   type CubeDataset,
 } from "@dipper/contracts";
 import { customWeek, customWeekHint } from "./weeks.ts";
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** Checks every app in the repo. Apps with their own problems skip the Cube checks. */
 export async function validateApps(repo: Repo): Promise<FileReport[]> {
@@ -47,9 +51,12 @@ interface Lookup {
   readonly members: (groups: readonly string[]) => Promise<Members>;
   /** The names of the segments the groups see. */
   readonly segments: (groups: readonly string[]) => Promise<ReadonlySet<string>>;
+  /** The members the groups see that the model flags as personal data. */
+  readonly personal: (groups: readonly string[]) => Promise<ReadonlySet<string>>;
 }
 
-function lookupFor(cube: CubeConnection): Lookup {
+function lookupFor(connection: CubeConnection): Lookup {
+  const cube = connection.metas === undefined ? cubeForRequest(connection) : connection;
   const loaded = new Map<string, Promise<ReadonlySet<string>>>();
   return {
     members: membersFor(cube),
@@ -59,6 +66,7 @@ function lookupFor(cube: CubeConnection): Lookup {
       loaded.set(key, segments);
       return segments;
     },
+    personal: async (groups) => personalMembers(await loadMeta(cube, groups)),
   };
 }
 
@@ -68,12 +76,12 @@ async function segmentsIn(cube: CubeConnection, groups: readonly string[]): Prom
 }
 
 async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<string[]> {
-  const { members } = lookup;
+  const { members, personal } = lookup;
   const [model, reach] = await Promise.all([members(repo.groups), readModelReach(repo.repoDir)]);
   const used = membersOf(app);
   const missing = used.filter((member) => !model.has(member));
   const problems = missing.map((member) => `${member} isn't in the Cube model.`);
-  const shared = await sharingReview(app, { ...repo, model, members, used });
+  const shared = await sharingReview(app, { ...repo, model, members, personal, used });
   const segments = await notSegments(app, model, async () => lookup.segments(repo.groups));
   return [
     ...problems,
@@ -173,7 +181,9 @@ interface Sharing {
   readonly used: readonly string[];
   /** The model as every group and scope together sees it. */
   readonly model: Members;
-  readonly members: (groups: readonly string[]) => Promise<Members>;
+  readonly members: Lookup["members"];
+  readonly personal: Lookup["personal"];
+  readonly groups: readonly string[];
   readonly scopes?: readonly string[];
   readonly carried?: ReadonlyMap<string, readonly string[]>;
 }
@@ -183,23 +193,32 @@ interface Hidden {
   readonly group: string;
   /** Members no scope shows the group, so nobody who is only in it ever sees them. */
   readonly closed: readonly string[];
-  /** Members a scope shows, so people in the group who lack the scope see "Restricted". */
+  /**
+   * Members a scope shows, so people in the group who lack the scope see "Restricted". On an app
+   * with shared tables, also those flagged as personal data, which show masked without `pii`.
+   */
   readonly scoped: readonly string[];
 }
+
+const hasSharedTables = (app: App): boolean => (app.custom?.capabilities.tables?.length ?? 0) > 0;
 
 async function hiddenFrom(app: App, sharing: Sharing): Promise<Hidden[]> {
   const { model, members, scopes = [], carried } = sharing;
   const used = sharing.used.filter((member) => model.has(member));
+  const personal = hasSharedTables(app) ? await sharing.personal(sharing.groups) : NONE;
   const hidden: Hidden[] = [];
   for (const group of sharedWith(app)) {
     const names = [...new Set(["everyone", group, ...(carried?.get(group) ?? [])])];
     const visible = await members(names);
     const missing = used.filter((member) => !visible.has(member));
     const withScopes = missing.length === 0 ? visible : await members([...names, ...scopes]);
+    const masked = seesContacts(names) ? NONE : personal;
     hidden.push({
       group,
       closed: missing.filter((member) => !withScopes.has(member)),
-      scoped: missing.filter((member) => withScopes.has(member)),
+      scoped: used.filter((member) =>
+        visible.has(member) ? masked.has(member) : withScopes.has(member),
+      ),
     });
   }
   return hidden;
@@ -219,13 +238,11 @@ interface SharingReview {
 async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview> {
   const workspace = app.access?.visibility === "workspace";
   const hidden = await hiddenFrom(app, sharing);
-  const hasSharedTables =
-    app.custom !== undefined && (app.custom.capabilities.tables?.length ?? 0) > 0;
   const closedProblems = hidden
     .filter(({ closed }) => closed.length > 0)
     .map(({ group, closed }) => sharedTooWidely(group, closed, workspace));
   const scopedEntries = hidden.filter(({ scoped }) => scoped.length > 0);
-  if (hasSharedTables) {
+  if (hasSharedTables(app)) {
     return {
       problems: [
         ...closedProblems,
@@ -252,8 +269,9 @@ export async function checkSharing(
   if (sharedWith(app).length === 0 || used.length === 0) {
     return { problems: [], restricted: [] };
   }
-  const members = membersFor(cube);
-  return sharingReview(app, { ...names, model: await members(names.groups), members, used });
+  const { members, personal } = lookupFor(cube);
+  const model = await members(names.groups);
+  return sharingReview(app, { ...names, model, members, personal, used });
 }
 
 function restrictedFor(group: string, scoped: readonly string[], workspace: boolean): string {
@@ -267,7 +285,7 @@ function scopedWithSharedTables(
   workspace: boolean,
 ): string {
   const who = workspace ? "everyone" : group;
-  return `This custom app declares shared tables and reads scoped member(s) ${scoped.join(", ")}, which ${who} can't see without the scope. Restrict access to groups that carry the scope or remove those members before sharing.`;
+  return `This custom app declares shared tables and reads scoped member(s) ${scoped.join(", ")}, whose values ${who} can't see without the scope. Restrict access to groups that carry the scope or remove those members before sharing.`;
 }
 
 function sharedTooWidely(group: string, hidden: readonly string[], workspace: boolean): string {

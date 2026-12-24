@@ -3,8 +3,7 @@
 // caller's role & permissions. Never runs actions from unpublished drafts.
 import { CUSTOM_APP_ALLOWED_ACTIONS } from "@dipper/contracts";
 import { Value } from "typebox/value";
-import { hasRole } from "../../access/access.ts";
-import { resultOf, type Command, type Context, type Envelope } from "../../command.ts";
+import { resultOf, whyNot, type Command, type Context, type Envelope } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { readCustomPackage } from "./draft.ts";
@@ -61,7 +60,7 @@ export async function previewCustomAction(
     const details = describeErrors(target.input, input.input);
     throw new CommandError("invalid_input", `Invalid inputs for ${input.command}: ${details}`);
   }
-  const allowed = hasRole(context.person, target.role);
+  const reason = whyNot(context.person, target);
   return {
     app: pkg.app.id,
     appTitle: pkg.app.title,
@@ -70,12 +69,8 @@ export async function previewCustomAction(
     description: target.description,
     role: target.role,
     input: { ...input.input },
-    canApprove: allowed,
-    ...(allowed
-      ? {}
-      : {
-          reason: `This action requires the ${target.role} role; you are signed in as a ${context.person.role}.`,
-        }),
+    canApprove: reason === undefined,
+    ...(reason === undefined ? {} : { reason }),
   };
 }
 

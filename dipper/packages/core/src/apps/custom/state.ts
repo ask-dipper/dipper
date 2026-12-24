@@ -5,16 +5,14 @@ import type { App, CustomTableSchema } from "@dipper/contracts";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { CommandError, required } from "../../errors.ts";
+import { isOwner } from "../permissions.ts";
+import { columnProblem, type Column } from "./column.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
 import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
 
 const MAX_PREF_BYTES = 32_000;
 const MAX_RECORD_BYTES = 64_000;
-const MAX_TEXT_LENGTH = 10_000;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-type Column = CustomTableSchema["columns"][number];
 
 function requireStore(context: Context): CustomAppStateStore {
   return required(context.customState, "Custom app storage isn't configured in this process.");
@@ -67,7 +65,7 @@ function assertWriteAccess(app: App, schema: CustomTableSchema, person: Person):
     return;
   }
   if (policy === "owner") {
-    if (person.admin || app.owner === person.email) {
+    if (person.admin || isOwner(app, person)) {
       return;
     }
     throw new CommandError(
@@ -80,35 +78,10 @@ function assertWriteAccess(app: App, schema: CustomTableSchema, person: Person):
   }
 }
 
-const TYPE_CHECKS: Readonly<Record<Column["type"], (value: unknown) => boolean>> = {
-  text: (value) => typeof value === "string" && value.length <= MAX_TEXT_LENGTH,
-  number: (value) => typeof value === "number" && Number.isFinite(value),
-  integer: (value) => typeof value === "number" && Number.isSafeInteger(value),
-  boolean: (value) => typeof value === "boolean",
-  date: (value) =>
-    typeof value === "string" && DATE_PATTERN.test(value) && !Number.isNaN(Date.parse(value)),
-  timestamp: (value) => typeof value === "string" && !Number.isNaN(Date.parse(value)),
-  json: (value) => value !== undefined,
-};
-
 function validateColumnValue(column: Column, value: unknown): void {
-  if (value === null) {
-    if (column.required === true) {
-      throw new CommandError("invalid_input", `Column ${column.name} is required.`);
-    }
-    return;
-  }
-  if (!TYPE_CHECKS[column.type](value)) {
-    throw new CommandError(
-      "invalid_input",
-      `Column ${column.name} must be a valid ${column.type}.`,
-    );
-  }
-  if (column.enum !== undefined && (typeof value !== "string" || !column.enum.includes(value))) {
-    throw new CommandError(
-      "invalid_input",
-      `Column ${column.name} must be one of: ${column.enum.join(", ")}.`,
-    );
+  const problem = columnProblem(column, value);
+  if (problem !== undefined) {
+    throw new CommandError("invalid_input", problem);
   }
 }
 
@@ -297,7 +270,14 @@ export async function insertCustomRecord(
   });
 }
 
-/** Updates one schema-checked record, honoring optional optimistic concurrency version. */
+/** How often an update without a version merges again when someone else changed the record. */
+const UPDATE_TRIES = 5;
+
+/**
+ * Merges column updates into one schema-checked record. With a version, a record that changed since
+ * is a conflict. Without one, the update merges again into the newer record, so two people who
+ * change different columns at once both keep theirs.
+ */
 export async function updateCustomRecord(
   context: Context,
   input: TableInput & {
@@ -308,30 +288,35 @@ export async function updateCustomRecord(
 ): Promise<CustomRecord> {
   const { store, schema, where } = await openTable(context, input, "write");
   const { id, version } = input;
-  const existing = await store.getRecord({ ...where, id });
-  if (existing === undefined) {
-    throw recordNotFound(id, schema.name);
+  const tries = version === undefined ? UPDATE_TRIES : 1;
+  for (let tried = 0; tried < tries; tried += 1) {
+    const existing = await store.getRecord({ ...where, id });
+    if (existing === undefined) {
+      throw recordNotFound(id, schema.name);
+    }
+    const data = normalizePatch(schema, existing.data, input.patch);
+    const updated = await store.updateRecord({
+      ...where,
+      id,
+      entityKey: entityKeyOf(schema, data),
+      data,
+      person: context.person.email,
+      at: context.now().toISOString(),
+      expectedVersion: version ?? existing.version,
+    });
+    if (updated.status === "not_found") {
+      throw recordNotFound(id, schema.name);
+    }
+    if (updated.status === "ok") {
+      return updated.record;
+    }
   }
-  const data = normalizePatch(schema, existing.data, input.patch);
-  const updated = await store.updateRecord({
-    ...where,
-    id,
-    entityKey: entityKeyOf(schema, data),
-    data,
-    person: context.person.email,
-    at: context.now().toISOString(),
-    expectedVersion: version,
-  });
-  if (updated.status === "conflict") {
-    throw new CommandError(
-      "conflict",
-      `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
-    );
-  }
-  if (updated.status === "not_found") {
-    throw recordNotFound(id, schema.name);
-  }
-  return updated.record;
+  throw new CommandError(
+    "conflict",
+    version === undefined
+      ? `Record ${id} in ${schema.name} keeps changing. Try again.`
+      : `Record ${id} in ${schema.name} changed since version ${String(version)}. Reload and try again.`,
+  );
 }
 
 /** Deletes one record from a declared custom app operational table. */

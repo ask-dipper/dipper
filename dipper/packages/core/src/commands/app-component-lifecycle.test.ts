@@ -16,6 +16,7 @@ import { applyRepoChanges } from "../repo/change.ts";
 import { git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
+import { commitAll } from "./client-repo.ts";
 
 const fake = salesCube();
 const LI = "li@acme.com";
@@ -258,4 +259,42 @@ it("leaves file contents out of what an AI model reads after an edit", async () 
   });
   const read = await repo.run(LI, "app.draft.get", { app: "sales" });
   expect(replyForModel("app.draft.get", read)).toBe(read);
+});
+
+/** Commits other code for a component, outside Dipper. */
+async function editOutside(repo: DraftsRepo, path: string, text: string): Promise<void> {
+  await writeFile(join(repo.repoDir, "apps/sales/components/ring", path), text);
+  await commitAll(repo.repoDir, "Outside edit");
+}
+
+it("says when a file of code the draft replaces changed outside it", async () => {
+  const repo = await published(code({ "index.tsx": RING, "size.ts": "export const size = 1;\n" }));
+  await edit(repo, code({ "index.tsx": RING.replace("one", "two") }));
+  // This file isn't in the draft, so publishing keeps the change to it.
+  await editOutside(repo, "size.ts", "export const size = 2;\n");
+  expect((await view(repo)).drift).toBe(false);
+  await editOutside(repo, "index.tsx", RING.replace("one", "outside"));
+  expect((await view(repo)).drift).toBe(true);
+});
+
+it("starts from the code as it is now once a draft has no changes left", async () => {
+  const repo = await published();
+  const resize = { op: "layout.resize", id: "orders", w: 6, h: 9 };
+  await edit(repo, resize);
+  const [change] = (await view(repo)).changes;
+  await repo.run(LI, "app.draft.undo", { app: "sales", change: change?.id });
+  await editOutside(repo, "index.tsx", RING.replace("one", "outside"));
+  await edit(repo, code({ "index.tsx": RING.replace("one", "two") }));
+  expect((await view(repo)).drift).toBe(false);
+});
+
+it("starts from the code as it is now when a restore replaces the draft", async () => {
+  const repo = await published();
+  const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
+  await edit(repo, code({ "index.tsx": RING.replace("one", "two") }));
+  await editOutside(repo, "index.tsx", RING.replace("one", "outside"));
+  const restore = { app: "sales", commit, replace: true };
+  expect(answer(DraftView, await repo.run(LI, "app.restore_version", restore)).drift).toBe(false);
+  await editOutside(repo, "index.tsx", RING.replace("one", "again"));
+  expect((await view(repo)).drift).toBe(true);
 });

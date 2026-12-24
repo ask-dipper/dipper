@@ -19,6 +19,7 @@ import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { describeErrors } from "../../schema/describe.ts";
 import { listed } from "../../listed.ts";
+import { columnProblem } from "./column.ts";
 import { interactionProblems } from "./interaction.ts";
 import { sourceProblems } from "./source.ts";
 
@@ -100,6 +101,22 @@ function tableDefinitionProblems(
     seen.add(column.name);
   }
   return problems;
+}
+
+/**
+ * Each default its own column refuses, which would fail every insert that leaves the column out.
+ * Only a draft is held to it, so an app already published with one still opens.
+ */
+export function defaultProblems(tables: readonly CustomTableSchema[]): string[] {
+  return tables.flatMap(({ name, columns }) =>
+    columns.flatMap((column) => {
+      const problem =
+        column.default === undefined ? undefined : columnProblem(column, column.default);
+      return problem === undefined
+        ? []
+        : [`tables/${name}.yaml: the default doesn't fit. ${problem}`];
+    }),
+  );
 }
 
 /** Parses all tables/*.yaml files from a custom app file map. */

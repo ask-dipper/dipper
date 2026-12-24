@@ -183,4 +183,43 @@ describe("app.custom.action.preview and app.custom.action.run", () => {
       },
     });
   });
+
+  it("approves for the support account what the command itself lets it run", async () => {
+    await shareCustomApp(repo, {
+      app: "modeling",
+      title: "Modeling",
+      capabilities: { actions: ["metric.draft"] },
+      files: { "src/App.tsx": APP_TSX },
+    });
+    const action = {
+      app: "modeling",
+      command: "metric.draft",
+      input: {
+        cube: "orders",
+        title: "Big orders",
+        description: "Orders worth over $200.",
+        type: "count",
+        format: "number",
+        better: "higher",
+      },
+    };
+    const sam = repo.as("sam@acme.com");
+    const support: Context = { ...sam, person: { ...sam.person, admin: false, support: true } };
+    expect(await runCommand("app.custom.action.preview", action, support)).toMatchObject({
+      ok: true,
+      result: { canApprove: true },
+    });
+    // Past the permission check, this repo has no cube to add the metric to.
+    const input = { ...action, confirmed: true };
+    const ran = await runCommand("app.custom.action.run", input, support);
+    expect(ran).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    expect(await runCommand("app.custom.action.preview", action, sam)).toMatchObject({
+      ok: true,
+      result: {
+        canApprove: false,
+        reason: "metric.draft needs the developer role or higher, or Dipper's support account.",
+      },
+    });
+  });
 });
