@@ -158,6 +158,8 @@ export const ToolDisplay = Type.Object({
   cubePreview: Type.Optional(CubePreviewResult),
   /** A custom app draft created or updated in chat for split-pane live preview. */
   customPreview: Type.Optional(CustomAppPreview),
+  /** The custom app drafts a code run created or updated, each as its last edit left it. */
+  customPreviews: Type.Optional(Type.Array(CustomAppPreview)),
   /** A source's key form, from source.key.form (concept/connectors.md#the-key). */
   keyForm: Type.Optional(KeyForm),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */

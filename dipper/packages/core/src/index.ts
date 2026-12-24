@@ -220,6 +220,7 @@ export { readBrandContext, readBrandContextForModel } from "./repo/brand-context
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
+export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
@@ -265,9 +266,10 @@ export type {
 } from "./chat/conversations.ts";
 
 export { AnalysisResult } from "./stats/schema.ts";
-export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
+export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
+export { carriesResult, type ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
-export { draftPicture } from "./commands/screenshot.ts";
+export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./apps/components/picture.ts";
 export {
   APP_PACKAGES,

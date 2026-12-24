@@ -12,7 +12,7 @@ import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { messageText, textBlocks } from "../content/blocks.ts";
-import { shownOf, type Called } from "../conversations/shown.ts";
+import { shownAfter, shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
@@ -25,15 +25,14 @@ function resultItem(
   sources: Map<string, Called>,
   image: ImageRef | undefined,
 ): HistoryItem {
-  if (message.isError) {
-    return { type: "tool_result", callId: message.toolCallId, ok: false };
-  }
+  const ok = !message.isError;
+  const called = sources.get(message.toolCallId) ?? { tool: "" };
   return {
     type: "tool_result",
     callId: message.toolCallId,
-    ok: true,
-    ...shownOf(sources.get(message.toolCallId) ?? { tool: "" }, textBlocks(message.content)),
-    ...(image === undefined ? {} : { image }),
+    ok,
+    ...shownAfter(called, ok, textBlocks(message.content)),
+    ...(image === undefined || !ok ? {} : { image }),
   };
 }
 

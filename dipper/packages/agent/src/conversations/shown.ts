@@ -16,7 +16,7 @@ import {
   KeyForm,
   QueryResult,
   queryPreview,
-  writesCustomDraft,
+  type ChatStep,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
 import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
@@ -36,10 +36,7 @@ import {
   type ShownAnswer,
   type ToolDisplay,
 } from "../browser.ts";
-import Type from "typebox";
-
-/** Includes the retired command so old conversations keep their charts and links. */
-const SHOWS = new Set(["answer.show", "answer.chart", "answer.from_app"]);
+import { customPreviewIn, scriptSteps } from "./script-steps.ts";
 
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
 const SAVED_ROWS = 500;
@@ -48,20 +45,15 @@ const SAVED_ROWS = 500;
 const queryRows = Compile(QueryResult);
 const isQuery = (value: unknown): value is QueryResult => queryRows.Check(value);
 
-/** The command whose result the chat draws as a card, by the result's shape: a metric's or segment's numbers, or a cube's. */
-const PREVIEW = "draft.preview";
-
-function previewOf(tool: string, blocks: readonly string[]): { preview?: DraftPreview } {
-  const found = tool === PREVIEW ? resultIn(blocks, fits(DraftPreview)) : undefined;
+/** A metric's or segment's numbers. The result's shape tells them from a cube's. */
+function previewOf(blocks: readonly string[]): { preview?: DraftPreview } {
+  const found = resultIn(blocks, fits(DraftPreview));
   return found === undefined ? {} : { preview: found.result };
 }
 
 /** A new cube's preview, which the chat draws as a card too. */
-function cubePreviewOf(
-  tool: string,
-  blocks: readonly string[],
-): { cubePreview?: CubePreviewResult } {
-  const found = tool === PREVIEW ? resultIn(blocks, fits(CubePreviewResult)) : undefined;
+function cubePreviewOf(blocks: readonly string[]): { cubePreview?: CubePreviewResult } {
+  const found = resultIn(blocks, fits(CubePreviewResult));
   return found === undefined ? {} : { cubePreview: found.result };
 }
 
@@ -69,8 +61,8 @@ function cubePreviewOf(
  * A source's key form (concept/connectors.md#the-key), which the chat draws for the person to fill
  * in. What they enter goes from the form to the settings folder, never back through the agent.
  */
-function keyFormOf(tool: string, blocks: readonly string[]): { keyForm?: KeyForm } {
-  const found = tool === "source.key.form" ? resultIn(blocks, fits(KeyForm)) : undefined;
+function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
+  const found = resultIn(blocks, fits(KeyForm));
   return found === undefined ? {} : { keyForm: found.result };
 }
 
@@ -148,8 +140,8 @@ function scriptOf({ tool, code }: Called, blocks: readonly string[]): { script?:
     : { script: { code, result: found.result } };
 }
 
-function answerOf(tool: string, blocks: readonly string[]): { answer?: ShownAnswer } {
-  const found = SHOWS.has(tool) ? resultIn(blocks, fits(Answer)) : undefined;
+function answerOf(blocks: readonly string[]): { answer?: ShownAnswer } {
+  const found = resultIn(blocks, fits(Answer));
   return found === undefined ? {} : { answer: { ...found.result, asOf: found.asOf } };
 }
 
@@ -186,27 +178,36 @@ function shownQueriesOf(tool: string, blocks: readonly string[]): { shown?: Save
   };
 }
 
-const CustomDraftResult = Type.Object({
-  id: Type.String(),
-  version: Type.Integer({ minimum: 0 }),
-  published: Type.Boolean(),
-  path: Type.String(),
-  app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
-});
+function customPreviewOf(blocks: readonly string[]): { customPreview?: CustomAppPreview } {
+  const customPreview = customPreviewIn(blocks);
+  return customPreview === undefined ? {} : { customPreview };
+}
 
-function customPreviewOf(
+/** What a script's custom app writes show, which stays when the script fails after them. */
+function scriptPreviewsOf(
   tool: string,
   blocks: readonly string[],
-): { customPreview?: CustomAppPreview } {
-  const found = writesCustomDraft(tool) ? resultIn(blocks, fits(CustomDraftResult)) : undefined;
-  if (found === undefined) {
-    return {};
-  }
-  const { id, version, published, path, app } = found.result;
-  return {
-    customPreview: { app: id, title: app?.title ?? id, version, published, path },
-  };
+): { customPreviews?: CustomAppPreview[] } {
+  const customPreviews = tool === CODE_RUN ? scriptSteps(blocks)?.customPreviews : undefined;
+  return customPreviews === undefined ? {} : { customPreviews };
 }
+
+type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image">;
+
+/** The commands whose own result the chat draws. A script refuses each or carries it. */
+const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
+  "answer.show": answerOf,
+  "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
+  "app.custom.create": customPreviewOf,
+  "app.custom.edit": customPreviewOf,
+  "source.key.form": keyFormOf,
+};
+const cards = new Map<string, Card>([
+  ...Object.entries(CARDS),
+  // No script can run these: one is for the chat alone, and old conversations keep the other's.
+  ["answer.chart", answerOf],
+  ["answer.from_app", answerOf],
+]);
 
 function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
   const found = tool === PLAN ? resultIn(blocks, fits(Plan)) : undefined;
@@ -223,13 +224,18 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
   return {
     ...analysisOf(tool, blocks),
     ...scriptOf(called, blocks),
-    ...answerOf(tool, blocks),
     ...queryOf(tool, blocks),
     ...shownQueriesOf(tool, blocks),
-    ...previewOf(tool, blocks),
-    ...cubePreviewOf(tool, blocks),
-    ...customPreviewOf(tool, blocks),
-    ...keyFormOf(tool, blocks),
+    ...scriptPreviewsOf(tool, blocks),
+    ...cards.get(tool)?.(blocks),
     ...planOf(tool, blocks),
   };
 }
+
+/** What the chat shows after a call ended. Of a failed one, only what a script did before it failed. */
+export const shownAfter = (
+  called: Called,
+  ok: boolean,
+  blocks: readonly string[],
+): Omit<ToolDisplay, "image"> =>
+  ok ? shownOf(called, blocks) : scriptPreviewsOf(called.tool, blocks);

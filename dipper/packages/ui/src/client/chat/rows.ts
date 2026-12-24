@@ -150,12 +150,19 @@ class TranscriptRows {
   }
 }
 
+/** The custom app a command wrote, or each one a code run did. */
+const customPreviewsOf = ({
+  customPreview,
+  customPreviews = [],
+}: Readonly<ToolDisplay>): readonly CustomAppPreview[] =>
+  customPreview === undefined ? customPreviews : [customPreview];
+
 function addShown(
   rows: Row[],
   result: Readonly<ToolDisplay> & { readonly callId: string },
   conversation: string,
 ): void {
-  const { callId, plan, answer, image, preview, cubePreview, customPreview, keyForm } = result;
+  const { callId, plan, answer, image, preview, cubePreview, keyForm } = result;
   if (plan !== undefined) {
     rows.push({ kind: "plan", callId, plan });
   }
@@ -168,8 +175,8 @@ function addShown(
   if (cubePreview !== undefined) {
     rows.push({ kind: "cube", callId, preview: cubePreview });
   }
-  if (customPreview !== undefined) {
-    rows.push({ kind: "customPreview", callId, preview: customPreview });
+  for (const custom of customPreviewsOf(result)) {
+    rows.push({ kind: "customPreview", callId, preview: custom });
   }
   if (keyForm !== undefined) {
     rows.push({ kind: "keyForm", callId, form: keyForm });

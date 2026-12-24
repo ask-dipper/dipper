@@ -254,6 +254,7 @@ const CODE: Rule = {
     `- When later steps depend on what you find, print the finding and decide in the next script. Don't guess it in code.`,
     `- Read each command set's rules before a script edits its drafts or lists changes. After editing an app's draft, call app.check with draft: true in the script and print any failed component.`,
     `- A change that needs permission returns asked and waits. Only group changes that ask_together accepts. If Dipper opens a question, end your turn. If it refuses the list, follow its guidance without repeating draft edits.`,
+    `- A script refuses what shows the person something: answer.show, draft.preview, source.key.form, view.open, view.set, and view.screenshot. Run each as a command of its own, after the script. What a script creates still opens or previews, and Dipper follows the runs it starts.`,
     `- Return a computed result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
     `- If a run fails, read its error, fix the script, and run it once more. Draft edits made before the error stay, so don't repeat them. Say so if it fails again.`,
     `- Numbers a script works out are Analysis, never governed metrics, and only shown queries stay governed. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,

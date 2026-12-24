@@ -3,7 +3,7 @@
 import { runAs } from "./run-as.ts";
 import { withText } from "../content/blocks.ts";
 import type { AgentContext } from "../runtime.ts";
-import { draftPicture, Screenshot, type Envelope } from "@dipper/core";
+import { draftPictures, Screenshot, type ScriptCall } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 
@@ -38,28 +38,25 @@ export function screenshotOutput(
   };
 }
 
-/** Adds a picture of what code drew, after an edit to it. Keep the draft receipt and checks even if the optional visual review fails. */
-export async function withDraftPicture(
-  call: { readonly name: string; readonly input: unknown },
-  envelope: Envelope,
+/** Adds pictures of what code drew, after edits to it. Keep the draft receipt and checks even if the optional visual review fails. */
+export async function withDraftPictures(
+  calls: readonly ScriptCall[],
   as: AgentContext,
   result: ToolExecutionResult,
 ): Promise<ToolExecutionResult> {
-  const picture = await draftPicture(
-    call,
-    envelope,
+  const pictures = await draftPictures(
+    calls,
     async (input) => runAs(SCREENSHOT, input, as),
     as.signal,
   );
-  if (picture === undefined) {
-    return result;
-  }
-  if (typeof picture === "string") {
-    return withText(result, picture);
-  }
-  const { base64, mimeType } = picture;
-  return {
-    ...result,
-    output: [...(result.output ?? []), { type: "image", data: base64, mimeType }],
-  };
+  return pictures.reduce<ToolExecutionResult>((shown, picture) => {
+    if (typeof picture === "string") {
+      return withText(shown, picture);
+    }
+    const { base64, mimeType } = picture;
+    return {
+      ...shown,
+      output: [...(shown.output ?? []), { type: "image", data: base64, mimeType }],
+    };
+  }, result);
 }

@@ -4,6 +4,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
+  carriesResult,
+  commandDefinition,
   failure,
   ifRefused,
   mayRun,
@@ -11,6 +13,7 @@ import {
   runCommand,
   type Context,
   type RunAsk,
+  type ScriptCall,
 } from "@dipper/core";
 import { DatasetResult } from "@dipper/core/browser";
 import { Router, type Request } from "express";
@@ -136,13 +139,24 @@ async function operate(
 /** Pi builds its permission card locally. Keep approval data outside the masked result. */
 async function runScript(as: Context, input: unknown) {
   let codeAsks: readonly RunAsk[] | undefined;
+  const scriptCalls: ScriptCall[] = [];
   const envelope = await runCommand("code.run", input, {
     ...as,
     onCodeAsks: (asks) => {
       codeAsks = asks;
     },
+    onScriptCall: async (call) => {
+      const command = commandDefinition(call.command);
+      const reads = command !== undefined && carriesResult(command);
+      // A result the chat won't read needn't cross to it.
+      if (reads || command?.effects === "write") {
+        scriptCalls.push(reads ? call : { ...call, result: null });
+      }
+      return Promise.resolve();
+    },
   });
-  return envelope.ok && codeAsks !== undefined ? { ...envelope, codeAsks } : envelope;
+  const asked = envelope.ok && codeAsks !== undefined ? { codeAsks } : {};
+  return { ...envelope, ...asked, ...(scriptCalls.length === 0 ? {} : { scriptCalls }) };
 }
 
 export function supportRoutes(site: Site): Router {

@@ -1,12 +1,13 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
-import { failure, replyForModel, type Envelope, type RunAsk } from "@dipper/core";
+import { failure, replyForModel, type Envelope, type RunAsk, type ScriptCall } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
-import { failed, said } from "../content/blocks.ts";
-import { keepStarted } from "../follow/follow.ts";
+import { failed, said, withText } from "../content/blocks.ts";
+import { scriptBlock } from "../conversations/script-steps.ts";
+import { keepStarted, type Ran } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
-import { NO_IMAGES, SCREENSHOT, screenshotOutput, withDraftPicture } from "./screenshot.ts";
+import { NO_IMAGES, SCREENSHOT, screenshotOutput, withDraftPictures } from "./screenshot.ts";
 
 /** Private to the tool and its afterTool hook. Symbol keys never enter serialized tool results. */
 export const CODE_ASKS = Symbol("code asks");
@@ -52,17 +53,33 @@ export async function ranCommand(
   const onCodeAsks = (calls: readonly RunAsk[]) => {
     asks = calls;
   };
-  const caller = { ...as, onCodeAsks };
-  const envelope = await runAs(name, input, caller, answered);
   // Before the AI model reads the result, so a run it started is followed from the start.
-  if (runtime.backend.follow !== undefined) {
-    await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
-  }
+  const followed = async (ran: Pick<Ran, "name" | "input" | "envelope">): Promise<void> => {
+    if (runtime.backend.follow !== undefined) {
+      await keepStarted(runtime.harness(), { ...ran, as, answered });
+    }
+  };
+  const scripted: ScriptCall[] = [];
+  const onScriptCall = async (call: ScriptCall): Promise<void> => {
+    scripted.push(call);
+    const { command, result } = call;
+    await followed({ name: command, input: call.input, envelope: { ok: true, result } });
+  };
+  const envelope = await runAs(name, input, { ...as, onCodeAsks, onScriptCall }, answered);
+  await followed({ name, input, envelope });
   runtime.onCommand?.({ command: name, input, envelope });
   const check = await checkAfter(name, envelope, as, input);
   const checked = toolResult(replyForModel(name, envelope), check);
-  const result = runtime.seesImages
-    ? await withDraftPicture({ name, input }, envelope, as, checked)
-    : checked;
+  const steps = scriptBlock(scripted);
+  const told = steps === undefined ? checked : withText(checked, steps);
+  // A failed result can hold no image. Its script runs again, and the next result has the picture.
+  const result =
+    runtime.seesImages && envelope.ok
+      ? await withDraftPictures(
+          [...scripted, { command: name, input, result: envelope.result }],
+          as,
+          told,
+        )
+      : told;
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

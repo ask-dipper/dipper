@@ -9,6 +9,7 @@ import {
   maskContacts,
   type Command,
   type Envelope,
+  ScriptCall,
   fieldsOf,
 } from "@dipper/core";
 import { CommandEnvelope } from "@dipper/core/browser";
@@ -51,6 +52,11 @@ function refused(code: string, message: string): Envelope {
   }
 }
 
+/** What an older workspace leaves out: the calls its script made that worked. */
+const Scripted = Type.Object({ scriptCalls: Type.Array(ScriptCall) });
+
+type Keep = Pick<Context, "onCodeAsks" | "onScriptCall">;
+
 const Approval = Type.Object({ codeAsks: Type.Array(CodeResult.properties.asks.items) });
 
 /** Older workspaces only return the masked copy. Never turn it into an approval. */
@@ -72,9 +78,14 @@ function collectAsks(reply: unknown, result: unknown, keep: Context["onCodeAsks"
 }
 
 /** Keep the Mac’s extra contact masking, even for a developer with access to contact details. */
-function answer(name: string, value: unknown, keep: Context["onCodeAsks"]): Envelope {
+async function answer(name: string, value: unknown, keep: Keep): Promise<Envelope> {
   if (!Value.Check(CommandEnvelope, value)) {
     return failure("upstream", "The workspace returned an unreadable answer.");
+  }
+  if (Value.Check(Scripted, value)) {
+    for (const call of value.scriptCalls) {
+      await keep.onScriptCall?.({ ...call, result: maskContacts(call.result) });
+    }
   }
   if (!value.ok) {
     return refused(value.error.code, maskContacts(value.error.message));
@@ -86,7 +97,7 @@ function answer(name: string, value: unknown, keep: Context["onCodeAsks"]): Enve
       "The result is too large. Ask for fewer rows or a narrower range.",
     );
   }
-  if (name === "code.run" && !collectAsks(value, result, keep)) {
+  if (name === "code.run" && !collectAsks(value, result, keep.onCodeAsks)) {
     return failure(
       "upstream",
       "The workspace didn't return the exact changes for approval. Check the script's work before retrying.",
@@ -117,7 +128,7 @@ export async function supportCommand(
   name: string,
   input: unknown,
   options: CommandOptions = {},
-  keep?: Context["onCodeAsks"],
+  keep: Keep = {},
 ): Promise<Envelope> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return failure("invalid_input", "Expected a JSON object.");
@@ -140,7 +151,7 @@ async function sendCommand(
   command: Command,
   input: object,
   options: CommandOptions,
-  keep: Context["onCodeAsks"],
+  keep: Keep,
 ): Promise<Envelope> {
   const { name } = command;
   const asks = asksFirst(command, input) || name === "web.read";
@@ -154,7 +165,7 @@ async function sendCommand(
     const needsTicket = command.draft === true || asks;
     const result = await workspace.post(name, copy, { ...options, confirmed: needsTicket });
     await workspace.check();
-    return answer(name, result, keep);
+    return await answer(name, result, keep);
   } catch {
     return failure(
       "upstream",

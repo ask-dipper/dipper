@@ -12,6 +12,8 @@ import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
 import { defineCommand, failure, type Context, type Envelope } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
+import { listed } from "../listed.ts";
+import type { ScriptCall } from "../sandbox/protocol.ts";
 import { capturePage, MAX_SCREENSHOT_BYTES } from "../apps/render.ts";
 import { appCaptureTarget, checkPlaced, pageTarget } from "../apps/capture-target.ts";
 
@@ -113,20 +115,56 @@ export const viewScreenshot = defineCommand({
   },
 });
 
-/**
- * A picture of what code drew after an edit to it, or a note of why there is none, and undefined
- * when the edit's result says enough. `shoot` runs view.screenshot as the surface runs commands.
- */
-export async function draftPicture(
-  { name, input }: { readonly name: string; readonly input: unknown },
-  written: Envelope,
-  shoot: (shot: Look & { readonly draft: true }) => Promise<Envelope>,
-  signal: AbortSignal | undefined,
-): Promise<Screenshot | string | undefined> {
-  const look = written.ok ? pictureAfter(name, input, written.result) : undefined;
-  if (look === undefined) {
-    return undefined;
+/** The most pictures one call brings back. A script can edit many apps, and each picture costs. */
+const MAX_PICTURES = 4;
+
+/** What to look at after these calls: each app once, as its last edit left it. */
+function looksAfter(calls: readonly ScriptCall[]): Look[] {
+  const looks = new Map<string, Look>();
+  for (const { command, input, result } of calls) {
+    const look = pictureAfter(command, input, result);
+    if (look === undefined) {
+      continue;
+    }
+    const earlier = looks.get(look.app);
+    // Edits to different cards need the whole app.
+    const whole = earlier !== undefined && earlier.component !== look.component;
+    looks.delete(look.app);
+    looks.set(look.app, whole ? { app: look.app } : look);
   }
+  return [...looks.values()];
+}
+
+type Shoot = (shot: Look & { readonly draft: true }) => Promise<Envelope>;
+
+/**
+ * Pictures of what code drew after these calls edited it, or notes of why there are none. Empty
+ * when their results say enough. `calls` is one command, or those a script ran. `shoot` runs
+ * view.screenshot as the surface runs commands.
+ */
+export async function draftPictures(
+  calls: readonly ScriptCall[],
+  shoot: Shoot,
+  signal: AbortSignal | undefined,
+): Promise<(Screenshot | string)[]> {
+  const looks = looksAfter(calls);
+  const left = looks.slice(0, -MAX_PICTURES).map(({ app }) => app);
+  const pictures = await Promise.all(
+    looks.slice(-MAX_PICTURES).map(async (look) => pictureOf(look, shoot, signal)),
+  );
+  return left.length === 0
+    ? pictures
+    : [
+        ...pictures,
+        `No picture was taken of ${listed(left)}. Look at each with view.screenshot and draft: true.`,
+      ];
+}
+
+async function pictureOf(
+  look: Look,
+  shoot: Shoot,
+  signal: AbortSignal | undefined,
+): Promise<Screenshot | string> {
   const shot = await shoot({ ...look, draft: true }).catch((error: unknown) => {
     if (signal?.aborted === true) {
       throw error;
