@@ -14,6 +14,18 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a source audit with `calendar.rules: []` or every window disabled
+  now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
+  Upgrade step: if you use Dipper, update it first with the previous Connectors
+  version still running. In the client folder, set `version` to the candidate
+  image tag and find the exact setting with
+  `docker run --rm --network none -v "$PWD/client.yaml:/etc/analytics/client.yaml:ro" --entrypoint analytics-client-config "analytics-ingestion:$version" check /etc/analytics/client.yaml`.
+  In Dipper or the file, enable a
+  window or remove the calendar on each affected audit. Repeat the check until
+  it passes, then upgrade Connectors. Otherwise no source loads.
+  Raw `docker compose` and manual deployments bypass preflight. Avoid moving
+  a live `nightly` image tag before checking the candidate.
+
 - Fix: Dagster now describes the DuckLake backup and backup freshness schedules.
   Upgrade step: none.
 
@@ -41,6 +53,19 @@ first whether an upgrade needs any step.
 
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
+
+- Breaking: `contract.json` lists the jobs a source offers beside its loads
+  under `source_jobs.<job>`, each with its `source`. The lookup of a
+  spreadsheet's tabs moves from the top-level `google_sheets_tabs` to
+  `source_jobs.google_sheets_tabs`. There `name` is the key, and `tab` is
+  `items.tabs`. The deployed job keeps its name, its settings' names and its
+  reported metadata, and staging models are unchanged. Each setting now takes
+  only text: a run that gives one as `{"env": "<variable>"}` is refused.
+  Upgrade step: update the Dipper checkout that runs `pnpm client:restart`
+  first; the Dipper app it runs can be upgraded before or after. Change any
+  tool of your own that reads `google_sheets_tabs` in `contract.json` to read
+  `source_jobs.google_sheets_tabs`, and any that starts the job with
+  `{"env": ...}` to send the text itself.
 
 - Fix: Dagster now passes `DAGSTER_HOME` and `ANALYTICS_MIGRATION_STATUS_FILE` only
   through the launcher, without copying them into run metadata. Upgrade step: none.
@@ -75,10 +100,12 @@ first whether an upgrade needs any step.
   (once, after a crash) and `dbt_docs` (twice) still are. A `dbt_build` whose data
   test fails and a `lake_backup` that crashes are not, and neither are runs and
   backfills started from an asset, which the instance used to launch again once.
-  `lake_backup_freshness` now stops after five minutes. Upgrade step: the images
-  hold the new instance files. If you keep your own `dagster.yaml`, set
-  `run_retries` to `enabled: true` and `max_retries: 0`. Then restart the Dagster
-  webserver and daemon. Launch failed asset runs and backfills again yourself.
+  `lake_backup_freshness` now stops after five minutes. Upgrade step: let
+  running loads finish before you upgrade, since a load run created earlier is
+  not launched again if it crashes. The images hold the new instance files. If you
+  keep your own `dagster.yaml`, set `run_retries` to `enabled: true` and
+  `max_retries: 0`. Then restart the Dagster webserver and daemon. Launch failed
+  asset runs and backfills again yourself.
 
 ## 8.2.0
 

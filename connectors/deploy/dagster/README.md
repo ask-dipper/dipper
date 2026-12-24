@@ -55,7 +55,8 @@ job's limit is part of that guarantee.
 
 A failed run is not launched again unless its job opts in with a
 `dagster/max_retries` tag: loads (once, after a crash but not a failed step) and
-`dbt_docs` (twice). The definitions tests in both packages name these jobs
+`dbt_docs` (twice). The definitions tests hold both packages to this;
+ingestion's recognises a load by its `_load` job name
 ([ADR 0102](../../docs/adrs/0102-retry-a-run-only-where-its-job-opts-in.md)).
 
 Jobs that share writable state declare the `analytics/exclusive-resource` run

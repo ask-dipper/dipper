@@ -160,8 +160,12 @@ schedule:
   `end` (default `"24:00"`). Split overnight windows at midnight.
   Use `weekdays` (Monday 1 to Sunday 7) or `monthDay` (1 to 31 or
   `firstWeekday`, Monday to Friday). Missing dates are skipped. Set
-  `enabled: false` to retain a window without scheduling it. An empty list
-  of rules removes every time without restoring the preset. Coincident
+  `enabled: false` to retain a window without scheduling it. On refreshes,
+  including custom pipes, `rules: []` removes every time without restoring the
+  preset. On `schedule.audits.daily` and `schedule.audits.weekly`, explicit
+  rules must include at least one enabled window. Remove the calendar to
+  restore the preset, or use `pauseUntil` alone for a temporary hold
+  ([ADR 0100](../../../docs/adrs/0100-keep-audit-starts-on-custom-calendars.md)). Coincident
   starts run once. The minimum interval applies to the combined local
   starts, even across midnight. Daily and weekly audits use their own
   minimum intervals. `offsetMinutes` shifts all starts by up to a week.

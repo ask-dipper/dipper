@@ -2,7 +2,7 @@
 // lookup and drop jobs use the same selectors and launch-result handling.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
-import type { LoadRun, LoadStart } from "../loads/runner.ts";
+import type { LoadRun, LoadStart, LocationFailure } from "../loads/runner.ts";
 import { scheduledStart } from "./as-schedule.ts";
 import type { Ask } from "./ask.ts";
 import { runOf } from "./job-runs.ts";
@@ -17,10 +17,18 @@ import {
   startables,
   type Startable,
 } from "./jobs.ts";
-import { tagList } from "./reply.ts";
+import { oneLine, reasonOf } from "./run-logs.ts";
+import { LocationResult, tagList } from "./reply.ts";
 import { LIST, NAMES, ONE_JOB, START } from "./queries.ts";
 
 const Listed = Type.Object({
+  workspaceOrError: Type.Optional(
+    Type.Object({
+      locationEntries: Type.Optional(
+        Type.Array(Type.Object({ name: Type.String(), locationOrLoadError: LocationResult })),
+      ),
+    }),
+  ),
   repositoriesOrError: Type.Object({
     __typename: Type.String(),
     nodes: Type.Optional(Repositories),
@@ -46,10 +54,28 @@ const Started = Type.Object({
   }),
 });
 
-export async function listJobs(ask: Ask, signal: AbortSignal | undefined): Promise<Startable[]> {
-  const { repositoriesOrError } = await ask({ query: LIST, signal }, Listed);
+export async function listJobs(
+  ask: Ask,
+  signal: AbortSignal | undefined,
+  failed?: (failure: LocationFailure) => void,
+): Promise<Startable[]> {
+  const { repositoriesOrError, workspaceOrError } = await ask({ query: LIST, signal }, Listed);
   if (repositoriesOrError.nodes === undefined) {
     throw new CommandError("upstream", "Dagster couldn't list its jobs.");
+  }
+  // Dagster silently omits failed locations from repositoriesOrError.
+  for (const { name, locationOrLoadError: error } of workspaceOrError?.locationEntries ?? []) {
+    if (error?.__typename === "PythonError") {
+      const location = oneLine(name);
+      const reason = reasonOf(error.message, error.causes);
+      const recovery = reason.includes(".schedule.audits.")
+        ? " Restore the previous Connectors version, repair the audit calendar in Dipper, then upgrade again."
+        : "";
+      failed?.({
+        location,
+        message: `Dipper Connectors failed to load ${location}: ${reason}${recovery}`,
+      });
+    }
   }
   return startables(repositoriesOrError.nodes);
 }

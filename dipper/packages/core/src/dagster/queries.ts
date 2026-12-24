@@ -48,6 +48,17 @@ const BY_DAY = `partitionSets { pipelineName }`;
 
 /** Every repository's jobs, with all Dipper reads of each, for the list of loads. */
 export const LIST = `query Loads {
+  workspaceOrError {
+    ... on Workspace {
+      locationEntries {
+        name
+        locationOrLoadError {
+          __typename
+          ... on PythonError { message causes { message } }
+        }
+      }
+    }
+  }
   repositoriesOrError {
     __typename
     ... on RepositoryConnection {

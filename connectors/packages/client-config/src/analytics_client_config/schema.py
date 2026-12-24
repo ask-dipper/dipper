@@ -106,9 +106,13 @@ def _audit_slot_schema(slot: AuditSlot) -> Schema:
         f"The time of day the {when} starts, in the reporting time zone, "
         'on the 24-hour clock, such as "04:00". Unset, the toolkit picks it.',
     )
-    calendar = _CALENDAR
+    # A missing enabled flag means the window runs. contains also rejects [].
+    enabled = {"properties": {"enabled": {"const": True}}}
+    calendar: Schema = {
+        "allOf": [_CALENDAR, {"properties": {"rules": {"contains": enabled}}}],
+    }
     if slot == "weekly":
-        calendar = {**_CALENDAR, "not": {"required": ["after"]}}
+        calendar["not"] = {"required": ["after"]}
     return object_schema({"at": at, "calendar": calendar}, empty=False)
 
 

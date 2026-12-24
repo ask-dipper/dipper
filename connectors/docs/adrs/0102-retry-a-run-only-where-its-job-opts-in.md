@@ -26,8 +26,9 @@ tag. Two kinds do:
 - **`dbt_docs`**: twice, because its release's run key is spent once the first
   run starts.
 
-A definitions test in each package names the jobs that opt in, so a new kind is
-a deliberate choice.
+A definitions test in each package allows no other opt-in, so a new kind is a
+deliberate choice. The transformations test names `dbt_docs`. The ingestion test
+recognises a load by its `_load` job name, so a new source needs no edit there.
 
 `lake_backup` and the jobs that delete data also carry
 `dagster/max_retries: "0"`, because a deployment may keep an older
