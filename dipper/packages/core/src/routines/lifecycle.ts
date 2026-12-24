@@ -5,7 +5,8 @@ import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../usage/ledger.ts";
-import type { Routine, RoutineCreateInput, RoutineUpdateInput } from "./schema.ts";
+import { addRoutineGrant, grantTargetOf } from "./grants.ts";
+import type { Routine, RoutineCreateInput, RoutineGrant, RoutineUpdateInput } from "./schema.ts";
 import {
   nextRoutineRevision,
   type RoutineSettings,
@@ -85,13 +86,16 @@ function updatedTiming(
   return { schedule: null, runAt, delivery: oneOffDelivery(delivery) };
 }
 
+const changedRoutine = (): CommandError =>
+  new CommandError(
+    "conflict",
+    "This routine changed while you were editing it. Read it again and retry.",
+  );
+
 /** The routine as the store now has it after an edit, or a conflict when the edit wasn't written. */
 async function reread(store: RoutineStore, written: boolean, changed: Routine): Promise<Routine> {
   if (!written) {
-    throw new CommandError(
-      "conflict",
-      "This routine changed while you were editing it. Read it again and retry.",
-    );
+    throw changedRoutine();
   }
   return (await store.get(changed.id)) ?? changed;
 }
@@ -204,6 +208,61 @@ export async function removeRoutine(context: Context, id: string): Promise<{ id:
   await foundRoutine(context, id);
   await routinesOf(context).remove(id);
   return { id };
+}
+
+/** What a standing permission covers: a command, and the one thing it may be run on. */
+type NewGrant = Pick<RoutineGrant, "command" | "target" | "label">;
+
+/**
+ * Saves a standing permission on the owner's recurring routine. One it already has changes nothing,
+ * and neither does a routine that is gone or isn't theirs.
+ */
+export async function saveRoutineGrant(
+  store: RoutineStore,
+  { id, owner }: { readonly id: string; readonly owner: string },
+  { command, target, label }: NewGrant,
+  now: Date,
+): Promise<void> {
+  const grant = { id: randomUUID(), command, target, label, grantedAt: now.toISOString() };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const routine = await store.get(id);
+    if (routine === undefined || routine.owner !== owner || routine.kind !== "recurring") {
+      return;
+    }
+    const grants = addRoutineGrant(routine.grants, grant);
+    if (grants.length === routine.grants.length) {
+      return;
+    }
+    if (await store.setGrants(id, grants, routine.grants, grant.grantedAt)) {
+      return;
+    }
+  }
+  throw changedRoutine();
+}
+
+/** Lets the caller's own recurring routine make one kind of call on one target without asking. */
+export async function grantRoutine(
+  context: Context,
+  {
+    id,
+    command,
+    input,
+  }: { readonly id: string; readonly command: string; readonly input: unknown },
+): Promise<Routine> {
+  const existing = await ownedRoutine(context, id, "add permissions to it");
+  if (existing.kind !== "recurring") {
+    throw new CommandError("invalid_input", "Only a recurring routine holds permissions.");
+  }
+  const target = grantTargetOf(command, input);
+  if (target === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `A routine can't have standing permission for this ${command} call. It asks each time, or the input doesn't name what it changes.`,
+    );
+  }
+  const store = routinesOf(context);
+  await saveRoutineGrant(store, existing, { command, ...target }, context.now());
+  return (await store.get(id)) ?? existing;
 }
 
 export async function revokeRoutineGrant(

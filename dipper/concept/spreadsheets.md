@@ -10,7 +10,7 @@ Add a tab in one of three ways.
 
 - **Blank sheet** starts an editable grid for values, formulas, notes or scratch work. Formulas can reference cells and named ranges on other sheets.
 - **Warehouse data** opens Ask Dipper. Describe the data, inspect the proposed result and add a read-only tab. There is no manual query builder in this release.
-- **Upload CSV** creates an editable snapshot. Preview the rows and column types before import. Keep formula-like text literal. Explain parsing or size problems before adding a sheet. This does not create a warehouse table or a refresh schedule.
+- **Upload CSV** creates an editable snapshot. Preview the rows and column types before import. Keep formula-like text literal. Explain parsing or size problems before adding a sheet. The page previews with the code `app.workbook.edit`'s `importCsv` op runs, so the CLI and chat import a CSV's text the same way. This does not create a warehouse table or a refresh schedule.
 
 Save and reopen the workbook with its sheets, formulas, formatting, named ranges and source definitions intact. The published definition belongs to the client. Keep warehouse results and chat transcripts out of the published file.
 

@@ -1,7 +1,7 @@
 // Native Node strips types before these self-contained functions are written.
 // Only the exact workspace origin and a public Chrome native host name go into JS.
 import { frames } from "./frames.ts";
-import { connectEvents, connectPage, pageRequests } from "./page.ts";
+import { connectEvents, connectPage, interceptChat, pageRequests } from "./page.ts";
 import {
   composerSends,
   composerText,
@@ -41,7 +41,7 @@ export function extensionFiles(
   };
   return {
     "manifest.json": JSON.stringify(manifest, null, 2),
-    "page.js": `(${connectPage.toString()})(${site},${pageRequests.toString()},${connectEvents.toString()},${record.toString()});`,
+    "page.js": `(${connectPage.toString()})(${site},${pageRequests.toString()},${connectEvents.toString()},${record.toString()},${interceptChat.toString()});`,
     "relay.js": `(${relay.toString()})(${site},${record.toString()},${workspaceRead.toString()},${composerSends.toString()},${composerText.toString()},${clickAction.toString()},${editorAction.toString()},${attached.toString()},${gesture.toString()});`,
     "worker.js": `(${worker.toString()})(${site},${JSON.stringify(host)},${record.toString()},${developerTabs.toString()},${acceptPage.toString()},${frames.toString()},${nativePort.toString()},${tabBinding.toString()});`,
     "start.html": '<!doctype html><title>Opening Dipper Pi</title><script src="start.js"></script>',

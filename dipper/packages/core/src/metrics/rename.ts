@@ -178,7 +178,7 @@ async function planRename(
   if (extending !== undefined) {
     throw new CommandError(
       "conflict",
-      `The ${extending.cube.name} cube extends ${cubeName}, which Dipper doesn't follow, so ${from} is renamed in the client repo.`,
+      `The ${extending.cube.name} cube extends ${cubeName}, so model.rename can't check all references to ${from}. It doesn't support inherited cubes.`,
     );
   }
   await mustBeFree(context, kind, from);

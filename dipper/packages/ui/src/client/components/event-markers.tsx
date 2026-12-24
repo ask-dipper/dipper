@@ -1,6 +1,6 @@
 // Event markers on a series chart over time (concept/business-context.md#what-uses-them):
 // one icon per event type above its bucket, and the events' titles and days in the tooltip.
-import type { DatasetResult, Event, EventType } from "@dipper/core/browser";
+import type { DatasetResult, Event, EventType, ChartData } from "@dipper/core/browser";
 import {
   BadgeDollarSign,
   CalendarDays,
@@ -20,7 +20,6 @@ import {
 import { useReducedMotion } from "../motion.ts";
 import { eventMarks } from "../data/event-marks.ts";
 import { periodLabel } from "../data/periods.ts";
-import type { ChartData } from "../data/series.ts";
 
 /** Each marker's diameter, in pixels. */
 const MARKER_SIZE = 22;

@@ -10,6 +10,7 @@ import {
   type ComboComponent,
   type Event,
   type SeriesComponent,
+  hasTimeAxis,
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useState } from "react";
 import type { AppApi, DatasetAnswer, EventRange } from "../api.ts";
@@ -17,7 +18,6 @@ import { useEventsChanges } from "./change-signal.ts";
 import { eventRange } from "./event-range.ts";
 import { settle, type Load } from "./load.ts";
 import { seriesSpecOf } from "./combo.ts";
-import { hasTimeAxis } from "./series.ts";
 
 type Chart = SeriesComponent | ComboComponent;
 

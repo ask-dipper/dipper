@@ -1,7 +1,7 @@
 // Focused CLI help for app.edit: short overview by default, with drill-down by op, component
 // type, dataset source, input type, or --schema, and recursive driver_tree nodes collapsed once.
 import {
-  AppOp,
+  AppEditOp,
   Component,
   COMPONENT_TYPES,
   CubeDataset,
@@ -159,7 +159,7 @@ function fieldLines(schema: unknown): string[] {
 }
 
 function opEntries(): { name: string; about: string; schema: JsonObject }[] {
-  return AppOp.anyOf.flatMap((variant) => {
+  return AppEditOp.anyOf.flatMap((variant) => {
     const json = collapseDriverNodeSchema(draft2020(variant));
     if (!isRecord(json) || !isRecord(json["properties"])) {
       return [];

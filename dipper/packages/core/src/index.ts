@@ -19,6 +19,13 @@ export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { accessLists, readAccessFile } from "./access/file.ts";
+export {
+  DEVICE_CLIENT,
+  deviceScope,
+  readDeviceScope,
+  type DeviceRequest,
+} from "./access/device-request.ts";
+export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -26,6 +33,7 @@ export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   toolEnv,
   pickerIsOn,
+  clientsFolder,
   readConfig,
   readWorkerCount,
   readWorkerEnv,
@@ -37,9 +45,15 @@ export {
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export {
+  contextFor,
+  isTimeZone,
+  pagesUrlOf,
+  readClientConfig,
+  type ContextOptions,
+} from "./context.ts";
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
-export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
+export { aiKeysOf, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
 export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
@@ -58,25 +72,28 @@ export {
 export type { AiNetwork } from "./ai/network.ts";
 export {
   TYPESAFE,
+  TYPESAFE_ORIGIN,
   type AiApi,
   type AiKeyStatus,
   type AiModel,
   type ChatOffReason,
 } from "./ai/schemas.ts";
-export { ownerContext } from "./schedule/owner.ts";
-export { historyTrimBuildPass } from "./history-trim-builds.ts";
+export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
+export type { PassName } from "./schedule/passes.ts";
+export { writeMessage } from "./alerts/message.ts";
+export { postmarkMail, type Mail } from "./email.ts";
 export {
   scheduleInWords,
   formatQuietRoutineDivider,
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
+export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { recordRoutineOutcome } from "./routines/validate.ts";
-export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
-export type { Routine, RoutineGrant } from "./routines/schema.ts";
-export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
+export type { Routine } from "./routines/schema.ts";
+export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineHeld,
@@ -87,11 +104,7 @@ export type {
   RoutineWait,
 } from "./routines/runner.ts";
 export { privateHomeMirror } from "./usage/home-mirror.ts";
-export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
-export { runDueSummaries } from "./apps/summary-pass.ts";
-export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
-export { writeMessage } from "./alerts/message.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
 export { batchRefusal, mayAutoAllow } from "./auto-allow.ts";
@@ -126,7 +139,7 @@ export {
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
 export { replyForModel } from "./apps/drafts/reply.ts";
-export { capturePage, type Capture } from "./apps/render.ts";
+export type { Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
   signRenderToken,
@@ -145,16 +158,36 @@ export {
   runCommand,
 } from "./registry.ts";
 export { compactCommandIndex } from "./commands/catalog.ts";
+export { followedNow } from "./loads/followed.ts";
 export {
-  followedNow,
+  followedThrough,
   notFoundLine,
   startedRuns,
   type Followed,
   type FollowedEnd,
   type FollowedNow,
-} from "./loads/followed.ts";
+  type ReadsCommand,
+} from "./loads/following.ts";
+export { readServerAddress, writeServerAddress } from "./web/server-address.ts";
+export {
+  readHosts,
+  removeHost,
+  saveHost,
+  useHost,
+  type SavedHost,
+  type SavedHosts,
+} from "./hosts/credentials.ts";
+export { clientSettings, type ClientSettings } from "./config.ts";
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
+export {
+  Whoami,
+  type AccountProfile,
+  type AccountStore,
+  type ConnectionInfo,
+  type SignInServices,
+  type StoredSession,
+} from "./access/accounts.ts";
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
@@ -178,7 +211,7 @@ export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
-export { memoryStores, postgresStores } from "./stores.ts";
+export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
@@ -214,7 +247,20 @@ export {
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
-export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
+export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
+export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
+export type { ErrorCode } from "./errors.ts";
+export type { FeedbackStore } from "./feedback/feedback.ts";
+export { NewRating, saveRating } from "./feedback/rate.ts";
+export { drawnAnswer } from "./apps/answer-picture.ts";
+export type {
+  AnswerOutcome,
+  Conversations,
+  NewConversation,
+  StoredImage,
+  TurnState,
+  WithdrawOutcome,
+} from "./chat/conversations.ts";
 
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
@@ -227,7 +273,7 @@ export {
   suppliedBy,
   type CodeKind,
 } from "@dipper/contracts";
-export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
+export { Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
 export { DEFAULT_HOME_DAYS } from "./home/range.ts";

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo, SALES } from "./client-repo.ts";
 
 const fake = fakeCube((cube) => {
   cube.members.set("everyone", [
@@ -14,7 +15,10 @@ const fake = fakeCube((cube) => {
 let repoDir: string;
 
 beforeAll(async () => {
-  repoDir = await clientRepo(false);
+  repoDir = await clientRepo(
+    false,
+    SALES.replace("id: orders, type: kpi,", "id: orders, type: kpi, title: Order pulse,"),
+  );
 });
 
 afterAll(async () => {
@@ -54,6 +58,49 @@ describe("discover match status", () => {
         terms: [],
         apps: [],
       },
+    });
+  });
+
+  it("reports close when only the spelling comes near", async () => {
+    expect(await call("refnd")).toMatchObject({
+      ok: true,
+      result: { match: "close", definitions: [{ name: "orders.refund_rate" }] },
+    });
+    // A word something has is never read as another word misspelled.
+    expect(await call("order")).toMatchObject({ ok: true, result: { match: "exact" } });
+  });
+
+  it("finds an app by a component's title, a hub, and a skill by its name", async () => {
+    await mkdir(join(repoDir, "hubs"), { recursive: true });
+    await writeFile(
+      join(repoDir, "hubs", "trade.yaml"),
+      "id: trade\ntitle: Trade desk\napps: [sales]\n",
+    );
+    expect(await call("trade")).toMatchObject({
+      ok: true,
+      result: { hubs: [{ id: "trade", title: "Trade desk", apps: ["sales"] }] },
+    });
+    expect(await call("pulse")).toMatchObject({
+      ok: true,
+      result: { apps: [{ id: "sales", shows: ["Order pulse"] }] },
+    });
+  });
+
+  it("finds an app by a component's misspelled title, and names the component", async () => {
+    expect(await call("plse")).toMatchObject({
+      ok: true,
+      result: { match: "close", apps: [{ id: "sales", shows: ["Order pulse"] }] },
+    });
+  });
+
+  it("gives the dates of the metrics it finds on every surface", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure", shortTitle: "Orders" },
+      { name: "orders.placed", kind: "dimension", type: "time", shortTitle: "Placed" },
+    ]);
+    expect(await call("orders")).toMatchObject({
+      ok: true,
+      result: { definitions: [{ name: "orders.count" }, { name: "orders.placed" }] },
     });
   });
 

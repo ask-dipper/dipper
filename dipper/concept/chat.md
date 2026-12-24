@@ -181,7 +181,7 @@ As someone types a question, Dipper matches words against metric and dimension n
 - A choice holds for the rest of the conversation, so the agent asks once per word.
 - Tags in questions use the same format as tags in answers, so the agent receives exactly which metric or dimension was meant.
 - Only typed words are tagged. Pasted text stays as it was, with no highlight, menu, or tag, so pasted SQL or code reaches the agent unchanged: a column such as `net_revenue_amount` never becomes a tag. Words typed after a paste are tagged as usual, and `discover` still flags an ambiguous word in pasted text.
-- Synonyms live in each measure's and dimension's `aliases` (`aliases: [sales, revenue]`). Matching runs in the browser over the client's names and aliases with `cmdk`'s exported `defaultFilter`, the fuzzy scorer behind shadcn's command menu, so matching needs no new dependency.
+- Synonyms live in each measure's and dimension's `aliases` (`aliases: [sales, revenue]`). Matching runs in the browser over the client's names and aliases with core's copy of `cmdk`'s `defaultFilter`, the fuzzy scorer behind shadcn's command menu, so commands rank as the page does.
 - A plain text box can't hold chips, so the message box is a Tiptap editor with its Mention extension. The same editor handles @-mentions of components.
 - In Claude and ChatGPT, `discover` returns every close match with its definition and flags a word that fits more than one. Its tool description tells the host agent to ask the person then ([external MCP](external-mcp.md)).
 
@@ -249,6 +249,17 @@ A box to ask a question, the [things to do in Dipper](interface.md#things-to-do)
 - An hourglass marks a conversation where Dipper is [waiting on a run](#a-followed-run), in Recent and on Home's recent conversations, until the run ends.
 - A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, Run now, and routine grants; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.
 - ⌘J (Ctrl J) opens and closes the chat from any page. ⌘⇧J (Ctrl Shift J) starts a new conversation from any page, opening the chat if it is closed, with the keyboard in the ask box.
+
+### From the command line
+
+Everything the chat panel does with a conversation is a `conversation.*` command ([commands](commands.md)), and the page's own routes only run those commands. So a person at a terminal, or a program of theirs, can hold the same conversation the page shows. The page gets two things in a form of its own, once a command has let the person read them: the live events of a reply, and an image's bytes.
+
+- **One question.** `dipper ask "<text>"` sends a message, waits, and prints the reply as plain text. Files can go along, within the limits of [images](#images) and CSV files.
+- **Waiting.** `conversation.wait` holds on until the agent stops working or the time asked for is up, 50 seconds at most, then returns what is new, the open questions with their choices, why a reply ended unfinished, and where to read on from.
+- **Answering.** `conversation.answer` answers what the page's cards answer: the agent's own questions, and Dipper's confirmations, with the same choices and the same "first answer wins".
+- **Only a person's.** A conversation is its owner's here too. No AI model is offered these commands, in chat, in a code run, or over MCP, since one that could send, answer, or change the approval mode could approve its own changes. A personal API token can't use them.
+- **An answer as a file.** `conversation.answer.export` saves a chart or table shown in a conversation as the CSV or PNG its menu downloads. `answer.export` does the same for a query of one's own, with no conversation: it runs what `answer.show` would, and nothing is kept.
+- **Where they run.** The running web server holds the conversations and the pages a PNG is drawn on, so the commands answer only through it. A CSV from `answer.export` needs neither.
 
 ### A run in progress
 

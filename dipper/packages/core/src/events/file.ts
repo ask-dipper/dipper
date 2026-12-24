@@ -24,7 +24,7 @@ export interface DayRange {
 export async function readEvents(repoDir: string): Promise<Event[]> {
   return itemsOf(
     await checkEventsFile(repoDir),
-    () => `${EVENTS_FILE} has problems, so Dipper can't read its events. Run dipper validate.`,
+    () => `${EVENTS_FILE} has problems, so Dipper can't read its events. Run workspace.validate.`,
   );
 }
 

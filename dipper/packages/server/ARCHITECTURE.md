@@ -19,7 +19,7 @@ flowchart LR
   main(["main.ts"]) --> stores[("Postgres stores<br/>or memory")]
   main --> agent["The chat agent<br/>chat-agent.ts"]
   main --> srv["server.ts<br/>Express, 127.0.0.1 only"]
-  main --> timers["Timers<br/>schedule.ts"]
+  main --> timers["timers.ts<br/>when each pass is made"]
 
   main --> pool["read-pool.ts<br/>shares reads out"]
   routes --> pool
@@ -33,18 +33,15 @@ flowchart LR
   person --> routes["commands.ts, chat.ts, support.ts"]
   boundary --> client["client.ts<br/>Vite or the built client"]
 
-  timers --> alerts["alerts.ts"]
-  timers --> routines["routines.ts"]
-  timers --> trim["history-trim-builds.ts"]
-  timers --> mirror["home-mirror.ts"]
-  timers --> usage["usage.ts<br/>nightly rollup"]
+  timers --> passes["Core's openSchedule<br/>what each pass does"]
+  routes -- "schedule.run, alert.run" --> passes
 
   classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class main top
   class srv,health,mcp,boundary,person,routes,signin,client,pool way
-  class agent,timers,alerts,routines,trim,mirror,usage,stores,workers work
+  class agent,timers,passes,stores,workers work
 ```
 
 ## Follow a request
@@ -77,8 +74,8 @@ worker threads instead. They are off by default, since queries then take longer 
    [commands.ts](src/commands.ts) decides who is asking, then
    [read-elsewhere.ts](src/read-elsewhere.ts) hands such a command to the
    [pool](src/read-pool.ts). While no worker is ready, the main thread runs it.
-2. The [worker](src/read-worker.ts) reads `access.yaml` again, builds the same context as
-   [the main thread](src/command-context.ts), and sends back the reply's bytes and its usage event,
+2. The [worker](src/read-worker.ts) reads `access.yaml` again, builds the caller's context as
+   [the main thread](src/services.ts) does, and sends back the reply's bytes and its usage event,
    which the main thread records. [read-protocol.ts](src/read-protocol.ts) lists every message and
    the settings a worker gets, which leave out the sign-in secret.
 3. DuckDB, browsers, code runs and anything else with one limit for the whole server stay on the
@@ -97,17 +94,21 @@ of them together ask no more of Cube than one did. A person's own limit counts p
 
 ## Schedules and shutdown
 
+[main.ts](src/main.ts) opens the scheduled passes with core's
+[openSchedule](../core/src/schedule/open.ts), giving it the agent and the Home mirror. The
+commands this server runs reach the same object, so `schedule.run` and a timer share one lease
+for each pass, and `schedule.status` reads what both did.
+[timers.ts](src/timers.ts) starts a timer for each pass this process can make.
 [startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
-is still running. Follow the calls near the end of [main.ts](src/main.ts) to see which timers
-start on this stack.
+is still running.
 
-- [Alerts](src/alerts.ts) check each minute. [Routines](src/routines.ts) do the same when
-  the chat agent is running.
-- [History trims](src/history-trim-builds.ts) check Dagster each minute when configured.
+- Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
+  Routines and summaries check each minute when the chat agent is running.
+- History trims check Dagster each minute when configured.
   [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.
-- [Home](src/home-mirror.ts) checks the client's refresh schedule each minute if its mirror opened.
-- [Usage](src/usage.ts) checks hourly and rolls up once per UTC day.
+- Home checks the client's refresh schedule each minute if its [mirror](src/home-mirror.ts) opened.
+- Usage checks hourly and rolls up once per UTC day.
 
 [runUntilShutdown](src/shutdown.ts) releases resources in reverse order, including on a failed
 startup. The server and schedules stop together, then the read workers, before the agent and stores

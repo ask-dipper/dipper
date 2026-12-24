@@ -32,8 +32,10 @@ export function historyTrimBuildPass(
       return "pending";
     }
     signal?.throwIfAborted();
+    // The developer didn't make this call, so it isn't recorded as their usage. The pass has its own.
+    const { usage: _usage, ...unrecorded } = context;
     // The command enforces the actor's current role and deduplicates under the repo lock.
-    resultOf(await runCommand("load.history.trim.rebuild", { run: apply.id }, context));
+    resultOf(await runCommand("load.history.trim.rebuild", { run: apply.id }, unrecorded));
     return "started";
   });
 }

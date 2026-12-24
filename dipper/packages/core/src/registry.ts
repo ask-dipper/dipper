@@ -17,6 +17,7 @@ import {
 import {
   routineCreate,
   routineGet,
+  routineGrantAdd,
   routineGrantRevoke,
   routineList,
   routinePause,
@@ -26,6 +27,27 @@ import {
   routineRuns,
   routineUpdate,
 } from "./commands/routines.ts";
+import {
+  conversationAnswerExport,
+  conversationAnswerGet,
+  conversationRate,
+  conversationRatings,
+} from "./commands/conversation-answers.ts";
+import {
+  conversationAnswer,
+  conversationCreate,
+  conversationGet,
+  conversationImageGet,
+  conversationList,
+  conversationOptions,
+  conversationRead,
+  conversationRemove,
+  conversationSend,
+  conversationSet,
+  conversationStop,
+  conversationWait,
+  conversationWithdraw,
+} from "./commands/conversations.ts";
 import { aiModelList, aiModelsSet, aiModelTest, aiSettingsGet } from "./commands/ai.ts";
 import {
   aiKeyRemove,
@@ -34,6 +56,7 @@ import {
   aiProviderSave,
 } from "./commands/ai-providers.ts";
 import { answerChart } from "./commands/answer-chart.ts";
+import { answerExport } from "./commands/answer-export.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appRemove } from "./commands/app-remove.ts";
@@ -82,6 +105,7 @@ import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
+import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
   datasetRun,
@@ -103,6 +127,7 @@ import { lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
+import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
 import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
@@ -128,7 +153,12 @@ import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes
 import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
-import { themeGet, themeSeriesSet } from "./commands/theme.ts";
+import { connectionList, connectionRevoke } from "./commands/connections.ts";
+import { personNameSet, whoami } from "./commands/people.ts";
+import { sessionList, sessionRevoke } from "./commands/sessions.ts";
+import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
+import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
+import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import {
   mcpChoiceSet,
   mcpLimitSet,
@@ -148,6 +178,10 @@ import {
 import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
+import { usageTotals } from "./commands/usage-totals.ts";
+import { alertRun } from "./commands/alert-run.ts";
+import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
+import { stackConfig, stackMigrate } from "./commands/stack-operate.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
 import { viewOpen, viewSet } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
@@ -165,7 +199,12 @@ import {
   loadHistoryTrimRebuild,
   loadHistoryTrimStatus,
 } from "./commands/load-history-trim.ts";
-import { loadHistory, loadHistoryCancel, loadHistoryStart } from "./commands/load-history.ts";
+import {
+  loadHistory,
+  loadHistoryCancel,
+  loadHistoryPreview,
+  loadHistoryStart,
+} from "./commands/load-history.ts";
 import { loadTimeSet } from "./commands/load-time.ts";
 import { lakeMovePreview, lakeMoveStart } from "./commands/lake-move.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
@@ -208,6 +247,7 @@ export const commands: readonly Command[] = [
   ...personalSkillCommands,
   queryRun,
   answerShow,
+  answerExport,
   answerChart,
   appAddAnswer,
   ...statisticsCommands,
@@ -239,6 +279,8 @@ export const commands: readonly Command[] = [
   dbtSnapshotGet,
   dbtSnapshotEdit,
   dbtSnapshotRemove,
+  dbtProjectGet,
+  dbtProjectEdit,
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
@@ -252,6 +294,7 @@ export const commands: readonly Command[] = [
   eventRemove,
   contextGet,
   contextPublish,
+  workspaceValidate,
   skillList,
   skillGet,
   skillReference,
@@ -314,6 +357,10 @@ export const commands: readonly Command[] = [
   exportApp,
   themeGet,
   themeSeriesSet,
+  themePaletteSet,
+  settingsList,
+  settingsGet,
+  settingsSet,
   calendarGet,
   pinAdd,
   pinRemove,
@@ -327,6 +374,7 @@ export const commands: readonly Command[] = [
   alertResume,
   alertRemove,
   alertPreview,
+  alertRun,
   alertRuns,
   alertFromDataset,
   routineList,
@@ -338,13 +386,37 @@ export const commands: readonly Command[] = [
   routineRemove,
   routineRun,
   routineRuns,
+  routineGrantAdd,
   routineGrantRevoke,
+  conversationOptions,
+  conversationList,
+  conversationGet,
+  conversationCreate,
+  conversationSend,
+  conversationWait,
+  conversationAnswer,
+  conversationWithdraw,
+  conversationStop,
+  conversationRead,
+  conversationRemove,
+  conversationSet,
+  conversationImageGet,
+  conversationAnswerGet,
+  conversationAnswerExport,
+  conversationRate,
+  conversationRatings,
   homeMetricList,
   homeMetricRun,
   homeSet,
   homeMirrorRefresh,
   homeOfferList,
   homeOfferMark,
+  whoami,
+  personNameSet,
+  connectionList,
+  connectionRevoke,
+  sessionList,
+  sessionRevoke,
   mcpList,
   mcpServerAdd,
   mcpServerEdit,
@@ -369,7 +441,11 @@ export const commands: readonly Command[] = [
   freshnessList,
   cubeList,
   cubeOrganize,
+  scheduleRun,
+  scheduleStatus,
+  stackConfig,
   stackGet,
+  stackMigrate,
   toolkitGet,
   warehouseCatalog,
   warehouseGet,
@@ -387,6 +463,7 @@ export const commands: readonly Command[] = [
   loadHistoryTrimApply,
   loadHistoryTrimStatus,
   loadHistoryTrimRebuild,
+  loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
   loadCadencePreview,
@@ -405,6 +482,8 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceSet,
+  sourceTableSet,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,
@@ -422,6 +501,7 @@ export const commands: readonly Command[] = [
   sourcePipeDiagnoseGet,
   sourcePipeRemove,
   usageStatus,
+  usageTotals,
   usageLimitsSet,
   aiSettingsGet,
   aiModelList,

@@ -8,7 +8,8 @@ import type { QueryInput } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { resolveDates } from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
-import { TRIGGERED, type AlertQuery, type CheckResult } from "./schema.ts";
+import { TRIGGERED } from "./preset.ts";
+import type { AlertQuery, CheckResult } from "./schema.ts";
 
 /**
  * The query with its date filter worked out for today, in the client's time zone and weeks. One

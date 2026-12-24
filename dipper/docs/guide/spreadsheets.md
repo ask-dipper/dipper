@@ -47,6 +47,7 @@ takes an editor or developer who can edit that app.
 To bring in a local file instead, open the same **+** menu beside the sheet
 tabs, choose **Upload CSV**, pick your file and choose **Import sheet**. That
 gives you an editable copy as of today, with no live link back to the original.
+You can also paste a small table in chat and ask Dipper to add it as a sheet.
 
 ## Which edits need review
 

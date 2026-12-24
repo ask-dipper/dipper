@@ -49,7 +49,7 @@ export const ReferenceLines = Type.Array(Type.Union([Preset, Computed]), {
   minItems: 1,
   maxItems: MOST_REFERENCE_LINES,
   description:
-    "Horizontal lines to read the chart against: each either a preset value, such as { value: 50000, label: Target, color: good }, or { how: average } or { how: median } of a measure it draws. The y axis stretches to keep them in view. Never work out an average yourself to set it as a value: it would go stale when the dates change. Not on a chart with right or a horizontal one. The check doesn't show the lines.",
+    "Horizontal lines to read the chart against: each either a preset value, such as { value: 50000, label: Target, color: good }, or { how: average } or { how: median } of a measure it draws. The y axis stretches to keep them in view. Never work out an average yourself to set it as a value: it would go stale when the dates change. Not on a chart with right or a horizontal one. app.check with detail gives each line's level.",
 });
 export type ReferenceLines = Static<typeof ReferenceLines>;
 export type ReferenceLine = ReferenceLines[number];
@@ -81,7 +81,7 @@ export const ScatterReferenceLines = Type.Object(
     ...strict,
     minProperties: 1,
     description:
-      "Lines to read the points against, set for each axis on its own, either left out, such as { x: [{ how: median }], y: [{ value: 50, label: Target, color: good }] }: each either a preset value or { how: average } or { how: median } of all the points, which takes no of. Both axes stretch to keep them in view. The check doesn't show them.",
+      "Lines to read the points against, set for each axis on its own, either left out, such as { x: [{ how: median }], y: [{ value: 50, label: Target, color: good }] }: each either a preset value or { how: average } or { how: median } of all the points, which takes no of. Both axes stretch to keep them in view. app.check with detail gives each line's level.",
   },
 );
 export type ScatterReferenceLines = Static<typeof ScatterReferenceLines>;

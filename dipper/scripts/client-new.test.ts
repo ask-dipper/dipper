@@ -160,8 +160,16 @@ describe("makeClientRepo", () => {
       CUBEJS_DB_TYPE: "snowflake",
       CUBEJS_DB_NAME: "DEV",
     });
-    const developer = await contextFor(config, "dev@acme.com", { name: "cli" });
-    const viewer = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const developer = await contextFor(config, "dev@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
+    const viewer = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     expect(developer.person.groups).toEqual(["everyone", "finance"]);
     expect(viewer.person.groups).toEqual(["everyone"]);
     const warehouse = await runCommand("warehouse.get", {}, developer);
@@ -256,7 +264,11 @@ describe("makeClientRepo", () => {
       CUBEJS_DB_DUCKDB_EXTENSIONS: "motherduck",
       CUBEJS_DB_NAME: "beta_blankets",
     });
-    const developer = await contextFor(config, "dev@beta.com", { name: "cli" });
+    const developer = await contextFor(config, "dev@beta.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     expect(await runCommand("warehouse.get", {}, developer)).toMatchObject({
       ok: true,
       result: { kind: "motherduck", name: "MotherDuck", sql: "duckdb", database: "beta_blankets" },

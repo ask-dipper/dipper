@@ -79,12 +79,31 @@ export function readerConfig(config: Config): ReaderStart["config"] {
   return rest;
 }
 
+/**
+ * Where a call for a worker came from, as surfaceOf (commands.ts) worked it out. A headless render
+ * isn't here: it may read only its own page, which the main thread checks.
+ */
+export const ReadSurface = Type.Union([
+  Type.Object(
+    { name: Type.Literal("web"), via: Type.Enum(["picker", "session", "token"]) },
+    closed,
+  ),
+  Type.Object(
+    {
+      name: Type.Literal("cli"),
+      via: Type.Enum(["operator", "signin", "token"]),
+      scope: Type.Enum(["read", "write"]),
+    },
+    closed,
+  ),
+]);
+
 /** One command call for a worker to answer. The worker checks who the person is for itself. */
 export const ReadJob = Type.Object({
   name: Type.String(),
   input: Type.Unknown(),
   email: Type.String(),
-  via: Type.Enum(["picker", "session", "token"]),
+  surface: ReadSurface,
   /** The web request it is for, which its log lines carry. */
   requestId: Type.Optional(Type.String()),
 });
@@ -109,7 +128,7 @@ const Usage = Type.Array(
       at: Type.String(),
       command: Type.String(),
       person: Type.String(),
-      surface: Type.Enum(["cli", "mcp", "web", "chat", "sandbox"]),
+      surface: Type.Enum(["cli", "mcp", "web", "chat", "schedule", "sandbox"]),
       app: Type.Union([Type.String(), Type.Null()]),
       ms: Type.Number(),
       ok: Type.Boolean(),

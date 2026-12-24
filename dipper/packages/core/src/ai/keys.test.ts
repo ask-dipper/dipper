@@ -16,7 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../config.ts";
-import { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./keys.ts";
+import { aiKeysOf, type AiKeys } from "./keys.ts";
+import { TYPESAFE_ORIGIN } from "./schemas.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dipper-ai-keys-"));
 afterAll(() => {

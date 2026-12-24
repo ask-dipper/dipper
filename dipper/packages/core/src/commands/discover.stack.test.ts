@@ -18,10 +18,17 @@ describe("discover against Cube", () => {
     expect(found).toMatchObject({
       ok: true,
       result: {
-        definitions: [{ name: "orders.average_order_value", aliases: ["AOV"], exact: true }],
+        definitions: [
+          { name: "orders.average_order_value", aliases: ["AOV"], exact: true },
+          { name: "orders.ordered_at", kind: "dimension" },
+        ],
         ambiguous: [],
       },
     });
+    expect(found).toHaveProperty(
+      "result.definitions.1.granularities",
+      expect.arrayContaining(["day"]),
+    );
   });
 
   it("names one metric for average order value, so the agent answers instead of asking", async () => {

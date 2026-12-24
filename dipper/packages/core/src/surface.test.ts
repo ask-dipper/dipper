@@ -8,8 +8,8 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import type { Context, Surface } from "./command.ts";
-import { downloadDataset, runCommand } from "./registry.ts";
-import { contactsMaskedFor } from "./surface.ts";
+import { commands, commandsOn, downloadDataset, runCommand } from "./registry.ts";
+import { contactsMaskedFor, offers } from "./surface.ts";
 import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./commands/client-repo.ts";
 import { testContext } from "./test/context.ts";
 import { memoryStore } from "./test/tokens.ts";
@@ -35,7 +35,11 @@ function contextAs(email: string, surface: Surface): Context {
   });
 }
 
-const CLI: Surface = { name: "cli" };
+const CLI: Surface = { name: "cli", via: "process", scope: "write" };
+const OPERATOR: Surface = { name: "cli", via: "operator", scope: "write" };
+const LOGIN: Surface = { name: "cli", via: "signin", scope: "write" };
+const LOGIN_READS: Surface = { name: "cli", via: "signin", scope: "read" };
+const CLI_TOKEN: Surface = { name: "cli", via: "token", scope: "read" };
 const MCP: Surface = { name: "mcp" };
 const SESSION: Surface = { name: "web", via: "session" };
 const PICKER: Surface = { name: "web", via: "picker" };
@@ -48,7 +52,9 @@ const forbidden = (message: string) =>
 const unknown = (message: string) =>
   ({ ok: false, error: { code: "unknown_command", message } }) as const;
 
-const NOT_SIGNED_IN = "Only someone signed in to Dipper's web app can see or change tokens.";
+const NOT_SIGNED_IN = "Only someone signed in to Dipper, or on its CLI, can see or change tokens.";
+const CLI_READS =
+  "This sign-in to Dipper only reads. Run dipper login without --read-only to make changes.";
 const SIGN_IN = "Sign in to Dipper to change anything.";
 
 describe("on the web", () => {
@@ -95,7 +101,7 @@ describe("on the web", () => {
 describe("an external command", () => {
   const input = { title: "The chart is blank", body: "Weekly sales drew nothing." };
 
-  it("only files in chat for developers, admins and support", async () => {
+  it("only files in chat and from a CLI that may write, for developers, admins and support", async () => {
     const sent: string[] = [];
     const issues = {
       file: async ({ body }: { body: string }) => {
@@ -117,7 +123,7 @@ describe("an external command", () => {
         await runCommand("feedback.file", input, { ...contextAs(email, CHAT), issues }),
       ).toMatchObject({ ok: false, error: { code: "forbidden" } });
     }
-    for (const surface of [CLI, MCP, SESSION, PICKER, TOKEN, RENDER]) {
+    for (const surface of [MCP, SESSION, PICKER, TOKEN, RENDER]) {
       expect(
         await runCommand("feedback.file", input, {
           ...contextAs("support@dipper.dev", surface),
@@ -126,30 +132,48 @@ describe("an external command", () => {
       ).toMatchObject({ ok: false, error: { code: "unknown_command" } });
     }
     expect(sent).toHaveLength(3);
+    const cli = async (surface: Surface) =>
+      runCommand("feedback.file", input, { ...contextAs("dev@acme.com", surface), issues });
+    for (const surface of [CLI, OPERATOR, LOGIN]) {
+      expect(await cli(surface)).toMatchObject({ ok: true });
+    }
+    for (const surface of [LOGIN_READS, CLI_TOKEN]) {
+      expect(await cli(surface)).toEqual(forbidden(CLI_READS));
+    }
+    expect(sent).toHaveLength(6);
   });
 });
 
 describe("the token store", () => {
-  it("is reached only by someone signed in to the web app, never through the picker", async () => {
+  it("is reached only by someone signed in or on a CLI that writes, never through the picker", async () => {
     const input = { name: "Script", days: 7 };
     const create = async (surface: Surface) =>
       runCommand("token.create", input, contextAs("sam@acme.com", surface));
     expect(await create(PICKER)).toEqual(forbidden(NOT_SIGNED_IN));
     expect(await create(TOKEN)).toEqual(forbidden(SIGN_IN));
     expect(await create(RENDER)).toEqual(forbidden(SIGN_IN));
-    expect(await create(SESSION)).toMatchObject({
-      ok: true,
-      result: { owner: "sam@acme.com" },
-    });
-    for (const surface of [CLI, PICKER, TOKEN, RENDER]) {
+    for (const surface of [SESSION, CLI, OPERATOR, LOGIN]) {
+      expect(await create(surface)).toMatchObject({
+        ok: true,
+        result: { owner: "sam@acme.com" },
+      });
+    }
+    for (const surface of [LOGIN_READS, CLI_TOKEN]) {
+      expect(await create(surface)).toEqual(forbidden(CLI_READS));
+      const listing = await runCommand("token.list", {}, contextAs("sam@acme.com", surface));
+      expect(listing).toEqual(forbidden(CLI_READS));
+    }
+    for (const surface of [PICKER, TOKEN, RENDER]) {
       expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual(
         forbidden(NOT_SIGNED_IN),
       );
     }
-    expect(await runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).toEqual({
-      ok: true,
-      result: [],
-    });
+    for (const surface of [SESSION, CLI]) {
+      expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual({
+        ok: true,
+        result: [],
+      });
+    }
   });
 });
 
@@ -208,6 +232,41 @@ describe("the in-app agent", () => {
 });
 
 describe("the CLI", () => {
+  it("has every command, and its help lists them unless the credential only reads", () => {
+    for (const surface of [CLI, OPERATOR, LOGIN, LOGIN_READS, CLI_TOKEN]) {
+      expect(commands.filter((command) => !offers(surface, command))).toEqual([]);
+    }
+    expect(commandsOn(CLI)).toEqual(commands);
+  });
+
+  it("changes nothing with a credential that only reads, even one marked to write", async () => {
+    const both: Surface = { name: "cli", via: "token", scope: "write" };
+    for (const surface of [LOGIN_READS, CLI_TOKEN, both]) {
+      const dev = contextAs("dev@acme.com", surface);
+      const input = { app: "sales", title: "Sales by week" };
+      expect(await runCommand("app.set", input, dev)).toEqual(forbidden(CLI_READS));
+      expect(await runCommand("code.run", { code: "1" }, dev)).toEqual(forbidden(CLI_READS));
+      expect(await runCommand("calendar.get", {}, dev)).toMatchObject({ ok: true });
+    }
+  });
+
+  it("says the web server is missing, not a setting, for work only the server does", async () => {
+    const { tokens: _tokens, ...alone } = contextAs("maya@acme.com", CLI);
+    const calls = [
+      ["token.list", {}],
+      ["access.person.invite", { email: "sam@acme.com" }],
+      ["home.mirror.refresh", {}],
+    ] as const;
+    for (const [name, input] of calls) {
+      const reply = await runCommand(name, input, alone);
+      expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+      expect(JSON.stringify(reply)).toContain("needs Dipper's running web server");
+      const served = await runCommand(name, input, { ...alone, served: true });
+      expect(served).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+      expect(JSON.stringify(served)).not.toContain("running web server");
+    }
+  });
+
   it("names a command it doesn't have and points to its help", async () => {
     expect(await runCommand("nope", {}, contextAs("sam@acme.com", CLI))).toEqual(
       unknown("There is no command named nope. Run dipper --help."),

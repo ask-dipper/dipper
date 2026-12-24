@@ -1,6 +1,6 @@
 // The alert form's schedule (concept/alerts.md#schedule): hourly, daily, or weekly choices that
 // write the cron expression, which the person can also type under Advanced.
-import { clockTime } from "@dipper/core/browser";
+import { clockTime, CRON_DAYS, type PlainSchedule } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Choice } from "../../inputs/fields.tsx";
 
@@ -14,12 +14,13 @@ export interface Timing {
 
 export const DEFAULT_TIMING: Timing = { every: "day", hour: 9, weekday: 1 };
 
-/** The cron expression the choices write, on the hour. */
-export function cronOf({ every, hour, weekday }: Timing): string {
-  if (every === "hour") {
-    return "0 * * * *";
-  }
-  return every === "day" ? `0 ${String(hour)} * * *` : `0 ${String(hour)} * * ${String(weekday)}`;
+/** The choices as alert.create takes them. */
+export function plainOf({ every, hour, weekday }: Timing): PlainSchedule {
+  return every === "week"
+    ? { every, hour, weekday: CRON_DAYS[weekday] ?? "monday" }
+    : every === "day"
+      ? { every, hour }
+      : { every };
 }
 
 const EVERY = [

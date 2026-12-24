@@ -424,7 +424,8 @@ describe("Cube's member list", () => {
   it("follows access.yaml on a person's next request, whatever is still being read", async () => {
     const repoDir = await fixtureRepo();
     const config = { repoDir, cube: fake.cube };
-    const maya = async () => contextFor(config, "maya@acme.com", { name: "cli" });
+    const maya = async () =>
+      contextFor(config, "maya@acme.com", { name: "cli", via: "process", scope: "write" });
     const older = visibleMeta(await maya());
     const file = join(repoDir, "access.yaml");
     const access = await readFile(file, "utf8");

@@ -1,5 +1,6 @@
 // Hover stays with Bklit. Click or use the keyboard to pin a bucket, then explicitly choose
 // the series to attach. Nothing is sent until the person sends their question in chat.
+import { COMPARISON } from "@dipper/core/browser";
 import type { BarSelection } from "@dipper/agent/browser";
 import {
   ChartTooltip,
@@ -10,7 +11,6 @@ import {
   type LineConfig,
   type TooltipRow,
 } from "@dipper/charts";
-import { COMPARISON } from "../data/series.ts";
 import { MessageCircleIcon, XIcon } from "lucide-react";
 import {
   createContext,

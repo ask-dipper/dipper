@@ -1,7 +1,7 @@
 ---
 title: Choose how much Dipper thinks
 for: everyone
-commands: []
+commands: [conversation.options, conversation.set]
 ---
 
 # Choose how much Dipper thinks

@@ -16,6 +16,10 @@ const Note = Type.Object({
   hosts: Type.Array(Type.String()),
 });
 
+/** Without a form the command cannot verify the fields or where the key will go. */
+export const noKeyForm = (file: string): string =>
+  `${file} has no form. source.key.set only supports keys with a form that lists the fields and destination hosts.`;
+
 /** Whether the file is set, and only the information the form displays. */
 export async function keyStatus(settingsDir: string, file: string): Promise<KeyStatus> {
   const { set, text } = await credentialNote(settingsDir, file);
@@ -140,10 +144,7 @@ export async function writeKey(
   const { form } = placement.preset;
   const { file } = placement;
   if (form === undefined) {
-    throw new CommandError(
-      "invalid_input",
-      `${file} has no form. An operator writes it in Dipper Connectors' settings folder by hand.`,
-    );
+    throw new CommandError("invalid_input", noKeyForm(file));
   }
   const settings = settingsFrom(form.fields, values);
   const hosts = hostsOf(form, settings);

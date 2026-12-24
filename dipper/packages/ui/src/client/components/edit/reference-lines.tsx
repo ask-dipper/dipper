@@ -9,11 +9,11 @@ import {
   type DatasetResult,
   type ReferenceLine,
   type SeriesComponent,
+  LEVEL_NAMES,
 } from "@dipper/core/browser";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { NAMES } from "../../data/reference-lines.ts";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import type { ShownField } from "./fields.ts";
 import { LineParts } from "./line-parts.tsx";
@@ -23,8 +23,8 @@ type Kind = "target" | "average" | "median";
 
 const KINDS: readonly Choice<Kind>[] = [
   { value: "target", label: "Target", hint: "A value you set" },
-  { value: "average", label: NAMES.average, hint: "The chart’s average" },
-  { value: "median", label: NAMES.median, hint: "The chart’s median" },
+  { value: "average", label: LEVEL_NAMES.average, hint: "The chart’s average" },
+  { value: "median", label: LEVEL_NAMES.median, hint: "The chart’s median" },
 ];
 
 /** Whether the chart takes reference lines: a series chart the check allows them on. */

@@ -1,10 +1,11 @@
 // Driver tree node card: title on up to two lines, optional subtitle, figure, sentiment badge
 // paired with a directional arrow, the node's contribution as an amount and a bar (the root shows
 // its own change instead), and a branch expand toggle.
-import type {
-  DriverDatasetState,
-  DriverImpactUnits,
-  ResolvedDriverNode,
+import {
+  type DriverDatasetState,
+  type DriverImpactUnits,
+  type ResolvedDriverNode,
+  driverNodeTitle,
 } from "@dipper/core/browser";
 import {
   ArrowDownIcon,
@@ -26,7 +27,6 @@ import {
   type CardImpact,
   formatPctBadge,
   formatSignedDelta,
-  nodeTitle,
 } from "./format.ts";
 import { NodeHoverCard } from "./hover-card.tsx";
 import type { TreeLayout } from "./layout.ts";
@@ -117,7 +117,7 @@ function BranchToggle({
   if (childCount === 0 || node.isSynthetic === true || node.status === "error") {
     return null;
   }
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   return (
     <button
       type="button"
@@ -152,7 +152,7 @@ function NonReadyBody({
   readonly node: ResolvedDriverNode;
   readonly onRetry: () => void;
 }): ReactNode {
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   if (node.status === "loading") {
     return (
       <div className="flex h-full flex-col justify-between">
@@ -200,7 +200,7 @@ function NodeTitleButton({
   readonly node: ResolvedDriverNode;
   readonly onSelectNode: (nodeId: string) => void;
 }): ReactNode {
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   return (
     <button
       type="button"
@@ -319,7 +319,7 @@ type CardContentProps = NodeCardProps & { readonly impact?: CardImpact | undefin
 function ReadyCardBody(props: CardContentProps): ReactNode {
   const { impact, isSelected, onAskAbout, splitControl } = props;
   const { node } = props.item;
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   const amount = cardAmount(node, node.current);
   const displayValue = amount?.text ?? "–";
   return (
@@ -435,7 +435,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
 
       {splitControl?.active !== undefined ? (
         <ActiveSplitBadge
-          title={nodeTitle(node)}
+          title={driverNodeTitle(node)}
           dimensionTitle={splitControl.active.dimensionTitle}
           onClear={splitControl.onClearSplit}
         />

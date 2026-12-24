@@ -64,6 +64,6 @@ it.each<[string, string, Wording, string]>([
 it("refuses to reword a metric written on one line", () => {
   const text = file("      - { name: count, type: count }");
   expect(() => setWording(text, { cube: "orders", measure: "count" }, WORDS)).toThrow(
-    "on one line. Edit it in the model by hand.",
+    "on one line. Change it with cube.edit",
   );
 });

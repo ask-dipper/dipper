@@ -6,7 +6,7 @@ import type { ConversationId } from "@earendil-works/pi-durable";
 import { ownConversation, touch, type Store } from "./conversations.ts";
 import type { PendingGrant } from "./docs.ts";
 import type { Ran, RunAllowed } from "./write-answer.ts";
-import type { AnswerOutcome } from "../types.ts";
+import type { AnswerOutcome } from "@dipper/core";
 import { startRunning, stopRunning } from "./running.ts";
 import { settleQuestions, submitAnswers, finishWrite, type Starting } from "./questions-state.ts";
 

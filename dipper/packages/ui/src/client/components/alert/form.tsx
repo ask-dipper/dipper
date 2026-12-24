@@ -4,8 +4,10 @@
 import {
   checkValues,
   COMPARISONS,
+  cronOf,
   loadScheduleInWords,
   pathOf,
+  presetName,
   presetSql,
   type AlertStart,
   type AlertView,
@@ -16,11 +18,11 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Problem } from "../../states/problem.tsx";
-import type { AlertCommands } from "../../stack-api.ts";
+import type { AlertCheck, AlertCommands } from "../../stack-api.ts";
 import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
-import { cronOf, DEFAULT_TIMING, ScheduleChoices, type Timing } from "./schedule.tsx";
+import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
@@ -65,17 +67,29 @@ interface Draft {
   readonly schedule?: string | undefined;
 }
 
-/** The form's values as the alert takes them, or what is still missing. */
-function settingsOf(draft: Draft, start: AlertStart) {
+/** The preset the person chose, once its threshold is a number, and what it is called until then. */
+function presetOf({ measure, comparison, ...draft }: Draft, start: AlertStart) {
   const threshold = Number(draft.threshold);
   const ready = draft.threshold.trim() !== "" && Number.isFinite(threshold);
-  const { measure, comparison } = draft;
   const title = start.measures.find(({ name }) => name === measure)?.title ?? measure;
+  const preset = { measure, comparison, threshold: ready ? threshold : 0 };
+  const name = ready ? presetName(preset, title) : `${title} ${COMPARISONS[comparison].words}`;
+  return { ready, preset, name };
+}
+
+/** The form's values as the alert takes them, or what is still missing. */
+function settingsOf(draft: Draft, start: AlertStart) {
+  const { ready, preset, name } = presetOf(draft, start);
+  const { sql } = draft;
+  const timing = plainOf(draft.timing);
+  const check: AlertCheck = sql === undefined ? { preset } : { sql };
   return {
-    ready: ready || draft.sql !== undefined,
-    name: draft.name ?? `${title} ${COMPARISONS[comparison].words} ${draft.threshold}`.trim(),
-    sql: draft.sql ?? presetSql({ measure, comparison, threshold: ready ? threshold : 0 }),
-    schedule: draft.schedule ?? cronOf(draft.timing),
+    ready: ready || sql !== undefined,
+    name: draft.name ?? name,
+    /** What the command takes, which writes the same SQL and cron line the form shows. */
+    asked: { check, schedule: draft.schedule ?? timing },
+    sql: sql ?? presetSql(preset),
+    schedule: draft.schedule ?? cronOf(timing),
   };
 }
 
@@ -104,13 +118,13 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
   };
   const settings = settingsOf(draft, start);
   const make = async () => {
-    const { name, sql, schedule } = settings;
+    const { name, asked } = settings;
     const note = draft.note.trim();
-    const alert = { name, query: start.query, sql, schedule, app };
+    const alert = { name, query: start.query, ...asked.check, schedule: asked.schedule, app };
     setMade(await api.createAlert(note === "" ? alert : { ...alert, note }));
   };
   const check = async () => {
-    setPreview(previewWords(await api.previewAlert(start.query, settings.sql)));
+    setPreview(previewWords(await api.previewAlert(start.query, settings.asked.check)));
   };
   if (made !== undefined) {
     return <Made alert={made} />;

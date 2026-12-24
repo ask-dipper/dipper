@@ -1,19 +1,24 @@
 // --wait (concept/commands.md): after a command marked `starts: "run"`, the CLI reads the runs it
 // started until each ends, says how each ended, and fails unless every one succeeded. The command
-// itself answers at once, as without --wait; only the CLI waits.
+// itself answers at once, as without --wait; only the CLI waits. It reads them through the same
+// caller the command went to, so it waits on a hosted Dipper's runs too.
 import {
-  followedNow,
+  followedThrough,
   startedRuns,
-  type Context,
   type FollowedEnd,
   type FollowedNow,
+  type ReadsCommand,
 } from "@dipper/core";
+import { ServerError } from "./remote/errors.ts";
 
 /** How often the CLI reads a run it waits on, as the chat does. */
 const WAIT_EVERY_MS = 15_000;
 
+/** Reads in a row that may fail to reach the server, such as while it restarts, before giving up. */
+const MISSED_READS = 8;
+
 /** How the CLI waits between reads and says what it waits on. Tests pass a pause that returns. */
-export interface Waiting {
+interface Waiting {
   readonly pause: (ms: number) => Promise<void>;
   readonly say: (text: string) => void;
 }
@@ -29,10 +34,20 @@ async function untilEnded(
   read: () => Promise<FollowedNow>,
   waiting: Waiting,
 ): Promise<FollowedEnd> {
+  let missed = 0;
   for (;;) {
-    const now = await read();
-    if (now.ended) {
-      return now;
+    try {
+      const now = await read();
+      if (now.ended) {
+        return now;
+      }
+      missed = 0;
+    } catch (error) {
+      missed += 1;
+      if (!(error instanceof ServerError) || !error.passing || missed >= MISSED_READS) {
+        throw error;
+      }
+      waiting.say(`${error.message} Reading the run again.`);
     }
     await waiting.pause(WAIT_EVERY_MS);
   }
@@ -44,13 +59,13 @@ async function untilEnded(
  */
 export async function waitOnRuns(
   call: { readonly input: unknown; readonly result: unknown },
-  context: Context,
+  reads: ReadsCommand,
   waiting: Waiting,
 ): Promise<Ended[]> {
   const ended: Ended[] = [];
   for (const followed of startedRuns(call.input, call.result)) {
     waiting.say(`Waiting for run ${followed.id} to end.`);
-    const now = await untilEnded(async () => followedNow(followed, context), waiting);
+    const now = await untilEnded(async () => followedThrough(followed, reads), waiting);
     waiting.say(now.line);
     ended.push({ status: now.report.status, line: now.line, run: now.report });
   }

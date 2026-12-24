@@ -7,6 +7,7 @@ import {
   ComponentBundleResult,
   CustomBundleResult,
   commandDefinition,
+  contextFor,
   downloadDataset,
   failure,
   runCommand,
@@ -14,18 +15,74 @@ import {
   type Config,
   type Context,
   type RenderScope,
+  type Surface,
 } from "@dipper/core";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { contextOf, type Kept } from "./command-context.ts";
-import { refuseNobody, type RequestPerson } from "./person.ts";
+import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
 import { readElsewhere } from "./read-elsewhere.ts";
 import type { ReadPool } from "./read-pool.ts";
 import { closing, sendData, sendReply } from "./replies.ts";
+import type { Services } from "./services.ts";
+import type { SignIn } from "./sign-in.ts";
 
-export interface CommandServices extends Kept {
+/** What the server keeps between requests and hands to commands. */
+export interface Kept {
+  /** Whether people sign in here, so a refusal can say to. */
+  readonly signsIn: boolean;
+  readonly services: Services;
+  /** Reads which sign-in a request came from. Unset where nobody signs in. */
+  readonly sessionIdOf?: SignIn["sessionIdOf"] | undefined;
+}
+
+interface CommandServices extends Kept {
   /** The worker threads that answer reads. Without them, the main thread runs every command. */
   readonly readers?: ReadPool | undefined;
+}
+
+/**
+ * Where the call came from. A credential decides what it may do, and the CLI's own header only
+ * names the CLI in the usage log. On a stack where nobody signs in there is no credential: whoever
+ * reaches this machine picks who they are, in the browser and on the CLI alike.
+ */
+export function surfaceOf(
+  person: RequestPerson,
+  { cli, signsIn }: { readonly cli: boolean; readonly signsIn: boolean },
+): Surface {
+  switch (person.via) {
+    case "signin":
+      return { name: "cli", via: "signin", scope: person.scope };
+    case "operator":
+      return { name: "cli", via: "operator", scope: "write" };
+    case "token":
+      return cli ? { name: "cli", via: "token", scope: "read" } : { name: "web", via: "token" };
+    case "picker":
+      return cli && !signsIn
+        ? { name: "cli", via: "operator", scope: "write" }
+        : { name: "web", via: "picker" };
+    case "session":
+    case "render":
+      return { name: "web", via: person.via };
+  }
+}
+
+/** The surface of a request to this server. */
+function askedFrom(person: RequestPerson, request: Request, signsIn: boolean): Surface {
+  return surfaceOf(person, { cli: request.headers["x-dipper-client"] === "cli", signsIn });
+}
+
+/** The context a command runs in for the person, with everything this server can do for one. */
+export async function contextOf(
+  config: Config,
+  person: RequestPerson,
+  request: Request,
+  { signsIn, services, sessionIdOf }: Kept,
+): Promise<Context> {
+  return contextFor(config, person.email, askedFrom(person, request, signsIn), {
+    ...(await services()),
+    currentSession: async () => sessionIdOf?.(request.headers),
+  });
 }
 
 type PersonHandler = (
@@ -46,10 +103,11 @@ export function commandRoutes(
   const router = Router();
   const contextOrRefusal = async (
     person: RequestPerson,
+    request: Request,
     response: Response,
   ): Promise<Context | undefined> => {
     try {
-      return await contextOf(config, person, kept);
+      return await contextOf(config, person, request, kept);
     } catch (error) {
       if (error instanceof CommandError && error.code === "forbidden") {
         response.json(failure("forbidden", error.message));
@@ -67,19 +125,22 @@ export function commandRoutes(
     async (request: Request, response: Response): Promise<void> => {
       const person = await whoIs(request);
       if (person === undefined) {
-        refuseNobody(response, kept.signIn !== undefined);
+        refuseNobody(response, kept.signsIn);
         return;
       }
       if ((await elsewhere?.(person, request, response)) === true) {
         return;
       }
-      const context = await contextOrRefusal(person, response);
+      const context = await contextOrRefusal(person, request, response);
       if (context !== undefined && !response.destroyed) {
         await handler({ person, context }, request, response);
       }
     };
-  const onReader: Elsewhere = async (person, request, response) =>
-    readElsewhere(readers, { person, ...askedIn(request) }, request, response);
+  const onReader: Elsewhere = async (person, request, response) => {
+    const surface = askedFrom(person, request, kept.signsIn);
+    const asked = { email: person.email, surface, ...askedIn(request) };
+    return readElsewhere(readers, asked, request, response);
+  };
   router.post("/api/commands/:name", refuseExport, asPerson(sendCommand, onReader));
   router.post("/api/downloads/dataset", asPerson(sendDataset));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
@@ -116,7 +177,7 @@ const sendCommand: PersonHandler = async ({ person, context }, request, response
   }
 };
 
-function refuseRenderCommand(
+export function refuseRenderCommand(
   person: RequestPerson,
   name: string,
   input: unknown,
@@ -150,11 +211,16 @@ const RENDER_SCOPE_REFUSAL =
   "A headless render token can only read the single page it was minted to draw.";
 const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
 
+const OneAnswer = Type.Object({ conversation: Type.String(), call: Type.String() });
+
+const readsAnswer = (scope: RenderScope, input: unknown): boolean =>
+  Value.Check(OneAnswer, input) && drawsAnswer(scope, input);
+
 /** Whether a render token's signed scope permits running this read command with this input. */
 function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
   const shared = RENDER_SHARED_COMMANDS.has(name);
   if (scope.kind !== "app") {
-    return shared;
+    return shared || (name === "conversation.answer.get" && readsAnswer(scope, input));
   }
   if (shared || name === "event.list") {
     return true;

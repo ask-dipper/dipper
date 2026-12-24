@@ -6,11 +6,11 @@ import {
   type AiKeys,
   type Config,
   type Context,
+  type ContextOptions,
   type HomeMirror,
   type McpServers,
   type SummaryWriter,
 } from "@dipper/core";
-import type { Kept } from "./command-context.ts";
 
 /** Stands in for any function of `what`. */
 const onMain = (what: string) => (): never => {
@@ -103,6 +103,9 @@ export function mainOnlyContext({
   webUrl,
 }: Pick<Config, "sandbox" | "webUrl">): Partial<Context> {
   return {
+    // Workers run only where people sign in, but don't get its settings.
+    signsIn: true,
+    features: onMain("the server's settings"),
     aiKeys: aiKeys(),
     // A server with workers has sign-in, so it draws pages with a token.
     ...(webUrl === undefined ? {} : { webUrl, renderToken: onMain("render tokens") }),
@@ -113,25 +116,72 @@ export function mainOnlyContext({
   };
 }
 
-/** Every service of the server's but its stores, which a worker opens for itself. */
-export function mainOnly(): Omit<Kept, "stores"> {
+function conversations(): NonNullable<Context["conversations"]> {
+  const use = onMain("conversations");
+  return {
+    offReason: use,
+    list: use,
+    get: use,
+    create: use,
+    send: use,
+    settled: use,
+    answer: use,
+    withdraw: use,
+    abort: use,
+    read: use,
+    remove: use,
+    setSpeed: use,
+    setThinking: use,
+    setApproval: use,
+    image: use,
+    speeds: use,
+    thinking: use,
+    approvals: use,
+    seesImages: use,
+  };
+}
+
+/** What sign-in keeps, whose secret stays on the main thread. */
+function signInServices() {
   const tokens = onMain("API tokens");
+  const accounts = onMain("people's accounts");
   const invites = onMain("invites");
+  return {
+    tokens: { create: tokens, list: tokens, revoke: tokens, revokeAll: tokens },
+    accounts: {
+      profile: accounts,
+      rename: accounts,
+      connections: accounts,
+      disconnect: accounts,
+      sessions: accounts,
+      endSession: accounts,
+    },
+    invites: { send: invites, signedIn: invites },
+    currentSession: onMain("sign-ins"),
+  };
+}
+
+/** What a worker opens for itself, or mainOnlyContext stands in for. */
+type Elsewhere = "stores" | "report" | "web" | "capture";
+
+/** Every other service of the server's (services.ts). Leaving a new one out is a type error. */
+export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {
   const runner = onMain("the routine runner");
   const code = onMain("the custom code tools");
-  const ports = {
-    conversations: onMain("conversations"),
+  const feedback = onMain("ratings");
+  const schedule = onMain("the schedule");
+  return {
+    ...signInServices(),
+    served: true,
+    mcp: mcpServers(),
+    conversations: conversations(),
     summaryWriter: summaryWriter(),
     aiCatalog: aiCatalog(),
     routineRunner: { createConversation: runner, hasConversation: runner, start: runner },
-  };
-  return {
-    agent: async () => Promise.resolve(ports),
-    signIn: {
-      tokens: { create: tokens, list: tokens, revoke: tokens, revokeAll: tokens },
-      invites: { send: invites, signedIn: invites },
-    },
-    mcp: mcpServers(),
+    heldAnswers: { hold: onMain("held answers") },
+    feedback: { rate: feedback, rated: feedback },
     code: { bundleCustomApp: code, checkCode: code },
+    schedule: { status: schedule, run: schedule, runAlert: schedule },
+    migrateStores: onMain("database updates"),
   };
 }

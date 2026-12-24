@@ -8,6 +8,7 @@ import { aiKeysOf } from "./ai/keys.ts";
 import {
   aiProvidersOf,
   AiProvidersFile,
+  chatOffReason,
   modelsOf,
   ModelsFile,
   type AiProvidersSettings,
@@ -16,7 +17,9 @@ import {
 import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
+import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
+import type { Conversations } from "./chat/conversations.ts";
 import type { Caps, Context, Surface } from "./command.ts";
 import { aiNetworkOf, pickerIsOn, serverAddresses, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -38,8 +41,7 @@ import { SkillsSettings } from "./skills/switch.ts";
 import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
-import type { Invites } from "./access/invites.ts";
-import type { TokenStore } from "./access/tokens.ts";
+import type { SignInServices } from "./access/accounts.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
 import { pipelineJobs } from "./sources/library.ts";
@@ -50,8 +52,9 @@ const TimeOfDay = Type.String({ pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" });
 
 const RunCount = Type.Integer({ minimum: 1 });
 
-// The part of dipper.config.yaml this module reads. Other keys are allowed and ignored.
-const ClientConfigFile = Type.Object({
+// dipper.config.yaml's settings. settings.list and settings.set are made from this schema, so a key
+// added here can be read and changed by command (settings/keys.ts). Other keys are allowed and ignored.
+export const ClientConfigFile = Type.Object({
   timezone: Type.Optional(Type.String()),
   week_start: Type.Optional(Weekday),
   theme: Type.Optional(
@@ -63,11 +66,13 @@ const ClientConfigFile = Type.Object({
   home: Type.Optional(
     Type.Object(
       {
-        metrics: Type.Array(Type.String(), {
-          maxItems: HOME_METRICS,
-          uniqueItems: true,
-          description: "Home's default number tiles, such as sales.net_revenue.",
-        }),
+        metrics: Type.Optional(
+          Type.Array(Type.String(), {
+            maxItems: HOME_METRICS,
+            uniqueItems: true,
+            description: "Home's default number tiles, such as sales.net_revenue.",
+          }),
+        ),
         refresh: Type.Optional(
           Type.String({
             description:
@@ -172,7 +177,7 @@ function timeZoneOf(clientYaml: string | undefined, standalone: string | undefin
   return timezone;
 }
 
-const currentSettings = latestParsed(settingsOf);
+const currentSettings = latestParsed(clientSettingsOf);
 
 /** Reads Dipper's settings and the time zone from the client repo. Throws if invalid. */
 export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
@@ -185,10 +190,11 @@ export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
 
 /** The settings a command would write to dipper.config.yaml. Throws if Dipper couldn't read it. */
 export async function checkClientConfig(repoDir: string, text: string): Promise<ClientConfig> {
-  return settingsOf(text, await repoText(repoDir, "client.yaml"));
+  return clientSettingsOf(text, await repoText(repoDir, "client.yaml"));
 }
 
-function settingsOf(text: string, clientYaml?: string): ClientConfig {
+/** The settings the two files give together. Throws if either is invalid. */
+export function clientSettingsOf(text: string, clientYaml?: string): ClientConfig {
   const file = parseYaml(ClientConfigFile, text, "dipper.config.yaml");
   return {
     timezone: timeZoneOf(clientYaml, file.timezone),
@@ -234,27 +240,39 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
 }
 
 /** What a surface hands contextFor beside the person: where to report bad drafts, stores, and services. */
-interface ContextOptions {
+export interface ContextOptions extends SignInServices {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
   readonly stores?: CommandStores | undefined;
-  /** Personal API tokens, which sign-in keeps. */
-  readonly tokens?: TokenStore | undefined;
-  /** Invite emails and sign-ins, which sign-in keeps. */
-  readonly invites?: Invites | undefined;
+  /** Reads the ID of the sign-in the call came from. */
+  readonly currentSession?: Context["currentSession"];
   /** Pre-created web reader; defaults from config.outboundProxyUrl when unset. */
   readonly web?: WebReader | undefined;
   /** The process's MCP servers, which hold the sign-ins in progress. */
   readonly mcp?: McpServers | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** People's chats, which the web server's agent holds. */
+  readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page to be drawn on. */
+  readonly heldAnswers?: Context["heldAnswers"];
+  /** Where ratings of the agent's replies are kept. */
+  readonly feedback?: Context["feedback"];
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
-  /** Compiles and checks custom code. Unset, as in the CLI, nothing does. */
+  /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** The scheduled passes this process opened (schedule/open.ts). */
+  readonly schedule?: Context["schedule"];
+  /** Updates the stack's database for stack.migrate (storeMigration). */
+  readonly migrateStores?: Context["migrateStores"];
+  /** Writes dynamic summaries, with the agent's fast AI model. */
+  readonly summaryWriter?: Context["summaryWriter"];
+  /** True when the web server builds the context. */
+  readonly served?: boolean | undefined;
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -286,20 +304,58 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
   };
 }
 
+type SignInPorts = keyof SignInServices | "currentSession";
+
+/** Whether people sign in here, and what sign-in keeps, where the web server hands it over. */
+function signInOf(
+  { auth }: Config,
+  { tokens, accounts, invites, currentSession }: Pick<ContextOptions, SignInPorts>,
+): Pick<Context, "signsIn" | SignInPorts> {
+  return { signsIn: auth !== undefined, tokens, accounts, invites, currentSession };
+}
+
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, mcp, routineRunner }: ContextOptions,
-): Pick<Context, keyof CommandStores | "tokens" | "invites" | "web" | "mcp" | "routineRunner"> {
+  {
+    stores,
+    web,
+    mcp,
+    routineRunner,
+    conversations,
+    heldAnswers,
+    feedback,
+    summaryWriter,
+    served,
+    ...signIn
+  }: ContextOptions,
+): Pick<
+  Context,
+  | keyof CommandStores
+  | "signsIn"
+  | SignInPorts
+  | "web"
+  | "mcp"
+  | "routineRunner"
+  | "conversations"
+  | "heldAnswers"
+  | "feedback"
+  | "summaryWriter"
+  | "served"
+> {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    tokens,
-    invites,
+    ...signInOf(config, signIn),
     web: reader,
     mcp,
     routineRunner,
+    conversations,
+    heldAnswers,
+    feedback,
+    summaryWriter,
+    served,
   };
 }
 
@@ -363,11 +419,18 @@ export async function contextFor(
     now,
     ...draftsOf(config.dataDir, options.report),
     ...servicesOf(config, options),
+    pickerEnabled: pickerIsOn(config),
     ...issuesOf(config),
     ...dagsterOf(config),
     sources: config.sources,
     warehouse: config.warehouse,
     toolkitNotes: config.connectorsChangelog,
+    schedule: options.schedule,
+    migrateStores: options.migrateStores,
+    features: () =>
+      featuresOf(config, {
+        chat: chatOffReason(clientConfig.models, options.aiCatalog?.pinnedModel) === undefined,
+      }),
   };
 }
 

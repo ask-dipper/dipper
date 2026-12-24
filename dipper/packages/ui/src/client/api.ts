@@ -9,6 +9,7 @@ import {
   AppSummary,
   AppSettingsResult,
   AuthRedirect,
+  DeviceAuthorization,
   McpClient,
   Session,
   CalendarResult,
@@ -443,10 +444,6 @@ export const api = {
   signOut: async (): Promise<void> => {
     parsed(Type.Object({ success: Type.Literal(true) }), await auth("sign-out", {}));
   },
-  /** Renames the person who signed in. */
-  updateName: async (name: string): Promise<void> => {
-    await auth("update-user", { name });
-  },
   /**
    * Carries on an app's sign-in, from its signed request, once the person has signed in. Returns
    * where to send the browser: the consent page, or back to the app.
@@ -475,6 +472,16 @@ export const api = {
         scope,
       }),
     ).url,
+  /** What `dipper login` asks for under this code, which opening it makes this person's to answer. */
+  deviceRequest: async (code: string): Promise<DeviceAuthorization> =>
+    parsed(
+      DeviceAuthorization,
+      await getJson(`/api/auth/device?${new URLSearchParams({ user_code: code })}`),
+    ),
+  /** Allows or declines the CLI that shows this code. */
+  answerDevice: async (code: string, allow: boolean): Promise<void> => {
+    await auth(allow ? "device/approve" : "device/deny", { userCode: code });
+  },
   listApps: async (): Promise<AppSummary[]> => run("app.list", {}, Type.Array(AppSummary)),
   listArchivedApps: async (): Promise<AppSummary[]> =>
     run("app.list", { archived: true }, Type.Array(AppSummary)),
@@ -515,9 +522,9 @@ export const api = {
       { app, component, ...from(draft), ...(reads === undefined ? {} : { reads }) },
       ComponentBundleResult,
     );
-    const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}`;
+    const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}/frame`;
     const query = `v=${encodeURIComponent(hash)}${draft === true ? "&draft=1" : ""}`;
-    return { hash, options, frameUrl: `${path}/frame?${query}` };
+    return { hash, options, frameUrl: `${path}?${query}` };
   },
   runCustomDataset: async (
     app: string,

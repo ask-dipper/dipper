@@ -27,7 +27,7 @@ export async function readTerms(repoDir: string): Promise<Term[]> {
   return itemsOf(
     await checkTermsFile(repoDir),
     (problems) =>
-      `${TERMS_FILE} has problems, so Dipper can't tell which words have no data yet: ${problems.join(" ")} Run dipper validate.`,
+      `${TERMS_FILE} has problems, so Dipper can't tell which words have no data yet: ${problems.join(" ")} Run workspace.validate.`,
   );
 }
 

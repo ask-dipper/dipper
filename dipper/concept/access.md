@@ -53,14 +53,14 @@ Admins and developers change `access.yaml` from Dipper, in the chat and the CLI,
 - **Invites.** Listing a person is what lets them sign in, so an invite is only the email that tells them. `access.person.invite` sends a listed person one email that names who invited them and links to the sign-in page with their address filled in. The link signs nobody in, so a forwarded invite lets nobody in, and the invite never expires: removing the person is what cancels it. One invite an hour goes to each person. Where the stack sends no email the command is refused, and says the person needs telling. `access.list` says who has never signed in.
 - **Who is in a group.** `group.add_people` and `group.remove_people` put people in a group and take them out. Nobody is put in `everyone` or taken out of it. A scope is refused here, with the op that gives it.
 - **Scopes.** `scope.create` adds a scope with what it lets people see and, optionally, the people who hold it and the groups that carry it. Its name follows a group's rules. `scope.describe` changes what a scope is for, `pii` and `lake` included. `scope.give` and `scope.take` give a scope to people, to groups, or both, and take it away. Giving `pii` shows customer names and emails, so the question before it says so. A person who holds a scope through a group keeps it until the group stops carrying it or they leave the group. Renaming and removing a scope change every file that names it ([below](#renaming-and-removing-a-scope)).
-- **People.** `person.add` lists a new person with a role and, optionally, groups, scopes, and the admin flag, so they can sign in. `person.change` changes a person's role, their admin flag, or both. `person.remove` takes a person off, so they can't sign in, their tokens stop working, and Dipper forgets their sign-ins to [MCP servers](mcp-servers.md#sign-ins-and-keys). Apps and hubs they own keep them as owner until an admin picks another.
+- **People.** `person.add` lists a new person with a role and, optionally, groups, scopes, and the admin flag, so they can sign in. `person.change` changes a person's role, their admin flag, or both. `person.remove` takes a person off, so they can't sign in, every browser, CLI, app, and token of theirs stops working at once, wherever the change was made, and Dipper forgets their sign-ins to [MCP servers](mcp-servers.md#sign-ins-and-keys). Apps and hubs they own keep them as owner until an admin picks another.
 - **Who may change what.**
   - Only an admin makes someone an admin or takes it away, and only an admin changes or removes an admin.
   - Nobody changes their own role or admin flag, or removes themselves. So nobody locks themselves out, and a workspace with an admin always keeps one.
   - Dipper never adds, changes, or removes a support account, or changes its groups: they are mine, and I change them in the client repo.
 - **A new group sees only what `everyone` sees in Cube** until a cube's access policy names it ([metrics](metrics.md#changing-the-model)). A new scope hides nothing until one does.
 - **Restricting an app to a group** is its visibility, set with `app.set` ([below](#what-groups-and-scopes-control)). So "add a group for Brand with these people, and restrict Weekly sales to it" is two changes, `access.edit` with `group.create` and then `app.set`. The in-app agent asks before each, as "Add the group brand?" and then "Change who can see Weekly sales?", and each commits on its own.
-- **Where.** The chat and the CLI, and an MCP connection on the developer profile, which in v1 is the local one ([external MCP](external-mcp.md#profiles)). Not the analyst profile: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
+- **Where.** The chat and the CLI, and an MCP connection on the developer profile ([external MCP](external-mcp.md#profiles)). Not the analyst profile: Claude and ChatGPT don't change who can use Dipper or what anyone sees.
 
 ### Renaming and removing a group
 
@@ -113,6 +113,20 @@ Policies are written by developers in the Cube model and by editors in app files
 
 - **The agent** always acts as the person who asked, with that person's groups and scopes. So the agent sees customer names and emails only for people with the `pii` scope.
 - **External MCP** signs in as the person, so Claude and ChatGPT get that person's groups and scopes.
-- **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through an app's sign-in, where the host confirms the change ([external MCP](external-mcp.md)). Removing a person revokes their tokens.
+- **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through a sign-in, from an app, where the host confirms the change ([external MCP](external-mcp.md)), or from the CLI. Removing a person revokes their tokens.
 - **Outside MCP servers** are added by developers and admins, who also set the limits on what their tools may do for everyone. Each person can tighten those limits for themselves, and signs in to a server as themselves. Every person in the workspace can use every server ([MCP servers](mcp-servers.md)).
 - **Row-level rules**, such as one region's rows only, are not in v1. Cube supports them through the same access policies.
+
+### Sign-ins and connected apps
+
+Everything a person can be signed in with is a command, so the CLI, the app, and an agent on the person's machine do the same things:
+
+- **`whoami`** says who the caller is: email, name, role, admin and support flags, groups, scopes, the admins who can change them, how the caller is connected, and whether that connection may write. It works everywhere, and the page reads it too.
+- **`person.name.set`** changes the caller's own name, never anyone else's.
+- **`session.list`** and **`session.revoke`** show and end sign-ins, in a browser or the CLI, with the device, when it signed in, and when it was last used. It never shows a session's token.
+- **`connection.list`** and **`connection.revoke`** show and end the apps a person lets act as them, such as Claude, with the app's name and website, what it may do, and when it last renewed its access. Disconnecting ends the app's approval, its refresh tokens, and its live access tokens at once, so it has to ask again. One app is one connection for each person, however many times they added it.
+- **`token.*`** makes, lists, and revokes API tokens.
+
+Each person sees and ends their own, and an admin sees and ends everyone's. These need a sign-in that may write, in the web app or the CLI: an API token, a connected app, the agent, and the person picker are refused, so nothing can mint itself a longer life. A CLI run on the server's own machine with no web server beside it has no sign-ins to read, and says so.
+
+`access.edit` ends the sign-ins, tokens, and connected apps of everyone it adds or takes off, wherever it runs: the app, the chat, the CLI, or an MCP connection. Where it can't reach them, its result says so. They are refused anyway from the next request, since each one checks `access.yaml`, but listing the same email again before they end would bring them back.

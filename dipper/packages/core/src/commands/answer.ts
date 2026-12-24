@@ -17,17 +17,26 @@ export const answerShow = defineCommand({
   // Claude and ChatGPT draw answers their own way, with query and get_app.
   mcp: false,
   run: async (input, context) => {
-    const app = answerApp(input, context);
-    const dataset = app.datasets?.[ANSWER] ?? {};
-    const read = afterCoverage(context, await coverageOf(context, datasetMembers(dataset)));
-    const result = await runDataset(read.context, {
-      app,
-      dataset: ANSWER,
-      inputs: {},
-    });
-    return { result: { line: input.line, app, result }, asOf: read.asOf };
+    const { answer, asOf } = await showAnswer(input, context);
+    return { result: answer, asOf };
   },
 });
+
+/** Runs the answer's query, and says up to when its data was complete. */
+export async function showAnswer(
+  input: AnswerRequest,
+  context: Context,
+): Promise<{ readonly answer: Answer; readonly asOf: string | null }> {
+  const app = answerApp(input, context);
+  const dataset = app.datasets?.[ANSWER] ?? {};
+  const read = afterCoverage(context, await coverageOf(context, datasetMembers(dataset)));
+  const result = await runDataset(read.context, {
+    app,
+    dataset: ANSWER,
+    inputs: {},
+  });
+  return { answer: { line: input.line, app, result }, asOf: read.asOf };
+}
 
 /** The answer as an app of one dataset and one component, checked as an app file is. */
 function answerApp(input: AnswerRequest, context: Context): App {

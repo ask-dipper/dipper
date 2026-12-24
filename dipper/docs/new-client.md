@@ -3,9 +3,10 @@
 The steps we follow to take a new client from an empty repo to a source loading through Dipper.
 Keep each real client's checklist private. Add general lessons here without including client details.
 
-Part 1 is hosting: work for whoever runs the client's machine. Every step after it is done by the
-client's developer in Dipper's chat or app, never from the CLI, Dagster, or by editing the
-client's files. If a step works only outside Dipper, flag it as a product gap.
+Part 1 is hosting: work for whoever runs the client's machine. `pnpm dipper host` lists its scripts, such
+as `host new`, `host restart`, and `host backup`, which run the `pnpm` scripts below. Every step after it is done by the
+client's developer with Dipper's own commands, in its chat, its app, or the CLI, never in Dagster or by
+editing the client's files. If a step works only outside Dipper, flag it as a product gap.
 
 ## 1. Hosting
 
@@ -92,7 +93,7 @@ steps above.
 
 The pinned **app** determines the settings names, independently of `TOOLKIT_VERSION`.
 An updated checkout can restart an older app with its existing `pipelines/pipelines.env`
-and `DIPPER_PIPELINES_*` settings. Leave them in place until you upgrade that workspace’s
+and `DIPPER_CONNECTORS_*` settings. Leave them in place until you upgrade that workspace’s
 app. No warehouse objects, source names or numbered connector pins change.
 
 When moving the app to a release that uses Dipper Connectors, update the checkout
@@ -104,8 +105,8 @@ that runs `pnpm client:restart` and keep the previous settings and images for ro
    `pipelines.env` inside it to `connectors.env`. Don't overwrite an existing folder.
    Preserve ownership and permissions. Update paths into the renamed folder, including
    `SOURCE_SETTINGS_HOST_DIR`, `DIPPER_SOURCE_SETTINGS_DIR` and any password file paths.
-3. Rename `DIPPER_PIPELINES_CONTRACT` to `DIPPER_CONNECTORS_CONTRACT` and, if set,
-   `DIPPER_PIPELINES_CHANGELOG` to `DIPPER_CONNECTORS_CHANGELOG`. Leave the contract
+3. Rename `DIPPER_CONNECTORS_CONTRACT` to `DIPPER_CONNECTORS_CONTRACT` and, if set,
+   `DIPPER_CONNECTORS_CHANGELOG` to `DIPPER_CONNECTORS_CHANGELOG`. Leave the contract
    pointed at `toolkit/current/contract.json`. If you set the changelog path by hand,
    use `connectors/CHANGELOG.md` in the updated checkout. Update any scripts reading
    `stack.get` to use `connectors` instead of `pipelines`.
@@ -132,14 +133,14 @@ keeps running it with the images it has, so keep those images. In this order:
    toolkit 2.1 stops at 6.0.0 for `raw_upgrade`, with the Dipper it has now. Then build the images
    and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)).
 3. Run `pnpm client:restart <client>`. It no longer reads the archived checkout or
-   `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
+   `DIPPER_CONNECTORS_DIR`, and puts the pinned toolkit's contract in the client's data folder.
 4. In the client's `.env`, set `DIPPER_CONNECTORS_CONTRACT` to the full path of
    `toolkit/current/contract.json` in that folder
    ([Fill in the client's `.env`](#fill-in-the-clients-env)). `pnpm dipper` and `pnpm web` run by
    hand read this setting, which may still name a file in the old checkout.
 5. Move any settings or secret files out of the old checkout, and change every path in `.env` and
    `connectors.env` that names it. If you changed `connectors.env`, restart again.
-6. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
+6. Remove the old checkout and `DIPPER_CONNECTORS_DIR`.
 
 To move to a newer toolkit later, build its images from this repo, change the pin, and restart.
 
@@ -325,6 +326,10 @@ the settings directory and its parent under trusted ownership. Only the owner ma
 without symbolic links or hard links to other files. Dipper refuses to save or remove credentials
 inside the client checkout.
 
+A developer can also enter a key at a terminal. `pnpm dipper --as dev@acme.com source.key.set '{"source":"shopify"}'`
+asks for each field, hides what is secret, and asks for a yes to the hosts. Use `--input-file` in a
+script. Never put a key in the command itself: the CLI refuses it, since shells keep their history.
+
 Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper` directory
 inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
 Dipper Connectors doesn't need those notes. Check permissions on existing files without opening them.
@@ -412,6 +417,15 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 5. Restore the prior schedule state and confirm the next scheduled run succeeds. Until it runs,
    record that check as pending.
 
+### Back up a stack
+
+`pnpm dipper host backup --client <client>` copies the stack's database and Dipper's data folder into
+`~/.dipper/backups/<stack>/<time>/`, or a new folder under `--to <folder>`. The stack must be running, and
+nothing stops. Only you can read the copy, and the command refuses a folder inside a git repo. The copy holds
+conversations and accounts, so keep it on encrypted storage. Its `RESTORE.md` has the steps to restore it:
+try them on an isolated stack. It leaves out the client's repo, `.env` files, passwords, source keys, a lake
+outside the data folder, and Dipper Connectors.
+
 ### Upgrade the sign-in database
 
 The managed database stays on PostgreSQL 18. Before moving an existing volume to 18.7,
@@ -480,6 +494,17 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
    runs while nobody is signed in.
 3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
 4. Run `pnpm client:restart <client>`.
+
+Dipper's tables in Postgres are made when the web app first starts. To use pins, alerts, usage, or
+schedules from the CLI before that, run `stack.migrate` as a developer or admin of the client. Run
+it again after an upgrade if the CLI says the database is behind. `stack.config` lists which
+features the settings turn on, and `schedule.status` whether the web app is making its passes:
+
+```bash
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com stack.migrate
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com stack.config
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com schedule.status
+```
 
 The proxy in front of the service must keep the public `Host` header and replace
 `X-Forwarded-For` ([proxy requirements](../DEVELOPMENT.md#cli-chat-and-hosting)).

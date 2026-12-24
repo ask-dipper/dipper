@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { barBlock, barFrom } from "./bar-message.ts";
-import type { BarSelection } from "./bar-selection.ts";
+import type { BarSelection } from "../browser.ts";
 
 const selected = {
   label: "Los Angeles · Orders per resident · 1.50×",

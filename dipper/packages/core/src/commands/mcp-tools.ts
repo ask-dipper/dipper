@@ -228,7 +228,13 @@ async function toolsNow(context: Context, id: string): Promise<ServerTools> {
   return { server, tools, ...(await mcpUsesOf(context, server)) };
 }
 
-function refuseUse(use: McpUse, server: McpServer, { confirmed }: Context): void {
+/** A CLI flag is never a substitute for the chat's approval of this exact server and call. */
+function refuseUse(
+  use: McpUse,
+  server: McpServer,
+  { confirmed, surface }: Context,
+  confirm: boolean,
+): void {
   if (use === "never") {
     throw new CommandError(
       "forbidden",
@@ -241,7 +247,19 @@ function refuseUse(use: McpUse, server: McpServer, { confirmed }: Context): void
       "The MCP server's address or sign-in changed since the person was asked, so nothing was sent. Ask again.",
     );
   }
-  if (use === "ask" && confirmed === undefined) {
+  if (use !== "ask") {
+    return;
+  }
+  if (surface.name === "cli") {
+    if (!confirm) {
+      throw new CommandError(
+        "forbidden",
+        "This tool asks first. Check the arguments and repeat this call with --confirm to allow it.",
+      );
+    }
+    return;
+  }
+  if (confirmed === undefined) {
     throw new CommandError("forbidden", "This tool asks first, and the person hasn't allowed it.");
   }
 }
@@ -267,6 +285,9 @@ export const mcpCall = defineCommand({
     {
       server: McpServerId,
       tool: McpToolName,
+      confirm: Type.Optional(
+        Type.Boolean({ description: "CLI only: set by --confirm for this call." }),
+      ),
       arguments: Type.Optional(
         Type.Record(Type.String(), Type.Unknown(), {
           description: "The tool's input, in the shape mcp.tool.get gives.",
@@ -284,12 +305,12 @@ export const mcpCall = defineCommand({
   role: "viewer",
   mcp: false,
   chatOnly: true,
-  run: async ({ server: id, tool: name, arguments: input = {} }, context) => {
+  run: async ({ server: id, tool: name, arguments: input = {}, confirm = false }, context) => {
     refuseMasked(input);
     const found = await toolsNow(context, id);
     const tool = toolNamed(found, name);
     const { server } = found;
-    refuseUse(toolView(found, tool).use, server, context);
+    refuseUse(toolView(found, tool).use, server, context, confirm);
     const caller = { person: mcpPerson(context), signal: context.signal };
     const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
     const seen = (await maskFor(context))(answer.text);

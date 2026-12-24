@@ -62,7 +62,8 @@ const RUNS = `SELECT ${instant("at")} AS at, outcome, summary, error, conversati
   ORDER BY at DESC, id DESC
   LIMIT $2`;
 
-const FORGET_RUNS = `DELETE FROM routine_run WHERE at < $1::timestamptz`;
+const FORGET_RUNS = `WITH gone AS (DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING 1)
+  SELECT count(*)::int AS runs FROM gone`;
 
 function paramsOf(routine: StoredRoutine): unknown[] {
   return [

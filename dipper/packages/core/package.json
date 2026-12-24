@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
-    "./native": "./src/native/setup.ts"
+    "./native": "./src/native/setup.ts",
+    "./device-request": "./src/access/device-request.ts",
+    "./operator-token": "./src/access/operator-token.ts"
   },
   "dependencies": {
     "@dipper/contracts": "workspace:*",

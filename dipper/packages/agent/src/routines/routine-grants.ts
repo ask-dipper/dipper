@@ -1,15 +1,7 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
 import { runAs } from "../command-runtime/run-as.ts";
 import type { AgentContext } from "../runtime.ts";
-import { randomUUID } from "node:crypto";
-import {
-  addRoutineGrant,
-  grantTargetOf,
-  personKey,
-  type Routine,
-  type RoutineGrant,
-  type RoutineStore,
-} from "@dipper/core";
+import { grantTargetOf, personKey, type Routine } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -72,43 +64,6 @@ export function withGrantOption(
   const [allow, ...rest] = question.options;
   const once = { label: ALLOW_ONCE, description: onceDescription ?? allow?.description ?? "" };
   return { ...question, options: [once, option, ...rest] };
-}
-
-/** Persists a target-scoped grant onto the owner's recurring routine, deduplicating repeats. */
-export async function saveRoutineGrant(
-  routines: RoutineStore | undefined,
-  owner: string,
-  pending: PendingGrant,
-  now: Date,
-): Promise<void> {
-  if (routines === undefined) {
-    return;
-  }
-  const grant: RoutineGrant = {
-    id: randomUUID(),
-    command: pending.command,
-    target: pending.target,
-    label: pending.label,
-    grantedAt: now.toISOString(),
-  };
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const routine = await routines.get(pending.routineId);
-    if (
-      routine === undefined ||
-      routine.owner !== personKey(owner) ||
-      routine.kind !== "recurring"
-    ) {
-      return;
-    }
-    const grants = addRoutineGrant(routine.grants, grant);
-    if (grants.length === routine.grants.length) {
-      return;
-    }
-    if (await routines.setGrants(routine.id, grants, routine.grants, grant.grantedAt)) {
-      return;
-    }
-  }
-  throw new Error("The routine's permissions changed repeatedly before the grant could be saved.");
 }
 
 /** Opens the newly created recurring routine's conversation and starts an immediate test run. */

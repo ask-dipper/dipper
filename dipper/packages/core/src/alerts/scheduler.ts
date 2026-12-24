@@ -28,12 +28,10 @@ import {
   type Outcome,
   type ProblemMessageKind,
 } from "./decide.ts";
-import type { Alert, AlertRun, CheckResult } from "./schema.ts";
+import type { Alert, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
+import type { Alone } from "../schedule/lease.ts";
 import type { AlertStore } from "./store.ts";
 
-/** How long an alert's runs are kept. */
-const KEEP_RUNS_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Enough of an alert's runs to see a week of failures at one run an hour. */
 const HISTORY = 250;
 
@@ -62,11 +60,21 @@ export interface SchedulerParts {
   /** Sends a message to an alert's owner. Unset, a message that is due isn't sent. */
   readonly deliver?: (message: AlertMessage) => Promise<void>;
   readonly now: () => Date;
+  /** Runs each alert's check where no other process can be running it too. */
+  readonly alone: Alone;
   /** Told of a failure that isn't an alert's own, such as a message that couldn't be sent. */
   readonly report: (error: unknown) => void;
 }
 
-type Parts = SchedulerParts & { readonly at: Date; readonly failures: FailureSettings };
+type Parts = SchedulerParts & {
+  readonly at: Date;
+  readonly failures: FailureSettings;
+  /**
+   * True when a person asked for this run (alert.run). It then checks data that hasn't changed,
+   * and sends whenever the check is true, even if the owner was already told.
+   */
+  readonly asked?: true;
+};
 
 /** Leave the query, its filters, and the check SQL out of every channel. */
 function messageAlert(
@@ -106,9 +114,12 @@ async function readsPersonal(alert: Alert, context: Context): Promise<boolean> {
 
 /**
  * Sets the state of the alert the pass read, and says whether it did. An alert its owner changed
- * since then keeps their change.
+ * since then keeps their change, and one that is off stays as it is.
  */
 async function setState(parts: Parts, alert: Alert, state: NewState): Promise<boolean> {
+  if (alert.state !== "active") {
+    return false;
+  }
   const change = { ...state, updatedAt: parts.at.toISOString() };
   return parts.store.setState(alert.id, change, alert.updatedAt);
 }
@@ -116,11 +127,17 @@ async function setState(parts: Parts, alert: Alert, state: NewState): Promise<bo
 type NewState = Pick<Alert, "state" | "pausedReason">;
 
 /** Pauses the alert for a reason Dipper gives, and tells its owner when there is one to tell. */
-async function pause(parts: Parts, alert: Alert, reason: string, tell = true): Promise<void> {
+async function pause(
+  parts: Parts,
+  alert: Alert,
+  reason: string,
+  tell = true,
+): Promise<AlertRunNow> {
   const state = { state: "paused", pausedReason: reason } as const;
   if ((await setState(parts, alert, state)) && tell) {
     await send(parts, { kind: "paused", alert: messageAlert(alert, state.state), reason });
   }
+  return { run: undefined, stopped: reason, message: false };
 }
 
 /** The coverage of what the alert's check reads, or why it couldn't be read. */
@@ -174,38 +191,45 @@ function noNewData(coverage: Coverage, history: readonly AlertRun[]): boolean {
   );
 }
 
-/** Runs one due alert: its check, the run's record, and what follows from it. */
-async function runAlert(parts: Parts, alert: Alert, cron: Cron): Promise<void> {
+/** Runs one alert: its check, the run's record, and what follows from it. */
+async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Promise<AlertRunNow> {
   const { store, at } = parts;
   const context = await parts.contextOf(alert.owner);
   if (context === undefined) {
-    await pause(parts, alert, "Its owner is no longer listed in access.yaml.", false);
-    return;
+    return pause(parts, alert, "Its owner is no longer listed in access.yaml.", false);
   }
   const history = await store.runs(alert.id, HISTORY);
   const coverage = await coverageFor(alert, context);
-  if (noNewData(coverage, history)) {
+  if (parts.asked !== true && noNewData(coverage, history)) {
     const error = "No new data since the last run.";
     const skipped = { outcome: "skipped", row: null, asOf: null, error, sent: false } as const;
-    await store.addRun(alert.id, { at: at.toISOString(), ...skipped });
-    return;
+    const run = { at: at.toISOString(), ...skipped };
+    await store.addRun(alert.id, run);
+    return { run, stopped: undefined, message: false };
   }
   let outcome: Outcome;
   try {
     outcome = await outcomeOf(parts, { alert, context, coverage });
   } catch (error) {
     const why = error instanceof Error ? error.message : "";
-    await pause(parts, alert, `Its owner can no longer see what it reads. ${why}`.trim());
-    return;
+    return pause(parts, alert, `Its owner can no longer see what it reads. ${why}`.trim());
   }
   const situation = {
     alert,
     history,
     now: at,
-    intraday: isIntraday(cron),
+    intraday: cron !== undefined && isIntraday(cron),
     failures: parts.failures,
   };
-  await conclude(parts, alert, context, decide(situation, outcome));
+  const decision = decide(situation, outcome);
+  return conclude(parts, alert, context, parts.asked === true ? askedFor(decision) : decision);
+}
+
+/** What a person's own run sends: a true check, even one the owner was already told of. */
+function askedFor(decision: Decision): Decision {
+  return decision.kind === "checked" && decision.check.triggered && decision.message === undefined
+    ? { ...decision, message: "still_true" }
+    : decision;
 }
 
 async function sendDecision(
@@ -232,23 +256,29 @@ async function conclude(
   alert: Alert,
   context: Context,
   decision: Decision,
-): Promise<void> {
+): Promise<AlertRunNow> {
   const { state } = decision;
   const sent = await sendDecision(parts, alert, context, decision);
-  await parts.store.addRun(alert.id, recordedRun(decision, parts.at, sent));
+  const run = recordedRun(decision, parts.at, sent);
+  await parts.store.addRun(alert.id, run);
   // An alert that expires after sending stays active until its message has gone out.
   if (state !== undefined && (sent || state.state !== "expired")) {
     await setState(parts, alert, state);
   }
+  return { run, stopped: undefined, message: decision.message !== undefined };
 }
 
 /**
  * The alert as it is now, or undefined when it is no longer the active alert the pass listed:
- * earlier checks take time, in which its owner may have paused, changed, or removed it.
+ * earlier checks take time, in which its owner may have paused, changed, removed, or run it.
  */
 async function current(store: AlertStore, listed: Alert): Promise<Alert | undefined> {
   const alert = await store.get(listed.id);
-  return alert?.state === "active" && alert.updatedAt === listed.updatedAt ? alert : undefined;
+  return alert?.state === "active" &&
+    alert.updatedAt === listed.updatedAt &&
+    alert.lastRun?.at === listed.lastRun?.at
+    ? alert
+    : undefined;
 }
 
 /** Does what one listed alert needs, and says whether its check ran. */
@@ -263,6 +293,15 @@ async function attend(parts: Parts, listed: Alert, timezone: string): Promise<bo
   if (cron !== undefined && !due) {
     return false;
   }
+  const ran = await parts.alone(leaseOf(listed), async () => runListed(parts, listed, cron));
+  return ran?.value ?? false;
+}
+
+/** The lease a run of the alert's check holds. */
+const leaseOf = ({ id }: Alert): string => `alert:${id}`;
+
+/** Runs a due alert if it is still as the pass listed it, and says whether its check ran. */
+async function runListed(parts: Parts, listed: Alert, cron: Cron | undefined): Promise<boolean> {
   const alert = await current(parts.store, listed);
   if (alert === undefined) {
     return false;
@@ -276,13 +315,11 @@ async function attend(parts: Parts, listed: Alert, timezone: string): Promise<bo
 }
 
 /**
- * Makes one pass: runs every active alert that is due, one at a time, and forgets runs older than
- * 90 days. Nothing runs in the quiet period. Resolves with how many alerts ran.
+ * Makes one pass: runs every active alert that is due, one at a time. Nothing runs in the quiet period. Resolves with how many alerts ran.
  */
 export async function runDueAlerts(scheduler: SchedulerParts): Promise<number> {
   const at = scheduler.now();
   const { timezone, quiet, failures } = await scheduler.settings();
-  await scheduler.store.forgetRuns(new Date(at.getTime() - KEEP_RUNS_DAYS * DAY_MS).toISOString());
   if (inQuiet(quiet, timezone, at)) {
     return 0;
   }
@@ -297,4 +334,21 @@ export async function runDueAlerts(scheduler: SchedulerParts): Promise<number> {
     }
   }
   return ran;
+}
+
+/**
+ * Runs one alert's check now because a person asked, as its owner, whatever its schedule, its quiet
+ * period, or its state: it keeps the run and sends its message when the check is true. An alert
+ * that is off stays off. Resolves with "running" while another process runs the same alert.
+ */
+export async function runAlertNow(
+  scheduler: SchedulerParts,
+  alert: Alert,
+): Promise<AlertRunNow | "running"> {
+  const { failures } = await scheduler.settings();
+  const parts: Parts = { ...scheduler, at: scheduler.now(), failures, asked: true };
+  const ran = await scheduler.alone(leaseOf(alert), async () =>
+    runAlert(parts, alert, readableCron(alert.schedule)),
+  );
+  return ran?.value ?? "running";
 }

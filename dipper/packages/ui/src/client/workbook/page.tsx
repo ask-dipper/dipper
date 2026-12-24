@@ -682,17 +682,11 @@ function sheetActions(page: GridProps, grid: Grid) {
   return {
     blank: grid.editor.add,
     available: availableCells(grid.writer.snapshot().sheets),
-    upload: async (name: string, cells: WorkbookSheet["cells"]) => {
+    upload: async (name: string, csv: string) => {
       const sheetId = `sheet-${crypto.randomUUID()}`;
-      await commit(
-        page,
-        grid,
-        [
-          { op: "addSheet", sheetId, name },
-          { op: "setCells", sheetId, cells },
-        ],
-        () => ({ focus: { name, sheetId, range: "A1" } }),
-      );
+      await commit(page, grid, [{ op: "importCsv", sheetId, name, csv }], () => ({
+        focus: { name, sheetId, range: "A1" },
+      }));
     },
   };
 }

@@ -114,7 +114,11 @@ describe("queries from many people", () => {
     configureCubeGate({ slots: 2, perOwner: 1 });
     const config = { repoDir: await fixtureRepo(), cube: fake.cube };
     const count = async (email: string) => {
-      const context = await contextFor(config, email, { name: "cli" });
+      const context = await contextFor(config, email, {
+        name: "cli",
+        via: "process",
+        scope: "write",
+      });
       return loadQuery(context.cube, requestFor(context, { measures: ["orders.count"] }));
     };
     const all = [count("sam@acme.com"), count("sam@acme.com"), count("dev@acme.com")];

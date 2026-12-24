@@ -1,7 +1,7 @@
 // Chart selections share the existing bar attachment in the transcript.
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Static } from "typebox";
-import { BarSelection } from "./bar-selection.ts";
+import { BarSelection } from "../browser.ts";
 import { selectionBlock, selectionFrom } from "./selection-block.ts";
 import { dipperNote } from "../content/notes.ts";
 

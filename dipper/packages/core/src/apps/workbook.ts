@@ -16,7 +16,7 @@ import { applyName, rangesProblem } from "./workbook/names.ts";
 import { CommandError } from "../errors.ts";
 
 export type PreparedOp =
-  | Exclude<WorkbookOp, { op: "snapshot" | "addWarehouse" }>
+  | Exclude<WorkbookOp, { op: "snapshot" | "addWarehouse" | "importCsv" }>
   | (Extract<WorkbookOp, { op: "addWarehouse" }> & { tab: WarehouseSheet });
 
 function cellProblem(cell: WorkbookCell): string | undefined {

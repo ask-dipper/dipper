@@ -108,7 +108,11 @@ function settingLines(input: unknown): string[] {
     if (value === null || (Array.isArray(value) && value.length === 0)) {
       return [`${label}: ${UNSET[key] ?? "none"}`];
     }
-    const said = Array.isArray(value) ? listed(value.map(textOf)) : textOf(value);
+    // Escape before formatting: some list formatters add their own direction marks
+    // around an item containing a bidirectional control.
+    const said = Array.isArray(value)
+      ? listed(value.map((item: unknown) => textOf(item).replaceAll(UNSEEN, escaped)))
+      : textOf(value);
     const shown = key === "signIn" ? (signIn[said] ?? said) : said;
     return [`${label}: ${shown.replaceAll(UNSEEN, escaped)}`];
   });

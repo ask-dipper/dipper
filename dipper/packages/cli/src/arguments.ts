@@ -8,13 +8,19 @@ const flags = {
   options: {
     all: { type: "boolean" },
     as: { type: "string" },
+    attach: { type: "string", multiple: true },
     component: { type: "string" },
+    confirm: { type: "boolean" },
+    conversation: { type: "string" },
     dataset: { type: "string" },
     days: { type: "string" },
     help: { type: "boolean", short: "h" },
+    host: { type: "string" },
     input: { type: "string" },
     "input-file": { type: "string" },
     json: { type: "boolean" },
+    local: { type: "boolean" },
+    name: { type: "string" },
     op: { type: "string" },
     out: { type: "string" },
     profile: { type: "string" },
@@ -27,8 +33,13 @@ const flags = {
 
 type Parsed = ReturnType<typeof parseArgs<typeof flags>>;
 
+/** The subcommands about the hosted Dippers the CLI is signed in to. */
+const HOST_ACTIONS = ["login", "logout", "hosts", "status"] as const;
+export type HostAction = (typeof HOST_ACTIONS)[number];
+
 export interface Arguments extends Parsed {
-  readonly action: "version" | "help" | "mcp" | "workspace" | "validate" | typeof REVIEW;
+  readonly action:
+    "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
   readonly unsupportedJsonFlag: boolean;
 }
 
@@ -40,23 +51,31 @@ function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] 
   if (values.help === true || name === "help") {
     return "help";
   }
-  if (name === REVIEW || name === "validate" || name === "mcp") {
+  if (name === REVIEW || name === "validate" || name === "mcp" || name === "ask") {
     return name;
   }
-  return "workspace";
+  return HOST_ACTIONS.find((action) => action === name) ?? "workspace";
 }
+
+/** The actions that print text. */
+const WITHOUT_JSON = new Set<Arguments["action"]>(["version", "help", "validate", REVIEW]);
+
+const LOCAL_ACTIONS = new Set<Arguments["action"]>(["validate", REVIEW]);
 
 export function parse(args: string[]): Arguments {
   const parsed = parseArgs({ ...flags, args });
   const action = args.length === 0 ? "help" : actionOf(parsed);
   // MCP rejects --json itself on stderr. A CLI error envelope would corrupt its JSON-RPC stream.
-  const unsupportedJsonFlag =
-    parsed.values.json === true && action !== "workspace" && action !== "mcp";
+  const unsupportedJsonFlag = parsed.values.json === true && WITHOUT_JSON.has(action);
   return { ...parsed, action, unsupportedJsonFlag };
 }
 
 /** Report parse errors and anonymous help before the local stack launcher reads its settings. */
 export function needsStack(args: string[]): boolean {
+  // Each host script reads the settings it needs itself.
+  if (args[0] === "host") {
+    return false;
+  }
   try {
     const { action, unsupportedJsonFlag, values, positionals } = parse(args);
     if (action === "version" || unsupportedJsonFlag) {
@@ -65,7 +84,12 @@ export function needsStack(args: string[]): boolean {
     if (action === "help") {
       return values.as !== undefined;
     }
-    return positionals.length > 0;
+    // Without --as, the command goes to a Dipper the CLI is signed in to, whatever stack this
+    // machine has.
+    return (
+      LOCAL_ACTIONS.has(action) ||
+      (positionals.length > 0 && values.as !== undefined && values.host === undefined)
+    );
   } catch (error) {
     if (error instanceof TypeError) {
       return false;

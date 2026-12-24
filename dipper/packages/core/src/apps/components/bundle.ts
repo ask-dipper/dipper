@@ -3,6 +3,7 @@
 import type { ComponentOptions } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
+import { needsWebServer } from "../../kept.ts";
 import { sandboxPage, type SandboxPage } from "../custom/bundle.ts";
 import { appWithCode } from "../drafts/draft.ts";
 import { customCards, filesIn } from "./code.ts";
@@ -29,7 +30,11 @@ export async function bundleComponent(
   }: { app: string; component: string; draft: boolean; reads?: string | undefined },
 ): Promise<ComponentBundle> {
   if (context.bundleCustomApp === undefined) {
-    throw new CommandError("not_set_up", "Custom components compile only on Dipper's web server.");
+    throw needsWebServer(
+      context,
+      "Compiling a custom component",
+      "This web server has nothing to compile custom components with.",
+    );
   }
   const { app, files } = await appWithCode(context, id, draft);
   const card = customCards(app).find((each) => each.card.id === component);

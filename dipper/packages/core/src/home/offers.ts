@@ -82,12 +82,35 @@ export const HomeThing = Type.Object({
 });
 export type HomeThing = Static<typeof HomeThing>;
 
+const ShownOffers = Type.Object(
+  {
+    phase: Type.Enum(["start", "more"], {
+      description:
+        "start while the person still has first things to do, and more once those are done or hidden.",
+    }),
+    things: Type.Array(
+      Type.Object({
+        id: HomeThingId,
+        isNew: Type.Optional(
+          Type.Literal(true, { description: "A release added it in the last 30 days." }),
+        ),
+      }),
+      { description: "The things in the order Home shows them." },
+    ),
+  },
+  {
+    description:
+      "What the person's home page shows of the list now. Unset without the web server or when it shows none.",
+  },
+);
+
 export const HomeOffers = Type.Object({
   things: Type.Array(HomeThing, { description: "The things for the person's role, in order." }),
   startHidden: Type.Boolean({ description: "Whether the person hid the list of first things." }),
   canMark: Type.Boolean({
     description: "Whether a thing can be marked done or hidden: false without a database.",
   }),
+  shown: Type.Optional(ShownOffers),
 });
 export type HomeOffers = Static<typeof HomeOffers>;
 
@@ -125,6 +148,19 @@ export function homeOffersShown(
   }
   const left = things.filter(({ done, hidden }) => !done && !hidden).toSorted(newestFirst);
   return left.length === 0 ? undefined : { phase: "more", things: left.slice(0, MORE_THINGS) };
+}
+
+/** What Home shows on this day, as home.offer.list answers it. */
+export function shownOffers(offers: HomeOffers, today: string): HomeOffers["shown"] {
+  const shown = homeOffersShown(offers);
+  return shown === undefined
+    ? undefined
+    : {
+        phase: shown.phase,
+        things: shown.things.map((thing) =>
+          isNewThing(thing, today) ? { id: thing.id, isNew: true } : { id: thing.id },
+        ),
+      };
 }
 
 /** Whether a thing a release added still reads as New on this day, such as 2026-12-10. */

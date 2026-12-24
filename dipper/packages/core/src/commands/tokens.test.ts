@@ -17,7 +17,7 @@ function contextAs(email: string, tokens?: TokenStore): Context {
     cube: { apiUrl: "http://localhost:1", secret: "test" },
     repoDir: "/nowhere",
     now: () => new Date("2026-11-18T12:00:00Z"),
-    // Only someone signed in to the web app has a token store.
+    // Without a store, as when the CLI runs with no web server, the CLI is the surface.
     ...(tokens === undefined ? {} : { surface: { name: "web", via: "session" }, tokens }),
   });
 }

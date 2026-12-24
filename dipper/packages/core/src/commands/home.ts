@@ -7,6 +7,7 @@
 // Where the web server keeps a Home mirror, a tile is read from it, and from Cube only when the
 // mirror lacks it (concept/interface.md#home-mirror).
 import Type from "typebox";
+import { changeOf, comparedValue } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
@@ -16,11 +17,12 @@ import { homePeriods } from "../home/range.ts";
 import { datedMetrics, dayOf, readTile } from "../home/tile.ts";
 import {
   HOME_METRICS,
-  HomeMetricResult,
+  HomeMetricReading,
   HomeMetrics,
   HomeRange,
   type DatedMetric,
   type HomeMetric,
+  type HomeMetricResult,
 } from "../metrics/result.ts";
 import { NOTHING } from "../strict.ts";
 import { mayRefreshHome } from "./home-mirror.ts";
@@ -135,12 +137,12 @@ async function homeOf(context: Context): Promise<HomeMetrics> {
 export const homeMetricRun = defineCommand({
   name: "home.metric.run",
   description:
-    "Reads one metric as its number tile on the home page shows it: its value over the days home.metric.list names, which are the last 7 completed days or the weeks or months the person chose, and over the same length of time before them as the comparison, counted by the date its cube names, with its value on each day of both for the tile's small line. A metric whose cube names no date can't be read this way. On the web server the tile comes from the Home mirror, as Cube answered it at the last refresh, and asOf says how complete that data was.",
+    "Reads one metric as its number tile on the home page shows it: its value over the days home.metric.list names, which are the last 7 completed days or the weeks or months the person chose, and over the same length of time before them as the comparison, counted by the date its cube names, with its value on each day of both for the tile's small line, and its change in percent or points with whether that is good or bad. A metric whose cube names no date can't be read this way. On the web server the tile comes from the Home mirror, as Cube answered it at the last refresh, and asOf says how complete that data was.",
   input: Type.Object(
     { metric: Type.String({ description: "The metric's name, such as sales.net_revenue." }) },
     { additionalProperties: false },
   ),
-  output: HomeMetricResult,
+  output: HomeMetricReading,
   effects: "read",
   role: "viewer",
   // The agent answers about a metric with a query of its own.
@@ -150,15 +152,30 @@ export const homeMetricRun = defineCommand({
     const key = { metric, range, today: dayOf(context).today };
     const mirrored = await context.homeMirror?.get(key);
     if (mirrored !== undefined && (await canRead(context, metric, mirrored.date))) {
-      return { result: mirrored.result, asOf: mirrored.asOf };
+      return { result: withChange(metric, mirrored.result), asOf: mirrored.asOf };
     }
     // Not mirrored, or not for this person to read from the mirror: Cube answers as the person,
     // and refuses a metric their groups can't query.
     const tile = await readTile(context, metric, range);
     await context.homeMirror?.put(key, tile, context.now().toISOString());
-    return { result: tile.result, asOf: tile.asOf };
+    return { result: withChange(metric, tile.result), asOf: tile.asOf };
   },
 });
+
+/** The tile with its change, which is worked out as it is read, so the mirror keeps no copy. */
+function withChange(metric: string, result: HomeMetricResult): HomeMetricReading {
+  const column = result.columns.find(({ name }) => name === metric);
+  const source = { dataset: "", field: metric, row: 0 };
+  const change =
+    column === undefined
+      ? null
+      : changeOf(
+          column,
+          comparedValue(source, result.current.rows),
+          comparedValue(source, result.comparison?.rows ?? []),
+        );
+  return change === null ? result : { ...result, change };
+}
 
 /**
  * Whether the person's groups can query the metric by the date a mirrored tile was counted by, as

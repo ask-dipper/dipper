@@ -1,7 +1,7 @@
 ---
 title: Ask your first question
 for: everyone
-commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list]
+commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list, conversation.list, conversation.get, conversation.create, conversation.send, conversation.wait, conversation.answer, conversation.answer.export, answer.export]
 ---
 
 # Ask your first question
@@ -66,6 +66,22 @@ Chat answers stay private to your conversation, so you can explore freely. When
 an answer turns out to be worth keeping, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
 team can repeat the analysis on fresh data.
+
+## Ask from a terminal
+
+If you use the `dipper` command, you can hold the same conversations there:
+
+```
+dipper ask --as you@company.com "What was net revenue last week?"
+```
+
+It waits and prints the reply. If Dipper asks you something first, such as
+whether it may publish an app, it prints the command for each answer. Add
+`--conversation` with a conversation’s ID to carry on, and `--attach` to send an
+image or a CSV file. `dipper help conversation` lists the rest.
+
+To save a chart or table as a CSV or PNG file, `answer.export` runs a query of
+your own, and `conversation.answer.export` saves an answer from a chat.
 
 ## Troubleshooting
 

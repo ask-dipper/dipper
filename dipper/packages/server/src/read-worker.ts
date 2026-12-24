@@ -5,6 +5,7 @@
 import { parentPort, workerData } from "node:worker_threads";
 import {
   configureCubeGate,
+  contextFor,
   cubeShare,
   failure,
   CommandError,
@@ -18,7 +19,6 @@ import {
   type UsageEvent,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { contextOf } from "./command-context.ts";
 import { mainOnly, mainOnlyContext, mainOnlyMirror } from "./main-only.ts";
 import { ReaderStart, ToReader, type FromReader, type ReadJob } from "./read-protocol.ts";
 import { errorName } from "./telemetry/log.ts";
@@ -57,16 +57,20 @@ function report(event: LoggedEvent, error: unknown, requestId?: string): void {
 
 /** Runs the job's command as the person. Someone access.yaml no longer lists is refused. */
 async function answer(
-  { name, input, email, via, requestId }: ReadJob,
+  { name, input, email, surface, requestId }: ReadJob,
   { stores, usage, signal }: { stores: OpenStores; usage: UsageEvent[]; signal: AbortSignal },
 ): Promise<Envelope> {
-  const kept = {
+  const services = {
     ...mainOnly(),
+    report: (error: unknown) => {
+      report("draft_unreadable", error, requestId);
+    },
     stores: {
       ...stores,
       homeMirror: start.homeMirror ? mainOnlyMirror() : undefined,
       usage: {
         opened: stores.usage.opened,
+        totals: stores.usage.totals,
         record: (event: UsageEvent) => {
           usage.push(event);
         },
@@ -75,9 +79,7 @@ async function answer(
   };
   let context;
   try {
-    context = await contextOf(start.config, { email, via }, kept, (error) => {
-      report("draft_unreadable", error, requestId);
-    });
+    context = await contextFor(start.config, email, surface, services);
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return failure("forbidden", error.message);

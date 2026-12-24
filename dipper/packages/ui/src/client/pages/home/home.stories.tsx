@@ -44,7 +44,8 @@ const RECENT: RecentApp[] = [
   opened("inventory", 60 * 24 * 9),
 ];
 
-const UPSTREAM = "Pins are kept in the stack's database, and this Dipper has none set.";
+const UPSTREAM =
+  "Pins are kept in the stack's database, and this Dipper has none open. A developer can check that one is set up with stack.config, and make or update its tables with stack.migrate.";
 
 /** An Api for Home. Each story gets its own, so their pins don't mix. */
 function homeApi(commands: Partial<Api> = {}): Api {

@@ -1,14 +1,16 @@
 // Interactive pan/zoom canvas rendering SVG connectors, centered operator glyphs, node cards, the
 // waterfall across the top of a full-page tree, and export-hidden viewport controls.
-import type {
-  App,
-  DriverDatasetState,
-  DriverImpactUnits,
-  DriverNodeOrigin,
-  DriverNodeSplitSpec,
-  DriverNodeSplitState,
-  ResolvedDriverNode,
-  SplitDimension,
+import {
+  type App,
+  type DriverDatasetState,
+  type DriverImpactUnits,
+  type DriverNodeOrigin,
+  type DriverNodeSplitSpec,
+  type DriverNodeSplitState,
+  type ResolvedDriverNode,
+  type SplitDimension,
+  MAX_SPLIT_DEPTH,
+  waterfallSteps,
 } from "@dipper/core/browser";
 import {
   ChevronsLeftIcon,
@@ -32,7 +34,6 @@ import { NodeCard, type TreeCards, type TreeSurface } from "./node-card.tsx";
 import type { SplitControl } from "./split-menu.tsx";
 import type { Load } from "../../../data/load.ts";
 import { useTreeViewport, type ViewportState } from "./use-viewport.ts";
-import { waterfallSteps } from "./waterfall.ts";
 import { Waterfall, WATERFALL_RESERVE } from "./waterfall.tsx";
 
 export interface SplitCallbacks {
@@ -320,8 +321,6 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
     </>
   );
 }
-
-const MAX_SPLIT_DEPTH = 5;
 
 function isScalarCube(dataset: NonNullable<App["datasets"]>[string] | undefined): boolean {
   if (dataset === undefined || dataset.source === "derived") {

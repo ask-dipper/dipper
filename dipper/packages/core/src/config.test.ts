@@ -4,6 +4,7 @@ import { describe, expect, it } from "bun:test";
 import {
   aiNetworkOf,
   aiServerKey,
+  clientSettings,
   pickerIsOn,
   readConfig,
   readWorkerCount,
@@ -83,6 +84,31 @@ describe("toolEnv", () => {
         DIPPER_CUBE_SECRET: "s",
       };
       expect(toolEnv(tool, env)).toEqual({ PATH: "/usr/bin" });
+    },
+  );
+});
+
+describe("clientSettings", () => {
+  it("reads the CLI's own settings without needing a stack's", () => {
+    const env = { HOME: "/home/sam", DISPLAY: ":0", DIPPER_TOKEN: "t", DIPPER_AUTH_SECRET: "s" };
+    expect(clientSettings(env, "linux")).toEqual({
+      configDir: "/home/sam/.config/dipper",
+      token: "t",
+      hasDisplay: true,
+      programEnv: { HOME: "/home/sam", DISPLAY: ":0" },
+    });
+    const xdg = { HOME: "/home/sam", XDG_CONFIG_HOME: "/config", DIPPER_HOST_URL: "acme" };
+    expect(clientSettings(xdg, "darwin")).toMatchObject({
+      configDir: "/config/dipper",
+      host: "acme",
+      hasDisplay: true,
+    });
+  });
+
+  it.each([{}, { DISPLAY: ":0", SSH_CONNECTION: "a" }, { DISPLAY: ":0", CI: "1" }])(
+    "opens no browser where nobody would see it: %o",
+    (env) => {
+      expect(clientSettings({ HOME: "/home/sam", ...env }, "linux").hasDisplay).toBe(false);
     },
   );
 });

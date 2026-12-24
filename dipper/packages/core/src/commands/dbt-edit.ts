@@ -122,7 +122,7 @@ function checkEditedSql(beforeSql: string, nextSql: string): void {
   const before = readSql(beforeSql);
   const suffix =
     "problems" in before
-      ? " The existing SQL already uses unsupported Jinja: remove it in this edit, or change the file directly in the client repo."
+      ? " The existing SQL already uses unsupported Jinja. Remove it in this edit so dbt.edit can check the model."
       : "";
   throw new CommandError("invalid_input", `${next.problems.join(" ")}${suffix}`);
 }

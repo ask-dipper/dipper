@@ -4,11 +4,12 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commands, readTestStack } from "@dipper/core";
+import { signOperatorToken } from "@dipper/core/operator-token";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { call } from "../test/http-harness.ts";
-import { startNodeServer, type NodeServer } from "../test/node-server.ts";
+import { startNodeServer, TEST_SECRET, type NodeServer } from "../test/node-server.ts";
 import { copyRepoSnapshot } from "../test/repo-copy.ts";
 
 const stack = readTestStack();
@@ -49,6 +50,18 @@ async function ask(
   const { body } = await call(server.port, `/api/commands/${name}?as=${person}`, {
     body: input,
     headers: { origin: `http://127.0.0.1:${String(server.port)}` },
+  });
+  return JSON.parse(body);
+}
+
+/** What the server answers the CLI on its own machine, which signs who it calls as. */
+async function askAsCli(server: NodeServer, name: string, person: string): Promise<unknown> {
+  const { body } = await call(server.port, `/api/commands/${name}`, {
+    body: INPUTS[name],
+    headers: {
+      authorization: `Bearer ${signOperatorToken(TEST_SECRET, person)}`,
+      "x-dipper-client": "cli",
+    },
   });
   return JSON.parse(body);
 }
@@ -126,6 +139,20 @@ describe("a read worker", () => {
       done.push(...(worked(answer) ? [name] : []));
     }
     expect(done).toEqual([...may]);
+    expect(handedBack(from)).toEqual([]);
+  });
+
+  it("answers the CLI as the person it signs for", async () => {
+    const from = threaded.log().length;
+    for (const name of ["app.list", "query.run", "mart.list"]) {
+      for (const person of ["dev@acme.com", "sam@acme.com", "nobody@acme.com"]) {
+        const expected = await askAsCli(single, name, person);
+        const answer = await askAsCli(threaded, name, person);
+        expect({ name, person, answer }).toEqual({ name, person, answer: expected });
+      }
+    }
+    expect(worked(await askAsCli(threaded, "mart.list", "dev@acme.com"))).toBe(true);
+    expect(worked(await askAsCli(threaded, "mart.list", "sam@acme.com"))).toBe(false);
     expect(handedBack(from)).toEqual([]);
   });
 

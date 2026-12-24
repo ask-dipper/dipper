@@ -30,7 +30,16 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { AppOp, MAX_APP_EDIT_OPS, AppId, segmentOptions } from "@dipper/contracts";
+import { recipeOps, recipeSources } from "../apps/recipes/expand.ts";
+import { isRecipe } from "../apps/recipes/recipe.ts";
+import {
+  AppEditOp,
+  type AppOp,
+  MAX_APP_EDIT_OPS,
+  AppId,
+  segmentOptions,
+  type App,
+} from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
@@ -57,18 +66,21 @@ class CatalogNeeded extends Error {}
 async function editDraft(
   context: Context,
   id: string,
-  ops: readonly AppOp[],
+  ops: readonly AppEditOp[],
   version?: number,
 ): Promise<DraftView> {
-  const entries = entriesOf(context, ops);
+  const planned = await plannedOps(context, ops);
   const change = async (catalog?: Catalog): Promise<number> =>
     changeAppDraft(
       context,
       id,
-      (draft, { code }) =>
-        ops.some(needsPicker)
+      (draft, { code }) => {
+        const plain = planned(draft, code);
+        const entries = entriesOf(context, plain);
+        return plain.some(needsPicker)
           ? checkedEntries(context, { draft, code }, entries, catalog)
-          : withEntries(context, draft, entries, code),
+          : withEntries(context, draft, entries, code);
+      },
       version,
     );
   try {
@@ -80,6 +92,42 @@ async function editDraft(
     await change(await filterCatalog(context));
   }
   return readDraftView(context, id);
+}
+
+/** The app a draft would publish. Throws when it has problems. */
+function appOf(context: Context, draft: DraftBody): App {
+  const { base, entries } = draft;
+  const checked = checkApp(replay(base.text, entries, context.weekStart).toJS(), context.weekStart);
+  if (!checked.ok) {
+    throw new CommandError("invalid_input", checked.problems.join(" "));
+  }
+  return checked.app;
+}
+
+/**
+ * Works each recipe out into the ops a draft keeps. What a recipe reads is read once, before the
+ * draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
+ * call never take the same name.
+ */
+async function plannedOps(
+  context: Context,
+  ops: readonly AppEditOp[],
+): Promise<(draft: DraftBody, code: CodeFiles) => AppOp[]> {
+  if (!ops.some(isRecipe)) {
+    const plain = ops.filter((op) => !isRecipe(op));
+    return () => plain;
+  }
+  const sources = await recipeSources(context, ops);
+  return (draft, code) => {
+    const plain: AppOp[] = [];
+    let current = draft;
+    for (const op of ops) {
+      const next = isRecipe(op) ? recipeOps(appOf(context, current), op, sources) : [op];
+      current = withEntries(context, current, entriesOf(context, next), code);
+      plain.push(...next);
+    }
+    return plain;
+  };
 }
 
 /** The draft with the entries added. Throws CatalogNeeded when one needs a catalog not given. */
@@ -94,19 +142,13 @@ function checkedEntries(
     const next = withEntries(context, current, [entry], code);
     if (entry.kind === "op" && needsPicker(entry.op)) {
       const read = entry.op.op === "input.update" ? next : current;
-      const checked = checkApp(
-        replay(read.base.text, read.entries, context.weekStart).toJS(),
-        context.weekStart,
-      );
-      if (!checked.ok) {
-        throw new CommandError("invalid_input", checked.problems.join(" "));
-      }
+      const app = appOf(context, read);
       // An options edit may be a plain static list, which doesn't need Cube at all.
-      if (entry.op.op !== "input.update" || segmentOptions(checked.app.inputs?.[entry.op.name])) {
+      if (entry.op.op !== "input.update" || segmentOptions(app.inputs?.[entry.op.name])) {
         if (catalog === undefined) {
           throw new CatalogNeeded();
         }
-        checkPicker(checked.app, catalog, entry.op);
+        checkPicker(app, catalog, entry.op);
       }
     }
     current = next;
@@ -223,12 +265,12 @@ export const appEdit = defineCommand({
   name: "app.edit",
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Applies edits in order to a dashboard or document app's draft, starting one if needed. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
+  description: `Applies edits in order to a dashboard or document app's draft, starting one if needed. To reuse a chart from another app, component.copy brings it with its datasets and inputs. To put a metric's live value in a document's text, use document.metric.insert. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
   input: Type.Object(
     {
       app: AppId,
       version: Version,
-      ops: Type.Array(AppOp, { minItems: 1, maxItems: MAX_APP_EDIT_OPS }),
+      ops: Type.Array(AppEditOp, { minItems: 1, maxItems: MAX_APP_EDIT_OPS }),
     },
     strict,
   ),

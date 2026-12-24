@@ -95,10 +95,11 @@ export const appCustomGet = defineCommand({
 
 export const appCustomCheck = defineCommand({
   name: "app.custom.check",
-  summary: "Runs pre-publish safety, capability, migration, and Cube checks on a custom app.",
+  summary:
+    "Runs pre-publish safety, capability, migration, Cube, and compile checks on a custom app.",
   example: { app: "retention-crm", draft: true },
   description:
-    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references. Pass draft: true to verify a draft before calling app.publish.",
+    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references, then compiles its code. Where Dipper can't compile, compiled is false and notCompiled says why, so the code itself is unchecked. Pass draft: true to verify a draft before calling app.publish.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomCheckResult,
   effects: "read",

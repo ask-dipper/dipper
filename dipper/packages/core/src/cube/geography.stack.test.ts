@@ -58,7 +58,11 @@ it("runs matching once for maps, coverage, and filters without exposing its inpu
 });
 
 it("prunes a coordinate draft for totals and preserves repeated and missing locations on demand", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/visits.yml";
   const columns = ["lat", "lng"].map((name) => ({ name, type: "DOUBLE", pii: true }));
   const warehouse = { table: "lake.marts.visits", columns, lookups: [] };
@@ -149,7 +153,11 @@ const secondPath = `cubes:
 `;
 
 it("does not reroute order geography through a customer's state", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/orders.yml";
   const original = await readFile(join(config.repoDir, file), "utf8");
   const text = original.replace(
@@ -176,7 +184,11 @@ it("does not reroute order geography through a customer's state", async () => {
 });
 
 it("keeps a quoted lookup column used by another cube's join", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/regions.yml";
   const text = `cubes:
   - name: regions
@@ -201,7 +213,11 @@ it("keeps a quoted lookup column used by another cube's join", async () => {
 });
 
 it("preserves the direct state edge for multi-fact views", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const text = `${secondPath}
 views:
   - name: state_comparison
@@ -228,7 +244,11 @@ views:
 });
 
 it("keeps the full quoted input name when forming distinct locations", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/places.yml";
   const source = cubesIn(
     file,
@@ -270,7 +290,11 @@ it("keeps the full quoted input name when forming distinct locations", async () 
 });
 
 it("leaves a customized matching model intact in a draft", async () => {
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/orders.yml";
   const text = await readFile(join(config.repoDir, file), "utf8");
   // Simulate a manual change to the SQL with no change to its saved fingerprint.

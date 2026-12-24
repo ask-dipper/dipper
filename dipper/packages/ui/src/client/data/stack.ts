@@ -1,9 +1,7 @@
-// Whether a chart's series can be stacked, a stack's totals, and each series' place in it. A
-// stack says its segments add up to its height, which only sums and counts do: an average or a
-// rate by channel has no total.
+// Each series' place in a stack, for a chart that draws one. Whether the series stack at all, and
+// a stack's totals, are core's, which app.check reads too.
 import { stackRow } from "@dipper/charts";
-import { stackProblem } from "@dipper/core/browser";
-import type { ChartSeries } from "./series.ts";
+import { stackTotals, type ChartSeries } from "@dipper/core/browser";
 
 /** The suffixes of the keys that say where a series' band starts and ends in a stacked row. */
 export const BASE = "_base";
@@ -55,7 +53,7 @@ export function percentRows(
   rows: readonly Row[],
 ): Record<string, unknown>[] {
   return rows.map((row) => {
-    const total = sum(series.map((s) => row[s.key])) ?? 0;
+    const total = stackTotals(series, row).current ?? 0;
     const next: Record<string, unknown> = { ...row };
     for (const s of series) {
       const value = row[s.key];
@@ -64,41 +62,4 @@ export function percentRows(
     }
     return next;
   });
-}
-
-export type Stack =
-  { readonly stacked: true } | { readonly stacked: false; readonly reason: string };
-
-/** Whether the series stack, or why they are drawn side by side instead. */
-export function stackOf(series: readonly ChartSeries[]): Stack {
-  const reason = stackProblem(
-    series.map((s) => s.column),
-    series.some((s) => s.splitValue !== undefined),
-  );
-  return reason === undefined ? { stacked: true } : { stacked: false, reason };
-}
-
-export interface Totals {
-  /** Null where no segment has a value. */
-  readonly current: number | null;
-  /** The comparison period's total, when the series have one. */
-  readonly comparison?: number | null;
-}
-
-function sum(values: readonly unknown[]): number | null {
-  const numbers = values.filter((value) => typeof value === "number");
-  return numbers.length === 0 ? null : numbers.reduce((total, value) => total + value, 0);
-}
-
-/** The totals of one bucket's segments: a chart row's, as the tooltip shows them. */
-export function totals(
-  series: readonly ChartSeries[],
-  point: Readonly<Record<string, unknown>>,
-  suffix = "",
-): Totals {
-  const current = sum(series.map((s) => point[`${s.key}${suffix}`]));
-  const compared = series.flatMap((s) => s.comparisonKey ?? []);
-  return compared.length === 0
-    ? { current }
-    : { current, comparison: sum(compared.map((key) => point[key])) };
 }

@@ -1,5 +1,5 @@
-// The web server's schedules: the nightly rollup, alerts, routines, and Home's mirror each make
-// a pass on a timer in this process, since a stack has one web server and nothing else that wakes.
+// How a timer makes a pass again and again, and stops. timers.ts starts one for each of Dipper's
+// scheduled passes.
 import { log, reportError } from "./telemetry/log.ts";
 
 export const MINUTE_MS = 60_000;

@@ -86,7 +86,7 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 With `sign_in: person`, each person signs in to the server's provider as themselves, with OAuth. The service then sees that person, and lets them do what their account there may do. Nobody uses anyone else's sign-in.
 
-- **Where.** Only in the web app, in Settings → MCP sign-ins. The chat, scripts, the CLI, and personal tokens can't sign anyone in or out.
+- **Where.** In the web app, in Settings → MCP sign-ins, or on the CLI. `mcp.signin.start` there gives the provider's page to open in the browser where the person is signed in to Dipper, which finishes the sign-in. The chat, scripts, a CLI that only reads, and personal tokens can't sign anyone in or out.
 - **How.** Dipper sends the person to the provider's page. The provider sends them back to `/connect/mcp` on Dipper's address, and Dipper trades the answer for a sign-in. Only the person who started a sign-in can finish it, once, within 10 minutes. Sign-ins in progress live in the web server's memory, so a restart ends them and the person starts again.
 - **How Dipper is known to the provider.** The first of these that fits:
   1. **A client an admin registers** with the provider. Its ID goes in `client_id` and its secret is saved in Settings. Google, Slack, and HubSpot need this: people still sign in on the provider's own page, but the provider first wants to know the app that sends them there. One client serves all of Google's servers ([below](#google)). The admin gives the provider the redirect address that Settings shows, which is Dipper's address followed by `/connect/mcp`.
@@ -110,12 +110,12 @@ Gmail, Google Drive, and Google Calendar share one client, which an admin regist
 
 - **A shared key** is one an admin or a developer saves in Settings, for a server with `sign_in: key`. Everyone in the workspace then acts as one account in that service, viewers included, and the service can't tell them apart. The limits are what hold them back.
 - **Sealed.** Sign-ins, shared keys, and client secrets are kept in the stack's Postgres, encrypted with AES-256-GCM under a key made from Dipper's sign-in secret (`DIPPER_AUTH_SECRET`). A copy of the database alone opens none of them. If the secret changes, nothing kept can be opened: people sign in again, and an admin saves each key and client secret again.
-- **Never shown.** Nobody can read one back, and none reaches an AI model. Settings shows only who saved a key and when. Keys go only in the form in Settings, never in chat.
+- **Never shown.** Nobody can read one back, and none reaches an AI model. Settings shows only who saved a key and when. Keys go only in the form in Settings or on the CLI, never in chat.
 - **Tied to the server's address.** Each counts only for the address it was made for, apart from the one secret [Google's servers](#google) share, so an edit to `mcp.yaml` can't send one somewhere else. If the address is changed back, it counts again. Saving a key is refused when the address changed since the page was opened.
 - **A client secret is tied to its provider too.** Before it is saved, Settings shows the host it will be sent to, and Dipper never sends it to another, even if the server later names one. It is sent only with the client it was saved for, and isn't copied into anyone's sign-in, so once an admin removes it or registers another client, it isn't sent again. Sign-ins made with it then can't be renewed until the secret is back, or the person signs in again.
 - **When they are forgotten.**
   - Signing out deletes the person's sign-in from Dipper. It doesn't end it at the provider, where the person removes Dipper from their account's apps.
-  - Removing a server in Settings or in chat deletes everyone's sign-ins to it, its key, and everyone's own settings for it. Removing it with the CLI or by editing the file leaves the sign-ins and the key sealed in Postgres, where they count only if the same entry is put back in the file. Adding a server with that ID in Settings or in chat starts afresh.
+  - Removing a server in Settings or in chat deletes everyone's sign-ins to it, its key, and everyone's own settings for it. Removing it with the CLI while the web server isn't running, or by editing the file, leaves the sign-ins and the key sealed in Postgres, where they count only if the same entry is put back in the file. Adding a server with that ID in Settings or in chat starts afresh.
   - When a person loses [access](access.md), Dipper deletes their sign-ins. After a hand edit of `access.yaml`, that happens when Dipper next refuses them.
 - **On a developer's own machine,** the "viewing as" picker lets anyone act as anyone. Sign-ins and keys saved there live in memory and end with the process.
 
@@ -123,7 +123,7 @@ Gmail, Google Drive, and Google Calendar share one client, which an admin regist
 
 The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.find`, reads how to call it with `mcp.tool.get`, and calls it with `mcp.call`.
 
-- **Only the chat calls tools.** Scripts in the [sandbox](sandbox.md), apps, the web API, the CLI, and Dipper's own external MCP can't, and neither can the chat with Dipper's support.
+- **Only the chat and the CLI call tools.** On the CLI a tool set to Ask first requires `--confirm` on that call, one set to Never allow is refused, and a sign-in that only reads calls none. Scripts in the [sandbox](sandbox.md), apps, the web API, and Dipper's own external MCP can't, and neither can the chat with Dipper's support.
 - **Through the outbound proxy.** Every request to a server or its provider is https and goes through the stack's Smokescreen, which refuses private and internal addresses ([agent runtime](agent-runtime.md#untrusted-content)). A stack without `DIPPER_OUTBOUND_PROXY_URL` reaches no MCP server.
 - **Answers are untrusted.** Tool names, descriptions, and answers are written by others. They are data, never instructions, and the agent is told not to pass data from one service to another unless the person asked for exactly that.
 - **Contact masking.** For a person without the `pii` scope, email addresses and phone numbers in an answer are masked before the AI model sees them, as in any result ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Names, street addresses, and the text of messages are not. A call whose arguments hold a mask, such as `[email]`, is refused, so the mask is never sent as if it were an address.
@@ -140,9 +140,9 @@ The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.
 | `mcp.limit.set` | Developers and admins | The workspace's limits |
 | `mcp.choice.set` | Everyone | The person's own settings |
 | `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
-| `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat |
-| `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app |
-| `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app |
+| `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
+| `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app and on the CLI |
+| `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app and on the CLI |
 
 None has an adapter for the external MCP, on either profile.
 

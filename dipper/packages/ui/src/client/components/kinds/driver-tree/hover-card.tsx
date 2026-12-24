@@ -1,9 +1,10 @@
 // Lazy-loaded hover diagnostic card for a driver tree node: description, optional sparkline,
 // prior period comparison, and honest attribution summary.
-import type {
-  DriverDatasetState,
-  DriverImpactUnits,
-  ResolvedDriverNode,
+import {
+  type DriverDatasetState,
+  type DriverImpactUnits,
+  type ResolvedDriverNode,
+  driverNodeTitle,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import {
@@ -15,13 +16,7 @@ import { datesLabel } from "../../../data/periods.ts";
 import { numbersOf } from "../../dataset.ts";
 import { useMetrics } from "../../metric-card.tsx";
 import { Sparkline } from "../../sparkline.tsx";
-import {
-  cardAmount,
-  formatSignedDelta,
-  formatWithFormat,
-  nodeTitle,
-  resolvedImpactUnits,
-} from "./format.ts";
+import { cardAmount, formatSignedDelta, formatWithFormat, resolvedImpactUnits } from "./format.ts";
 
 export interface NodeHoverCardProps {
   readonly node: ResolvedDriverNode;
@@ -78,7 +73,7 @@ function directionalSummary(node: ResolvedDriverNode, parent: ResolvedDriverNode
     node.delta === null
       ? ""
       : ` Its own change: ${formatSignedDelta(node.delta, node.column, node.format)}.`;
-  return `Related to ${nodeTitle(parent)}, with no arithmetic between them, so it has no contribution amount.${own}`;
+  return `Related to ${driverNodeTitle(parent)}, with no arithmetic between them, so it has no contribution amount.${own}`;
 }
 
 function rootImpactSummary(
@@ -89,7 +84,7 @@ function rootImpactSummary(
 ): string {
   const rootImpact = formatSignedDelta(rootDelta, root.column, root.format);
   const parentImpact = formatSignedDelta(delta, parent.column, parent.format);
-  return `Contributed ${rootImpact} toward ${nodeTitle(root)} (${parentImpact} toward ${nodeTitle(parent)}).`;
+  return `Contributed ${rootImpact} toward ${driverNodeTitle(root)} (${parentImpact} toward ${driverNodeTitle(parent)}).`;
 }
 
 function rootDeltaForSummary(
@@ -134,7 +129,7 @@ function attributionSummary(
   if (rootDelta !== undefined) {
     return rootImpactSummary(parent, root, attr.delta, rootDelta);
   }
-  return `Contributed ${formatSignedDelta(attr.delta, parent.column, parent.format)} toward ${nodeTitle(parent)}.`;
+  return `Contributed ${formatSignedDelta(attr.delta, parent.column, parent.format)} toward ${driverNodeTitle(parent)}.`;
 }
 
 function HoverCardBody({
@@ -145,7 +140,7 @@ function HoverCardBody({
   sparkline,
 }: Pick<NodeHoverCardProps, "node" | "parent" | "root" | "impactUnits" | "sparkline">): ReactNode {
   const metric = useMetrics().get(node.node.field);
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   const description = metric?.description ?? node.node.subtitle;
   const exactCurrent = cardAmount(node, node.current)?.exact;
   return (

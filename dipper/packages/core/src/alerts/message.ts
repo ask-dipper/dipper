@@ -5,7 +5,8 @@ import type { Column } from "../cube/schema.ts";
 import { formatCell, formatDateTime } from "@dipper/contracts";
 import { pathOf } from "../web/view.ts";
 import type { AlertMessage } from "./scheduler.ts";
-import { TRIGGERED, type CheckResult } from "./schema.ts";
+import { TRIGGERED } from "./preset.ts";
+import type { CheckResult } from "./schema.ts";
 
 /** A message as a channel sends it. */
 export interface WrittenMessage {

@@ -89,7 +89,7 @@ Dipper ships two built-in workflows. A person can ask for help getting started, 
 - **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
 - **Brand setup builds something.** `skill.list` and `skill.get` mark `set-up-dipper` with `builds`, so Home doesn't suggest it as a skill to run. Client skills don't get that mark.
 - **Former skills.** `dipper-101` and `my-data` use `get-started`, and `why-did-this-change` uses `investigate-a-change` with its original question. `build-app`, `build-a-pipeline`, `build-a-mart` and `build-a-cube` are now [agent guides](guide.md#agent-guides), with `build-app` renamed `build-a-dashboard`. Existing routines bound to those built-ins still use the corresponding instructions, subject to access, client overrides and old `skills.off` entries. New routines cannot bind a guide. A client skill with the same name is independent of the guide.
-- **Switch one off** by listing it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
+- **Switch one off** with `skill.switch`, which lists it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
 
   ```yaml
   skills: { off: [set-up-dipper] }

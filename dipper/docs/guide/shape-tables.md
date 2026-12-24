@@ -70,6 +70,14 @@ the table change once the build finishes.
 Removing a table’s definition also starts a run that deletes the table. Dipper
 refuses while anything else still reads it.
 
+## Share a rule between models
+
+When several models need the same calculation, or a check no single column can
+say, ask Dipper to add a macro or a test. It can also change project settings,
+such as whether a folder’s models are built as tables. Dipper shows you the
+change before it saves the draft, then checks it by building every model away
+from the tables people read. You publish it like any other draft.
+
 ## Troubleshooting
 
 - **“Forbidden dependency.”** A reporting table can’t read raw data directly.

@@ -7,6 +7,7 @@ import {
   type DatasetResult,
   type SankeyLink,
   type SankeyComponent,
+  colorOf,
 } from "@dipper/core/browser";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Loaded } from "../../states/loaded.tsx";
@@ -18,7 +19,6 @@ import { ChartTable } from "../lazy-chart-table.ts";
 import { ChartSkeleton } from "../../states/skeleton.tsx";
 import type { Drawing } from "./drawing.ts";
 import { usePage, type Page } from "../../page.ts";
-import { colorOf } from "../../data/series.ts";
 function TransitionTable({
   stages,
   links,

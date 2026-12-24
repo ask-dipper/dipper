@@ -1,6 +1,7 @@
 // The Notebook editor's document: one Tiptap node per app block, so a block keeps its ID through
 // every edit, and the text inside a block is read from and written to its stored Markdown.
 import {
+  newBlockId,
   splitInlineMetricParts,
   type Component,
   type DocumentBlock,
@@ -10,7 +11,7 @@ import { Mark, Node, type JSONContent } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Text } from "@tiptap/extension-text";
 import type { Fragment, Node as DocNode, Schema } from "@tiptap/pm/model";
-import { HEADING_TAGS, newBlockId } from "./blocks.ts";
+import { HEADING_TAGS } from "./blocks.ts";
 
 // A bold or italic span has no space just inside its asterisks, so "2 * 3 * 4" stays as typed.
 // A bold one may hold italic ones.

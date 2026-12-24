@@ -7,7 +7,7 @@
 - **Drift** (the file changed while a draft was open, from the CLI or the repo agent): publish replaces the published app with the draft, so the changes made outside it are lost ([below](#drift)). Review warns first.
 - Publish validates, writes the YAML, and commits in the client repo as the person, and doesn't push.
 - History is `git log` for the app, and rollback is a revert. Clients never see git.
-- `dipper validate` runs as a pre-commit hook and in CI, and the server refuses to load an app that doesn't parse.
+- `dipper validate` runs as a pre-commit hook and in CI, a developer runs the same checks from any surface with `workspace.validate`, and the server refuses to load an app that doesn't parse.
 
 [Spreadsheet edits](spreadsheets.md#what-needs-review) use the same app permissions. A workbook classifies changes by what they affect before deciding which edits need a draft.
 

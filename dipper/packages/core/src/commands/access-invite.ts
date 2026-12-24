@@ -5,28 +5,33 @@ import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { listedPerson } from "../access/rules.ts";
 import { defineCommand } from "../command.ts";
-import { CommandError, required } from "../errors.ts";
+import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { strict } from "../strict.ts";
 import { Email, MANAGERS } from "./access-change.ts";
 
 export const accessPersonInvite = defineCommand({
   name: "access.person.invite",
   description:
-    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.edit's person.add. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
+    "Emails a person access.yaml lists that they can sign in to Dipper, with who invited them and a link to the sign-in page. The link signs nobody in by itself. List them first with access.edit's op that adds a person. One invite an hour goes to each person. Refused where this Dipper sends no email. Admins and developers only.",
   input: Type.Object({ email: Email }, strict),
   output: Type.Object({ email: Type.String(), sent: Type.Literal(true) }, strict),
   effects: "write",
   ...MANAGERS,
   run: async ({ email }, context) => {
-    const invites = required(
-      context.invites,
-      "This Dipper sends no email, so tell them yourself that they can sign in.",
-    );
+    const send = context.invites?.send;
+    if (send === undefined) {
+      throw needsWebServer(
+        context,
+        "Sending an invite",
+        "This Dipper sends no email, so tell them yourself that they can sign in.",
+      );
+    }
     const person = listedPerson(parseAccess(await readAccessFile(context.repoDir)), email);
     if (person.support) {
       throw new CommandError("forbidden", `${person.email} is Dipper's support account.`);
     }
-    if (!(await invites.send({ to: person.email, from: context.person.email }))) {
+    if (!(await send({ to: person.email, from: context.person.email }))) {
       throw new CommandError(
         "invalid_input",
         `An invite went to ${person.email} in the last hour. Try again later.`,

@@ -6,10 +6,10 @@ import {
   type DataComponent,
   type Column,
   type ScatterComponent,
+  measuresOf,
 } from "@dipper/core/browser";
 import { seriesSpecOf } from "../../data/combo.ts";
 import { columnLabel, mapTitle, tableTitle, titleOf } from "../../data/format.ts";
-import { measuresOf } from "../../data/series.ts";
 import type { Page } from "../../page.ts";
 import { kpiTitle } from "../kpi.tsx";
 

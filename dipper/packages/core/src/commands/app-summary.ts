@@ -33,7 +33,7 @@ export const appSummary = defineCommand({
   ...common,
   name: "app.summary",
   description:
-    "Shows a dynamic summary, asking the workspace's fast AI model for Markdown when the summary is missing or due. Refresh requests a new answer now. Generation needs Dipper's web app and counts toward the monthly AI limit.",
+    "Shows a dynamic summary, asking the workspace's fast AI model for Markdown when the summary is missing or due. Refresh requests a new answer now. Generation needs the running web server and counts toward the monthly AI limit.",
   input: Type.Object(
     { ...target, refresh: Type.Optional(Type.Boolean()) },
     { additionalProperties: false },

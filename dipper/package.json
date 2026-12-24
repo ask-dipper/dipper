@@ -19,7 +19,7 @@
     "prepare": "git config core.hooksPath .githooks && bash scripts/setup-duckdb.sh --optional",
     "setup:native": "NODE_USE_ENV_PROXY=1 node scripts/setup-native.ts",
     "setup:duckdb": "bash scripts/setup-duckdb.sh",
-    "dipper": "DIPPER_WEB_URL=http://127.0.0.1:5173 node packages/cli/src/launch.ts",
+    "dipper": "node packages/cli/src/launch.ts",
     "support": "node scripts/support.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
     "thread": "node scripts/thread/main.ts",
@@ -59,6 +59,7 @@
     "check:clones": "node scripts/checks/clones.ts",
     "check:imports": "depcruise --config dependency-cruiser.config.js packages scripts",
     "check:boundary": "node scripts/checks/boundary.ts",
+    "check:cli": "node scripts/checks/cli.ts",
     "check:suppressions": "node scripts/checks/suppressions.ts",
     "check:vendor": "node scripts/checks/vendor.ts",
     "check:test-files": "node scripts/checks/test-files.ts",
@@ -70,7 +71,7 @@
     "check:links": "remark . --frail --quiet --no-config --use remark-validate-links=repository:false ../README.md ../AGENTS.md ../.github && node scripts/checks/agents-md.ts ..",
     "check:shell": "git ls-files -z -co --exclude-standard -- '*.sh' '.githooks/*' ':/.githooks/*' ':!:prototypes/**' | xargs -0 shellcheck",
     "check:secrets": "gitleaks git --redact --no-banner ..",
-    "fix": "prettier --write --config .prettierrc.json . ../.github && oxlint --fix && uv run --locked ruff format && uv run --locked ruff check --fix && node scripts/checks/suppressions.ts --tighten && node scripts/checks/boundary.ts --tighten && node scripts/checks/vendor.ts --tighten"
+    "fix": "prettier --write --config .prettierrc.json . ../.github && oxlint --fix && uv run --locked ruff format && uv run --locked ruff check --fix && node scripts/checks/suppressions.ts --tighten && node scripts/checks/boundary.ts --tighten && node scripts/checks/vendor.ts --tighten && node scripts/checks/cli.ts --tighten"
   },
   "devDependencies": {
     "@dipper/agent": "workspace:*",

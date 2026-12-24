@@ -1,7 +1,7 @@
 // The browser's driver-tree node selection travels in its own text block in the person's transcript message.
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Static } from "typebox";
-import { DriverNodeSelection } from "./node-selection.ts";
+import { DriverNodeSelection } from "../browser.ts";
 import { selectionBlock, selectionFrom } from "./selection-block.ts";
 
 const TAG = "driver-node-selection";

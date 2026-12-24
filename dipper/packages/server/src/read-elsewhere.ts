@@ -1,28 +1,34 @@
 // Hands a web command to the read workers (read-pool.ts), and sends what they answer.
-import { CommandError, commandDefinition, failure, type Envelope } from "@dipper/core";
+import {
+  CommandError,
+  commandDefinition,
+  failure,
+  type Envelope,
+  type Surface,
+} from "@dipper/core";
 import type { Request, Response } from "express";
+import { Value } from "typebox/value";
 import { answerCrash } from "./errors.ts";
-import type { RequestPerson } from "./person.ts";
-import type { ReadJob } from "./read-protocol.ts";
+import { ReadSurface, type ReadJob } from "./read-protocol.ts";
 import type { ReadPool } from "./read-pool.ts";
 import { closing, sendBytes } from "./replies.ts";
 import { currentRequestId, log } from "./telemetry/log.ts";
 
-/** A command call from the web. */
+/** A command call to the web server, from the surface it worked out for the request. */
 export interface Asked {
-  readonly person: RequestPerson;
+  readonly email: string;
+  readonly surface: Surface;
   readonly name: string;
   readonly input: unknown;
 }
 
 /** The command as a job for a worker, or undefined for one that only the main thread runs. */
-function jobOf({ person, name, input }: Asked): ReadJob | undefined {
-  if (person.via === "render" || commandDefinition(name)?.thread !== true) {
+function jobOf({ email, surface, name, input }: Asked): ReadJob | undefined {
+  if (!Value.Check(ReadSurface, surface) || commandDefinition(name)?.thread !== true) {
     return undefined;
   }
-  const { email, via } = person;
   const requestId = currentRequestId();
-  return { name, input, email, via, ...(requestId === undefined ? {} : { requestId }) };
+  return { name, input, email, surface, ...(requestId === undefined ? {} : { requestId }) };
 }
 
 /**

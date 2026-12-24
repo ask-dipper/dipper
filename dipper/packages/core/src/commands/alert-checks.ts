@@ -3,6 +3,7 @@
 import Type from "typebox";
 import { runCheck } from "../alerts/check.ts";
 import { alertQueryOf } from "../alerts/from-dataset.ts";
+import { checkSql } from "../alerts/settings.ts";
 import { AlertQuery, AlertRun, AlertSettings, AlertStart, CheckResult } from "../alerts/schema.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { AppId, Name } from "@dipper/contracts";
@@ -19,26 +20,32 @@ const MAX_RUNS = 500;
 export const alertPreview = defineCommand({
   name: "alert.preview",
   description:
-    "Runs a check on current data, as you, and says whether it would send now, with the row it returned. Give one of your alerts by id, or a query and sql to try before making one. Nothing is saved or sent.",
+    "Runs a check on current data, as you, and says whether it would send now, with the row it returned. Give one of your alerts by id, or a query with a preset or sql to try before making one. Nothing is saved or sent.",
   input: Type.Object(
     {
       id: Type.Optional(Type.String({ description: "One of your alerts." })),
       query: Type.Optional(AlertQuery),
-      sql: Type.Optional(AlertSettings.sql),
+      preset: AlertSettings.preset,
+      sql: AlertSettings.sql,
     },
     { additionalProperties: false },
   ),
   output: CheckResult,
   effects: "read",
   role: "viewer",
-  run: async ({ id, query, sql }, context) => {
-    if (id !== undefined && query === undefined && sql === undefined) {
-      return runCheck(context, await owned(context, id, "run its check"));
-    }
+  run: async ({ id, query, ...check }, context) => {
+    const sql = query === undefined ? undefined : checkSql(query, check);
     if (id === undefined && query !== undefined && sql !== undefined) {
       return runCheck(context, { query, sql });
     }
-    throw new CommandError("invalid_input", "Give an alert's id, or a query and sql, not both.");
+    const only = query === undefined && check.sql === undefined && check.preset === undefined;
+    if (id !== undefined && only) {
+      return runCheck(context, await owned(context, id, "run its check"));
+    }
+    throw new CommandError(
+      "invalid_input",
+      "Give an alert's id, or a query with a preset or sql, not both.",
+    );
   },
 });
 

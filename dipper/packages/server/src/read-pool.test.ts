@@ -137,7 +137,7 @@ function poolOf(size: number) {
 }
 
 const jobFor = (email: string): ReadJob => ({
-  ...{ name: "app.list", input: {}, email, via: "session" },
+  ...{ name: "app.list", input: {}, email, surface: { name: "web", via: "session" } },
 });
 const waits = new AbortController().signal;
 
@@ -241,7 +241,11 @@ describe("sharing the work", () => {
     const { thread, start } = poolOf(2);
     start();
     const config = testConfig({ repoDir: await fixtureRepo() });
-    const context = await contextFor(config, "priya@acme.com", { name: "cli" });
+    const context = await contextFor(config, "priya@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     expect(await runCommand("hub.remove", { hub: "sales" }, context)).toMatchObject({ ok: true });
     expect(thread(0).types()).toEqual(["repo-changed"]);
     expect(thread(1).types()).toEqual(["repo-changed"]);

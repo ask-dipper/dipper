@@ -6,6 +6,8 @@ import { toolEnv, type readTestStack } from "@dipper/core";
 import { onFreePort } from "../src/free-port.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
+/** What the server signs with, for a test that calls it as the CLI does. */
+export const TEST_SECRET = "a-test-secret-that-is-at-least-32-characters";
 const CONTROL = new URL("./reader-control.ts", import.meta.url).href;
 
 export interface NodeServer {
@@ -55,7 +57,7 @@ export async function startNodeServer(options: NodeServerOptions): Promise<NodeS
       DIPPER_CUBE_URL: stack.cube.apiUrl,
       DIPPER_CUBE_SECRET: stack.cube.secret,
       DIPPER_WEB_URL: webUrl,
-      DIPPER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters",
+      DIPPER_AUTH_SECRET: TEST_SECRET,
       DIPPER_AUTH_DATABASE_URL: stack.databaseUrl,
       DIPPER_GOOGLE_CLIENT_ID: "test",
       DIPPER_GOOGLE_CLIENT_SECRET: "test",

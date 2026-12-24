@@ -6,8 +6,14 @@
 import type { ConversationId, Harness } from "@earendil-works/pi-durable";
 import { dipperNote } from "../content/notes.ts";
 
-/** The sets whose writes each open Harness is running, as conversation and set ID. */
-const live = new WeakMap<Harness, Set<string>>();
+/** A write running now, and what resolves once it is over. */
+interface Live {
+  readonly conversation: ConversationId;
+  readonly over: PromiseWithResolvers<undefined>;
+}
+
+/** The sets whose writes each open Harness is running, by conversation and set ID. */
+const live = new WeakMap<Harness, Map<string, Live>>();
 
 /** Where a write runs: the Harness that started it, and its conversation. */
 export interface RunningIn {
@@ -17,24 +23,37 @@ export interface RunningIn {
 
 const keyOf = (at: RunningIn, setId: string): string => `${String(at.conversation)}\n${setId}`;
 
-function liveIn(harness: Harness): Set<string> {
+function liveIn(harness: Harness): Map<string, Live> {
   const known = live.get(harness);
   if (known !== undefined) {
     return known;
   }
-  const made = new Set<string>();
+  const made = new Map<string, Live>();
   live.set(harness, made);
   return made;
 }
 
 /** Marks the set's write as running in this process, before the commit that marks it ends. */
 export function startRunning(at: RunningIn, setId: string): void {
-  liveIn(at.harness).add(keyOf(at, setId));
+  const { conversation } = at;
+  liveIn(at.harness).set(keyOf(at, setId), { conversation, over: Promise.withResolvers() });
 }
 
 /** Forgets the set's write once its result is kept, or keeping it failed. */
 export function stopRunning(at: RunningIn, setId: string): void {
-  liveIn(at.harness).delete(keyOf(at, setId));
+  const running = liveIn(at.harness);
+  const key = keyOf(at, setId);
+  running.get(key)?.over.resolve(undefined);
+  running.delete(key);
+}
+
+/** Waits for the conversation's running writes. False when there are none. */
+export async function runningOver({ harness, conversation }: RunningIn): Promise<boolean> {
+  const running = [...liveIn(harness).values()].filter(
+    (each) => each.conversation === conversation,
+  );
+  await Promise.all(running.map(async ({ over }) => over.promise));
+  return running.length > 0;
 }
 
 /** What the AI model is told of a write cut off, after the person's words. */

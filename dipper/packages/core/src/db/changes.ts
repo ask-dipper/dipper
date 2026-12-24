@@ -1,5 +1,6 @@
 // Every change to the shape of Dipper's tables in the stack's Postgres, in order. Change n is the
-// nth entry, and the web server applies the ones a database lacks as it starts (tables.ts).
+// nth entry, and the web server applies the ones a database lacks as it starts, as stack.migrate
+// does when asked (tables.ts).
 //
 // Never edit a change once it has shipped: a database that already has it won't run it again. To
 // add, rename, or retype a table, column, or index, add a change at the end.
@@ -231,4 +232,21 @@ export const CHANGES: readonly (readonly string[])[] = [
   // Whether a run's use was on the server's own AI key. Rows from before anyone could enter
   // another were (concept/models-and-usage.md#the-usage-ledger).
   ["ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS host_key boolean NOT NULL DEFAULT true"],
+  // When each scheduled pass last ran, and who is making one now (schedule/pass-store.ts).
+  [
+    `CREATE TABLE IF NOT EXISTS schedule_pass (
+      pass text PRIMARY KEY,
+      started_at timestamptz NOT NULL,
+      ended_at timestamptz,
+      succeeded_at timestamptz,
+      acted_at timestamptz,
+      error text,
+      error_at timestamptz
+    )`,
+    `CREATE TABLE IF NOT EXISTS schedule_lease (
+      name text PRIMARY KEY,
+      holder text NOT NULL,
+      until timestamptz NOT NULL
+    )`,
+  ],
 ];

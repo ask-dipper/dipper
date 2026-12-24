@@ -11,6 +11,7 @@ export {
   AiSettings,
   ChatOffReason,
   TYPESAFE,
+  TYPESAFE_ORIGIN,
   type AiChosenModel,
   type AiKeyStatus,
   type AiModel,
@@ -21,6 +22,10 @@ export {
   type AiRole,
 } from "./ai/schemas.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
+export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
+export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";
+export { fits, type Static, type TSchema } from "./schema/fits.ts";
+export { DeviceCode, DeviceError, DeviceToken, Whose } from "./hosts/device.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { parsedJson } from "./json.ts";
@@ -29,6 +34,7 @@ export {
   AccessList,
   AccessResult,
   AuthRedirect,
+  DeviceAuthorization,
   McpClient,
   Session,
   GroupInfo,
@@ -36,15 +42,11 @@ export {
   PersonInfo,
   ScopeMembers,
 } from "./access/result.ts";
+export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { AppCheck } from "./apps/check-result.ts";
-export {
-  ANSWER,
-  Answer,
-  CHART_CELL_LIMIT,
-  CHART_SERIES_LIMIT,
-  type AnswerParts,
-} from "./apps/answer.ts";
+export { ANSWER, type AnswerParts } from "./apps/answer.ts";
 export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
+export { csvSheet, type CsvSheet } from "./apps/workbook/csv-sheet.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
@@ -56,18 +58,66 @@ export {
   type InteractionTrace,
 } from "./apps/custom/interaction-read.ts";
 export {
-  reconcilingLeafImpacts,
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,
 } from "./apps/kinds/driver-tree-math.ts";
 export {
   applyDriverSplits,
+  MAX_SPLIT_DEPTH,
   type DriverNodeOrigin,
   type DriverNodeSplitSpec,
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
+export { inputLabel } from "./apps/input-label.ts";
+export { tabInputs, type Filters } from "./hubs/tab-inputs.ts";
+export { matchScore, nameScore } from "./library/name-score.ts";
+export {
+  chartData,
+  colorOf,
+  COMPARISON,
+  hasTimeAxis,
+  measuresOf,
+  seriesLegendId,
+  seriesName,
+  type ChartData,
+  type ChartSeries,
+  type SeriesColors,
+} from "./apps/charts/series.ts";
+export { stackOf, stackTotals } from "./apps/charts/stack.ts";
+export {
+  LEVEL_NAMES,
+  referenceMarks,
+  themeColor,
+  type ReferenceMark,
+} from "./apps/charts/reference-lines.ts";
+export {
+  scatterData,
+  type ScatterAxis,
+  type ScatterData,
+  type ScatterSpec,
+} from "./apps/charts/scatter.ts";
+export {
+  NO_OVERLAYS,
+  scatterOverlays,
+  type ScatterOverlays,
+  type ScatterOverlaySpec,
+} from "./apps/charts/scatter-overlays.ts";
+export type { XY } from "./apps/charts/trendline.ts";
+export {
+  driverNodeTitle,
+  waterfallSteps,
+  type WaterfallStep,
+} from "./apps/kinds/driver-tree-waterfall.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
+export { answerCsv, answerFileName } from "./apps/answer-file.ts";
+export {
+  isCopyableComponent,
+  planComponentCopy,
+  type CopyableComponent,
+} from "./apps/recipes/copy-component.ts";
+export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
+export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
@@ -90,13 +140,13 @@ export {
   type DbtColumn,
 } from "./dbt/draft.ts";
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
-export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
+export { HubSummary, HubTab, LiveHub } from "./hubs/schema.ts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
-export { freeName, renameInputs } from "./apps/rename-inputs.ts";
+export { freeName } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { inputDates } from "./dates/compare.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
@@ -139,6 +189,13 @@ export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.t
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
+export {
+  ConnectionInfo,
+  NAME_LIMIT,
+  NamedPerson,
+  RevokedAccess,
+  SessionInfo,
+} from "./access/accounts.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
 export {
@@ -151,9 +208,7 @@ export {
   type McpSignIn,
   type McpChoiceChange,
   McpProvider,
-  McpServerId,
   McpSignInStarted,
-  McpToolName,
   McpToolList,
   type McpToolKind,
   type McpToolView,
@@ -184,7 +239,8 @@ export {
   RoutineView,
   type RoutineGrant,
 } from "./routines/schema.ts";
-export { COMPARISONS, presetSql, type Comparison } from "./alerts/preset.ts";
+export { COMPARISONS, presetName, presetSql, type Comparison, Preset } from "./alerts/preset.ts";
+export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { loadScheduleInWords } from "./schedule/load-words.ts";
 export { RecentApp } from "./usage/events.ts";
@@ -243,10 +299,10 @@ export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
   AddedSchedule,
+  displayedHosts,
   KeyForm,
   KeySet,
   KeyStatus,
-  publicHostField,
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
@@ -273,10 +329,45 @@ export {
 } from "./chat/mentions.ts";
 
 export { AnalysisResult } from "./stats/schema.ts";
-export { CodeResult } from "./sandbox/protocol.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
-export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
+export { BarSelection } from "./chat/bar-selection.ts";
+export { DriverNodeSelection } from "./chat/node-selection.ts";
+export { PlanStatus, statusFrom, type RunStatus } from "./chat/plan-status.ts";
+export {
+  type AnsweredSet,
+  ApprovalMode,
+  Attachment,
+  ChatStatus,
+  ConversationDetail,
+  ConversationSummary,
+  CsvFile,
+  CustomAppPreview,
+  DocumentFocus,
+  FileRef,
+  FollowedRun,
+  HistoryItem,
+  ImageRef,
+  MAX_FILES,
+  MAX_FILE_BYTES,
+  MAX_IMAGES,
+  MAX_IMAGE_BYTES,
+  NewMessage,
+  OpenQuestions,
+  PageContext,
+  Plan,
+  type PlanStep,
+  Question,
+  McpToolUsed,
+  QuestionAnswer,
+  SavedQuery,
+  Script,
+  ShownAnswer,
+  Speed,
+  ThinkingOptions,
+  ToolDisplay,
+  strictQuestions,
+} from "./chat/conversation-schema.ts";
 export {
   LineageConsumerKind,
   LineageEdge,
