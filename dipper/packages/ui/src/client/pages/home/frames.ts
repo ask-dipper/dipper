@@ -116,8 +116,8 @@ export function useGrow(
   } as const;
 }
 
-export function usePanelFocus(): RefObject<HTMLElement | null> {
-  const ref = useRef<HTMLElement>(null);
+export function usePanelFocus<T extends HTMLElement = HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T>(null);
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);

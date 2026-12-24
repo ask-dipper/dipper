@@ -37,15 +37,18 @@ the refresh button beside it when the workspace has a Home mirror.
 
 ## Add and arrange shortcuts and widgets
 
-- Choose **Add**. Select an item to place it in an open spot or drag it
-  where you want it. Under **Numbers**, a **Live number** shows the value.
-  A **Metric shortcut** opens the definition. Find **Recent apps** under
-  **Widgets** to see apps and hubs you’ve opened lately.
+- Choose **Add** and type to search widgets, apps, metrics, charts and skills
+  together. Press **Enter** to add the best match. Select an item to place it
+  in an open spot or drag it where you want it. Under **Metrics**, a
+  **Live number** shows the value. A **Metric shortcut** opens the definition.
+  Find **Recent apps** under **Widgets** to see apps and hubs you’ve opened
+  lately.
 - A shortcut to an app or hub is a pin. You can also choose **Pin to Home**
   from its **…** menu. **Rename on Home** changes just that shortcut.
   Removing its last copy unpins it. **Unpin from Home** in the app removes
   all copies, including ones inside folders.
-- Choose **Links** to save an HTTPS address. It opens in a new tab.
+- Choose **Link** under **Widgets** to save an HTTPS address, or paste the
+  address into Add’s search box. It opens in a new tab.
   Choose **Note** under **Widgets** for a private reminder. Click outside
   the note to save it or press **Escape** to discard what you just typed.
 - Drag one shortcut onto another to make a folder. Open the folder to drag
@@ -68,7 +71,7 @@ opens the page with your filters and the numbers already loaded. Use it to
 edit a spreadsheet. Press
 **Escape** to close the window.
 
-Choose **Add → Charts** to bring a published component onto Home. Select its
+Choose **Add** and look under **Charts** to bring a published component onto Home. Select its
 title to open the app with the widget’s filters. A chart with one adjustable
 date range follows **Dates**. **App filters** appears when widgets have other
 compatible inputs. For example, choosing a sales channel can narrow two sales

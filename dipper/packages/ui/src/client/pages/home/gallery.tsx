@@ -1,367 +1,263 @@
-// Add offers only what this visitor may open. A drag can pick its spot. A click takes the next gap.
-import { canBeOnHome, type HomeAddition, type Metric } from "@dipper/core/browser";
-import {
-  ChartLineIcon,
-  ClockIcon,
-  FolderIcon,
-  HistoryIcon,
-  LightbulbIcon,
-  MessageCircleIcon,
-  MessagesSquareIcon,
-  PlusIcon,
-  StickyNoteIcon,
-  XIcon,
-  type LucideIcon,
-} from "lucide-react";
+// Add is one list of what this visitor may put on Home, under a heading for each kind, with one
+// search box over all of it. A drag can pick the spot. A click or Enter takes the next gap.
+import { ArrowLeftIcon, ChevronRightIcon, PlusIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Input } from "../../../vendor/shadcn/input.tsx";
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "../../../vendor/shadcn/command.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Bird } from "../../brand/bird.tsx";
-import { skillTitle } from "../../chat/skills.ts";
-import { SearchBox } from "../../components/search-box.tsx";
-import { useLoad } from "../../data/load.ts";
-import { Loaded } from "../../states/loaded.tsx";
-import { Problem } from "../../states/problem.tsx";
-import { newId, useDesk, WIDGET_NAMES } from "./desk.ts";
-import { usePanelFocus } from "./frames.ts";
+import { Block, Shape } from "../../states/skeleton.tsx";
+import { AddLink } from "./add-link.tsx";
+import { isAddress, narrowed, useSections, type Entry, type Section } from "./additions.ts";
+import { newId, useDesk } from "./desk.ts";
 import { useDrag } from "./drag.ts";
+import { usePanelFocus } from "./frames.ts";
 import { AppIcon } from "./icons.tsx";
-import type { GalleryTab } from "./surfaces.ts";
+import type { AddSection } from "./surfaces.ts";
 
-type Unplaced<T> = T extends { id: string } ? Omit<T, "id"> : never;
-interface Entry {
-  title: string;
-  detail: string;
-  item: Unplaced<HomeAddition>;
-  Icon?: LucideIcon;
-}
-
-type Basic = Exclude<keyof typeof WIDGET_NAMES, "number" | "component" | "note">;
-function basics(chat: boolean): Entry[] {
-  const widget = (kind: Basic, detail: string, Icon?: LucideIcon): Entry => ({
-    title: WIDGET_NAMES[kind],
-    detail,
-    item: { kind },
-    ...(Icon ? { Icon } : {}),
-  });
-  return [
-    ...(chat
-      ? [
-          widget("chats", "Come back to a reply", MessagesSquareIcon),
-          widget("ask", "Ask a question with @ mentions", MessageCircleIcon),
-        ]
-      : []),
-    widget("recents", "Your latest apps and hubs", HistoryIcon),
-    widget("tips", "One thing to try at a time", LightbulbIcon),
-    widget("bird", "See changes and waiting work"),
-    widget("fresh", "How current your numbers are", ClockIcon),
-    {
-      title: "Note",
-      detail: "Leave yourself a reminder",
-      item: { kind: "note", text: "" },
-      Icon: StickyNoteIcon,
-    },
-    {
-      title: "Folder",
-      detail: "Drop shortcuts inside",
-      item: { kind: "folder", inside: [], name: "New folder" },
-      Icon: FolderIcon,
-    },
-  ];
-}
+/** How many rows a section shows before the person asks for the rest. */
+const FEW = 4;
+/** Rows stop short of the heading that stays on top of them. */
+const ROW =
+  "scroll-mt-8 gap-3 rounded-control px-2 py-1.5 text-[13px] data-[selected=true]:bg-hover data-[selected=true]:text-foreground";
+/** A heading stays in view while its section scrolls. */
+const GROUP =
+  "overflow-visible p-0 [&_[cmdk-group-heading]]:sticky [&_[cmdk-group-heading]]:top-0 [&_[cmdk-group-heading]]:z-10 [&_[cmdk-group-heading]]:bg-popover [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3";
 
 function Preview({ item, Icon }: Entry): ReactNode {
-  if ("target" in item) {
-    return <AppIcon item={item} className="size-10 ring-1 ring-border" />;
+  if (item !== undefined && "target" in item) {
+    return <AppIcon item={item} className="size-9 ring-1 ring-border" />;
   }
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-sunken text-fg-2">
-      {Icon ? <Icon className="size-5" aria-hidden="true" /> : <Bird size={32} />}
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sunken text-fg-2 group-data-[selected=true]:bg-card">
+      {Icon ? <Icon className="size-[18px] text-fg-2" aria-hidden="true" /> : <Bird size={28} />}
     </span>
   );
 }
 
-function AddChoice({ entry }: { readonly entry: Entry }): ReactNode {
+function AddRow({
+  entry,
+  onLink,
+}: {
+  readonly entry: Entry;
+  readonly onLink: () => void;
+}): ReactNode {
   const { edit, close, narrow } = useDesk();
   const { begin } = useDrag();
-  const { item, title, detail } = entry;
+  const { item, title, detail, id } = entry;
+  const drags = item !== undefined && !narrow;
+  const Mark = item === undefined ? ChevronRightIcon : PlusIcon;
   return (
-    <button
-      type="button"
-      className={cn(
-        "group flex w-full items-center gap-3 rounded-control p-2 text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
-        !narrow && "cursor-grab touch-pan-y",
-      )}
-      onClick={() => {
+    <CommandItem
+      value={id}
+      className={cn(ROW, "group", drags && "cursor-grab touch-pan-y")}
+      onSelect={() => {
+        if (item === undefined) {
+          onLink();
+          return;
+        }
         edit({ op: "add", item: { ...item, id: newId() } });
         close();
       }}
       onPointerDown={(event) => {
-        begin(event, { ...item, id: newId() }, "new");
+        if (item !== undefined) {
+          begin(event, { ...item, id: newId() }, "new");
+        }
       }}
     >
       <span className="sr-only">Add </span>
-      <span className={narrow ? undefined : "touch-none"}>
+      <span className={drags ? "touch-none" : undefined}>
         <Preview {...entry} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium">{title}</span>
+        <span className="block truncate font-medium">{title} </span>
         <span className="block truncate text-xs text-fg-3">{detail}</span>
       </span>
-      <PlusIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-    </button>
+      <Mark
+        aria-hidden="true"
+        className="size-4 text-fg-3 group-data-[selected=true]:text-foreground"
+      />
+    </CommandItem>
   );
 }
 
-function Options({ all, query }: { readonly all: Entry[]; readonly query: string }): ReactNode {
-  const choices = all.filter((row) =>
-    `${row.title} ${row.detail}`.toLowerCase().includes(query.trim().toLowerCase()),
+function Waiting(): ReactNode {
+  return (
+    <Shape className="flex flex-col gap-3 px-2 py-1.5">
+      {["w-32", "w-24"].map((width) => (
+        <div key={width} className="flex items-center gap-3">
+          <Block className="size-9" />
+          <Block className={cn("h-4", width)} />
+        </div>
+      ))}
+    </Shape>
   );
-  if (!choices.length) {
+}
+
+interface RowsProps {
+  readonly section: Section;
+  readonly all: boolean;
+  readonly onAll: (all: boolean, next: string | undefined) => void;
+  readonly onLink: () => void;
+}
+function Rows({ section: { name, load }, all, onAll, onLink }: RowsProps): ReactNode {
+  if (load.state === "loading") {
+    return <Waiting />;
+  }
+  if (load.state === "failed") {
     return (
-      <p className="p-3 text-[13px] text-fg-2">
-        {query.trim() ? "No matches here." : "Nothing to add here yet."}
-      </p>
+      <CommandItem value={`retry:${name}`} className={ROW} onSelect={() => load.retry?.()}>
+        <span className="min-w-0 flex-1 text-fg-2">{load.message}</span>
+        <RotateCwIcon aria-hidden="true" />
+        Retry
+      </CommandItem>
     );
   }
-  return choices.map((entry, index) => (
-    <AddChoice key={entry.title + String(index)} entry={entry} />
-  ));
-}
-
-function AddLink(): ReactNode {
-  const { edit, close } = useDesk();
-  const [target, url] = useState("");
-  const [name, title] = useState("");
-  const [problem, warn] = useState<string>();
-  const add = (): void => {
-    const parsed = URL.canParse(target) ? new URL(target) : undefined;
-    if (parsed?.protocol !== "https:" || parsed.username || parsed.password) {
-      warn("Use an HTTPS address without a username or password.");
-      return;
-    }
-    const item = {
-      id: newId(),
-      kind: "link" as const,
-      target: parsed.href,
-      ...(name.trim() ? { name: name.trim() } : {}),
-    };
-    edit({ op: "add", item });
-    close();
-  };
+  const entries = load.value;
+  // One more row takes the space of the button that would show it.
+  const folds = entries.length > FEW + 1;
+  const kind = name.toLowerCase();
   return (
-    <form
-      className="flex flex-col gap-4 p-2 text-[13px]"
-      onSubmit={(event) => {
-        event.preventDefault();
-        add();
-      }}
-    >
-      <label className="flex flex-col gap-1">
-        Link address
-        <Input
-          type="url"
-          placeholder="https://"
-          value={target}
-          maxLength={2048}
-          required
-          onChange={(event) => {
-            url(event.target.value);
+    <>
+      {(folds && !all ? entries.slice(0, FEW) : entries).map((entry) => (
+        <AddRow key={entry.id} entry={entry} onLink={onLink} />
+      ))}
+      {folds ? (
+        <CommandItem
+          value={`more:${name}`}
+          className={cn(ROW, "py-2 pl-14 font-medium text-fg-2")}
+          onSelect={() => {
+            onAll(!all, entries[all ? 0 : FEW]?.id);
           }}
-        />
-      </label>
-      <label className="flex flex-col gap-1">
-        Name on Home (optional)
-        <Input
-          value={name}
-          maxLength={100}
-          onChange={(event) => {
-            title(event.target.value);
-          }}
-        />
-      </label>
-      <Problem text={problem} />
-      <Button type="submit" className="self-start">
-        Add link
-      </Button>
-    </form>
+        >
+          {all ? `Show fewer ${kind}` : `Show ${String(entries.length - FEW)} more ${kind}`}
+        </CommandItem>
+      ) : null}
+    </>
   );
 }
 
-function numbers(metrics: Metric[], chosen: Set<string>): Entry[] {
-  return metrics.flatMap((metric): Entry[] => {
-    const { name, title } = metric;
-    const icon: Entry = {
-      title,
-      detail: "Metric shortcut",
-      item: { kind: "metric", target: name },
-    };
-    if (!canBeOnHome(metric) || chosen.has(name)) {
-      return [icon];
-    }
-    return [
-      {
-        title,
-        detail: "Live number",
-        Icon: ChartLineIcon,
-        item: { kind: "number", metric: name },
-      },
-      icon,
-    ];
-  });
+function NoMatch({
+  looking,
+  query,
+}: {
+  readonly looking: boolean;
+  readonly query: string;
+}): ReactNode {
+  return (
+    <p role="presentation" className="px-2 py-6 text-center text-[13px] text-fg-2">
+      {looking ? "Looking…" : `Nothing matches “${query}”.`}
+    </p>
+  );
 }
 
 interface GalleryProps {
-  readonly tab: GalleryTab;
+  /** The section to open with, on top and unfolded. */
+  readonly first: AddSection | undefined;
 }
-function AppChoices({ query }: { readonly query: string }): ReactNode {
-  const { apps, hubs } = useDesk();
-  return (
-    <Loaded load={apps}>
-      {(appsList) => (
-        <Loaded load={hubs}>
-          {(hubsList) => (
-            <Options
-              query={query}
-              all={[
-                ...appsList.map(({ id, title }): Entry => ({
-                  title,
-                  detail: "App",
-                  item: { kind: "app", target: id },
-                })),
-                ...hubsList.map(({ id, title }): Entry => ({
-                  title,
-                  detail: "Hub",
-                  item: { kind: "hub", target: id },
-                })),
-              ]}
-            />
-          )}
-        </Loaded>
-      )}
-    </Loaded>
-  );
-}
-
-function ChartChoices({ query }: { readonly query: string }): ReactNode {
-  const { api } = useDesk();
-  const charts = useLoad(api.listHomeWidgets);
-  return (
-    <Loaded load={charts}>
-      {(rows) => (
-        <Options
-          query={query}
-          all={rows.map(({ app, appTitle, kind, component, title }) => ({
-            title,
-            detail: `${appTitle} · ${kind}`,
-            Icon: ChartLineIcon,
-            item: { kind: "component", app, component },
-          }))}
-        />
-      )}
-    </Loaded>
-  );
-}
-
-function Choices({ tab, query }: GalleryProps & { readonly query: string }): ReactNode {
-  const { chat, metrics, skills, desktop } = useDesk();
-  const list = (all: Entry[]) => <Options query={query} all={all} />;
-  switch (tab) {
-    case "Widgets":
-      return list(basics(chat !== undefined));
-    case "Links":
-      return <AddLink />;
-    case "Apps":
-      return <AppChoices query={query} />;
-    case "Charts":
-      return <ChartChoices query={query} />;
-    case "Numbers": {
-      const chosen = new Set(
-        desktop.layout.items.flatMap((item) => (item.kind === "number" ? [item.metric] : [])),
-      );
-      return <Loaded load={metrics}>{(rows) => list(numbers(rows, chosen))}</Loaded>;
-    }
-    case "Conversations":
-      return list(
-        (chat?.conversations ?? [])
-          .filter((row) => row.title !== "")
-          .map(({ id, title }) => ({
-            title,
-            detail: "Conversation",
-            item: { kind: "chat", target: id },
-          })),
-      );
-    case "Skills":
-      return (
-        <Loaded load={skills}>
-          {(rows) =>
-            list(
-              rows.map(({ name, description }) => ({
-                title: skillTitle(name),
-                detail: description,
-                item: { kind: "skill", target: name },
-              })),
-            )
-          }
-        </Loaded>
-      );
-  }
-}
-
-export function Gallery({ tab: start }: GalleryProps): ReactNode {
-  const { close, chat, narrow } = useDesk();
-  const ref = usePanelFocus();
-  const [tab, pick] = useState(start);
+function Everything({
+  first,
+  onLink,
+}: GalleryProps & { readonly onLink: (address: string) => void }): ReactNode {
+  const { narrow } = useDesk();
+  const ref = usePanelFocus<HTMLInputElement>();
   const [query, search] = useState("");
-  const tabs: GalleryTab[] = ["Widgets", "Apps", "Numbers", "Charts", "Links"];
-  if (chat) {
-    tabs.push("Conversations", "Skills");
-  }
+  const [selected, select] = useState("");
+  const [unfolded, unfold] = useState<readonly AddSection[]>(first ? [first] : []);
+  const sections = useSections(first);
+  const shown = narrowed(sections, query);
+  const looking = sections.some(({ load }) => load.state === "loading");
   return (
-    <section
-      ref={ref}
-      tabIndex={-1}
-      data-home-panel=""
-      role="dialog"
-      aria-label="Add to Home"
-      className="desk-open absolute outline-none bottom-2 left-[max(0.5rem,calc(50%-744px))] z-20 flex h-[min(580px,calc(100%-1rem))] w-[min(360px,calc(100%-1rem))] flex-col overflow-hidden rounded-card border bg-popover text-popover-foreground shadow-pop"
+    <Command
+      label="Add to Home"
+      shouldFilter={false}
+      vimBindings={false}
+      loop
+      value={selected}
+      onValueChange={select}
+      className="min-h-0 flex-1 rounded-none **:data-[slot=command-input-wrapper]:mx-4 **:data-[slot=command-input-wrapper]:mb-3 **:data-[slot=command-input-wrapper]:shrink-0 **:data-[slot=command-input-wrapper]:rounded-control **:data-[slot=command-input-wrapper]:border **:data-[slot=command-input-wrapper]:bg-card focus-within:**:data-[slot=command-input-wrapper]:border-line-strong"
     >
-      <div className="flex shrink-0 flex-col gap-3 border-b p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Add to Home</h2>
-          <Button variant="ghost" size="icon-xs" aria-label="Close Add" onClick={close}>
-            <XIcon />
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {tabs.map((name) => (
-            <button
-              type="button"
-              key={name}
-              aria-pressed={tab === name}
-              className="rounded-control px-2.5 py-1.5 text-[13px] font-medium text-fg-2 hover:bg-hover aria-pressed:bg-selected aria-pressed:text-foreground"
-              onClick={() => {
-                pick(name);
-                search("");
+      <CommandInput
+        ref={ref}
+        value={query}
+        placeholder="Search widgets, apps, metrics…"
+        className="text-[13px] placeholder:text-fg-3"
+        onValueChange={(words) => {
+          search(words);
+          unfold([]);
+        }}
+      />
+      <CommandList className="max-h-none min-h-0 flex-1 border-t px-2 pb-2">
+        {shown.map((section) => (
+          <CommandGroup key={section.name} heading={section.name} className={GROUP}>
+            <Rows
+              section={section}
+              all={unfolded.includes(section.name)}
+              onAll={(all, next) => {
+                const others = unfolded.filter((name) => name !== section.name);
+                unfold(all ? [...others, section.name] : others);
+                select(next ?? "");
               }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        {tab === "Links" ? null : (
-          <SearchBox label={`Find ${tab.toLowerCase()}`} words={query} onWords={search} />
-        )}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2" key={tab}>
-        <Choices tab={tab} query={query} />
-      </div>
-      {!narrow && tab !== "Links" ? (
+              onLink={() => {
+                onLink(isAddress(query) ? query.trim() : "");
+              }}
+            />
+          </CommandGroup>
+        ))}
+        {shown.length === 0 ? <NoMatch looking={looking} query={query.trim()} /> : null}
+      </CommandList>
+      {narrow ? null : (
         <p className="border-t px-4 py-2.5 text-xs text-fg-3">
           Click to add, or drag to choose a spot.
         </p>
-      ) : null}
+      )}
+    </Command>
+  );
+}
+
+export function Gallery({ first }: GalleryProps): ReactNode {
+  const { close } = useDesk();
+  /** The address the link form starts with, while it shows. */
+  const [address, link] = useState<string>();
+  return (
+    <section
+      data-home-panel=""
+      role="dialog"
+      aria-label="Add to Home"
+      className="desk-open absolute bottom-2 left-[max(0.5rem,calc(50%-744px))] z-20 flex h-[min(580px,calc(100%-1rem))] w-[min(360px,calc(100%-1rem))] flex-col overflow-hidden rounded-card border bg-popover text-popover-foreground shadow-pop"
+    >
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-4 pb-3">
+        {address === undefined ? null : (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="-ml-1"
+            aria-label="Back to all"
+            onClick={() => {
+              link(undefined);
+            }}
+          >
+            <ArrowLeftIcon />
+          </Button>
+        )}
+        <h2 className="grow font-semibold">
+          {address === undefined ? "Add to Home" : "Add a link"}
+        </h2>
+        <Button variant="ghost" size="icon-xs" aria-label="Close Add" onClick={close}>
+          <XIcon />
+        </Button>
+      </div>
+      {address === undefined ? (
+        <Everything first={first} onLink={link} />
+      ) : (
+        <AddLink address={address} />
+      )}
     </section>
   );
 }

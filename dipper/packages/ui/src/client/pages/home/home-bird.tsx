@@ -96,7 +96,7 @@ function FirstItems({ close }: { readonly close: () => void }): ReactNode {
           size="sm"
           onClick={() => {
             close();
-            show({ kind: "add", tab: "Apps" });
+            show({ kind: "add", first: "Apps" });
           }}
         >
           Add an app

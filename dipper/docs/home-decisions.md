@@ -62,6 +62,9 @@ confirmed on December 24.
   use the workspace time zone. A pinned time of day changes the wallpaper only.
 - A window remembers its size and position per app or hub. Filters travel with the window
   to the full page. A spreadsheet opens read-only on Home, with editing on its full page.
+- Add is one searchable list with a heading per kind. It offers no conversations, and that
+  includes the Conversations widget. The starting layout still has one, so a person who removes
+  it gets it back from **Start over** or the CLI. A search drops matches far weaker than the best.
 - Links open in another tab and must use HTTPS without embedded credentials. A skill uses the
   same chat flow as search, including any required questions.
 

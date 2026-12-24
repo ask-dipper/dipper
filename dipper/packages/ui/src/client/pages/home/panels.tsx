@@ -118,5 +118,5 @@ function Extras(): ReactNode {
   if (open.kind === "app" || open.kind === "folder") {
     return null;
   }
-  return open.kind === "add" ? <Gallery tab={open.tab ?? "Widgets"} /> : <Dialogs open={open} />;
+  return open.kind === "add" ? <Gallery first={open.first} /> : <Dialogs open={open} />;
 }
