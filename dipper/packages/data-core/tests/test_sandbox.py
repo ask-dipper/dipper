@@ -6,6 +6,7 @@ import os
 from threading import Thread
 from typing import TYPE_CHECKING
 
+import pytest
 from dipper_data_core.sandbox import client
 from dipper_data_core.sandbox.bridge import PRINTED_LIMIT, run
 from dipper_data_core.sandbox.pipe import Call, Done, End, Pipe
@@ -125,6 +126,15 @@ def test_the_traceback_starts_at_the_script(tmp_path: Path) -> None:
     assert "runpy" not in end.error
     assert "bridge.py" not in end.error
     assert end.error.endswith("ZeroDivisionError: division by zero\n")
+
+
+@pytest.mark.parametrize(
+    "quiet", ["logging.disable(logging.CRITICAL)", "logging.config.dictConfig({'version': 1})"]
+)
+def test_a_script_that_quiets_logging_still_ends_with_its_error(quiet: str, tmp_path: Path) -> None:
+    code = f"import logging.config\n{quiet}\nraise ValueError('boom')\n"
+    _calls, end = _run(code, [], tmp_path)
+    assert (end.error or "").endswith("ValueError: boom\n")
 
 
 def test_a_shown_query_asks_dipper_to_keep_its_own_rows(tmp_path: Path) -> None:
