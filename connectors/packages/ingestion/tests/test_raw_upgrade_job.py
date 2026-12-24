@@ -305,7 +305,8 @@ def test_job_never_retries_runs_in_work_lane_and_is_not_startable() -> None:
     assert EXCLUSIVE_RESOURCE not in module.job.tags
 
 
-# The fingerprints the sensor compares. test_raw_upgrade_decision.py covers what it decides.
+# The fingerprints the sensor compares. What it decides from them is tested in
+# test_raw_upgrade_decision.py.
 
 
 @pytest.mark.usefixtures("schema_renames")
