@@ -31,7 +31,7 @@ INSIGHTS = windowed_source(
 )
 BREAKDOWNS = windowed_source(
     "meta_ads_breakdowns",
-    # Each split of an ad's day is a request of its own, 6 to 20 seconds a page.
+    # Each day of each breakdown is a request of its own, 6 to 20 seconds a page.
     "daily",
     "The first day of breakdown ad insights, partitioned at midnight in the "
     "client's reporting time zone (each window reads every ad-account day it "
