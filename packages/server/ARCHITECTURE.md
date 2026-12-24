@@ -70,9 +70,8 @@ Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration or
 ## Reads on worker threads
 
 One thread uses one core, so a page of big queries would keep chat, sign-in and everyone's small
-requests waiting. With a database and more than one core, the server answers reads on worker threads
-instead. `readWorkerCount` in [config.ts](../core/src/config.ts) picks how many, or
-`DIPPER_READ_WORKERS` does.
+requests waiting. With a database and `DIPPER_READ_WORKERS` set, the server answers reads on that many
+worker threads instead. They are off by default, since queries then take longer and memory rises.
 
 1. A command says `thread: true` when nothing it reaches lives only on the main thread.
    [commands.ts](src/commands.ts) decides who is asking, then
@@ -89,6 +88,7 @@ instead. `readWorkerCount` in [config.ts](../core/src/config.ts) picks how many,
 4. A write to the client repo tells the workers before its reply is sent, so the next read shows it.
 5. [read-threads.ts](src/read-threads.ts) replaces a worker that ends or hangs. Its reads go to
    another worker once, never to the main thread, which a read too big for a worker would take down.
+   A read that ends both its workers also fails the other reads that were on both.
    When five end within a minute, the main thread serves alone for five minutes. A worker's memory
    limit holds only while `NODE_OPTIONS` doesn't set `--max-old-space-size`, which wins over it.
 
