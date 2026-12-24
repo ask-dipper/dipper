@@ -3,8 +3,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commands, readTestStack } from "@dipper/core";
-import { signOperatorToken } from "@dipper/core/operator-token";
+import { commands, readTestStack, signOperatorToken } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
