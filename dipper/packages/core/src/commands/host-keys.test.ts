@@ -215,6 +215,42 @@ describe("going back to the host's key after the workspace's limit was raised of
   });
 });
 
+describe("turning chat off and on", () => {
+  const MINE = `ai_providers:
+  mine: { api: openai-completions, base_url: "https://ai.acme.com/v1", keyless: true, models: [{ id: large, price: { input: 0, output: 0 } }] }
+`;
+  const own = { regular: { model: "mine/large" }, fast: { model: "mine/large" } };
+  const host = { regular: null, fast: null };
+
+  it("is not a way off the host's key, so its limit still can't be raised", async () => {
+    const { run, limit, ceiling, context } = await admin();
+    expect(await run("ai.models.set", { enabled: false })).toMatchObject({ ok: true });
+    expect(await run("usage.status")).toMatchObject({ result: { canRaiseWorkspace: false } });
+    expect(await limit(500)).toEqual(LOCKED);
+    expect(await limit(null)).toEqual(LOCKED);
+    expect(await run("ai.models.set", { enabled: true })).toMatchObject({ ok: true });
+    expect(await limit(500)).toEqual(LOCKED);
+    expect(await ceiling()).toBe(50);
+    expect(await context.aiKeys?.heldLimit.read()).toBeUndefined();
+  });
+
+  it("doesn't let a limit raised while off go with the host's key", async () => {
+    const { run, limit, context } = await admin(SERVER, CONFIG + MINE);
+    await run("ai.models.set", { enabled: false });
+    expect(await run("ai.models.set", own)).toMatchObject({ ok: true, result: { chat: "off" } });
+    expect(await context.aiKeys?.heldLimit.read()).toBe(50);
+    expect(await limit(500)).toMatchObject({ ok: true });
+    const refused = { ok: false, error: { code: "conflict" } };
+    expect(await run("ai.models.set", host)).toMatchObject(refused);
+    expect(await run("ai.models.set", { ...host, enabled: true })).toMatchObject(refused);
+    expect(await run("ai.models.set", { enabled: true })).toMatchObject({ ok: true });
+    expect(await run("ai.models.set", { ...host, enabled: false })).toMatchObject(refused);
+    expect(await context.aiKeys?.heldLimit.read()).toBe(50);
+    await limit(50);
+    expect(await run("ai.models.set", host)).toMatchObject({ ok: true });
+  });
+});
+
 describe("a limit held from the host's key", () => {
   const LUNA = { model: "openai/gpt-6-luna" };
   const USED_UP = failed("conflict", limitMessage("host"));
@@ -420,11 +456,9 @@ describe("ai.model.test at the host's limit", () => {
         cacheWriteTokens: 0,
       };
       return run("ai.model.test", MODEL, {
-        aiCatalog: fakeCatalog({ ok: true, usage, hostKey }),
-        summaryWriter: {
-          model: "test/fast",
-          supportsImages: false,
-          generate: async () => Promise.reject(new Error("unused")),
+        // No summaryWriter, as while chat is off: the host still hears of a trial's cost.
+        aiCatalog: {
+          ...fakeCatalog({ ok: true, usage, hostKey }),
           alert: (alert) => alerts.push(alert),
         },
       });

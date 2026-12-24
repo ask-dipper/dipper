@@ -191,6 +191,7 @@ test("Settings that need more than a value name the command that changes them.",
   const elsewhere: [Record<string, unknown>, string][] = [
     [{ "usage.ceiling": 500 }, "usage.limits.set changes usage.ceiling"],
     [{ "usage.people": {} }, "usage.limits.set changes usage.people"],
+    [{ "models.enabled": false }, "ai.models.set changes models.enabled"],
     [{ "models.primary": "openai/gpt-9" }, "ai.models.set changes models.primary"],
     [{ ai_providers: {} }, "ai.provider.save changes ai_providers"],
   ];

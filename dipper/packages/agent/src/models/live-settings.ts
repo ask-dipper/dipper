@@ -3,6 +3,7 @@
 // so each message, routine and summary reads them again. Unchanged settings rebuild nothing.
 import {
   AI_PRESETS,
+  chatOffReason,
   DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
   pricedByDipper,
@@ -16,6 +17,7 @@ import {
   type AiKeyStatus,
   type AiNetwork,
   type AiProvidersSettings,
+  type ChatOffReason,
   type ClientModels,
   type Decider,
   type ResolvedProvider,
@@ -43,8 +45,8 @@ interface RouterSettings {
 export interface ModelSettings {
   /** The AI model new conversations run on, as provider/model. */
   readonly model: string;
-  /** Whether anyone chose a model, so chat is on. Left out, it is. */
-  readonly available?: boolean;
+  /** Why chat is off: nobody chose a model, or an admin turned it off. Left out, it is on. */
+  readonly off?: ChatOffReason;
   /** The workspace's fast model for app summaries, independent of chat routing. */
   readonly summaryModel?: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
@@ -112,6 +114,8 @@ interface LiveOptions {
   readonly thinking?: ThinkingLevel | undefined;
   /** Told of settings that couldn't be read again, or no decision. The last settings stay. */
   readonly onError: (error: unknown) => void;
+  /** Hears when trying a model crosses a spending limit. */
+  readonly onAlert?: AiCatalog["alert"] | undefined;
 }
 
 export interface OpenSettings extends LiveSettings {
@@ -246,13 +250,13 @@ function settingsOf(
   { models: chosen, jev }: Found,
   { fast, judge, decide }: Deciding,
 ): ModelSettings {
-  const available = pinnedModel !== undefined || chosen !== undefined;
+  const off = chatOffReason(chosen, pinnedModel);
   const decides = usable(jev);
   const routes = decides && fast !== undefined && pinnedModel === undefined;
   return {
-    available,
+    ...(off === undefined ? {} : { off }),
     model: regularModel(pinnedModel, chosen),
-    ...(available && fast !== undefined ? { summaryModel: fast } : {}),
+    ...(off === undefined && fast !== undefined ? { summaryModel: fast } : {}),
     ...thinkingDefaults(chosen, thinking),
     ...(decides ? { judge } : {}),
     ...(routes ? routerSettings(chosen, decide) : {}),
@@ -335,7 +339,7 @@ export async function openSettings(options: LiveOptions): Promise<OpenSettings> 
     now: () => last.settings,
     refresh,
     ready,
-    catalog: aiCatalog({ base, models, refresh, ready, during: use.during, pinnedModel }),
+    catalog: aiCatalog({ ...options, models, refresh, ready, during: use.during }),
     hostKeys: {
       on: (model) => onHostKey(last.found, model),
       held: (provider) => serverHolds(options, provider, live.has(provider)),

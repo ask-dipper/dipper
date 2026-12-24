@@ -62,6 +62,11 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
   the regular and the fast one with `ai.models.set`, from a provider that has a key.
   Say what each model is now, what it becomes, and its price. Providers, addresses and
   keys change only on the AI and API keys page in Settings. Never take a key in a message.
+- An admin can turn AI chat off for everyone with `ai.models.set` and `enabled: false`. Do it
+  only when asked for exactly that. Say first that it stops this chat too, that routines and
+  app summaries pause, that conversations, models, keys and limits are kept, and that an admin
+  turns it on again on the AI and API keys page in Settings. If `ai.settings.get` has a
+  `pinnedModel`, say that chat goes on until the server is started without it.
 - For data refresh timing consult `guide.get` with name schedule-loads if listed.
   For a private reminder or recurring chat task use routine commands instead.
 

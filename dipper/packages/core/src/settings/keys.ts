@@ -98,6 +98,7 @@ export const SAID: Readonly<Record<string, Said>> = {
     by: "admin or developer",
     unset: "5 0 * * *",
   },
+  "models.enabled": model("Whether AI chat is on once a regular model is set up.", MODELS),
   "models.primary": model("The regular AI model, which answers most questions.", {
     ...MODELS,
     unset: DEFAULT_PRIMARY_MODEL,

@@ -75,7 +75,7 @@ const withKey = (settings: AiSettings, { provider, key }: AiKeySaved): AiSetting
 
 /** Whether the saved key is what chat was waiting for, so turning it on comes next. */
 const turnOnNext = (before: AiSettings, after: AiSettings | undefined): boolean =>
-  after?.chat === "off" && after.regular.ready && !before.regular.ready;
+  after?.chat === "not_set_up" && after.regular.ready && !before.regular.ready;
 
 /** What a kept key does on the page: shows where it stands, closes its form, and says what's next. */
 async function keySaved(

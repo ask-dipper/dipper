@@ -15,6 +15,7 @@ import { canBrowseData, isDeveloper } from "../data/person.ts";
 import { ChatChordProvider, useGoHint } from "../navigation/go-hint.tsx";
 import type { Reach } from "../navigation/go-keys.ts";
 import { useGlobalKeys } from "../navigation/keys.ts";
+import { useAskOff } from "./ask-off.tsx";
 import { useGo } from "./go-to.ts";
 import { PAGE_ICONS } from "../navigation/pages.ts";
 import { useReturnFocus } from "./return-focus.ts";
@@ -85,7 +86,7 @@ interface ShellProps {
   readonly session: Session;
   readonly api: SearchApi & PinsApi & Pick<Api, "signOut">;
   readonly routes: readonly Route[];
-  /** The chat's calls. Without chat set up on the server, there is no chat. */
+  /** The chat's calls. While the server has no chat, Ask says why. */
   readonly chat: ChatApi;
 }
 
@@ -100,9 +101,11 @@ function chromeHeight(session: Session): Record<`--${string}`, string> {
 /** Search opens 0.25rem into the top bar, so its 3rem box covers the bar's 2rem search box. */
 const searchTop = (session: Session): string => `${String(stripHeight(session) + 0.25)}rem`;
 
-/** What the top bar's Ask button shows. None without the chat. */
-function askButton({ open, toggle, unread }: Dock): TopBarProps["chat"] {
-  return toggle === undefined ? undefined : { open, onToggle: toggle, unread };
+/** What the top bar's Ask button shows while there is a chat. */
+function askButton({ open, toggle, unread, ask }: Dock): TopBarProps["chat"] {
+  return toggle === undefined
+    ? undefined
+    : { open, onToggle: toggle, unread, asks: ask !== undefined };
 }
 
 /** The person's pins for search, and the chat dock, which names their apps in its starters. */
@@ -172,11 +175,13 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
   const reach = useReach(session, dock);
   const onGo = useGo({ ...reach, dock }, { pathname, recent: pins.recent });
   const [goHint, onWaiting, chatChord] = useGoHint(reach);
+  const { state: chatOff, toggle: sayWhy } = useAskOff(dock.off, open !== undefined);
   useGlobalKeys({
     onSearch: toggleSearch,
     onHelp: toggleShortcuts,
-    onChat: dock.toggle,
-    onNewChat: dock.startNew,
+    // Without a chat, its keys say why, rather than fall through to the browser's own.
+    onChat: dock.toggle ?? sayWhy,
+    onNewChat: dock.startNew ?? sayWhy,
     onGo,
     onWaiting,
   });
@@ -193,6 +198,7 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
           onOpenSearch={toggleSearch}
           slotRef={setSlot}
           chat={askButton(dock)}
+          chatOff={chatOff}
         />
       </div>
       <ChatChordProvider value={chatChord}>

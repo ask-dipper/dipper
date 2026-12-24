@@ -5,6 +5,8 @@ import { isReady, onHostKey, providerOf } from "./names.ts";
 export type NextStep =
   | { readonly kind: "key"; readonly text: string; readonly provider: AiProvider }
   | { readonly kind: "turn_on"; readonly text: string }
+  /** An admin turned chat off, and one press turns it on as it was. */
+  | { readonly kind: "back_on"; readonly text: string }
   /** Another provider can answer, once one of its models is chosen. */
   | { readonly kind: "choose"; readonly text: string }
   | { readonly kind: "limit"; readonly text: string }
@@ -57,10 +59,17 @@ export function nextStep(settings: AiSettings, usage?: UsageStatus): NextStep | 
 function toAnswer(settings: AiSettings): NextStep {
   const { chat, regular, canSaveKeys, providers } = settings;
   const provider = providerOf(settings, regular.model);
-  if (chat === "off" && (regular.ready || provider === undefined)) {
+  const notSetUp = chat === "not_set_up";
+  if (chat === "off") {
+    return {
+      kind: "back_on",
+      text: "An admin turned AI chat off. Models, keys, limits and conversations are kept.",
+    };
+  }
+  if (notSetUp && (regular.ready || provider === undefined)) {
     return {
       kind: "turn_on",
-      text: `Chat is off. Turn it on with ${regular.name}, or choose another model.`,
+      text: `Chat isn’t set up yet. Turn it on with ${regular.name}, or choose another model.`,
     };
   }
   if (provider === undefined || isReady(provider)) {
@@ -70,28 +79,35 @@ function toAnswer(settings: AiSettings): NextStep {
     };
   }
   const others = providers.filter(isReady).map(({ name }) => name);
-  if (chat === "off" && others.length > 0) {
+  if (notSetUp && others.length > 0) {
     return {
       kind: "choose",
-      text: `Chat is off. Choose a regular model from ${listed(others, "or")} to turn it on.`,
+      text: `Chat isn’t set up yet. Choose a regular model from ${listed(others, "or")} to turn it on.`,
     };
   }
-  return needsKey(provider, chat === "off", canSaveKeys);
+  return needsKey(provider, notSetUp, canSaveKeys);
 }
 
 /** The regular model's provider has no key that works. */
-function needsKey(provider: AiProvider, off: boolean, canSaveKeys: boolean): NextStep {
-  const state = off ? "Chat is off" : "Chat can’t answer";
-  if (!canSaveKeys) {
-    return { kind: "ask", text: `${state}, because ${provider.name} has no key.` };
-  }
+function needsKey(provider: AiProvider, notSetUp: boolean, canSaveKeys: boolean): NextStep {
+  const { name } = provider;
   const again = provider.key.source === "unreadable";
+  if (!canSaveKeys) {
+    const text = notSetUp
+      ? `Chat isn’t set up yet, and ${name} has no key.`
+      : `Chat can’t answer, because ${name} has no key.`;
+    return { kind: "ask", text };
+  }
+  if (notSetUp) {
+    // The Models card says that choosing any model turns chat on.
+    const first = again ? `Enter the ${name} key again` : `Add ${name}’s key`;
+    return { kind: "key", provider, text: `Chat isn’t set up yet. ${first} to start.` };
+  }
   return {
     kind: "key",
     provider,
-    // While chat is off, the Models card says that choosing any model turns it on.
     text: again
-      ? `${state} until you enter the ${provider.name} key again.`
-      : `${state} until ${provider.name} has a key.${off ? "" : " You can also choose a model from another provider."}`,
+      ? `Chat can’t answer until you enter the ${name} key again.`
+      : `Chat can’t answer until ${name} has a key. You can also choose a model from another provider.`,
   };
 }

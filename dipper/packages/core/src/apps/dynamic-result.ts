@@ -3,6 +3,7 @@ import type { Context } from "../command.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { chatOffNow } from "../ai/chat-off.ts";
 import { mayRaiseWorkspace } from "../ai/host-key.ts";
 import { readClientConfig } from "../context.ts";
 import { callerStopped } from "../in-turn.ts";
@@ -261,9 +262,13 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
 }
 
 /** What an app shows where nothing writes summaries: the last one, and why it can't be newer. */
-function withoutWriter(context: Context, mode: "open" | "refresh", previous?: Entry) {
+async function withoutWriter(context: Context, mode: "open" | "refresh", previous?: Entry) {
   if (context.served === true) {
-    return display(previous, NO_FAST_MODEL);
+    const problem =
+      (await chatOffNow(context)) === "off"
+        ? "An admin turned AI chat off, so Dipper isn't writing summaries."
+        : NO_FAST_MODEL;
+    return display(previous, problem);
   }
   if (mode === "refresh") {
     throw needsWebServer(context, "Writing a summary", NO_FAST_MODEL);

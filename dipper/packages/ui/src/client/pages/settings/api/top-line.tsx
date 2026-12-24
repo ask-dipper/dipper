@@ -47,7 +47,7 @@ function CannotSave(): ReactNode {
 }
 
 function labelOf(step: Exclude<NextStep, { kind: "ask" }>): string {
-  if (step.kind === "turn_on") {
+  if (step.kind === "turn_on" || step.kind === "back_on") {
     return "Turn on chat";
   }
   if (step.kind === "choose") {
@@ -79,8 +79,16 @@ function Action({ api, settings, opened, keep, toast, step, quiet }: ActionProps
   const turnOn = (): void => {
     setPressed(true);
     run(async () => {
-      keep(await api.setAiModels({ regular: { model: settings.regular.model } }));
-      toast("Chat is on.", { success: true });
+      const change =
+        step.kind === "back_on"
+          ? { enabled: true }
+          : { regular: { model: settings.regular.model } };
+      const after = await api.setAiModels(change);
+      keep(after);
+      // Turned on again, it can still wait for a key, which this line then asks for.
+      if (after.chat === "on") {
+        toast("Chat is on.", { success: true });
+      }
       // This line goes away, so the focus moves to the model that now answers.
       focusModel("regular");
     });

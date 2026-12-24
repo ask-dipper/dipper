@@ -182,7 +182,7 @@ const messageOf = (changed: readonly Changed[]): string =>
   `Change ${changed.map(({ key }) => key).join(", ")}`;
 
 /** The settings both files give together, or a refusal in the files' readers' own words. */
-export function readable(files: Settings["files"]): ClientConfig {
+function readable(files: Settings["files"]): ClientConfig {
   try {
     return clientSettingsOf(files[CONFIG_FILE] ?? "", files[CLIENT_YAML]);
   } catch (error) {

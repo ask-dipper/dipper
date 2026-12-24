@@ -1,10 +1,11 @@
 // The chat in the shell: the top bar's button and ⌘J open and close the popup, which stays
 // open as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask Dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
-// Without chat set up, there is no button and no panel.
+// While chat is off or not set up, Ask says why (shell/ask-off.tsx). A panel already open then stays
+// until the person closes it, so an answer under way ends in it, and takes no new message.
 import { useCurrent, useFocusCount } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
-import { pathOf, type SkillSummary } from "@dipper/core/browser";
+import { pathOf, type ChatOffReason, type SkillSummary } from "@dipper/core/browser";
 import {
   useCallback,
   useEffect,
@@ -14,7 +15,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { reportDraftChanged } from "../data/change-signal.ts";
+import { reportDraftChanged, useChatRefusals } from "../data/change-signal.ts";
 import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
@@ -24,7 +25,7 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { ChatApi } from "./chat-api.ts";
+import { forgetStatus, type ChatApi } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
 import { MentionablesProvider } from "./mentions.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
@@ -58,6 +59,8 @@ interface DockProps {
   /** The person's pinned and recent apps, which a starter names to open. */
   readonly pins: Ids;
   readonly store: OpenAppStore;
+  /** Why chat takes no new message, in a panel that was open as it went off. */
+  readonly off: ChatOffReason | undefined;
   readonly open: boolean;
   readonly opened: boolean;
   readonly onClose: () => void;
@@ -211,6 +214,7 @@ function ChatDock({
   editor,
   pins,
   store,
+  off,
   open,
   opened,
   onClose,
@@ -239,7 +243,8 @@ function ChatDock({
             <MentionablesProvider value={components}>
               <ChatPanel
                 workbook={openedApp?.workbook}
-                {...{ api, chat, copyId, onClose, onLeave, about, starters, fresh }}
+                {...{ api, chat, off, copyId, onClose, onLeave, about, fresh }}
+                starters={off === undefined ? starters : undefined}
               />
             </MentionablesProvider>
           </FeedbackProvider>
@@ -252,16 +257,18 @@ function ChatDock({
 export interface Dock {
   /** Where the app's page reports itself, for the chat to read. */
   readonly store: OpenAppStore;
+  /** Why there is no chat, once the server said so and no panel is open. */
+  readonly off: ChatOffReason | undefined;
   readonly open: boolean;
-  /** Opens or closes the panel. Undefined while chat isn't set up. */
+  /** Opens or closes the panel. Undefined while there is no chat. */
   readonly toggle: (() => void) | undefined;
-  /** Opens the panel on a new conversation. Undefined while chat isn't set up. */
+  /** Opens the panel on a new conversation. Undefined while there is no chat. */
   readonly startNew: (() => void) | undefined;
   /** Whether a conversation that isn't on screen holds a reply the person hasn't read. */
   readonly unread: boolean;
   /** Opens the panel and asks the question in a new conversation, or with "" only opens it. */
   readonly ask: ((text: string) => void) | undefined;
-  /** The chat as pages reach it. Undefined while chat isn't set up. */
+  /** The chat as pages reach it. Undefined while there is no chat. */
   readonly page: PageChat | undefined;
   readonly panel: DockProps | undefined;
   /** The page beside the panel, which takes the keyboard when Escape leaves the chat. */
@@ -354,13 +361,31 @@ const UNAVAILABLE = {
   panel: undefined,
 };
 
+/** Whether chat takes messages, and why not once the server said so. */
+function useAvailable(api: ChatApi): {
+  readonly available: boolean;
+  readonly off: ChatOffReason | undefined;
+} {
+  // Coming back to the tab asks the server again, since an admin may have turned chat on or off
+  // elsewhere. This listener comes first, so the count below finds the kept answer dropped.
+  useEffect(() => {
+    window.addEventListener("focus", forgetStatus);
+    return () => {
+      window.removeEventListener("focus", forgetStatus);
+    };
+  }, []);
+  const load = useLoad(api.status, { again: useFocusCount() + useChatRefusals() });
+  if (load.state !== "loaded") {
+    return { available: false, off: undefined };
+  }
+  const { available, reason = "not_set_up" } = load.value;
+  return { available, off: available ? undefined : reason };
+}
+
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
-  // Coming back to the tab asks again. While chat is off that reaches the server, since an admin may
-  // have turned it on elsewhere.
-  const load = useLoad(api.status, { again: useFocusCount() });
+  const { available, off } = useAvailable(api);
   const { setPage, leave } = usePage();
-  const available = load.state === "loaded" && load.value.available;
   const { open, opened, setOpen, toggle, close } = useDockChatState();
   const list = useConversations(available ? api : undefined);
   const session = useChatSession(api, store, list.refresh);
@@ -383,23 +408,26 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     }),
     [conversations, list.failure, ask, pick, askAbout],
   );
-  if (!available) {
-    return { ...UNAVAILABLE, store, setPage, listMetrics: api.metrics };
+  if (!available && !open) {
+    return { ...UNAVAILABLE, off, store, setPage, listMetrics: api.metrics };
   }
   return {
+    off: undefined,
     store,
     open,
     toggle,
     startNew,
     unread: conversations?.some(({ unread }) => unread) ?? false,
-    ask: askText,
-    page,
+    // Pages and search ask only while chat can answer.
+    ask: available ? askText : undefined,
+    page: available ? page : undefined,
     listMetrics: api.metrics,
     setPage,
     panel: {
       api,
       ...person,
       store,
+      off,
       open,
       opened,
       onClose: close,

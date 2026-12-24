@@ -15,6 +15,9 @@ export const ROLE_NAMES: Readonly<Record<AiRole, string>> = {
 /** Where TypeSafe answers for Jev. */
 export const TYPESAFE_URL = "https://api.typesafe.ai";
 
+/** Where people make a TypeSafe key (https://docs.typesafe.ai/introduction/quickstart). */
+export const TYPESAFE_KEYS_URL = "https://console.typesafe.ai/keys";
+
 /** The provider half of provider/model. */
 export const providerId = (model: string): string => model.slice(0, model.indexOf("/"));
 

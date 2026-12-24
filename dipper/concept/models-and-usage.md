@@ -12,6 +12,7 @@ Pi Durable gets AI models from pi-ai, so an AI model is a `provider/model` name 
 ```yaml
 # acme-dipper/dipper.config.yaml (excerpt)
 models:
+  # enabled: false                      # an admin turned chat off; leave out for on
   primary: fireworks/deepseek-<version>
   fast: openai/gpt-<version>              # optional: a cheaper model for simple chats and summaries
   fallback: anthropic/claude-<version>
@@ -31,7 +32,7 @@ usage: { fair_use: 50, ceiling: 150, per_person: 20, people: { sam@acme.com: 40 
 
 `models.thinking` sets the default for new chats (off, minimal, low, medium, high, xhigh, or max). A server `--thinking` value takes precedence; without either, the default is high. Dipper adjusts it to a level supported by the conversation’s model. A model without reasoning has no picker. The setting does not select a fallback model. Deeper thinking can spend the monthly allowance sooner. The same fair-use accounting and ceiling apply regardless of thinking level or speed.
 
-`models.primary` is optional. A `models` block without it runs on Dipper's default primary model, which the code names. Without a `models` block or a server `--model`, chat is off. The app calls the primary model the regular one.
+`models.primary` is optional. A `models` block without it runs on Dipper's default primary model, which the code names. Without a `models` block or a server `--model`, chat isn't set up. The app calls the primary model the regular one.
 
 ### Providers and keys
 
@@ -54,11 +55,23 @@ An admin brings the client's own keys, for the providers Dipper comes with or fo
 
 - **The list comes from the provider.** `ai.model.list` reads it with the key, then adds the name, price, and limits Dipper knows. When the provider gives no list, it says why and shows the models Dipper knows. A model that isn't listed can be typed by name.
 - **A model Dipper doesn't know needs its price,** per million tokens, since the limits below count with it. It is saved with the provider. A server the client runs itself can cost 0.
-- **`ai.models.set`** chooses the primary and fast models, whether simple conversations go to the fast one, and how long each thinks. Only from a provider that is ready: it has a key, or takes none. Choosing a primary model turns chat on. It works on the page, in chat, where it always asks, and on the developer profile of [external MCP](external-mcp.md#profiles).
+- **`ai.models.set`** chooses the primary and fast models, whether simple conversations go to the fast one, how long each thinks, and whether [chat is on at all](#turning-chat-off). Models come only from a provider that is ready: it has a key, or takes none. Choosing the first primary model turns chat on. It works on the page, in chat, where it always asks, and on the developer profile of [external MCP](external-mcp.md#profiles).
 - **Try it** asks a model one tiny question and says how fast it answered and what it cost, which counts toward the month.
 - **The rest of `models`,** such as the backup model and the router's numbers, is changed with `settings.set`, by admins. It never turns chat on, and a backup model needs a provider that is ready, a known price, and the same host limit.
 - **No restart.** Models, addresses, and keys are read again at the next message, routine, or summary. A run under way finishes. A conversation keeps the model it has, so a new primary model is for new conversations. One whose model can no longer answer, since its provider or key is gone, moves to the primary model at its next message.
 - **A server started with `--model`** runs on that model until whoever hosts Dipper removes the flag, and the page says so.
+
+### Turning chat off
+
+An admin can turn AI chat off for the whole workspace, and on again, without losing models, keys or limits. It is `models.enabled: false` in `dipper.config.yaml`, set by `ai.models.set` and committed as the admin. Left out, chat is on.
+
+- **What stops.** No new message, answer, [routine](routines.md), or app summary starts, for anyone, in any open conversation, without a restart. An answer already under way finishes, and its person can still stop it. A chat panel that is open stays to read until it is closed, and says why it takes no message. Everything that needs no AI goes on.
+- **What is kept.** Conversations, routines, models, keys and limits. They come back when chat is on again. A routine whose time passed in the last week then runs once, however many times it missed. A one-off more than a week late is paused with that reason.
+- **Off stays off.** Choosing models or entering keys while chat is off doesn't turn it on. Turning it on needs a chosen model, which a workspace that turned it off has.
+- **Admins can still try a model** while chat is off.
+- **It isn't leaving the host's key.** Off or on, the [caps](#caps) hold as they are: turning chat off frees no limit held for the host.
+- **A server started with `--model`** keeps answering. Like the other choices, the switch counts once the server is started without one.
+- **Who.** An admin, on the page, where turning off asks first and turning on doesn't, in chat, where both ask, with the command line, or on the developer profile of [external MCP](external-mcp.md#profiles). Chat that is off can't turn itself on. A routine can't do either.
 
 ### Routing the first message
 

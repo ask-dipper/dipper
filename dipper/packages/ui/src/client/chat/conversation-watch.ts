@@ -24,6 +24,8 @@ interface WatchCallbacks {
   readonly onOpenConversation: (conversationId: string) => void;
   readonly onOpen: () => void;
   readonly effects: ConversationEffects | undefined;
+  /** Whether the view was kept from an earlier watch, which may have missed the end of a run. */
+  readonly kept: boolean;
 }
 
 function createHistoryLoader(
@@ -78,15 +80,18 @@ export function watchConversation(
   callbacks: WatchCallbacks,
 ): ConversationWatch {
   let live = true;
-  let opens = 0;
-  const { effects } = callbacks;
+  const { effects, kept } = callbacks;
+  // A new watch's first "idle" may come before the message just sent starts its run.
+  let trustsIdle = kept;
+  let opened = false;
   const { load, cancel } = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
   const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
     onOpen: () => {
       if (!live) {
         return;
       }
-      opens += 1;
+      trustsIdle ||= opened;
+      opened = true;
       callbacks.dispatch({ type: "connection", connected: true });
       load();
       callbacks.onOpen();
@@ -98,7 +103,7 @@ export function watchConversation(
       });
     },
     onEvent: (event) => {
-      if (!live || (event.type === "idle" && opens < 2)) {
+      if (!live || (event.type === "idle" && !trustsIdle)) {
         return;
       }
       if (event.type === "open_conversation") {

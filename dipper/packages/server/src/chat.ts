@@ -1,7 +1,7 @@
 // The chat's API (concept/chat.md): a person's conversations with the in-app agent, and each
 // conversation's events as server-sent events. Conversations are private, so someone else's answers
-// as if it didn't exist. Until an admin chooses an AI model, every route but the status says chat
-// isn't set up.
+// as if it didn't exist. Until an admin chooses an AI model, and while one has turned chat off, the
+// routes say why there is no chat: all but the status, and the ones that read an open conversation or stop its answer.
 import { addAbortListener } from "node:events";
 import {
   ApprovalRefused,
@@ -23,11 +23,13 @@ import {
 import {
   ANSWER,
   capturePage,
+  CHAT_OFF,
   CommandError,
   failure,
   personKey,
   Rating,
   type Capture,
+  type ChatOffReason,
   type FeedbackStore,
   type RenderScope,
 } from "@dipper/core";
@@ -42,9 +44,6 @@ import { errorName, log } from "./telemetry/log.ts";
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_CLI = "The CLI reaches conversations through its commands. Run dipper help conversation.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
-
-const NOT_SET_UP =
-  "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.";
 
 const CreateConversation = Type.Object(
   {
@@ -101,36 +100,38 @@ const NO_PNG =
 export function chatRoutes(options: ChatOptions): Router {
   const router = Router();
   const asPerson = (handler: Handler) => route(options, handler);
+  // A panel left open keeps the conversation it shows, and an answer under way ends in it.
+  const evenOff = (handler: Handler) => route(options, handler, { evenOff: true });
 
   router.get("/api/chat", async (request, response) => {
     done(response, await chatStatus(options, request));
   });
   router.get("/api/chat/conversations", asPerson(listConversations));
   router.post("/api/chat/conversations", asPerson(createConversation));
-  router.get("/api/chat/conversations/:id", asPerson(getConversation));
+  router.get("/api/chat/conversations/:id", evenOff(getConversation));
   router.get(
     "/api/chat/conversations/:id/answers/:callId",
-    route(options, getShownAnswer, { allowRender: true }),
+    route(options, getShownAnswer, { allowRender: true, evenOff: true }),
   );
   router.delete("/api/chat/conversations/:id", asPerson(deleteConversation));
 
   // Register HEAD first so Express doesn't open a second stream for a sign-in check.
-  router.head("/api/chat/conversations/:id/events", asPerson(checkSignIn));
-  router.get("/api/chat/conversations/:id/events", asPerson(sendEvents(options.shutdown)));
-  router.get("/api/chat/conversations/:id/answers/:callId/png", asPerson(answerPng(options)));
-  router.get("/api/chat/conversations/:id/images/:ref", asPerson(sendImage));
+  router.head("/api/chat/conversations/:id/events", evenOff(checkSignIn));
+  router.get("/api/chat/conversations/:id/events", evenOff(sendEvents(options.shutdown)));
+  router.get("/api/chat/conversations/:id/answers/:callId/png", evenOff(answerPng(options)));
+  router.get("/api/chat/conversations/:id/images/:ref", evenOff(sendImage));
 
   router.patch("/api/chat/conversations/:id", asPerson(updateConversation));
   router.post("/api/chat/conversations/:id/messages", asPerson(sendMessage));
   router.post("/api/chat/conversations/:id/answers", asPerson(answerQuestions));
-  router.post("/api/chat/conversations/:id/read", asPerson(markRead));
-  router.post("/api/chat/conversations/:id/abort", asPerson(abortRun));
-  router.post("/api/chat/conversations/:id/messages/:requestId/withdraw", asPerson(withdraw));
+  router.post("/api/chat/conversations/:id/read", evenOff(markRead));
+  router.post("/api/chat/conversations/:id/abort", evenOff(abortRun));
+  router.post("/api/chat/conversations/:id/messages/:requestId/withdraw", evenOff(withdraw));
 
-  router.get("/api/chat/conversations/:id/feedback", asPerson(getFeedback(options.feedback)));
+  router.get("/api/chat/conversations/:id/feedback", evenOff(getFeedback(options.feedback)));
   router.post(
     "/api/chat/conversations/:id/feedback/:answer",
-    asPerson(rateAnswer(options.feedback)),
+    evenOff(rateAnswer(options.feedback)),
   );
   return router;
 }
@@ -146,6 +147,12 @@ function bodyOf<T extends TSchema>(schema: T, request: Request): Static<T> {
   }
   return body;
 }
+
+/** The reply when no model can answer: chat went off, or an admin has a key or a model to set. */
+const notReady = ({ off, message }: ModelNotReady) => ({
+  status: 503,
+  body: failure(off === undefined ? "upstream" : "not_set_up", message),
+});
 
 /** The reply to an error a route expects, or undefined for one that is a crash. */
 function refusalOf(
@@ -164,9 +171,8 @@ function refusalOf(
   if (error instanceof UsageCeilingReached) {
     return { status: 429, body: failure("forbidden", error.message) };
   }
-  // An admin has a key or a model to set, which the message says.
   if (error instanceof ModelNotReady) {
-    return { status: 503, body: failure("upstream", error.message) };
+    return notReady(error);
   }
   // An answer's PNG the headless browser couldn't draw.
   if (error instanceof CommandError) {
@@ -201,31 +207,47 @@ function credentialRefusal(
   return undefined;
 }
 
-/** The agent, while a model is chosen for it. An admin may have chosen one since the last request. */
-async function agentIfOn(agent: Agent | undefined): Promise<Agent | undefined> {
-  await agent?.refresh();
-  return agent?.available() === true ? agent : undefined;
+interface RouteOptions {
+  /** Whether a render token may read it. */
+  readonly allowRender?: boolean;
+  /** Whether it works while chat is off, as reading a conversation or stopping its answer does. */
+  readonly evenOff?: boolean;
+}
+
+/** The agent, or why there is no chat. An admin may have turned it on or off since the last request. */
+async function agentNow(
+  agent: Agent | undefined,
+  { evenOff = false }: RouteOptions = {},
+): Promise<Agent | ChatOffReason> {
+  if (agent === undefined) {
+    return "not_set_up";
+  }
+  if (evenOff) {
+    return agent;
+  }
+  await agent.refresh();
+  return agent.offReason() ?? agent;
 }
 
 /**
  * Run a conversation handler as the person. A personal API token only reads and
  * the agent can make changes. A render token may only read the answer it was minted to draw.
  */
-function route(options: ChatOptions, handler: Handler, { allowRender = false } = {}) {
+function route(options: ChatOptions, handler: Handler, settings: RouteOptions = {}) {
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     const person = await options.whoIs(request);
     if (person === undefined) {
       refuseNobody(response, options.signsIn);
       return;
     }
-    const denied = credentialRefusal(person, request, allowRender);
+    const denied = credentialRefusal(person, request, settings.allowRender === true);
     if (denied !== undefined) {
       response.status(403).json(failure("forbidden", denied));
       return;
     }
-    const agent = await agentIfOn(options.agent);
-    if (agent === undefined) {
-      response.status(503).json(failure("upstream", NOT_SET_UP));
+    const agent = await agentNow(options.agent, settings);
+    if (typeof agent === "string") {
+      response.status(503).json(failure("not_set_up", CHAT_OFF[agent]));
       return;
     }
     try {
@@ -433,9 +455,9 @@ function rateAnswer(feedback: FeedbackStore): Handler {
 }
 
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
-  const agent = await agentIfOn(options.agent);
-  if (agent === undefined) {
-    return { available: false, images: false };
+  const agent = await agentNow(options.agent);
+  if (typeof agent === "string") {
+    return { available: false, reason: agent, images: false };
   }
   const person = await options.whoIs(request);
   const chats = isInteractive(person);

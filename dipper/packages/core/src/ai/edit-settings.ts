@@ -342,7 +342,7 @@ async function checkPriced(context: Context, config: AiConfig, model: string): P
 
 interface RoleChange {
   readonly key: "primary" | "fast";
-  /** The model the role has, undefined while chat is off. */
+  /** The model the role has, undefined until chat is set up. */
   readonly now: string | undefined;
   readonly byDefault: string;
   readonly choice: Choice | null | undefined;
@@ -392,13 +392,47 @@ export async function checkBackup(
   await checkPriced(context, config, model);
 }
 
+/** Turns chat on or off. On is what the file means by saying nothing. */
+function switchChat(doc: Document, enabled: boolean | undefined): void {
+  if (enabled === true) {
+    removeIn(doc, ["models", "enabled"]);
+  } else if (enabled === false) {
+    doc.setIn(["models", "enabled"], false);
+  }
+}
+
+/** The commit's line, which says so when chat was turned on or off and nothing else changed. */
+function changeOf({ enabled, ...others }: AiModelsInput): string {
+  return enabled === undefined || Object.keys(others).length > 0
+    ? "Change AI models"
+    : `Turn AI chat ${enabled ? "on" : "off"}`;
+}
+
+/** Refuses to change anything of a chat nobody chose a regular model for, but to choose one. */
+function checkSetUp(
+  { models }: AiConfig,
+  { regular, enabled }: AiModelsInput,
+  pinnedModel: string | undefined,
+): void {
+  if (models !== undefined || regular !== undefined) {
+    return;
+  }
+  if (enabled !== false) {
+    throw new CommandError("conflict", "Choose the regular model first, which turns chat on.");
+  }
+  throw new CommandError(
+    "conflict",
+    pinnedModel === undefined
+      ? "Chat isn't set up, so there is nothing to turn off."
+      : `Chat runs on ${pinnedModel}, which the server was started with, and nobody chose a regular model yet. Choose one first, then turn chat off.`,
+  );
+}
+
 /** Saves the choices, committed as the person. A field left out stays as it is. */
 export async function setModels(context: Context, input: AiModelsInput): Promise<void> {
   const edit = async (doc: Document, config: AiConfig) => {
     const { models } = config;
-    if (models === undefined && input.regular === undefined) {
-      throw new CommandError("conflict", "Choose the regular model first, which turns chat on.");
-    }
+    checkSetUp(config, input, context.aiCatalog?.pinnedModel);
     const now = models === undefined ? undefined : roleModels(config);
     const wanted = input.routing ?? routingIn(doc);
     await chooseModel(doc, context, config, {
@@ -419,7 +453,8 @@ export async function setModels(context: Context, input: AiModelsInput): Promise
     if (routingIn(doc) !== wanted) {
       doc.setIn(["models", "router", "sample_rate"], wanted ? 1 : 0);
     }
-    return { message: "Change AI models", result: undefined };
+    switchChat(doc, input.enabled);
+    return { message: changeOf(input), result: undefined };
   };
   await editClientConfig(context, edit, aroundModels(context));
 }
