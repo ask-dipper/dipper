@@ -64,6 +64,7 @@ export const datasetRun = defineCommand({
   ),
   output: DatasetResult,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async (input, context) => {

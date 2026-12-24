@@ -31,6 +31,7 @@ export const appFilters = defineCommand({
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: FilterPicker,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async ({ app, draft }, context) => {

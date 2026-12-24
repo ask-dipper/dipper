@@ -36,6 +36,7 @@ export const metricList = defineCommand({
   ),
   output: MetricList,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async ({ include_unlisted, include_calculation }, context) => {

@@ -24,6 +24,7 @@ export const skillList = defineCommand({
   input: NOTHING,
   output: Type.Array(SkillSummary),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({
     result: (await skillsFor(context)).map(summaryOf),
@@ -41,6 +42,7 @@ export const skillGet = defineCommand({
     instructions: Type.String(),
   }),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ name }, context) => {
     const skill = await findSkill(name, context);

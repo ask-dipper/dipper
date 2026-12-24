@@ -14,6 +14,7 @@ export const queryRun = defineCommand({
   toolInput: QueryToolInput,
   output: QueryResult,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async (input, context) => runQuery(input, context),

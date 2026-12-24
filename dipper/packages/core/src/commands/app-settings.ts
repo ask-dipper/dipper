@@ -15,6 +15,7 @@ export const appSet = defineCommand({
   input: Type.Object({ app: AppId, ...SettingsInput }, strict),
   output: AppSettingsResult,
   effects: "write",
+  mcp: "analyst",
   // Admins lock and hand over apps whatever their role; the change checks who may make each setting.
   role: "editor",
   orAdmin: true,

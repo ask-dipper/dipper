@@ -26,6 +26,7 @@ export const hubList = defineCommand({
   input: Type.Object({}, strict),
   output: Type.Array(HubSummary),
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async (_input, context) => ({ result: await listSummaries(context) }),
@@ -38,6 +39,7 @@ export const hubGet = defineCommand({
   input: Type.Object({ hub: HubId }, strict),
   output: LiveHub,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ hub: id }, context) => {
     const {
@@ -167,6 +169,7 @@ export const hubSave = defineCommand({
   input: Hub,
   output: HubSummary,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async (hub, context) => {
     await changeRepoFile(context, hubFile(hub.id), async (before) => {
@@ -195,6 +198,7 @@ export const hubRemove = defineCommand({
   input: Type.Object({ hub: HubId }, strict),
   output: Type.Object({ hub: HubId }, strict),
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async ({ hub: id }, context) => {
     await changeRepoFile(context, hubFile(id), async () => {

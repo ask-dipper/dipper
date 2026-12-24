@@ -71,6 +71,7 @@ export const viewScreenshot = defineCommand({
   ),
   output: Screenshot,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (input, context) => {
     const draft = input.draft === true;

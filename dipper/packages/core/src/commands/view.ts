@@ -156,6 +156,7 @@ export const viewOpen = defineCommand({
   input: ViewOpen,
   output: ViewOpened,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (input, context) => {
     checkDetails(input);

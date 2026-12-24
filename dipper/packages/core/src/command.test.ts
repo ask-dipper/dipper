@@ -23,6 +23,7 @@ function echo(role: "viewer" | "editor", run: Run) {
     input: Type.Object({ text: Type.String() }, { additionalProperties: false }),
     output: Type.String(),
     effects: "read",
+    mcp: false,
     role,
     run: async ({ text }) => ({ result: await run(text) }),
   });
@@ -87,6 +88,7 @@ describe("a command only a support account may run", () => {
       input: Type.Object({ text: Type.String() }, { additionalProperties: false }),
       output: Type.String(),
       effects: "external",
+      mcp: false,
       role,
       support: true,
       run: async ({ text }) => ({ result: await run(text) }),

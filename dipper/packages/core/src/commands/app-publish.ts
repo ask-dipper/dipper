@@ -61,6 +61,7 @@ export const appPublish = defineCommand({
   ),
   output: Published,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async ({ app: id, version, acknowledge }, context) => {
     const { app, ...published } = (await isCustomApp(context, id))
@@ -91,6 +92,7 @@ export const appHistory = defineCommand({
   input: Type.Object({ app: AppId }, strict),
   output: Type.Array(PublishedVersion),
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
@@ -128,6 +130,7 @@ export const appRestoreVersion = defineCommand({
   ),
   output: DraftView,
   effects: "write",
+  mcp: "analyst",
   draft: true,
   role: "editor",
   run: async ({ app: id, commit, replace = false, version }, context) => {

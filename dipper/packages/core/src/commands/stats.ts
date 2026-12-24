@@ -10,7 +10,7 @@ import {
   SeriesInput,
 } from "../stats/schema.ts";
 
-const common = { output: AnalysisResult, effects: "read", role: "viewer" } as const;
+const common = { output: AnalysisResult, effects: "read", mcp: "analyst", role: "viewer" } as const;
 export const statisticsCommands = [
   defineCommand({
     ...common,

@@ -92,6 +92,7 @@ export const appTableFind = defineCommand({
   ),
   output: TableFindResult,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (input, context) => ({ result: await findCustomRecords(context, input) }),
 });
