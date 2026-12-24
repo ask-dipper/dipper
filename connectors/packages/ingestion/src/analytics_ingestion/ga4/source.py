@@ -62,6 +62,7 @@ from analytics_ingestion.ga4.model import (
 from analytics_ingestion.ga4.source_declaration import SETTINGS as GA4
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
 from analytics_ingestion.kit.parse import json_object
+from analytics_ingestion.kit.redaction import redact_request
 from analytics_ingestion.kit.schema import DECIMAL_SCALE
 from analytics_ingestion.kit.settings_file import json_value, text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
@@ -109,11 +110,11 @@ def check(response: requests.Response, *_: object, **__: object) -> None:
         body = None
     details = json_object((json_object(body) or {}).get("error")) or {}
     path = urlsplit(response.url).path
-    raise Ga4Error(
+    message = (
         f"GA4 {path} returned HTTP {response.status_code}: "
-        f"{details.get('message', response.reason)}",
-        response=response,
+        f"{details.get('message', response.reason)}"
     )
+    raise Ga4Error(redact_request(message, response.request), response=response)
 
 
 def windowed(time_zone: str) -> WindowedSource:
