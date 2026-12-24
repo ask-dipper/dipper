@@ -92,7 +92,7 @@ describe("draft.publish of a metric against Cube", () => {
     before = await fileNow();
     const commit = await lastCommit();
     const { filter: _none, ...unfiltered } = BIG;
-    await draft({ ...unfiltered, type: "sum", sql: "no_such_column" });
+    await draft({ ...unfiltered, type: "sum", sql: "channel" });
     const published = await run("dev@acme.com", "draft.publish", METRIC_DRAFT);
     expect(published.ok ? "" : published.error.message).toContain(
       "Cube couldn't run orders.stack_test_big_orders, so nothing was published.",
@@ -153,7 +153,10 @@ describe("a segment against Cube", () => {
   it("saves nothing when Cube can't run the segment", async () => {
     before = await fileNow();
     const commit = await lastCommit();
-    await run("dev@acme.com", "segment.draft", { ...BIG_SEGMENT, sql: "no_such_column > 1" });
+    await run("dev@acme.com", "segment.draft", {
+      ...BIG_SEGMENT,
+      sql: "date_trunc('day', {CUBE}.channel) > 1",
+    });
     const published = await run("dev@acme.com", "draft.publish", SEGMENT_DRAFT);
     expect(published.ok ? "" : published.error.message).toContain(
       "Cube couldn't run orders.stack_test_big, so nothing was published.",

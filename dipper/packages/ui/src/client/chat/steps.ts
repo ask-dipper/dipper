@@ -129,6 +129,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "cube.change": ["Changed a cube", "Changing a cube"],
   "cube.get": ["Read a cube's file", "Reading a cube's file"],
   "cube.edit": ["Saved a draft of a cube's file", "Saving a draft of a cube's file"],
+  "cube.review": ["Saved a review of a cube's columns", "Saving a review of a cube's columns"],
   "cube.remove": ["Removed a cube", "Removing a cube"],
   "model.rename": ["Changed a name in queries", "Changing a name in queries"],
   "cube.join.preview": ["Checked a join between cubes", "Checking a join between cubes"],

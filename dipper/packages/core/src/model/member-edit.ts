@@ -6,8 +6,8 @@
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parseDocument, type Document, type YAMLMap } from "yaml";
-import type { PolicyEntry } from "./model.ts";
+import { isNode, parseDocument, type Document, type YAMLMap } from "yaml";
+import type { ModelCube, PolicyEntry } from "./model.ts";
 import {
   byHand,
   insertAfter,
@@ -225,4 +225,26 @@ function metaChanges({ aliases, icon, unlisted }: Wording): MetaChanges {
     ...(icon === undefined ? {} : { icon }),
     ...(unlisted === undefined ? {} : { unlisted: unlisted ? true : undefined }),
   };
+}
+
+/**
+ * The file's text with a member Dipper adds named on every line of the cube's policy that lists
+ * its members, since a member no line lists is one nobody sees. A line that lists none stays.
+ */
+export function listMember(text: string, cube: ModelCube, member: string): string {
+  const policy = cube.access_policy ?? [];
+  const listed = policy.map((entry) => {
+    const includes = entry.member_level?.includes;
+    return Array.isArray(includes) && includes.length > 0 && !includes.includes(member)
+      ? { ...entry, member_level: { ...entry.member_level, includes: [...includes, member] } }
+      : entry;
+  });
+  return isDeepStrictEqual(listed, policy) ? text : editPolicy(text, cube.name, listed);
+}
+
+/** Whether there are comments inside the cube's value at this path, which a rewrite would lose. */
+export function hasComments(text: string, cubeName: string, path: readonly string[]): boolean {
+  const node = cubeMap(text, cubeName).item.getIn(path, true);
+  const range = isNode(node) ? node.range : undefined;
+  return range ? /(?:^|\s)#/u.test(text.slice(range[0], range[2])) : false;
 }

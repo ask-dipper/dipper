@@ -4,6 +4,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import type { Located } from "../model/model.ts";
+import { editCube } from "../model/member-edit.ts";
 import { runInCube } from "../model/publish.ts";
 import { addMember, type Measure, type Place } from "../model/write.ts";
 
@@ -21,17 +22,30 @@ export function keyMeasures(sql: string, rowsWhere?: string): [Measure, Measure]
     {
       name: ROWS,
       type: "count",
-      ...(rowsWhere === undefined ? {} : { filters: [{ sql: rowsWhere }] }),
+      // Cube counts the key where a count names nothing, which skips a row without one.
+      ...(rowsWhere === undefined ? {} : { sql: "1", filters: [{ sql: rowsWhere }] }),
     },
     { name: KEYS, sql, type: "count_distinct" },
   ];
 }
 
-/** Add the two private measures to a copy of an existing cube's file. */
-export function withKeyCounts({ file, text, cube }: Located, sql: string): KeyCheck {
-  const [rows, keys] = keyMeasures(sql);
+/**
+ * Add the two private measures to a copy of an existing cube's file. The copy has no access
+ * policy, so one that lists its members can't hide the counts. With `rowsWhere`, only those rows
+ * are counted, as a side of a join whose empty keys simply match nothing.
+ */
+export function withKeyCounts(
+  { file, text, cube }: Located,
+  sql: string,
+  rowsWhere?: string,
+): KeyCheck {
+  const [rows, keys] = keyMeasures(sql, rowsWhere);
   const place: Place = { cube: cube.name, list: "measures" };
-  return { file, cube: cube.name, text: addMember(addMember(text, place, rows), place, keys) };
+  const open = editCube(text, cube.name, {
+    own: { access_policy: undefined, public: undefined },
+    meta: {},
+  });
+  return { file, cube: cube.name, text: addMember(addMember(open, place, rows), place, keys) };
 }
 
 /** The mart's rows and the key's distinct values, as Cube counts them from the draft. */

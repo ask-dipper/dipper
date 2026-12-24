@@ -6,6 +6,7 @@ import { nameOf } from "../metrics/draft.ts";
 import { AudienceDraftBody, type AudienceDraft } from "./audience-draft.ts";
 import { CubeDraftBody, type CubeDraft } from "./draft.ts";
 import { CubeEditBody, type CubeEditDraft } from "./edit-draft.ts";
+import { ReviewDraftBody, type ReviewDraft } from "./review-draft.ts";
 import { type ViewDraft, ViewDraftBody } from "./view-draft.ts";
 import { ViewEditBody, type ViewEditDraft } from "./view-edit-draft.ts";
 
@@ -14,6 +15,7 @@ declare module "../drafts/stores.ts" {
     cube: CubeDraftBody;
     "cube.access": AudienceDraftBody;
     "cube.edit": CubeEditBody;
+    "cube.review": ReviewDraftBody;
     "cube.view": ViewDraftBody;
     "cube.view.edit": ViewEditBody;
   }
@@ -28,6 +30,13 @@ export const CUBE_DRAFTS: Drafts<CubeDraft> = {
 export const AUDIENCE_DRAFTS: Drafts<AudienceDraft> = {
   ...draftStorage("cube.access", "cube-audiences", fits(AudienceDraftBody)),
   nameOf: ({ cube }) => cube,
+};
+
+/** The reviews of what is known of a cube's columns, one per cube, saved by cube.review. */
+export const REVIEW_DRAFTS: Drafts<ReviewDraft> = {
+  ...draftStorage("cube.review", "cube-reviews", fits(ReviewDraftBody)),
+  nameOf: ({ cube }) => cube,
+  command: "cube.review",
 };
 
 /** The drafts of Cube views, one per view, kept by the view's name. */

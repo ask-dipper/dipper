@@ -96,6 +96,8 @@ it("checks both geographic levels against the warehouse before installing them",
     `cubes:
   - name: geo_sales
     sql: SELECT * FROM (VALUES (1,'AL','01001'),(2,'DC','11001')) sales(id,abbreviation,fips)
+    meta:
+      source_columns: [{ name: abbreviation, pii: false }, { name: fips, pii: false }]
     measures:
       - name: count
         type: count

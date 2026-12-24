@@ -1,8 +1,10 @@
 // Which groups see a new metric (concept/metrics.md#adding-a-metric): only those that already see
 // everything it is built from, so a metric can't show a group data its cube's access policy hides.
 import { CommandError } from "../errors.ts";
+import { recordedFacts, sameColumn, unreviewed, type ReadFacts } from "./column-facts.ts";
 import { membersOf, sqlOf, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
 import { EVERYONE, isPersonal, sees } from "./policy.ts";
+import { warehouseMarts } from "./warehouse.ts";
 
 /** What a new metric is built from. */
 interface Sources {
@@ -37,20 +39,40 @@ function seesColumn(cube: ModelCube, group: string, column: string): boolean {
 export interface Peer {
   readonly cube: ModelCube;
   readonly nameOf: (column: string) => string | undefined;
+  /**
+   * Set when only a table named in SQL written by hand links the two, so the names may not mean
+   * the same column. It can mark one personal, and says nothing of which groups see it.
+   */
+  readonly flagsOnly?: boolean;
 }
 
 /** Whether every peer lets the group read the column, where it reads it. */
 export const peersShow = (peers: readonly Peer[], group: string, column: string): boolean =>
-  peers.every(({ cube, nameOf }) => {
+  peers.every(({ cube, nameOf, flagsOnly }) => {
     const name = nameOf(column);
-    return name === undefined || seesColumn(cube, group, name);
+    return flagsOnly === true || name === undefined || seesColumn(cube, group, name);
+  });
+
+/** Whether the cube's own review of its columns marks this one as personal data. */
+function markedIn(cube: ModelCube, column: string): boolean {
+  const [own] = warehouseMarts(cube);
+  return [...recordedFacts(cube), ...(own?.columns ?? [])].some(
+    ({ name, pii }) => pii === true && sameColumn(name, column),
+  );
+}
+
+/** The peers whose own review or definition marks the column as personal data, by name. */
+export const peersMarking = (peers: readonly Peer[], column: string): string[] =>
+  peers.flatMap(({ cube, nameOf }) => {
+    const name = nameOf(column);
+    return name !== undefined && markedIn(cube, name) ? [cube.name] : [];
   });
 
 /** Whether a peer flags the column as personal data, where it reads it. */
 export const peersFlag = (peers: readonly Peer[], column: string): boolean =>
   peers.some(({ cube, nameOf }) => {
     const name = nameOf(column);
-    return name !== undefined && personalIn(cube, [name]).length > 0;
+    return name !== undefined && (markedIn(cube, name) || personalIn(cube, [name]).length > 0);
   });
 
 /** The columns among these that a member of the cube flagged as personal data reads. */
@@ -70,20 +92,33 @@ function customerDetails(names: readonly string[]): CommandError {
   );
 }
 
-/** Throws when a column holds customer details, which Dipper metrics and segments may not read. */
-function refusePersonal({ home, sources, peers = [], personalMartColumns }: Asked): void {
+/**
+ * Throws when a column holds customer details, which Dipper metrics and segments may not read, or
+ * when nobody has said whether it does.
+ */
+function refusePersonal({ home, sources, peers = [], facts }: Asked): void {
   const { columns } = sources;
   const here = new Set(personalIn(home, columns));
   const personal = columns.filter(
     (column) =>
       here.has(column) ||
-      personalMartColumns?.has(column.toLowerCase()) === true ||
+      facts?.personal.has(column.toLowerCase()) === true ||
       peersFlag(peers, column),
   );
   if (personal.length > 0) {
     throw customerDetails(personal);
   }
+  if (facts !== undefined && facts.unreviewed.length > 0 && home.extends === undefined) {
+    throw unreviewed(home.name, facts.unreviewed);
+  }
 }
+
+/** Refuses a member that reads a cube with `extends`, whose columns and policy are elsewhere. */
+export const extendsAnother = (cube: string, noun: "metric" | "dimension"): CommandError =>
+  new CommandError(
+    "invalid_file",
+    `The ${cube} cube extends another cube, so Dipper can't tell who sees what it reads. Add the ${noun} with cube.edit, which changes the file itself.`,
+  );
 
 /**
  * Throws when a member a metric names holds customer details, or when a cube it reads takes
@@ -103,10 +138,7 @@ function refuseUnread(
     (cube) => cube.extends !== undefined,
   );
   if (inherited !== undefined) {
-    throw new CommandError(
-      "invalid_file",
-      `The ${inherited.name} cube extends another cube, so Dipper can't tell who sees what it reads. Add the metric with cube.edit, which changes the file itself.`,
-    );
+    throw extendsAnother(inherited.name, "metric");
   }
   const personal = named
     .filter(({ cube, name }) =>
@@ -146,8 +178,8 @@ export interface Asked {
   readonly narrowed?: readonly string[] | undefined;
   /** A peer cube's restricted columns keep their audience in this cube. */
   readonly peers?: readonly Peer[];
-  /** Columns dbt flags as personal data, by lowercase name. */
-  readonly personalMartColumns?: ReadonlySet<string>;
+  /** What is known of the columns it reads. Left out for a dimension, whose planner checks them. */
+  readonly facts?: ReadFacts;
   /** A dimension can be flagged as personal data by its planner. */
   readonly dimension?: true;
 }
