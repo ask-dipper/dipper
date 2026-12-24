@@ -61,6 +61,8 @@ class TableSpec:
     # Whether an answer without its list is still a page of it, one with no
     # records. Unset, a page without its list fails the read.
     listless: Callable[[object], bool] | None = None
+    # What sees each response before the check that it holds its list.
+    actions: Sequence[ResponseAction] = ()
     # How the list pages when the client's own paginator does not fit. A
     # paginator object keeps its place, so a source makes one for each read
     # (``dataclasses.replace``); a name such as ``single_page`` can be declared.
@@ -195,19 +197,17 @@ def resource(
     params: Mapping[str, object],
     shape: Callable[[object], Row] | None = None,
     incremental: IncrementalConfig | None = None,
-    actions: Sequence[ResponseAction] = (),
 ) -> EndpointResource:
     """``spec``'s ``rest_api`` resource: its list asked with ``params``, each
     record made a row by ``shape`` (``spec.row`` unless the source adds to
     it), merged on the key when windowed and replaced when a snapshot.
     ``incremental`` bounds a list the API cannot filter by the window; its
-    values come from the window (ADR 0058). ``actions`` see each response
-    before the check that it holds its list."""
+    values come from the window (ADR 0058)."""
     endpoint: Endpoint = {
         "path": spec.path,
         "data_selector": spec.selector,
         "params": dict(params),
-        "response_actions": [*actions, _listing_only(spec)],
+        "response_actions": [*spec.actions, _listing_only(spec)],
     }
     if incremental is not None:
         endpoint["incremental"] = incremental

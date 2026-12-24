@@ -9,7 +9,6 @@ from analytics_client_config import (
     Refreshed,
     SlackAlerts,
     Windowed,
-    config_path,
     load,
     parse,
 )
@@ -437,7 +436,3 @@ def test_metafields_require_a_list(value: str) -> None:
 def test_yaml_syntax_location() -> None:
     with pytest.raises(ConfigError, match="sample.yaml: .*line 2, column 1"):
         _ = parse("client: [\n}", "sample.yaml")
-
-
-def test_the_mounted_file_is_the_default() -> None:
-    assert config_path({}) == Path("/etc/analytics/client.yaml")

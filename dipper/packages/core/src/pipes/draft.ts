@@ -77,7 +77,7 @@ function endpointProblem(endpoint: unknown, where: string): string | undefined {
   }
   return "auth" in endpoint
     ? `${where}.endpoint may not set auth: sign in with client.auth and a setting.`
-    : headersProblem(endpoint.headers, `${where}.endpoint.headers`);
+    : headersProblem(endpoint["headers"], `${where}.endpoint.headers`);
 }
 
 /** Whether the resource names a key. An empty one names none. */
@@ -97,8 +97,8 @@ function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): st
     const written = all.write_disposition;
     const how = isRecord(written) ? written : { disposition: written };
     return (
-      how.disposition === "merge" &&
-      how.strategy !== "scd2" &&
+      how["disposition"] === "merge" &&
+      how["strategy"] !== "scd2" &&
       !hasKey(all, "primary_key") &&
       !hasKey(all, "merge_key")
     );
@@ -116,7 +116,7 @@ export function pipeProblems(draft: PipeDraft): string[] {
     baseUrlProblem(draft),
     keysProblem(draft),
     headersProblem(draft.client.headers, "client.headers"),
-    endpointProblem(draft.resource_defaults?.endpoint, "resource_defaults"),
+    endpointProblem(draft.resource_defaults?.["endpoint"], "resource_defaults"),
     ...draft.resources.map(({ name, endpoint }) => endpointProblem(endpoint, name)),
     strayIn(draft.client.headers, "client.headers"),
     strayIn(draft.client.paginator, "client.paginator"),
