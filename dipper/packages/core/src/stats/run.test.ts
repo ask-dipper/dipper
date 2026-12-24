@@ -394,6 +394,25 @@ it("pages customer traits, reports a deterministic sample, and strips hashed key
   expect(JSON.stringify(received)).not.toContain("customer_key");
 });
 
+it("reads a customer cube of any name, and only that cube", async () => {
+  const shopper = "shoppers.shopper_key";
+  const orders = "shoppers.order_count";
+  const fields = { [shopper]: "string", [orders]: "number" } as const;
+  allow({ ...fields, [trait]: "number" });
+  cube.replies.push(customersReply(fields, [{ [shopper]: "a".repeat(64), [orders]: 2 }]));
+  const run = async (traits: string[]) =>
+    runCommand(
+      "stats.cluster",
+      { query: { dimensions: [shopper, ...traits] }, key: shopper, traits },
+      context,
+    );
+  expect(await run([orders])).toMatchObject({ ok: true });
+  expect(await run([trait])).toMatchObject({
+    ok: false,
+    error: { message: "Select customer traits from the shoppers cube only." },
+  });
+});
+
 it("keeps the customer total and missing traits when reading a page as columns", async () => {
   allow(TRAITS);
   const ids = Array.from({ length: 1500 }, (_, i) => String(i).padStart(64, "0"));

@@ -78,8 +78,9 @@ function checkQuery(query: CubeQuery, key: string): void {
     );
   }
   const selected = [...(query.dimensions ?? []), ...(query.measures ?? [])];
-  if (selected.some((member) => !member.startsWith("customers."))) {
-    throw new CommandError("invalid_input", "Select customer traits from the customers cube only.");
+  const [cube = ""] = key.split(".");
+  if (selected.some((member) => !member.startsWith(`${cube}.`))) {
+    throw new CommandError("invalid_input", `Select customer traits from the ${cube} cube only.`);
   }
 }
 
