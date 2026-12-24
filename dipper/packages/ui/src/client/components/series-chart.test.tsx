@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { chartData, type DatasetResult } from "@dipper/core/browser";
 import { drawChartsWhole } from "../../../test/client/sized-boxes.ts";
 import { SeriesChart } from "./series-chart.tsx";
@@ -82,4 +82,30 @@ it("gives rows whose labels match a bar and a name each", async () => {
   await waitFor(() => {
     expect(new Set(placed("y")).size).toBe(3);
   });
+});
+
+it("shows the new value in an open tooltip when the data refreshes under a still pointer", async () => {
+  const chartOf = (count: number) => (
+    <SeriesChart
+      kind="line"
+      data={countsBy(WEEK, [
+        ["2026-11-02", count],
+        ["2026-11-09", 400],
+      ])}
+    />
+  );
+  const { container, rerender } = render(chartOf(111));
+  await screen.findByText("Nov 2, 2026");
+  const plot = container.querySelector("svg > g");
+  if (plot === null) {
+    throw new Error("The chart drew no plot.");
+  }
+  // The chart takes a touch once it has drawn in. happy-dom can't place a mouse in an SVG.
+  await waitFor(() => {
+    fireEvent.touchMove(plot, { touches: [{ clientX: 100, clientY: 100 }] });
+    expect(screen.queryByText("111")).not.toBeNull();
+  });
+  rerender(chartOf(222));
+  expect(await screen.findByText("222")).toBeTruthy();
+  expect(screen.queryByText("111")).toBeNull();
 });

@@ -10,14 +10,26 @@ interface ScheduledTooltip extends TooltipState {
 
 interface PendingTooltip {
   readonly frame: number;
-  readonly key: string;
   readonly data: TooltipData;
+}
+
+/** Whether two tooltips look the same: the same row at the same place, with its marks unmoved. */
+function isSame(a: TooltipData, b: TooltipData | null): boolean {
+  return (
+    b !== null &&
+    a.point === b.point &&
+    a.index === b.index &&
+    Math.round(a.x) === Math.round(b.x) &&
+    Object.keys({ ...a.yPositions, ...b.yPositions }).every(
+      (key) => a.yPositions[key] === b.yPositions[key],
+    )
+  );
 }
 
 /** Keep the last pointer position in each frame, skipping moves within the same plotted point. */
 export function useScheduledTooltip(): ScheduledTooltip {
   const [tooltipData, setTooltipData] = useState<TooltipData | null>(null);
-  const lastKey = useRef<string | null>(null);
+  const shown = useRef<TooltipData | null>(null);
   const pending = useRef<PendingTooltip | null>(null);
 
   const cancelPending = useCallback(() => {
@@ -31,27 +43,26 @@ export function useScheduledTooltip(): ScheduledTooltip {
   const showPending = useCallback(() => {
     const next = pending.current;
     pending.current = null;
-    if (next !== null && next.key !== lastKey.current) {
-      lastKey.current = next.key;
+    if (next !== null && !isSame(next.data, shown.current)) {
+      shown.current = next.data;
       setTooltipData(next.data);
     }
   }, []);
 
   const scheduleTooltip = useCallback(
     (data: TooltipData) => {
-      const key = `${String(data.index)}:${String(Math.round(data.x))}`;
-      if (pending.current === null && key === lastKey.current) {
+      if (pending.current === null && isSame(data, shown.current)) {
         return;
       }
       const frame = pending.current?.frame ?? requestAnimationFrame(showPending);
-      pending.current = { frame, key, data };
+      pending.current = { frame, data };
     },
     [showPending],
   );
 
   const clearTooltip = useCallback(() => {
     cancelPending();
-    lastKey.current = null;
+    shown.current = null;
     setTooltipData(null);
   }, [cancelPending]);
 
