@@ -8,7 +8,7 @@ queue_source=$(pwd)/scripts/queue.sh
 queue_fixture=$(mktemp -d)
 trap 'rm -rf "$queue_fixture"' EXIT
 export HEAVY_CHECKS_LOCK="$queue_fixture/lock"
-unset HEAVY_CHECKS_QUEUED HEAVY_CHECKS_FULL_SPEED HEAVY_CHECKS_BEFORE HEAVY_CHECKS_LIMIT_SECONDS CI
+unset HEAVY_CHECKS_QUEUED HEAVY_CHECKS_FULL_SPEED HEAVY_CHECKS_BEFORE HEAVY_CHECKS_LIMIT_SECONDS HEAVY_CHECKS_GRACE_SECONDS CI
 
 # queued NAME=VALUE COMMAND...: the queue's setting goes through env, since an
 # assignment before a function call can outlast it.
@@ -51,6 +51,44 @@ grep -q 'Stopped after 2 seconds' "$queue_fixture/err" || fail 'the stop gave no
 queued HEAVY_CHECKS_FULL_SPEED=0 echo after
 [ "$(cat "$queue_fixture/out")" = after ] || fail 'a stopped command kept the place'
 [ $(($(date +%s) - started)) -lt 30 ] || fail 'a stopped command held the place too long'
+
+# verify holds its cleanup in a trap, which a shell runs only once its
+# foreground child has ended. Both ways of stopping it end that child at once
+# and let a cleanup of more than five seconds finish.
+cat > "$queue_fixture/verify" <<'STUB'
+#!/bin/sh
+trap 'trap - EXIT; date +%s > "$0.cleaning"; sleep 7; touch "$0.cleaned"' EXIT
+trap 'exit 143' TERM
+touch "$0.started"
+sleep 60
+STUB
+cleaned() {
+    [ -f "$queue_fixture/verify.cleaned" ] || fail "$1: the command's cleanup was cut short"
+    [ $(($(cat "$queue_fixture/verify.cleaning") - $2)) -lt 20 ] ||
+        fail "$1: the cleanup waited for the command's child"
+    rm "$queue_fixture"/verify.*
+}
+started=$(date +%s)
+if queued HEAVY_CHECKS_LIMIT_SECONDS=2 sh "$queue_fixture/verify"; then
+    fail 'a command stopped for time succeeded'
+fi
+cleaned 'out of time' "$started"
+sh "$queue_source" sh "$queue_fixture/verify" > "$queue_fixture/out" 2> "$queue_fixture/err" < /dev/null &
+queue_job=$!
+while [ ! -f "$queue_fixture/verify.started" ]; do sleep 0.1; done
+started=$(date +%s)
+kill -TERM "$queue_job"
+wait "$queue_job" || :
+cleaned stopped "$started"
+
+# A command that ignores the request is killed once its grace is over.
+started=$(date +%s)
+export HEAVY_CHECKS_GRACE_SECONDS=2
+if queued HEAVY_CHECKS_LIMIT_SECONDS=1 sh -c 'trap "" TERM; sleep 60'; then
+    fail 'a command killed for time succeeded'
+fi
+unset HEAVY_CHECKS_GRACE_SECONDS
+[ $(($(date +%s) - started)) -lt 20 ] || fail 'a command that ignores the stop held the place'
 
 # Measure a separate nice +10 so the OS applies its own limit (19 on Linux, 20 on macOS).
 caller=$(ps -o nice= -p $$ | tr -d ' ')
