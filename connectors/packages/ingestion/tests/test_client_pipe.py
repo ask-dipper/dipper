@@ -75,6 +75,33 @@ def test_an_endpoint_may_not_sign_in_by_itself(change: tuple[str, str]) -> None:
 
 
 @pytest.mark.parametrize(
+    "defaults",
+    [
+        "{write_disposition: merge}",
+        "{write_disposition: {disposition: merge, strategy: upsert}}",
+        "{write_disposition: merge, primary_key: []}",
+    ],
+)
+def test_a_merge_without_a_key_is_refused(defaults: str) -> None:
+    with pytest.raises(PipeError, match="tickets merges, so it needs a primary_key"):
+        _ = parse_pipe("helpdesk", PIPE.replace("{primary_key: id}", defaults))
+
+
+@pytest.mark.parametrize(
+    "defaults",
+    [
+        "{write_disposition: merge, primary_key: id}",
+        "{write_disposition: merge, merge_key: day}",
+        "{write_disposition: {disposition: merge, strategy: scd2}}",
+        "{write_disposition: append}",
+    ],
+)
+def test_a_write_with_a_key_or_no_need_of_one_is_accepted(defaults: str) -> None:
+    pipe = parse_pipe("helpdesk", PIPE.replace("{primary_key: id}", defaults))
+    assert "resource_defaults" in pipe.settings
+
+
+@pytest.mark.parametrize(
     "name", ["klaviyo", "shopify", "google_sheets_catalog", "veracore_east"]
 )
 def test_a_pipe_may_not_take_a_source_connector_or_connection_name(name: str) -> None:

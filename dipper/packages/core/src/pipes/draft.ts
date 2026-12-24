@@ -80,6 +80,34 @@ function endpointProblem(endpoint: unknown, where: string): string | undefined {
     : headersProblem(endpoint.headers, `${where}.endpoint.headers`);
 }
 
+/** Whether the resource names a key. An empty one names none. */
+const hasKey = (resource: Record<string, unknown>, field: string): boolean => {
+  const key = resource[field];
+  return Array.isArray(key) ? key.length > 0 : key !== undefined && key !== null && key !== "";
+};
+
+/**
+ * A merge with no key to match rows on, which appends them all again at every load. dlt's scd2
+ * strategy compares whole rows, so it needs none.
+ */
+function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): string | undefined {
+  const keyless = resources.find((resource) => {
+    // A resource that names a function takes nothing from the defaults.
+    const all = resource.python === undefined ? { ...defaults, ...resource } : { ...resource };
+    const written = all.write_disposition;
+    const how = isRecord(written) ? written : { disposition: written };
+    return (
+      how.disposition === "merge" &&
+      how.strategy !== "scd2" &&
+      !hasKey(all, "primary_key") &&
+      !hasKey(all, "merge_key")
+    );
+  });
+  return keyless === undefined
+    ? undefined
+    : `${keyless.name} merges, so it needs a primary_key to match rows on.`;
+}
+
 /** What breaks Dipper Connectors' rules for a pipe, in words, or none. */
 export function pipeProblems(draft: PipeDraft): string[] {
   const names = draft.resources.map((resource) => resource.name);
@@ -94,6 +122,7 @@ export function pipeProblems(draft: PipeDraft): string[] {
     strayIn(draft.client.paginator, "client.paginator"),
     strayIn(draft.resource_defaults, "resource_defaults"),
     strayIn(draft.resources, "resources"),
+    mergeProblem(draft),
     twice.length > 0 ? `Two resources are named ${twice.join(", ")}.` : undefined,
     ...codeProblems(draft),
   ].filter((problem) => problem !== undefined);

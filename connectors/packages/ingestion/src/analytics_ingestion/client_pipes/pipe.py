@@ -196,13 +196,30 @@ def _endpoint(resource: Mapping[str, object], where: str) -> None:
     _headers(settings.get("headers"), f"{where}.endpoint.headers")
 
 
+def _merge_key(resource: Mapping[str, object], name: str) -> None:
+    """dlt appends every row again when a merge has no key to match on. Its
+    ``scd2`` strategy compares whole rows, so it needs none."""
+    written = resource.get("write_disposition")
+    how = (
+        mapping(cast(object, written), f"{name}.write_disposition")
+        if isinstance(written, dict)
+        else {"disposition": written}
+    )
+    if how.get("disposition") != "merge" or how.get("strategy") == "scd2":
+        return
+    if not resource.get("primary_key") and not resource.get("merge_key"):
+        raise PipeError(f"{name} merges, so it needs a primary_key to match rows on")
+
+
 def _described(resources: Sequence[object], value: object) -> None:
     """Check what the settings say of each resource, over the defaults."""
     defaults = mapping({} if value is None else value, "resource_defaults")
     _endpoint(defaults, "resource_defaults")
     for item in resources:
         own = {"name": item} if isinstance(item, str) else mapping(item, "resource")
-        _endpoint(own, str(own["name"]))
+        name = str(own["name"])
+        _endpoint(own, name)
+        _merge_key({**defaults, **own}, name)
 
 
 def _no_addresses(value: object, where: str) -> None:

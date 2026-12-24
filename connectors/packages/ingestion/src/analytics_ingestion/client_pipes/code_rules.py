@@ -164,6 +164,13 @@ def code_resource(item: object, where: str) -> CodeResource:
             f"{where}.write_disposition must be one of "
             f"{', '.join(sorted(DISPOSITIONS))}"
         )
+    key = (
+        _names(found["primary_key"], f"{where}.primary_key")
+        if "primary_key" in found
+        else ()
+    )
+    if disposition == "merge" and not key:
+        raise PipeError(f"{name} merges, so it needs a primary_key to match rows on")
     path, initial = (
         _incremental(found["incremental"], f"{where}.incremental")
         if "incremental" in found
@@ -172,9 +179,7 @@ def code_resource(item: object, where: str) -> CodeResource:
     return CodeResource(
         name=name,
         function=function,
-        primary_key=_names(found["primary_key"], f"{where}.primary_key")
-        if "primary_key" in found
-        else (),
+        primary_key=key,
         write_disposition=str(disposition),
         cursor_path=path,
         initial_value=initial,

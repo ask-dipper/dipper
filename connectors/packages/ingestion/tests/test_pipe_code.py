@@ -174,6 +174,7 @@ def test_code_that_breaks_a_rule_is_refused(code: str | None, reason: str) -> No
             "not endpoint",
         ),
         ("write_disposition: merge", "write_disposition: skip", "must be one of"),
+        ("    primary_key: id\n", "", "needs a primary_key"),
         (
             "python: {settings: [client_secret]}",
             "python: {files: [a]}",

@@ -36,3 +36,29 @@ describe("a sign-in outside client.auth", () => {
     ]);
   });
 });
+
+describe("a merge", () => {
+  const refused = ["tickets merges, so it needs a primary_key to match rows on."];
+  const merge = { name: "tickets", endpoint: "tickets", write_disposition: "merge" };
+
+  test("needs a key, its own or the defaults'", () => {
+    expect(pipeProblems(draft({ resources: [merge] }))).toEqual(refused);
+    expect(pipeProblems(draft({ resources: [{ ...merge, primary_key: [] }] }))).toEqual(refused);
+    expect(pipeProblems(draft({ resources: [{ ...merge, primary_key: "id" }] }))).toEqual([]);
+    expect(
+      pipeProblems(draft({ resources: [merge], resource_defaults: { primary_key: "id" } })),
+    ).toEqual([]);
+  });
+
+  test("by scd2 needs none", () => {
+    const write_disposition = { disposition: "merge", strategy: "scd2" };
+    expect(pipeProblems(draft({ resources: [{ ...merge, write_disposition }] }))).toEqual([]);
+  });
+
+  test("from a function takes no key from the defaults", () => {
+    const coded = { name: "tickets", python: "tickets", write_disposition: "merge" };
+    const code = "def tickets(http, since=None):\n    yield {}\n";
+    const resource_defaults = { primary_key: "id" };
+    expect(pipeProblems(draft({ resources: [coded], code, resource_defaults }))).toEqual(refused);
+  });
+});
