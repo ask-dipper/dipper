@@ -2,10 +2,13 @@
 
 import io
 import json
+import os
+from threading import Thread
 from typing import TYPE_CHECKING
 
+from dipper_data_core.sandbox import client
 from dipper_data_core.sandbox.bridge import PRINTED_LIMIT, run
-from dipper_data_core.sandbox.pipe import Call, Done, End
+from dipper_data_core.sandbox.pipe import Call, Done, End, Pipe
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -136,3 +139,40 @@ print(shown[0]["orders.count"])
     calls, end = _run(code, [reply, reply], tmp_path)
     assert [call.show for call in calls] == [True, None]
     assert end.printed == "3\n"
+
+
+def test_each_thread_gets_the_answer_to_its_own_call() -> None:
+    from_run, to_dipper = os.pipe()
+    from_dipper, to_run = os.pipe()
+
+    def echo() -> None:
+        with os.fdopen(from_run) as calls, os.fdopen(to_run, "w") as replies:
+            for line in calls:
+                result = Call.model_validate_json(line).input
+                replies.write(json.dumps({"envelope": {"ok": True, "result": result}}) + "\n")
+                replies.flush()
+
+    wrong: list[JsonValue] = []
+    finished: list[int] = []
+
+    def ask(thread: int) -> None:
+        for number in range(25):
+            asked: dict[str, JsonValue] = {"thread": thread, "number": number}
+            answered = client.call("app.list", asked)
+            if answered != asked:
+                wrong.append(answered)
+        finished.append(thread)
+
+    # Daemons with a join limit, so a swapped answer fails the test instead of hanging it.
+    dipper = Thread(target=echo, daemon=True)
+    dipper.start()
+    with os.fdopen(from_dipper) as reader, os.fdopen(to_dipper, "w") as writer:
+        client.connect(Pipe(reader, writer))
+        threads = [Thread(target=ask, args=(n,), daemon=True) for n in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=5)
+        assert wrong == []
+        assert sorted(finished) == list(range(8))
+    dipper.join(timeout=5)

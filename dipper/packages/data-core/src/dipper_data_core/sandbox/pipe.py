@@ -4,6 +4,7 @@ The run has no network. Dipper holds the container's standard input and output, 
 is a line the run writes, and Dipper's answer is the next line it reads.
 """
 
+from threading import Lock
 from typing import IO, Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
@@ -94,9 +95,23 @@ class Pipe:
         """Use the reader for Dipper's lines and the writer for the run's."""
         self._reader = reader
         self._writer = writer
+        self._turn = Lock()
 
-    def send(self, message: Call | End) -> None:
-        """Write one message as a line of JSON."""
+    def ask(self, message: Call) -> Envelope:
+        """Write a call and read Dipper's answer to it.
+
+        An answer doesn't say which call it is for, so the script's threads take turns.
+        """
+        with self._turn:
+            self._write(message)
+            return Reply.model_validate_json(self._line()).envelope
+
+    def end(self, message: End) -> None:
+        """Write the run's last line, once no call is waiting for its answer."""
+        with self._turn:
+            self._write(message)
+
+    def _write(self, message: Call | End) -> None:
         self._writer.write(message.model_dump_json(exclude_none=True) + "\n")
         self._writer.flush()
 
@@ -109,7 +124,3 @@ class Pipe:
     def start(self) -> Start:
         """Read the script Dipper sends first."""
         return Start.model_validate_json(self._line())
-
-    def reply(self) -> Envelope:
-        """Read Dipper's answer to the last call."""
-        return Reply.model_validate_json(self._line()).envelope

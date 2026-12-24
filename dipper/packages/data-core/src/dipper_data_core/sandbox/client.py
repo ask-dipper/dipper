@@ -69,8 +69,7 @@ def _send(message: Call) -> JsonValue:
     if _run.pipe is None:
         msg = "dipper.call works only inside a code run."
         raise RuntimeError(msg)
-    _run.pipe.send(message)
-    envelope = _run.pipe.reply()
+    envelope = _run.pipe.ask(message)
     if envelope.error is not None:
         raise CommandFailedError(message.call, envelope.error.code, envelope.error.message)
     return envelope.result

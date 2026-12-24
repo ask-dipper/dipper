@@ -91,7 +91,7 @@ def run(reader: IO[str], writer: IO[str], scratch: Path) -> None:
             table=table,
             error=_clipped(error) if error else None,
         )
-        pipe.send(End(done=done))
+        pipe.end(End(done=done))
 
 
 def main() -> None:
