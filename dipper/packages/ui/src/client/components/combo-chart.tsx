@@ -31,6 +31,7 @@ import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
 import { dashArray } from "./series-types.tsx";
 import { NO_DATA } from "./series-chart.tsx";
+import { labelSlotOf } from "./series-frame.tsx";
 import { valueRow } from "./series-tooltip.ts";
 import { domainsOf, LEFT, RIGHT, RIGHT_ROOM, sideAxis } from "./two-axes.tsx";
 
@@ -145,7 +146,7 @@ export function ComboChart({
                 <Bar key={key} dataKey={key} yAxisId={LEFT} fill={color} animate={reveal > 0} />
               ))}
               {data.lines.filter(shown).map((line) => lineOf(line, data.time, reveal))}
-              <XAxis key="x" maxLabels={8} />
+              <XAxis key="x" maxLabels={8} labelSlot={labelSlotOf(data)} />
               {sideAxis(data.bars[0], LEFT, axes.left)}
               {sideAxis(data.lines[0], RIGHT, axes.right)}
               <ChartTooltip

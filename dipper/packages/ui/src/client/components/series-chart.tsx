@@ -7,7 +7,6 @@
 // on the right (right-axis.tsx). Its legend leaves series out of the chart and puts them back
 // (legend-toggle.ts), and the value axis holds still as it does.
 import {
-  minutesOf,
   percentStackProblem,
   type AxisEnds,
   type DatasetResult,
@@ -37,7 +36,7 @@ import { domainLinesOf, faded, SERIES_DRAWINGS, type SeriesDrawing } from "./ser
 import { ReferenceLabels, referenceLines } from "./reference-lines.tsx";
 import { useTwoAxes, type ValueAxes } from "./right-axis.tsx";
 import { PointTooltip } from "./ask-about-point.tsx";
-import { frameOf, type SeriesFrame } from "./series-frame.tsx";
+import { frameOf, labelSlotOf, type SeriesFrame } from "./series-frame.tsx";
 import { useYDomain } from "./shared-scales.tsx";
 import { drawnExtent } from "../data/y-scale.ts";
 import { LEFT, RIGHT_ROOM } from "./two-axes.tsx";
@@ -122,15 +121,6 @@ function axesOf(
     />
   );
   return { domains, grid: frame.grid, axes: [axis], series: series.map(onOneAxis) };
-}
-
-/** The room a label with a time of day needs, such as "Nov 14, 12:30 PM", in pixels. */
-const CLOCK_LABEL_SLOT = 128;
-
-/** Buckets shorter than a day are labeled with their time, which is wider than a date. */
-function labelSlotOf({ granularity = "" }: ChartData): number | undefined {
-  const clock = granularity === "second" || minutesOf(granularity) !== undefined;
-  return clock ? CLOCK_LABEL_SLOT : undefined;
 }
 
 /** A time axis places its buckets by date; any other gives each a band, in order. */
