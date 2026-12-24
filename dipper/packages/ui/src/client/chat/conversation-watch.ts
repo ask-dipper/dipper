@@ -64,7 +64,7 @@ function createHistoryLoader(
       (error: unknown) => {
         if (finished()) {
           const failed = { type: "failed", conversation, message: errorMessage(error) } as const;
-          if (hasCode(error, "forbidden")) {
+          if (hasCode(error, "forbidden") || hasCode(error, "not_found")) {
             onRefused?.();
             dispatch(failed);
           } else {
