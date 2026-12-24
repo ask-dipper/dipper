@@ -14,6 +14,22 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Corrected three staging descriptions. Klaviyo campaign values drop campaigns
+  older than 365 days, Roster contacts drop anyone Roster no longer returns, and
+  the column to sum in Rivo's points ledger is `points_change`. Upgrade step:
+  none.
+
+- A dbt build or draft check now stops before it builds when a client's dbt
+  function reads staging whose raw tables have not loaded yet, and names the
+  function and every model or test that depends on it. Before, the build started
+  and then failed on the missing table. Upgrade step: none.
+
+- Fix: A time zone setting that names a folder of zones, such as
+  `America/Indiana`, now gives an error that names the setting. Before, reading
+  the client configuration could stop with a traceback. This covers
+  `reporting_time_zone`, a calendar's `zone` and an Extensiv connection's
+  `time_zone`. Upgrade step: none.
+
 - Fix: a queued `check` or `verify` that runs out of time is stopped at once,
   together with what it is waiting for. One that is stopped, by hand or for
   time, gets a minute to take its containers down instead of five seconds.

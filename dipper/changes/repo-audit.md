@@ -101,3 +101,7 @@
 - When Dagster refuses a new schedule for one tab and `client.yaml` changed in the meantime, putting the old schedule back no longer reformats the rest of the file. Upgrade step: none.
 - `cube.edit`, `cube.view.edit`, `dbt.edit`, `dbt.project.edit` and `dbt.snapshot.edit` accept version 0 to start a draft, as the other draft commands do, and their input now says when a version is needed. Upgrade step: none.
 - The ask box recognizes metric titles with symbols such as ™ or ½. "Net™ sales" and "Net sales" now count as the same name, including when Dipper checks for duplicate titles. Upgrade step: none.
+- Moving items on Home is steadier. A second move made while the first is still saving is kept. Items can be dragged across custom widgets without sticking to the pointer. Letting go over an open folder, window or Add changes nothing. Alt and an arrow key now move a shortcut past a larger widget. Upgrade step: none.
+- A Home window stays open while you use the chat, so you can ask about the app and filters it shows. Opening a second chart from the same app uses that chart's own filters. Upgrade step: none.
+- A note on Home keeps what you typed when a save fails. Click into the note and out again to try again. Upgrade step: none.
+- Closing a Home dialog returns the keyboard to the item it was about. Refreshing Home's numbers also updates the dates shown with them. Upgrade step: none.
