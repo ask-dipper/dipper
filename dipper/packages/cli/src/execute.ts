@@ -3,7 +3,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { Arguments } from "./arguments.ts";
 import { runAsk } from "./ask.ts";
-import { EXPORT_DATASET, type Caller } from "./caller.ts";
+import { EXPORT_DATASET, resultOf, type Caller } from "./caller.ts";
 import {
   argumentError,
   CallError,
@@ -59,13 +59,7 @@ async function waitAndOutput(
   caller: Caller,
   io: Output,
 ): Promise<number> {
-  const reads = async (name: string, read: unknown): Promise<unknown> => {
-    const answer = await caller.call(name, read);
-    if (!answer.ok) {
-      throw new CallError(answer.error.code, answer.error.message);
-    }
-    return answer.result;
-  };
+  const reads = async (name: string, read: unknown) => resultOf(caller, name, read);
   try {
     const runs = await waitOnRuns({ input, result: envelope.result }, reads, {
       pause: io.pause ?? delay,

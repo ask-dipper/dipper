@@ -37,6 +37,9 @@ type Parsed = ReturnType<typeof parseArgs<typeof flags>>;
 const HOST_ACTIONS = ["login", "logout", "hosts", "status"] as const;
 export type HostAction = (typeof HOST_ACTIONS)[number];
 
+export const isHostAction = (name: string | undefined): name is HostAction =>
+  HOST_ACTIONS.some((action) => action === name);
+
 export interface Arguments extends Parsed {
   readonly action:
     "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
@@ -54,7 +57,7 @@ function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] 
   if (name === REVIEW || name === "validate" || name === "mcp" || name === "ask") {
     return name;
   }
-  return HOST_ACTIONS.find((action) => action === name) ?? "workspace";
+  return isHostAction(name) ? name : "workspace";
 }
 
 /** The actions that print text. */
