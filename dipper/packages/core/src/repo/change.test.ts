@@ -1,5 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import { chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { ACCESS, clientRepo } from "../commands/client-repo.ts";
@@ -72,5 +83,57 @@ describe("removing a file that was never committed", () => {
     const change = { file: APP, before: "", text: undefined };
     const applied = applyRepoChanges({ repoDir, person: MAYA }, [change], "Remove", true, false);
     expect((await failure(applied)).message).toContain("has never been committed to git");
+  });
+});
+
+describe("writing a file", () => {
+  const change = (before: string, text: string) => [{ file: "access.yaml", before, text }];
+  const plain = async (repoDir: string, changes: readonly FileChange[]) =>
+    applyRepoChanges({ repoDir, person: MAYA }, changes, "Change it", false, false);
+
+  it("never shows a reader an empty file", async () => {
+    const repoDir = await clientRepo(false);
+    const path = join(repoDir, "access.yaml");
+    const other = `${ACCESS}# changed\n`;
+    let writing = true;
+    const seen = new Set<string>();
+    async function read() {
+      while (writing) {
+        seen.add(await readFile(path, "utf8"));
+      }
+    }
+    const reading = read();
+    for (let turn = 0; turn < 150; turn += 1) {
+      await plain(repoDir, change(ACCESS, other));
+      await plain(repoDir, change(other, ACCESS));
+    }
+    writing = false;
+    await reading;
+    expect([...seen].filter((text) => text !== ACCESS && text !== other)).toEqual([]);
+  });
+
+  it("keeps the file's mode, and writes through a link", async () => {
+    const repoDir = await clientRepo(false);
+    const real = join(repoDir, "shared.yaml");
+    await rename(join(repoDir, "access.yaml"), real);
+    await chmod(real, 0o640);
+    await symlink("shared.yaml", join(repoDir, "access.yaml"));
+    await plain(repoDir, change(ACCESS, "people: []\n"));
+    expect(await readFile(real, "utf8")).toBe("people: []\n");
+    expect((await stat(real)).mode & 0o777).toBe(0o640);
+    expect((await lstat(join(repoDir, "access.yaml"))).isSymbolicLink()).toBe(true);
+  });
+
+  it("undoes the files before one it can't write, and leaves nothing behind", async () => {
+    const repoDir = await clientRepo(false);
+    const names = (await readdir(repoDir, { recursive: true })).toSorted();
+    const blocked = { file: "apps/sales", before: undefined, text: "a folder is here" };
+    const error: unknown = await plain(repoDir, [...change(ACCESS, "people: []\n"), blocked]).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(await readFile(join(repoDir, "access.yaml"), "utf8")).toBe(ACCESS);
+    expect((await readdir(repoDir, { recursive: true })).toSorted()).toEqual(names);
   });
 });
