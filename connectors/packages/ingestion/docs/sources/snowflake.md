@@ -70,7 +70,8 @@ sources:
 ```
 
 Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
-windows. Group by the candidate key and inspect repeated groups. If a line
+windows. The job `snowflake_key_check` counts how often a candidate key repeats in a
+range of days, without loading; inspect the repeated groups. If a line
 can ship in parts, `[order_id, line_id]` can collapse distinct shipments;
 include `shipment_id` when it identifies each shipment of that line. A row
 number can change on replay, and taking the latest row can lose a shipment.

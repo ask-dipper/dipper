@@ -264,6 +264,11 @@ a tool can find the `tab_id` `client.yaml` needs from the title a person
 knows. It reads with the connection's key, reads no cells and loads nothing,
 and it is there before `client.yaml` lists the connection.
 
+The startable jobs `bigquery_key_check` and `snowflake_key_check` count how
+often a candidate `primary_key` repeats in a range of days of one table, before
+a first load merges on it ([guide](sql-keys.md#run-the-key-check)). They load
+nothing.
+
 A BigQuery, Snowflake or Google Sheets connection lists what it loads the
 same way, under `tables`, by the name of the raw table each loads into
 ([ADR 0071](../../../docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)).

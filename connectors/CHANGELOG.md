@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- A person can now check a BigQuery or Snowflake table's merge key before its
+  first load. The new `bigquery_key_check` and `snowflake_key_check` jobs count
+  how many rows in a range of days share a candidate `primary_key` or have a null
+  in it, and report only counts. They load and delete nothing, and no load runs
+  them. Each is an extra read of the range, which BigQuery or Snowflake bills, and
+  a clean range proves nothing about other days
+  ([guide](packages/ingestion/docs/sql-keys.md#run-the-key-check)).
+  `contract.json` lists them under `source_jobs`. Upgrade step: none.
+
 - Fix: an HTTP error no longer repeats the reason phrase a source's API sent,
   which could echo the request's credentials into logs and run errors. Every
   connector that reads through `requests`, and custom pipes, now shows the

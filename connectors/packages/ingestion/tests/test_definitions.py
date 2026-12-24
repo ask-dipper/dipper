@@ -69,7 +69,14 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
 
     assert lanes.pop("scaffold_check") == {}
     assert lanes.pop("lake_backup_freshness") == RULES_LANE
-    for name in ("source_check", "source_check_drop", "raw_look", "google_sheets_tabs"):
+    for name in (
+        "source_check",
+        "source_check_drop",
+        "raw_look",
+        "google_sheets_tabs",
+        "bigquery_key_check",
+        "snowflake_key_check",
+    ):
         assert lanes.pop(name) == CHECK_LANE
     assert lanes.keys() >= {
         "lake_backup",
