@@ -1,7 +1,7 @@
 // Present a drag immediately, but give each write the version returned by the previous one.
 // An error discards the unsaved preview and reloads. Never replay stale edits onto a new desk.
 import { arrange, type HomeDesktop, type HomeEdit, type HomeLayout } from "@dipper/core/browser";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Api } from "../../api.ts";
 import type { ShowToast } from "../../components/toast.tsx";
 import { errorMessage, type Change } from "../../data/load.ts";
@@ -16,10 +16,11 @@ interface Writes {
   readonly toast: ShowToast;
 }
 
-type Edit = (change: HomeEdit | HomeEdit[]) => void;
 type Write = (changes: HomeEdit[] | "publish") => void;
 export interface Edits {
-  readonly edit: Edit;
+  readonly edit: (change: HomeEdit | HomeEdit[]) => void;
+  /** The layout with every change so far, even for a drag that began before the last one. */
+  readonly current: () => HomeLayout;
   readonly publish: () => void;
 }
 
@@ -47,27 +48,50 @@ function saved({ refreshPins, refreshNumbers, toast }: Writes, ops: HomeEdit[] |
   }
 }
 
+function failed({ toast, refreshPins, refreshNumbers, reload }: Writes, error: unknown): void {
+  toast(errorMessage(error), { ms: 6500 });
+  refreshPins();
+  refreshNumbers();
+  reload();
+}
+
 interface Pending {
   readonly request: Promise<HomeDesktop>;
   readonly layout: HomeLayout;
 }
-function accept(change: Change<HomeDesktop>, next: HomeDesktop): void {
-  change((before) => (before.version > next.version ? before : next));
+const newer = (before: HomeDesktop, next: HomeDesktop): HomeDesktop =>
+  before.version > next.version ? before : next;
+
+/** The newest desktop, for a handler from an earlier render such as a drag's release. */
+function useLatest({ desktop, change }: Writes) {
+  const latest = useRef(desktop);
+  useLayoutEffect(() => {
+    latest.current = desktop;
+  }, [desktop]);
+  return {
+    latest,
+    accept: (next: HomeDesktop): void => {
+      latest.current = newer(latest.current, next);
+      change((before) => newer(before, next));
+    },
+  };
 }
 
 export function useEdits(writes: Writes): Edits {
-  const { api, desktop, change, toast, reload } = writes;
+  const { api, desktop, change, toast } = writes;
   const tail = useRef<Pending | undefined>(undefined);
   const confirmed = useRef(desktop);
+  const { latest, accept } = useLatest(writes);
+  const current = (): HomeLayout => tail.current?.layout ?? latest.current.layout;
   const write: Write = (ops) => {
     if (!desktop.canSave) {
       return;
     }
     const previous = tail.current;
     if (!previous) {
-      confirmed.current = desktop;
+      confirmed.current = latest.current;
     }
-    let layout = previous?.layout ?? desktop.layout;
+    let layout = current();
     try {
       if (ops !== "publish") {
         const arranged = preview(layout, ops);
@@ -78,8 +102,8 @@ export function useEdits(writes: Writes): Edits {
       toast(error instanceof Error ? error.message : "That change won’t fit.");
       return;
     }
-    const request = (previous?.request ?? Promise.resolve(desktop)).then(async (current) =>
-      ops === "publish" ? api.setHomeStarter(current) : api.editHomeLayout(current, ops),
+    const request = (previous?.request ?? Promise.resolve(confirmed.current)).then(async (base) =>
+      ops === "publish" ? api.setHomeStarter(base) : api.editHomeLayout(base, ops),
     );
     tail.current = { request, layout };
     void request.then(
@@ -87,18 +111,15 @@ export function useEdits(writes: Writes): Edits {
         confirmed.current = next;
         if (tail.current?.request === request) {
           tail.current = undefined;
-          accept(change, next);
+          accept(next);
         }
         saved(writes, ops);
       },
       (error: unknown) => {
         if (tail.current?.request === request) {
           tail.current = undefined;
-          toast(errorMessage(error), { ms: 6500 });
-          accept(change, confirmed.current);
-          writes.refreshPins();
-          writes.refreshNumbers();
-          reload();
+          accept(confirmed.current);
+          failed(writes, error);
         }
       },
     );
@@ -107,6 +128,7 @@ export function useEdits(writes: Writes): Edits {
     edit: (op) => {
       write(Array.isArray(op) ? op : [op]);
     },
+    current,
     publish: () => {
       write("publish");
     },

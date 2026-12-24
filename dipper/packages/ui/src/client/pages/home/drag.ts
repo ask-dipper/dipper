@@ -220,8 +220,8 @@ export function useDragging(desk: Omit<Desk, "dragging">): Dragging {
       return;
     }
     event.stopPropagation();
-    const { layout } = desk.desktop;
-    const item = layout.items.find((each) => each.id === addition.id) ?? homeTileAt(addition);
+    const item =
+      desk.current().items.find((each) => each.id === addition.id) ?? homeTileAt(addition);
     const origin = {
       item,
       mode,
@@ -233,14 +233,14 @@ export function useDragging(desk: Omit<Desk, "dragging">): Dragging {
     action.current?.abort();
     action.current = follow(event, {
       moved: (at) => {
-        setDrag({ ...at, ...aim(layout, origin, at), item, resizing: mode === "resize" });
+        setDrag({ ...at, ...aim(desk.current(), origin, at), item, resizing: mode === "resize" });
       },
       end: (at) => {
         setDrag(undefined);
         if (!at) {
           return;
         }
-        const { changes, problem } = aim(layout, origin, at);
+        const { changes, problem } = aim(desk.current(), origin, at);
         if (problem !== undefined) {
           desk.toast(problem);
         }
