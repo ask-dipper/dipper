@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./tailwind-theme.css";
+
+@source "../vendor";
+@source "../../../charts/src";
+/* Streamdown draws the chat's Markdown with Tailwind classes of its own. */
+@source "../../node_modules/streamdown/dist";
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+  }
+  /* The chat as a full page (chat/expand.ts): the page under it neither scrolls nor bounces. */
+  html[data-chat-page] {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* Numbers line up in tiles, tables, and chart axes. */
+  .tabular-nums,
+  table,
+  svg text {
+    font-family: var(--theme-font-numbers);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* In an export the saved briefing sets its own height. Let its grid rows grow too, so the
+   next card moves down and both the app and component capture include the final paragraph. */
+[data-layout]:has([data-summary-export]) {
+  grid-auto-rows: minmax(var(--row), auto);
+}
+[data-tile]:has([data-summary-export]) {
+  height: auto;
+  min-height: var(--tile-height);
+}
+
+/*
+ * What a sketch's placeholder fills its shapes with (concept/apps.md#sketches): the faintest
+ * hatch, so a shape reads as a stand-in and never as a value or as a page still loading.
+ */
+@utility sketch-hatch {
+  background-color: var(--theme-sunken);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    var(--theme-border) 4px 5.5px
+  );
+}

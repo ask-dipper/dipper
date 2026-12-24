@@ -7,3 +7,9 @@ prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:
 prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:152
 prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:153
 prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:154
+# The same file since Dipper moved into dipper/.
+dipper/prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:150
+dipper/prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:151
+dipper/prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:152
+dipper/prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:153
+dipper/prototypes/look-and-feel/src/vendor/bklit/registry-sources.json:generic-api-key:154

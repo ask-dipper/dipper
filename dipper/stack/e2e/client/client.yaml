@@ -1,0 +1,11 @@
+# The scratch client for Dipper's end-to-end check (docs/end-to-end-check.md).
+# It starts with no sources and no pipes. The check adds both through Dipper's
+# commands and runs Dipper Connectors against the run's local DuckLake.
+version: 1
+client: e2e-client
+reporting_time_zone: America/New_York
+warehouse: ducklake
+# Build the dbt project in transform/ after loads change raw data.
+dbt:
+  build_after_loads: true
+sources: {}

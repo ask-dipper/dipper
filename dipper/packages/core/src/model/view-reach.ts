@@ -1,0 +1,297 @@
+// Directed join reachability across cubes and views (both managed and hand-written).
+import Type, { type Static } from "typebox";
+import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
+import { ifRefused } from "../errors.ts";
+import { checkYaml } from "../parse.ts";
+import { modelFiles, readModel, type Located, type ModelCube, type ModelEdits } from "./model.ts";
+import { relationshipOf } from "./relationship.ts";
+
+const LooseInclude = Type.Union([
+  Type.String(),
+  Type.Object({ name: Type.String(), alias: Type.Optional(Type.String()) }),
+]);
+const LooseCubePath = Type.Object({
+  join_path: Type.String(),
+  prefix: Type.Optional(Type.Boolean()),
+  alias: Type.Optional(Type.String()),
+  includes: Type.Optional(Type.Union([Type.Literal("*"), Type.Array(LooseInclude)])),
+  excludes: Type.Optional(Type.Array(Type.String())),
+});
+const LooseMeasure = Type.Object({
+  name: Type.String(),
+  sql: Type.Optional(Type.String()),
+});
+const LooseView = Type.Object({
+  name: Type.String(),
+  cubes: Type.Optional(Type.Array(LooseCubePath)),
+  measures: Type.Optional(Type.Array(LooseMeasure)),
+});
+const LooseViewFile = Type.Object({ views: Type.Optional(Type.Array(LooseView)) });
+
+type LooseCubePath = Static<typeof LooseCubePath>;
+type LooseView = Static<typeof LooseView>;
+
+interface ViewDimension {
+  readonly sourceCube: string;
+  readonly path: readonly string[];
+}
+
+export interface ModelReach extends JoinReach {
+  readonly cubes: ReadonlyMap<string, ModelCube>;
+}
+
+export const EMPTY_REACH: ModelReach = buildModelReach([], []);
+
+function addEdge(graph: Map<string, Set<string>>, from: string, to: string): void {
+  const next = graph.get(from) ?? new Set<string>();
+  next.add(to);
+  graph.set(from, next);
+}
+
+function buildGraph(cubes: readonly ModelCube[]): Map<string, Set<string>> {
+  const graph = new Map<string, Set<string>>();
+  for (const cube of cubes) {
+    for (const join of cube.joins ?? []) {
+      const relation = relationshipOf(join.relationship);
+      if (relation === "many_to_one" || relation === "one_to_one") {
+        addEdge(graph, cube.name, join.name);
+      }
+      if (relation === "one_to_many" || relation === "one_to_one") {
+        addEdge(graph, join.name, cube.name);
+      }
+    }
+  }
+  return graph;
+}
+
+function hasPath(
+  graph: ReadonlyMap<string, ReadonlySet<string>>,
+  from: string,
+  to: string,
+): boolean {
+  // A Set visits what is added while it is read.
+  const seen = new Set([from]);
+  for (const each of seen) {
+    if (each === to) {
+      return true;
+    }
+    for (const next of graph.get(each) ?? []) {
+      seen.add(next);
+    }
+  }
+  return false;
+}
+
+const MEASURE_TOKEN = /\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\}/g;
+
+interface ParsedViewMembers {
+  /** The cube each measure a path includes is counted in. */
+  readonly measures: Map<string, ReadonlySet<string>>;
+  readonly dimensions: Map<string, ViewDimension>;
+}
+
+interface PathContext {
+  readonly rootCube: string;
+  readonly sourceCube: string;
+  readonly segments: readonly string[];
+  readonly cube: ModelCube;
+  readonly prefixText: string;
+  readonly measureNames: ReadonlySet<string>;
+  readonly dimensionNames: ReadonlySet<string>;
+}
+
+function addViewMember(
+  ctx: PathContext,
+  sourceName: string,
+  publicName: string,
+  out: ParsedViewMembers,
+): void {
+  if (ctx.measureNames.has(sourceName)) {
+    out.measures.set(publicName, new Set([ctx.rootCube]));
+  } else if (ctx.dimensionNames.has(sourceName)) {
+    out.dimensions.set(publicName, { sourceCube: ctx.sourceCube, path: ctx.segments });
+  }
+}
+
+function addWildcardMembers(
+  ctx: PathContext,
+  excluded: ReadonlySet<string>,
+  out: ParsedViewMembers,
+): void {
+  for (const member of [...(ctx.cube.measures ?? []), ...(ctx.cube.dimensions ?? [])]) {
+    if (member.public !== false && member.primary_key !== true && !excluded.has(member.name)) {
+      addViewMember(ctx, member.name, `${ctx.prefixText}${member.name}`, out);
+    }
+  }
+}
+
+function contextOfPath(
+  path: LooseCubePath,
+  cubesByName: ReadonlyMap<string, ModelCube>,
+): PathContext | undefined {
+  const segments = path.join_path.split(".").filter((segment) => segment !== "");
+  const [rootCube] = segments;
+  const sourceCube = segments.at(-1);
+  const cube = sourceCube === undefined ? undefined : cubesByName.get(sourceCube);
+  if (rootCube === undefined || sourceCube === undefined || cube === undefined) {
+    return undefined;
+  }
+  return {
+    rootCube,
+    sourceCube,
+    segments,
+    cube,
+    prefixText: path.prefix === true ? `${path.alias ?? sourceCube}_` : "",
+    measureNames: new Set((cube.measures ?? []).map(({ name }) => name)),
+    dimensionNames: new Set((cube.dimensions ?? []).map(({ name }) => name)),
+  };
+}
+
+function addIncludedPath(
+  path: LooseCubePath,
+  cubesByName: ReadonlyMap<string, ModelCube>,
+  out: ParsedViewMembers,
+): void {
+  const ctx = contextOfPath(path, cubesByName);
+  if (ctx === undefined) {
+    return;
+  }
+  const excluded = new Set(path.excludes ?? []);
+  const items = path.includes === "*" ? ["*"] : (path.includes ?? []);
+  for (const item of items) {
+    if (item === "*") {
+      addWildcardMembers(ctx, excluded, out);
+    } else if (typeof item === "string") {
+      addViewMember(ctx, item, `${ctx.prefixText}${item}`, out);
+    } else {
+      addViewMember(ctx, item.name, item.alias ?? `${ctx.prefixText}${item.name}`, out);
+    }
+  }
+}
+
+interface DerivedState {
+  readonly derivedSql: ReadonlyMap<string, string>;
+  readonly resolved: Map<string, ReadonlySet<string>>;
+  readonly visiting: Set<string>;
+}
+
+function tokenFacts(
+  first: string,
+  second: string | undefined,
+  state: DerivedState,
+): ReadonlySet<string> {
+  if (second !== undefined && first !== "CUBE") {
+    return new Set([first]);
+  }
+  return resolveDerivedFacts(second ?? first, state);
+}
+
+function resolveDerivedFacts(name: string, state: DerivedState): ReadonlySet<string> {
+  const existing = state.resolved.get(name);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const sql = state.derivedSql.get(name);
+  if (sql === undefined || state.visiting.has(name)) {
+    return new Set();
+  }
+  state.visiting.add(name);
+  const facts = new Set<string>();
+  for (const [, first = "", second] of sql.matchAll(MEASURE_TOKEN)) {
+    for (const fact of tokenFacts(first, second, state)) {
+      facts.add(fact);
+    }
+  }
+  state.visiting.delete(name);
+  state.resolved.set(name, facts);
+  return facts;
+}
+
+function buildViewReach(
+  view: LooseView,
+  cubesByName: ReadonlyMap<string, ModelCube>,
+  canReach: (fact: string, target: string) => boolean,
+): ViewReach {
+  const members: ParsedViewMembers = { measures: new Map(), dimensions: new Map() };
+  const sourceCubes = new Set<string>();
+  for (const path of view.cubes ?? []) {
+    for (const segment of path.join_path.split(".")) {
+      if (segment !== "") {
+        sourceCubes.add(segment);
+      }
+    }
+    addIncludedPath(path, cubesByName, members);
+  }
+  const derivedSql = new Map((view.measures ?? []).map(({ name, sql }) => [name, sql ?? ""]));
+  // A measure the paths include keeps its own cube over a calculation by the same name.
+  const resolved = members.measures;
+  const state: DerivedState = { derivedSql, resolved, visiting: new Set() };
+  for (const name of derivedSql.keys()) {
+    resolveDerivedFacts(name, state);
+  }
+  const facts = new Set([...resolved.values()].flatMap((set) => [...set]));
+  const canFactReachDimension = (fact: string, shortDim: string): boolean => {
+    const path = members.dimensions.get(shortDim)?.path ?? [];
+    return path.every((to, index) => canReach(path[index - 1] ?? fact, to));
+  };
+  const allReach = (required: ReadonlySet<string>, shortDim: string): boolean =>
+    [...required].every((fact) => canFactReachDimension(fact, shortDim));
+  return {
+    name: view.name,
+    facts,
+    sourceCubes,
+    isMultiFact: facts.size > 1,
+    measureFacts: (shortMeasure) => resolved.get(shortMeasure),
+    dimensionSource: (shortDim) => members.dimensions.get(shortDim)?.sourceCube,
+    canFactReachDimension,
+    canSplit: (shortMeasure, shortDim) =>
+      allReach(resolved.get(shortMeasure) ?? new Set(), shortDim),
+    sharedDimensions: (required = facts) =>
+      [...members.dimensions.keys()].filter((shortDim) => allReach(required, shortDim)),
+  };
+}
+
+/** Computes directed join reachability and view field origins from parsed cubes and view YAML files. */
+function buildModelReach(
+  cubes: readonly ModelCube[],
+  viewFiles: readonly { readonly text: string }[],
+): ModelReach {
+  const cubesByName = new Map(cubes.map((cube) => [cube.name, cube]));
+  const graph = buildGraph(cubes);
+  const canReach = (fact: string, target: string): boolean => hasPath(graph, fact, target);
+  const views = new Map<string, ViewReach>();
+  for (const { text } of viewFiles) {
+    const checked = checkYaml(LooseViewFile, text, {});
+    if ("problems" in checked) {
+      continue;
+    }
+    for (const view of checked.value.views ?? []) {
+      views.set(view.name, buildViewReach(view, cubesByName, canReach));
+    }
+  }
+  return {
+    cubes: cubesByName,
+    views,
+    canReach,
+    sharedDimensionCubes: (facts: Iterable<string>) => {
+      const required = [...facts];
+      if (required.length === 0) {
+        return [];
+      }
+      const factSet = new Set(required);
+      return [...cubesByName.keys()].filter(
+        (name) => !factSet.has(name) && required.every((fact) => canReach(fact, name)),
+      );
+    },
+  };
+}
+
+/** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
+export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
+  const located = await readModel(repoDir, edits).catch(ifRefused<Located[]>([], "invalid_file"));
+  const files = await modelFiles(repoDir, "model", edits);
+  return buildModelReach(
+    located.map(({ cube }) => cube),
+    files,
+  );
+}
