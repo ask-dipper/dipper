@@ -1,7 +1,0 @@
-{
-  "data": {
-    "terminateRuns": {
-      "__typename": "TerminateRunsResult"
-    }
-  }
-}

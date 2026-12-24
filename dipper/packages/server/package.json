@@ -1,0 +1,34 @@
+{
+  "name": "@dipper/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routes": "./src/routes.ts",
+    "./testing": "./test/index.ts"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "1.7.14",
+    "@better-auth/cimd": "1.7.14",
+    "@better-auth/mcp": "1.7.14",
+    "@better-auth/oauth-provider": "1.7.14",
+    "@dipper/agent": "workspace:*",
+    "@dipper/app-kit": "workspace:*",
+    "@dipper/core": "workspace:*",
+    "@dipper/mcp-server": "workspace:*",
+    "better-auth": "1.7.14",
+    "express": "5.3.0",
+    "jose": "6.2.14",
+    "pg": "8.23.1",
+    "tailwindcss": "4.3.3",
+    "tsgo": "npm:typescript@7.0.2",
+    "typebox": "1.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/pg": "8.23.1",
+    "vite": "8.3.5"
+  }
+}

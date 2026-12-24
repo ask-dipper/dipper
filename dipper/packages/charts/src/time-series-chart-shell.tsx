@@ -1,0 +1,191 @@
+"use client";
+
+import { scaleLinear } from "@visx/scale";
+import type { Transition } from "motion/react";
+import { memo, type ReactNode, useContext, useId, useMemo } from "react";
+import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
+import { ChartProvider, type LineConfig } from "./chart-context.tsx";
+import { dateBucketFormatter, labelOf, shortDateFmt } from "./chart-formatters.ts";
+import { ChartRevealClip } from "./chart-reveal-clip.tsx";
+import { ChartSvgFrame } from "./chart-svg-frame.tsx";
+import { FixedDomains } from "./fixed-domains.tsx";
+import { includeReferenceLines } from "./reference-line.tsx";
+import {
+  buildPlotContext,
+  type TimeSeriesChartInnerProps as FrameProps,
+} from "./time-series-chart-frame.tsx";
+import { useChartInteraction } from "./use-chart-interaction.ts";
+import { useChartReveal } from "./use-chart-reveal.ts";
+import { EMPTY_PLOT, extentOf, rangeOf } from "./value-extents.ts";
+import { buildYScales } from "./y-axis-scales.ts";
+import { computeYDomainsByAxis } from "./y-domain-utils.ts";
+import {
+  bands,
+  bucketTimeX,
+  categoryX,
+  dateOf,
+  numberOf,
+  spanNumberX,
+  type XKind,
+  type XModel,
+} from "./x-model.ts";
+
+function resolveTimeSeriesYDomain(
+  data: readonly Record<string, unknown>[],
+  dataKeys: readonly string[],
+  includeZero: boolean,
+): [number, number] {
+  // A fill contributes zero even if its values are missing. With no rows there is no fill.
+  const { min, max } =
+    includeZero && data.length > 0 ? extentOf(data, dataKeys) : rangeOf(data, dataKeys, EMPTY_PLOT);
+  if (min >= 0) {
+    return [0, max <= 0 ? 100 : max * 1.1];
+  }
+  const span = (max - min) * 0.05;
+  const padding = span === 0 ? 1 : span;
+  return [min - padding, max + padding];
+}
+
+/** The chart's x, by its kind. A category x gives each row its own band, by its place in order. */
+function buildX(
+  data: readonly Record<string, unknown>[],
+  xKind: XKind,
+  xDataKey: string,
+  innerWidth: number,
+): XModel {
+  if (xKind === "category") {
+    const keys = new Map(data.map((row, index) => [row, String(index)]));
+    return categoryX(bands([...keys.values()], innerWidth), (row) => keys.get(row) ?? "");
+  }
+  if (xKind === "number") {
+    return spanNumberX(data, (row) => numberOf(row[xDataKey]), [0, innerWidth]);
+  }
+  return bucketTimeX(data, (row) => dateOf(row[xDataKey]), innerWidth);
+}
+
+/** Each row's name: its `xLabelKey` field, or else its date or number written out. */
+function buildXLabels(
+  data: readonly Record<string, unknown>[],
+  x: XModel,
+  xLabelKey: string | undefined,
+): string[] {
+  if (xLabelKey !== undefined && xLabelKey !== "") {
+    return data.map((row) => labelOf(row[xLabelKey]));
+  }
+  if (x.kind === "time") {
+    const dates = data.map(x.value);
+    const format = dateBucketFormatter(dates) ?? ((date: Date) => shortDateFmt.format(date));
+    return dates.map(format);
+  }
+  return data.map((row) => (x.kind === "number" ? String(x.value(row)) : x.key(row)));
+}
+
+interface TimeSeriesChartInnerProps extends FrameProps {
+  readonly lines: LineConfig[];
+  readonly includeZero: boolean;
+}
+
+export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps): ReactNode {
+  const { width, height, margin } = props;
+  if (
+    width < 10 ||
+    height < 10 ||
+    width <= margin.left + margin.right ||
+    height <= margin.top + margin.bottom
+  ) {
+    return null;
+  }
+  return <TimeSeriesChartCore {...props} />;
+}
+
+function useTimeSeriesScales(
+  props: TimeSeriesChartInnerProps,
+  innerWidth: number,
+  innerHeight: number,
+  fixed: Readonly<Record<string, [number, number]>>,
+) {
+  const { children, data, domainLines, includeZero, lines } = props;
+  const { xDataKey, xKind = "time", xLabelKey } = props;
+  const x = useMemo(
+    () => buildX(data, xKind, xDataKey, innerWidth),
+    [data, innerWidth, xDataKey, xKind],
+  );
+  const yDomainTargetByAxis = useMemo(() => {
+    const base = computeYDomainsByAxis({
+      lines: domainLines ?? lines,
+      includeZero,
+      resolveDomain: (dataKeys, fromZero) => resolveTimeSeriesYDomain(data, dataKeys, fromZero),
+    });
+    return includeReferenceLines(base, children);
+  }, [children, data, domainLines, includeZero, lines]);
+  const { yScale, yScales } = useMemo(
+    () =>
+      buildYScales(yDomainTargetByAxis, (domain, axis) =>
+        scaleLinear<number>({ range: [innerHeight, 0], domain: fixed[axis] ?? domain }),
+      ),
+    [fixed, innerHeight, yDomainTargetByAxis],
+  );
+  const xLabels = useMemo(() => buildXLabels(data, x, xLabelKey), [data, x, xLabelKey]);
+  return { x, yScales, yScale, xLabels };
+}
+
+function resolveEnterTransition(
+  enterTransition: Transition | undefined,
+  animationDuration: number,
+): Transition {
+  return (
+    enterTransition ??
+    ({ ...DEFAULT_CHART_ENTER_TRANSITION, duration: animationDuration / 1000 } satisfies Transition)
+  );
+}
+
+const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
+  props: TimeSeriesChartInnerProps,
+) {
+  const { width, height, data, margin, animationDuration, children, lines } = props;
+  const fixed = useContext(FixedDomains);
+  const uniqueClipPathId = `chart-grow-clip-${useId().replaceAll(":", "")}`;
+  const innerWidth = width - margin.left - margin.right;
+  const innerHeight = height - margin.top - margin.bottom;
+
+  const reveal = useChartReveal(animationDuration);
+  const scales = useTimeSeriesScales(props, innerWidth, innerHeight, fixed);
+  const interaction = useChartInteraction({
+    mode: "time-series",
+    canInteract: reveal.isLoaded,
+    data,
+    lines,
+    margin,
+    ...scales,
+  });
+  const useClipReveal = data.length > 1 && innerWidth > 0 && animationDuration > 0;
+  const extraDefs = useClipReveal ? (
+    <ChartRevealClip
+      animating={!reveal.isLoaded}
+      clipPathId={uniqueClipPathId}
+      enterTransition={resolveEnterTransition(props.enterTransition, animationDuration)}
+      height={innerHeight + 20}
+      revealEpoch={reveal.revealEpoch}
+      targetWidth={innerWidth}
+    />
+  ) : null;
+
+  return (
+    <ChartProvider value={buildPlotContext(props, scales, interaction, reveal)}>
+      <ChartSvgFrame
+        boundsClipPadY={2}
+        extraDefs={extraDefs}
+        hasFixedDomains={Object.keys(fixed).length > 0}
+        height={height}
+        innerHeight={innerHeight}
+        innerWidth={innerWidth}
+        margin={margin}
+        plotGroupProps={{ ...interaction.interactionHandlers, style: interaction.interactionStyle }}
+        revealClipId={useClipReveal ? uniqueClipPathId : undefined}
+        width={width}
+      >
+        {children}
+      </ChartSvgFrame>
+    </ChartProvider>
+  );
+});

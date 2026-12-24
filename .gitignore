@@ -1,37 +1,37 @@
-.pricing.md
+# The app and connector library have their own .gitignore files. These rules apply everywhere.
+.env
+.env.*
+!.env.example
 node_modules/
 .venv/
 __pycache__/
 .ruff_cache/
 .pytest_cache/
-# What the coverage measures in `pnpm check` write.
-coverage/
-.coverage
-.coverage.*
-dist/
-# What `storybook build` writes.
-storybook-static/
 *.tsbuildinfo
-.env
-.env.*
-!.env.example
-# dbt's installed packages, target, and logs.
-dbt_packages/
-target/
-logs/
 # Other checkouts of this repo, made with `git worktree add .worktrees/<name>`.
 .worktrees/
 # Claude Code's agent worktrees, also checkouts of this repo.
 .claude/worktrees/
-# Pi's scheduled prompts for one laptop's sessions, and how it shows them.
-.pi/schedule-prompts.json
-.pi/schedule-prompts-settings.json
 # One laptop's preview servers for Claude.
 .claude/launch.json
-# What `pnpm eval` writes.
-eval-report*.md
-eval-report*.json
-/.eval-history/
-
-# macOS folder settings
 .DS_Store
+# What Dipper built at the root of a checkout from before it moved into dipper/. Only build output, so
+# work left behind in the old folders still shows.
+/.pricing.md
+/coverage/
+/packages/**/coverage/
+.coverage
+.coverage.*
+/packages/**/dist/
+/prototypes/**/dist/
+/packages/**/storybook-static/
+/fixtures/**/dbt_packages/
+/fixtures/**/target/
+/fixtures/**/logs/
+/prototypes/**/target/
+/prototypes/**/logs/
+/.pi/schedule-prompts.json
+/.pi/schedule-prompts-settings.json
+/eval-report*.md
+/eval-report*.json
+/.eval-history/

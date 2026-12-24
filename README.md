@@ -1,93 +1,95 @@
 <!-- Storybook: Brand / Bird / With Name (light and dark). -->
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/dipper-dark.png">
-    <img src="docs/dipper.png" width="190" alt="Dipper">
+    <source media="(prefers-color-scheme: dark)" srcset="dipper/docs/dipper-dark.png">
+    <img src="dipper/docs/dipper.png" width="190" alt="Dipper">
   </picture>
 </h1>
 
-<p align="center"><strong>An agentic data platform for pulling, storing, analyzing and acting on your data, all in one place.</strong></p>
+<p align="center"><strong>Ask a question about your business. Turn the answer into a dashboard, an alert or a plan.</strong></p>
 
 <p align="center">
-  Ask Dipper to connect a source, build a dashboard or investigate a change in a metric.<br>
-  Your team controls where the data lives, who can access it and what gets published.
+  Dipper is an open-source data platform you can self-host.<br>
+  Connect your tools, explore your data in chat and share what you find with your team.
 </p>
 
 <p align="center">
   <a href="#try-the-demo">Try the demo</a> ·
-  <a href="docs/guide/welcome.md">Read the guide</a> ·
-  <a href="https://github.com/orgs/ask-dipper/projects/1/views/1">Explore the roadmap</a>
+  <a href="dipper/docs/guide/welcome.md">Read the guide</a> ·
+  <a href="connectors/README.md#sources">Browse connectors</a>
 </p>
-
-> [!WARNING]
-> **Public preview.** Dipper is early software that changes quickly. Expect bugs, edge cases
-> and frequent breaking changes between releases, and read the [changelog](CHANGELOG.md)
-> before you upgrade. When something breaks or looks wrong, please
-> [open an issue](https://github.com/ask-dipper/dipper/issues/new/choose).
 
 <!-- Storybook: Shell / App Shell / On an App, 1320 × 800 at 2x. -->
 
-![Dipper’s Weekly sales dashboard showing net revenue, order count, sales by channel and notes on how each metric is calculated.](docs/weekly-sales.png)
+![Dipper’s Weekly sales dashboard showing net revenue, order count, sales by channel and how each metric is calculated.](dipper/docs/weekly-sales.png)
 
-## What you can do with Dipper
+## “Why is revenue up when orders are down?”
 
-- **Bring your data together.** [Connect your tools](docs/guide/connect-a-tool.md), [load historical data](docs/guide/load-data.md) into your warehouse and [schedule updates](docs/guide/schedules.md).
-- **Ask about a change.** Revenue is up 9%, but orders are down 7%. [Ask Dipper](docs/guide/ask-a-question.md) which products or sales channels explain the difference.
-- **Build a dashboard from an answer.** [Save the chart](docs/guide/build-an-app.md), add filters and share it with your team. Changes stay in a draft until you publish.
-- **Check what a number means.** [Trace net revenue](docs/guide/sources.md) back to the orders and refunds behind it.
-- **Plan in a connected spreadsheet.** [Test different scenarios](docs/guide/spreadsheets.md) against the latest numbers from your warehouse without exporting a fresh report each time.
+[Ask Dipper](dipper/docs/guide/ask-a-question.md) to break down last week’s sales by product
+and channel. Then ask, “What if we leave out wholesale?” Dipper remembers the dates and
+filters. You can [trace net revenue](dipper/docs/guide/sources.md) back to the orders and
+refunds behind it.
 
-## Ask once or every Monday
-
-Ask how many new customers you won last week. Then ask how many came back for a second order.
-Dipper remembers the conversation, so you don’t have to repeat the dates or filters.
+- **Share the answer.** [Save the chart to a dashboard](dipper/docs/guide/build-an-app.md)
+  and add a channel filter. Your changes stay in a draft until you publish.
+- **Keep an eye on it.** [Run the same question every Monday](dipper/docs/guide/routines.md)
+  or [get an email](dipper/docs/guide/alerts.md) when a number crosses a threshold.
+- **Plan the next promotion.** [Try different sales forecasts in a spreadsheet](dipper/docs/guide/spreadsheets.md)
+  that reads from your warehouse. No fresh export each week.
 
 <!-- Storybook: Chat / Panel / Next Steps, cropped to the chat panel. -->
 <p align="center">
-  <img src="docs/ask.png" width="460" alt="Ask Dipper answers a question about new customers and offers to set an alert or repeat the question.">
+  <img src="dipper/docs/ask.png" width="460" alt="Dipper answers a question about new customers and offers to set an alert or repeat the question.">
 </p>
 
-Want the answer waiting for you every Monday? [Schedule a routine](docs/guide/routines.md).
-If you only need to know when a number crosses a threshold, [set an email alert](docs/guide/alerts.md) instead.
+## Bring your data
 
-Use Dipper on a laptop or desktop, or [connect Claude or ChatGPT](docs/guide/external-chat.md)
-to ask questions on your phone. The same access rules apply wherever you ask.
+Use your existing warehouse or [connect a tool](dipper/docs/guide/connect-a-tool.md).
+Dipper comes with [**Dipper Connectors**](connectors/README.md), a standard library for
+Shopify, Klaviyo, Google Ads, Google Sheets and [more](connectors/README.md#sources).
+[Load historical data](dipper/docs/guide/load-data.md) and [schedule updates](dipper/docs/guide/schedules.md)
+from Dipper. The library includes staging models that turn raw data into tables you can build on.
+
+Your team controls where data lives, who can see it and what gets published. Metric
+definitions, models and dashboards live in your own Git repository. The same access rules
+apply in the app and when you [ask through Claude or ChatGPT](dipper/docs/guide/external-chat.md).
 
 ## Try the demo
 
 Can the team pack every order if a promotion lifts web sales by 25%? Try it with Acme,
-a fictional brand. You don’t need to connect your store.
+a fictional brand. You don’t need to connect a store.
 
-From a local copy of this repo with [the prerequisites installed](DEVELOPMENT.md#run-it), run:
+From a local copy of this repo with [the prerequisites installed](dipper/DEVELOPMENT.md#run-it), run:
 
 ```sh
+cd dipper
 pnpm install
 pnpm demo
 ```
 
 Open [Promotion plan as Maya](http://127.0.0.1:5173/apps/promotion-plan?as=maya@acme.com).
 Change **Plan B3** from 10% to 25% and check **Orders over capacity**.
-[Compare your draft with Sam’s published view](DEVELOPMENT.md#try-acmes-promotion-plan).
+[Compare your draft with Sam’s published view](dipper/DEVELOPMENT.md#try-acmes-promotion-plan).
 For AI chat, use `pnpm demo --chat` instead. Keep the demo local.
 
 ## Self-host Dipper
 
-[Set up a workspace](docs/new-client.md) with your existing warehouse or use
-[Pipelines](https://github.com/ask-dipper/pipelines) to [connect tools](docs/guide/connect-a-tool.md)
-like Shopify, Klaviyo and Google Ads. You can also bring in [Google Sheets](docs/guide/google-sheets.md).
-Your team keeps its metric definitions, models and published dashboards as readable files in its own Git repository.
+[Set up a workspace](dipper/docs/new-client.md) or [explore the developer guide](dipper/DEVELOPMENT.md).
+
+> [!WARNING]
+> **Public preview.** Expect bugs and breaking changes between releases.
+> Read the [changelog](dipper/CHANGELOG.md) before upgrading.
+> If something breaks or looks wrong, please [open an issue](https://github.com/ask-dipper/dipper/issues/new/choose).
 
 ## Contributing
 
-Dipper isn't accepting outside pull requests right now, but [issues](https://github.com/ask-dipper/dipper/issues)
-are welcome. The team picks up tasks through the [contributing guide](CONTRIBUTING.md)
-and can explore the [developer guide and repo map](DEVELOPMENT.md). See [what’s changed](CHANGELOG.md).
+[Issues](https://github.com/ask-dipper/dipper/issues) are welcome. We’re not accepting outside
+pull requests right now. See the [roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1)
+and [contributing guide](.github/CONTRIBUTING.md).
 
 ## License
 
 Copyright 2026 Isaac Lyon.
 
-Dipper is source-available under the [Elastic License 2.0](LICENSE) (`Elastic-2.0`). You can read,
-modify, and self-host Dipper for your own business for free. You may not offer Dipper to third
-parties as a hosted or managed service (including agency-hosted client instances) without a
-commercial license from Isaac Lyon.
+Dipper is licensed under the [Apache License, Version 2.0](LICENSE). Third-party code keeps
+its own license, including [the MIT notice in `packages/charts`](dipper/packages/charts/LICENSE).

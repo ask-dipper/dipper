@@ -1,0 +1,147 @@
+// Opens the stores a surface hands to commands: in the stack's Postgres, or in memory where there
+// is no database.
+import { sqlAlerts } from "./alerts/sql.ts";
+import { memoryAlerts } from "./alerts/store.ts";
+import { sqlCustomState } from "./apps/custom/state-sql.ts";
+import { memoryCustomState } from "./apps/custom/state-store.ts";
+import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
+import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
+import { memoryPins, sqlPins } from "./home/pins.ts";
+import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
+import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
+import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
+import { sqlRoutines } from "./routines/sql.ts";
+import { memoryRoutines } from "./routines/store.ts";
+import { memoryPasses } from "./schedule/pass-store.ts";
+import { sqlPasses } from "./schedule/pass-sql.ts";
+import { memoryLedger, memoryUsage } from "./usage/memory.ts";
+import { sqlLedger, sqlUsage } from "./usage/sql.ts";
+import { usageLog, type UsageStore } from "./usage/store.ts";
+import { postgres } from "./db/postgres.ts";
+import type { Sql } from "./db/sql.ts";
+import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
+import type { Config } from "./config.ts";
+import { CommandError } from "./errors.ts";
+import type { OpenStores, Stores } from "./store-types.ts";
+
+/** Told of a failure nothing waits on: a usage write, or a dropped idle connection. */
+type Report = (error: unknown) => void;
+
+/** The tables behind a surface's stores. */
+type DomainStores = Omit<Stores, "usage" | "homeMirror"> & { readonly usage: UsageStore };
+
+function opened(
+  { usage, ...rest }: DomainStores,
+  options: { readonly report: Report; readonly close?: () => Promise<void> },
+): OpenStores {
+  const log = usageLog(usage, options.report);
+  return {
+    usage: log,
+    ...rest,
+    rollUp: usage.rollUp,
+    settled: log.settled,
+    close: async () => {
+      await log.settled();
+      await options.close?.();
+    },
+  };
+}
+
+/** Stores that last as long as the process, for a web server with no database, and for tests. */
+export function memoryStores(report: Report): OpenStores {
+  return opened(
+    {
+      usage: memoryUsage(),
+      pins: memoryPins(),
+      homeChoices: memoryHomeMetrics(),
+      homeOffers: memoryHomeOffers(),
+      ledger: memoryLedger(),
+      feedback: memoryFeedback(),
+      alerts: memoryAlerts(),
+      routines: memoryRoutines(),
+      passes: memoryPasses(),
+      mcpChoices: memoryMcpChoices(),
+      mcpVault: memoryMcpVault(),
+      customState: memoryCustomState(),
+    },
+    { report },
+  );
+}
+
+/** How a process opens the stores over a database. */
+export interface DatabaseOptions {
+  /**
+   * Whether to apply the schema changes the database lacks (changes.ts). The web server does,
+   * once as it starts. The CLI opens the stores for each command, so it only checks that the
+   * database isn't behind, and stack.migrate applies them (storeMigration).
+   */
+  readonly makeTables?: boolean;
+}
+
+/**
+ * Stores over the database. Rejects if it can't be reached, or is behind the code and isn't to
+ * update it, or can't update it, having let go of the database.
+ */
+async function sqlStores(
+  sql: Sql & { readonly close: () => Promise<void> },
+  report: Report,
+  { makeTables = false }: DatabaseOptions = {},
+): Promise<OpenStores> {
+  try {
+    await (makeTables ? updateSchema(sql) : checkSchema(sql));
+  } catch (error) {
+    await sql.close();
+    throw error;
+  }
+  return opened(
+    {
+      usage: sqlUsage(sql),
+      pins: sqlPins(sql),
+      homeChoices: sqlHomeMetrics(sql),
+      homeOffers: sqlHomeOffers(sql),
+      ledger: sqlLedger(sql),
+      feedback: sqlFeedback(sql),
+      alerts: sqlAlerts(sql),
+      routines: sqlRoutines(sql),
+      passes: sqlPasses(sql),
+      mcpChoices: sqlMcpChoices(sql),
+      mcpVault: sqlMcpVault(sql),
+      customState: sqlCustomState(sql),
+    },
+    { report, close: sql.close },
+  );
+}
+
+/** Stores in the stack's Postgres, the database sign-in uses (sqlStores). */
+export async function postgresStores(
+  databaseUrl: string,
+  report: Report,
+  options: DatabaseOptions = {},
+): Promise<OpenStores> {
+  return sqlStores(postgres(databaseUrl, report), report, options);
+}
+
+/**
+ * What stack.migrate runs: applies the schema changes the database lacks, then lets go of it. It
+ * opens the database itself, so it works where the stores can't be opened yet. Undefined without
+ * a database.
+ */
+export function storeMigration(
+  { auth }: Pick<Config, "auth">,
+  report: Report,
+): (() => Promise<SchemaUpdate>) | undefined {
+  if (auth === undefined) {
+    return undefined;
+  }
+  return async () => {
+    const sql = postgres(auth.databaseUrl, report);
+    try {
+      return await updateSchema(sql);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : "";
+      throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
+    } finally {
+      await sql.close();
+    }
+  };
+}

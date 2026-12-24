@@ -1,0 +1,191 @@
+name: analytics_toolkit
+version: "0.1.0"
+config-version: 2
+profile: analytics
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+# ADR 0029: the local target attaches per-source raw files read-only. dbt runs
+# the on-run-start hooks of installed packages too, so a client project that
+# installs this package attaches the same files.
+on-run-start: ["{{ attach_raw_files() }}"]
+
+# Client settings reach dbt only through ANALYTICS_ENABLED_SOURCES, which the
+# analytics-dbt wrapper derives from client.yaml. It has no default, so plain
+# dbt fails here instead of building an unconfigured client. Folder names under
+# staging/ and tests/ are client.yaml source names. A source whose staging
+# reads every named connection (ADR 0067), such as veracore, is on while any
+# <source>.<name> is.
+# tests/test_dbt_selection.py builds the folder gates below, for models and
+# for sources: after adding a staging folder, rewrite them with
+# UPDATE_DBT_GATES=1 uv run pytest tests/test_dbt_selection.py
+models:
+  analytics_toolkit:
+    +meta:
+      owner: Analytics Platform
+    staging:
+      extensiv:
+        +enabled: "{{ ',extensiv.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
+      fairing:
+        +enabled: "{{ 'fairing' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      ga4:
+        +enabled: "{{ 'ga4' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      google_ads:
+        +enabled: "{{ 'google_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      google_search_console:
+        +enabled: "{{ 'google_search_console' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      gorgias:
+        +enabled: "{{ 'gorgias' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      klaviyo:
+        +enabled: "{{ 'klaviyo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      loop_returns:
+        +enabled: "{{ 'loop_returns' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_breakdowns:
+        +enabled: "{{ 'meta_ads_breakdowns' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_hourly:
+        +enabled: "{{ 'meta_ads_hourly' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_insights:
+        +enabled: "{{ 'meta_ads_insights' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_objects:
+        +enabled: "{{ 'meta_ads_objects' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      northbeam:
+        +enabled: "{{ 'northbeam' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      okendo:
+        +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      postscript:
+        +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      rivo:
+        +enabled: "{{ 'rivo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      roster:
+        +enabled: "{{ 'roster' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_costs:
+        +enabled: "{{ 'shopify_costs' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_customers:
+        +enabled: "{{ 'shopify_customers' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_discounts:
+        +enabled: "{{ 'shopify_discounts' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_gift_cards:
+        +enabled: "{{ 'shopify_gift_cards' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_inventory:
+        +enabled: "{{ 'shopify_inventory' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_inventory_history:
+        +enabled: "{{ 'shopify_inventory_history' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_landing_pages:
+        +enabled: "{{ 'shopify_landing_pages' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_orders:
+        +enabled: "{{ 'shopify_orders' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_products:
+        +enabled: "{{ 'shopify_products' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_sessions:
+        +enabled: "{{ 'shopify_sessions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_store_credit_summaries:
+        +enabled: "{{ 'shopify_store_credit_summaries' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_store_credit_transactions:
+        +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_subscriptions:
+        +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      tiktok_ads:
+        +enabled: "{{ 'tiktok_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      veracore:
+        +enabled: "{{ ',veracore.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
+      +schema: staging
+      +materialized: view
+      # The marker belongs to this view, not its name. Replacing the view
+      # with a client relation must not transfer the right to delete it.
+      # A build may leave a view in place only when its hooks are these,
+      # which the leading comment marks (dbt_state, ADR 0079).
+      +pre-hook: >-
+        {# toolkit hook #}
+        {% if model.config.materialized == 'view' and config.persist_relation_docs() %}
+        {{ exceptions.raise_compiler_error("Disable persist_docs.relation on toolkit staging views: their comments record ownership for source_drop.") }}
+        {% endif %}
+      +post-hook: >-
+        {# toolkit hook #}
+        {% if model.config.materialized == 'view' %}
+        comment on view {{ this }} is '{{ model.unique_id | replace("'", "''") }}'
+        {% endif %}
+      +meta:
+        schema_description: >
+          Internal views, one per source entity: renamed, cast and lightly
+          normalized raw data. Not a consumer interface.
+
+# Sources sit in the same folders, so the client.yaml gate is set here once
+# for both.
+sources:
+  analytics_toolkit:
+    staging:
+      extensiv:
+        +enabled: "{{ ',extensiv.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
+      fairing:
+        +enabled: "{{ 'fairing' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      ga4:
+        +enabled: "{{ 'ga4' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      google_ads:
+        +enabled: "{{ 'google_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      google_search_console:
+        +enabled: "{{ 'google_search_console' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      gorgias:
+        +enabled: "{{ 'gorgias' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      klaviyo:
+        +enabled: "{{ 'klaviyo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      loop_returns:
+        +enabled: "{{ 'loop_returns' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_breakdowns:
+        +enabled: "{{ 'meta_ads_breakdowns' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_hourly:
+        +enabled: "{{ 'meta_ads_hourly' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_insights:
+        +enabled: "{{ 'meta_ads_insights' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      meta_ads_objects:
+        +enabled: "{{ 'meta_ads_objects' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      northbeam:
+        +enabled: "{{ 'northbeam' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      okendo:
+        +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      postscript:
+        +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      rivo:
+        +enabled: "{{ 'rivo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      roster:
+        +enabled: "{{ 'roster' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_costs:
+        +enabled: "{{ 'shopify_costs' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_customers:
+        +enabled: "{{ 'shopify_customers' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_discounts:
+        +enabled: "{{ 'shopify_discounts' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_gift_cards:
+        +enabled: "{{ 'shopify_gift_cards' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_inventory:
+        +enabled: "{{ 'shopify_inventory' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_inventory_history:
+        +enabled: "{{ 'shopify_inventory_history' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_landing_pages:
+        +enabled: "{{ 'shopify_landing_pages' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_orders:
+        +enabled: "{{ 'shopify_orders' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_products:
+        +enabled: "{{ 'shopify_products' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_sessions:
+        +enabled: "{{ 'shopify_sessions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_store_credit_summaries:
+        +enabled: "{{ 'shopify_store_credit_summaries' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_store_credit_transactions:
+        +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      shopify_subscriptions:
+        +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      tiktok_ads:
+        +enabled: "{{ 'tiktok_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      veracore:
+        +enabled: "{{ ',veracore.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
+
+# Fail closed: a data test fails the build unless it explicitly opts down to
+# a warning. Native severity is the sole blocking declaration.
+data_tests:
+  analytics_toolkit:
+    +severity: error
+    shopify_orders:
+      +enabled: "{{ 'shopify_orders' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
