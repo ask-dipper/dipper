@@ -77,22 +77,18 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
 }: {
   readonly x: CategoryX;
 }) {
-  const { margin, innerHeight } = useChartStable();
+  const { data, margin, innerHeight, xLabels } = useChartStable();
 
   const labels = useMemo(() => {
     if (x.scale.bandwidth() <= 0) {
       return [];
     }
-    const names = x.scale.domain();
-    const rowStep = innerHeight / Math.max(1, names.length);
+    const rowStep = innerHeight / Math.max(1, data.length);
     const step = rowStep > 0 ? Math.max(1, Math.ceil(MIN_ROW_SPACING / rowStep)) : 1;
-    return names
-      .filter((_, i) => i % step === 0)
-      .map((label) => ({
-        label,
-        y: (x.scale(label) ?? 0) + x.scale.bandwidth() / 2 + margin.top,
-      }));
-  }, [x, innerHeight, margin.top]);
+    return data
+      .map((row, index) => ({ index, label: xLabels[index] ?? "", y: x.at(row) + margin.top }))
+      .filter(({ index }) => index % step === 0);
+  }, [x, data, xLabels, innerHeight, margin.top]);
 
   const width = Math.max(0, margin.left - LABEL_GAP);
 
@@ -100,7 +96,7 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
     <div
       className="pointer-events-auto absolute overflow-hidden text-ellipsis whitespace-nowrap text-right text-chart-label text-xs"
       data-testid="bar-category-label"
-      key={item.label}
+      key={item.index}
       style={{ left: 0, top: item.y, width, transform: "translateY(-50%)" }}
       title={item.label}
     >

@@ -103,7 +103,7 @@ type Grid = Record<number, Record<number, ICellData>>;
 export function autoRows(sheet: WorkbookSheet): IRange[] {
   const rows = new Set<number>();
   for (const [address, cell] of Object.entries(sheet.cells)) {
-    if (cell.wrap !== "wrap" && (cell.size ?? 11) <= 11 && cell.text?.includes("\n") !== true) {
+    if (cell.wrap !== "wrap" && (cell.size ?? 11) <= 11 && !/[\r\n]/.test(cell.text ?? "")) {
       continue;
     }
     const row = address.slice(address.search(/[0-9]/));
@@ -225,7 +225,8 @@ function content(data: ICellData, resolve: () => string): WorkbookCell {
     return { formula: resolve() };
   }
   if (data.p?.body) {
-    return { text: data.p.body.dataStream.replace(/\r\n$/, "") };
+    // Univer ends each paragraph with "\r", and the text with "\r\n".
+    return { text: data.p.body.dataStream.replace(/\r\n$/, "").replaceAll("\r", "\n") };
   }
   return literal(data);
 }

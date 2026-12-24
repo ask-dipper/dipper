@@ -2,7 +2,7 @@
 // each job with its runs as bars as long as they took, and the axis's ticks
 // (concept/interface.md#data-health-page).
 import { loadTitle, type OneLoad, type RunHistory } from "@dipper/core/browser";
-import { hourIn } from "../../data/clock.ts";
+import { hourIn, minuteIn } from "../../data/clock.ts";
 
 export type PastRun = RunHistory["runs"][number];
 
@@ -134,16 +134,24 @@ function tickLabels(range: Range, timezone: string): (at: number) => string {
   };
 }
 
+/** Whether a whole hour on the zone's clock is one in UTC, as it isn't in India or Nepal. */
+const wholeHours = (timezone: string, { from, to }: Window): boolean =>
+  [from, to].every((at) => minuteIn(timezone, at) === new Date(at).getUTCMinutes());
+
 /**
  * The ticks of a window: every ten minutes or half hour in a short window, then whole hours
  * of the client's day, every few hours, or each midnight.
  */
 export function ticksOf(window: Window, range: Range, timezone: string): readonly Tick[] {
   const label = tickLabels(range, timezone);
-  const step = Math.min(1, range.tickHours) * HOUR;
+  // Every zone's clock is a whole number of quarter hours from UTC.
+  const hourStep = wholeHours(timezone, window) ? HOUR : HOUR / 4;
+  const step = range.tickHours < 1 ? range.tickHours * HOUR : hourStep;
+  const onHour = (at: number): boolean =>
+    minuteIn(timezone, at) === 0 && hourIn(timezone, new Date(at)) % range.tickHours === 0;
   const ticks: Tick[] = [];
   for (let at = Math.ceil(window.from / step) * step; at <= window.to; at += step) {
-    if (range.tickHours < 1 || hourIn(timezone, new Date(at)) % range.tickHours === 0) {
+    if (range.tickHours < 1 || onHour(at)) {
       ticks.push({ at, label: label(at) });
     }
   }

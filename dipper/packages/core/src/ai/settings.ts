@@ -7,6 +7,7 @@ import { DEFAULT_THINKING_LEVEL } from "../chat/thinking.ts";
 import type { ClientConfig } from "../context.ts";
 import { signedIn } from "../surface.ts";
 import { RESERVED_PROVIDERS } from "./presets.ts";
+import { isReady, providerIdOf } from "./ready.ts";
 import { resolveProviders, type ResolvedProvider } from "./providers.ts";
 import {
   TYPESAFE,
@@ -28,9 +29,6 @@ import {
 
 /** The parts of the client's config that are about AI. */
 export type AiConfig = Pick<ClientConfig, "models" | "aiProviders">;
-
-/** The provider half of provider/model. */
-export const providerIdOf = (model: string): string => model.slice(0, model.indexOf("/"));
 
 /** The provider's own name for the model, which may hold more slashes. */
 export const modelIdOf = (model: string): string => model.slice(model.indexOf("/") + 1);
@@ -100,12 +98,6 @@ export async function keyStatusOf(
 ): Promise<AiKeyStatus> {
   return aiKeys === undefined ? { source: "none" } : aiKeys.status(provider, address);
 }
-
-const HAS_KEY: ReadonlySet<AiKeyStatus["source"]> = new Set(["saved", "server"]);
-
-/** Whether a provider can be asked: it has a key that still opens, or takes none. */
-export const isReady = ({ keyless, key }: Pick<AiProvider, "keyless" | "key">): boolean =>
-  keyless || HAS_KEY.has(key.source);
 
 async function shown(
   context: Context,
@@ -212,7 +204,8 @@ function routingOf(
 ): AiSettings["routing"] {
   const chosen = routingChosen(models);
   // A model the server was started with answers everything.
-  const works = pinnedModel === undefined && fast.ready && HAS_KEY.has(typesafe.source);
+  const works =
+    pinnedModel === undefined && fast.ready && isReady({ keyless: false, key: typesafe });
   return { on: chosen && works, chosen };
 }
 

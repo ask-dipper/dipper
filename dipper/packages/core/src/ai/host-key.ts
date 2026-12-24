@@ -7,7 +7,8 @@ import { CommandError } from "../errors.ts";
 import type { AiKeys } from "./keys.ts";
 import { AI_PRESETS, RESERVED_PROVIDERS } from "./presets.ts";
 import { resolveProvider } from "./providers.ts";
-import { modelIdOf, providerIdOf, roleModels, type AiConfig } from "./settings.ts";
+import { providerIdOf } from "./ready.ts";
+import { modelIdOf, roleModels, type AiConfig } from "./settings.ts";
 import type { AiProvidersSettings } from "./settings-file.ts";
 
 type HostParts = Pick<Context, "aiKeys" | "aiHost">;

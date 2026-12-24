@@ -21,6 +21,7 @@ export { HomeNews, HomeAttention, HomeGreeting } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";
+export { isReady, providerIdOf } from "./ai/ready.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export {
   AiApi,

@@ -79,6 +79,10 @@ export interface ChatView {
   readonly asked?: boolean | undefined;
   /** Why the last run, message, or chat action failed. */
   readonly problem?: string | undefined;
+  /** The event stream closed, and the chat is opening another. */
+  readonly disconnected?: boolean | undefined;
+  /** Why the last read of the history failed, until one succeeds, a message is sent or a run starts. */
+  readonly loadProblem?: string | undefined;
   /** Whether sending the last message again addresses the problem. */
   readonly canResend?: boolean | undefined;
   /** Progress message while the agent retries the model call. */
@@ -135,7 +139,7 @@ export type ChatAction =
       readonly type: "failed";
       readonly conversation: string | undefined;
       readonly message: string;
-      readonly operation?: "send" | "stop" | "withdraw" | "setting";
+      readonly operation?: "load" | "send" | "stop" | "withdraw" | "setting";
       /** The ID of the message whose send failed, when it was sent while the agent worked. */
       readonly requestId?: string;
     }
@@ -263,7 +267,14 @@ const WORKING = new Set<StreamEvent["type"]>(["text", "text_replace", "tool_star
 /** The run's state after an event: whether it runs, and what went wrong. */
 function runAfter(event: StreamEvent): Partial<ChatView> {
   if (event.type === "run_start") {
-    return { running: true, problem: undefined, retrying: undefined, stopped: undefined };
+    return {
+      running: true,
+      problem: undefined,
+      loadProblem: undefined,
+      canResend: undefined,
+      retrying: undefined,
+      stopped: undefined,
+    };
   }
   // Pi announces a retry before it closes the failed message. Its withdrawal isn't new work.
   if (WORKING.has(event.type) && !(event.type === "text_replace" && event.text === "")) {
@@ -340,6 +351,7 @@ function withDetail(view: ChatView, detail: Detail) {
   }
   return {
     ...view,
+    loadProblem: undefined,
     history,
     questions,
     speed,
@@ -395,6 +407,9 @@ const KEEP_RUNNING = new Set<string>(["stop", "withdraw", "setting"]);
 
 /** The view once something failed. A failed send of a message that waited leaves the run going. */
 function failedState(view: ChatView, action: Extract<ChatAction, { type: "failed" }>): ChatView {
+  if (action.operation === "load") {
+    return { ...view, loadProblem: action.message };
+  }
   const unsent = view.waiting.find(({ requestId }) => requestId === action.requestId);
   const goesOn = action.operation !== undefined && KEEP_RUNNING.has(action.operation);
   return {
@@ -419,6 +434,7 @@ function sentState(view: ChatView, action: SendChange): ChatView {
         starting: action.starting,
         canResend: undefined,
         problem: undefined,
+        loadProblem: undefined,
         stopped: undefined,
         unsent: undefined,
       };
@@ -432,6 +448,7 @@ function sentState(view: ChatView, action: SendChange): ChatView {
         waiting: [...others, action.submission],
         canResend: undefined,
         problem: undefined,
+        loadProblem: undefined,
         unsent: undefined,
       };
     }
@@ -452,12 +469,14 @@ function isSendChange(action: ChatAction): action is SendChange {
 
 const RECONNECTING = "The chat connection closed. Reconnecting…";
 
+/** What the chat says is wrong. While the stream is closed, a failed read says nothing more. */
+export const problemOf = (view: ChatView): string | undefined =>
+  view.problem ?? (view.disconnected === true ? RECONNECTING : view.loadProblem);
+
 function streamState(view: ChatView, connected: boolean): ChatView {
-  if (connected) {
-    const { problem } = view;
-    return { ...view, live: [], problem: problem === RECONNECTING ? undefined : problem };
-  }
-  return view.problem === undefined ? { ...view, problem: RECONNECTING } : view;
+  return connected
+    ? { ...view, live: [], disconnected: undefined }
+    : { ...view, disconnected: true };
 }
 
 export function chatReducer(view: ChatView, action: ChatAction): ChatView {

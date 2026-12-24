@@ -95,9 +95,6 @@ export function barSelection(
   index: number,
   key: string,
 ): BarSelection | undefined {
-  if (context.data.buckets?.overlapping.has(context.data.rows[index]?.["label"]) === true) {
-    return undefined;
-  }
   const selected = selectionAt(context, index, key);
   const displayed = displayedAt(context, index, key);
   return selected === undefined || displayed === undefined ? undefined : { ...selected, displayed };

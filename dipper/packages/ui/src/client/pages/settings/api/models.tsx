@@ -1,5 +1,7 @@
 // The two models Dipper answers with, which questions go to which, and how long each thinks.
 import {
+  isReady,
+  providerIdOf,
   TYPESAFE,
   type AiChosenModel,
   type AiModelsInput,
@@ -19,7 +21,7 @@ import { LINK, Section } from "../parts.tsx";
 import { price, tinyUsd } from "./amounts.ts";
 import { ModelPicker, type ModelChoice } from "./model-picker.tsx";
 import type { ModelLists } from "./model-rows.ts";
-import { isReady, providerId, providerOf, type Role } from "./names.ts";
+import { providerOf, type Role } from "./names.ts";
 import { keyForm, picker } from "./opened.ts";
 import { focusModel, modelButtonId, type AiProps } from "./page-state.ts";
 import { ChatSwitch } from "./chat-switch.tsx";
@@ -100,7 +102,7 @@ function useSaving({ api, keep }: Pick<AiProps, "api" | "keep">): Saving {
 
 /** The picked model's name as the list has it. */
 function nameOf({ model, details }: ModelChoice, lists: ModelLists): string {
-  const list = lists.get(providerId(model));
+  const list = lists.get(providerIdOf(model));
   const found = list?.state === "loaded" ? list.value.models : [];
   return found.find((each) => each.model === model)?.name ?? details?.name ?? model;
 }
@@ -136,7 +138,7 @@ function ModelRow(props: ModelRowProps): ReactNode {
             save({ [role]: choice }, nameOf(choice, lists), () => {
               // The list still has the model with no price, or the one before.
               if (choice.details !== undefined) {
-                forget(providerId(choice.model));
+                forget(providerIdOf(choice.model));
               }
             });
           }}
@@ -238,7 +240,7 @@ function Chosen({
     <>
       <TwoLines name={name}>
         {needsKey ? <span className="text-warning">Needs a key · </span> : null}
-        {provider?.name ?? providerId(model)}
+        {provider?.name ?? providerIdOf(model)}
         {isDefault ? " · Dipper’s default" : null}
       </TwoLines>
       {cost === null ? null : (

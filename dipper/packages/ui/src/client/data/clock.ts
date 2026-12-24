@@ -32,3 +32,7 @@ export function hourIn(timezone: string | undefined, now: Date): number {
   const zone = timezone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return Number(clockIn(zone, now).slice(11, 13));
 }
+
+/** The minute, 0 to 59, at an instant in the time zone. */
+export const minuteIn = (timezone: string, at: number): number =>
+  Number(clockIn(timezone, new Date(at)).slice(14, 16));

@@ -5,6 +5,7 @@ import type { Transition } from "motion/react";
 import { motion } from "motion/react";
 import { memo, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
+import { barSlot } from "./bar-geometry.ts";
 import { type BarAction, BarActions, barActionProps } from "./bar-actions.ts";
 import { chartCssVars, useTooltipData, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
@@ -15,8 +16,6 @@ type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 type BarLineCap = "round" | "butt";
 /** Fading the fill lets the browser paint all bars together, even during a transition. */
 const FADE = { transition: "fill-opacity 0.15s ease-in-out" };
-/** The most space between the bars of one group. */
-const GROUP_GAP = 4;
 
 export interface BarProps {
   readonly dataKey: string;
@@ -122,8 +121,7 @@ function AnimatedBar({
 
 /** Geometry shared by every bar in one series. */
 interface BarLayout {
-  readonly band: CategoryX["scale"];
-  readonly labels: readonly string[];
+  readonly x: CategoryX;
   readonly scale: ScaleLinear;
   readonly isHorizontal: boolean;
   readonly stackOffsets: Map<number, Map<string, number>> | undefined;
@@ -136,9 +134,9 @@ interface BarLayout {
 }
 
 /** Measure along the value axis and across the band. Only the final coordinates depend on orientation. */
-function barRect({ rowIndex, layout }: BarRowItemProps, value: number): BarRect {
-  const { band, labels, scale, stackOffsets, stackGap, dataKey, barWidth, groupOffset } = layout;
-  const across = (band(labels[rowIndex] ?? "") ?? 0) + groupOffset;
+function barRect({ row, rowIndex, layout }: BarRowItemProps, value: number): BarRect {
+  const { x, scale, stackOffsets, stackGap, dataKey, barWidth, groupOffset } = layout;
+  const across = (x.scale(x.key(row)) ?? 0) + groupOffset;
   const offset = stackOffsets?.get(rowIndex)?.get(dataKey) ?? 0;
   const from = scale(offset);
   const to = scale(offset + value);
@@ -150,24 +148,6 @@ function barRect({ rowIndex, layout }: BarRowItemProps, value: number): BarRect 
   return layout.isHorizontal
     ? { x: start, y: across, width: length, height: barWidth }
     : { x: across, y: start, width: barWidth, height: length };
-}
-
-function computeBarGeometry(options: {
-  readonly seriesCount: number;
-  readonly seriesIndex: number;
-  readonly bandWidth: number;
-  readonly stacked: boolean;
-  readonly lineCap: BarLineCap;
-}): { readonly groupOffset: number; readonly barWidth: number; readonly rx: number } {
-  const { seriesCount, seriesIndex, bandWidth, stacked, lineCap } = options;
-  const effectiveGroupGap =
-    seriesCount > 1 ? Math.min(GROUP_GAP, (bandWidth * 0.25) / (seriesCount - 1)) : 0;
-  const unstackedWidth =
-    seriesCount === 0 ? 0 : (bandWidth - effectiveGroupGap * (seriesCount - 1)) / seriesCount;
-  const barWidth = seriesCount === 0 ? 0 : stacked ? bandWidth : unstackedWidth;
-  const groupOffset = stacked ? 0 : seriesIndex * (barWidth + effectiveGroupGap);
-  const rx = lineCap === "round" ? Math.min(barWidth / 2, 8) : 0;
-  return { groupOffset, barWidth, rx };
 }
 
 interface BarRowItemProps {
@@ -237,19 +217,13 @@ function useBarSeriesLayout(
     return idx >= 0 ? idx : 0;
   }, [chart.lines, dataKey]);
   const valueScale = useYScale(yAxisId ?? chart.lines[seriesIndex]?.yAxisId);
-  const geometry = computeBarGeometry({
-    seriesCount: chart.lines.length,
-    seriesIndex,
-    bandWidth,
-    stacked,
-    lineCap,
-  });
+  const slot = barSlot({ seriesCount: chart.lines.length, seriesIndex, bandWidth, stacked });
   const totalAnim = chart.animationDuration > 0 ? chart.animationDuration : 1100;
   const staggerDelay = chart.data.length > 1 ? (totalAnim * 0.4) / 1000 / chart.data.length : 0;
   return {
-    ...geometry,
-    band: props.x.scale,
-    labels: chart.xLabels,
+    ...slot,
+    rx: lineCap === "round" ? Math.min(slot.barWidth / 2, 8) : 0,
+    x: props.x,
     scale: isHorizontal ? chart.yScale : valueScale,
     isHorizontal,
     stackOffsets: chart.stackOffsets,

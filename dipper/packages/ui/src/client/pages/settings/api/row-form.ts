@@ -79,14 +79,14 @@ export function useSaving(name: string, toast: ShowToast): Saving {
 type Place = RefObject<HTMLElement | null>;
 
 /** The first of these still on the page, such as a menu's button, then what stays when it goes. */
-export function useFirstOf(first: Place, second?: Place, third?: Place): Place {
+export function useFirstOf(first: Place, second?: Place): Place {
   return useMemo(
     () => ({
       get current() {
-        const there = [first, second, third].find((each) => each?.current?.isConnected === true);
+        const there = [first, second].find((each) => each?.current?.isConnected === true);
         return there?.current ?? null;
       },
     }),
-    [first, second, third],
+    [first, second],
   );
 }

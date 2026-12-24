@@ -79,6 +79,47 @@ const setText = (id: string, words: string): AppOp => ({
   set: { text: words },
 });
 
+/** Whether closing the tab now would ask the person first. */
+const asksToStay = (): boolean =>
+  !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+describe("closing the tab on a document", () => {
+  it("asks first while words are unsaved, on their way, or refused, and not once saved", async () => {
+    const { serve, answer } = open([text("b1", "Saved")]);
+    caretIn("b1");
+    expect(asksToStay()).toBe(false);
+    type(" and more");
+    expect(asksToStay()).toBe(true);
+    leave();
+    expect(asksToStay()).toBe(true);
+    await answer(false);
+    expect(asksToStay()).toBe(true);
+    type(" still");
+    leave();
+    await serve([text("b1", "Saved and more still")]);
+    await answer(true);
+    expect(asksToStay()).toBe(false);
+  });
+
+  it("doesn't ask on a page that opens empty", () => {
+    open([]);
+    expect(asksToStay()).toBe(false);
+  });
+
+  it("saves the words just typed when the tab is hidden", () => {
+    const { saves } = open([text("b1", "Saved")]);
+    caretIn("b1");
+    type(" and more");
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+    }
+    expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "Saved and more")]]);
+  });
+});
+
 describe("typing in a document while the server answers", () => {
   it("keeps a title typed before the heading's own save returns, and its undo", async () => {
     const { saves, serve, answer } = open([text("b1", "")]);

@@ -1,9 +1,9 @@
 // Jev, TypeSafe's yes or no model: what it does here, and the TypeSafe key it answers with.
-import { TYPESAFE, type AiKeyStatus } from "@dipper/core/browser";
+import { TYPESAFE, TYPESAFE_ORIGIN, type AiKeyStatus } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Section } from "../parts.tsx";
 import { KeyRow } from "./key-row.tsx";
-import { hostOf, TYPESAFE_KEYS_URL, TYPESAFE_URL } from "./names.ts";
+import { hostOf, TYPESAFE_KEYS_URL } from "./names.ts";
 import type { AiProps } from "./page-state.ts";
 
 /** What changes once the TypeSafe key is gone. */
@@ -25,11 +25,11 @@ export function JevSection(props: AiProps): ReactNode {
           to={{
             provider: TYPESAFE,
             name: "TypeSafe",
-            baseUrl: TYPESAFE_URL,
+            baseUrl: TYPESAFE_ORIGIN,
             keysUrl: TYPESAFE_KEYS_URL,
           }}
           status={props.settings.typesafe}
-          about={hostOf(TYPESAFE_URL)}
+          about={hostOf(TYPESAFE_ORIGIN)}
           losing={losingText(props.settings.typesafe)}
         />
       </ul>

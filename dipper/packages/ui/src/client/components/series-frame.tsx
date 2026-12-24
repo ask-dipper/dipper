@@ -1,6 +1,7 @@
 // What sits around a series chart's marks: its grid, its two axes, and Bklit's chart. Values run
 // up the left side, or along the bottom when a bar chart is horizontal (concept/apps.md#components):
 // its categories then read down the left side, in the dataset's row order.
+import { type ChartData, minutesOf } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Grid, BarCategoryAxis, BarValueAxis, XAxis, YAxis } from "@dipper/charts";
 import type { SeriesDrawing } from "./series-types.tsx";
@@ -21,6 +22,15 @@ export interface SeriesFrame {
  * one. The chart sizes the left margin to the category names.
  */
 const HORIZONTAL_MARGIN = { top: 8, right: 24, bottom: 28, left: 0 };
+
+/** The room a label with a time of day needs, such as "Nov 14, 12:30 PM", in pixels. */
+const CLOCK_LABEL_SLOT = 128;
+
+/** Buckets shorter than a day are labeled with their time, which is wider than a date. */
+export function labelSlotOf({ granularity = "" }: ChartData): number | undefined {
+  const clock = granularity === "second" || minutesOf(granularity) !== undefined;
+  return clock ? CLOCK_LABEL_SLOT : undefined;
+}
 
 /** The frame the drawing takes: horizontal when asked for and the type can be, as only bars can. */
 export function frameOf(

@@ -19,7 +19,14 @@ import type { Editor } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
 import { availableCells, workbookWriter, type SaveState } from "./save.ts";
 import { openWithDraft } from "../drafts/open.ts";
-import { accessLost, hasWorkbookUpdate, NO_ACCESS, useSourceAccess } from "./access.ts";
+import {
+  accessLost,
+  hasWorkbookUpdate,
+  NO_ACCESS,
+  type Updates,
+  updateTracker,
+  useSourceAccess,
+} from "./access.ts";
 import { useToast } from "../components/toast.tsx";
 import { errorMessage } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
@@ -102,6 +109,8 @@ type GridProps = PageProps & {
   readonly unavailable: (problem: Pick<WarehouseRefresh, "message" | "affected">) => void;
   readonly refreshing: boolean;
   readonly setRefreshing: (active: boolean) => void;
+  /** Counts the page's own updates, those that chat starts included. */
+  readonly updates: Updates;
 };
 
 type Writer = ReturnType<typeof workbookWriter>;
@@ -292,7 +301,7 @@ function refreshedDisplay(
 // A late read must not take over a newer selection, a pending save or an open
 // editor. Background chat updates use the selection at the time they arrive.
 function useWorkbookRefresh(
-  { app, api, unavailable }: GridProps,
+  { app, api, updates, unavailable }: GridProps,
   editor: Editor | undefined,
   writer: Writer,
   show: (next: Display) => void,
@@ -309,6 +318,7 @@ function useWorkbookRefresh(
     async (options?: RefreshOptions) => {
       const ticket = ++request.current;
       const base = writer.snapshot();
+      updates.begin();
       try {
         const next = await latestView(api, app);
         if (ticket !== request.current || !canApplyRead(writer, editor, base)) {
@@ -332,9 +342,11 @@ function useWorkbookRefresh(
         } else {
           setUnconfirmed(true);
         }
+      } finally {
+        updates.end();
       }
     },
-    [api, app, editor, writer, show, unavailable],
+    [api, app, editor, writer, show, updates, unavailable],
   );
   return { refresh, unconfirmed };
 }
@@ -510,6 +522,7 @@ function OpeningGrid({
 export function WorkbookPage(props: PageProps): ReactNode {
   const [problem, unavailable] = useState<Pick<WarehouseRefresh, "message" | "affected">>();
   const [refreshing, setRefreshing] = useState(false);
+  const [updates] = useState(updateTracker);
   if (problem) {
     return (
       <main className="mx-auto grid max-w-lg gap-4 p-8">
@@ -529,7 +542,15 @@ export function WorkbookPage(props: PageProps): ReactNode {
       {...props}
       unavailable={unavailable}
       refreshing={refreshing}
-      setRefreshing={setRefreshing}
+      setRefreshing={(active) => {
+        if (active) {
+          updates.begin();
+        } else {
+          updates.end();
+        }
+        setRefreshing(active);
+      }}
+      updates={updates}
     />
   );
 }
