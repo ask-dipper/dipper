@@ -17,6 +17,16 @@ first whether an upgrade needs any step.
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
 
+- Breaking: `contract.json` lists the jobs a source offers beside its loads
+  under `source_jobs.<job>`, each with its `source`. The lookup of a
+  spreadsheet's tabs moves from the top-level `google_sheets_tabs` to
+  `source_jobs.google_sheets_tabs`. There `name` is the key, and `tab` is
+  `items.tabs`. The deployed job keeps its name, settings and reported
+  metadata, and staging models are unchanged. Upgrade step: change any tool
+  of your own that reads `google_sheets_tabs` in `contract.json` to read
+  `source_jobs.google_sheets_tabs`, then upgrade Dipper Connectors. Dipper can
+  be upgraded before or after it.
+
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands
   in `connectors/` instead of `pipelines/`. Update automation to use `connectors.yml`,

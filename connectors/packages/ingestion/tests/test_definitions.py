@@ -5,6 +5,7 @@ from dagster import Definitions
 
 import analytics_ingestion
 from analytics_ingestion.definitions import defs
+from tests.test_source_contract import SOURCE_JOBS
 
 CHECKS = Path(__file__).parent / "client.yaml"
 
@@ -17,7 +18,7 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     Definitions.validate_loadable(loaded)
     assert {job.name for job in loaded.jobs or []} == {
         "source_table_drop",
-        "google_sheets_tabs",
+        *SOURCE_JOBS,
         "raw_look",
         "scaffold_check",
         "source_drop",

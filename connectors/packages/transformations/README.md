@@ -41,6 +41,7 @@ The `dbt_build` job runs the client project; see [building after loads](#buildin
 | `dbt/tests/` | Singular data tests on staging models |
 | `dbt/tests/generic/` | `unique_combination` and `composite_relationship` generic tests |
 | `dbt/macros/` | Schema naming, UTC and reporting-date conversion, raw-file attachment, missing raw table checks and output type validation |
+| `dbt/macros/<source>/` | Macros only that source's staging uses, such as `macros/veracore/` |
 | `dbt/README.md` | How a client project installs the package |
 | `src/analytics_transformations/` | Model checks, `analytics-dbt`, `analytics-check-client` and the Dagster definitions |
 | `lineage/` | Separately locked environment for the dbt-colibri lineage page |

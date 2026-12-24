@@ -8,10 +8,15 @@ import pytest
 from analytics_client_config.run_tags import CHECK_LANE, STARTABLE
 
 from analytics_ingestion.definitions import defs
-from analytics_ingestion.defs.google_sheets_tabs import JOB_NAME, job
+from analytics_ingestion.defs.source_jobs import build_job
+from analytics_ingestion.google_sheets.source_declaration import SOURCE, TABS
 from tests.client_files import write_client
 from tests.conftest import ThrottledAdapter
 from tests.google_sheets_fakes import FakeSheets, FakeTab, environment, token_of
+
+# Dipper starts the job by this name.
+JOB_NAME = "google_sheets_tabs"
+job = build_job(TABS)
 
 
 def run(spreadsheet_id: str, connection: str = "c") -> dg.ExecuteInProcessResult:
@@ -45,6 +50,7 @@ def test_the_job_reports_each_tab_by_id_and_title(
     assert result.success
     [output] = [event for event in result.all_events if event.is_successful_output]
     metadata = output.step_output_data.metadata
+    assert set(metadata) == set(TABS.reports)
     assert metadata["connection"].value == "c"
     assert metadata["spreadsheet_id"].value == "sheet-1"
     assert metadata["tabs"].value == [
@@ -100,6 +106,10 @@ def test_a_connection_name_that_is_not_one_is_refused(connection: str) -> None:
 
     assert not result.success
     assert "is not a connection name" in failure(result)
+
+
+def test_the_source_declares_the_job_it_offers() -> None:
+    assert [offered.name for offered in SOURCE.jobs] == [JOB_NAME]
 
 
 def test_the_job_is_startable_beside_loads_and_defined_without_the_source(

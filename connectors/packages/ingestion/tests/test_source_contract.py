@@ -10,22 +10,29 @@ from analytics_client_config.run_tags import LOADS_RAW
 from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NAME
 
 from analytics_ingestion.definitions import defs
+from analytics_ingestion.registry import default_registry
 from tests.source_environment import SOURCES, write_environment
 
 ZONE = "America/Denver"
 # The infrastructure diagnostic is no source's load.
 DIAGNOSTIC = "scaffold_check"
-# Jobs that write nothing: the diagnostic, the look at a raw dataset, and the
-# list of a spreadsheet's tabs, which is there before Google Sheets is listed.
+# The jobs that sources declare beside their loads (``SourceDeclaration.jobs``).
+SOURCE_JOBS = {
+    job.name
+    for declaration in default_registry().declarations.values()
+    for job in declaration.jobs
+}
+# Jobs that write nothing: the diagnostic, the look at a raw dataset, and what
+# sources offer beside their loads.
 # A history trim names its source's resource when launched, not in its definition.
 NOT_LOADS = {
     DIAGNOSTIC,
-    "google_sheets_tabs",
+    *SOURCE_JOBS,
     "raw_look",
     "source_history_trim",
 }
 # Lookup and removal jobs exist even when a source isn't enabled.
-ALWAYS = {"google_sheets_tabs", "source_table_drop"}
+ALWAYS = {*SOURCE_JOBS, "source_table_drop"}
 # Jobs each of whose runs takes its source's exclusive-resource tag.
 PER_RUN_RESOURCE = {"raw_upgrade", "source_table_drop"}
 

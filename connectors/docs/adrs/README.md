@@ -80,7 +80,7 @@ rules for implementing those choices.
 | 0067 | [Let any source have named connections](0067-let-any-source-have-named-connections.md) | Accepted; naming and uniqueness rules superseded by 0069; amended by 0081 |
 | 0068 | [Name a Google Sheets tab by its ID](0068-name-a-google-sheets-tab-by-its-id.md) | Accepted; the list of tabs and the tab drop job superseded by 0071 |
 | 0069 | [Give named connections to connectors](0069-give-named-connections-to-connectors.md) | Accepted; amended by 0081 |
-| 0070 | [Declare each source once in each package](0070-declare-each-source-once-in-each-package.md) | Accepted |
+| 0070 | [Declare each source once in each package](0070-declare-each-source-once-in-each-package.md) | Accepted; amended in place for jobs beside loads and dbt macros (2026-12-23) |
 | 0071 | [List and drop a connection's tables one way](0071-list-and-drop-a-connections-tables-one-way.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0072 | [Protect client models when dropping source staging](0072-protect-client-models-when-dropping-source-staging.md) | Accepted |
 | 0073 | [Migrate breaking raw schema changes after an upgrade](0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md) | Accepted; job and sensor amended by 0074 |
