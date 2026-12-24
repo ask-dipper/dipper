@@ -66,7 +66,13 @@ class FakeNorthbeam:
     to one file per entry of ``files``."""
 
     files: list[list[Row]]
-    status: str = "SUCCESS"
+    status: object = "SUCCESS"
+    file_status: int = 200
+    transport_error: bool = False
+    poll_error: bool = False
+    folder: str = "private"
+    signature: str = "secret"
+    export_id: str = "export-1"
     pending: int = 1
     # An answer Northbeam refuses an export with, such as a 422.
     refused: tuple[int, str] | None = None
@@ -80,8 +86,14 @@ class FakeNorthbeam:
             _: HTTPAdapter, request: requests.PreparedRequest, **__: object
         ) -> requests.Response:
             self.asked.append(request)
+            if self.poll_error and "/data-export/result/" in (request.url or ""):
+                raise requests.RequestException(f"Failed poll: {request.url}")
             response = requests.Response()
             response.status_code = 200
+            if urlsplit(request.url or "").hostname == FILES:
+                if self.transport_error:
+                    raise requests.RequestException(f"Failed download: {request.url}")
+                response.status_code = self.file_status
             if self.refused and (request.url or "").endswith("/data-export"):
                 response.status_code = self.refused[0]
             response.request = request
@@ -110,13 +122,13 @@ class FakeNorthbeam:
         if path == "data-export" and self.refused:
             return self.refused[1]
         if path == "data-export":
-            return json.dumps({"id": "export-1"})
-        assert path == "data-export/result/export-1"
+            return json.dumps({"id": self.export_id})
+        assert path == f"data-export/result/{self.export_id}"
         if self.pending > 0:
             self.pending -= 1
             return json.dumps({"status": "PENDING", "result": []})
         links = [
-            f"https://{FILES}/private/sales-{n}.csv?X-Goog-Signature=secret"
+            f"https://{FILES}/{self.folder}/sales-{n}.csv?X-Goog-Signature={self.signature}"
             for n in range(len(self.files))
         ]
         return json.dumps({"status": self.status, "result": links})
@@ -322,6 +334,7 @@ def test_a_changed_header_fails_the_load_without_the_signed_query(
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
 
     assert "X-Goog-Signature" not in str(failed.value)
+    assert "missing: revenue" in str(failed.value)
 
 
 def test_a_row_outside_the_window_fails_the_load(tmp_path: Path, fake: Fake) -> None:
@@ -343,5 +356,5 @@ def test_a_model_northbeam_does_not_list_fails_the_load(
 ) -> None:
     _ = fake([[sale("2026-11-01", attribution_model="Linear")]])
 
-    with pytest.raises(Exception, match="names attribution model 'Linear'"):
+    with pytest.raises(Exception, match="expected a listed attribution model"):
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])

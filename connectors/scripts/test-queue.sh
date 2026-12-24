@@ -52,10 +52,9 @@ queued HEAVY_CHECKS_FULL_SPEED=0 echo after
 [ "$(cat "$queue_fixture/out")" = after ] || fail 'a stopped command kept the place'
 [ $(($(date +%s) - started)) -lt 30 ] || fail 'a stopped command held the place too long'
 
-# Nice 10 more than the caller's, within the highest nice value.
+# Measure a separate nice +10 so the OS applies its own limit (19 on Linux, 20 on macOS).
 caller=$(ps -o nice= -p $$ | tr -d ' ')
-low=$((caller + 10))
-[ "$low" -le 19 ] || low=19
+low=$(nice -n 10 sh -c 'ps -o nice= -p $$' | tr -d ' ')
 queued HEAVY_CHECKS_FULL_SPEED=0 sh -c 'ps -o nice= -p $$'
 [ "$(tr -d ' ' < "$queue_fixture/out")" = "$low" ] || fail "expected nice $low"
 queued HEAVY_CHECKS_FULL_SPEED=1 sh -c 'ps -o nice= -p $$'

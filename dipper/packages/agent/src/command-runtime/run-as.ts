@@ -8,12 +8,13 @@ export async function runAs(
   as: AgentContext,
   answered = false,
 ): Promise<Envelope> {
-  const { origin, signal, chartResult, onCodeAsks, confirmed } = as;
+  const { origin, signal, chartResult, onCodeAsks, onScriptCall, confirmed } = as;
   return as.run(
     name,
     input,
     {
       ...(onCodeAsks === undefined ? {} : { onCodeAsks }),
+      ...(onScriptCall === undefined ? {} : { onScriptCall }),
       ...(origin === undefined ? {} : { origin }),
       ...(signal === undefined ? {} : { signal }),
       ...(confirmed === undefined ? {} : { confirmed }),

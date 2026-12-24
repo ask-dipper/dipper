@@ -40,7 +40,7 @@ export interface PromptContent {
 /** Only these fields can change between looking up the owner and running a command. */
 export type CallContext = Pick<
   Context,
-  "origin" | "signal" | "chartResult" | "onCodeAsks" | "confirmed"
+  "origin" | "signal" | "chartResult" | "onCodeAsks" | "onScriptCall" | "confirmed"
 >;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */

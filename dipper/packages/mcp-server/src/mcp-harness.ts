@@ -26,9 +26,13 @@ export async function dataDir(): Promise<string> {
 
 /**
  * Serves the endpoint with this config on a free port, and returns the port. `capture` replaces
- * headless Chromium for view.screenshot.
+ * headless Chromium for view.screenshot, and `sandbox` runs scripts.
  */
-export async function listen(config: Config, capture?: Context["capture"]): Promise<number> {
+export async function listen(
+  config: Config,
+  capture?: Context["capture"],
+  sandbox?: Context["sandbox"],
+): Promise<number> {
   const handle = mcpHandler(
     config,
     // ?as= names the person, who may write unless ?scope=read says they only read.
@@ -47,7 +51,7 @@ export async function listen(config: Config, capture?: Context["capture"]): Prom
       );
     },
     async () => Promise.resolve(VIEW_HTML),
-    { services: async () => Promise.resolve({ capture }) },
+    { services: async () => Promise.resolve({ capture, sandbox }) },
   );
   const server = createServer((request, response) => {
     // Express always sets these. Plain Node leaves them optional.

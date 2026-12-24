@@ -93,13 +93,24 @@ resources:
   ([ADR 0050](../../../docs/adrs/0050-load-a-clients-published-pipes-on-a-schedule.md)).
   Each run reads the file again from the latest commit, never a draft's
   branch, and loads every resource into `raw_<name>` under the same rules as a
-  check, keeping its dlt state so incremental cursors resume. Its run
-  metadata holds the commit, dataset, hosts, tables and row count. A pipe
+  check, keeping its dlt state so incremental cursors resume. Published loads
+  follow the [write policy](adding-a-source.md#write-policy): they recover
+  pending packages before reading the API and remove completed job files.
+  Run metadata holds the commit, dataset, hosts, tables and row count. Only
+  the new read contributes tables and rows, not recovered packages. A pipe
   that is missing or breaks a rule fails only its own run. Listing a pipe
   needs `ANALYTICS_CLIENT_REPO`; without it definitions stop loading. A
   pipe's name may not be a toolkit source's or connector's, such as
   `shopify`, or start like a connection's, such as `bigquery_goodday`, and a
   check refuses such a name too. Pipes publish no coverage.
+- **After a crash.** If the first extract was interrupted before dlt saved
+  the schema, pipes and built-in sources read again and rely on the API to
+  replay those rows. Previously, built-in sources failed on every retry.
+  An append pipe without a cursor adds a full copy on every read. A retry
+  can add two copies: it finishes a pending read and then reads again, rather
+  than reporting the earlier read as fresh.
+  Any append pipe can repeat rows if the warehouse committed them before dlt
+  marked the job complete. Use merge with a stable key when repeats matter.
 - **First load after switching JSON readers.** A cursor can hold hashes of
   the rows at its last value. The JSON spelling of a number can change
   those hashes. The first load checks the saved cursor before appending.

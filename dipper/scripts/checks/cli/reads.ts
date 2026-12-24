@@ -39,7 +39,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   // Functions of the process itself.
   Context: [
     ...["bundleCustomApp", "capture", "chartResult", "checkCode", "drawCheck"],
-    ...["now", "onCodeAsks"],
+    ...["now", "onCodeAsks", "onScriptCall"],
   ],
   OpenStores: ["close", "settled"],
 };
