@@ -17,9 +17,10 @@ through dlt's REST client (``klaviyo.api``):
   large account it takes far longer than the rest.
 * **Windowed** tables, merged on their keys: events, their attributions and
   the profiles behind conversions, by event ``datetime`` in ``[start,
-  end)`` (``klaviyo.events``), and the flow series report for the account's
-  days the window touches (``klaviyo.reports``). Reading a window twice is
-  harmless.
+  end)`` (``klaviyo.events``). Reading a window twice is harmless.
+* ``flow_daily``, the flow series report for the account's days the window
+  touches, merged on its key though it is not partitioned
+  (``klaviyo.reports``).
 
 The conversion metric, from ``klaviyo.json`` or the account's one metric
 named Placed Order, is looked up only when a table that needs it is read.

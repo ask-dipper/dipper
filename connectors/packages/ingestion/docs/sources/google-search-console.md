@@ -42,7 +42,7 @@ reads behind it. Any caller loads it with `kit.windowed.load(source, env,
 - **Search appearance.** Search Console groups search appearance with no
   other dimension, so `search_appearance_daily` is read one day at a time.
 - **Late data.** Google publishes a day two to three days late and revises
-  fresh days, so a caller rereads the `LATE_DAYS` (4) days before today.
+  fresh days, so a caller rereads the `rerun_days` (4) days before today.
 - **Auth.** `kit.google.GoogleAuth` signs each request with the service
   account and refreshes the token when due.
 
