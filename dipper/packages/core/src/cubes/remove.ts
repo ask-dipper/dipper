@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { findCube, readModel, runnableMemberOf, type Located } from "../model/model.ts";
+import { findCube, readModel, runnableIn, type Located } from "../model/model.ts";
 import { draftedOn } from "../model/open-drafts.ts";
 import { writeChecked } from "../model/publish.ts";
 import { usesOfCube } from "../model-uses.ts";
@@ -28,13 +28,6 @@ function builtOn(model: readonly Located[], name: string): string[] {
     ...(cube.extends === name ? [`the cube ${cube.name}, which extends it`] : []),
   ]);
 }
-
-/** A query of something another cube shows, for Cube to run, when the model has any. */
-const checkOf = (model: readonly Located[], name: string): CubeQuery | undefined =>
-  model
-    .filter(({ cube }) => cube.name !== name && cube.public !== false)
-    .map(({ cube }) => runnableMemberOf(cube))
-    .find((query) => query !== undefined);
 
 /** A removal worked out and not yet made. */
 interface Removal extends RemovedCube {
@@ -62,7 +55,7 @@ async function planRemoval(context: Context, name: string): Promise<Removal> {
     title: home.cube.title ?? name,
     file: home.file,
     text: dropCube(home.text, name),
-    check: checkOf(model, name),
+    check: runnableIn(model.map(({ cube }) => cube).filter((cube) => cube.name !== name)),
   };
 }
 

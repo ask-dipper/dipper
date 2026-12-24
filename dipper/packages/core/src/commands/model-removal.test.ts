@@ -29,6 +29,9 @@ const HELPED = `cubes:
         type: sum
 `;
 
+/** The same cube, which nobody can query at all. */
+const HIDDEN = HELPED.replace("    sql_table:", "    public: false\n    sql_table:");
+
 /** Omar, a developer, in a new repo with these cube files beside its own. */
 async function omar(files: Readonly<Record<string, string>>) {
   const repoDir = await repoWithModel();
@@ -51,6 +54,12 @@ describe("the metric Cube runs before a removal", () => {
     expect(fake.queries).toMatchObject([{ measures: ["helped.total"] }]);
   });
 
+  it("is another cube's when the cube that loses a join is hidden", async () => {
+    const { who } = await omar({ "helped.yml": HIDDEN });
+    resultOf(await runCommand("cube.join.remove", { cube: "helped", to: "products" }, who));
+    expect(fake.queries).toMatchObject([{ measures: ["orders.count"] }]);
+  });
+
   it("isn't a hidden one of another cube", async () => {
     const { who } = await omar({ "a_helped.yml": HELPED });
     resultOf(await runCommand("cube.remove", { cube: "visits" }, who));
@@ -58,8 +67,7 @@ describe("the metric Cube runs before a removal", () => {
   });
 
   it("isn't one of a hidden cube", async () => {
-    const hidden = HELPED.replace("    sql_table:", "    public: false\n    sql_table:");
-    const { who } = await omar({ "a_helped.yml": hidden });
+    const { who } = await omar({ "a_helped.yml": HIDDEN });
     resultOf(await runCommand("cube.remove", { cube: "visits" }, who));
     expect(fake.queries).toMatchObject([{ measures: ["orders.count"] }]);
   });

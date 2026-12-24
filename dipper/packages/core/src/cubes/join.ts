@@ -13,7 +13,7 @@ import {
   cubesIn,
   findCube,
   readModel,
-  runnableMemberOf,
+  runnableIn,
   runnableMembersOf,
   type Located,
   type ModelCube,
@@ -685,7 +685,8 @@ async function planUnjoin(context: Context, name: string, to: string): Promise<U
   const dropped = dropJoin(home.text, name, to);
   const text = isGeography(to) ? await removeMatching(context, model, home, dropped, to) : dropped;
   const { cube } = findCube(cubesIn(home.file, text), name);
-  return { file: home.file, text, check: runnableMemberOf(cube) };
+  // A cube nobody can query is checked with another's member: Cube compiles the whole model for it.
+  return { file: home.file, text, check: runnableIn([cube, ...model.map((each) => each.cube)]) };
 }
 
 /** Takes the join out of the cube's file and commits it as the person, once Cube has run it. */
