@@ -40,7 +40,8 @@ def _parse(source: Reader, rules: Rules) -> ExtensivConnection:
     zone = source.text("time_zone")
     try:
         _ = ZoneInfo(zone)
-    except (ZoneInfoNotFoundError, ValueError):
+    # A folder of zones, such as America/Indiana, is an OSError.
+    except (ZoneInfoNotFoundError, ValueError, OSError):
         raise source.error("must be an IANA time zone", "time_zone") from None
     return ExtensivConnection(
         customer_id=source.text("customer_id", _ID_PATTERN),
