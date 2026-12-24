@@ -187,7 +187,7 @@ def verify_hold(admin: Connection, owner: UUID) -> None:
         raise RuntimeError("backup hold lost during capture")
 
 
-def release(admin: Connection, owner: UUID, purpose: str = "backup") -> None:
+def release(admin: Connection, owner: UUID) -> None:
     admin.rollback()
     with admin.begin():
         admin.exec_driver_sql(
@@ -195,8 +195,8 @@ def release(admin: Connection, owner: UUID, purpose: str = "backup") -> None:
             "purpose text NOT NULL DEFAULT 'backup'"
         )
         deleted = admin.execute(
-            sa.text(f"DELETE FROM {HOLD} WHERE owner=:owner AND purpose=:purpose"),
-            {"owner": str(owner), "purpose": purpose},
+            sa.text(f"DELETE FROM {HOLD} WHERE owner=:owner AND purpose='backup'"),
+            {"owner": str(owner)},
         )
         if deleted.rowcount != 1:
             raise RuntimeError("hold owner differs; writer state preserved")
