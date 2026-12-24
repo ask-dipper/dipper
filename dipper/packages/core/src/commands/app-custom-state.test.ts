@@ -9,7 +9,7 @@ import {
   memoryCustomState,
   type CustomAppStateStore,
 } from "../apps/custom/state-store.ts";
-import { checkSharing } from "../apps/validate.ts";
+import { appCubeProblems, checkSharing } from "../apps/validate.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -482,5 +482,46 @@ describe("conservative PII sharing boundary for custom apps with shared tables",
     );
     expect(withTablesScopedGroup.problems).toEqual([]);
     expect(withTablesScopedGroup.restricted).toEqual([]);
+  });
+
+  describe("where the model flags the member as personal data, which everyone sees masked", () => {
+    let flagged: FakeCube;
+
+    beforeAll(async () => {
+      flagged = await startFakeCube();
+      flagged.members.set("everyone", [
+        { name: "customers.count", kind: "measure" },
+        { name: "customers.customer_key", kind: "dimension" },
+        { name: "customers.email", kind: "dimension", meta: { pii: true } },
+      ]);
+    });
+
+    afterAll(() => {
+      flagged.close();
+    });
+
+    const review = async (tables: string[], visibility: "workspace" | "restricted") =>
+      checkSharing(customAppWithPii(tables, visibility), flagged.cube, accessNames);
+
+    it("blocks sharing it beside shared tables with people without pii", async () => {
+      const { problems, restricted } = await review(["winback_notes"], "workspace");
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/shared tables.*customers\.email/i);
+      expect(restricted).toEqual([]);
+    });
+
+    it("allows a group that carries pii, and an app with no shared tables", async () => {
+      const fine = { problems: [], restricted: [] };
+      expect(await review(["winback_notes"], "restricted")).toEqual(fine);
+      expect(await review([], "workspace")).toEqual(fine);
+    });
+
+    it("refuses it at publish as well", async () => {
+      const context = { ...repo.as("omar@acme.com"), cube: flagged.cube };
+      const app = customAppWithPii(["winback_notes"], "workspace");
+      const problems = await appCubeProblems(context, app);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/shared tables.*customers\.email/i);
+    });
   });
 });
