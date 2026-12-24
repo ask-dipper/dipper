@@ -1,16 +1,13 @@
 // Replay named checks or try the same bounded actions while diagnosing a custom app.
-import { AppId, CustomInteractionPath } from "@dipper/contracts";
+import { AppId, CustomInteractionPath, CustomSavedCheck } from "@dipper/contracts";
 import Type from "typebox";
 import { pageTarget } from "../apps/capture-target.ts";
-import { readCustomPackage } from "../apps/custom/draft.ts";
-import { customFilesHash } from "../apps/custom/files.ts";
 import { interact } from "../apps/custom/interact.ts";
-import type { CustomPackageView } from "../apps/custom/schema.ts";
+import { readVersion, runSavedChecks, verifyVersion } from "../apps/custom/run-checks.ts";
 import { InteractionReport } from "../apps/custom/interaction-result.ts";
 import { InteractionSteps, parseInteraction } from "../apps/custom/interaction.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
-import { defineCommand, type Context } from "../command.ts";
-import { storeOf } from "../drafts/store.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 
@@ -28,43 +25,6 @@ function savedSteps(test: string, files: Readonly<Record<string, string>>) {
     throw new CommandError("invalid_input", check.problem);
   }
   return check.steps;
-}
-
-function packageHashOf({ app, files }: CustomPackageView): string {
-  return customFilesHash({ ...files, "app.yaml": JSON.stringify(app) });
-}
-
-async function readVersion(context: Context, app: string, draft: boolean, expected?: number) {
-  if (!draft && expected !== undefined) {
-    throw new CommandError("invalid_input", "A version needs draft: true.");
-  }
-  const version = draft ? (await storeOf(context.drafts).get(app)).version : undefined;
-  const pkg = await readCustomPackage(context, app, draft);
-  if (expected !== undefined && version !== expected) {
-    throw new CommandError(
-      "conflict",
-      "The draft changed. Read app.draft.get and test the new version.",
-    );
-  }
-  return { pkg, version, packageHash: packageHashOf(pkg) };
-}
-
-async function verifyVersion(
-  context: Context,
-  app: string,
-  version: number | undefined,
-  packageHash: string,
-) {
-  const current = await readCustomPackage(context, app, version !== undefined);
-  if (
-    packageHashOf(current) !== packageHash ||
-    (version !== undefined && (await storeOf(context.drafts).get(app)).version !== version)
-  ) {
-    throw new CommandError(
-      "conflict",
-      "The app changed during the test. Run it again against the new version.",
-    );
-  }
 }
 
 export const appCustomInteract = defineCommand({
@@ -131,4 +91,31 @@ export const appCustomInteract = defineCommand({
       },
     };
   },
+});
+
+export const appCustomTest = defineCommand({
+  name: "app.custom.test",
+  summary: "Runs every check saved with a custom app's draft, which publishing needs.",
+  example: { app: "count-lab", version: 3 },
+  description:
+    "Runs all checks saved under tests/ in a custom app's draft, as the caller, and keeps the result for that exact version. Small tests (*.test.ts) run in an isolated browser page with no data or network. Interaction files (*.interaction.json) replay in the app's read-only sandbox. Any later change to the app needs a new run. A failed check blocks app.publish. One that failed while the app read live data (live: true), or that couldn't run (unavailable), needs the person's acknowledgement instead. Needs Dipper's web server.",
+  input: Type.Object({ app: AppId, version: Version }, strict),
+  output: Type.Object(
+    {
+      app: AppId,
+      version: Type.Integer({ description: "The draft version that was tested." }),
+      packageHash: Type.String(),
+      ranAt: Type.String(),
+      by: Type.String({ description: "The email of who the checks ran as." }),
+      checks: Type.Array(CustomSavedCheck),
+    },
+    strict,
+  ),
+  effects: "write",
+  draft: true,
+  role: "editor",
+  mcp: "developer",
+  run: async ({ app, version }, context) => ({
+    result: { app, ...(await runSavedChecks(context, app, version)) },
+  }),
 });

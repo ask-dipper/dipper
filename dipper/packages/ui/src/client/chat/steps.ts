@@ -79,6 +79,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "app.custom.get": ["Read a custom app's files", "Reading a custom app's files"],
   "app.custom.check": ["Checked a custom app", "Checking a custom app"],
   "app.custom.interact": ["Tried a custom app", "Trying a custom app"],
+  "app.custom.test": ["Ran a custom app's checks", "Running a custom app's checks"],
   "app.component.get": ["Read a component's code", "Reading a component's code"],
   "app.table.find": ["Looked up app records", "Looking up app records"],
   "app.workbook.create": ["Created a spreadsheet", "Creating a spreadsheet"],

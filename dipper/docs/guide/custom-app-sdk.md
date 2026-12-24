@@ -168,6 +168,14 @@ def run(input):
 Each execution runs with a 30-second timeout, a 256 KB JSON input limit, no
 network access, and no direct Dipper command calls.
 
+## Test files
+
+Files named `tests/<name>.test.ts` test the app's own calculations with made-up
+inputs. Import `test` and `expect` from `@dipper/app-test`, which works only
+there, and the code under test from `../src/`. Dipper runs them with
+`app.custom.test` in an isolated page with no data, network or host, so every
+`dipper` call fails. A test may take 5 seconds and a file 15 seconds.
+
 ## Packages
 
 Code in `src/` can import any of the

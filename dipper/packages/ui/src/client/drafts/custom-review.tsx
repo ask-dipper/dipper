@@ -16,7 +16,7 @@ const CHECK_ICONS: Readonly<
   fail: { icon: XCircleIcon, tone: "text-destructive" },
 };
 
-function CheckIcon({ status }: { readonly status: CustomCheckItem["status"] }): ReactNode {
+export function CheckIcon({ status }: { readonly status: CustomCheckItem["status"] }): ReactNode {
   const { icon: Icon, tone } = CHECK_ICONS[status];
   return <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", tone)} />;
 }

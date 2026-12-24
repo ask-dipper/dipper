@@ -2,6 +2,7 @@
 // (concept/custom-apps.md). Runs without starting an iframe or Docker container.
 import {
   CustomFilePath,
+  CustomSavedPath,
   CustomTableSchema,
   MAX_CUSTOM_FILES,
   MAX_CUSTOM_FILE_BYTES,
@@ -17,6 +18,7 @@ import {
 import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { describeErrors } from "../../schema/describe.ts";
+import { listed } from "../../listed.ts";
 import { interactionProblems } from "./interaction.ts";
 import { sourceProblems } from "./source.ts";
 
@@ -273,6 +275,29 @@ interface ReviewedCustomApp {
   readonly problems: string[];
 }
 
+/** Which published checks the draft removed or rewrote, so nobody weakens one unnoticed. */
+function changedChecks(
+  files: Readonly<Record<string, string>>,
+  publishedFiles: Readonly<Record<string, string>> = {},
+): CustomCheckItem[] {
+  const published = Object.keys(publishedFiles).filter((path) =>
+    Value.Check(CustomSavedPath, path),
+  );
+  const removed = published.filter((path) => files[path] === undefined);
+  const edited = published.filter(
+    (path) => files[path] !== undefined && files[path] !== publishedFiles[path],
+  );
+  const parts = [
+    ...(removed.length === 0 ? [] : [`Removed ${listed(removed)}.`]),
+    ...(edited.length === 0 ? [] : [`Edited ${listed(edited)}.`]),
+  ];
+  if (parts.length === 0) {
+    return [];
+  }
+  const detail = `${parts.join(" ")} Make sure the draft still checks what matters.`;
+  return [{ name: "Saved checks changed", status: "warn", detail }];
+}
+
 /**
  * Runs all static checks, capability diff, and migration verification for a custom app. The app
  * has passed `checkApp`, so its manifest isn't checked again.
@@ -317,6 +342,7 @@ export function reviewCustomApp({
   if (tests.length > 0) {
     checks.push({ name: "Interaction files", status: "fail", detail: tests.join(" ") });
   }
+  checks.push(...changedChecks(files, publishedFiles));
   const problems = [
     ...tests,
     ...limitProblems,

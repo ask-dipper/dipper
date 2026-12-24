@@ -1,6 +1,6 @@
 // Commands for creating, editing, reading, and checking custom apps (concept/custom-apps.md).
 // Draft viewing, discarding, publishing, history, and restore use the shared app.* commands.
-import { AppId, CustomFilePath, DatasetResult, Name } from "@dipper/contracts";
+import { AppId, CustomFilePath, CustomTestPath, DatasetResult, Name } from "@dipper/contracts";
 import Type from "typebox";
 import { bundleCustomPackage } from "../apps/custom/bundle.ts";
 import {
@@ -114,15 +114,15 @@ export const appCustomBundle = defineCommand({
   name: "app.custom.bundle",
   summary: "Compiles a custom app into a strict-CSP HTML document for its sandboxed iframe.",
   description:
-    "Compiles a custom app with the packages Dipper supplies and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
-  input: Type.Object({ app: AppId, draft: FromDraft }, strict),
+    "Compiles a custom app with the packages Dipper supplies and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe. With test, compiles one of its test files instead of the app.",
+  input: Type.Object({ app: AppId, draft: FromDraft, test: Type.Optional(CustomTestPath) }, strict),
   output: CustomBundleResult,
   effects: "read",
   mcp: false,
   agent: false,
   role: "viewer",
-  run: async ({ app, draft }, context) => ({
-    result: await bundleCustomPackage(context, app, draft),
+  run: async ({ app, draft, test }, context) => ({
+    result: await bundleCustomPackage(context, app, draft, test),
   }),
 });
 

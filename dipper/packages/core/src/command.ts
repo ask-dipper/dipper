@@ -34,6 +34,7 @@ import type { Invites } from "./access/invites.ts";
 import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
+import type { CheckRunStore } from "./apps/custom/check-runs.ts";
 import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
@@ -175,6 +176,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * nowhere to keep them, and then the draft commands say so.
    */
   readonly drafts?: AppDraftStore;
+  /** How each custom app's saved checks last went. Unset where there is nowhere to keep them. */
+  readonly checkRuns?: CheckRunStore;
   /** Versioned drafts, shared by the people who may edit each kind. */
   readonly draftStores?: DraftStores;
   /**

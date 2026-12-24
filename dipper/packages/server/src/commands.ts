@@ -273,9 +273,10 @@ function frameErrorStatus(code: string): number {
 
 /** Serves a custom app's page from its own address, so it has a policy of its own. */
 const sendCustomAppFrame: PersonHandler = async (asked, request, response) => {
+  const test = request.query["test"];
   await sendFrame(asked, request, response, {
     name: "app.custom.bundle",
-    input: { app: request.params["id"] },
+    input: { app: request.params["id"], ...(test === undefined ? {} : { test }) },
     pageOf: (result) => (Value.Check(CustomBundleResult, result) ? result : undefined),
   });
 };

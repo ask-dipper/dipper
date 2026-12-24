@@ -7,6 +7,8 @@ export interface CustomBundleInput {
   readonly id: string;
   readonly entry: string;
   readonly files: Readonly<Record<string, string>>;
+  /** One of the app's test files to compile in place of its entry. */
+  readonly test?: string | undefined;
 }
 
 export interface CustomBundleOutput {

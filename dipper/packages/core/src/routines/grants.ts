@@ -139,6 +139,14 @@ function appSetTarget(fields: Fields): RoutineGrantTarget | undefined {
     : { target: `app:${app}`, label: `Update settings for app ${app}` };
 }
 
+/** A standing permission never covers accepting failed checks: a person does that each time. */
+function appPublishTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const app = nonEmpty(fields, "app");
+  return app === undefined || fields["acknowledge"] !== undefined
+    ? undefined
+    : { target: `app:${app}`, label: `Publish app ${app}` };
+}
+
 function pinAddTarget(fields: Fields): RoutineGrantTarget | undefined {
   const app = nonEmpty(fields, "app");
   if (app !== undefined) {
@@ -249,7 +257,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "ai.provider.save": NEVER,
   "ai.provider.remove": NEVER,
   "app.discard": NEVER,
-  "app.publish": singlePolicy("app", "app:", "Publish app"),
+  "app.publish": { allow: "target", derive: appPublishTarget },
   "app.restore_version": NEVER,
   "hub.save": singlePolicy("id", "hub:", "Save hub"),
   "hub.remove": NEVER,

@@ -24,7 +24,7 @@ export const CRM_APP: App = {
   layout: [],
 };
 
-const CRM_REVIEW: CustomReview = {
+export const CRM_REVIEW: CustomReview = {
   files: [
     { path: "src/App.tsx", status: "modified", bytes: 420 },
     { path: "tables/wholesale.yaml", status: "added", bytes: 180 },

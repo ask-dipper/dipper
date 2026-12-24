@@ -1,6 +1,6 @@
 // The one place that launches a headless browser for captures and custom app interactions
 // (concept/apps.md#headless-rendering). Load Playwright lazily to keep CLI startup fast.
-import type { errors, Frame, Locator, Page } from "playwright";
+import type { Browser, errors, Frame, Locator, Page } from "playwright";
 import { setTimeout as delay } from "node:timers/promises";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
@@ -127,6 +127,100 @@ const PREPARE_FRAME = `(() => {
   };
 })()`;
 
+async function launched(): Promise<Browser> {
+  const { chromium } = await import("playwright");
+  return chromium
+    .launch({ env: toolEnv("chromium"), args: [`--force-device-scale-factor=${String(SCALE)}`] })
+    .catch((error: unknown) => {
+      throw new CommandError(
+        "upstream",
+        "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
+        { cause: error },
+      );
+    });
+}
+
+async function signIn(page: Page, origin: string, renderToken: string | undefined): Promise<void> {
+  if (renderToken === undefined) {
+    return;
+  }
+  await page.context().addCookies([
+    {
+      name: RENDER_COOKIE,
+      value: renderToken,
+      url: origin,
+      httpOnly: true,
+      sameSite: "Strict",
+    },
+  ]);
+}
+
+/** What a test document's server answered, and what its tests reported before the time ran out. */
+export interface TestPage {
+  readonly status: number;
+  /** The answer's own text, when the server refused to send the tests. */
+  readonly refusal?: string;
+  /** What the tests wrote on the document. Unset when they never finished. */
+  readonly report?: string;
+}
+
+/**
+ * Opens one document of a custom app's small tests (custom/unit-tests.ts). The browser loads that
+ * document and nothing else, so untrusted test code reaches no data, page or host. It takes its
+ * turn for a browser like every other read.
+ */
+export async function runTestPage(target: RenderTarget, timeout: number): Promise<TestPage> {
+  return browsers.run(target.owner, target.signal, async () => testInBrowser(target, timeout));
+}
+
+async function testInBrowser(target: RenderTarget, timeout: number): Promise<TestPage> {
+  const { errors } = await import("playwright");
+  const { origin } = new URL(target.url);
+  const renderToken = target.renderToken?.();
+  const browser = await launched();
+  const run = async (): Promise<TestPage> => {
+    const page = await browser.newPage({ viewport: VIEWPORT });
+    await signIn(page, origin, renderToken);
+    let opened = false;
+    await page.route("**/*", async (route) => {
+      if (opened) {
+        return route.abort();
+      }
+      opened = true;
+      return route.fallback();
+    });
+    const response = await page
+      .goto(target.url, { waitUntil: "commit", timeout: OPEN_TIMEOUT_MS })
+      .catch((error: unknown) => {
+        throw new CommandError(
+          "upstream",
+          `Can't open ${origin}. Is Dipper's web server running?`,
+          {
+            cause: error,
+          },
+        );
+      });
+    const status = response?.status() ?? 0;
+    if (response === null || status !== 200) {
+      return { status, refusal: (await response?.text()) ?? "" };
+    }
+    try {
+      const done = await page.waitForSelector("html[data-tests]", { state: "attached", timeout });
+      return { status, report: (await done.getAttribute("data-tests")) ?? "" };
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) {
+        return { status };
+      }
+      throw error;
+    }
+  };
+  try {
+    return await untilAborted(run(), target.signal);
+  } finally {
+    await browser.close();
+  }
+}
+
 /**
  * The same private page, render identity, network limits and cleanup for every read. `observe` is
  * given the page once its browser has started, before it opens.
@@ -144,17 +238,9 @@ async function inBrowser<T>(
   read: (page: Page) => Promise<T>,
   observe: ((page: Page) => void) | undefined,
 ): Promise<T> {
-  const { chromium, errors } = await import("playwright");
+  const { errors } = await import("playwright");
   const renderToken = capture.renderToken?.();
-  const browser = await chromium
-    .launch({ env: toolEnv("chromium"), args: [`--force-device-scale-factor=${String(SCALE)}`] })
-    .catch((error: unknown) => {
-      throw new CommandError(
-        "upstream",
-        "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
-        { cause: error },
-      );
-    });
+  const browser = await launched();
   try {
     // With reduced motion on, the page draws everything still (DESIGN.md, "Motion"), so a capture
     // never catches a chart partway through drawing in.
@@ -166,17 +252,7 @@ async function inBrowser<T>(
     await page.addInitScript(PREPARE_FRAME);
     const target = new URL(capture.url);
     const { origin } = target;
-    if (renderToken !== undefined) {
-      await page.context().addCookies([
-        {
-          name: RENDER_COOKIE,
-          value: renderToken,
-          url: origin,
-          httpOnly: true,
-          sameSite: "Strict",
-        },
-      ]);
-    }
+    await signIn(page, origin, renderToken);
     await blockOutsideImages(page, origin);
     if (target.searchParams.has("customCapture")) {
       await restrictCustomFrame(page, target);

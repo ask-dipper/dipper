@@ -6,6 +6,7 @@ import {
   CUSTOM_APP_RUNTIME,
   mergePreservedTables,
   type App,
+  type CustomSavedChecks,
   type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
@@ -28,6 +29,7 @@ import { appCubeProblems } from "../validate.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CreateCustomInput, CustomFilePatch, EditCustomInput } from "./input.ts";
+import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 
 type StoredDraft = Stored<DraftBody>;
@@ -249,6 +251,20 @@ function evaluateDraft(
   });
   return { ...merged, app, ...reviewed };
 }
+
+/** How the draft's saved checks went on this version, when it has any. */
+async function savedIn(
+  context: Context,
+  {
+    app,
+    files,
+  }: { readonly app?: App | undefined; readonly files: Readonly<Record<string, string>> },
+): Promise<CustomSavedChecks | undefined> {
+  return app === undefined ? undefined : savedChecks(context, app, files);
+}
+
+const withSaved = (review: CustomReview, saved: CustomSavedChecks | undefined): CustomReview =>
+  saved === undefined ? review : { ...review, saved };
 
 /** One line of a draft's history: who changed which files, when, and why. */
 function receipt(
@@ -544,6 +560,7 @@ export async function readCustomDraftView(context: Context, id: string): Promise
   const opened = await openCustom(context, id, { change: false });
   const { draft, custom } = customDraftIn(opened);
   const { app, review, drift, problems } = evaluateDraft(context, opened, draft, custom);
+  const saved = await savedIn(context, { app, files: custom.files });
   return {
     id: draft.app,
     version: opened.stored.version,
@@ -554,10 +571,10 @@ export async function readCustomDraftView(context: Context, id: string): Promise
     createdBy: draft.createdBy,
     updatedAt: draft.updatedAt,
     changes: custom.changes.map(({ files: _files, ...change }) => change),
-    ...(review === undefined ? {} : { customReview: review }),
+    ...(review === undefined ? {} : { customReview: withSaved(review, saved) }),
     changed: [],
     drift,
-    problems,
+    problems: withSavedProblems(problems, saved),
   };
 }
 
@@ -671,8 +688,16 @@ export async function checkCustomPackage(
   const cube = await appCubeProblems(context, pkg.app);
   const found = [...pkg.problems, ...cube];
   const { errors, ...compiled } = await compile(context, pkg, found);
-  const problems = [...found, ...errors];
-  return { id, ok: problems.length === 0, draft, problems, ...compiled, review: pkg.review };
+  const saved = draft ? await savedIn(context, pkg) : undefined;
+  const problems = withSavedProblems([...found, ...errors], saved);
+  return {
+    id,
+    ok: problems.length === 0,
+    draft,
+    problems,
+    ...compiled,
+    review: withSaved(pkg.review, saved),
+  };
 }
 
 function customPublishMessage(
@@ -724,11 +749,33 @@ async function clearPublishedDraft(
   }
 }
 
+interface PublishCustomOptions {
+  readonly expected?: number | undefined;
+  /** The saved checks the person accepts though they failed on live data or couldn't run. */
+  readonly acknowledged?: readonly string[] | undefined;
+}
+
+/** The app the draft publishes. Throws while a check blocks it or waits for the person's word. */
+async function publishableApp(
+  context: Context,
+  evaluated: EvaluatedDraft & Pick<CustomDraft, "files">,
+  acknowledged: readonly string[],
+): Promise<App> {
+  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
+  const saved = await savedIn(context, evaluated);
+  const problems = withSavedProblems([...evaluated.problems, ...cube], saved);
+  if (evaluated.app === undefined || problems.length > 0) {
+    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+  }
+  mustAcknowledge(saved, acknowledged);
+  return evaluated.app;
+}
+
 /** Publishes a custom app draft atomically as one git commit after running all checks. */
 export async function publishCustomDraft(
   context: Context,
   id: string,
-  expected?: number,
+  { expected, acknowledged = [] }: PublishCustomOptions = {},
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
@@ -740,12 +787,7 @@ export async function publishCustomDraft(
       `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
     );
   }
-  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
-  const problems = [...evaluated.problems, ...cube];
-  if (evaluated.app === undefined || problems.length > 0) {
-    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
-  }
-  const app = evaluated.app;
+  const app = await publishableApp(context, { ...evaluated, files: custom.files }, acknowledged);
   const message = customPublishMessage(
     app.title,
     custom.changes,

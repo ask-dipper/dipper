@@ -676,8 +676,22 @@ export const api = {
   editApp: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
-  publishDraft: async (app: string, version: number): Promise<Published> =>
-    run("app.publish", { app, version }, Published),
+  publishDraft: async (
+    app: string,
+    version: number,
+    /** The saved checks the person accepted, though they failed on live data or couldn't run. */
+    acknowledge: readonly string[] = [],
+  ): Promise<Published> =>
+    run(
+      "app.publish",
+      { app, version, ...(acknowledge.length === 0 ? {} : { acknowledge }) },
+      Published,
+    ),
+  /** Runs a custom app's saved checks on the draft version the person sees, then reads it again. */
+  testDraft: async (app: string, version: number): Promise<DraftView> => {
+    await run("app.custom.test", { app, version }, Type.Unknown());
+    return run("app.draft.get", { app }, DraftView);
+  },
   /** Discards the draft at the version the person saw. A draft that changed since is refused. */
   discardDraft: async (app: string, version: number): Promise<void> => {
     await run("app.discard", { app, version }, DiscardedApp);

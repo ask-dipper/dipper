@@ -1,8 +1,8 @@
 // Review (concept/edit-lifecycle.md#app-drafts): what stops the draft from publishing,
 // whether publishing replaces changes made to the published app, and every change with who made it and when, each with Undo. Publish
 // commits the whole draft, and Discard drops it.
-import type { DraftChange, DraftView } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { checksToAcknowledge, type DraftChange, type DraftView } from "@dipper/core/browser";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -18,6 +18,7 @@ import { Problem } from "../states/problem.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
+import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
 
@@ -171,8 +172,77 @@ function Discard({ actions, count }: { actions: DraftActions; count: number }): 
   );
 }
 
+/**
+ * The person's yes to publish though some saved checks prove nothing. It covers only the run it was
+ * given on, so a new version or another run asks again.
+ */
+function useAcceptance({ version, customReview }: DraftView) {
+  const [acceptedRun, setAcceptedRun] = useState<string>();
+  const run = `${String(version)} ${customReview?.saved?.ranAt ?? ""}`;
+  return {
+    checks: checksToAcknowledge(customReview?.saved),
+    accepted: acceptedRun === run,
+    accept: (yes: boolean): void => {
+      setAcceptedRun(yes ? run : undefined);
+    },
+  };
+}
+type Acceptance = ReturnType<typeof useAcceptance>;
+
+/** What Review adds for a custom app: its automated checks, saved checks and capabilities. */
+function CustomSections({
+  view,
+  timezone,
+  actions,
+  acceptance,
+}: Pick<ReviewProps, "view" | "timezone" | "actions"> & {
+  readonly acceptance: Acceptance;
+}): ReactNode {
+  const review = view.customReview;
+  if (review === undefined) {
+    return null;
+  }
+  const { saved } = review;
+  const canEdit = view.can.edit;
+  return (
+    <>
+      {saved === undefined ? null : (
+        <SavedChecksSection
+          saved={saved}
+          timezone={timezone}
+          busy={actions.busy}
+          onRun={canEdit ? actions.runChecks : undefined}
+          accepted={acceptance.accepted}
+          onAccept={canEdit ? acceptance.accept : undefined}
+        />
+      )}
+      <CustomReviewSection review={review} />
+    </>
+  );
+}
+
+function PublishButton({
+  view,
+  actions,
+  acceptance: { checks, accepted },
+}: Pick<ReviewProps, "view" | "actions"> & { readonly acceptance: Acceptance }): ReactNode {
+  const waiting = checks.length > 0 && !accepted;
+  return (
+    <Button
+      type="button"
+      disabled={actions.busy || !publishable(view) || waiting}
+      onClick={() => {
+        actions.publish(checks);
+      }}
+    >
+      {actions.busy ? "Working…" : "Publish"}
+    </Button>
+  );
+}
+
 export function Review({ view, title, timezone, actions, onClose }: ReviewProps): ReactNode {
   const canEdit = view.can.edit;
+  const acceptance = useAcceptance(view);
   return (
     <Dialog
       open
@@ -191,12 +261,10 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
               : "This app was never published. Only editors see it until you publish."}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+        <div className="-m-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto p-1">
           <Problems view={view} title={title} onClose={onClose} />
           <Drift view={view} />
-          {view.customReview === undefined ? null : (
-            <CustomReviewSection review={view.customReview} />
-          )}
+          <CustomSections {...{ view, timezone, actions, acceptance }} />
           <Changes
             changes={view.changes}
             timezone={timezone}
@@ -209,13 +277,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         {canEdit ? (
           <DialogFooter className="sm:justify-between">
             <Discard actions={actions} count={view.changes.length} />
-            <Button
-              type="button"
-              disabled={actions.busy || !publishable(view)}
-              onClick={actions.publish}
-            >
-              {actions.busy ? "Working…" : "Publish"}
-            </Button>
+            <PublishButton {...{ view, actions, acceptance }} />
           </DialogFooter>
         ) : null}
       </DialogContent>

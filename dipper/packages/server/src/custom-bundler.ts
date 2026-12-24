@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   CommandError,
   importProblem,
@@ -19,6 +20,7 @@ import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts"
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
 const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
+const TEST_KIT = fileURLToPath(new URL("custom-test-kit.ts", import.meta.url));
 const MAX_CACHE = 48;
 
 const SDK_SOURCE = `
@@ -79,6 +81,25 @@ export const dipper = {
   },
 };
 `;
+
+/** In a test there is no host to answer, so a call fails at once instead of waiting forever. */
+const TEST_SDK_SOURCE = SDK_SOURCE.replace(
+  /function invoke[\s\S]*?\n\}\n/u,
+  `function invoke(method) {
+  return Promise.reject(new Error("Tests can't call dipper." + method + ". Pass made-up inputs instead."));
+}
+`,
+);
+
+/** Runs one test file and writes the results where Dipper's browser reads them (unit-tests.ts). */
+function testEntrySource(test: string): string {
+  return `
+import { runTests } from "@dipper/app-test";
+void runTests(() => import("./${test}")).then((results) => {
+  document.documentElement.setAttribute("data-tests", JSON.stringify(results));
+});
+`;
+}
 
 // A frame keeps its key presses, so it hands Dipper's own shortcuts (search and the chat) to the host.
 const KEY_RELAY_SOURCE = `  window.addEventListener("keydown", (event) => {
@@ -154,11 +175,20 @@ import Body from "./${entry}";
 mount(Body);
 `;
 
+function entrySource({ kind, entry, test }: CustomBundleInput): string {
+  if (test !== undefined) {
+    return testEntrySource(test);
+  }
+  return kind === "app" ? entryWrapperSource(entry) : componentEntrySource(entry);
+}
+
 function keyOf(input: CustomBundleInput): string {
   const hash = createHash("sha256");
   hash.update(input.kind);
   hash.update("\0");
   hash.update(input.entry);
+  hash.update("\0");
+  hash.update(input.test ?? "");
   hash.update("\0");
   for (const path of Object.keys(input.files).toSorted()) {
     hash.update(path);
@@ -257,6 +287,10 @@ function requireOwn(realRoot: string, importer: string, source: string): void {
   }
 }
 
+/** What only a test page has: the kit tests are written with. */
+const testFile = (source: string, testing: boolean): string | undefined =>
+  testing && source === "@dipper/app-test" ? TEST_KIT : undefined;
+
 const suppliedFile = (source: string): string | undefined =>
   source === "@dipper/app-sdk" ? SDK_VIRTUAL_ID : sdkFile(source);
 
@@ -267,8 +301,15 @@ function refuseMissing(source: string): never {
   );
 }
 
+function requireAllowed(source: string, kind: CodeKind): void {
+  const problem = importProblem(source, kind);
+  if (problem !== undefined) {
+    throw new CommandError("invalid_input", `Can't import ${problem}`);
+  }
+}
+
 /** What code may import by its kind, and where each package comes from. */
-function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
+function allowlistPlugin(realRoot: string, kind: CodeKind, testing: boolean): Plugin {
   const own = join(realRoot, ENTRY);
   return {
     name: "dipper-supplied-packages",
@@ -288,9 +329,12 @@ function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
         requireOwn(realRoot, realImporter, source);
         return null;
       }
-      const problem = importer === own ? undefined : importProblem(source, kind);
-      if (problem !== undefined) {
-        throw new CommandError("invalid_input", `Can't import ${problem}`);
+      const kit = testFile(source, testing);
+      if (kit !== undefined) {
+        return kit;
+      }
+      if (importer !== own) {
+        requireAllowed(source, kind);
       }
       return (
         suppliedFile(source) ??
@@ -299,7 +343,10 @@ function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
       );
     },
     load(id) {
-      return id === SDK_VIRTUAL_ID ? SDK_SOURCE : null;
+      if (id !== SDK_VIRTUAL_ID) {
+        return null;
+      }
+      return testing ? TEST_SDK_SOURCE : SDK_SOURCE;
     },
     transform(code, id) {
       const [file = ""] = id.split("?");
@@ -344,9 +391,8 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
     await writeCode(workDir, input.files);
     const realRoot = await realpath(workDir);
     const entryFile = join(realRoot, ENTRY);
-    const { kind, entry } = input;
-    const wrapper = kind === "app" ? entryWrapperSource(entry) : componentEntrySource(entry);
-    await writeFile(entryFile, wrapper, "utf8");
+    const { kind } = input;
+    await writeFile(entryFile, entrySource(input), "utf8");
     const result = await vite.build({
       root: realRoot,
       configFile: false,
@@ -355,7 +401,7 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
       plugins: [
         // First, so it reads the author's own text, with its lines.
         ...(kind === "component" ? [loopGuards((id) => authorPath(realRoot, id))] : []),
-        allowlistPlugin(realRoot, kind),
+        allowlistPlugin(realRoot, kind, input.test !== undefined),
         importMetaGuard(realRoot),
       ],
       // Named here, so Vite doesn't look for a PostCSS config, which is code it runs on this server.

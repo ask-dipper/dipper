@@ -253,6 +253,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["lake", offersLakeMoves],
   ["view.screenshot", browser],
   ["app.custom.interact", browser],
+  ["app.custom.test", browser],
 ]);
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */

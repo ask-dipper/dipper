@@ -306,7 +306,7 @@ const CUSTOM_APPS: Rule = {
     ),
     `- Declare only the capabilities the app needs. Never combine pii-scoped reads with shared tables on an app shared with people who lack pii.`,
     `- For custom app controls, use app.custom.interact to reproduce a problem before editing, then replay the same steps on the draft. Save regression checks as described in build-a-custom-app. Test primary interactions before publishing. A screenshot, a separate query or a click alone never proves a fix. Say what passed, failed or couldn't be tested.`,
-    `- Run app.custom.check with draft: true before publishing. Summarize any new capabilities, table migrations, and check results, then publish with app.publish and the reviewed version only when asked.`,
+    `- Run app.custom.check with draft: true and, when the app has files under tests/, app.custom.test before publishing. A failed check blocks publishing. For one that failed with live: true or is unavailable, tell the person and pass it in app.publish acknowledge only after they accept it. Summarize any new capabilities, table migrations, and check results, then publish with app.publish and the reviewed version only when asked.`,
     kept(
       `- Use app.table.find to query live operational records stored by a custom app alongside Cube metrics when answering questions about team notes, assignments, stages, or saved scenarios.`,
     ),

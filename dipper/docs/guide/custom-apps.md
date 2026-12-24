@@ -1,7 +1,7 @@
 ---
 title: Build and use a custom app
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.custom.test, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
 ---
 
 # Build and use a custom app
@@ -65,9 +65,20 @@ Nothing is saved: the test can't write records, run Python, leave the app or
 approve an action.
 
 To keep a test, ask Dipper to save it with the app. Saved checks live in the
-app's files and Dipper replays them when you ask, such as after a fix.
-Publishing doesn't replay them for you, so ask Dipper to run them on the draft
-before you publish.
+app's files. They replay the steps you tried, or test a calculation with made-up
+numbers.
+
+An app with saved checks needs a run on the draft's latest version before you can
+publish it. Open **Review** and choose **Run checks**, or ask Dipper to run them.
+Review then shows when they ran and what failed:
+
+- A check that **failed** blocks publishing until the app is fixed.
+- A check that **failed with live data** or **couldn't run** may not be the app's
+  fault, such as when the warehouse is down. Read what happened, then tick
+  **Publish even though some checks failed with live data or couldn’t run** if
+  you accept it.
+
+Any change to the draft after a run needs another run.
 
 ## Edit a published custom app and restore safely
 
@@ -108,6 +119,8 @@ app is allowed to do:
 
 ## Troubleshooting
 
+- **Publish waits for the saved checks.** Open **Review** and choose **Run
+  checks**. If one fails, choose **Ask the agent to fix them**.
 - **Publish is blocked by a safety or migration check.** Open **Review** to see
   the exact issue — such as a disallowed package import, a destructive table
   column removal, or a personal-data sharing conflict — and ask Dipper to fix

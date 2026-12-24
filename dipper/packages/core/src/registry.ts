@@ -73,7 +73,7 @@ import {
   appPythonRun,
 } from "./commands/app-custom.ts";
 import { customActionCommands } from "./commands/app-custom-actions.ts";
-import { appCustomInteract } from "./commands/app-custom-interact.ts";
+import { appCustomInteract, appCustomTest } from "./commands/app-custom-interact.ts";
 import {
   appCustomPrefGet,
   appCustomPrefSet,
@@ -317,6 +317,7 @@ export const commands: readonly Command[] = [
   appCustomGet,
   appCustomCheck,
   appCustomInteract,
+  appCustomTest,
   appCustomBundle,
   appComponentGet,
   appComponentBundle,

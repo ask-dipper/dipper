@@ -4,6 +4,7 @@ import { beforeEach } from "bun:test";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import { memoryCheckRuns } from "../apps/custom/check-runs.ts";
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn } from "../commands/client-repo.ts";
@@ -51,7 +52,12 @@ export async function draftsRepo(
   drafts: AppDraftStore = memoryAppDrafts(),
 ): Promise<DraftsRepo> {
   const repoDir = await clientRepo(true, app);
-  const as = (email: string): Context => ({ ...contextIn(repoDir, email, cube), drafts });
+  const checkRuns = memoryCheckRuns();
+  const as = (email: string): Context => ({
+    ...contextIn(repoDir, email, cube),
+    drafts,
+    checkRuns,
+  });
   return {
     repoDir,
     drafts,

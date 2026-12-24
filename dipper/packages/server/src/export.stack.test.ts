@@ -589,6 +589,10 @@ export default function App() {
     expect(
       await runCommand("app.custom.create", { app, title: "Revision lab", files }, context),
     ).toMatchObject({ ok: true });
+    expect(await runCommand("app.custom.test", { app, version: 1 }, context)).toMatchObject({
+      ok: true,
+      result: { checks: [{ path: test, status: "passed" }] },
+    });
     expect(await runCommand("app.publish", { app, version: 1 }, context)).toMatchObject({
       ok: true,
     });
@@ -635,11 +639,15 @@ export default function App() {
       context,
     );
     expect(created).toMatchObject({ ok: true });
-    expect(await runCommand("app.publish", { app, version: 1 }, context)).toMatchObject({
+    expect(await runCommand("app.custom.test", { app, version: 1 }, context)).toMatchObject({
       ok: true,
+      result: { checks: [{ path: test, status: "failed", live: false }] },
+    });
+    expect(await runCommand("app.publish", { app, version: 1 }, context)).toMatchObject({
+      ok: false,
     });
     const run = async (input: object) =>
-      runCommand("app.custom.interact", { app, ...input }, context);
+      runCommand("app.custom.interact", { app, draft: true, ...input }, context);
     expect(await run({ test })).toMatchObject({
       ok: true,
       result: {
