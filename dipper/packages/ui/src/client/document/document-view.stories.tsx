@@ -63,7 +63,7 @@ const BLANK_DOC: App = {
   title: "Untitled document",
   icon: "file-text",
   document: {
-    blocks: [{ id: "b1", type: "text", text: "" }],
+    blocks: [],
   },
   layout: [],
 };

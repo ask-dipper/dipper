@@ -585,8 +585,8 @@ describe("DocumentView", () => {
     expect(chosen()).toBe(0);
     expect(editBatch).toHaveBeenCalledTimes(1);
     const ops = editBatch.mock.calls[0]?.[0] ?? [];
-    expect(ops.filter((op) => op.op === "document.block.remove").length).toBe(6);
-    expect(ops.at(-1)?.op).toBe("document.block.add");
+    expect(ops).toHaveLength(6);
+    expect(ops.every(({ op }) => op === "document.block.remove")).toBe(true);
     expect(screen.getByText("Document cleared")).toBeDefined();
 
     // Undo and redo work from anywhere on the page that is not a field.
@@ -688,6 +688,44 @@ describe("DocumentView", () => {
     expect(seenFocus).toEqual([{ position: 2, blockId: "chart_block", componentId: "rev_trend" }]);
     // After submission, one-shot target clears back to generic document context.
     expect(store.get()?.document?.focus()).toEqual({});
+  });
+
+  it("asks Dipper to insert, not replace, on the page an empty document opens on", () => {
+    const store = openAppStore();
+    const seen: (DocumentFocus | undefined)[] = [];
+    const chat: PageChat = {
+      conversations: [],
+      ask: () => {
+        seen.push(store.get()?.document?.focus());
+      },
+      open: () => undefined,
+    };
+    const askOn = (blocks: readonly DocumentBlock[]): void => {
+      render(
+        <OpenAppProvider value={store}>
+          <PageChatProvider value={chat}>
+            <AppView
+              app={{ ...BLANK_DOC, document: { blocks: [...blocks] } }}
+              theme={THEME}
+              weekStart="monday"
+              timezone="America/New_York"
+              api={sampleApi()}
+              edit={vi.fn(async () => Promise.resolve())}
+              canEdit
+            />
+          </PageChatProvider>
+        </OpenAppProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Ask Dipper" }));
+      const input = screen.getByLabelText("Ask Dipper prompt");
+      fireEvent.change(input, { target: { value: "Write an opening" } });
+      fireEvent.submit(input.closest("form") ?? input);
+      cleanup();
+    };
+
+    askOn([]);
+    askOn([{ id: "b1", type: "text", text: "" }]);
+    expect(seen).toEqual([{ position: 0 }, { position: 0, blockId: "b1", replace: true }]);
   });
 
   it("opens the @ metric picker, inserts a governed metric atomically, and ignores email @", async () => {

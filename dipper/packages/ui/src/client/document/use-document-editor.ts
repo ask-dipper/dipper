@@ -296,7 +296,7 @@ export function useDocumentEditor(options: DocumentEditorOptions): DocumentEditi
   const { app, serverBlocks, edit, editBatch } = options;
   const editor = useTiptap(serverBlocks);
   const current = (): DocumentBlock[] => blocksOf(editor.state.doc);
-  const ask = useDocumentAsk(current, options.ask, options.onSetDocumentFocus);
+  const ask = useDocumentAsk(current, serverBlocks, options.ask, options.onSetDocumentFocus);
   const { saveWith, ...saves } = useDocumentSaves({
     editor,
     serverBlocks,

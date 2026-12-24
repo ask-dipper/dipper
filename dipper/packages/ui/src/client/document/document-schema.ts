@@ -10,7 +10,7 @@ import { Mark, Node, type JSONContent } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Text } from "@tiptap/extension-text";
 import type { Fragment, Node as DocNode, Schema } from "@tiptap/pm/model";
-import { HEADING_TAGS } from "./blocks.ts";
+import { HEADING_TAGS, newBlockId } from "./blocks.ts";
 
 // A bold or italic span has no space just inside its asterisks, so "2 * 3 * 4" stays as typed.
 // A bold one may hold italic ones.
@@ -163,9 +163,12 @@ function blockContent(block: DocumentBlock): JSONContent {
   }
 }
 
-/** An editor document needs a block to type in, so one with none opens on a blank paragraph. */
+/**
+ * An editor document needs a block to type in, so one with none opens on a blank paragraph. Its ID
+ * is new on each page, so two people who start in the same empty document each add a block.
+ */
 const orBlank = (blocks: readonly DocumentBlock[]): readonly DocumentBlock[] =>
-  blocks.length > 0 ? blocks : [{ id: "b1", type: "text", text: "" }];
+  blocks.length > 0 ? blocks : [{ id: newBlockId(), type: "text", text: "" }];
 
 export function documentContent(blocks: readonly DocumentBlock[]): JSONContent {
   return { type: "doc", content: orBlank(blocks).map(blockContent) };
