@@ -26,8 +26,8 @@
 #
 # Without entries, the nightly schedule rehearses an upgrade from the last
 # release to main (ADR 0075), unless Dipper Connectors has not changed for a day. A run
-# started by hand runs the whole gate, unless its scope is `changed`. To
-# retry a failed `release` or `nightly` job without running the checks
+# started by hand runs the whole gate, unless its scope is `changed`; one that
+# skips the dbt tests never releases. To retry a failed `release` or `nightly` job without running the checks
 # again, re-run the failed jobs of that run.
 #
 # Nothing under connectors/ may read outside it. The lanes check out that
@@ -61,7 +61,7 @@ on:
         options: [all, changed]
         default: all
       dbt_tests:
-        description: Override dbt project test selection (auto runs changed dbt tests only)
+        description: Override dbt project test selection (auto runs changed dbt tests only; none skips them and never releases)
         type: choice
         options: [auto, none, all]
         default: auto
@@ -114,6 +114,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           SCOPE: ${{ inputs.scope || 'all' }}
+          DBT_TESTS: ${{ inputs.dbt_tests || 'auto' }}
         run: |
           all='["ingestion","transformations","client-config","sample-client","upgrade","stack"]'
           on_main=false
@@ -174,7 +175,9 @@ jobs:
             fi
           fi
           release=false
-          if [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
+          if [ "$DBT_TESTS" = none ]; then
+            echo 'This run skips the dbt tests, so it releases nothing.'
+          elif [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
             release=true
             # Only the release job changes VERSION and the sample pin: check
             # every commit since the last release (ADR 0082).
