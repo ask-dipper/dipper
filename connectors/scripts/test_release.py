@@ -94,7 +94,10 @@ class ReleaseTests(unittest.TestCase):
         )
 
     def test_none_with_a_condition_is_a_step(self) -> None:
-        for step in ("none, unless a model names it.", "none beyond letting\n  it end."):
+        for step in (
+            "none, unless a model names it.",
+            "none beyond letting\n  it end.",
+        ):
             with self.subTest(step):
                 entry = f"- A change. Upgrade step: {step}"
                 self.assertTrue(
