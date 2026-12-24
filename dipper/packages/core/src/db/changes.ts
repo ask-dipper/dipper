@@ -5,6 +5,11 @@
 // Never edit a change once it has shipped: a database that already has it won't run it again. To
 // add, rename, or retype a table, column, or index, add a change at the end.
 
+import { importHome, type HomeDefaults } from "./home-upgrade.ts";
+import type { Queries } from "./sql.ts";
+
+type Step = string | ((tx: Queries, defaults: HomeDefaults) => Promise<void>);
+
 /** Change 1: the tables as they were when changes were first numbered. */
 const TABLES = [
   // What ran and who ran it, with no column for arguments, results, or text. The partial index
@@ -122,7 +127,7 @@ const TABLES = [
 ];
 
 /** The changes, in order. Each keeps IF NOT EXISTS where a database made before numbering has it. */
-export const CHANGES: readonly (readonly string[])[] = [
+export const CHANGES: readonly (readonly Step[])[] = [
   TABLES,
   // How far an alert run's data went.
   ["ALTER TABLE alert_run ADD COLUMN IF NOT EXISTS as_of text"],
@@ -249,4 +254,18 @@ export const CHANGES: readonly (readonly string[])[] = [
       until timestamptz NOT NULL
     )`,
   ],
+  // Home's arrangement and daily greeting. Neither contains any query results or chat messages.
+  [
+    `CREATE TABLE IF NOT EXISTS home_desk (
+      person text PRIMARY KEY,
+      version integer NOT NULL,
+      data jsonb NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS home_greeting (
+      person text PRIMARY KEY,
+      day date NOT NULL
+    )`,
+  ],
+  // All Home reads and writes now use the same layout. Keep any desktop already saved.
+  [importHome, "DROP TABLE IF EXISTS app_pin, home_metric, home_range"],
 ];

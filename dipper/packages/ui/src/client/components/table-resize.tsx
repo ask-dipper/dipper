@@ -2,7 +2,14 @@
 // (concept/apps.md#column-widths-and-wrapping): dragged by mouse, pen, or touch, or moved with the
 // arrow keys, and double-clicked to let the column size itself again.
 import { COLUMN_WIDTH } from "@dipper/core/browser";
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useState,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { clampWidth, WIDTH_STEP } from "./table-widths.ts";
 
 /** What a table does as its columns are resized by hand, each by field name. */
@@ -88,16 +95,41 @@ interface ColumnEdgeProps {
   readonly edges: Edges;
 }
 
+/** A focusable separator needs its current value even before the first manual resize. */
+function useAutomaticWidth(width: number | undefined) {
+  const edge = useRef<HTMLDivElement>(null);
+  const [automatic, measure] = useState<number>(COLUMN_WIDTH.min);
+  useLayoutEffect(() => {
+    const node = edge.current;
+    const cell = node?.closest("th");
+    if (width !== undefined || !node || !cell) {
+      return undefined;
+    }
+    const read = (): void => {
+      measure(clampWidth(drawnWidth(node)));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(cell);
+    return () => {
+      observer.disconnect();
+    };
+  }, [width]);
+  return { edge, value: width ?? automatic };
+}
+
 export function ColumnEdge({ field, label, width, edges }: ColumnEdgeProps): ReactNode {
   const handlers = useEdge(field, edges);
+  const { edge, value } = useAutomaticWidth(width);
   return (
     <div
+      ref={edge}
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${label}`}
       aria-valuemin={COLUMN_WIDTH.min}
       aria-valuemax={COLUMN_WIDTH.max}
-      aria-valuenow={width}
+      aria-valuenow={value}
       tabIndex={0}
       title="Drag to resize. Double-click to fit."
       data-column-edge={field}

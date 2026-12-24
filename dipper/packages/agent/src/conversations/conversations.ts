@@ -274,15 +274,25 @@ export async function touch(tx: Tx, turn: Turn): Promise<void> {
  * Marks whether the conversation holds a reply its owner hasn't read: true once the agent has
  * finished a run, false once the owner opens it. A conversation deleted meanwhile stays gone.
  */
-export async function markUnread(store: Store, id: ConversationId, unread: boolean): Promise<void> {
+export async function markUnread(
+  store: Store,
+  id: ConversationId,
+  unread: boolean,
+  reply?: string,
+): Promise<void> {
   if (!store.ids.has(String(id))) {
     return;
   }
-  await store.harness.commit(async (tx) => markUnreadIn(tx, id, unread), context);
+  await store.harness.commit(async (tx) => markUnreadIn(tx, id, unread, reply), context);
 }
 
 /** Update the conversation and its listing in the same commit as a routine outcome. */
-export async function markUnreadIn(tx: Tx, id: ConversationId, unread: boolean): Promise<void> {
+export async function markUnreadIn(
+  tx: Tx,
+  id: ConversationId,
+  unread: boolean,
+  reply?: string,
+): Promise<void> {
   const info = await tx.doc(InfoDoc, id);
   const index = await tx.doc(OwnerIndexDoc, info.owner, null);
   const listed = index.conversations[String(id)];
@@ -291,6 +301,12 @@ export async function markUnreadIn(tx: Tx, id: ConversationId, unread: boolean):
   }
   info.unread = unread;
   listed.unread = unread;
+  const words = unread && reply !== undefined ? withoutTags(reply).replace(/\s+/g, " ").trim() : "";
+  if (words === "") {
+    delete listed.preview;
+  } else {
+    listed.preview = words.length > 160 ? `${words.slice(0, 159).trimEnd()}…` : words;
+  }
 }
 
 /** A title from a first message: its first line, tags as their words, up to 60 characters. */

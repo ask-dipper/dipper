@@ -1,58 +1,116 @@
 ---
-title: Pin metrics to Home
+title: Arrange your Home
 for: everyone
-commands: [home.metric.list, home.metric.run, home.set, pin.list, pin.add, pin.remove, view.open]
+commands: [home.layout.get, home.layout.edit, home.starter.set, home.widget.list, home.widget.get, home.attention.list, home.greeting.get, home.greeting.mark, home.news.list, home.offer.list, home.offer.mark, home.metric.list, home.metric.run, home.mirror.refresh, home.set, pin.list, pin.add, pin.remove, app.recent, view.open]
 ---
 
-# Pin metrics to Home
+# Arrange your Home
 
-Home is the page you land on when you sign in. Put the numbers you care about
-there, up to eight, and you can see how the business is doing before you open
-a single dashboard. Each number shows how it changed from the period before.
-You can also pin the apps you open most.
+Home is the page you land on when you sign in. Keep your daily numbers, charts,
+[apps](use-an-app.md) and [hubs](hubs.md) together here. You can open a report,
+check a change and come back to the same spot.
 
-**Who can do this:** Everyone chooses their own metrics and pins. Your choices are yours alone, so
-a finance lead and a marketer can each see a different Home.
+Everyone can arrange their own Home in a workspace that saves personal
+settings. If you already saved pins, numbers or dates, you’ll find them on
+your desktop. An admin can set the starting layout for the team.
 
-## Choose your metrics and pins
+If your first Home has no team layout, apps or numbers, select the bird and
+choose **Start me off** to review suggestions. Uncheck anything you don’t
+want, then choose **Add selected**. You can also build your Home one item at a time with **Add**.
 
-1. On **Home**, select the settings button above the number tiles (**Choose
-   metrics**). It opens **Choose up to 8 metrics**, where you check the metrics
-   you want in the order you’d like them to appear — for example, orders first,
-   then net revenue, then refund rate.
-2. Under **Days covered**, pick the period every tile uses: the last seven
-   completed days, or a number of completed weeks or months. If you’d like to
-   see the current week or month before it ends, turn on **Include this week so
-   far** (or **Include this month so far**) — Dipper marks those tiles **In
-   progress** and compares them against the same days of the previous period so
-   the comparison stays fair. Choose **Save** when you’re happy with it; nothing
-   changes until you do.
+## Choose numbers and dates
 
-   Prefer to ask? Open chat and say: “Show orders and net revenue on Home for
-   the last four complete weeks.”
+1. Select **Dates** at the bottom. Check up to eight metrics in the order you
+   want them. Each number shows its change from the previous period.
+2. Under **Days covered**, choose the last seven completed days or a number of
+   completed weeks or months. Turn on **Include this week so far** or **Include
+   this month so far** to count through yesterday. Dipper marks the comparison
+   **In progress** and uses the same part of the earlier period.
+3. Select **Save**. Open **Dates** again to see the exact days and comparison.
+   **Use default** restores the starting numbers and the last seven completed
+   days, keeping your other widgets and shortcuts.
+4. Select a number’s title to [check what the metric counts](metrics.md).
+   With chat on, choose **Why?** on the widget to ask about the change.
 
-3. Check the summary line above the tiles. It shows the exact dates covered,
-   what they’re compared against and an **As of** time. Hover over a tile and
-   choose **Why did this change?** to investigate a jump or drop in chat, or
-   click a tile’s title to read [what the metric counts](metrics.md).
-4. To pin an app you open often, open the app or hub, open its **…** menu and
-   choose **Pin to Home**. It then shows up on Home as a shortcut.
+**As of** tells you how current the numbers are. An admin or developer can use
+the refresh button beside it when the workspace has a Home mirror.
 
-## Reset to your workspace defaults
+## Add and arrange shortcuts and widgets
 
-Your choices follow you to any browser you sign in from and never affect anyone
-else’s Home. Choose **Use default** in the metrics picker to return to your
-workspace’s default tiles and the last seven completed days. Choosing **Unpin
-from Home** removes a shortcut without touching the app itself.
+- Choose **Add**. Select an item to place it in an open spot or drag it
+  where you want it. Under **Numbers**, a **Live number** shows the value.
+  A **Metric shortcut** opens the definition. Find **Recent apps** under
+  **Widgets** to see apps and hubs you’ve opened lately.
+- A shortcut to an app or hub is a pin. You can also choose **Pin to Home**
+  from its **…** menu. **Rename on Home** changes just that shortcut.
+  Removing its last copy unpins it. **Unpin from Home** in the app removes
+  all copies, including ones inside folders.
+- Choose **Links** to save an HTTPS address. It opens in a new tab.
+  Choose **Note** under **Widgets** for a private reminder. Click outside
+  the note to save it or press **Escape** to discard what you just typed.
+- Drag one shortcut onto another to make a folder. Open the folder to drag
+  a shortcut back out. The **…** menu also offers **Move to folder** and
+  **Move out of folder**.
+- Drag a widget by its background and resize it from the bottom right.
+  With an item focused, press **Alt** and an arrow key to move it. Hold
+  **Shift** too to resize it. On a Mac, use **Option** for **Alt**.
+  Widen a narrow window to rearrange the grid. Scrolling through the folded
+  layout leaves your saved positions alone.
+- Open **Home settings** to change the wallpaper and time of day, or select
+  **Tidy up** to close gaps. **Start over** replaces your whole layout,
+  including notes, pins and filters, with the current starting layout.
+
+## Open an app and filter a chart
+
+Select an app or hub to open it in a window. Drag the title to move it and
+the edges to resize it. Home remembers where you left it. **Full screen**
+opens the page with your filters. Use it to edit a spreadsheet. Press
+**Escape** to close the window.
+
+Choose **Add → Charts** to bring a published component onto Home. Select its
+title to open the app with the widget’s filters. A chart with one adjustable
+date range follows **Dates**. **App filters** appears when widgets have other
+compatible inputs. For example, choosing a sales channel can narrow two sales
+charts while the number widgets still show all channels. Each filter says
+which widgets it leaves alone.
+
+Use **Widget filters** on one chart to give it a different value. Select
+**Clear widget overrides** to follow Home again. Your choices leave the
+published app unchanged.
+
+## Catch up and ask questions
+
+Select the bird to see what changed. When there’s room, it greets you
+once a day and points out the biggest relative change among your numbers. The bell lists work waiting in apps, including
+ones you haven’t pinned. Select a count to open the app. An editor can
+[set up a badge](build-an-app.md#show-work-waiting-on-home).
+
+With chat on, type **@** in the ask box to mention something. In
+**Conversations**, bold titles mark unread replies. An hourglass means the
+answer is still running. Drag a conversation out or select its **+** to keep
+it. A skill shortcut runs in chat and asks for any details it needs.
+
+Select a tip to try it, **Hide this tip** to skip it, or **Hide list** to put
+away the first set. **What’s new** opens the latest release notes.
+
+## Set the starting layout for your team
+
+As an admin, arrange your own Home and select **Home settings → Set team
+starting layout**. Review the confirmation before saving. The copy includes
+shortcut names, folders, widgets and wallpaper. Notes, links, conversations,
+personal skills, filter values and window positions stay private.
+
+People starting fresh see what they have access to. Existing personal
+layouts stay in place. Anyone can choose **Start over** to take the current
+team layout.
 
 ## Troubleshooting
 
-- **A metric isn’t in the picker.** Home needs a date to calculate the period
-  comparison, so metrics without one can’t appear as tiles. Target metrics
-  (such as a monthly revenue goal) can’t either. Look the metric up on the
-  [Metrics page](metrics.md) to check.
-- **A tile disappeared.** You may no longer have access to that number, so Home
-  hides it. [Check your access](access.md) with an admin.
-- **There’s no Choose metrics button.** Personal Home settings aren’t enabled in
-  your workspace, so everyone sees the workspace’s default metrics. Ask whoever
-  hosts your Dipper.
+- **A metric is missing.** A live number needs a date for comparisons. Target
+  metrics can’t be live numbers either. You can still add a metric shortcut.
+- **An item disappeared.** It may have been archived or your access may have
+  changed. [Check your access](access.md) with an admin.
+- **You can’t save changes.** Without a database, Home shows available apps
+  and the workspace’s numbers. Personal layout controls are unavailable.
+- **Home changed elsewhere.** Reload it to see the latest arrangement before
+  trying your change again.

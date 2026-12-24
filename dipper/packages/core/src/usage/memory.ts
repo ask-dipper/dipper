@@ -32,10 +32,10 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
       events.push(...added.map((event) => ({ ...event, at: isoInstant(event.at) })));
       return Promise.resolve();
     },
-    opened: async (person, since) => {
+    opened: async (person, since, command = OPEN_COMMAND) => {
       const last = new Map<string, string>();
       for (const { at, app, ...event } of events) {
-        const opens = event.command === OPEN_COMMAND && event.ok && event.person === person;
+        const opens = event.command === command && event.ok && event.person === person;
         if (opens && app !== null && at >= isoInstant(since) && at > (last.get(app) ?? "")) {
           last.set(app, at);
         }

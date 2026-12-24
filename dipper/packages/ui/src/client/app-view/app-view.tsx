@@ -79,7 +79,7 @@ function displayedApp(app: App): App {
 }
 
 /** What the app's components and inputs share (page.ts), with its datasets and events loading. */
-function useAppPage(props: AppViewProps, inputs: Inputs): Page {
+export function useAppPage(props: AppViewProps, inputs: Inputs): Page {
   const { theme, weekStart, timezone, api, changed, canEdit } = props;
   const app = useMemo(() => displayedApp(props.app), [props.app]);
   const datasets = useDatasets(app, inputs, api);
@@ -274,9 +274,15 @@ function filterBarTools(
   );
 }
 
+interface AppBodyProps extends AppViewProps {
+  readonly state: InputState;
+  /** A window already has a main landmark on the page around it. */
+  readonly inWindow?: boolean;
+}
 /** The app drawn with input values kept by whoever draws it. */
-export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
+export function AppBody(props: AppBodyProps): ReactNode {
   const { app, theme, timezone, edit, titleInTopBar = false, heading, state } = props;
+  const Container = props.inWindow === true ? "div" : "main";
   const { inputs, change, hub, notes } = state;
   const setDocumentFocus = useReportedApp(app, state);
   const page = useAppPage(props, inputs);
@@ -296,7 +302,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>
-        <main className="flex flex-1 flex-col p-6">
+        <Container className="flex flex-1 flex-col p-6">
           <div
             data-app={app.id}
             data-ready={ready ? "" : undefined}
@@ -331,7 +337,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
               </CustomCardsProvider>
             </CoverageProvider>
           </div>
-        </main>
+        </Container>
       </ReadyProvider>
     </PageProvider>
   );

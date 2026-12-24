@@ -1,54 +1,51 @@
 // Shared store scenarios for pins, Home choices, the marks on Home's things to do, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
+import { initialLayout } from "../home/starter.ts";
 import type { HomeOfferStore } from "../home/offer-store.ts";
-import type { HomeMetricStore } from "../home/metrics.ts";
-import type { PinnedApp, PinStore } from "../home/pins.ts";
+import type { PinnedApp } from "../home/pins.ts";
 import type { McpChoiceStore } from "../mcp/choices.ts";
 import type { McpVault, VaultRow } from "../mcp/vault.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
 
-interface PinAnswers {
-  readonly pinned: PinnedApp[];
-  readonly pinnedAfterUnpin: PinnedApp[];
-  readonly pinnedByMaya: PinnedApp[];
+function desktop(metrics: string[], pins: PinnedApp[] = []): Saved {
+  return { layout: initialLayout(pins, metrics), pins, chosen: metrics.length > 0 };
 }
 
-/** Pins apps for two people, pins an existing app again, unpins, and reads each step back. */
-export async function playPins(pins: PinStore): Promise<PinAnswers> {
-  await pins.pin(SAM, "weekly-sales", "2026-11-18T12:00:00.000Z");
-  await pins.pin(SAM, "margins", "2026-11-18T12:00:01.000Z");
-  await pins.pin(MAYA, "margins", "2026-11-18T12:00:02.000Z");
-  // Pinning again keeps the first pin's place and time.
-  await pins.pin(SAM, "weekly-sales", "2026-11-18T12:00:03.000Z");
-  const pinned = await pins.list(SAM);
-  await pins.unpin(SAM, "weekly-sales");
-  await pins.unpin(SAM, "never-pinned");
+/** Starting pins apply to new people. An empty personal layout is a choice too. */
+export async function playPins(store: HomeDeskStore): Promise<unknown> {
+  const first = { id: "weekly-sales", pinnedAt: "2026-11-18T12:00:00.000Z" };
+  const second = { id: "hub:margins", pinnedAt: "2026-11-18T12:00:01.000Z" };
+  await store.save(STARTER, 0, desktop([], [second]));
+  const inherited = await store.pins.list(SAM);
+  await store.save(SAM, 0, desktop([], [first, second]));
+  const pinned = await store.pins.list(SAM);
+  await store.save(SAM, 1, desktop([], [second]));
+  const afterUnpin = await store.pins.list(SAM);
+  await store.save(SAM, 2, desktop([]));
   return {
+    inherited,
     pinned,
-    pinnedAfterUnpin: await pins.list(SAM),
-    pinnedByMaya: await pins.list(MAYA),
+    afterUnpin,
+    empty: await store.pins.list(SAM),
+    maya: await store.pins.list(MAYA),
   };
 }
 
-/**
- * Chooses Home's metrics, chooses again, and goes back to the default, and reads each step back.
- * A person who never chose has no choice, which isn't the same as an empty one.
- */
-export async function playChoices(choices: HomeMetricStore): Promise<unknown> {
+/** Check metric order after edits and a model rename, including a return to the default. */
+export async function playChoices(store: HomeDeskStore): Promise<unknown> {
+  const choices = store.metrics;
   const never = await choices.get(SAM);
-  await choices.set(SAM, ["sales.net_revenue", "orders.count"], "2026-11-18T12:00:00.000Z");
-  await choices.set(MAYA, ["margins.gross_margin"], "2026-11-18T12:00:01.000Z");
+  await store.save(SAM, 0, desktop(["sales.net_revenue", "orders.count"]));
+  await store.save(MAYA, 0, desktop(["margins.gross_margin"]));
   const first = await choices.get(SAM);
-  // Choosing again replaces the choice, and keeps the new order.
-  await choices.set(SAM, ["orders.count", "sales.return_rate"], "2026-11-18T12:00:02.000Z");
+  await store.save(SAM, 1, desktop(["orders.count", "sales.return_rate"]));
   const second = await choices.get(SAM);
-  // A rename swaps the name where it stands, for everyone who chose it, and for nobody else.
-  const renamed = await choices.rename("orders.count", "orders.placed");
+  const renamed = await store.rename(new Map([["orders.count", "orders.placed"]]));
   const third = await choices.get(SAM);
-  await choices.clear(SAM);
-  await choices.clear(SAM);
+  await store.save(SAM, 3, desktop([]));
   return {
     never,
     first,
@@ -60,36 +57,20 @@ export async function playChoices(choices: HomeMetricStore): Promise<unknown> {
   };
 }
 
-/**
- * Chooses Home's weeks or months, chooses again, and goes back to the last 7 completed days, and
- * reads each step back. The choice of metrics is another one, which this neither makes nor drops.
- */
-export async function playRanges(choices: HomeMetricStore): Promise<unknown> {
+/** Editing numbers preserves dates. Clearing dates preserves numbers. */
+export async function playRanges(store: HomeDeskStore): Promise<unknown> {
+  const choices = store.metrics;
   const never = await choices.getRange(SAM);
-  await choices.set(SAM, ["orders.count"], "2026-11-18T12:00:00.000Z");
-  await choices.setRange(
-    SAM,
-    { unit: "week", count: 4, current: false },
-    "2026-11-18T12:00:01.000Z",
-  );
-  await choices.setRange(
-    MAYA,
-    { unit: "month", count: 12, current: true },
-    "2026-11-18T12:00:02.000Z",
-  );
+  const data = desktop(["orders.count"]);
+  const range = { unit: "month", count: 1, current: true } as const;
+  await store.save(SAM, 0, { ...data, range: { unit: "week", count: 4, current: false } });
+  await store.save(MAYA, 0, { ...desktop([]), range: { unit: "month", count: 12, current: true } });
   const first = await choices.getRange(SAM);
-  await choices.setRange(
-    SAM,
-    { unit: "month", count: 1, current: true },
-    "2026-11-18T12:00:03.000Z",
-  );
+  await store.save(SAM, 1, { ...data, range });
   const second = await choices.getRange(SAM);
-  // Going back to the client's metrics keeps the weeks or months, and the other way round.
-  await choices.clear(SAM);
+  await store.save(SAM, 2, { ...desktop([]), range });
   const afterMetrics = await choices.getRange(SAM);
-  await choices.set(SAM, ["orders.count"], "2026-11-18T12:00:04.000Z");
-  await choices.clearRange(SAM);
-  await choices.clearRange(SAM);
+  await store.save(SAM, 3, data);
   return {
     never,
     first,
@@ -98,8 +79,7 @@ export async function playRanges(choices: HomeMetricStore): Promise<unknown> {
     cleared: await choices.getRange(SAM),
     metrics: await choices.get(SAM),
     maya: await choices.getRange(MAYA),
-    // Everyone's choices, in no order of their own.
-    all: (await choices.all()).map((choice) => JSON.stringify(choice)).toSorted(),
+    all: (await choices.all()).toSorted((a, b) => a.person.localeCompare(b.person)),
   };
 }
 
@@ -157,4 +137,36 @@ export async function playMcpVault(vault: McpVault): Promise<unknown> {
   const withoutSam = await read();
   await vault.remove({ server: "gorgias" });
   return { kept, withoutClient, withoutSam, withoutServer: await read() };
+}
+
+/** A first edit, racing browsers, a workspace default, a model rename and a daily greeting. */
+export async function playDesks(store: HomeDeskStore): Promise<unknown> {
+  const data = desktop(
+    ["orders.count", "orders.cogs"],
+    [{ id: "sales", pinnedAt: "2026-12-23T11:00:00.000Z" }],
+  );
+  const first = await store.save(SAM, 0, data);
+  const duplicate = await store.save(SAM, 0, data);
+  const races = await Promise.all([store.save(SAM, 1, data), store.save(SAM, 1, data)]);
+  await store.save(STARTER, 0, data);
+  const renamed = await store.rename(
+    new Map([
+      ["orders.count", "orders.placed"],
+      ["orders.cogs", "orders.cost"],
+    ]),
+  );
+  const greet = async (day: string) => store.greet(SAM, day);
+  const days = await Promise.all([greet("2026-12-23"), greet("2026-12-23")]);
+  return {
+    first,
+    duplicate,
+    winners: races.filter(Boolean).length,
+    renamed,
+    rows: (await store.all()).length,
+    mine: await store.get(SAM),
+    other: await store.get(MAYA),
+    greetings: days.filter(Boolean).length,
+    next: await greet("2026-12-24"),
+    older: await greet("2026-12-22"),
+  };
 }

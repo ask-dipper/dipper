@@ -311,6 +311,23 @@
   --chart-marker-badge-foreground: var(--theme-card);
 }
 
+/* Home’s wallpapers share the sky, hill and water colors across all times of day. */
+[data-desk-scene] {
+  --theme-desk-sky: #e3f0fb;
+  --theme-desk-ripple: #e3f0fb;
+  --theme-desk-back: #d6e8d2;
+  --theme-desk-hill: #c5ddbe;
+  --theme-desk-water: #c6dff5;
+  --theme-text-3: var(--theme-text-2);
+}
+.dark [data-desk-scene] {
+  --theme-desk-sky: #141b2e;
+  --theme-desk-ripple: #2b456e;
+  --theme-desk-back: #1b3130;
+  --theme-desk-hill: #1d3a33;
+  --theme-desk-water: #182a45;
+}
+
 /* Home's sky follows the viewer's local hour in light mode. Dark mode stays a night sky. */
 [data-sky="morning"] {
   --theme-home-sky: #d6eafb;

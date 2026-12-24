@@ -1,11 +1,18 @@
-// Choosing Home's metrics (concept/interface.md#home): a button on the Metrics section's heading
+// Choosing Home’s numbers and dates from the bottom bar. The Dates button
 // opens a list of every metric the person's groups can query that can be on Home, grouped by area
 // as on the Metrics page. A person checks metrics in the order they want them, picks the days
-// the tiles cover (home-range-picker.tsx), and saves, or goes back to the workspace's metrics over
+// the tiles cover (home-range-picker.tsx), and saves, or goes back to the starting numbers over
 // the last 7 completed days. Nothing changes until they do one or the other.
+import { useDesk } from "./desk.ts";
 import { Problem } from "../../states/problem.tsx";
-import { canBeOnHome, HOME_METRICS, type HomeMetrics, type Metric } from "@dipper/core/browser";
-import { Settings2Icon } from "lucide-react";
+import {
+  listed,
+  canBeOnHome,
+  HOME_METRICS,
+  type HomeMetrics,
+  type Metric,
+} from "@dipper/core/browser";
+
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
@@ -18,17 +25,19 @@ import { useLoad } from "../../data/load.ts";
 import { HomeRangeFields, sameRange } from "./home-range-picker.tsx";
 import { areaOf, areasOf, areaTitle } from "../../data/metric-area.ts";
 
-export type HomeMetricPickerApi = Pick<Api, "listMetrics" | "setHome">;
+type HomeMetricPickerApi = Pick<Api, "listMetrics" | "setHome">;
 
 /** Drops each choice the person has, in one change, and returns the workspace's Home. */
-async function reset(api: HomeMetricPickerApi, home: HomeMetrics): Promise<HomeMetrics> {
-  return api.setHome({
+function defaults(home: HomeMetrics) {
+  return {
     ...(home.chosen ? { metrics: null } : {}),
     ...(home.range === undefined ? {} : { range: null }),
-  });
+  };
 }
 
 interface PickerProps {
+  readonly title: string;
+  readonly children: ReactNode;
   readonly api: HomeMetricPickerApi;
   /** What Home shows now. */
   readonly home: HomeMetrics;
@@ -36,22 +45,39 @@ interface PickerProps {
   readonly onChange: (home: HomeMetrics) => void;
 }
 
-export function HomeMetricPicker({ api, home, onChange }: PickerProps): ReactNode {
+export function HomeMetricPicker({ api, home, onChange, title, children }: PickerProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const {
+    desktop: { bindings },
+  } = useDesk();
+  const ignored = bindings
+    .filter((each) => each.ignored.includes("Dates"))
+    .map((each) => each.title);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-fg-2"
-          aria-label="Choose metrics"
+          variant="outline"
+          size="sm"
+          className="min-w-28 max-w-[19rem] shrink gap-2 text-[13px]"
+          title={title}
         >
-          <Settings2Icon />
+          {children}
+          <span className="sr-only">Choose metrics</span>
         </Button>
       </PopoverTrigger>
       {open ? (
-        <PopoverContent align="end" className="w-80 p-0">
+        <PopoverContent
+          aria-label="Dates and metrics"
+          align="start"
+          side="top"
+          sideOffset={12}
+          className="w-84 max-w-[calc(100vw-1rem)] p-0"
+        >
+          <div className="border-b px-4 py-3 text-[12.5px] text-fg-2">
+            <p>{title}</p>
+            {ignored.length > 0 ? <p>These dates don’t affect {listed(ignored)}.</p> : null}
+          </div>
           <Choices
             api={api}
             home={home}
@@ -74,6 +100,10 @@ interface ChoicesProps {
 
 function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
   const all = useLoad(useCallback(async () => api.listMetrics(), [api]));
+  const {
+    desktop: { version, starterVersion },
+  } = useDesk();
+  const [expected] = useState({ version, starterVersion });
   const [picked, setPicked] = useState(() => home.metrics.map(({ name }) => name));
   const [range, setRange] = useState(home.range);
   const { busy, problem, run } = useAction();
@@ -109,12 +139,12 @@ function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
         canReset={home.chosen || home.range !== undefined}
         canSave={same ? !sameDays : kept.length > 0}
         onReset={() => {
-          send(async () => reset(api, home));
+          send(async () => api.setHome(defaults(home), expected));
         }}
         onSave={() => {
           const metrics = same ? {} : { metrics: kept };
           send(async () =>
-            api.setHome({ ...metrics, ...(sameDays ? {} : { range: range ?? null }) }),
+            api.setHome({ ...metrics, ...(sameDays ? {} : { range: range ?? null }) }, expected),
           );
         }}
       />
@@ -124,13 +154,13 @@ function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
 
 function Heading(): ReactNode {
   return (
-    <header className="border-b px-4 py-3">
-      <h3 className="text-sm font-semibold">Choose up to {HOME_METRICS} metrics</h3>
+    <div className="border-b px-4 py-3">
+      <h2 className="text-sm font-semibold">Choose up to {HOME_METRICS} metrics</h2>
       <p className="mt-1 text-[12.5px] text-fg-2">
         Each shows the days you pick against the same length of time before. Only you see your
         choices.
       </p>
-    </header>
+    </div>
   );
 }
 
@@ -149,7 +179,7 @@ interface FooterProps {
 
 function Footer({ count, busy, canReset, canSave, onReset, onSave }: FooterProps): ReactNode {
   return (
-    <footer className="flex items-center gap-2 border-t px-4 py-3">
+    <div className="flex items-center gap-2 border-t px-4 py-3">
       <p className="mr-auto text-[12.5px] text-fg-2" aria-live="polite">
         {count} of {HOME_METRICS} chosen
       </p>
@@ -159,7 +189,7 @@ function Footer({ count, busy, canReset, canSave, onReset, onSave }: FooterProps
       <Button size="sm" disabled={busy || !canSave} onClick={onSave}>
         Save
       </Button>
-    </footer>
+    </div>
   );
 }
 

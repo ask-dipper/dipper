@@ -35,7 +35,9 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
     };
   }
   const components = placedComponents(value).map(({ component }) => component);
+  const badges = components.filter((component) => "homeBadge" in component);
   const problems = [
+    ...(badges.length > 1 ? ["Choose only one KPI to count waiting work on Home."] : []),
     ...accessProblems(value),
     ...workbookProblems(value),
     ...customAppProblems(value),

@@ -143,7 +143,7 @@ export interface ClientConfig {
    * `usage` is its log. Unset, nothing is capped.
    */
   readonly caps: Caps | undefined;
-  /** The metrics on Home until a person chooses their own, from `home.metrics` in the file. */
+  /** Starting numbers from `home.metrics` until an admin publishes a team layout. */
   readonly homeMetrics: readonly string[];
   /** When the Home mirror reads its tiles again, from `home.refresh` in the file, as a cron line. */
   readonly homeRefresh: string;
@@ -246,6 +246,8 @@ export interface ContextOptions extends SignInServices {
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
   readonly stores?: CommandStores | undefined;
+  /** A server with only temporary stores can show Home but cannot keep personal choices. */
+  readonly readOnlyHome?: boolean;
   /** Reads the ID of the sign-in the call came from. */
   readonly currentSession?: Context["currentSession"];
   /** Pre-created web reader; defaults from config.outboundProxyUrl when unset. */
@@ -318,10 +320,26 @@ function signInOf(
   return { signsIn: auth !== undefined, tokens, accounts, invites, currentSession };
 }
 
+function availableStores(
+  stores: CommandStores | undefined,
+  readOnlyHome: boolean,
+): Partial<CommandStores> {
+  if (stores === undefined) {
+    return {};
+  }
+  const commands = commandStoresOf(stores);
+  if (!readOnlyHome) {
+    return commands;
+  }
+  const { homeDesks, homeOffers, ...others } = commands;
+  return others;
+}
+
 function servicesOf(
   config: Config,
   {
     stores,
+    readOnlyHome = false,
     web,
     mcp,
     routineRunner,
@@ -350,7 +368,7 @@ function servicesOf(
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
-    ...(stores === undefined ? {} : commandStoresOf(stores)),
+    ...availableStores(stores, readOnlyHome),
     ...signInOf(config, signIn),
     web: reader,
     mcp,

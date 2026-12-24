@@ -7,7 +7,11 @@ export interface UsageStore {
   /** Writes the events in one statement: all of them, or none when it rejects. */
   readonly insert: (events: readonly UsageEvent[]) => Promise<void>;
   /** The apps the person opened since the instant, most recently opened first. */
-  readonly opened: (person: string, since: string) => Promise<RecentApp[]>;
+  readonly opened: (
+    person: string,
+    since: string,
+    command?: "app.get" | "hub.get",
+  ) => Promise<RecentApp[]>;
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
   /**

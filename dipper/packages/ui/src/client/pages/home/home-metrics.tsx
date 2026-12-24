@@ -1,335 +1,262 @@
-// Home's number tiles (concept/interface.md#home): each shows a metric's value over the last 7
-// completed days or the weeks or months the person chose, its change from the same length of
-// time before, and a small line of both. A current week or month is marked as in
-// progress on the line that names the days and on every tile. home.metric.list names the
-// metrics and the days without running a query, so the grid draws at once, and each tile then
-// reads its own number, so one that is slow, fails, or is restricted leaves the others alone.
-import {
-  HOME_METRICS,
-  pathOf,
-  type CalendarResult,
-  type HomeMetric,
-  type HomeMetrics,
-} from "@dipper/core/browser";
-import { ArrowRightIcon, ChartLineIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import type { Api, HomeMetricAnswer } from "../../api.ts";
-import { Loaded } from "../../states/loaded.tsx";
+// Every number settles independently. A slow or failed query must leave the rest usable.
+import { pathOf, todayIn, type HomeMetric, type HomeMetrics } from "@dipper/core/browser";
+import { ChevronDownIcon, Clock3Icon, ClockAlertIcon } from "lucide-react";
+import { useCallback, useEffect, type ReactNode } from "react";
+import { cn } from "../../../vendor/shadcn/utils.ts";
+import type { HomeMetricAnswer } from "../../api.ts";
 import { Kpi } from "../../components/kpi.tsx";
-import { MetricIcon } from "../../components/metric-icon.tsx";
 import { Sparkline } from "../../components/sparkline.tsx";
 import { formatAsOf, pageAsOf } from "../../data/as-of.ts";
-import { useLoad, type Load } from "../../data/load.ts";
+import { useLoad } from "../../data/load.ts";
 import { periodLabel } from "../../data/periods.ts";
 import { Link } from "../../navigation/router.tsx";
-import { usePageChat, type PageChat } from "../../page-chat.ts";
-import { Block, KpiSkeleton } from "../../states/skeleton.tsx";
+import { Loaded } from "../../states/loaded.tsx";
+import { KpiSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";
-import { HomeMetricPicker, type HomeMetricPickerApi } from "./home-metric-picker.tsx";
-import { Callout, Section } from "./home-parts.tsx";
-import { HomeRefresh, type HomeRefreshApi } from "./home-refresh.tsx";
+import { useDesk, type Desk } from "./desk.ts";
+import { HomeMetricPicker } from "./home-metric-picker.tsx";
+import { HomeRefresh } from "./home-refresh.tsx";
 import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
-export type HomeMetricsApi = Pick<Api, "listHomeMetrics" | "runHomeMetric"> &
-  HomeMetricPickerApi &
-  HomeRefreshApi;
-
-const TITLE = "Metrics";
-
-/** Each tile's number as it loads, by the metric's name. */
-type Numbers = ReadonlyMap<string, Load<HomeMetricAnswer>>;
-
-interface HomeMetricsProps {
-  readonly api: HomeMetricsApi;
-  /** The client's time zone, for the time the numbers are complete up to. */
-  readonly calendar: Load<CalendarResult>;
-  readonly now: Date;
-}
-
-export function HomeMetricsSection({ api, calendar, now }: HomeMetricsProps): ReactNode {
-  const list = useLoad(useCallback(async () => api.listHomeMetrics(), [api]));
-  switch (list.state) {
-    // Home still works where the metrics can't be read, as with no Cube behind the server.
-    case "failed":
-      return null;
-    case "loading":
-      return (
-        <Section title={TITLE} icon={ChartLineIcon}>
-          <TileGrid>
-            <Tile title={null}>
-              <TileSkeleton />
-            </Tile>
-          </TileGrid>
-        </Section>
-      );
-    case "loaded": {
-      const home = list.value;
-      const onChange = (next: HomeMetrics): void => {
-        list.change(() => next);
-      };
-      // Without a database there is nowhere to keep a choice, so there is nothing to choose.
-      const picker = home.canChoose ? (
-        <HomeMetricPicker api={api} home={home} onChange={onChange} />
-      ) : undefined;
-      return home.metrics.length === 0 ? (
-        <NoMetrics picker={picker} />
-      ) : (
-        <Tiles
-          key={JSON.stringify(home.period)}
-          list={home}
-          api={api}
-          calendar={calendar}
-          now={now}
-          picker={picker}
-        />
-      );
-    }
+export const TILE_TITLE =
+  "min-w-0 truncate text-left text-[13px] font-medium text-fg-2 outline-none hover:underline focus-visible:underline";
+export function Why({ question }: { readonly question: string }): ReactNode {
+  const { chat } = useDesk();
+  if (!chat) {
+    return null;
   }
-}
-
-/** What the section says when Home has no metrics the person can query. */
-function NoMetrics({ picker }: { readonly picker: ReactNode }): ReactNode {
-  return (
-    <Section title={TITLE} icon={ChartLineIcon} action={picker}>
-      <Callout>
-        <p>
-          {picker === undefined
-            ? `No metrics on Home yet. Your workspace can name up to ${String(HOME_METRICS)} to show here.`
-            : `No metrics on Home yet. Choose up to ${String(HOME_METRICS)} to keep an eye on, with the button above.`}
-        </p>
-        <Link
-          href={pathOf({ page: "metrics" })}
-          className="font-medium text-brand-strong hover:underline"
-        >
-          Browse metrics
-        </Link>
-      </Callout>
-    </Section>
-  );
-}
-
-interface TilesProps extends HomeMetricsProps {
-  readonly list: HomeMetrics;
-  /** The button that chooses the metrics, where a choice can be kept. */
-  readonly picker: ReactNode;
-}
-
-function Tiles({ list, api, calendar, now, picker }: TilesProps): ReactNode {
-  const [numbers, setNumbers] = useState<Numbers>(new Map());
-  const report = useCallback((name: string, load: Load<HomeMetricAnswer>) => {
-    setNumbers((before) => new Map(before).set(name, load));
-  }, []);
-  // Counts the refreshes the person asked for, so each tile reads its number again after one.
-  const [refreshes, setRefreshes] = useState(0);
-  const refresh = list.canRefresh ? (
-    <HomeRefresh
-      api={api}
-      onDone={() => {
-        setRefreshes((before) => before + 1);
-      }}
-    />
-  ) : undefined;
-  return (
-    <Section title={TITLE} icon={ChartLineIcon} action={picker}>
-      <Days home={list} asOf={asOfText(list, numbers, calendar, now)} refresh={refresh} />
-      <TileGrid>
-        {list.metrics.map((metric) => (
-          <MetricTile
-            key={metric.name}
-            metric={metric}
-            api={api}
-            progress={progressNote(list)}
-            again={refreshes}
-            onLoad={report}
-          />
-        ))}
-      </TileGrid>
-    </Section>
-  );
-}
-
-/**
- * "As of 6:00 AM", once every tile has answered: the oldest time among the numbers that loaded.
- * Nothing while one still loads, or when the client's time zone isn't known.
- */
-function asOfText(
-  list: HomeMetrics,
-  numbers: Numbers,
-  calendar: Load<CalendarResult>,
-  now: Date,
-): string | undefined {
-  const answered = list.metrics.every(
-    ({ name }) => (numbers.get(name)?.state ?? "loading") !== "loading",
-  );
-  // A metric the person just took off Home may still have a number here, which doesn't count.
-  const shown = new Map(
-    list.metrics.flatMap(({ name }): [string, Load<HomeMetricAnswer>][] => {
-      const load = numbers.get(name);
-      return load === undefined ? [] : [[name, load]];
-    }),
-  );
-  const asOf = answered ? pageAsOf(shown) : undefined;
-  return asOf === undefined || calendar.state !== "loaded"
-    ? undefined
-    : `As of ${formatAsOf(asOf, calendar.value.timezone, now)}`;
-}
-
-interface DaysProps {
-  readonly home: HomeMetrics;
-  readonly asOf: string | undefined;
-  /** The button that reads the numbers again, for a person who may. */
-  readonly refresh: ReactNode;
-}
-
-/**
- * The days every tile covers and the days they are compared with, then a line for a week or month
- * still in progress, and on the right the time the numbers are complete up to and the button that
- * reads them again.
- */
-function Days({ home, asOf, refresh }: DaysProps): ReactNode {
-  const progress = progressNote(home);
-  return (
-    <div className="flex flex-col gap-1 text-[13px] text-fg-2">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span>
-          <span className="font-medium text-foreground">{rangeTitle(home)}</span>
-          {` · ${periodLabel(home.period.current)} · ${comparedLabel(home)}`}
-        </span>
-        <span className="flex items-baseline gap-1.5 text-fg-3">
-          {asOf}
-          {refresh}
-        </span>
-      </p>
-      {progress === undefined ? null : <p>{progress}</p>}
-    </div>
-  );
-}
-
-/** Four tiles across, and two on narrow pages. */
-function TileGrid({ children }: { readonly children: ReactNode }): ReactNode {
-  return (
-    <div className="@container">
-      <ul className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">{children}</ul>
-    </div>
-  );
-}
-
-interface TileProps {
-  /** The metric's heading, or null for the stand-in tile while the list loads. */
-  readonly title: ReactNode;
-  readonly children: ReactNode;
-}
-
-function Tile({ title, children }: TileProps): ReactNode {
-  return (
-    <li className="group/tile relative flex min-h-[132px] min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card">
-      {title}
-      <div className="min-h-0 min-w-0 flex-1">{children}</div>
-    </li>
-  );
-}
-
-/** A tile's number and its small line while they load, in the space they will take. */
-function TileSkeleton(): ReactNode {
-  return (
-    <div className="flex h-full flex-col gap-2">
-      <div className="min-h-0 flex-1">
-        <KpiSkeleton />
-      </div>
-      <Block className="h-10 w-full" />
-    </div>
-  );
-}
-
-interface AskWhyProps {
-  readonly title: string;
-  readonly onAsk: PageChat["ask"];
-}
-
-/**
- * A question about the tile's number, for the chat. It takes no room and shows only while the
- * pointer or the keyboard is on the tile, so eight tiles don't repeat it.
- */
-function AskWhy({ title, onAsk }: AskWhyProps): ReactNode {
   return (
     <button
       type="button"
-      data-dipper-next={`Why did ${title} change?`}
+      className="shrink-0 rounded-chip bg-sunken px-2 py-0.5 text-[12px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:right-10 [@media(hover:hover)]:opacity-0 group-hover/tile:pointer-events-auto group-hover/tile:static group-hover/tile:opacity-100 group-focus-within/tile:pointer-events-auto group-focus-within/tile:static group-focus-within/tile:opacity-100"
       onClick={() => {
-        onAsk({ text: `Why did ${title} change?` });
+        chat.ask({ text: question });
       }}
-      className="group/ask absolute right-3 bottom-3 flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 opacity-0 shadow-card group-hover/tile:opacity-100 hover:text-foreground focus-visible:opacity-100 motion-safe:translate-y-0.5 motion-safe:transition-[opacity,translate,color] motion-safe:duration-150 motion-safe:group-hover/tile:translate-y-0 motion-safe:focus-visible:translate-y-0"
     >
-      Why did this change?
-      <ArrowRightIcon
-        aria-hidden="true"
-        className="size-3.5 text-brand-strong motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover/ask:translate-x-0.5"
-      />
+      Why?
     </button>
   );
 }
 
-interface MetricTileProps {
-  readonly metric: HomeMetric;
-  readonly api: HomeMetricsApi;
-  /** What to say of the current week or month, when the tile's number includes it. */
-  readonly progress: string | undefined;
-  /** A count that makes the tile read its number again each time it changes. */
-  readonly again: number;
-  /** Told of the tile's number each time it changes, for the section's "As of". */
-  readonly onLoad: (name: string, load: Load<HomeMetricAnswer>) => void;
+function NumberBody({
+  name,
+  result,
+  short,
+}: {
+  readonly name: string;
+  readonly result: HomeMetricAnswer;
+  readonly short: boolean;
+}): ReactNode {
+  if (!result.current.rows.length) {
+    return <TileEmpty compact />;
+  }
+  return (
+    <div className={cn("flex min-h-0 flex-1 gap-3", short ? "items-center" : "flex-col")}>
+      <div className={short ? "desk-number min-w-0 flex-1" : "shrink-0"}>
+        <Kpi id={`home-kpi-${name}`} field={name} result={result} compareNamed={false} />
+      </div>
+      <div className={short ? "desk-trend w-2/5" : "min-h-0 flex-1"}>
+        <Sparkline
+          id={`home-sparkline-${name}`}
+          current={result.trend.current}
+          previous={result.trend.previous}
+          className={short ? "h-9" : "h-full max-h-28"}
+        />
+      </div>
+    </div>
+  );
 }
 
-function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): ReactNode {
-  const { name, title, icon } = metric;
-  const load = useLoad(
+export function whyNumber(home: HomeMetrics, title: string): string {
+  return `Why did ${title} change over ${periodLabel(
+    home.period.current,
+  )} compared with ${periodLabel(home.period.previous)}?`;
+}
+
+function NumberReading({
+  metric,
+  home,
+  short,
+}: {
+  readonly metric: HomeMetric;
+  readonly home: HomeMetrics;
+  readonly short: boolean;
+}): ReactNode {
+  const { api, revision, report } = useDesk();
+  const { name, title } = metric;
+  const read = useLoad(
     useCallback(async () => api.runHomeMetric(name), [api, name]),
-    { again },
+    { again: revision },
   );
   useEffect(() => {
-    onLoad(name, load);
-  }, [onLoad, name, load]);
-  const ask = usePageChat()?.ask;
-  const heading = (
-    <h3 className="flex items-start gap-2 text-[13.5px] leading-snug font-medium text-fg-2">
-      <MetricIcon name={icon} className="mt-0.5 size-4 shrink-0" />
-      <Link
-        href={pathOf({ page: "metrics", metric: name })}
-        className="line-clamp-2 min-w-0 break-words hover:underline"
+    report(name, read);
+  }, [name, read, report]);
+  const progress = progressNote(home);
+  return (
+    <>
+      <div className="flex min-h-[22px] shrink-0 items-center gap-1.5 pr-5">
+        <Link href={pathOf({ page: "metrics", metric: name })} title={title} className={TILE_TITLE}>
+          {title}
+        </Link>
+        {progress === undefined ? null : (
+          <span className="desk-progress shrink-0 text-[11px] text-fg-3" title={progress}>
+            <Clock3Icon className="hidden size-3.5" aria-label="In progress" />
+            <span>In progress</span>
+          </span>
+        )}
+        <span className="ml-auto" />
+        <Why question={whyNumber(home, title)} />
+      </div>
+      <Loaded load={read} tile={{ skeleton: <KpiSkeleton />, compact: true }}>
+        {(result) => <NumberBody name={name} result={result} short={short} />}
+      </Loaded>
+    </>
+  );
+}
+
+export function NumberWidget({
+  name,
+  short,
+}: {
+  readonly name: string;
+  readonly short: boolean;
+}): ReactNode {
+  const { home } = useDesk();
+  return (
+    <Loaded load={home} tile={{ skeleton: <KpiSkeleton />, compact: true }}>
+      {(list) => {
+        const metric = list.metrics.find((each) => each.name === name);
+        return metric === undefined ? (
+          <p className="text-sm text-fg-2">This number isn’t available.</p>
+        ) : (
+          <NumberReading
+            key={JSON.stringify(list.period)}
+            metric={metric}
+            home={list}
+            short={short}
+          />
+        );
+      }}
+    </Loaded>
+  );
+}
+
+function datesLabel(home: HomeMetrics): string {
+  return [
+    rangeTitle(home),
+    periodLabel(home.period.current),
+    comparedLabel(home),
+    progressNote(home),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function HomeDates(): ReactNode {
+  const { api, home, onNumbers, desktop } = useDesk();
+  if (home.state === "loading") {
+    return <span className="text-[13px] text-fg-3">Loading dates…</span>;
+  }
+  if (home.state === "failed") {
+    return (
+      <button
+        type="button"
+        title={home.message}
+        onClick={home.retry}
+        className="text-[13px] text-fg-2 hover:underline"
       >
-        {title}
-      </Link>
-      {progress === undefined ? null : (
-        <span
-          title={progress}
-          className="ml-auto shrink-0 rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-fg-2"
-        >
-          In progress
-        </span>
-      )}
-    </h3>
+        Retry numbers
+      </button>
+    );
+  }
+  const data = home.value;
+  const picker = data.canChoose && desktop.canSave;
+  const label = (
+    <>
+      <span className="text-fg-3">Dates</span> <span className="truncate">{rangeTitle(data)}</span>
+      {picker ? <ChevronDownIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+    </>
   );
   return (
-    <Tile title={heading}>
-      <Loaded load={load} tile={{ skeleton: <TileSkeleton />, compact: true }}>
-        {(result) =>
-          result.current.rows.length === 0 ? (
-            <TileEmpty compact />
-          ) : (
-            <div className="flex h-full min-w-0 flex-col gap-2">
-              <div className="min-h-0 min-w-0 flex-1">
-                <Kpi id={`home-kpi-${name}`} field={name} result={result} />
-              </div>
-              <Sparkline
-                id={`home-sparkline-${name}`}
-                current={result.trend.current}
-                previous={result.trend.previous}
-              />
-              {ask === undefined ? null : <AskWhy title={title} onAsk={ask} />}
-            </div>
-          )
-        }
-      </Loaded>
-    </Tile>
+    <>
+      {picker ? (
+        <HomeMetricPicker api={api} home={data} onChange={onNumbers} title={datesLabel(data)}>
+          {label}
+        </HomeMetricPicker>
+      ) : (
+        <span className="flex shrink-0 items-center gap-2 text-[13px]" title={datesLabel(data)}>
+          {label}
+        </span>
+      )}
+      {!data.metrics.length ? (
+        <span className="flex shrink-0 gap-1 text-[13px] text-fg-2">
+          <span className="sr-only">No metrics on Home yet.</span>
+          <Link
+            href={pathOf({ page: "metrics" })}
+            className="font-medium text-brand-strong hover:underline"
+          >
+            Browse metrics
+          </Link>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+export function freshness({
+  home,
+  reads,
+  calendar,
+  now,
+}: Desk): { label: string; late: boolean } | undefined {
+  if (home.state !== "loaded" || calendar.state !== "loaded") {
+    return undefined;
+  }
+  const { metrics } = home.value;
+  const selected = new Map(
+    metrics.flatMap(({ name }) => {
+      const read = reads.get(name);
+      return read ? [[name, read] as const] : [];
+    }),
+  );
+  if (
+    selected.size !== metrics.length ||
+    [...selected.values()].some((read) => read.state === "loading")
+  ) {
+    return undefined;
+  }
+  const time = pageAsOf(selected);
+  if (time === undefined) {
+    return undefined;
+  }
+  const { timezone } = calendar.value;
+  return {
+    label: `As of ${formatAsOf(time, timezone, now)}`,
+    late: todayIn(timezone, new Date(time)) < todayIn(timezone, now),
+  };
+}
+
+function mayRefresh(home: Desk["home"]): boolean {
+  return home.state === "loaded" && home.value.canRefresh;
+}
+
+export function Freshness({ widget = false }: { readonly widget?: boolean }): ReactNode {
+  const desk = useDesk();
+  const info = freshness(desk);
+  const { late = false, label } = info ?? {};
+  const { home, api, refresh } = desk;
+  const canRefresh = mayRefresh(home);
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-1 text-[12.5px] whitespace-nowrap text-fg-3",
+        late && "text-warning",
+        widget && "h-full justify-center text-sm",
+      )}
+    >
+      {late ? <ClockAlertIcon aria-hidden="true" className="size-4" /> : null}
+      {label ?? (widget ? "No freshness time yet" : null)}
+      {canRefresh ? <HomeRefresh api={api} onDone={refresh} /> : null}
+    </div>
   );
 }
