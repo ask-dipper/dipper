@@ -420,7 +420,7 @@ describe("two hosted workspaces", () => {
   it("answer only at their own hostname", async () => {
     const acme = await host(REFERENCE);
     const host2 = new URL(SELF_HOSTED).host;
-    for (const path of ["/api/session", "/api/auth/get-session", "/mcp"]) {
+    for (const path of ["/api/session", "/api/auth/jwks", "/mcp"]) {
       const reply = await visit(acme, path, { headers: { host: host2 } });
       expect(reply.status).toBe(403);
     }

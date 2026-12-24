@@ -211,11 +211,13 @@ function invitesOf(
 
 /**
  * Better Auth's own routes for a person's name, sign-ins, and connected apps. The commands do each
- * (accounts.ts), so every change goes through one door, and no page can read a session's token.
+ * (accounts.ts), so every change goes through one door. The page reads who is signed in from
+ * /api/session, and no page can read a session's token.
  */
 const ACCOUNT_ROUTES = [
   "/update-user",
   "/update-session",
+  "/get-session",
   "/list-sessions",
   "/revoke-session",
   "/revoke-sessions",
