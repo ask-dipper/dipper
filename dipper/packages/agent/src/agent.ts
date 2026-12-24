@@ -63,6 +63,7 @@ import {
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
+import { conversationNamed } from "./conversations/turn-instruction.ts";
 import { applyTurnOneRouting, awaitsRouting } from "./conversations/router.ts";
 import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
@@ -245,8 +246,10 @@ function runtimeOf(
 ): Runtime {
   const { current, live, keeper } = deps;
   return {
-    get seesImages() {
-      return current().seesImages;
+    seesImages: async (id) => {
+      const conversation = await conversationNamed(harnessOf(), id);
+      const model = (await conversation?.agent(context))?.model;
+      return readsImages(setup.models, model ?? current().model);
     },
     get judge() {
       return current().judge;

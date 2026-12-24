@@ -46,7 +46,8 @@ export async function ranCommand(
   runtime: Runtime,
   { name, input, as, answered }: Call,
 ): Promise<{ readonly envelope: Envelope; readonly result: CommandResult }> {
-  if (name === SCREENSHOT && !runtime.seesImages) {
+  const seesImages = async () => runtime.seesImages(as.origin?.conversation);
+  if (name === SCREENSHOT && !(await seesImages())) {
     const envelope = failure("not_set_up", NO_IMAGES);
     return { envelope, result: toolResult(envelope) };
   }
@@ -75,7 +76,7 @@ export async function ranCommand(
   const told = withScriptCards(scripted, withText(checked, ...steps));
   // A failed result can hold no image. Its script runs again, and the next result has the picture.
   const result =
-    runtime.seesImages && envelope.ok
+    envelope.ok && (await seesImages())
       ? await withDraftPictures(
           [...scripted, { command: name, input, result: envelope.result }],
           as,

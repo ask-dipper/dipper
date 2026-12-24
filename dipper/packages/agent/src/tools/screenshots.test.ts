@@ -90,3 +90,39 @@ it("shows the model a fresh draft picture after each custom app write", async ()
   ).toHaveLength(2);
   expect(text).not.toContain(BASE64);
 });
+
+it("captures nothing for a conversation on a text-only model, whatever the regular model reads", async () => {
+  const captures: Capture[] = [];
+  let told = "";
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    models: [
+      { id: "faux-1", input: ["text", "image"] },
+      { id: "blind", input: ["text"] },
+    ],
+    router: {
+      fast: "faux/blind",
+      sampleRate: 1,
+      decide: async () => Promise.resolve({ ok: true, probabilities: { needs_frontier: 0 } }),
+    },
+    responses: [
+      command("view.screenshot", { app: "weekly-sales" }),
+      ({ messages }) => {
+        const last = messages.at(-1);
+        told = last?.role === "toolResult" ? messageText(last.content) : "";
+        return fauxAssistantMessage("Done.");
+      },
+    ],
+    capture: async (capture) => {
+      captures.push(capture);
+      return Promise.resolve(JPEG);
+    },
+  });
+  const { id } = await agent.create(MAYA);
+  await agent.send(MAYA, id, { text: "How does Weekly sales look?" });
+  await agent.idle(MAYA, id);
+  await agent.close();
+  expect(captures).toEqual([]);
+  expect(told).toContain("not_set_up");
+});

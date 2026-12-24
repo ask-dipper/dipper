@@ -95,8 +95,8 @@ export interface Runtime {
   readonly experimentInstructions?: string | undefined;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;
-  /** Whether the AI model reads images, which view.screenshot sends it. */
-  readonly seesImages: boolean;
+  /** Whether the conversation's AI model reads images, which view.screenshot sends it. */
+  readonly seesImages: (conversation: string | undefined) => Promise<boolean>;
   /** Where the agent reports what the Cube model lacks. Left out, it has no tool to report with. */
   readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */

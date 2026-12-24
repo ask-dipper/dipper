@@ -74,7 +74,7 @@ export function registeredChatSteps(): string[] {
   const extension = dipperExtension({
     backend: hostedBackend(unavailable, {}),
     harness: unavailable,
-    seesImages: true,
+    seesImages: unavailable,
     stopRun: unavailable,
     gaps: { feedback: { reportGap: unavailable }, now: unavailable },
   });
