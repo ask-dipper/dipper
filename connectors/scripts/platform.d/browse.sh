@@ -14,18 +14,17 @@ fi
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/analytics-browse.XXXXXX")
 chmod 700 "$snapshot"
 trap 'rm -rf "$snapshot"' EXIT INT TERM
+# The container copies as root. On Linux only a folder's owner can delete what
+# is in it, so make the folder here rather than there.
+mkdir "$snapshot/raw"
 
 # shellcheck disable=SC2016 # The container shell expands these.
-compose run --rm --no-deps --volume "$snapshot:/out" --env "OWNER=$(id -u):$(id -g)" permissions sh -c '
+compose run --rm --no-deps --volume "$snapshot:/out" permissions sh -c '
     set -eu
-    # The container copies as root. On Linux only the owner of a folder can
-    # delete what is in it, so give the copies to the person who asked.
-    trap "chown -R $OWNER /out" EXIT
     cp /state/working/warehouse.duckdb /out/ 2>/dev/null || true
     for file in /state/ingestion/*/local/*.duckdb; do
         [ -f "$file" ] || continue
         source=${file#/state/ingestion/}
-        mkdir -p /out/raw
         cp "$file" "/out/raw/raw_${source%%/*}.duckdb"
     done
 '
