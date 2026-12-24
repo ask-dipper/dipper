@@ -331,6 +331,32 @@ describe("planComponentCopy", () => {
     });
   });
 
+  it("names the datasets of tables listed with commas", () => {
+    const goal_card = { measures: ["ads.x"] };
+    const target: Datasets = { goal: { measures: ["ads.spend"] } };
+    const listed = "select orders_count, ads_x from rev, goal";
+    const der = (sql: string) => ({ source: "derived" as const, sql });
+    expect(
+      copiedInto(target, {
+        rev: cubes.rev,
+        goal: { measures: ["ads.clicks"] },
+        goal_card,
+        der: { ...der(listed), sources: { goal: "goal_card" } },
+      }),
+    ).toEqual({
+      ...target,
+      rev: cubes.rev,
+      goal_card,
+      der: der("select orders_count, ads_x from rev, goal_card"),
+    });
+    expect(copiedInto(target, { rev: cubes.rev, goal: goal_card, der: der(listed) })).toEqual({
+      ...target,
+      rev: cubes.rev,
+      goal_2: goal_card,
+      der: der("select orders_count, ads_x from rev, goal_2"),
+    });
+  });
+
   it("keeps two tables that stand for one dataset apart", () => {
     const sql = "select * from rev join rev_card on rev.orders_count = rev_card.orders_count";
     const target: Datasets = {

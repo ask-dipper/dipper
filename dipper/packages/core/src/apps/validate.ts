@@ -186,6 +186,7 @@ interface Sharing {
   readonly groups: readonly string[];
   readonly scopes?: readonly string[];
   readonly carried?: ReadonlyMap<string, readonly string[]>;
+  readonly people?: ReadonlyMap<string, readonly string[]>;
 }
 
 /** What a group the app is shared with can't see of the members the app uses. */
@@ -224,7 +225,30 @@ async function hiddenFrom(app: App, sharing: Sharing): Promise<Hidden[]> {
   return hidden;
 }
 
-interface SharingReview {
+/**
+ * What an app with shared tables reads that its owner can't see. The owner reads the tables whatever
+ * groups the app names, so people who see more could save it where the owner finds it. An owner who
+ * is no longer in access.yaml can't sign in.
+ */
+async function hiddenFromOwner(app: App, sharing: Sharing): Promise<string[]> {
+  const { owner } = app;
+  if (owner === undefined || !hasSharedTables(app)) {
+    return [];
+  }
+  const names = sharing.people?.get(owner.toLowerCase());
+  if (names === undefined) {
+    return [];
+  }
+  const { model, members, personal, groups } = sharing;
+  const visible = await members(names);
+  const masked = seesContacts(names) ? NONE : await personal(groups);
+  const hidden = sharing.used.filter(
+    (member) => model.has(member) && (!visible.has(member) || masked.has(member)),
+  );
+  return hidden.length === 0 ? [] : [hiddenWithSharedTables(owner, hidden)];
+}
+
+export interface SharingReview {
   readonly problems: string[];
   readonly restricted: string[];
 }
@@ -233,7 +257,8 @@ interface SharingReview {
  * A group that cannot see a member even with every scope blocks sharing. A member visible
  * with a scope only needs a note for people without it — except on custom apps with shared
  * writable tables, where copying scoped data (such as pii) into a table visible to people
- * without that scope is blocked (concept/custom-apps.md).
+ * without that scope is blocked (concept/custom-apps.md). The owner counts as one of them once
+ * the app names a group. In a workspace app the check on everyone covers the owner.
  */
 async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview> {
   const workspace = app.access?.visibility === "workspace";
@@ -249,6 +274,7 @@ async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview>
         ...scopedEntries.map(({ group, scoped }) =>
           scopedWithSharedTables(group, scoped, workspace),
         ),
+        ...(workspace || hidden.length === 0 ? [] : await hiddenFromOwner(app, sharing)),
       ],
       restricted: [],
     };
@@ -265,13 +291,27 @@ export async function checkSharing(
   cube: CubeConnection,
   names: AccessNames,
 ): Promise<SharingReview> {
-  const used = membersOf(app);
-  if (sharedWith(app).length === 0 || used.length === 0) {
+  if (sharedWith(app).length === 0 || membersOf(app).length === 0) {
     return { problems: [], restricted: [] };
   }
+  return sharingReview(app, await sharingOf(app, cube, names));
+}
+
+/**
+ * Review a new owner before saving, for an app shared with nobody too: its tables may hold what the
+ * old owner saved. An app without shared tables needs no Cube reads.
+ */
+export async function checkOwner(
+  app: App,
+  cube: CubeConnection,
+  names: AccessNames,
+): Promise<string[]> {
+  return hasSharedTables(app) ? hiddenFromOwner(app, await sharingOf(app, cube, names)) : [];
+}
+
+async function sharingOf(app: App, cube: CubeConnection, names: AccessNames): Promise<Sharing> {
   const { members, personal } = lookupFor(cube);
-  const model = await members(names.groups);
-  return sharingReview(app, { ...names, model, members, personal, used });
+  return { ...names, model: await members(names.groups), members, personal, used: membersOf(app) };
 }
 
 function restrictedFor(group: string, scoped: readonly string[], workspace: boolean): string {
@@ -286,6 +326,10 @@ function scopedWithSharedTables(
 ): string {
   const who = workspace ? "everyone" : group;
   return `This custom app declares shared tables and reads scoped member(s) ${scoped.join(", ")}, whose values ${who} can't see without the scope. Restrict access to groups that carry the scope or remove those members before sharing.`;
+}
+
+function hiddenWithSharedTables(owner: string, hidden: readonly string[]): string {
+  return `This custom app declares shared tables and reads ${hidden.join(", ")}, whose values its owner ${owner} can't see. Someone who can could save them in a table the owner reads. Ask an admin to give the owner a scope that shows them with scope.give, hand the app to someone who sees them with app.set, or remove those members first.`;
 }
 
 function sharedTooWidely(group: string, hidden: readonly string[], workspace: boolean): string {

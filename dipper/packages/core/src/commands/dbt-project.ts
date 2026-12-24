@@ -22,7 +22,7 @@ import { PROJECT_DRAFTS } from "../dbt/stored.ts";
 import { developerKept } from "../drafts/checks.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { Replacements } from "../drafts/replacement.ts";
-import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { EditVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, mustStillBe, replaced } from "../drafts/text-edit.ts";
 import { PREVIEWED, readDraft, summaryOf } from "../drafts/versioned.ts";
@@ -144,7 +144,7 @@ export const dbtProjectEdit = defineCommand({
         maxLength: 500,
         description: "What the draft changes and why, in a sentence.",
       }),
-      version: ReadVersion,
+      version: EditVersion,
     },
     { additionalProperties: false },
   ),

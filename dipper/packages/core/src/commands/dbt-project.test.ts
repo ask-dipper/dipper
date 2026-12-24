@@ -78,12 +78,16 @@ test("A macro and a project setting go through one draft, one check, and one com
     },
   });
   const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
-  expect(await edit(context, macro)).toMatchObject({ ok: true, result: { version: 1 } });
+  // Version 0 starts a draft, as leaving the version out does.
+  expect(await edit(context, { ...macro, version: 0 })).toMatchObject({
+    ok: true,
+    result: { version: 1 },
+  });
   const setting = {
     file: "transform/dbt_project.yml",
     edits: [{ old: "+materialized: view", new: "+materialized: table" }],
   };
-  expect(await edit(context, setting)).toMatchObject(refusal("at version 1", "conflict"));
+  expect(await edit(context, setting)).toMatchObject(refusal("(version 1)", "conflict"));
   expect(await edit(context, { ...setting, version: 1 })).toMatchObject({
     ok: true,
     result: { version: 2, files: ["transform/macros/tax.sql", "transform/dbt_project.yml"] },

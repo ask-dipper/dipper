@@ -282,11 +282,15 @@ function groupNames({ groups, scopes }: Access): string[] {
   ];
 }
 
-/** Every name Cube can get for a person, with which are scopes and the scopes each group carries. */
+/**
+ * Every name Cube can get for a person, with which are scopes, the scopes each group carries, and
+ * the ones each person has, by their email in lowercase.
+ */
 export interface AccessNames {
   readonly groups: readonly string[];
   readonly scopes: readonly string[];
   readonly carried: ReadonlyMap<string, readonly string[]>;
+  readonly people: ReadonlyMap<string, readonly string[]>;
 }
 
 /** The names in the text of access.yaml, built-in scopes first. Throws if the file is invalid. */
@@ -296,6 +300,7 @@ export function accessNames(accessYaml: string): AccessNames {
     groups: groupNames(access),
     scopes: access.scopes.map((scope) => scope.name),
     carried: new Map(access.groups.map((group) => [group.name, [...group.scopes]])),
+    people: new Map(access.people.map((each) => [each.email.toLowerCase(), policyNamesOf(each)])),
   };
 }
 

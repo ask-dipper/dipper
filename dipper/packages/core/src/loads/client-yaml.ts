@@ -122,12 +122,7 @@ export function withoutScheduleBlock(
   text: string | undefined,
   setting: string,
 ): string | undefined {
-  if (text === undefined) {
-    return text;
-  }
-  const doc = parseDocument(text);
-  doc.deleteIn(setting.split(".").slice(0, -1));
-  return doc.toString();
+  return withoutTime(text, scheduleOf(setting));
 }
 
 /**
@@ -230,20 +225,6 @@ interface MapTarget {
   readonly after?: string;
 }
 
-function emptyMapInsertion(
-  text: string,
-  mapPath: string,
-  flow: boolean,
-  span: readonly [number, number],
-): MapTarget | undefined {
-  const parent = pairAt(text, mapPath);
-  const keySpan = spanOf(parent?.pair?.key);
-  if (keySpan === undefined) {
-    return undefined;
-  }
-  return flow ? { flow: true, span } : { flow: false, span, after: indentOf(text, keySpan[0]) };
-}
-
 function nonEmptyMapInsertion(text: string, last: Pair, flow: boolean): MapTarget | undefined {
   const keySpan = spanOf(last.key);
   if (keySpan === undefined) {
@@ -265,8 +246,9 @@ function mapInsertion(text: string, mapPath: string): MapTarget | undefined {
     return undefined;
   }
   const last = node.items.at(-1);
+  // YAML can write an empty map only as {}: a key with nothing under it is null.
   return last === undefined
-    ? emptyMapInsertion(text, mapPath, node.flow === true, span)
+    ? { flow: true, span }
     : nonEmptyMapInsertion(text, last, node.flow === true);
 }
 
@@ -302,7 +284,7 @@ function withNestedAuditTime(
   const slotPath = `${schedulePath}.audits.${slot}`;
   const slotTarget = mapInsertion(text, slotPath);
   if (slotTarget !== undefined) {
-    return insertInMap(text, slotTarget, `at: "${time}"`, slotPath);
+    return insertInMap(text, slotTarget, `at: "${time}"`);
   }
   const auditsPath = `${schedulePath}.audits`;
   const auditsTarget = mapInsertion(text, auditsPath);
@@ -310,7 +292,7 @@ function withNestedAuditTime(
     const entry = auditsTarget.flow
       ? `${slot}: {at: "${time}"}`
       : `${slot}:\n${auditsTarget.after ?? ""}  at: "${time}"`;
-    return insertInMap(text, auditsTarget, entry, auditsPath);
+    return insertInMap(text, auditsTarget, entry);
   }
   const indent = indentOf(text, cadence.key[0]);
   const entry = cadence.flow
@@ -319,26 +301,14 @@ function withNestedAuditTime(
   return addedAfter(text, cadence, entry);
 }
 
-function insertInMap(text: string, target: MapTarget, entry: string, mapPath: string): string {
+function insertInMap(text: string, target: MapTarget, entry: string): string {
   if (target.flow) {
     if (/^\{\s*\}$/u.test(text.slice(target.span[0], target.span[1]))) {
       return `${text.slice(0, target.span[0])}{${entry}}${text.slice(target.span[1])}`;
     }
     return `${text.slice(0, target.span[1])}, ${entry}${text.slice(target.span[1])}`;
   }
-  const baseIndent = target.after ?? "";
-  const isEmptyBlock = target.span[0] === target.span[1] && isEmptyContainer(text, mapPath);
-  if (isEmptyBlock) {
-    const keyLine = lineAround(text, placedOrKeyEnd(text, mapPath));
-    return `${text.slice(0, keyLine.end)}\n${baseIndent}  ${entry}${text.slice(keyLine.end)}`;
-  }
-  return `${text.slice(0, target.span[1])}\n${baseIndent}${entry}${text.slice(target.span[1])}`;
-}
-
-function placedOrKeyEnd(text: string, setting: string): number {
-  const found = pairAt(text, setting);
-  const keySpan = spanOf(found?.pair?.key);
-  return keySpan?.[1] ?? 0;
+  return `${text.slice(0, target.span[1])}\n${target.after ?? ""}${entry}${text.slice(target.span[1])}`;
 }
 
 /**
@@ -398,7 +368,7 @@ export function withScheduleValue(text: string, setting: string, value: unknown)
   if (key === undefined || !target) {
     throw new CommandError("not_found", `No mapping for ${setting} in client.yaml.`);
   }
-  return insertInMap(text, target, `${key}: ${encoded}`, path);
+  return insertInMap(text, target, `${key}: ${encoded}`);
 }
 
 function stripPair(text: string, setting: string): string {

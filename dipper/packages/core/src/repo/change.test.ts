@@ -124,6 +124,34 @@ describe("writing a file", () => {
     expect((await lstat(join(repoDir, "access.yaml"))).isSymbolicLink()).toBe(true);
   });
 
+  // Dagster's containers mount client.yaml as a single file, which follows the inode.
+  it("keeps client.yaml the same file through a write, a shorter one, and an undo", async () => {
+    const { repoDir, text, apply } = await repo();
+    const path = join(repoDir, "client.yaml");
+    const before = "client: acme\ntimezone: America/New_York\n";
+    const shorter = "client: acmé\n";
+    await apply([{ file: "client.yaml", before: undefined, text: before }]);
+    const { ino } = await stat(path);
+
+    await apply([{ file: "client.yaml", before, text: shorter }]);
+    expect(await text("client.yaml")).toBe(shorter);
+    await apply([{ file: "client.yaml", before: shorter, text: before }]);
+    expect(await text("client.yaml")).toBe(before);
+
+    const blocked = { file: "apps/sales", before: undefined, text: "a folder is here" };
+    const both = [{ file: "client.yaml", before, text: shorter }, blocked];
+    const error: unknown = await plain(repoDir, both).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(await text("client.yaml")).toBe(before);
+
+    const hook = join(repoDir, ".git", "hooks", "pre-commit");
+    await writeFile(hook, "#!/bin/sh\nexit 1\n");
+    await chmod(hook, 0o755);
+    await failure(apply([{ file: "client.yaml", before, text: shorter }]));
+    expect(await text("client.yaml")).toBe(before);
+    expect((await stat(path)).ino).toBe(ino);
+  });
+
   it("undoes the files before one it can't write, and leaves nothing behind", async () => {
     const repoDir = await clientRepo(false);
     const names = (await readdir(repoDir, { recursive: true })).toSorted();

@@ -102,7 +102,8 @@ app is allowed to do:
 - **Permissions follow the viewer:** Every dataset read and ad-hoc query runs
   with your own groups, row policies, and personal-data scopes. Dipper blocks
   sharing a custom app that reads restricted personal data alongside shared
-  writable tables with groups that don’t hold that scope.
+  writable tables with groups that don’t hold that scope, or while the app’s
+  owner doesn’t hold it.
 - **Personal vs. shared state:** Personal preferences (like your preferred
   theme or default filters) stay private to you. Shared operational tables
   (such as team notes or saved scenarios) enforce schema types, write roles,

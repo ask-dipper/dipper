@@ -1,7 +1,8 @@
 // Replaces a client repo file whole. Readers take no lock, so one must never see a file that is
-// empty or half written, and a crash mid-write must not leave one.
+// empty or half written, and a crash mid-write must not leave one. client.yaml alone is written in
+// place (change.ts).
 import { randomUUID } from "node:crypto";
-import { chmod, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, open, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { ifMissing } from "./files.ts";
 
@@ -26,5 +27,23 @@ export async function replaceFile(path: string, text: string): Promise<void> {
   } catch (error) {
     await unlink(aside).catch(ifMissing(undefined));
     throw error;
+  }
+}
+
+/**
+ * Writes the text over the old one, for a file that must stay the same file on disk. It is cut to
+ * its new length last, so a reader never finds it empty, though it may catch it half written.
+ */
+export async function overwriteFile(path: string, text: string): Promise<void> {
+  const file = await open(path, "r+").catch(ifMissing(undefined));
+  if (file === undefined) {
+    await replaceFile(path, text);
+    return;
+  }
+  try {
+    await file.writeFile(text);
+    await file.truncate(Buffer.byteLength(text));
+  } finally {
+    await file.close();
   }
 }

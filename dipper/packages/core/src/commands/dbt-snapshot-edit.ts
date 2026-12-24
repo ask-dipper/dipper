@@ -7,7 +7,7 @@ import { RulesResult } from "../dbt/rules-check.ts";
 import { SnapshotDraft, SnapshotName } from "../dbt/snapshot.ts";
 import { snapshotFilesOf, sqlSnapshot } from "../dbt/snapshot-files.ts";
 import { SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
-import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { EditVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { mustBeReadVersion } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
@@ -48,7 +48,7 @@ export const dbtSnapshotEdit = defineCommand({
   name: "dbt.snapshot.edit",
   description: `Drafts a replacement list of comparison columns for an existing SQL snapshot in its own file with a literal check_cols list. Read it with dbt.snapshot.get first. Keeps its key, strategy and query. Check, preview and publish as kind dbt.snapshot. ${ONLY}`,
   input: Type.Object(
-    { snapshot: SnapshotName, checkCols, version: ReadVersion },
+    { snapshot: SnapshotName, checkCols, version: EditVersion },
     { additionalProperties: false },
   ),
   output: Type.Object({

@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import { defineCommand, type Command } from "../command.ts";
 import { modelKept, type KeptKind } from "../drafts/kind.ts";
 import { Replacements } from "../drafts/replacement.ts";
-import { ReadVersion, Version } from "../drafts/schemas.ts";
+import { EditVersion, Version } from "../drafts/schemas.ts";
 import type { DraftSummary } from "../drafts/versioned.ts";
 import {
   editFileDraft,
@@ -37,7 +37,7 @@ interface Spec {
 }
 
 /** What every such command takes beside the key that names the draft. */
-const Changes = { edits: Replacements, version: ReadVersion };
+const Changes = { edits: Replacements, version: EditVersion };
 const Changed = Type.Object(Changes);
 
 export function fileEditKind<D extends FileDraft, P extends FilePlan>(

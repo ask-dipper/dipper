@@ -1,6 +1,7 @@
 // Tests for custom app personal preferences, shared operational tables, draft scratch isolation,
 // chat-surface queries, and conservative PII sharing rules (concept/custom-apps.md).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { App } from "@dipper/contracts";
 import { Value } from "typebox/value";
@@ -9,10 +10,12 @@ import {
   memoryCustomState,
   type CustomAppStateStore,
 } from "../apps/custom/state-store.ts";
+import { findPerson } from "../access/access.ts";
 import { appCubeProblems, checkSharing } from "../apps/validate.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
+import { git } from "../repo/git.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 import { failed } from "./client-repo.ts";
@@ -425,6 +428,7 @@ describe("conservative PII sharing boundary for custom apps with shared tables",
     groups: ["everyone", "support", "pii"],
     scopes: ["pii"],
     carried: new Map<string, readonly string[]>([["support", ["pii"]]]),
+    people: new Map<string, readonly string[]>([["vera@acme.com", ["everyone", "support", "pii"]]]),
   };
 
   function customAppWithPii(
@@ -482,6 +486,67 @@ describe("conservative PII sharing boundary for custom apps with shared tables",
     );
     expect(withTablesScopedGroup.problems).toEqual([]);
     expect(withTablesScopedGroup.restricted).toEqual([]);
+  });
+
+  describe("where the owner can't see what the app reads", () => {
+    const reads = /owner omar@acme\.com can't see/;
+    const withOmar = (names: readonly string[]) => ({
+      ...accessNames,
+      people: new Map([...accessNames.people, ["omar@acme.com", names]]),
+    });
+    const app = customAppWithPii(["winback_notes"], "restricted");
+
+    it("blocks sharing it with a group that can", async () => {
+      const { problems } = await checkSharing(app, piiCube.cube, withOmar(["everyone"]));
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(reads);
+      const fine = { problems: [], restricted: [] };
+      expect(await checkSharing(app, piiCube.cube, withOmar(["everyone", "pii"]))).toEqual(fine);
+      const readOnly = customAppWithPii([], "restricted");
+      const review = await checkSharing(readOnly, piiCube.cube, withOmar(["everyone"]));
+      expect(review.problems).toEqual([]);
+    });
+
+    it("refuses it in app.set, for sharing and for a new owner", async () => {
+      const cube = await startFakeCube();
+      cube.members.set("everyone", [
+        { name: "customers.email", kind: "dimension", meta: { pii: true } },
+      ]);
+      const ACCESS = `people:
+  - { email: maya@acme.com, role: editor, admin: true }
+  - { email: omar@acme.com, role: editor }
+  - { email: vera@acme.com, role: editor, groups: [support] }
+groups:
+  support: { about: Customer care, scopes: [pii] }
+`;
+      await writeFile(join(repo.repoDir, "access.yaml"), ACCESS);
+      await git(repo.repoDir, ["commit", "--quiet", "--all", "--message", "Change access"]);
+      const run = async (email: string, name: string, input: object) =>
+        runCommand(
+          name,
+          { app: "crm", ...input },
+          { ...repo.as("omar@acme.com"), person: findPerson(ACCESS, email), cube: cube.cube },
+        );
+      const created = await run("omar@acme.com", "app.custom.create", {
+        title: "CRM",
+        capabilities: { queries: ["customers.email"], tables: ["feedback_votes"] },
+        files: { "src/App.tsx": APP_TSX, "tables/feedback_votes.yaml": VIEWER_WRITE_SCHEMA },
+      });
+      expect(created).toMatchObject({ ok: true });
+      expect(await run("omar@acme.com", "app.publish", { version: 1 })).toMatchObject({ ok: true });
+
+      const support = { visibility: "restricted", groups: ["support"] };
+      const message: unknown = expect.stringMatching(reads);
+      const refused = { ok: false, error: { message } };
+      expect(await run("omar@acme.com", "app.set", support)).toMatchObject(refused);
+      const toVera = { ...support, owner: "vera@acme.com" };
+      expect(await run("maya@acme.com", "app.set", toVera)).toMatchObject({ ok: true });
+      const toOmar = { owner: "omar@acme.com" };
+      expect(await run("maya@acme.com", "app.set", toOmar)).toMatchObject(refused);
+      const taken = { ...toOmar, visibility: "restricted" };
+      expect(await run("maya@acme.com", "app.set", taken)).toMatchObject(refused);
+      cube.close();
+    });
   });
 
   describe("where the model flags the member as personal data, which everyone sees masked", () => {

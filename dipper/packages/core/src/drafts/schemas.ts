@@ -43,6 +43,15 @@ export const ReadVersion = Type.Optional(
   }),
 );
 
+/** The version an edit names, which an open draft needs: each edit builds on the last. */
+export const EditVersion = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description:
+      "The draft's version as you last read it, from the last edit or the command that reads it. Needed once a draft is open, and refused if the draft changed since, so nobody changes a draft they haven't seen. Leave it out, or give 0, to start a draft.",
+  }),
+);
+
 /** One row of draft.list, as every kind lists it. A kind's own fields beside these are kept. */
 export const ListedDraft = Type.Object({
   kind: Type.String(),

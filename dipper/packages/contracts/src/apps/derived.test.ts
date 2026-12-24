@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { prepareSql, sqlParameters, upstreamsOf } from "./derived.ts";
+import { prepareSql, rewriteDerivedSql, sqlParameters, upstreamsOf } from "./derived.ts";
 import type { Dataset, Input } from "./schema.ts";
 
 const RANGE: Input = { type: "date_range" };
@@ -73,4 +73,29 @@ describe("upstreamsOf", () => {
     expect(upstreamsOf(datasets, "margin")).toEqual(["Revenue", "costs"]);
     expect(upstreamsOf(datasets, "costs")).toEqual([]);
   });
+});
+
+it.each([
+  ["select 1 from rev, goal g, goal", "select 1 from rev, goal_2 g, goal_2"],
+  [
+    "select 1 from (select a, goal from rev) r, goal",
+    "select 1 from (select a, goal from rev) r, goal_2",
+  ],
+  [
+    "select 1 from rev join x on f(rev.limit, goal) = [1, goal], goal where a in (1, goal)",
+    "select 1 from rev join x on f(rev.limit, goal) = [1, goal], goal_2 where a in (1, goal)",
+  ],
+  ["select 1 from rev, goal order by a, goal", "select 1 from rev, goal_2 order by a, goal"],
+  ["from rev, goal select a, goal", "from rev, goal_2 select a, goal"],
+  ["select a is distinct from x, goal from rev", "select a is distinct from x, goal from rev"],
+  [
+    "select a is not distinct from goal, goal from goal",
+    "select a is not distinct from goal, goal from goal_2",
+  ],
+  [
+    "select extract(year from goal), goal from rev",
+    "select extract(year from goal), goal from rev",
+  ],
+])("A copy renames the tables of %s and no column.", (sql, copied) => {
+  expect(rewriteDerivedSql(sql, new Map(), new Map([["goal", "goal_2"]]))).toBe(copied);
 });

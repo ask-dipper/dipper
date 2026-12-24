@@ -1,6 +1,6 @@
 // The hash of a text, for all of core, and exact-match text replacement for file-based drafts (cube.edit, dbt.edit).
 import { createHash } from "node:crypto";
-import type { Stored } from "./store.ts";
+import { mustBeAt, type Stored } from "./store.ts";
 import { repoText } from "../repo/files.ts";
 import { CommandError } from "../errors.ts";
 import type { Replacement } from "./replacement.ts";
@@ -43,22 +43,15 @@ interface Reader {
   readonly readCommand: string;
 }
 
-/** A caller starts without a version or continues the exact draft they read. */
+/** A caller starts a draft without a version, or with 0, or continues the exact draft they read. */
 export function mustBeReadVersion(
   stored: Stored<unknown>,
   version: number | undefined,
   { name, readCommand }: Reader,
 ): number {
-  const current = stored.draft === undefined ? undefined : stored.version;
-  if (version !== current) {
-    throw new CommandError(
-      "conflict",
-      current === undefined
-        ? `There is no draft of ${name} at version ${String(version)}. Leave the version out to start one from the published file.`
-        : `The draft of ${name} is at version ${String(current)}. Read it with ${readCommand}, then name that version, so nobody changes a draft they haven't seen.`,
-    );
-  }
-  return current ?? 0;
+  const expected = version ?? 0;
+  mustBeAt(name, stored, expected, { readWith: readCommand });
+  return expected;
 }
 
 interface BaseFile {

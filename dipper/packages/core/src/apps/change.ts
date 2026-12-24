@@ -1,7 +1,6 @@
 // A change to an app's settings, made in its file and committed like a publish
 // (concept/interface.md#app-and-hub-pages, concept/edit-lifecycle.md).
 import { parse } from "yaml";
-import type { AccessNames } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../change-repo.ts";
@@ -9,7 +8,7 @@ import { repoText } from "../repo/files.ts";
 import { checkApp } from "./check.ts";
 import { editYaml, type KeyChange } from "./edit.ts";
 import { appFile } from "./files.ts";
-import { checkSharing } from "./validate.ts";
+import type { SharingReview } from "./validate.ts";
 import type { App } from "@dipper/contracts";
 
 /** A change to the settings of an app. */
@@ -24,8 +23,8 @@ export interface Change {
   readonly keys: readonly KeyChange[];
   /** The commit's one line for it as it was, such as: Rename app "Weekly sales" to "Sales by week". */
   readonly message: (app: App) => string;
-  /** The groups and scopes to check in Cube when visibility changes. */
-  readonly sharing?: AccessNames;
+  /** Checks in Cube who would see the changed app, when its visibility or owner changes. */
+  readonly review?: (app: App) => Promise<SharingReview>;
 }
 
 /** Plan the settings edit against a particular version of the file. */
@@ -51,7 +50,7 @@ export async function changeApp(
   change: Change,
 ): Promise<{ app: App; restricted?: string[] }> {
   const file = appFile(id);
-  if (change.sharing === undefined) {
+  if (change.review === undefined) {
     const app = await changeRepoFile(context, file, async (before) => {
       const current = await change.open(context, id);
       const next = planned(context, id, before, change);
@@ -63,7 +62,7 @@ export async function changeApp(
   const checkedText = await repoText(context.repoDir, file);
   await change.open(context, id);
   const ready = planned(context, id, checkedText, change);
-  const { problems, restricted } = await checkSharing(ready.result, context.cube, change.sharing);
+  const { problems, restricted } = await change.review(ready.result);
   if (problems.length > 0) {
     throw new CommandError("invalid_input", problems.join(" "));
   }
