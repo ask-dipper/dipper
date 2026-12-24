@@ -14,7 +14,7 @@ import { Loaded } from "./states/loaded.tsx";
 import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
 import { usePathname } from "./navigation/router.tsx";
-import { appRoutes, authPage } from "./routes.tsx";
+import { appRoutes, authPage, startPageCode } from "./routes.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { SignedOutPrompt } from "./states/signed-out.tsx";
 import "./styles.css";
@@ -81,6 +81,7 @@ function reloadOnStaleBuild(): void {
 const root = document.getElementById("root");
 if (root !== null) {
   reloadOnStaleBuild();
+  startPageCode(window.location.pathname);
   startMode();
   // The tab icon can't read the page's CSS, so it is drawn again in each new accent.
   startAccent(showTabIcon);

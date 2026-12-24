@@ -121,9 +121,7 @@ function Changes({ view, timezone }: { readonly view: DraftView; readonly timezo
         ) : null}
       </div>
       {view.problems.length > 0 ? (
-        <p role="alert" className="text-sm text-destructive">
-          Fix these issues before publishing. {view.problems.join(", ")}
-        </p>
+        <Problem text={`Fix these issues before publishing. ${view.problems.join(", ")}`} />
       ) : null}
     </>
   );

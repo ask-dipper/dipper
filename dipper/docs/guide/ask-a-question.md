@@ -54,9 +54,10 @@ may be told a number is restricted.
 
 You don’t have to start from a blank chat. On any dashboard, hover over a chart
 and choose **Ask about this** to ask about the whole chart. To ask about a
-specific value, click a bar or a date on a line chart and choose **Ask about
-this value**. If several lines share that date, choose **Ask about** next to the
-series and value you want. This also works on charts that calculate values from
+specific value, click a bar or a date on a line chart, then choose **Explain
+this**, **Break this down** or **Ask a question**. Dipper drafts the question for
+you to edit, and sends nothing until you do. If several lines share that date,
+pick the series you want first. This also works on charts that calculate values from
 other datasets. The message box keeps your selection, dates and filters even if
 you change the dashboard before sending.
 

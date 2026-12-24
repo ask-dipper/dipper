@@ -9,7 +9,6 @@ import {
   runCommand,
   skillAnswers,
   skillsFor,
-  type Context,
   type Skill,
 } from "@dipper/core";
 import {
@@ -40,19 +39,18 @@ export async function addSkillPrompts(
   if ("error" in opened) {
     return;
   }
-  const { context } = opened;
-  for (const skill of await skillsFor(context)) {
+  for (const skill of await skillsFor(opened.context)) {
     const { name, description, inputs = [] } = skill;
     if (inputs.length === 0) {
       server.registerPrompt(name, { title: name, description }, async () =>
-        skillPrompt(name, context, []),
+        skillPrompt(name, personContext, []),
       );
       continue;
     }
     server.registerPrompt(
       name,
       { title: name, description, argsSchema: jsonSchema(draft2020(argsOf(inputs))) },
-      async (args) => skillPrompt(name, context, answersOf(inputs, args)),
+      async (args) => skillPrompt(name, personContext, answersOf(inputs, args)),
     );
   }
 }
@@ -101,14 +99,19 @@ const textOf = (answer: unknown): string => (typeof answer === "string" ? answer
 
 /**
  * The skill's steps as the person's message. skill.get loads them, so its access check applies
- * when the prompt is fetched, and the call is recorded like any other.
+ * when the prompt is fetched, and the call is recorded like any other. The person's access is asked
+ * for again here, since a local connection outlives a change to access.yaml.
  */
 async function skillPrompt(
   name: string,
-  context: Context,
+  personContext: () => Promise<ContextResult>,
   answers: readonly string[],
 ): Promise<GetPromptResult> {
-  const envelope = await runCommand("skill.get", { name }, context);
+  const opened = await personContext();
+  if ("error" in opened) {
+    throw new Error(`forbidden: ${opened.error}`);
+  }
+  const envelope = await runCommand("skill.get", { name }, opened.context);
   if (!envelope.ok) {
     throw new Error(`${envelope.error.code}: ${envelope.error.message}`);
   }

@@ -59,13 +59,17 @@ apply in the app and when you [ask through Claude or ChatGPT](dipper/docs/guide/
 Can the team pack every order if a promotion lifts web sales by 25%? Try it with Acme,
 a fictional brand. You don’t need to connect a store.
 
-From a local copy of this repo with [the prerequisites installed](dipper/DEVELOPMENT.md#run-it), run:
+You need Node 24.11 or later, pnpm, uv, Git and Docker with Compose v2
+([where to get them](dipper/DEVELOPMENT.md#run-it)). From a local copy of this repo, run:
 
 ```sh
 cd dipper
 pnpm install
 pnpm demo
 ```
+
+If something is missing, each command says what and how to fix it before it starts.
+The first demo takes several minutes to load its data. Later ones that day keep it and start sooner.
 
 Open [Promotion plan as Maya](http://127.0.0.1:5173/apps/promotion-plan?as=maya@acme.com).
 Change **Plan B3** from 10% to 25% and check **Orders over capacity**.

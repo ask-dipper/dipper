@@ -20,7 +20,6 @@ import {
   cubeRefs,
   granularitiesOf,
   memberRefs,
-  namesDotted,
   sqlUses,
   textUses,
   usesMemberInModelSql,
@@ -275,7 +274,7 @@ export async function usesOfCube(
     cube.name === cubeName
       ? []
       : membersOf(cube)
-          .filter((member) => sqlOf(member).some((sql) => namesDotted(sql, refs)))
+          .filter((member) => sqlOf(member).some((sql) => textUses(sql, refs)))
           .map((member) => `${cube.name}.${member.name}`),
   );
   return [...(await inRepo(context.repoDir, refs)), ...built, ...(await inStores(context, refs))];

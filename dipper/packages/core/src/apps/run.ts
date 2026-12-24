@@ -144,7 +144,7 @@ export function datasetRunner(
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
   const runs = new Map<string, Promise<Ran>>();
-  const runSql = sqlTurns();
+  const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
 
   // Share the work even when two components ask at the same time.
   async function once(key: string, start: () => Promise<Ran>): Promise<Ran> {

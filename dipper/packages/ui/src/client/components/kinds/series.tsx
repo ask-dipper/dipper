@@ -107,8 +107,8 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
     return undefined;
   }
   return {
-    choose: (bar: BarSelection) => {
-      askAbout({ bar });
+    choose: (bar: BarSelection, question?: string) => {
+      askAbout({ bar, question });
     },
     selectionFor,
     dated:

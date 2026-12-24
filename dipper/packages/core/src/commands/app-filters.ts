@@ -31,6 +31,7 @@ export const appFilters = defineCommand({
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: FilterPicker,
   effects: "read",
+  thread: true,
   role: "viewer",
   run: async ({ app, draft }, context) => {
     const opened = await appToRead(context, app, draft);
@@ -56,7 +57,9 @@ export async function filterCatalog(context: Context): Promise<Catalog> {
     })),
   };
 }
-interface Catalog {
+
+/** What a filter can be connected to: the fields and segments the person can see. */
+export interface Catalog {
   dimensions: MetaMember[];
   cubes: FilterPicker["cubes"];
 }

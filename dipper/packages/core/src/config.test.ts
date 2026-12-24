@@ -7,7 +7,10 @@ import {
   clientSettings,
   pickerIsOn,
   readConfig,
+  readWorkerCount,
+  readWorkerEnv,
   serverAddresses,
+  toolEnv,
 } from "./config.ts";
 
 const BASE = { DIPPER_REPO: "/repo", DIPPER_CUBE_URL: "http://cube", DIPPER_CUBE_SECRET: "s" };
@@ -68,6 +71,21 @@ describe("DIPPER_WEB_URL", () => {
     const config = readConfig({ ...BASE, DIPPER_WEB_URL: "https://acme.askdipper.com" });
     expect(pickerIsOn(config)).toBe(false);
   });
+});
+
+describe("toolEnv", () => {
+  it.each(["git", "chromium", "docker"] as const)(
+    "keeps stack/client.sh's settings for Node, and secrets, from %s",
+    (tool) => {
+      const env = {
+        PATH: "/usr/bin",
+        NODE_COMPILE_CACHE: "/home/dev/.dipper/cache/node",
+        UV_THREADPOOL_SIZE: "16",
+        DIPPER_CUBE_SECRET: "s",
+      };
+      expect(toolEnv(tool, env)).toEqual({ PATH: "/usr/bin" });
+    },
+  );
 });
 
 describe("clientSettings", () => {
@@ -164,4 +182,38 @@ describe("AI providers", () => {
       );
     },
   );
+});
+
+describe("DIPPER_READ_WORKERS", () => {
+  const config = { auth: { secret: "s", databaseUrl: "postgres://db" } };
+
+  it("is how many workers answer reads, and none unless it is set", () => {
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "8" })).toBe(8);
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "0" })).toBe(0);
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "" })).toBe(0);
+    expect(readWorkerCount(config, {})).toBe(0);
+  });
+
+  it("changes nothing without a database, whose stores live on the main thread", () => {
+    expect(readWorkerCount({}, { DIPPER_READ_WORKERS: "4" })).toBe(0);
+  });
+
+  it.each(["9", "-1", "2.5", "two"])("rejects %s at startup", (value) => {
+    expect(() => readWorkerCount(config, { DIPPER_READ_WORKERS: value })).toThrow(
+      "DIPPER_READ_WORKERS must be a whole number from 0 to 8.",
+    );
+  });
+
+  it("gives a worker none of Dipper's own settings in its environment", () => {
+    const env = {
+      ...{ PATH: "/bin", HOME: "/home/dipper", PGSSLMODE: "require" },
+      ...{ NODE_COMPILE_CACHE: "/cache", DIPPER_AUTH_SECRET: "x", CUBEJS_DB_PASS: "x" },
+    };
+    expect(Object.keys(readWorkerEnv(env)).toSorted()).toEqual([
+      "HOME",
+      "NODE_COMPILE_CACHE",
+      "PATH",
+      "PGSSLMODE",
+    ]);
+  });
 });

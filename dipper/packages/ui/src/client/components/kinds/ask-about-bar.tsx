@@ -1,12 +1,12 @@
-import { MessageCircleIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { BarActions, type BarAction } from "@dipper/charts";
-import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../../vendor/shadcn/popover.tsx";
 import type { BarSelection } from "@dipper/agent/browser";
+import type { AskAboutSelection } from "../../page-chat.ts";
+import { AskActions } from "../ask-actions.tsx";
 
 interface Props {
-  readonly choose: (selection: BarSelection) => void;
+  readonly choose: AskAboutSelection;
   readonly selectionFor: (index: number, key: string) => BarSelection | undefined;
   readonly children: ReactNode;
 }
@@ -21,7 +21,13 @@ function isAnotherBar(target: EventTarget | null, bar: SVGRectElement): boolean 
 
 /** The plot reports the exact mark; the app supplies the action and its meaning. */
 export function AskAboutBar({ choose, selectionFor, children }: Props): ReactNode {
-  const [selected, setSelected] = useState<{ bar: SVGRectElement; selection: BarSelection }>();
+  const [picked, setSelected] = useState<{
+    bar: SVGRectElement;
+    selection: BarSelection;
+    source: Props["selectionFor"];
+  }>();
+  // Never offer a bar of a result or filter selection the chart no longer shows.
+  const selected = picked?.source === selectionFor ? picked : undefined;
   // Every bar reads this, so it stays the same function while `selectionFor` does.
   const actionFor = useCallback(
     (index: number, key: string): BarAction | undefined => {
@@ -31,7 +37,7 @@ export function AskAboutBar({ choose, selectionFor, children }: Props): ReactNod
         : {
             label: selection.label,
             select: (bar) => {
-              setSelected({ bar, selection });
+              setSelected({ bar, selection, source: selectionFor });
             },
           };
     },
@@ -63,16 +69,13 @@ export function AskAboutBar({ choose, selectionFor, children }: Props): ReactNod
               }
             }}
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                choose(selected.selection);
+            <AskActions
+              selection={selected.selection}
+              choose={(...asked) => {
+                choose(...asked);
                 setSelected(undefined);
               }}
-            >
-              <MessageCircleIcon /> Ask about this value
-            </Button>
+            />
           </PopoverContent>
         </>
       )}

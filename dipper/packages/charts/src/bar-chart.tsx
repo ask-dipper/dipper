@@ -4,6 +4,7 @@ import { localPoint } from "@visx/event";
 import { ParentSize } from "@visx/responsive";
 import type { Transition } from "motion/react";
 import {
+  type FocusEvent,
   memo,
   type MouseEvent,
   type ReactNode,
@@ -145,7 +146,7 @@ function useBarScales(
   return { ...values, isHorizontal, lines, x, xLabels };
 }
 
-function barSvgProps(hasActions: boolean) {
+function barSvgProps(hasActions: boolean, focus: ReturnType<typeof useBarFocusHandlers>) {
   if (!hasActions) {
     return { className: "overflow-visible" };
   }
@@ -153,6 +154,7 @@ function barSvgProps(hasActions: boolean) {
     "aria-hidden": undefined,
     "aria-label": "Bar chart. Use arrow keys to select a bar.",
     className: "overflow-visible",
+    ...focus,
     onKeyDown: moveBarFocus,
     role: "group",
     tabIndex: 0,
@@ -198,13 +200,12 @@ function computeBarTooltipPositions(
 }
 
 function computeBarTooltip(
-  pos: number,
-  columnWidth: number,
+  index: number,
   data: readonly Record<string, unknown>[],
   scales: ReturnType<typeof useBarScales>,
 ): TooltipData | null {
   const { x, isHorizontal } = scales;
-  const clampedIndex = Math.max(0, Math.min(data.length - 1, Math.floor(pos / columnWidth)));
+  const clampedIndex = Math.max(0, Math.min(data.length - 1, index));
   const d = data[clampedIndex];
   if (d === undefined) {
     return null;
@@ -236,13 +237,37 @@ function useBarHoverHandler(options: {
         return;
       }
       const pos = scales.isHorizontal ? point.y - margin.top : point.x - margin.left;
-      const next = computeBarTooltip(pos, columnWidth, data, scales);
+      const next = computeBarTooltip(Math.floor(pos / columnWidth), data, scales);
       if (next !== null) {
         scheduleTooltip(next);
       }
     },
     [columnWidth, data, margin.left, margin.top, scales, scheduleTooltip],
   );
+}
+
+/** A bar the keyboard reaches shows its tooltip, as a bar under the pointer does. */
+function useBarFocusHandlers(
+  scales: ReturnType<typeof useBarScales>,
+  data: readonly Record<string, unknown>[],
+  setTooltipData: TooltipState["setTooltipData"],
+) {
+  const shown = useRef(false);
+  return {
+    onFocus: ({ target }: FocusEvent<SVGSVGElement>) => {
+      const index = target.getAttribute("data-bar-index");
+      if (index !== null && target.matches(":focus-visible")) {
+        shown.current = true;
+        setTooltipData(computeBarTooltip(Number(index), data, scales));
+      }
+    },
+    onBlur: () => {
+      if (shown.current) {
+        shown.current = false;
+        setTooltipData(null);
+      }
+    },
+  };
 }
 
 function buildBarContextValue(options: {
@@ -311,6 +336,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     margin,
     scheduleTooltip,
   });
+  const focus = useBarFocusHandlers(scales, data, tooltip.setTooltipData);
   const contextValue = buildBarContextValue({
     core,
     scales,
@@ -329,7 +355,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
         innerWidth={innerWidth}
         margin={margin}
         plotGroupProps={barPlotGroupProps(reveal.isLoaded, clearTooltip, handleMouseMove)}
-        svgProps={barSvgProps(actions !== undefined)}
+        svgProps={barSvgProps(actions !== undefined, focus)}
         width={width}
       >
         {children}

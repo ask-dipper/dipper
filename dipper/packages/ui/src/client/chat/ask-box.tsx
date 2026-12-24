@@ -153,6 +153,15 @@ function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
     : `Why is this ${level} below the mapped average?`;
 }
 
+/** The question to draft beside a selection: the one the person picked, or a metro's own. */
+function starterFor(about: About): string | undefined {
+  if (!("bar" in about)) {
+    return undefined;
+  }
+  const { metro } = about.bar;
+  return about.question ?? (metro === undefined ? undefined : metroStarter(metro));
+}
+
 // Only retract text we supplied. A person's edits belong to them even if they change the chip.
 function useSuggestedQuestion(editor: Editor) {
   const starter = useRef<string | undefined>(undefined);
@@ -164,9 +173,10 @@ function useSuggestedQuestion(editor: Editor) {
   }
   function replace(about: About) {
     retract();
-    if ("bar" in about && about.bar.metro !== undefined && typedIn(editor.state.doc) === "") {
-      starter.current = metroStarter(about.bar.metro);
-      editor.chain().focus("end").insertContent(starter.current).run();
+    const question = starterFor(about);
+    if (question !== undefined && typedIn(editor.state.doc) === "") {
+      starter.current = question;
+      editor.chain().focus("end").insertContent(question).run();
     } else {
       editor.chain().focus("end").run();
     }

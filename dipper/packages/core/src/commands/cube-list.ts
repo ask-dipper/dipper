@@ -28,6 +28,7 @@ export const cubeList = defineCommand({
   input: NOTHING,
   output: CubeList,
   effects: "read",
+  thread: true,
   role: "developer",
   orAdmin: true,
   run: async (_input, context) => {

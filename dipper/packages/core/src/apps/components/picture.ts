@@ -54,13 +54,16 @@ function editedCards(input: unknown, result: unknown): Look | undefined {
   return rest.length === 0 ? { app: id, component: first } : { app: id };
 }
 
+/** Whether the command writes a custom app's draft. */
+export const writesCustomDraft = (command: string): boolean =>
+  ["app.custom.create", "app.custom.edit"].includes(command);
+
 /** What to take a picture of after this command, or undefined when its result says enough. */
 export function pictureAfter(command: string, input: unknown, result: unknown): Look | undefined {
   if (command === "app.edit") {
     return editedCards(input, result);
   }
-  return ["app.custom.create", "app.custom.edit"].includes(command) &&
-    Value.Check(CustomWrite, result)
+  return writesCustomDraft(command) && Value.Check(CustomWrite, result)
     ? { app: result.id }
     : undefined;
 }

@@ -12,6 +12,7 @@ import { filesIn, sameCode, withCode, type CodeFiles } from "../components/code.
 import { applyOp, reapplyOp } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
+import { keep, keptStart, type Replay, type Replayed, type Skipped } from "./replayed.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
 
 /** The app file's document, printed as Prettier writes YAML, as ops leave it. */
@@ -73,34 +74,65 @@ function applyEntry(doc: Document, entry: DraftEntry, weekStart: Weekday): Docum
     : reapplyOp(doc, entry.op, weekStart, entry.fixedSections === true);
 }
 
+/** Applies the change, or lists it among the skipped ones when it no longer applies. */
+function applyOrSkip(before: Replayed, entry: DraftEntry, weekStart: Weekday): Replayed {
+  try {
+    return { ...before, doc: applyEntry(before.doc, entry, weekStart) };
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return { ...before, skipped: [...before.skipped, { entry, reason: error.message }] };
+  }
+}
+
+/** Replays the changes that come after the ones already kept. The document is the kept one. */
+function replayAll(asked: Replay): Replayed {
+  const { from, rest } = keptStart(asked) ?? {
+    from: { doc: formatted(asked.text), skipped: [] },
+    rest: asked.entries,
+  };
+  const result = rest.reduce<Replayed>(
+    (before, entry) =>
+      asked.mode === "strict"
+        ? { ...before, doc: applyEntry(before.doc, entry, asked.weekStart) }
+        : applyOrSkip(before, entry, asked.weekStart),
+    from,
+  );
+  keep(asked, result);
+  return result;
+}
+
 /** Applies each change in turn. Throws at the first that doesn't apply. */
 export function replay(text: string, entries: readonly DraftEntry[], weekStart: Weekday): Document {
-  return entries.reduce((doc, entry) => applyEntry(doc, entry, weekStart), formatted(text));
+  return replayAll({ mode: "strict", text, entries, weekStart }).doc.clone();
 }
 
 /**
- * Applies the draft's changes, then new ones in turn, which must each apply and leave nothing too
- * small to draw. Throws at the first that doesn't.
+ * Checks that new changes apply in turn after the draft's own, and leave nothing too small to
+ * draw. Throws at the first that doesn't. Returns the document they leave, which is kept, so
+ * callers must not change it.
  */
-export function replayWith(
+export function checkAdded(
   text: string,
   entries: readonly DraftEntry[],
   added: readonly DraftEntry[],
   weekStart: Weekday,
 ): Document {
-  return added.reduce(
-    (doc, entry) =>
+  const before = replayAll({ mode: "strict", text, entries, weekStart });
+  const doc = added.reduce(
+    (current, entry) =>
       entry.kind === "restore"
-        ? restored(doc, entry.text, weekStart)
-        : applyOp(doc, entry.op, weekStart),
-    replay(text, entries, weekStart),
+        ? restored(current, entry.text, weekStart)
+        : applyOp(current, entry.op, weekStart),
+    before.doc,
   );
-}
-
-/** A change that didn't apply, and why. */
-interface Skipped {
-  readonly entry: DraftEntry;
-  readonly reason: string;
+  // Replaying a change made with fixed sections, as new ones are, leaves what applying it did.
+  if (added.every((entry) => entry.kind === "restore" || entry.fixedSections === true)) {
+    const all = { mode: "strict", text, entries: [...entries, ...added], weekStart } as const;
+    keep(all, { doc, skipped: [] });
+  }
+  return doc;
 }
 
 /** Applies each change that still applies, and lists the ones that don't. */
@@ -109,22 +141,23 @@ function replayWhatApplies(
   code: CodeFiles,
   entries: readonly DraftEntry[],
   weekStart: Weekday,
-): { readonly doc: Document; readonly files: CodeFiles; readonly skipped: Skipped[] } {
+): Replayed & { readonly files: CodeFiles } {
+  const { doc, skipped: refused } = replayAll({ mode: "skipping", text, entries, weekStart });
   const skipped: Skipped[] = [];
-  let doc = formatted(text);
   let files = code;
   for (const entry of entries) {
+    const before = refused.find((each) => each.entry.id === entry.id);
     try {
-      doc = applyEntry(doc, entry, weekStart);
-      files = withCode(files, entry);
+      files = before === undefined ? withCode(files, entry) : files;
     } catch (error) {
       if (!(error instanceof CommandError)) {
         throw error;
       }
       skipped.push({ entry, reason: error.message });
     }
+    skipped.push(...(before === undefined ? [] : [before]));
   }
-  return { doc, files, skipped };
+  return { doc: doc.clone(), files, skipped };
 }
 
 /** Each component of the app by id. None for an app that doesn't exist. */
@@ -362,8 +395,9 @@ export function draftState(
     skipped,
   } = replayWhatApplies(draft.base.text, code, draft.entries, weekStart);
   const now = draft.base.hash === null || published === undefined ? undefined : text;
+  // Most drafts are of a file that hasn't changed since, which there is no need to parse twice.
   const { settings, drift } =
-    now === undefined
+    now === undefined || now === draft.base.text
       ? { settings: [], drift: false }
       : changedSince(parseDocument(draft.base.text), parseDocument(now));
   const doc =

@@ -20,6 +20,7 @@
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
+// DIPPER_READ_WORKERS is optional: without it the web server answers every read on its main thread.
 // DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -222,6 +223,39 @@ export function toolEnv(tool: "git" | "chromium" | "docker", env: Env = process.
       ([name]) => SYSTEM_ENV.has(name.toUpperCase()) || (tool === "docker" && DOCKER_ENV.has(name)),
     ),
   );
+}
+
+/**
+ * What a read worker may know of the environment: the machine's own settings, and those Node and
+ * pg read themselves. Dipper's settings reach it in a message, without the secrets it can do
+ * without.
+ */
+export function readWorkerEnv(env: Env = process.env): Env {
+  return {
+    ...toolEnv("chromium", env),
+    ...Object.fromEntries(
+      Object.entries(env).filter(
+        ([name]) => /^PG[A-Z]+$/.test(name) || name === "NODE_COMPILE_CACHE",
+      ),
+    ),
+  };
+}
+
+const MOST_READ_WORKERS = 8;
+
+/**
+ * How many worker threads the web server answers reads on, from DIPPER_READ_WORKERS. None unless
+ * it is set: they keep small requests quick under load, but queries take longer and memory rises.
+ * None without a database either, since the stores then live in the main thread's memory.
+ */
+export function readWorkerCount(config: Pick<Config, "auth">, env: Env = process.env): number {
+  const asked = (env["DIPPER_READ_WORKERS"] ?? "").trim();
+  if (asked !== "" && !(/^\d$/.test(asked) && Number(asked) <= MOST_READ_WORKERS)) {
+    throw new Error(
+      `DIPPER_READ_WORKERS must be a whole number from 0 to ${String(MOST_READ_WORKERS)}.`,
+    );
+  }
+  return config.auth === undefined ? 0 : Number(asked);
 }
 
 function requiredConnection(env: Env) {

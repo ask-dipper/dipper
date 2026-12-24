@@ -196,6 +196,7 @@ export const sourceDeclared = defineCommand({
   ),
   output: DeclaredSourcesResult,
   effects: "read",
+  thread: true,
   ...FOR_AUTHORS,
   run: async ({ source, table, search }, { repoDir }) => {
     const all = await readDeclaredSources(repoDir);

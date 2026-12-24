@@ -34,6 +34,7 @@ const martList = defineCommand({
   ),
   output: Type.Array(ModelSummary),
   effects: "read",
+  thread: true,
   ...FOR_AUTHORS,
   run: async ({ search }, { repoDir }) => {
     const [marts, model, feeds] = await Promise.all([
@@ -68,6 +69,7 @@ const martGet = defineCommand({
   ),
   output: ModelDetail,
   effects: "read",
+  thread: true,
   ...FOR_AUTHORS,
   run: async ({ name }, { repoDir }) => {
     const [marts, model, feeds] = await Promise.all([

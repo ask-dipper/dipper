@@ -10,6 +10,7 @@ const body: StatisticsRequest = {
   value: "orders.count",
   rows: [{ "orders.count": 3 }],
 };
+const SAM = { owner: "sam@acme.com", signal: undefined };
 
 /** A sandbox that reads its script, then ends with this line. */
 const answering = (line: Parameters<typeof doneLine>[0]) =>
@@ -21,36 +22,38 @@ const answering = (line: Parameters<typeof doneLine>[0]) =>
 it("sends the request inside the script, and reads the result back", async () => {
   const received: unknown[] = [];
   const sandbox = statisticsSandbox(analysisFixture, received);
-  expect(await calculate(sandbox, body, AbortSignal.timeout(1000))).toEqual(analysisFixture());
+  expect(await calculate(sandbox, body, SAM)).toEqual(analysisFixture());
   expect(received).toEqual([body]);
 });
-it("stops a stalled run at the call's deadline", async () => {
+it("stops a stalled run when its caller stops waiting", async () => {
   const sandbox = fakeSandbox(async (run) => {
     await run.read();
     await new Promise((resolve) => setTimeout(resolve, 1000));
   });
-  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(20)))).toMatchObject({
+  expect(
+    await rejectionOf(calculate(sandbox, body, { ...SAM, signal: AbortSignal.timeout(20) })),
+  ).toMatchObject({
     code: "upstream",
-    message: "Statistics stopped: the caller canceled or the 30-second limit was reached.",
+    message: "Statistics stopped: the caller canceled.",
   });
   expect(sandbox.stops).toBe(1);
 });
 it("validates the result rather than trusting its JSON", async () => {
   const sandbox = answering({ answer: '{"label":"Analysis","verdict":"all good"}' });
-  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(1000)))).toMatchObject({
+  expect(await rejectionOf(calculate(sandbox, body, SAM))).toMatchObject({
     code: "upstream",
     message: "Statistics returned an invalid result.",
   });
 });
 it("blames the input when the method refuses it", async () => {
   const sandbox = answering({ answer: '{"error":"Invalid statistics input."}' });
-  expect(await rejectionOf(calculate(sandbox, body, AbortSignal.timeout(1000)))).toMatchObject({
+  expect(await rejectionOf(calculate(sandbox, body, SAM))).toMatchObject({
     code: "invalid_input",
   });
 });
 it("passes on no traceback, which can quote the rows", async () => {
   const sandbox = answering({ error: "Traceback: row secret-customer" });
-  const failed = calculate(sandbox, body, AbortSignal.timeout(1000));
+  const failed = calculate(sandbox, body, SAM);
   expect(await rejectionOf(failed)).toMatchObject({
     code: "upstream",
     message: "The statistics calculation failed.",

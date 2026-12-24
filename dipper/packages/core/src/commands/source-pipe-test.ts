@@ -11,7 +11,7 @@ import { mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
-import { converse } from "../sandbox/converse.ts";
+import { calculationTurn } from "../sandbox/turns.ts";
 import { readPipeCodeRules } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
@@ -129,7 +129,7 @@ export const sourcePipeTest = defineCommand({
       settings: python?.settings ?? [],
       imports: (await readPipeCodeRules(sourcesOf(context))).imports,
     };
-    const { done } = await converse(context.sandbox, {
+    const { done } = await calculationTurn(context.sandbox, context.person.email, {
       code: scriptFor(trial),
       signal: context.signal,
       // The harness calls no command, and the pipe's code has no way to.

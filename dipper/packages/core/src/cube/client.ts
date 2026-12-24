@@ -22,6 +22,9 @@ import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
 import { collectFilterMembers, splitMember, translatedJoinError } from "./join-error.ts";
 import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
+import { deepFreeze } from "../repo/live-files.ts";
+import { sharedReads } from "./shared-reads.ts";
+import { inCubeTurn } from "./turns.ts";
 
 /** The warehouses Cube reads for Dipper's clients (concept/data-stack.md#warehouse). */
 export type Warehouse = "duckdb" | "snowflake";
@@ -47,6 +50,11 @@ export interface CubeConnection {
    * the Home mirror's, has none, so it never answers from a model Cube has since changed.
    */
   readonly metas?: Map<string, Promise<MemberList>>;
+  /**
+   * Whom the queries run for, by email, so each person's take turns with everyone else's
+   * (cube/turns.ts). It decides only when a query runs. Unset, they run for no one.
+   */
+  readonly owner?: string;
 }
 
 // What Dipper reads from Cube's /load response. Other fields are ignored.
@@ -215,12 +223,11 @@ function withoutTies(request: LoadRequest, { personal }: Facts): LoadRequest {
  * data the caller can't see. Returns what the model says about the members.
  */
 export async function checkMembers(cube: CubeConnection, request: LoadRequest): Promise<Facts> {
-  const deadline = Date.now() + TIMEOUT_MS;
-  const list = await readMeta(cube, request.groups, deadline, request.signal);
+  const list = await readMeta(cube, request.groups, request.signal);
   const { meta, visible } = list;
   const refused = [...new Set(membersOf(request.query))].filter((member) => !visible.has(member));
   if (refused.length > 0) {
-    throw await refusalOf(cube, { refused, request, deadline, visibleMeta: meta });
+    throw await refusalOf(cube, { refused, request, visibleMeta: meta });
   }
   refuseMissingGranularities(request.query, visible);
   const { facts } = list;
@@ -259,41 +266,46 @@ export async function load<T = never>(
   page: { readonly limit?: number; readonly offset?: number; readonly total?: true } = {},
   direct?: DirectPage<T> | FirstPageReader<T>,
 ): Promise<Loaded | T> {
-  const deadline = Date.now() + TIMEOUT_MS;
-  const body = {
-    query: { ...request.query, ...page, timezone: request.timezone },
-    ...cachePolicy(cube),
-  };
   const { groups, signal } = request;
+  const asked: CallRequest = {
+    path: "/load",
+    groups,
+    body: {
+      query: { ...request.query, ...page, timezone: request.timezone },
+      ...cachePolicy(cube),
+    },
+    signal,
+    inlineLocation: filteredLocation(request.query),
+  };
   try {
-    for (;;) {
-      const response = await call(
-        cube,
-        {
-          path: "/load",
-          groups,
-          body,
-          signal,
-          raw: direct !== undefined,
-          inlineLocation: filteredLocation(request.query),
-        },
-        deadline,
-      );
-      if (direct !== undefined && response instanceof RawPage) {
-        const result = await readDirect(response.bytes, direct, request.query, facts);
-        if (result !== undefined) {
-          noteRollup(cube, result.usedRollup);
-          return result.page;
-        }
-      }
-      const reply = response instanceof RawPage ? response.json() : response;
-      noteRollup(cube, usedPreAggregation(reply));
-      if (!(Value.Check(ErrorResponse, reply) && reply.error === CONTINUE_WAIT)) {
-        return toResult(reply, request.query, facts);
+    const response = await inCubeTurn(cube, signal, async () => answerTo(cube, asked));
+    if (direct !== undefined && response.ok) {
+      const result = await readDirect(response.bytes, direct, request.query, facts);
+      if (result !== undefined) {
+        noteRollup(cube, result.usedRollup);
+        return result.page;
       }
     }
+    const reply = response.json();
+    noteRollup(cube, usedPreAggregation(reply));
+    return toResult(reply, request.query, facts);
   } catch (error) {
     throw await translatedJoinError(error, request, facts.meta);
+  }
+}
+
+/**
+ * Asks Cube until it has the answer. Cube still runs or queues a query it says to ask again, so
+ * the query keeps its turn: in line for another, its finished answer would wait there too.
+ */
+async function answerTo(cube: CubeConnection, asked: CallRequest): Promise<Reply> {
+  // Cube has 2 minutes from when it is first asked. A query that waited its turn isn't slow.
+  const deadline = Date.now() + TIMEOUT_MS;
+  for (;;) {
+    const reply = await exchange(cube, asked, deadline);
+    if (!reply.saysToAskAgain()) {
+      return reply;
+    }
   }
 }
 
@@ -353,17 +365,15 @@ async function refusalOf(
   {
     refused,
     request,
-    deadline,
     visibleMeta,
   }: {
     refused: string[];
     request: LoadRequest;
-    deadline: number;
     visibleMeta: Meta;
   },
 ): Promise<CommandError> {
   const groups = await request.modelGroups();
-  const { visible: model } = await readMeta(cube, groups, deadline, request.signal);
+  const { visible: model } = await readMeta(cube, groups, request.signal);
   const missing = refused.filter((member) => !model.has(member));
   return missing.length > 0 ? notInModel(missing, request.query, visibleMeta) : refusal(refused);
 }
@@ -373,7 +383,7 @@ export async function loadMembers(
   cube: CubeConnection,
   groups: readonly string[],
 ): Promise<Members> {
-  return (await readMeta(cube, groups, Date.now() + TIMEOUT_MS)).visible;
+  return (await readMeta(cube, groups)).visible;
 }
 
 /** Cube's description of the members the groups can see. Stops when the signal fires. */
@@ -382,7 +392,7 @@ export async function loadMeta(
   groups: readonly string[],
   signal?: AbortSignal,
 ): Promise<Meta> {
-  return (await readMeta(cube, groups, Date.now() + TIMEOUT_MS, signal)).meta;
+  return (await readMeta(cube, groups, signal)).meta;
 }
 
 /** Checks a /meta reply, compiled once: every query reads the member list first. */
@@ -419,19 +429,18 @@ function memberList(meta: Meta, groups: readonly string[]): MemberList {
 async function readMeta(
   cube: CubeConnection,
   groups: readonly string[],
-  deadline: number,
   signal?: AbortSignal,
 ): Promise<MemberList> {
   const { metas } = cube;
   if (metas === undefined) {
-    return fetchMeta(cube, groups, deadline, signal);
+    return sharedMeta(cube, groups, signal);
   }
   const key = JSON.stringify([cube.draft ?? null, groups]);
   const kept = metas.get(key);
   if (kept !== undefined) {
     return kept;
   }
-  const reading = fetchMeta(cube, groups, deadline, signal).catch((error: unknown) => {
+  const reading = sharedMeta(cube, groups, signal).catch((error: unknown) => {
     metas.delete(key);
     throw error;
   });
@@ -439,18 +448,32 @@ async function readMeta(
   return reading;
 }
 
+const metaReads = sharedReads<MemberList>();
+
+/**
+ * The member list, from a read another request has in progress if there is one for these exact
+ * groups. A shorter key, such as a role, would show one person the members of another.
+ */
+async function sharedMeta(
+  cube: CubeConnection,
+  groups: readonly string[],
+  signal: AbortSignal | undefined,
+): Promise<MemberList> {
+  const audience = [...groups];
+  return metaReads(cube, audience, signal, async (stop) => fetchMeta(cube, audience, stop));
+}
+
 async function fetchMeta(
   cube: CubeConnection,
   groups: readonly string[],
-  deadline: number,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<MemberList> {
-  const audience = [...groups];
-  const meta = await call(cube, { path: "/meta", groups: audience, signal }, deadline);
+  const meta = await call(cube, { path: "/meta", groups, signal });
   if (!metaResponse.Check(meta)) {
     throw new CommandError("upstream", "Cube sent a member list Dipper can't read.");
   }
-  return memberList(meta, audience);
+  deepFreeze(meta);
+  return memberList(meta, groups);
 }
 
 function visibleMembers(meta: Meta): Members {
@@ -570,22 +593,42 @@ function notInModel(members: readonly string[], query: CubeQuery, meta: Meta): C
   );
 }
 
-/** A direct reader can decline a page without a second request or a second body read. */
-class RawPage {
+/**
+ * Cube's reply, read in full but not yet parsed, so a turn can end before the parsing starts. A
+ * direct reader can decline a page without a second request or a second body read.
+ */
+class Reply {
   readonly bytes: Buffer;
-  readonly status: number;
+  readonly ok: boolean;
+  readonly #status: number;
 
-  constructor(bytes: ArrayBuffer, status: number) {
+  constructor(bytes: ArrayBuffer, { ok, status }: Response) {
     this.bytes = Buffer.from(bytes);
-    this.status = status;
+    this.ok = ok;
+    this.#status = status;
   }
 
-  json(): unknown {
-    try {
-      return JSON.parse(new TextDecoder().decode(this.bytes));
-    } catch (error) {
-      throw invalidJson(this.status, error);
+  /** Whether Cube has no answer yet. Only a reply with those words in it is parsed to tell. */
+  saysToAskAgain(): boolean {
+    if (!this.ok || !this.bytes.includes(CONTINUE_WAIT)) {
+      return false;
     }
+    const body = this.json();
+    return Value.Check(ErrorResponse, body) && body.error === CONTINUE_WAIT;
+  }
+
+  /** What Cube said. Throws if it isn't JSON, or if Cube refused or failed. */
+  json(): unknown {
+    let body: unknown;
+    try {
+      body = JSON.parse(new TextDecoder().decode(this.bytes));
+    } catch (error) {
+      throw invalidJson(this.#status, error);
+    }
+    if (!this.ok) {
+      throw failureFor(this.#status, body);
+    }
+    return body;
   }
 }
 
@@ -614,11 +657,11 @@ function filteredLocation(query: CubeQuery) {
 /** Stack tests inspect the actual SQL Cube plans. Never return warehouse SQL to a caller. */
 export async function plannedSql(cube: CubeConnection, query: CubeQuery): Promise<string> {
   const path = `/sql?query=${encodeURIComponent(JSON.stringify(query))}` as const;
-  const body = await call(
-    cube,
-    { path, groups: ["everyone"], inlineLocation: filteredLocation(query) },
-    Date.now() + TIMEOUT_MS,
-  );
+  const body = await call(cube, {
+    path,
+    groups: ["everyone"],
+    inlineLocation: filteredLocation(query),
+  });
   const response = Type.Object({
     sql: Type.Object({ sql: Type.Tuple([Type.String(), Type.Array(Type.Unknown())]) }),
   });
@@ -630,7 +673,6 @@ export async function plannedSql(cube: CubeConnection, query: CubeQuery): Promis
 
 interface CallRequest {
   readonly inlineLocation?: boolean;
-  readonly raw?: boolean;
   readonly path: "/meta" | "/load" | `/sql?query=${string}`;
   readonly groups: readonly string[];
   /** Sent as JSON in a POST. Without a body, the request is a GET. */
@@ -638,11 +680,15 @@ interface CallRequest {
   readonly signal?: AbortSignal | undefined;
 }
 
-async function call(
+async function call(cube: CubeConnection, request: CallRequest): Promise<unknown> {
+  return (await exchange(cube, request, Date.now() + TIMEOUT_MS)).json();
+}
+
+async function exchange(
   cube: CubeConnection,
   request: CallRequest,
   deadline: number,
-): Promise<unknown> {
+): Promise<Reply> {
   let response: Response;
   try {
     response = await send(cube, request, deadline).catch(async (error: unknown) => {
@@ -656,17 +702,10 @@ async function call(
   } catch (error) {
     throw noReply(cubeUpstream(cube), error, request.signal);
   }
-  const invalid = (error: unknown): never => {
+  const bytes = await response.arrayBuffer().catch((error: unknown): never => {
     throw invalidJson(response.status, error);
-  };
-  if (request.raw === true && response.ok) {
-    return new RawPage(await response.arrayBuffer().catch(invalid), response.status);
-  }
-  const body: unknown = await response.json().catch(invalid);
-  if (!response.ok) {
-    throw failureFor(response.status, body);
-  }
-  return body;
+  });
+  return new Reply(bytes, response);
 }
 
 async function send(

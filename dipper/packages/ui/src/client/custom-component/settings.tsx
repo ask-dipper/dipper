@@ -15,6 +15,7 @@ import { update, type SendOp } from "../data/app-edit.ts";
 import { useLoad } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { usePage } from "../page.ts";
+import { Problem } from "../states/problem.tsx";
 import { useKept } from "./use-kept.ts";
 
 interface SettingsProps {
@@ -206,11 +207,10 @@ function Typed({ option, value, onSet, id }: Omit<ControlProps, "result">): Reac
           box.onKeyDown(event);
         }}
       />
-      {problem === undefined ? null : (
-        <p role="alert" className="pt-1 text-xs text-destructive">
-          {option.title} {problem}.
-        </p>
-      )}
+      <Problem
+        className="pt-1"
+        text={problem === undefined ? undefined : `${option.title} ${problem}.`}
+      />
     </div>
   );
 }
