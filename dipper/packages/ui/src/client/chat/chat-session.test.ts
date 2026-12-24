@@ -2,6 +2,8 @@ import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import type { ChatApi, ConversationSetting, Watcher } from "./chat-api.ts";
 import { ChatSession } from "./chat-session.ts";
+import { problemOf } from "./state.ts";
+import { ApiError } from "../response.ts";
 
 it("retries an earlier follow-up with its own request ID and page after a later send succeeds", async () => {
   const pending = Promise.withResolvers<undefined>();
@@ -198,4 +200,75 @@ it("sees that an answer ended while nothing watched it, but trusts no idle befor
   watcher?.onEvent({ type: "idle" });
   expect(shown().view.running).toBe(false);
   again();
+});
+
+/** A session on c1, showing a run, whose server the test takes down and brings back. */
+async function onServer(code?: string) {
+  let down = false;
+  const watchers: Watcher[] = [];
+  const { session, shown, disconnect } = await opened({
+    get: async (id) =>
+      down
+        ? Promise.reject(new ApiError("Can't reach Dipper's server.", { code }))
+        : fakeChatApi().get(id),
+    send: async () => Promise.reject(new ApiError("The message wasn't sent.")),
+    watch: (_id, watching) => {
+      watchers.push(watching);
+      return () => undefined;
+    },
+  });
+  session.select("c1");
+  watchers.at(-1)?.onOpen();
+  await settled();
+  watchers.at(-1)?.onEvent({ type: "run_start" });
+  return {
+    session,
+    disconnect,
+    state: () => ({ running: shown().view.running, problem: problemOf(shown().view) }),
+    drop: async () => {
+      down = true;
+      watchers.at(-1)?.onDrop(true);
+      await settled();
+    },
+    /** Waits for the chat to open another stream, and opens it. */
+    reopen: async (readable: boolean) => {
+      while (watchers.length === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      down = !readable;
+      watchers.at(-1)?.onOpen();
+      await settled();
+    },
+  };
+}
+
+it("keeps a run going while the server is away, and drops the line once it is back", async () => {
+  const { state, drop, reopen, disconnect } = await onServer();
+  await drop();
+  expect(state()).toEqual({
+    running: true,
+    problem: "The chat connection closed. Reconnecting…",
+  });
+  await reopen(false);
+  expect(state()).toEqual({ running: true, problem: "Can't reach Dipper's server." });
+  await reopen(true);
+  expect(state()).toEqual({ running: true, problem: undefined });
+  disconnect();
+});
+
+it("keeps a failed send's error through a drop and the read that follows", async () => {
+  const { session, state, drop, reopen, disconnect } = await onServer();
+  session.send({ text: "And returns?" });
+  await settled();
+  await drop();
+  await reopen(true);
+  expect(state().problem).toBe("The message wasn't sent.");
+  disconnect();
+});
+
+it("ends the run and says why when the conversation is refused", async () => {
+  const { state, drop, disconnect } = await onServer("forbidden");
+  await drop();
+  expect(state()).toEqual({ running: false, problem: "Can't reach Dipper's server." });
+  disconnect();
 });

@@ -56,6 +56,7 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
+import { problemOf } from "./state.ts";
 import {
   historyRows,
   keyedRows,
@@ -419,6 +420,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       steps={!quiet && entry.index === rows.length - 1 ? steps : NO_STEPS}
     />
   );
+  const problem = problemOf(view);
   return (
     <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
@@ -429,9 +431,9 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
           onAnswer={async (answers) => chat.answer(open.id, answers)}
         />
       ))}
-      {view.problem === undefined || view.problem === "" ? null : (
+      {problem === undefined || problem === "" ? null : (
         <ProblemLine
-          message={view.problem}
+          message={problem}
           retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
@@ -673,7 +675,7 @@ function useTranscript(view: ChatController["view"]) {
   const stored = useMemo(() => historyRows(history, conversation ?? ""), [history, conversation]);
   const rows = useMemo(() => rowsOf(view, stored), [view, stored]);
   const queries = useMemo(() => queriesOf({ history, live }), [history, live]);
-  const empty = rows.length === 0 && view.questions.length === 0 && view.problem === undefined;
+  const empty = rows.length === 0 && view.questions.length === 0 && problemOf(view) === undefined;
   return { rows, queries, empty };
 }
 
