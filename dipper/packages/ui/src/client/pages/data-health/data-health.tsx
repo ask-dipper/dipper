@@ -26,7 +26,7 @@ import { Updated } from "./updated.tsx";
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;
 
 /** The commands the page uses. Tests and stories pass their own. */
-type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun">;
+type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun" | "emptyTable">;
 
 interface SampleHealth {
   readonly reads: HealthReads;
@@ -181,6 +181,12 @@ function retryOf(
   };
 }
 
+/** What a developer may change about a run. */
+const runChanges = (writes: HealthApi | undefined) => ({
+  cancelRun: writes?.cancelRun,
+  emptyTable: writes?.emptyTable,
+});
+
 export function DataHealthPage({
   api = dipperApi,
   runsLoads,
@@ -207,7 +213,7 @@ export function DataHealthPage({
         setRange={runs.setRange}
         actions={{
           getRun: reads.getRun,
-          cancelRun: writes?.cancelRun,
+          ...runChanges(writes),
           changed: runs.changed,
           sampleRetry: retryOf(sample, runs.history, started),
         }}

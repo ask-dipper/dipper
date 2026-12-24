@@ -8,6 +8,7 @@ import type { LoadRunner } from "../loads/runner.ts";
 import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../dbt/checks.ts";
 import {
   AFTER_TRIM,
+  EMPTY_JOB,
   TRIM_APPLY,
   TRIM_JOB,
   trimApplyKey,
@@ -136,6 +137,14 @@ function drops(ask: Ask): Drops {
         job,
         { settings: { [setting]: value }, tags },
         `Dagster has no ${job} job. Dipper Connectors adds it in the release whose contract.json lists it under drop_jobs.`,
+        signal,
+      ),
+    startEmpty: async (settings, tags, signal) =>
+      startJob(
+        ask,
+        EMPTY_JOB,
+        { settings, tags },
+        `Dagster has no ${EMPTY_JOB} job, so an emptied table can't be confirmed here yet. Whoever hosts the workspace upgrades Dipper Connectors to a release that has it.`,
         signal,
       ),
   };

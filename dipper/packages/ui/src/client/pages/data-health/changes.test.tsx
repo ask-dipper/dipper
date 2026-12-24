@@ -2,7 +2,7 @@
 // says why it failed, and asks once more where it stops something.
 import { expect, it } from "bun:test";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { HistoryLoad } from "@dipper/core/browser";
+import type { HistoryLoad, LoadRun } from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import { ApiError } from "../../api.ts";
 import { FirstSchedule } from "./first-schedule.tsx";
@@ -204,4 +204,63 @@ it("reviews schedule changes before applying them, and Back clears why one faile
   ]);
   expect(said).toEqual(["Schedule changes verified.", "started"]);
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("confirms an emptied table from its failed load, with the rows named before the delete", async () => {
+  const at = { source: "shopify_discounts", table: "discounts" };
+  const seen = { id: "count-1", job: "source_table_empty", queuedAt: HEALTH_NOW.toISOString() };
+  const preview = command<[object], { source: string; table: string; run: LoadRun }>();
+  const apply = command<[object], { source: string; table: string; run: LoadRun }>();
+  let read = 0;
+  render(
+    <RunDetails
+      title="Shopify discounts"
+      run={{ ...seen, id: "run-1", job: "shopify_discounts_load", status: "failed" }}
+      clock={clock}
+      actions={{
+        getRun: async () =>
+          Promise.resolve({
+            ...seen,
+            id: "run-1",
+            status: "failed",
+            reason: "Nothing pruned.",
+            failure: { details: { refusal_kind: "source_emptied", ...at } },
+          }),
+        emptyTable: {
+          preview: preview.call,
+          apply: apply.call,
+          status: async (id) => {
+            read += 1;
+            return Promise.resolve({
+              ...at,
+              run: { ...seen, id, status: "succeeded" },
+              rows: { discounts: 1200, discounts__items: 34 },
+              total: 1234,
+            });
+          },
+        },
+        changed: () => undefined,
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Count the rows to delete" }));
+  expect(preview.calls).toEqual([[at]]);
+  await preview.fail("Dagster has no source_table_empty job.");
+  expect(problem()).toBe("Dagster has no source_table_empty job.");
+  click("Count the rows to delete");
+  await preview.answer({ ...at, run: { id: "count-1", status: "queued" } });
+  expect(
+    await screen.findByText(/deletes 1,234 rows of discounts from shopify_discounts/u),
+  ).toBeTruthy();
+  expect(apply.calls).toEqual([]);
+  click("Keep them");
+  expect(screen.queryByRole("button", { name: "Delete rows" })).toBeNull();
+
+  click("Count the rows to delete");
+  await preview.answer({ ...at, run: { id: "count-2", status: "queued" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Delete rows" }));
+  expect(apply.calls).toEqual([[{ ...at, preview: "count-2", rows: 1234 }]]);
+  await apply.answer({ ...at, run: { id: "apply-1", status: "queued" } });
+  expect(await screen.findByText(/Deleted 1,234 rows of discounts/u)).toBeTruthy();
+  expect(read).toBeGreaterThan(2);
 });

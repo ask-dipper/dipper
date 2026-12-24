@@ -84,6 +84,9 @@ import {
   SwitchedLoad,
   type TokenDays,
   TokenInfo,
+  EmptyPreview,
+  EmptyStatus,
+  type EmptiedTable,
   TrimPreview,
   TrimStatus,
 } from "@dipper/core/browser";
@@ -306,6 +309,18 @@ function trimHistoryCommands(run: Run) {
   };
 }
 
+function emptyTableCommands(run: Run) {
+  return {
+    preview: async (at: EmptiedTable): Promise<EmptyPreview> =>
+      run("source.table.empty.preview", at, EmptyPreview),
+    apply: async (
+      ask: EmptiedTable & { readonly preview: string; readonly rows: number },
+    ): Promise<EmptyPreview> => run("source.table.empty.apply", ask, EmptyPreview),
+    status: async (id: string): Promise<EmptyStatus> =>
+      run("source.table.empty.status", { run: id }, EmptyStatus),
+  };
+}
+
 function scheduleCommands(run: Run) {
   return {
     addSchedule: async (input: { source: string; connection?: string; cadence: string }) =>
@@ -346,6 +361,7 @@ function healthCommands(run: Run) {
     cancelHistory: async (id: string): Promise<HistoryLoad> =>
       (await run("load.history.cancel", { id }, HistoryCanceled)).historyLoad,
     trimHistory: trimHistoryCommands(run),
+    emptyTable: emptyTableCommands(run),
     /** Every run asked for since an instant, of any job, newest first, for the run timeline. */
     runHistory: async (since: string, signal?: AbortSignal): Promise<RunHistory> =>
       run("run.history", { since }, RunHistory, signal),
@@ -576,6 +592,7 @@ export type AlertStartCommands = Pick<
   AlertCommands,
   "alertFromDataset" | "previewAlert" | "createAlert"
 >;
+export type EmptyTableCommands = ReturnType<typeof emptyTableCommands>;
 export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
 export type HealthCommands = ReturnType<typeof healthCommands>;
 export type PeopleCommands = ReturnType<typeof peopleCommands>;

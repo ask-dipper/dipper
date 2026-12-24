@@ -10,7 +10,7 @@ import { latestCheck } from "../dagster/checks.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
 import { CommandError } from "../errors.ts";
-import { DROPS, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
+import { DROPS, EMPTY_JOB, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
 import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
@@ -66,7 +66,7 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
  * to upgrade where Dagster doesn't have it.
  */
-const JOBS_SINCE: Readonly<Record<string, string>> = {};
+const JOBS_SINCE: Readonly<Record<string, string>> = { source_table_empty: "8.3.0" };
 
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
@@ -76,6 +76,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [PIPE_CHECK_JOB, ["ref", "name"]],
   [TRIM_CHECK_JOB, ["source", "revision"]],
   [TRIM_JOB, ["source", "cutoff", "mode", "preview_run_id", "project_check_run_id"]],
+  [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];

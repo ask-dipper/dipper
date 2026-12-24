@@ -154,7 +154,7 @@ describe("overlapping per-tab job names", () => {
       await runCommand(
         "source.data.remove",
         { ...TARGET, connection: "catalog_eu" },
-        { ...context, runs, drops: { start } },
+        { ...context, runs, drops: { start, startEmpty: vi.fn() } },
       ),
     ).toMatchObject({ ok: true });
     expect(start).toHaveBeenCalledOnce();
