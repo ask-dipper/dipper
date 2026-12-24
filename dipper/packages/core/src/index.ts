@@ -79,7 +79,7 @@ export {
   type ChatOffReason,
 } from "./ai/schemas.ts";
 export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
-export type { PassName } from "./schedule/passes.ts";
+export { PASS_NAMES, type PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
 export {
