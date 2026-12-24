@@ -6,6 +6,7 @@ import { listableLoads, placeOfLoad, reservedJob, type PipelineJobs } from "../l
 import type {
   Load,
   LoadRunner,
+  LocationFailure,
   LoadStart,
   Reloaded as ReloadOutcome,
   ReloadUntil,
@@ -15,7 +16,8 @@ import type { Ask } from "./ask.ts";
 import { scheduleIdOf } from "./as-schedule.ts";
 import { findJob, launch, launchAs, listJobs, listLocations, noLoad } from "./job-operations.ts";
 import type { Startable } from "./jobs.ts";
-import { LocationResult, reasonOf } from "./reply.ts";
+import { LocationResult } from "./reply.ts";
+import { reasonOf } from "./run-logs.ts";
 import { RELOAD, SWITCH_OFF, SWITCH_ON } from "./queries.ts";
 
 const Switched = Type.Object({
@@ -152,10 +154,11 @@ async function readLoads(
   jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
   only: string | undefined,
+  failed?: (failure: LocationFailure) => void,
 ): Promise<Load[]> {
   if (only === undefined) {
     return listableLoads(
-      (await listJobs(ask, signal)).map(({ load }) => load),
+      (await listJobs(ask, signal, failed)).map(({ load }) => load),
       jobs,
     );
   }
@@ -169,7 +172,7 @@ async function readLoads(
  */
 export function loadsThrough(ask: Ask, readJobs?: ReadJobs): LoadRunner {
   return {
-    list: async (signal, only) => readLoads(ask, await readJobs?.(), signal, only),
+    list: async (signal, only, failed) => readLoads(ask, await readJobs?.(), signal, only, failed),
     locations: async (signal) => listLocations(ask, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {
       const job = await startableLoad(ask, load, await readJobs?.(), signal);

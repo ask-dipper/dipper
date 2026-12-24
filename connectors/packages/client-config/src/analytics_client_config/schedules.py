@@ -103,7 +103,7 @@ def _parse_audit_entry(audits: Reader, slot: AuditSlot, cadence: Cadence) -> Aud
     ):
         raise entry.error(
             "must keep an audit time: enable at least one window or remove the "
-            "calendar to restore the preset. For a temporary pause, use pauseUntil",
+            "calendar to restore the preset. For a temporary pause, use pauseUntil.",
             "calendar.rules",
         )
     return Audit(at, timing)

@@ -23,19 +23,3 @@ export const LocationResult = Nullable(
     causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
   }),
 );
-
-/**
- * Why a reload failed, in one line: the error the definitions raised, such as a client.yaml
- * setting Dipper Connectors refused, or else the first line of Dagster's message. Never a stack trace.
- */
-export function reasonOf(
-  message: string | undefined,
-  causes: readonly { message: string }[] = [],
-): string {
-  const firstLine = (text: string | undefined) =>
-    text
-      ?.split("\n")
-      .map((line) => line.trim())
-      .find((line) => line !== "");
-  return firstLine(causes.at(-1)?.message) ?? firstLine(message) ?? "Dagster gave no reason.";
-}

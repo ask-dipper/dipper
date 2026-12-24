@@ -1,18 +1,38 @@
 #!/bin/sh
-# A failed candidate configuration check must not replace a working stack.
+# Model image tags as files containing the image ID. Even a failed check must
+# leave the old tag intact: Dagster launches run containers from it.
 set -eu
-calls=$(mktemp)
-trap 'rm -f "$calls"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export INGESTION_IMAGE=live
+echo old > "$work/live"
 compose() {
-    echo "$*" >> "$calls"
     case "$1" in
-        run) return 1 ;;
+        config) echo '{"services":{"ingestion":{"image":"live"}}}' ;;
+        build) echo new > "$work/$INGESTION_IMAGE" ;;
+        run)
+            grep -q '^new$' "$work/$INGESTION_IMAGE" || return 2
+            return "$validation"
+            ;;
+        up) cat "$work/$INGESTION_IMAGE" > "$work/started" ;;
     esac
 }
+docker() {
+    case "$1" in
+        tag) cp "$work/$2" "$work/$3" ;;
+        image) rm "$work/$3" ;;
+        *) exit 2 ;;
+    esac
+}
+validation=1
 if ( . scripts/platform.d/up.sh ); then
     echo 'Started despite a failed configuration check' >&2
     exit 1
 fi
-grep '^build ingestion$' "$calls" >/dev/null
-grep 'analytics-client-config ingestion check /etc/analytics/client.yaml' "$calls" >/dev/null
-if grep '^up ' "$calls"; then exit 1; fi
+grep -q '^old$' "$work/live"
+[ "$(ls "$work")" = live ]
+validation=0
+( . scripts/platform.d/up.sh )
+grep -q '^new$' "$work/live"
+grep -q '^new$' "$work/started"
+[ "$(find "$work" -type f | wc -l)" -eq 2 ]

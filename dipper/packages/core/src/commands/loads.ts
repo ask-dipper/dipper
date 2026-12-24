@@ -7,7 +7,7 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { mustChangeNamed } from "../loads/connection-allows.ts";
 import { LoadList, LoadStarted, SettingValue, SwitchedLoad } from "../loads/runner.ts";
-import { actor, listedLoads, loadsOf, namedLoad } from "../loads/guard.ts";
+import { actor, loadListing, loadsOf, namedLoad } from "../loads/guard.ts";
 import { loadShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -17,15 +17,13 @@ export const loadList = defineCommand({
   description:
     "Lists the loads that can be started: each one's name, what it does, the settings a run may be given, and how its last run went. A load brings one source's data into the lake, and names the dataset its rows land in where Dagster says.",
   guidance:
-    "Use for which loads there are, their schedules and settings, and how each last ran. A calendar on a schedule means load.schedule.preview can change its timing. Without a calendar, use only the advertised controls. A schedule with switchable false can't be changed from Dipper: say so and don't offer it. Report each schedule from its own lastRun. A newer refresh, manual run or history load cannot clear a failed audit. Never use it for what is running or queued now: that is run.list.",
+    "Use for which loads there are, their schedules and settings, and how each last ran. Report failedLocations alongside the available loads. A calendar on a schedule means load.schedule.preview can change its timing. Without a calendar, use only the advertised controls. A schedule with switchable false can't be changed from Dipper: say so and don't offer it. Report each schedule from its own lastRun. A newer refresh, manual run or history load cannot clear a failed audit. Never use it for what is running or queued now: that is run.list.",
   input: NOTHING,
   output: LoadList,
   effects: "read",
   role: "viewer",
   run: async (_input, context) => ({
-    result: {
-      loads: await listedLoads(context),
-    },
+    result: await loadListing(context),
   }),
 });
 

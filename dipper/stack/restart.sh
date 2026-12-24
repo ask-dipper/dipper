@@ -157,6 +157,8 @@ for service in ingestion control-plane transformations; do
   fi
   revision=$rev
 done
+# Check before building or retagging any of the client's images.
+toolkit_check "$dir/client.yaml" "$version" >/dev/null || exit 2
 # Keep pinned Compose bind mounts and the contract available after this command exits. A release
 # exported by an earlier restart was checked then, so it needs nothing more from this repo.
 release=$data_dir/toolkit/$revision
@@ -238,8 +240,6 @@ stop_maintenance() {
   fi
 }
 check_runs
-# Keep the previous web app and Dagster available for repairs if the new parser refuses the file.
-toolkit_check "$dir/client.yaml" "$version" >/dev/null || exit 2
 # With a web service, stop only a web app an earlier restart started here, so no older one runs.
 if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
   if ! ours "$pid"; then

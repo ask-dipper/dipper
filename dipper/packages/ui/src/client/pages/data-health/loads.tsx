@@ -91,6 +91,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
       aside={manager.button}
       about="What brings data in, and each way it runs. Averages are over the last 20 runs."
     >
+      <FailedLocations load={load} />
       <Notes
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
@@ -137,6 +138,14 @@ function useHistoryOpen(history: HistoryReads) {
 }
 
 const draftsFailed = (message: string): string => `Couldn’t read the pipes’ drafts: ${message}`;
+
+function FailedLocations({ load }: Pick<LoadsCardProps, "load">) {
+  return load.state === "loaded"
+    ? load.value.failedLocations?.map(({ location, message }) => (
+        <Problem key={location} text={message} />
+      ))
+    : null;
+}
 
 /** A change that failed, and a short line on one that worked. */
 function Notes({ problem, said }: { problem: string | undefined; said: string | undefined }) {

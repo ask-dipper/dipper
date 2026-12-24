@@ -294,5 +294,7 @@ test("restart refuses an invalid audit with the candidate image before replacing
   expect(result.stdout).toContain("analytics-ingestion:8.2.0 check /etc/analytics/client.yaml");
   expect(result.stdout).toContain(file);
   expect(result.stderr).toContain("audits.daily.calendar.rules");
+  expect(result.stderr).toContain(file);
+  expect(result.stderr).toContain("Nothing was stopped");
   expect(result.stdout).not.toContain("replacing");
 });

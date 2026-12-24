@@ -18,8 +18,15 @@ import type {
   CalendarTiming,
 } from "./calendar.ts";
 import { mustChangeSchedule } from "./connection-allows.ts";
-import { listedLoads } from "./guard.ts";
-import { canPrecede, isAudit, type Load, type LoadSchedule, startsLoad } from "./runner.ts";
+import { loadListing } from "./guard.ts";
+import {
+  canPrecede,
+  isAudit,
+  type Load,
+  type LoadList,
+  type LoadSchedule,
+  startsLoad,
+} from "./runner.ts";
 
 const PREFIX = "Change load schedules: ";
 export const RESTORE = "Restore schedules after failed verification: ";
@@ -51,13 +58,16 @@ export interface Planned extends Target {
 }
 
 function find(
-  loads: readonly Load[],
+  { loads, failedLocations }: LoadList,
   settings: ScheduleSettings,
   job: string,
   name: string,
 ): Target {
   const load = loads.find((item) => item.name === job);
   const schedule = load?.schedules.find((item) => item.name === name);
+  if (!load && failedLocations !== undefined && failedLocations.length > 0) {
+    throw new CommandError("upstream", failedLocations.map(({ message }) => message).join(" "));
+  }
   if (!load || !schedule) {
     throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
   }
@@ -354,7 +364,7 @@ async function lastBatch(repoDir: string) {
   return undefined;
 }
 
-async function undo(repoDir: string, commit: string, loads: Load[], before: string) {
+async function undo(repoDir: string, commit: string, listing: LoadList, before: string) {
   const last = await lastBatch(repoDir);
   if (
     last === undefined ||
@@ -376,7 +386,7 @@ async function undo(repoDir: string, commit: string, loads: Load[], before: stri
     .split(", ")
     .map((pair) => {
       const [job = "", name = ""] = pair.split("/");
-      const target = find(loads, settings, job, name);
+      const target = find(listing, settings, job, name);
       if (!isDeepStrictEqual(readCalendar(before, target.path), target.timing.value)) {
         throw conflict();
       }
@@ -395,10 +405,10 @@ async function undo(repoDir: string, commit: string, loads: Load[], before: stri
   return { plans, text: prior, message: `Undo ${last.message}` };
 }
 
-function changes(loads: Load[], edits: CalendarEdit[], before: string, now: Date) {
+function changes(listing: LoadList, edits: CalendarEdit[], before: string, now: Date) {
   const settings = scheduleSettings(before);
   const plans = edits.map((edit) => {
-    const target = find(loads, settings, edit.load, edit.schedule);
+    const target = find(listing, settings, edit.load, edit.schedule);
     return { ...target, ...edited(target, edit, now) };
   });
   const text = batch(plans, before);
@@ -415,17 +425,17 @@ export async function calendarPlan(
   if (before === undefined) {
     throw new CommandError("not_found", "The client repo has no client.yaml.");
   }
-  const loads = await listedLoads(context);
+  const listing = await loadListing(context);
   const now = context.now();
   const result =
     "undo" in request
-      ? await undo(context.repoDir, request.undo, loads, before)
-      : changes(loads, request.changes, before, now);
+      ? await undo(context.repoDir, request.undo, listing, before)
+      : changes(listing, request.changes, before, now);
   checkAuditWindows(result.plans, "undo" in request);
   // Dipper Connectors validates inputs within one code location's definitions.
   for (const location of new Set(result.plans.map((plan) => plan.load.location))) {
     checkParents(
-      loads.filter((load) => load.location === location),
+      listing.loads.filter((load) => load.location === location),
       result.plans.filter((plan) => plan.load.location === location),
     );
   }

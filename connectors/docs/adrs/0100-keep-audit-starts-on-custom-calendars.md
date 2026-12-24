@@ -58,7 +58,11 @@ Reject the whole invalid file rather than silently restoring a preset or
 running only part of the configuration. A fallback might make unexpected
 requests, and different services must agree about which sources are enabled.
 Check the candidate version against `client.yaml` before replacing the live
-location. A schedule editor needs that location's schedule paths, permissions
+location. Raw `docker compose` commands and manual deployments bypass
+this preflight. A check at restart cannot protect a live `nightly` tag
+already replaced by a separate release build.
+
+A schedule editor needs that location's schedule paths, permissions
 and reload confirmation to repair an old calendar safely. If an upgrade
 bypassed the check and the location cannot load, restore the previous version,
 repair the calendar and check again rather than guessing those permissions.

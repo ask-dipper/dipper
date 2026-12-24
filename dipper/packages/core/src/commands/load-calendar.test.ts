@@ -93,40 +93,89 @@ it("rechecks a saved pre-upgrade plan before writing", async () => {
   expect(await readFile(join(context.repoDir, "client.yaml"), "utf8")).toBe(before);
 });
 
-it("shows Dagster's failed location and recovery instead of reporting no loads", async () => {
-  const { context } = await setup({ rules: [] });
-  const fake = await startFakeDagster();
-  const message =
-    "client.yaml: sources.orders.schedule.audits.daily.calendar.rules must keep an audit time";
-  const data = {
-    repositoriesOrError: { __typename: "RepositoryConnection", nodes: [] },
-    workspaceOrError: {
-      __typename: "Workspace",
-      locationEntries: [
-        {
-          name: "ingestion",
-          locationOrLoadError: {
-            __typename: "PythonError",
-            message: "Load failed",
-            causes: [{ message }],
-          },
-        },
-      ],
+const setting = "sources.orders.schedule.audits.daily.calendar.rules";
+const login = "fake-login";
+const password = "fake-pass";
+const connection = `postgresql://user:${login}@db/lake password=${password}`;
+const failed = (name: string, message: string) => ({
+  name,
+  locationOrLoadError: { __typename: "PythonError", message: "Load failed", causes: [{ message }] },
+});
+const healthy = {
+  name: "reporting",
+  location: { name: "reports" },
+  partitionSets: [],
+  pipelines: [
+    {
+      name: "pipe_report_load",
+      tags: [{ key: "analytics/startable", value: "true" }],
+      runs: [],
+      schedules: [],
+      solidHandles: [],
     },
-  };
-  try {
-    fake.replyTo = () => ({ body: { data } });
-    const as = { ...context, ...dagsterPorts(fake.url) };
-    const changes = [{ ...target, reset: true }];
-    for (const result of [
-      await runCommand("load.list", {}, as),
-      await runCommand("load.schedule.preview", { changes }, as),
-    ]) {
-      expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
-      expect(!result.ok && result.error.message).toContain(message);
-      expect(!result.ok && result.error.message).toMatch(/restore.*previous.*repair.*upgrade/i);
+  ],
+};
+
+it.each([true, false])(
+  "reports each failed location alongside healthy loads (healthy: %s)",
+  async (partial) => {
+    const { context } = await setup({ rules: [] });
+    const fake = await startFakeDagster();
+    const issue = failed(
+      "ingestion",
+      `client.yaml: ${setting} must keep an audit time. ${connection}`,
+    );
+    const other = failed("build", `Cannot connect: ${connection}`);
+    const data = {
+      repositoriesOrError: { __typename: "RepositoryConnection", nodes: partial ? [healthy] : [] },
+      workspaceOrError: { locationEntries: [other, issue] },
+    };
+    try {
+      fake.replyTo = () => ({ body: { data } });
+      const as = { ...context, ...dagsterPorts(fake.url) };
+      const viewer = { ...contextIn(context.repoDir, "sam@acme.com", cube.cube), loads: as.loads };
+      const list = await runCommand("load.list", {}, viewer);
+      expect(list).toMatchObject({
+        ok: true,
+        result: {
+          loads: partial ? [{ name: "pipe_report_load" }] : [],
+          failedLocations: [{ location: "build" }, { location: "ingestion" }],
+        },
+      });
+      const changes = [{ ...target, reset: true }];
+      const preview = await runCommand("load.schedule.preview", { changes }, as);
+      expect(preview).toMatchObject({ ok: false, error: { code: "upstream" } });
+      for (const result of [list, preview]) {
+        const text = JSON.stringify(result);
+        expect(text).toContain(setting);
+        expect(text).toContain("Cannot connect");
+        expect(text).toMatch(/restore.*previous.*repair.*upgrade/i);
+        expect(text).not.toMatch(/fake-login|fake-pass/);
+        expect(text.match(/restore the previous/gi)).toHaveLength(1);
+      }
+      expect(fake.received[0]?.query).toContain("workspaceOrError");
+    } finally {
+      fake.close();
     }
-    expect(fake.received[0]?.query).toContain("workspaceOrError");
+  },
+);
+
+it("masks credentials but preserves the exact audit setting on reload", async () => {
+  const fake = await startFakeDagster();
+  try {
+    const locationOrLoadError = failed(
+      "ingestion",
+      `${setting}: ${connection}`,
+    ).locationOrLoadError;
+    fake.replies.push({
+      body: { data: { reloaded: { __typename: "WorkspaceLocationEntry", locationOrLoadError } } },
+    });
+    const result = await dagsterPorts(fake.url).loads.reload({
+      location: "ingestion",
+      settled: () => false,
+    });
+    expect(!result.ok && result.reason).toContain(setting);
+    expect(!result.ok && result.reason).not.toMatch(/fake-login|fake-pass/);
   } finally {
     fake.close();
   }
