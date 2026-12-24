@@ -57,6 +57,7 @@ from dlt.sources.helpers.rest_client.auth import APIKeyAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
 
 from analytics_ingestion.kit.parse import json_object
+from analytics_ingestion.kit.redaction import redact_request
 from analytics_ingestion.kit.schema import DECLARED_ONLY, Fields, columns
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
@@ -292,7 +293,7 @@ def _answer(response: requests.Response, what: str) -> dict[str, object] | None:
     if not response.ok:
         raise RuntimeError(
             f"Northbeam refused the {what} with HTTP {response.status_code}: "
-            f"{response.text[:1000]}"
+            f"{redact_request(response.text, response.request)[:1000]}"
         )
     return json_object(cast(object, response.json()))
 

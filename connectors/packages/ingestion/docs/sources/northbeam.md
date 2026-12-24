@@ -53,7 +53,8 @@ in `rev` and `revFt` (`revenue`, `revenue_first_time`), accrual rows in
 and staging takes whichever the row has. Returning customers follow the same
 rule with `revRtn` and `revAttributedRtn`; `txnsRtn` counts repeat orders. Orders (`txns`, `txnsFt`) are
 filled in both modes. A refused export fails with Northbeam's own reason,
-such as a 422 listing the windows it accepts.
+such as a 422 listing the windows it accepts. The source masks any echoed
+API key before keeping the first 1,000 characters of the response.
 
 The table merges with dlt's delete-insert on `date`: every row of each day
 in the load replaces every older row of that day. An export's

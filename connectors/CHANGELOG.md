@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- GA4 and Northbeam mask credentials repeated in provider error messages.
+  No upgrade step.
+
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands
   in `connectors/` instead of `pipelines/`. Update automation to use `connectors.yml`,
