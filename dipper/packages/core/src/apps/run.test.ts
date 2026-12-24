@@ -11,6 +11,8 @@ const cube = fakeCube((fake) => {
     { name: "ads.platform", kind: "dimension", type: "string" },
     { name: "ads.buyer_email", kind: "dimension", type: "string", meta: { pii: true } },
     { name: "ads.day", kind: "dimension", type: "time" },
+    { name: "ads.live", kind: "segment" },
+    { name: "ads.paid", kind: "segment" },
   ]);
   fake.replies.push({
     annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
@@ -76,5 +78,75 @@ describe("rows that tie in a dataset's order", () => {
       order: [],
     };
     expect(await orderAsked(dataset)).toEqual([]);
+  });
+});
+
+describe("a table's totals", () => {
+  it("cover the same segments, filters, dates, and slice as its rows", async () => {
+    cube.replies.push({
+      annotation: { measures: {}, dimensions: {}, timeDimensions: {} },
+      data: [],
+    });
+    const app: App = {
+      id: "ads",
+      title: "Ads",
+      inputs: {
+        who: {
+          type: "select",
+          options: ["ads.paid", "ads.organic"],
+          multiple: true,
+          segments: true,
+        },
+      },
+      datasets: {
+        spend: {
+          measures: ["ads.spend"],
+          dimensions: ["ads.platform"],
+          segments: ["ads.live"],
+          segmentInputs: ["$who"],
+          timeDimension: {
+            dimension: "ads.day",
+            granularity: "day",
+            dateRange: { operator: "between", start: "2026-11-01", end: "2026-11-10" },
+          },
+          filters: [{ member: "ads.platform", operator: "set" }],
+          order: [["ads.spend", "desc"]],
+          limit: 5,
+        },
+      },
+      layout: [
+        {
+          id: "t",
+          type: "table",
+          dataset: "spend",
+          totals: true,
+          at: { x: 0, y: 0, w: 12, h: 16 },
+        },
+      ],
+    };
+    await runDataset(cube.as("sam@acme.com", repoDir), {
+      app,
+      dataset: "spend",
+      inputs: { who: ["ads.paid"] },
+      slice: [{ member: "ads.platform", value: "Meta" }],
+    });
+    const covered = {
+      segments: ["ads.live", "ads.paid"],
+      filters: [
+        { member: "ads.platform", operator: "set" },
+        { member: "ads.platform", operator: "equals", values: ["Meta"] },
+      ],
+    };
+    expect(cube.queries).toHaveLength(2);
+    const [rows, totals] = cube.queries;
+    expect(rows).toMatchObject({ ...covered, dimensions: ["ads.platform"], limit: 5 });
+    expect(totals).toMatchObject({
+      ...covered,
+      measures: ["ads.spend"],
+      timeDimensions: [{ dimension: "ads.day", dateRange: ["2026-11-01", "2026-11-10"] }],
+    });
+    expect(totals).not.toHaveProperty("dimensions");
+    expect(totals).not.toHaveProperty("order");
+    expect(totals).not.toHaveProperty("limit", 5);
   });
 });

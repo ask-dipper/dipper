@@ -266,7 +266,9 @@ async function runCube(
   const [main, prior, totals] = await Promise.all([
     load(plan.current),
     comparison && load(comparison.inputs),
-    purpose === "page" ? loadTotals(context, request, dataset, plan.current) : undefined,
+    purpose === "page"
+      ? loadTotals(context, request, dataset, plan.current, extraFilters)
+      : undefined,
   ]);
   const dates = datesOf(dataset, plan.current);
   const result: DatasetResult = {
@@ -303,12 +305,13 @@ async function loadTotals(
   request: DatasetRequest,
   grouped: CubeDataset,
   inputs: DatasetPlan["current"],
+  extraFilters: readonly Filter[],
 ): Promise<QueryResult["rows"][number] | undefined> {
   const dataset = totalsDataset(request.app, request.dataset, grouped);
   if (dataset === undefined) {
     return undefined;
   }
-  const result = await loadQuery(context.cube, loadRequest(context, dataset, inputs));
+  const result = await loadQuery(context.cube, loadRequest(context, dataset, inputs, extraFilters));
   return asRead(context, { dataset, inputs }, result, false).rows[0] ?? {};
 }
 

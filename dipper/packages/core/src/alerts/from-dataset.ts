@@ -4,6 +4,7 @@
 import { inputValues, type InputValue } from "../apps/inputs.ts";
 import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
 import { findDataset } from "../apps/run-find.ts";
+import { ungrouped } from "../apps/totals.ts";
 import {
   isDateInputRef,
   isDerived,
@@ -33,16 +34,6 @@ function checkable(app: App, name: string): CubeDataset {
   return dataset;
 }
 
-/** The dataset's measures, segments, and filters alone, so its query returns one row. */
-function ungrouped({ measures, segments, filters, segmentInputs }: CubeDataset): CubeDataset {
-  return {
-    ...(measures === undefined ? {} : { measures }),
-    ...(segmentInputs === undefined ? {} : { segmentInputs }),
-    ...(segments === undefined ? {} : { segments }),
-    ...(filters === undefined ? {} : { filters }),
-  };
-}
-
 function dateRangeOf(
   time: CubeDataset["timeDimension"],
   values: Readonly<Record<string, InputValue>>,
@@ -68,8 +59,8 @@ export function alertQueryOf(
 ): AlertQuery {
   const dataset = checkable(app, name);
   const values = inputValues(app, inputs, weekStart);
-  const query = cubeQuery(ungrouped(dataset), withoutDates(values), weekStart);
-  const time = dataset.timeDimension;
+  const { timeDimension: time, ...undated } = ungrouped(dataset);
+  const query = cubeQuery(undated, withoutDates(values), weekStart);
   const range = dateRangeOf(time, values);
   if (
     time === undefined ||
