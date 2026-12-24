@@ -90,7 +90,7 @@ Recovery depends on dlt's publication order and private layout, not just its
 API. **On every dlt upgrade**, before changing the pin, verify those
 assumptions against the candidate. Rerun all cases in the ingestion tests
 [test_load_interruptions.py](../../packages/ingestion/tests/test_load_interruptions.py)
-and `packages/ingestion/tests/test_first_extract.py`
+and [test_first_extract.py](../../packages/ingestion/tests/test_first_extract.py)
 with that version, including the tests that preserve uncertain duplicates,
 unknown files and pending work. Do not move the pin until they pass.
 If dlt gains equivalent public recovery, prefer it over maintaining this
