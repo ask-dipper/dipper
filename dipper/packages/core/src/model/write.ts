@@ -83,15 +83,15 @@ export interface MemberNode {
 /** Where the line an offset is on starts. */
 const lineStart = (text: string, offset: number): number => text.lastIndexOf("\n", offset - 1) + 1;
 
-/** One member of a cube's list, with the list and the key the list is written under. */
+/** One member of a cube, or cube of a file, with its list and the key the list is written under. */
 interface Found {
   readonly key: unknown;
   readonly items: YAMLSeq;
   readonly item: YAMLMap;
 }
 
-function findItem(cube: YAMLMap, list: string, name: string): Found {
-  const pair = cube.items.find(({ key }) => isScalar(key) && key.value === list);
+function findItem(holder: YAMLMap, list: string, name: string): Found {
+  const pair = holder.items.find(({ key }) => isScalar(key) && key.value === list);
   const items = pair?.value;
   if (pair !== undefined && isSeq(items) && items.flow !== true) {
     const item = items.items.find((each) => isMap(each) && each.get("name") === name);
@@ -102,7 +102,7 @@ function findItem(cube: YAMLMap, list: string, name: string): Found {
   throw unreadable(`has no ${name} in its ${list}, written as a list with one to a line`);
 }
 
-/** The splice that removes one item of a cube's list, or the whole list with it. */
+/** The splice that removes one item of the list, or the whole list with it. */
 function dropSplice(text: string, { key, items, item }: Found): Splice {
   // The last one takes the list's key with it: Cube doesn't read a list with nothing in it.
   const keyAt = isScalar(key) ? key.range?.[0] : undefined;
@@ -159,22 +159,22 @@ export function cubeMap(text: string, cubeName: string): Omit<MemberNode, "cube"
 
 /**
  * The file's text with the cube of this name taken out, with the comment lines written above it,
- * or undefined when it is the file's only cube, so the file goes with it. Throws invalid_file
+ * or undefined when the file holds nothing else, so the file goes with it. Throws invalid_file
  * where the file has no such cube, or doesn't write its cubes as a list with one to a line.
  */
 export function dropCube(text: string, cubeName: string): string | undefined {
-  const cubes = parseDocument(text).get("cubes", true);
-  const index = isSeq(cubes)
-    ? cubes.items.findIndex((item) => isMap(item) && item.get("name") === cubeName)
-    : -1;
-  const item = isSeq(cubes) ? cubes.items[index] : undefined;
-  if (!isSeq(cubes) || !isMap(item) || cubes.flow === true) {
-    throw unreadable(`has no cube named ${cubeName}, written in a list with one to a line`);
+  const { contents } = parseDocument(text);
+  if (!isMap(contents)) {
+    throw unreadable(`has no cube named ${cubeName}`);
   }
-  if (cubes.items.length === 1) {
-    return undefined;
+  const found = findItem(contents, "cubes", cubeName);
+  const { items, item } = found;
+  if (items.items.length === 1) {
+    // The file may hold views too, which stay.
+    const alone = contents.items.length === 1;
+    return alone ? undefined : applySplices(text, [dropSplice(text, found)]);
   }
-  const before = cubes.items[index - 1];
+  const before = items.items[items.items.indexOf(item) - 1];
   // What is written between the cube before it and this one is this one's own comment.
   const at = isMap(before) ? lineEnd(text, before) : lineStart(text, startOf(item));
   return applySplices(text, [{ at, drop: lineEnd(text, item) - at, text: "" }]);

@@ -1,5 +1,5 @@
 // Removing a cube (concept/metrics.md#removing-a-cube): only while nothing uses it. The file loses
-// the cube, or goes with it when it holds no other, Cube runs the model without it first, and the
+// the cube, or goes with it when it holds nothing else, Cube runs the model without it first, and the
 // change is committed as the person.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";

@@ -1,6 +1,7 @@
 // Removing a cube or a join (concept/metrics.md#removing-a-cube), over a made-up client repo and a
 // fake Cube.
-import { writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { resultOf } from "../command.ts";
@@ -62,4 +63,23 @@ describe("the metric Cube runs before a removal", () => {
     resultOf(await runCommand("cube.remove", { cube: "visits" }, who));
     expect(fake.queries).toMatchObject([{ measures: ["orders.count"] }]);
   });
+});
+
+it("keeps a view written in the file of the cube it removes", async () => {
+  const view = `views:
+  # Orders, for everyone.
+  - name: overview
+    cubes:
+      - join_path: orders
+        includes: [count]
+`;
+  const file = "model/cubes/stock.yml";
+  const { repoDir, who } = await omar({
+    "stock.yml": `# Stock.\ncubes:\n  - name: stock\n    sql_table: lake.marts.fct_stock\n\n${view}`,
+  });
+  resultOf(await runCommand("cube.remove", { cube: "stock" }, who));
+  expect(await readFile(join(repoDir, file), "utf8")).toBe(`# Stock.\n\n${view}`);
+  fake.replies.push(cubeReply([]));
+  resultOf(await runCommand("cube.remove", { cube: "visits" }, who));
+  expect(existsSync(join(repoDir, "model/cubes/visits.yml"))).toBe(false);
 });
