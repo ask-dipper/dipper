@@ -27,7 +27,7 @@ type Loads = readonly OneLoad[];
 function eligible(loads: Loads): Choice[] {
   return loads.flatMap((load) =>
     load.schedules.flatMap((schedule) =>
-      schedule.calendar
+      schedule.calendar && schedule.switchable !== false
         ? [
             {
               key: rowKey(load.name, schedule.name),

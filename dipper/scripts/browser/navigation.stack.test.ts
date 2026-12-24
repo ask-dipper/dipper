@@ -1,7 +1,22 @@
 // Browser E2E: Home, Apps, Data, Settings, and role/group access boundaries against
 // the real web server, built UI, and Acme's live Cube.
-import { describe, expect, test } from "bun:test";
-import { openBrowser } from "../test/browser.ts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, onTestFinished, test } from "bun:test";
+import { readTestStack } from "@dipper/core";
+import { startTestServer } from "@dipper/server/testing";
+import type { Page } from "playwright";
+import { openBrowser, openTestPage } from "../test/browser.ts";
+
+/** Counts the times this page asks who is signed in. */
+function sessionReads(page: Page): () => number {
+  let reads = 0;
+  page.on("request", (request) => {
+    reads += new URL(request.url()).pathname === "/api/session" ? 1 : 0;
+  });
+  return () => reads;
+}
 
 describe("browser navigation and access boundaries", () => {
   test("loads Home and navigates to Apps", async () => {
@@ -80,5 +95,31 @@ describe("browser navigation and access boundaries", () => {
       .waitFor({ timeout: 20_000 });
 
     expect(browser.errors).toEqual([]);
+  }, 120_000);
+
+  // index.html asks before the code has loaded, and the page takes that answer.
+  test("asks for the session once per page load, signed in, signed out and with the picker", async () => {
+    const browser = await openBrowser({ email: "sam@acme.com" });
+    const reads = sessionReads(browser.page);
+    await browser.goto("/apps/weekly-sales");
+    await browser.page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 45_000 });
+    expect(reads()).toBe(1);
+    await browser.context.clearCookies();
+    await browser.goto("/");
+    await browser.page.getByRole("textbox", { name: /email/i }).waitFor({ timeout: 20_000 });
+    expect(reads()).toBe(2);
+
+    const dataDir = await mkdtemp(join(tmpdir(), "dipper-browser-e2e-"));
+    onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+    const { origin } = await startTestServer(
+      {},
+      { ...readTestStack(), dataDir, webUrl: "http://127.0.0.1:0" },
+    );
+    const page = await openTestPage();
+    const pickerReads = sessionReads(page);
+    await page.goto(`${origin}/apps/weekly-sales?as=sam@acme.com`);
+    await page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 20_000 });
+    expect(await page.getByText("Viewing as").count()).toBe(1);
+    expect(pickerReads()).toBe(1);
   }, 120_000);
 });

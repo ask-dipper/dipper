@@ -132,7 +132,7 @@ describe("code runs in Docker", () => {
           converse(sandbox, {
             code: "pass",
             call: async () => Promise.resolve({ ok: true, result: {} }),
-            limits: { ms: 100, calls: 1, bytesIn: 1024, bytesOut: 1024 },
+            limits: { ms: 100, waitMs: 0, calls: 1, bytesIn: 1024, bytesOut: 1024 },
           }),
         )
       ).message,

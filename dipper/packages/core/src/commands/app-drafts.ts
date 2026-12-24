@@ -28,7 +28,7 @@ import {
   type DraftBody,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
-import { checkPicker, filterCatalog } from "./app-filters.ts";
+import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
 import { recipeOps, recipeSources } from "../apps/recipes/expand.ts";
 import { isRecipe } from "../apps/recipes/recipe.ts";
@@ -56,6 +56,12 @@ const Version = Type.Optional(
 const WHO =
   "Any editor who can see the app can, unless it is locked. Viewers keep seeing the published app until someone publishes.";
 
+/**
+ * A change needs Cube's catalog to be checked, and the repo's write lock is held. Cube can take
+ * seconds, so the change lets go of the lock, reads the catalog, and starts over.
+ */
+class CatalogNeeded extends Error {}
+
 /** Applies the ops to the app's draft, all or none, and returns the draft. */
 async function editDraft(
   context: Context,
@@ -64,18 +70,27 @@ async function editDraft(
   version?: number,
 ): Promise<DraftView> {
   const planned = await plannedOps(context, ops);
-  await changeAppDraft(
-    context,
-    id,
-    async (draft, { code }) => {
-      const plain = planned(draft, code);
-      const entries = entriesOf(context, plain);
-      return plain.some(needsPicker)
-        ? checkedEntries(context, draft, entries, code)
-        : withEntries(context, draft, entries, code);
-    },
-    version,
-  );
+  const change = async (catalog?: Catalog): Promise<number> =>
+    changeAppDraft(
+      context,
+      id,
+      (draft, { code }) => {
+        const plain = planned(draft, code);
+        const entries = entriesOf(context, plain);
+        return plain.some(needsPicker)
+          ? checkedEntries(context, { draft, code }, entries, catalog)
+          : withEntries(context, draft, entries, code);
+      },
+      version,
+    );
+  try {
+    await change();
+  } catch (error) {
+    if (!(error instanceof CatalogNeeded)) {
+      throw error;
+    }
+    await change(await filterCatalog(context));
+  }
   return readDraftView(context, id);
 }
 
@@ -115,13 +130,13 @@ async function plannedOps(
   };
 }
 
-async function checkedEntries(
+/** The draft with the entries added. Throws CatalogNeeded when one needs a catalog not given. */
+function checkedEntries(
   context: Context,
-  draft: DraftBody,
-  entries: DraftEntry[],
-  code: CodeFiles,
-) {
-  let catalog;
+  { draft, code }: { readonly draft: DraftBody; readonly code: CodeFiles },
+  entries: readonly DraftEntry[],
+  catalog: Catalog | undefined,
+): DraftBody {
   let current = draft;
   for (const entry of entries) {
     const next = withEntries(context, current, [entry], code);
@@ -130,7 +145,9 @@ async function checkedEntries(
       const app = appOf(context, read);
       // An options edit may be a plain static list, which doesn't need Cube at all.
       if (entry.op.op !== "input.update" || segmentOptions(app.inputs?.[entry.op.name])) {
-        catalog ??= await filterCatalog(context);
+        if (catalog === undefined) {
+          throw new CatalogNeeded();
+        }
         checkPicker(app, catalog, entry.op);
       }
     }

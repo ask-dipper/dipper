@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { failure } from "../test/command-error.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
-import { runSql } from "./run-sql.ts";
+import { runSql } from "../test/sql.ts";
 
 const weeks: QueryResult & { columns: [Column, Column, Column] } = {
   columns: [

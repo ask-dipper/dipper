@@ -143,7 +143,12 @@ function tagProblems({ startable_jobs: job, schedule_tags: schedule }: Published
                 [schedule.time_setting]: "sources.orders.schedule.at",
                 [schedule.calendar]: "{}",
               }),
-              scheduleState: { id: "id", status: "STOPPED" },
+              scheduleState: {
+                id: "id",
+                status: "STOPPED",
+                hasStartPermission: true,
+                hasStopPermission: true,
+              },
               futureTicks: { results: [] },
             },
           ],

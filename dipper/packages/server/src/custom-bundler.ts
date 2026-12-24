@@ -13,10 +13,9 @@ import {
   type CustomBundleOutput,
   type CustomBundler,
 } from "@dipper/core";
-import { build, type Plugin } from "vite";
+import type { build, Plugin } from "vite";
 import { buildError, ENTRY, WORK_FOLDER } from "./custom-build-errors.ts";
 import { writeCode } from "./custom-files.ts";
-import { loopGuards } from "./custom-loops.ts";
 import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
@@ -385,6 +384,8 @@ function authorPath(realRoot: string, id: string): string | undefined {
 }
 
 async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
+  // Vite is slow to load, and a server that starts may never compile an app.
+  const [vite, { loopGuards }] = await Promise.all([import("vite"), import("./custom-loops.ts")]);
   const workDir = await mkdtemp(join(tmpdir(), WORK_FOLDER));
   try {
     await writeCode(workDir, input.files);
@@ -392,7 +393,7 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
     const entryFile = join(realRoot, ENTRY);
     const { kind } = input;
     await writeFile(entryFile, entrySource(input), "utf8");
-    const result = await build({
+    const result = await vite.build({
       root: realRoot,
       configFile: false,
       mode: "production",

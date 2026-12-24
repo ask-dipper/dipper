@@ -1,14 +1,11 @@
 // The client's Cube model as its YAML files say it, model/cubes/*.yml in the client repo, for
 // adding a metric (concept/metrics.md#adding-a-metric). Cube answers what a person can query;
 // only the files say how a member is calculated and which groups each cube's policy names.
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing, repoText, type RepoFile } from "../repo/files.ts";
-import { parsedFiles } from "../repo/parsed-files.ts";
-import { checkYaml } from "../parse.ts";
+import { liveFiles, namesUnder, perFile, type LiveFile } from "../repo/live-files.ts";
+import { checkRead, readYaml, type Checked } from "../parse.ts";
 
 /** Where a client repo keeps its cubes. */
 const MODEL_DIR = "model/cubes";
@@ -93,47 +90,57 @@ export interface Located {
 
 export type ModelEdits = ReadonlyMap<string, string | undefined>;
 
-/** A model folder's YAML files, with the proposed edits in place of their live files. */
+/**
+ * A model folder's YAML files, with the proposed edits in place of their live files. An edited file
+ * is a new object each time, so nothing worked out from it is ever kept for the live one.
+ */
 export async function modelFiles(
   repoDir: string,
   dir: string,
   edits?: ModelEdits,
-): Promise<RepoFile[]> {
-  const names = await readdir(join(repoDir, dir), { recursive: true }).catch(
-    ifMissing<string[]>([]),
-  );
+): Promise<LiveFile[]> {
+  const names = await namesUnder(repoDir, dir);
   const paths = new Set([...names.map((name) => `${dir}/${name}`), ...(edits?.keys() ?? [])]);
   const files = [...paths].filter((file) => file.startsWith(`${dir}/`) && /\.ya?ml$/.test(file));
-  const sources = await Promise.all(
-    files.sort().map(async (file) => ({
-      file,
-      text: edits?.has(file) === true ? edits.get(file) : await repoText(repoDir, file),
-    })),
+  const live = await liveFiles(
+    repoDir,
+    files.filter((file) => edits?.has(file) !== true),
   );
-  return sources.flatMap(({ file, text }) => (text === undefined ? [] : [{ file, text }]));
+  const edited = [...(edits ?? [])].flatMap(([file, text]) =>
+    text === undefined || !files.includes(file) ? [] : [{ file, text }],
+  );
+  return [...live, ...edited].sort((a, b) => (a.file < b.file ? -1 : 1));
 }
 
-const publishedCubes = parsedFiles<ModelCube[]>();
+/** One parse of a model file, which each reader checks for the parts it reads. */
+export const modelYaml = perFile(({ text }) => readYaml(text));
 
-/** Every cube in the client repo's YAML model files. Throws when a file can't be read as cubes. */
+const publishedCubes = perFile((entry) => cubesOf(entry.file, modelYaml(entry)));
+
+/**
+ * Every cube in the client repo's YAML model files. Throws when a file can't be read as cubes.
+ * Requests share the cubes, which are frozen: copy one to change it.
+ */
 export async function readModel(repoDir: string, edits?: ModelEdits): Promise<Located[]> {
-  return (await modelFiles(repoDir, MODEL_DIR, edits)).flatMap(({ file, text }) => {
-    if (edits?.has(file) === true) {
-      return cubesIn(file, text);
-    }
-    // Clone only the definitions. Copying a Located[] also copies the full text for every cube.
-    const cubes = publishedCubes([repoDir, file], text, () => parseCubes(file, text));
-    return cubes.map((cube) => ({ file, text, cube }));
-  });
+  return cubesInFiles(await modelFiles(repoDir, MODEL_DIR, edits));
+}
+
+/** The cubes in those of the model's files that define cubes, as readModel gives them. */
+export function cubesInFiles(files: readonly LiveFile[]): Located[] {
+  return files
+    .filter(({ file }) => file.startsWith(`${MODEL_DIR}/`))
+    .flatMap((entry) =>
+      publishedCubes(entry).map((cube) => ({ file: entry.file, text: entry.text, cube })),
+    );
 }
 
 /** The cubes one model file's text defines. Throws when it can't be read as cubes. */
 export function cubesIn(file: string, text: string): Located[] {
-  return parseCubes(file, text).map((cube) => ({ file, text, cube }));
+  return cubesOf(file, readYaml(text)).map((cube) => ({ file, text, cube }));
 }
 
-function parseCubes(file: string, text: string): ModelCube[] {
-  const checked = checkYaml(CubeFile, text, {});
+function cubesOf(file: string, read: Checked<unknown>): ModelCube[] {
+  const checked = checkRead(CubeFile, read, {});
   if ("problems" in checked) {
     throw new CommandError(
       "invalid_file",

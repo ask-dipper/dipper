@@ -14,6 +14,7 @@ import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
 import { When } from "../../components/as-of-time.tsx";
 import type { RunActions } from "./run-details.tsx";
+import { Problem } from "../../states/problem.tsx";
 
 /** What a developer does from a row, once they have asked to. */
 export interface LoadEdits {
@@ -220,9 +221,20 @@ function Often(props: OftenProps): ReactNode {
   if (schedule === undefined) {
     return <Unscheduled {...props} />;
   }
-  if (edits === undefined) {
-    return <HowOftenWord schedule={schedule} />;
-  }
+  return edits === undefined || schedule.switchable === false ? (
+    <HowOftenWord schedule={schedule} />
+  ) : (
+    <ChangeOften load={load} schedule={schedule} edits={edits} />
+  );
+}
+
+interface ChangeOftenProps {
+  readonly load: OneLoad;
+  readonly schedule: LoadSchedule;
+  readonly edits: LoadEdits;
+}
+
+function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
   const key = rowKey(load.name, schedule.name);
   const { manage } = edits;
   const state = edits.schedules.get(key);
@@ -244,9 +256,7 @@ function Often(props: OftenProps): ReactNode {
       />
       {state?.error === undefined ? null : (
         <div className="whitespace-normal wrap-anywhere text-[13px] leading-5">
-          <span role="alert" className="text-bad">
-            {state.error}
-          </span>{" "}
+          <Problem inline text={state.error} />{" "}
           <button
             type="button"
             className="font-medium underline underline-offset-2"

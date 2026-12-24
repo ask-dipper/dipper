@@ -1,6 +1,8 @@
 // The GraphQL Dipper sends Dagster (dagster/client.ts). Dagster calls a job a pipeline and an op a
 // solid in this API.
 
+// hasStartPermission and hasStopPermission say whether this connection may switch the schedule
+// (docs/dagster-conventions.md#a-start-only-connection).
 // What Dipper reads of a job: its tags, its last run, its schedules' next ticks, and what its ops
 // can be configured with.
 // The newest runs of a job or of one schedule: the last one, and enough to say how long they take.
@@ -18,7 +20,7 @@ const JOB = `
       executionTimezone
       description
       tags { key value }
-      scheduleState { id status ${RUNS} }
+      scheduleState { id status hasStartPermission hasStopPermission ${RUNS} }
       futureTicks(limit: 1) { results { timestamp } }
     }
     solidHandles {

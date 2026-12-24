@@ -33,6 +33,9 @@ rules apply here too.
   review, and issue filing. `privacy/` masks sensitive text, `schema/` explains union errors,
   and `web/` holds page addresses and the web reader. `typesafe/` is the client for TypeSafe's
   decision model, and `auto-allow.ts` says which commands the chat may run unasked on its yes.
+- `native/` finds the optional Rust library (`file.ts`), whose sources are in the package's own
+  `native/`, and gets it for `pnpm setup:native` (`setup.ts`, `download.ts`). Every caller keeps a
+  TypeScript way to do the same work.
 - Four small helpers serve several subsystems from the root. `kept.ts` checks for a configured
   store, `listed.ts` formats lists in sentences, `json.ts` reads JSON and values of no known shape,
   and `upstream.ts` handles timeouts and failures for service clients.

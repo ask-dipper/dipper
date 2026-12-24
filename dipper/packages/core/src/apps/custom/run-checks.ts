@@ -6,7 +6,7 @@ import { storeOf } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { pageTarget } from "../capture-target.ts";
-import type { Capture } from "../render.ts";
+import type { RenderTarget } from "../render.ts";
 import { readCustomPackage } from "./draft.ts";
 import { packageHashOf } from "./files.ts";
 import { interact } from "./interact.ts";
@@ -17,9 +17,7 @@ import { isInteraction, savedPaths } from "./saved-checks.ts";
 import type { CustomPackageView } from "./schema.ts";
 import { unitTestProblems } from "./unit-tests.ts";
 
-type Target = Pick<Capture, "url" | "renderToken" | "signal">;
-
-/** Each check opens a browser of its own, so only a few run at once. */
+/** Each check waits its turn for a browser of its own, so only a few line up at once. */
 const AT_ONCE = 3;
 const MISSING = "Saved checks need Dipper's web server (DIPPER_WEB_URL).";
 
@@ -63,14 +61,14 @@ export async function verifyVersion(
   }
 }
 
-function testTarget(context: Context, app: App, test: string): Target {
+function testTarget(context: Context, app: App, test: string): RenderTarget {
   const target = pageTarget(app, new URLSearchParams({ draft: "1", test }), context, MISSING);
   const url = new URL(target.url);
   url.pathname = `/api/custom-apps/${app.id}/frame`;
   return { ...target, url: url.href, ...stopsWith(context) };
 }
 
-function stopsWith({ signal }: Context): Pick<Target, "signal"> {
+function stopsWith({ signal }: Context): Pick<RenderTarget, "signal"> {
   return signal === undefined ? {} : { signal };
 }
 

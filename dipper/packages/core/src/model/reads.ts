@@ -29,19 +29,45 @@ export function tablesOf(cube: ModelCube): string[] {
   return [reads.table, ...reads.lookups.map(({ table }) => table)].filter((table) => table !== "");
 }
 
+/** The names looked for in a cube's SQL so far, and those it has as a word, all lowercased. */
+interface Scan {
+  readonly asked: ReadonlySet<string>;
+  readonly found: ReadonlySet<string>;
+}
+
+// A cube can hold megabytes of SQL, so look through it once for each name, not once a request.
+const scans = new WeakMap<ModelCube, Scan>();
+
+/** Past this many names, keep only the ones asked for last. */
+const MAX_ASKED = 10_000;
+
+/** Which lowercased names a cube's table and SQL have, perhaps with others asked for before. */
+function namesFound(cube: ModelCube, names: readonly string[]): ReadonlySet<string> {
+  const last = scans.get(cube);
+  if (last !== undefined && names.every((name) => last.asked.has(name))) {
+    return last.found;
+  }
+  // Look for the earlier names again too, so callers with different lists don't take turns.
+  const both = new Set([...names, ...(last?.asked ?? [])]);
+  const asked = both.size > MAX_ASKED ? new Set(names) : both;
+  const words = martWords([...asked])(`${cube.sql_table ?? ""} ${cube.sql ?? ""}`);
+  const found = new Set(words.filter((word) => asked.has(word)));
+  // Only a frozen cube, as each one from readModel is, can't get other SQL later.
+  if (Object.isFrozen(cube)) {
+    scans.set(cube, { asked, found });
+  }
+  return found;
+}
+
 /** Metadata and lookup names are exact. SQL words match every spelling
  * in the catalog, including when the catalog itself differs only in case. */
-function matchesIn(
-  cube: ModelCube,
-  names: ReadonlyMap<string, string[]>,
-  words: (sql: string) => string[],
-): Set<string> {
+function matchesIn(cube: ModelCube, names: ReadonlyMap<string, string[]>): Set<string> {
   const matches = new Set(lookupsIn(cube)?.lookups.map(({ mart }) => mart));
   const declared = declaredMartOf(cube);
   if (declared !== undefined) {
     matches.add(declared);
   }
-  for (const word of words(`${cube.sql_table ?? ""} ${cube.sql ?? ""}`)) {
+  for (const word of namesFound(cube, [...names.keys()])) {
     for (const name of names.get(word) ?? []) {
       matches.add(name);
     }
@@ -50,7 +76,7 @@ function matchesIn(
 }
 
 /** Match the table and SQL once per cube, even for a list of hundreds of
- * models. Return each matching cube once in model order. */
+ * models and a request that comes again. Return each matching cube once in model order. */
 export function cubesByMart(
   model: readonly Located[],
   marts: readonly string[],
@@ -63,9 +89,8 @@ export function cubesByMart(
     return on;
   }
   const names = Map.groupBy(on.keys(), (name) => name.toLowerCase());
-  const words = martWords([...names.keys()]);
   for (const { cube } of model) {
-    for (const name of matchesIn(cube, names, words)) {
+    for (const name of matchesIn(cube, names)) {
       on.get(name)?.push(cube);
     }
   }

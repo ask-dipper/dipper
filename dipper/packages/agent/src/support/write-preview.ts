@@ -19,10 +19,11 @@ export async function previewForWorkspace(
   if (!command || !mayRun(as.person, command) || !Value.Check(command.input, input.input)) {
     return null;
   }
-  const { title, sheets, summary } = await hostedPreview(as, input.name, input.input);
+  const { title, sheets, summary, refusal } = await hostedPreview(as, input.name, input.input);
   return {
     ...(title === undefined ? {} : { title }),
     ...(summary === undefined ? {} : { summary }),
+    ...(refusal === undefined ? {} : { refusal }),
     ...(sheets === undefined ? {} : { sheets: [...sheets] }),
   };
 }

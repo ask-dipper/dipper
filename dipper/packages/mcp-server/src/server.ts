@@ -12,7 +12,7 @@ import {
   type Surface,
 } from "@dipper/core";
 import { McpServer } from "@modelcontextprotocol/server";
-import { serverInstructions } from "./instructions.ts";
+import { INDEX_LIMIT, serverInstructions } from "./instructions.ts";
 import { addSkillPrompts } from "./prompts.ts";
 import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } from "./tools.ts";
 
@@ -44,15 +44,12 @@ async function buildServer(
 ): Promise<McpServer> {
   const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
   const ready = "error" in opened ? undefined : opened.context;
-  const profile =
-    ready?.surface.name === "mcp" && ready.surface.profile === "developer"
-      ? "developer"
-      : "analyst";
-  const commandIndex = ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS);
+  const commandIndex =
+    ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS, INDEX_LIMIT);
   const scripts = ready?.sandbox !== undefined;
   const instructions = serverInstructions(brandContext, person?.scope, { commandIndex, scripts });
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, profile, context, viewHtml });
+  registerTools(server, { person, context, viewHtml });
   await addSkillPrompts(server, context);
   return server;
 }

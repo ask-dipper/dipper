@@ -120,3 +120,25 @@ describe("the registry's commands that start a run", () => {
     expect(odd.map(({ name }) => name)).toEqual([]);
   });
 });
+
+describe("the registry's commands that a worker thread may run", () => {
+  it("only read, for anyone on the web, and need nothing that a worker lacks", () => {
+    const threaded = commands.filter(({ thread }) => thread === true);
+    expect(threaded.map(({ name }) => name)).toContain("app.get");
+    const odd = threaded.filter(
+      ({ effects, chatOnly, agentsOnly, webSession }) =>
+        effects !== "read" || chatOnly === true || agentsOnly === true || webSession === true,
+    );
+    expect(odd.map(({ name }) => name)).toEqual([]);
+  });
+
+  // Each parses SQL in DuckDB, writes the Home mirror, opens a secret, checks code, or keeps
+  // something on the main thread.
+  it.each([
+    ...["warehouse.query", "warehouse.catalog", "home.metric.run", "app.workbook.read"],
+    ...["app.custom.bundle", "app.component.bundle", "app.check", "ai.settings.get", "mcp.list"],
+  ])("leave out %s", (name) => {
+    expect(commands.find((command) => command.name === name)).toMatchObject({ effects: "read" });
+    expect(commands.find((command) => command.name === name)?.thread).toBeUndefined();
+  });
+});

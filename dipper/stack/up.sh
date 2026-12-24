@@ -2,7 +2,19 @@
 # `pnpm stack`: starts the local stack (compose.yaml) for the client stack/client.sh chose. For
 # Acme it first loads the lake in ~/.dipper/acme and makes Acme's repo there. Another client's
 # folder is used in place: nothing here copies, resets, or writes to it.
+# `pnpm demo` starts it with --no-sandbox, then builds that image with --sandbox-only while the
+# demo already runs.
 set -euo pipefail
+
+# The image each code run and statistics call starts from (concept/sandbox.md). Nothing runs from
+# it until code.run or a stats command.
+build_sandbox() {
+  docker build "$@" --tag "$DIPPER_SANDBOX_IMAGE" --file stack/sandbox/Dockerfile .
+}
+if [[ ${1:-} == --sandbox-only ]]; then
+  build_sandbox --progress plain
+  exit 0
+fi
 
 node packages/core/src/stack-database.ts "$DIPPER_STACK_PASSWORD_FILE"
 
@@ -27,6 +39,6 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
 else
   "${start[@]}"
 fi
-# The image each code run and statistics call starts from (concept/sandbox.md). Nothing runs from
-# it until code.run or a stats command.
-docker build --quiet --tag "$DIPPER_SANDBOX_IMAGE" --file stack/sandbox/Dockerfile . >/dev/null
+if [[ ${1:-} != --no-sandbox ]]; then
+  build_sandbox --quiet >/dev/null
+fi

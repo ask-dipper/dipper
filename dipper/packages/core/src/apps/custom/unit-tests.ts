@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
-import { runTestPage, type Capture } from "../render.ts";
+import { runTestPage, type RenderTarget } from "../render.ts";
 
 /** How long one test file may take once its page is open. */
 const FILE_TIMEOUT = 15_000;
@@ -38,9 +38,7 @@ function problemsIn(report: string): string[] {
 }
 
 /** Why the file's tests fail, or nothing when all pass. Throws when they couldn't run. */
-export async function unitTestProblems(
-  target: Pick<Capture, "url" | "renderToken" | "signal">,
-): Promise<string[]> {
+export async function unitTestProblems(target: RenderTarget): Promise<string[]> {
   const { status, refusal, report } = await runTestPage(target, FILE_TIMEOUT);
   if (status === 400) {
     // The server answers 400 when the test file or the app code it imports doesn't compile.

@@ -171,7 +171,7 @@ export interface SqlContext {
 
 /** How a member's or a cube's name is found, and what takes its place in a rename. */
 export interface Refs {
-  /** The full name in any text. It is global, so look with `namesDotted`: `test` keeps its place. */
+  /** The full name in any text. It is global, so look with `textUses`: `test` keeps its place. */
   readonly dotted: RegExp;
   readonly put: string;
   /** Flat DuckDB column names, lowercased, to their new names. `source` drops those it doesn't name. */
@@ -203,8 +203,12 @@ export function cubeRefs(target: CubeTarget, toCube = target.cube): Refs {
   };
 }
 
-/** Whether a text names it by its full name, such as orders.count. */
-export const namesDotted = (text: string, { dotted }: Refs): boolean => text.search(dotted) !== -1;
+/**
+ * Whether a text names it by its full name, such as orders.count, with or without a granularity.
+ * An app's derived SQL needs no look of its own: it can only read a column of a dataset in the
+ * same file, and that dataset names the member in full.
+ */
+export const textUses = (text: string, { dotted }: Refs): boolean => text.search(dotted) !== -1;
 
 /** Every name in a DuckDB SQL string, lowercased, outside its strings, comments, and parameters. */
 function* namesIn(sql: string): Generator<{ name: string; at: number; end: number }> {
@@ -401,18 +405,6 @@ export function datasetNamesInYaml(text: string): ReadonlySet<string> {
   return new Set((yamlDatasetsMap(text)?.items ?? []).flatMap((pair) => keyOf(pair) ?? []));
 }
 
-/** Whether a file outside the model names it: dotted, by granularity, or in flat derived SQL. */
-export function textUses(text: string, refs: Refs): boolean {
-  if (namesDotted(text, refs)) {
-    return true;
-  }
-  const { entries, datasets } = derivedSqlInYaml(text);
-  return entries.some(
-    ({ node, upstreamText }) =>
-      typeof node.value === "string" && usesFlatSql(node.value, refs.flat(upstreamText), datasets),
-  );
-}
-
 /** Renames it in any file outside the model: dotted, granularity keys, and derived SQL. */
 export function renameInText(text: string, refs: Refs): string {
   return rewriteDerivedYamlSql(text, refs.flat).replaceAll(refs.dotted, refs.put);
@@ -420,7 +412,7 @@ export function renameInText(text: string, refs: Refs): string {
 
 /** Whether a plain DuckDB SQL string (alert.sql or derived op sql) names it. */
 export function sqlUses(sql: string, refs: Refs, { source, skip }: SqlContext = {}): boolean {
-  return namesDotted(sql, refs) || usesFlatSql(sql, refs.flat(source), skip);
+  return textUses(sql, refs) || usesFlatSql(sql, refs.flat(source), skip);
 }
 
 /** Renames it in a plain DuckDB SQL string (alert.sql or derived op sql). */

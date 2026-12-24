@@ -113,6 +113,17 @@ function dataRoutes(session: Session): Route[] {
   return layers ? routes.map((route) => ({ ...route, page: layered(route.page) })) : routes;
 }
 
+/**
+ * An app's page asks for its code only once the session is known. Its address already says it
+ * will, so main.tsx starts the download here. Only code: reading the app counts as a visit.
+ */
+export function startPageCode(pathname: string): void {
+  if (pathname.startsWith("/apps/")) {
+    // The page's own import reports a failure.
+    import("./pages/app/opened-app.tsx").catch(() => undefined);
+  }
+}
+
 /** Where a provider sends someone back after they sign in to an MCP server the chat uses. */
 const MCP_RETURN = "/connect/mcp";
 

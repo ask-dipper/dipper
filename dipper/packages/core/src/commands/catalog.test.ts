@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
 import { commandsOn, runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { compactCommandIndex } from "./catalog.ts";
 import { clientRepo } from "./client-repo.ts";
 
 const fake = fakeCube();
@@ -106,4 +107,13 @@ describe("catalog batch lookup", () => {
     expect(dbtText).not.toContain('"name":"dbt.draft"');
     expect(dbtText).not.toContain('"name":"dbt.edit"');
   });
+});
+
+it("names only the groups once the command index is over its limit", () => {
+  const offered = commandsOn({ name: "mcp" });
+  const whole = compactCommandIndex(offered);
+  expect(compactCommandIndex(offered, new Set(), whole.length)).toBe(whole);
+  const short = compactCommandIndex(offered, new Set(), whole.length - 1);
+  expect(short).toMatch(/^Command groups, which command\.list opens: .*\bapp\b/u);
+  expect(short).not.toContain("app.list");
 });

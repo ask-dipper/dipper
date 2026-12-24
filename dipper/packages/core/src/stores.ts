@@ -16,7 +16,7 @@ import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
-import { usageLog, type UsageStore } from "./usage/store.ts";
+import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
@@ -24,8 +24,8 @@ import type { Config } from "./config.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
-/** Told of a failure nothing waits on: a usage write, or a dropped idle connection. */
-type Report = (error: unknown) => void;
+/** Told of a failure nothing waits on: lost usage events, or a dropped idle connection. */
+type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
 type DomainStores = Omit<Stores, "usage" | "homeMirror"> & { readonly usage: UsageStore };
@@ -76,6 +76,8 @@ export interface DatabaseOptions {
    * database isn't behind, and stack.migrate applies them (storeMigration).
    */
   readonly makeTables?: boolean;
+  /** The most connections to open at a time, for a thread that is one of several. */
+  readonly connections?: number;
 }
 
 /**
@@ -118,7 +120,7 @@ export async function postgresStores(
   report: Report,
   options: DatabaseOptions = {},
 ): Promise<OpenStores> {
-  return sqlStores(postgres(databaseUrl, report), report, options);
+  return sqlStores(postgres(databaseUrl, report, options.connections), report, options);
 }
 
 /**

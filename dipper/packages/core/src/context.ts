@@ -401,7 +401,7 @@ export async function contextFor(
   return {
     person,
     surface,
-    cube: cubeForRequest(config.cube),
+    cube: { ...cubeForRequest(config.cube), owner: person.email },
     // Code runs and statistics each start a container (concept/sandbox.md).
     ...(config.sandbox === undefined
       ? config.sandboxUnavailable === undefined
@@ -429,9 +429,10 @@ export async function contextFor(
     toolkitNotes: config.connectorsChangelog,
     schedule: options.schedule,
     migrateStores: options.migrateStores,
-    features: featuresOf(config, {
-      chat: chatOffReason(clientConfig.models, options.aiCatalog?.pinnedModel) === undefined,
-    }),
+    features: () =>
+      featuresOf(config, {
+        chat: chatOffReason(clientConfig.models, options.aiCatalog?.pinnedModel) === undefined,
+      }),
   };
 }
 

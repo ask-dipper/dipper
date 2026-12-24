@@ -5,7 +5,7 @@ import { useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
-import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { ACME_LOADS, HEALTH_NOW, START_ONLY_LOADS } from "../../../../stories/sample-health.ts";
 import {
   KLAVIYO_CHECK,
   KLAVIYO_DRAFT,
@@ -21,6 +21,7 @@ import {
   ACME_RUNS,
   FIVE_MINUTE_RUNS,
   MANY_HISTORY_BATCHES,
+  START_ONLY_RUNS,
 } from "../../../../stories/sample-runs.ts";
 import { DataHealthPage } from "./data-health.tsx";
 
@@ -48,6 +49,17 @@ export const RunsAndLoads: Story = {};
 /** A developer, who picks how often each schedule runs, or Off to stop it, and starts a run. */
 export const ChangingSchedules: Story = {
   args: { runsLoads: true },
+};
+
+/** A connected Dagster that only starts loads: Run now stays, and each schedule is plain words. */
+export const StartOnly: Story = {
+  args: {
+    runsLoads: true,
+    api: sampleApi({
+      listLoads: async () => Promise.resolve(START_ONLY_LOADS),
+      runHistory: async () => Promise.resolve(START_ONLY_RUNS),
+    }),
+  },
 };
 
 /** A connected scheduler advertises a preset or an existing calendar on each editable row. */

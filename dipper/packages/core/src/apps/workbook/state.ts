@@ -76,7 +76,7 @@ export async function publishedView(
   const revision = app.workbook.revision + (await extraVersion(context, app));
   const workbook = await materialize(context, app.id, { ...app.workbook, revision });
   const outputs = workbook.ranges
-    ? outputsOf(await evaluate(workbook), await consumers(context, app.id))
+    ? outputsOf(await evaluate(context, workbook), await consumers(context, app.id))
     : undefined;
   return { app: { ...app, workbook }, outputs };
 }

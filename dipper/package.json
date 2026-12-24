@@ -15,9 +15,10 @@
     }
   },
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks && pnpm setup:duckdb",
-    "setup:native": "node packages/core/src/cube/build-native.ts",
-    "setup:duckdb": "uv run --locked python -c \"import duckdb; [duckdb.install_extension(e) for e in ('ducklake', 'postgres', 'httpfs')]\"",
+    "pnpm:devPreinstall": "bash scripts/preflight.sh install",
+    "prepare": "git config core.hooksPath .githooks && bash scripts/setup-duckdb.sh --optional",
+    "setup:native": "NODE_USE_ENV_PROXY=1 node scripts/setup-native.ts",
+    "setup:duckdb": "bash scripts/setup-duckdb.sh",
     "dipper": "node packages/cli/src/launch.ts",
     "support": "node scripts/support.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
@@ -35,7 +36,7 @@
     "docs:build": "pnpm --filter @dipper/ui run docs:build",
     "docs:preview": "pnpm --filter @dipper/ui run docs:preview",
     "tunnel": "scripts/tunnel.sh",
-    "acme": "L=\"$HOME/.dipper/acme\" && mkdir -p \"$L\" && (cd fixtures/client/generator && uv run --locked --group acme python -m acme_seed.load \"$L\") && export DIPPER_DUCKLAKE_CATALOG=\"$L/catalog.duckdb\" DIPPER_LAKE_DATA_PATH=\"$L/data\" && cd fixtures/client/transform && uv run --locked --group acme dbt build --quiet --target-path \"$L/dbt\"",
+    "acme": "node scripts/acme-data.ts \"$HOME/.dipper/acme\"",
     "acme:repo": "node scripts/acme-repo.ts \"$HOME/.dipper/acme/repo\"",
     "acme:reset": "node scripts/acme-repo.ts --reset \"$HOME/.dipper/acme/repo\"",
     "acme:sync-contract": "node scripts/sync-acme-contract.ts",

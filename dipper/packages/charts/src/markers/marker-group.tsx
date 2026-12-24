@@ -1,7 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  type TouchEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
 import { chartCssVars, useChartStable, usePortalContainer } from "../chart-context.tsx";
@@ -31,6 +40,8 @@ interface MarkerGroupProps {
   readonly size: number;
   readonly onHover: (hovered: boolean) => void;
   readonly reducedMotion: boolean;
+  /** Draws the marker up while the reader inspects its row or one close by. */
+  readonly near?: boolean | undefined;
 }
 
 const markerVariants = {
@@ -86,11 +97,15 @@ function MarkerCountBadge({
 }
 
 interface MarkerFanPortalProps {
+  readonly fan: RefObject<HTMLDivElement | null>;
   readonly group: MarkerGroupProps;
   readonly open: boolean;
   readonly onMouseEnter: (e: MouseEvent) => void;
   readonly onMouseLeave: (e: MouseEvent) => void;
   readonly onMouseMove: (e: MouseEvent) => void;
+  readonly onTouchStart: (e: TouchEvent) => void;
+  readonly onTouchMove: (e: TouchEvent) => void;
+  readonly onTouchEnd: (e: TouchEvent) => void;
 }
 
 function FanCenterDot({
@@ -150,7 +165,7 @@ function FanMarkerItem({
   );
 }
 
-function MarkerFanPortal({ group, open, ...hover }: MarkerFanPortalProps): ReactNode {
+function MarkerFanPortal({ fan, group, open, ...hover }: MarkerFanPortalProps): ReactNode {
   const { containerRef, margin } = useChartStable();
   const container = usePortalContainer(containerRef);
   if (container === null) {
@@ -161,6 +176,7 @@ function MarkerFanPortal({ group, open, ...hover }: MarkerFanPortalProps): React
   return createPortal(
     <div
       className="absolute"
+      ref={fan}
       {...hover}
       style={{
         left: x + margin.left - offset,
@@ -224,62 +240,125 @@ function MarkerStemLine({
   );
 }
 
-/** A marker above a bucket. A group can fan out over the plot on hover. */
-export function MarkerGroup(props: MarkerGroupProps): ReactNode {
-  const { x, y, markers, size, onHover, reducedMotion } = props;
-  const { innerHeight } = useChartStable();
-  const [hovered, setHovered] = useState(false);
-  const grouped = markers.length > 1;
-  const fanned = hovered && grouped;
-  const move = reducedMotion ? STILL : MOVE;
+const keepTouch = (event: TouchEvent): void => {
+  event.stopPropagation();
+};
 
-  // The icon and its fan own the pointer until it returns to the plot.
-  const hover = {
+/**
+ * Opens while the pointer is on the icon or its fan, which own it until it returns to the plot.
+ * A tap on the icon opens it too, until the next touch anywhere else.
+ */
+function useMarkerHover(onHover: (hovered: boolean) => void) {
+  const [hovered, setHovered] = useState(false);
+  const [tapped, setTapped] = useState(false);
+  const icon = useRef<SVGGElement>(null);
+  const fan = useRef<HTMLDivElement>(null);
+  const set = (open: boolean): void => {
+    setHovered(open);
+    onHover(open);
+  };
+  const close = useRef<() => void>(() => undefined);
+  useLayoutEffect(() => {
+    close.current = () => {
+      setTapped(false);
+      set(false);
+    };
+  });
+  useEffect(() => {
+    if (!tapped) {
+      return undefined;
+    }
+    const leave = ({ target }: PointerEvent): void => {
+      const inside = [icon, fan].some(
+        ({ current }) => target instanceof Node && current?.contains(target) === true,
+      );
+      if (!inside) {
+        close.current();
+      }
+    };
+    document.addEventListener("pointerdown", leave, true);
+    return () => {
+      document.removeEventListener("pointerdown", leave, true);
+    };
+  }, [tapped]);
+  const handlers = {
     onMouseEnter: (event: MouseEvent) => {
       event.stopPropagation();
-      setHovered(true);
-      onHover(true);
+      set(true);
     },
     onMouseLeave: (event: MouseEvent) => {
       event.stopPropagation();
-      setHovered(false);
-      onHover(false);
+      set(false);
     },
     onMouseMove: (event: MouseEvent) => {
       event.stopPropagation();
     },
+    // The plot under the marker would inspect its own row, then clear it as the finger lifts.
+    onTouchStart: keepTouch,
+    onTouchMove: keepTouch,
+    onTouchEnd: keepTouch,
   };
+  const onTap = (event: TouchEvent): void => {
+    event.stopPropagation();
+    // The browser would follow with a mouse that enters and may leave at once.
+    event.preventDefault();
+    setTapped(true);
+    set(true);
+  };
+  return { hovered, handlers, onTap, icon, fan };
+}
 
+/** The icon, with a count when it holds several markers, which its fan takes the place of. */
+function MarkerIcon({
+  group,
+  fanned,
+}: {
+  readonly group: MarkerGroupProps;
+  readonly fanned: boolean;
+}): ReactNode {
+  const { markers, size, reducedMotion, near = false } = group;
+  const move = reducedMotion ? STILL : MOVE;
+  return (
+    <motion.g
+      animate={fanned ? "fanned" : "visible"}
+      initial="visible"
+      transition={move}
+      variants={markerVariants}
+    >
+      <rect fill="transparent" height={size * 1.5} width={size * 1.5} x={-size * 0.75} y={-size} />
+      <MarkerCircle icon={markers[0]?.icon} near={near} size={size} />
+      <AnimatePresence>
+        {markers.length > 1 && !fanned ? (
+          <MarkerCountBadge count={markers.length} size={size} transition={move} />
+        ) : null}
+      </AnimatePresence>
+    </motion.g>
+  );
+}
+
+/** A marker above a bucket. A group can fan out over the plot on hover. */
+export function MarkerGroup(props: MarkerGroupProps): ReactNode {
+  const { x, y, markers, size, onHover, near } = props;
+  const { innerHeight } = useChartStable();
+  const { hovered, handlers, onTap, icon, fan } = useMarkerHover(onHover);
+  const grouped = markers.length > 1;
+  const fanned = hovered && grouped;
   return (
     <>
       <g transform={`translate(${String(x)}, ${String(y)})`}>
         {innerHeight > 0 ? (
-          <MarkerStemLine lineHeight={innerHeight} opacity={hovered ? 1 : 0.6} size={size} y={y} />
+          <MarkerStemLine
+            lineHeight={innerHeight}
+            opacity={hovered || near === true ? 1 : 0.6}
+            size={size}
+            y={y}
+          />
         ) : null}
-        <g {...hover} style={{ cursor: "pointer" }}>
-          <motion.g
-            animate={fanned ? "fanned" : "visible"}
-            initial="visible"
-            transition={move}
-            variants={markerVariants}
-          >
-            <rect
-              fill="transparent"
-              height={size * 1.5}
-              width={size * 1.5}
-              x={-size * 0.75}
-              y={-size}
-            />
-            <MarkerCircle icon={markers[0]?.icon} size={size} />
-            <AnimatePresence>
-              {grouped && !fanned ? (
-                <MarkerCountBadge count={markers.length} size={size} transition={move} />
-              ) : null}
-            </AnimatePresence>
-          </motion.g>
+        <g {...handlers} onTouchEnd={onTap} ref={icon} style={{ cursor: "pointer" }}>
+          <MarkerIcon fanned={fanned} group={props} />
         </g>
       </g>
-      {grouped ? <MarkerFanPortal group={props} open={fanned} {...hover} /> : null}
+      {grouped ? <MarkerFanPortal fan={fan} group={props} open={fanned} {...handlers} /> : null}
     </>
   );
 }
@@ -291,7 +370,11 @@ interface MarkerCircleProps {
 
 const BORDER_WIDTH = 1.5;
 
-function MarkerCircle({ icon, size }: MarkerCircleProps): ReactNode {
+function MarkerCircle({
+  icon,
+  size,
+  near,
+}: MarkerCircleProps & { readonly near: boolean }): ReactNode {
   const inset = 4;
   return (
     <g>
@@ -301,7 +384,7 @@ function MarkerCircle({ icon, size }: MarkerCircleProps): ReactNode {
         cy={0}
         fill={chartCssVars.markerBackground}
         r={size / 2}
-        stroke={chartCssVars.markerBorder}
+        stroke={near ? chartCssVars.markerForeground : chartCssVars.markerBorder}
         strokeWidth={BORDER_WIDTH}
       />
       <foreignObject

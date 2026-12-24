@@ -16,6 +16,7 @@ import {
   KeyForm,
   QueryResult,
   queryPreview,
+  writesCustomDraft,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
 import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
@@ -185,8 +186,6 @@ function shownQueriesOf(tool: string, blocks: readonly string[]): { shown?: Save
   };
 }
 
-const CUSTOM_DRAFT_TOOLS = new Set(["app.custom.create", "app.custom.edit"]);
-
 const CustomDraftResult = Type.Object({
   id: Type.String(),
   version: Type.Integer({ minimum: 0 }),
@@ -199,9 +198,7 @@ function customPreviewOf(
   tool: string,
   blocks: readonly string[],
 ): { customPreview?: CustomAppPreview } {
-  const found = CUSTOM_DRAFT_TOOLS.has(tool)
-    ? resultIn(blocks, fits(CustomDraftResult))
-    : undefined;
+  const found = writesCustomDraft(tool) ? resultIn(blocks, fits(CustomDraftResult)) : undefined;
   if (found === undefined) {
     return {};
   }

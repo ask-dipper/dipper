@@ -130,6 +130,12 @@ export const FIVE_MINUTE_RUNS: RunHistory = {
   runs: [BUILD, SESSIONS, ...Array.from({ length: 288 }, (_, at) => quickRun(at))],
 };
 
+/** The same runs on a Dagster that lets Dipper cancel none of them. */
+export const START_ONLY_RUNS: RunHistory = {
+  ...ACME_RUNS,
+  runs: ACME_RUNS.runs.map((run) => ({ ...run, cancelable: false as const })),
+};
+
 /** One sample run as run.get gives it, with Dagster's reason where it failed. */
 export async function getSampleRun(id: string): Promise<OneRun> {
   const found = ACME_RUNS.runs.find((run) => run.id === id);

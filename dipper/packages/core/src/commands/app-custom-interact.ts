@@ -78,10 +78,7 @@ export const appCustomInteract = defineCommand({
       context,
       "Interaction checks need Dipper's web server (DIPPER_WEB_URL).",
     );
-    const report = await interact(
-      { ...target, ...(context.signal === undefined ? {} : { signal: context.signal }) },
-      actions,
-    );
+    const report = await interact(target, actions);
     await verifyVersion(context, app, version, packageHash);
     return {
       result: {
