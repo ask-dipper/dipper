@@ -55,27 +55,37 @@ def _ensure_ledger_table(
         _ = client.execute_sql(statement)
 
 
-def append_ledger(
-    client: SqlClientBase[object], rename: SchemaRename, status: str
+def _append(
+    client: SqlClientBase[object],
+    ledger: tuple[str, Mapping[str, str]],
+    rename: SchemaRename,
+    value: str,
 ) -> None:
-    """Append a ``'started'`` or ``'completed'`` row to ``pipelines.raw_migrations``."""
+    name, columns = ledger
     row = (
         rename.id,
         rename.source,
         rename.old_schema,
         rename.new_schema,
-        status,
+        value,
         datetime.now(UTC),
     )
     with client.with_alternative_dataset_name(LEDGER_SCHEMA):
-        table = client.make_qualified_table_name(LEDGER_TABLE)
-        columns = ", ".join(COLUMNS)
-        insert = f"insert into {table} ({columns}) values (%s, %s, %s, %s, %s, %s)"
+        table = client.make_qualified_table_name(name)
+        names = ", ".join(columns)
+        insert = f"insert into {table} ({names}) values (%s, %s, %s, %s, %s, %s)"
         try:
             _ = client.execute_sql(insert, *row)
         except DestinationUndefinedEntity:
-            _ensure_ledger_table(client, table, COLUMNS)
+            _ensure_ledger_table(client, table, columns)
             _ = client.execute_sql(insert, *row)
+
+
+def append_ledger(
+    client: SqlClientBase[object], rename: SchemaRename, status: str
+) -> None:
+    """Append a ``'started'`` or ``'completed'`` row to ``pipelines.raw_migrations``."""
+    _append(client, (LEDGER_TABLE, COLUMNS), rename, status)
 
 
 def latest_status(client: SqlClientBase[object], rename: SchemaRename) -> str | None:
@@ -107,28 +117,6 @@ def _wal_path(db: Path) -> Path:
 def _file_sha256(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
-
-
-def _record_file_digest(
-    client: SqlClientBase[object], rename: SchemaRename, digest: str
-) -> None:
-    row = (
-        rename.id,
-        rename.source,
-        rename.old_schema,
-        rename.new_schema,
-        digest,
-        datetime.now(UTC),
-    )
-    with client.with_alternative_dataset_name(LEDGER_SCHEMA):
-        table = client.make_qualified_table_name(FILE_LEDGER_TABLE)
-        columns = ", ".join(FILE_COLUMNS)
-        insert = f"insert into {table} ({columns}) values (%s, %s, %s, %s, %s, %s)"
-        try:
-            _ = client.execute_sql(insert, *row)
-        except DestinationUndefinedEntity:
-            _ensure_ledger_table(client, table, FILE_COLUMNS)
-            _ = client.execute_sql(insert, *row)
 
 
 def _latest_file_digest(
@@ -175,7 +163,7 @@ def _copy_duckdb_file(old_db: Path, new_db: Path, rename: SchemaRename) -> str:
     _ = shutil.copy2(old_db, tmp)
     try:
         with sql_client(dlt.destinations.duckdb(str(tmp)), rename.new_schema) as client:
-            _record_file_digest(client, rename, digest)
+            _append(client, (FILE_LEDGER_TABLE, FILE_COLUMNS), rename, digest)
             append_ledger(client, rename, "started")
             _ = client.execute_sql("CHECKPOINT")
         if _wal_path(tmp).exists():
