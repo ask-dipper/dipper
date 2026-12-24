@@ -99,7 +99,7 @@ one table in the warehouse beside the raw schemas, with one row per source
 | Column | Meaning |
 | --- | --- |
 | `source` | The source, such as `shopify_orders` |
-| `complete_until` | UTC instant. Every change the source made before it is loaded |
+| `complete_until` | UTC instant. Every change the source made before it is loaded; a source that reports whole days may still revise the latest ones |
 | `recorded_at` | UTC instant the source last published |
 
 `complete_until` is not the newest row's time or the time a run finished. A

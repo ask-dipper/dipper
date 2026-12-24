@@ -1,5 +1,6 @@
 // Dipper Connectors' rules for a pipe's draft (schema.ts) that a schema can't say, and the pipe's files.
 import { Document } from "yaml";
+import { isRecord } from "../json.ts";
 import { codeProblems } from "./code.ts";
 import { secretsOf, type PipeDraft } from "./schema.ts";
 
@@ -60,13 +61,51 @@ function keysProblem(draft: PipeDraft): string | undefined {
     : undefined;
 }
 
-function headersProblem({ client }: PipeDraft): string | undefined {
-  const signIn = Object.keys(client.headers ?? {}).find((name) =>
+function headersProblem(headers: unknown, where: string): string | undefined {
+  const signIn = Object.keys(isRecord(headers) ? headers : {}).find((name) =>
     SIGN_IN_HEADERS.has(name.toLowerCase()),
   );
   return signIn === undefined
     ? undefined
-    : `client.headers may not set ${signIn}: sign in with client.auth and a setting.`;
+    : `${where} may not set ${signIn}: sign in with client.auth and a setting.`;
+}
+
+/** Where an endpoint signs in by itself, as dlt allows and a pipe doesn't, or undefined. */
+function endpointProblem(endpoint: unknown, where: string): string | undefined {
+  if (!isRecord(endpoint)) {
+    return undefined;
+  }
+  return "auth" in endpoint
+    ? `${where}.endpoint may not set auth: sign in with client.auth and a setting.`
+    : headersProblem(endpoint["headers"], `${where}.endpoint.headers`);
+}
+
+/** Whether the resource names a key. An empty one names none. */
+const hasKey = (resource: Record<string, unknown>, field: string): boolean => {
+  const key = resource[field];
+  return Array.isArray(key) ? key.length > 0 : key !== undefined && key !== null && key !== "";
+};
+
+/**
+ * A merge with no key to match rows on, which appends them all again at every load. dlt's scd2
+ * strategy compares whole rows, so it needs none.
+ */
+function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): string | undefined {
+  const keyless = resources.find((resource) => {
+    // A resource that names a function takes nothing from the defaults.
+    const all = resource.python === undefined ? { ...defaults, ...resource } : { ...resource };
+    const written = all.write_disposition;
+    const how = isRecord(written) ? written : { disposition: written };
+    return (
+      how["disposition"] === "merge" &&
+      how["strategy"] !== "scd2" &&
+      !hasKey(all, "primary_key") &&
+      !hasKey(all, "merge_key")
+    );
+  });
+  return keyless === undefined
+    ? undefined
+    : `${keyless.name} merges, so it needs a primary_key to match rows on.`;
 }
 
 /** What breaks Dipper Connectors' rules for a pipe, in words, or none. */
@@ -76,11 +115,14 @@ export function pipeProblems(draft: PipeDraft): string[] {
   return [
     baseUrlProblem(draft),
     keysProblem(draft),
-    headersProblem(draft),
+    headersProblem(draft.client.headers, "client.headers"),
+    endpointProblem(draft.resource_defaults?.["endpoint"], "resource_defaults"),
+    ...draft.resources.map(({ name, endpoint }) => endpointProblem(endpoint, name)),
     strayIn(draft.client.headers, "client.headers"),
     strayIn(draft.client.paginator, "client.paginator"),
     strayIn(draft.resource_defaults, "resource_defaults"),
     strayIn(draft.resources, "resources"),
+    mergeProblem(draft),
     twice.length > 0 ? `Two resources are named ${twice.join(", ")}.` : undefined,
     ...codeProblems(draft),
   ].filter((problem) => problem !== undefined);

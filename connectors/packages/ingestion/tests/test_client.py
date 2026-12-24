@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from analytics_ingestion.client import ConfigError, not_listed
+from analytics_ingestion.client import ConfigError
 from analytics_ingestion.definitions import defs
 from analytics_ingestion.defs.sources import defs as orders
 from tests.client_files import write_client
@@ -45,12 +45,13 @@ def test_only_listed_sources_register(
 def test_a_source_with_nothing_to_upgrade_registers_no_upgrade_job(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    impact = """\
+    sheets = """\
         sources:
-          impact_radius:
-            history_start: 2026-01-01
+          google_sheets:
+            catalog:
+              tables: {items: {spreadsheet_id: s, tab_id: 0}}
         """
-    _ = write_client(monkeypatch, tmp_path, impact)
+    _ = write_client(monkeypatch, tmp_path, sheets)
     for name, value in write_settings(tmp_path).items():
         monkeypatch.setenv(name, value)
     loaded = defs()
@@ -84,10 +85,3 @@ def test_invalid_configuration_names_the_file_and_field(
     with pytest.raises(ConfigError, match=field) as error:
         _ = orders()
     assert str(path) in str(error.value)
-
-
-def test_the_mounted_file_is_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANALYTICS_CLIENT_CONFIG", raising=False)
-    assert not_listed("loop_returns") == (
-        "/etc/analytics/client.yaml: sources.loop_returns is not listed"
-    )

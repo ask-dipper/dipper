@@ -1,5 +1,13 @@
 with source as (
+    -- Each status is a list of its own, read in this order, so a review
+    -- moderated during the read can be in two: keep the later list's row.
     select * from {{ source('okendo', 'reviews') }}
+    qualify row_number() over (
+        partition by review_id
+        order by
+            case status when 'pending' then 1 when 'approved' then 2 else 3 end
+            desc
+    ) = 1
 )
 
 select

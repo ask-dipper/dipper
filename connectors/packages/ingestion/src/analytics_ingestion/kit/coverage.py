@@ -8,7 +8,8 @@ instant is loaded. It is not the newest row's time or the time a run finished:
 * A load that reads a window of change times claims the window's end, less
   any lag the source needs before a change can be read.
 * A load of whole days claims the end of the last day it holds in full, and
-  never more than the instant its read started.
+  never more than the instant its read started. The source may still revise
+  that day, or publish it late.
 
 A source publishes only after the loads the claim describes have completed,
 and ``publish`` refuses while a load package is pending, so a record never
@@ -49,7 +50,10 @@ COLUMNS = {
     ),
     "complete_until": (
         "timestamp with time zone",
-        "UTC instant. Every change the source made before it is loaded.",
+        (
+            "UTC instant. Every change the source made before it is loaded; a "
+            "source that reports whole days may still revise the latest ones."
+        ),
     ),
     "recorded_at": (
         "timestamp with time zone",

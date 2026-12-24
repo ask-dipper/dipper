@@ -87,7 +87,8 @@ def look(
             listed = client.execute_sql(
                 "select table_name, column_name, data_type "
                 "from information_schema.columns "
-                f"where lower(table_schema) = '{dataset.lower()}' "
+                "where table_catalog = current_database() "
+                f"and lower(table_schema) = '{dataset.lower()}' "
                 "order by table_name, ordinal_position"
             )
             tables = _columns(listed or [])

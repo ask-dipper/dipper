@@ -1,0 +1,124 @@
+{
+  "actions": {
+    "action_tracker_id": {
+      "data_type": "text",
+      "description": "Event type (action tracker) identity.",
+      "nullable": true
+    },
+    "action_tracker_name": {
+      "data_type": "text",
+      "description": "Event type name at extraction.",
+      "nullable": true
+    },
+    "ad_id": {
+      "data_type": "text",
+      "description": "Ad identity credited with the action.",
+      "nullable": true
+    },
+    "amount": {
+      "data_type": "text",
+      "description": "Sale amount, as source text.",
+      "nullable": true
+    },
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Impact program (campaign) identity.",
+      "nullable": true
+    },
+    "campaign_name": {
+      "data_type": "text",
+      "description": "Program name at extraction.",
+      "nullable": true
+    },
+    "client_cost": {
+      "data_type": "text",
+      "description": "Total cost to the advertiser, as source text.",
+      "nullable": true
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "Currency of the amount and payout fields.",
+      "nullable": true
+    },
+    "customer_country": {
+      "data_type": "text",
+      "description": "Customer country recorded by Impact.",
+      "nullable": true
+    },
+    "customer_region": {
+      "data_type": "text",
+      "description": "Customer region recorded by Impact.",
+      "nullable": true
+    },
+    "customer_status": {
+      "data_type": "text",
+      "description": "New or returning customer, as sent by the advertiser.",
+      "nullable": true
+    },
+    "delta_amount": {
+      "data_type": "text",
+      "description": "Change to the sale amount after modification, as source text.",
+      "nullable": true
+    },
+    "delta_payout": {
+      "data_type": "text",
+      "description": "Change to the payout after modification, as source text.",
+      "nullable": true
+    },
+    "event_date": {
+      "data_type": "text",
+      "description": "Action date: source event time text with its UTC offset.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Impact action identity; merge key.",
+      "nullable": false
+    },
+    "locking_date": {
+      "data_type": "text",
+      "description": "Time after which the action can no longer be modified.",
+      "nullable": true
+    },
+    "media_partner_id": {
+      "data_type": "text",
+      "description": "Media partner identity credited with the action.",
+      "nullable": true
+    },
+    "media_partner_name": {
+      "data_type": "text",
+      "description": "Media partner name at extraction.",
+      "nullable": true
+    },
+    "oid": {
+      "data_type": "text",
+      "description": "Advertiser order identity sent with the conversion.",
+      "nullable": true
+    },
+    "payout": {
+      "data_type": "text",
+      "description": "Partner payout, as source text.",
+      "nullable": true
+    },
+    "promo_code": {
+      "data_type": "text",
+      "description": "Promotion code sent with the conversion.",
+      "nullable": true
+    },
+    "referring_domain": {
+      "data_type": "text",
+      "description": "Referring domain recorded by Impact.",
+      "nullable": true
+    },
+    "referring_type": {
+      "data_type": "text",
+      "description": "Referral type recorded by Impact.",
+      "nullable": true
+    },
+    "state": {
+      "data_type": "text",
+      "description": "Action state, such as PENDING, APPROVED or REVERSED.",
+      "nullable": true
+    }
+  }
+}

@@ -48,7 +48,7 @@ true between, takes a dbt snapshot of a tab's table downstream.
 ## How it reads
 
 `source.snapshot(name, tabs, time_zone)` is connection `name`'s source: a
-manifest with one snapshot table per tab, and a dlt `rest_api` config with
+manifest with one snapshot table per tab, read through dlt's REST client with
 one request per tab to the Sheets
 [`values`](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get)
 endpoint, `GET /v4/spreadsheets/<spreadsheet ID>/values/'<tab title>'`, with

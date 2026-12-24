@@ -56,21 +56,40 @@ def ok(payload: object, version: str = API_VERSION) -> HttpResponse:
     return HttpResponse(200, version, None, json.dumps(payload).encode())
 
 
-def client(transport: Replies, limits: ExecutionLimits | None = None) -> ShopifyClient:
-    budget = Budget(limits or ExecutionLimits(), sleeper=no_sleep)
+def client(transport: Replies, budget: Budget | None = None) -> ShopifyClient:
+    budget = budget or Budget(ExecutionLimits(), sleeper=no_sleep)
     return ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
 
 
-def test_transport_and_throttle_failures_share_three_attempts() -> None:
-    throttled = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
+THROTTLED = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
+UNAVAILABLE = HttpResponse(503, None, "1", b"")
+
+
+def test_a_third_transport_failure_stops_the_read_whatever_was_throttled() -> None:
     transport = Replies(
-        [RetryableSourceError("fixture"), throttled, HttpResponse(503, None, "1", b"")]
+        [RetryableSourceError("fixture"), THROTTLED, UNAVAILABLE, UNAVAILABLE]
     )
     shopify = client(transport)
     with pytest.raises(RetryableSourceError):
         shopify.query("query { shop { id } }")
-    assert transport.posts == shopify.budget.requests_used == 3
+    assert transport.posts == shopify.budget.requests_used == 4
     assert shopify.stats.throttled == 1
+
+
+def test_a_transport_failure_after_throttles_is_retried() -> None:
+    transport = Replies([THROTTLED, THROTTLED, UNAVAILABLE, ok({"data": {}})])
+    assert client(transport).query("query") == {}
+    assert transport.posts == 4
+
+
+def test_a_read_stops_after_six_attempts_without_another_wait() -> None:
+    waits: list[float] = []
+    transport = Replies([*[THROTTLED] * 4, UNAVAILABLE, UNAVAILABLE])
+    shopify = client(transport, Budget(ExecutionLimits(), sleeper=waits.append))
+    with pytest.raises(RetryableSourceError, match="503"):
+        shopify.query("query")
+    assert transport.posts == 6
+    assert waits == [2.0, 4.0, 8.0, 16.0, 1.0]
 
 
 def test_throttled_responses_back_off_exponentially_across_six_attempts() -> None:
@@ -91,9 +110,8 @@ def test_throttled_responses_back_off_exponentially_across_six_attempts() -> Non
         }
     )
     waits: list[float] = []
-    budget = Budget(ExecutionLimits(), sleeper=waits.append)
     transport = Replies([throttled] * (len(THROTTLE_RETRY_DELAYS) + 1))
-    shopify = ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
+    shopify = client(transport, Budget(ExecutionLimits(), sleeper=waits.append))
     with pytest.raises(RetryableSourceError, match="throttled"):
         shopify.query(
             'query { shopifyqlQuery(query: "FROM sessions") { tableData { rows } } }'
@@ -105,19 +123,16 @@ def test_throttled_responses_back_off_exponentially_across_six_attempts() -> Non
 
 def test_throttled_and_429_responses_recover_and_honor_longer_retry_after() -> None:
     waits: list[float] = []
-    budget = Budget(ExecutionLimits(), sleeper=waits.append)
-    throttled = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
     transport = Replies(
         [
             HttpResponse(429, None, "5", b""),
-            throttled,
-            throttled,
-            ok({"data": {"shop": {"id": "gid://shopify/Shop/1"}}}),
+            THROTTLED,
+            THROTTLED,
+            ok({"data": {"a": 1}}),
         ]
     )
-    shopify = ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
-    data = shopify.query("query { shop { id } }")
-    assert data == {"shop": {"id": "gid://shopify/Shop/1"}}
+    shopify = client(transport, Budget(ExecutionLimits(), sleeper=waits.append))
+    assert shopify.query("query { a }") == {"a": 1}
     assert transport.posts == 4
     assert shopify.stats.throttled == 3
     assert waits == [5.0, 4.0, 8.0]
@@ -163,7 +178,9 @@ def test_rejected_request_names_safe_shopify_error_codes_only() -> None:
 
 
 def test_request_and_time_limits_stop_work() -> None:
-    shopify = client(Replies([ok({"data": {}})]), ExecutionLimits(max_requests=1))
+    shopify = client(
+        Replies([ok({"data": {}})]), Budget(ExecutionLimits(max_requests=1))
+    )
     shopify.query("query")
     with pytest.raises(BudgetExhausted, match="Request limit"):
         shopify.query("query")
@@ -225,7 +242,7 @@ def test_configuration_fails_before_any_read_or_write(tmp_path: Path) -> None:
 
 def test_graphql_responses_consume_the_source_byte_budget() -> None:
     transport = Replies([ok({"data": {"shop": None}})])
-    reader = client(transport, ExecutionLimits(max_source_bytes=1))
+    reader = client(transport, Budget(ExecutionLimits(max_source_bytes=1)))
     with pytest.raises(BudgetExhausted, match="Source data"):
         reader.query("query { shop { id } }")
     assert reader.budget.bytes_used > 1
@@ -341,12 +358,7 @@ def test_a_query_waits_for_the_points_it_last_cost() -> None:
     waits: list[float] = []
     now = 100.0
     budget = Budget(ExecutionLimits(), clock=lambda: now, sleeper=waits.append)
-    shopify = ShopifyClient(
-        "fixture.myshopify.com",
-        "fixture",
-        budget,
-        Replies([healthy_bucket, low_bucket, healthy_bucket]),
-    )
+    shopify = client(Replies([healthy_bucket, low_bucket, healthy_bucket]), budget)
     _ = shopify.query("query { shop { id } }")
     assert waits == []
     _ = shopify.query("query { shop { id } }")
@@ -375,9 +387,7 @@ def test_a_bucket_that_holds_the_next_querys_cost_does_not_wait() -> None:
     )
     waits: list[float] = []
     budget = Budget(ExecutionLimits(), clock=lambda: 100.0, sleeper=waits.append)
-    shopify = ShopifyClient(
-        "fixture.myshopify.com", "fixture", budget, Replies([dipping, dipping])
-    )
+    shopify = client(Replies([dipping, dipping]), budget)
     _ = shopify.query("query { shop { id } }")
     _ = shopify.query("query { shop { id } }")
     assert waits == []

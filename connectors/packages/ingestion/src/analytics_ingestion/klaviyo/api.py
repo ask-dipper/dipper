@@ -306,7 +306,8 @@ def iso(instant: datetime) -> str:
 class Table:
     """A raw table: its columns, key and description, and the field its rows
     are filtered on. A windowed table merges on its key; a snapshot
-    (``window_field`` None) is replaced in full by every read."""
+    (``window_field`` None) is replaced in full by every read, unless ``merge``
+    is set."""
 
     name: str
     columns: tuple[TColumnSchema, ...]

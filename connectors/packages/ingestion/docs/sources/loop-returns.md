@@ -37,7 +37,8 @@ none, leaves cancelled and in-review returns out. Any caller loads it with `kit.
 orchestrator. dlt follows `nextPageUrl`, retries
 failed requests, and merges rows on `(shop_id, return_id)`. A return changed
 again later is read again in its new window and lands once, at its latest
-state. The API's bare `[]` for an empty first page loads nothing.
+state. The API's bare `[]` for an empty first page loads nothing; any other
+answer without its list fails the read.
 
 It keeps no dlt state of its own, so there is nothing to resume or repair.
 

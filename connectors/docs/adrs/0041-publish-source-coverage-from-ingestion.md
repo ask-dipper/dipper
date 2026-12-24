@@ -6,7 +6,9 @@ Date: 2026-11-16
 
 Amended by [0061](0061-delete-data-through-named-jobs.md), which deletes a
 source's coverage records with its data, so its coverage goes back to unknown.
-Accepted by the owner on 2026-11-17.
+Accepted by the owner on 2026-11-17. Amended on 2026-12-24: a finished day of
+a source that reports whole days may still be provisional; the decision below
+says so.
 
 ## Context
 
@@ -43,6 +45,12 @@ beside the raw data, with one row per source.
   needs before a change can be read. A load of whole days claims the end of
   the last day it holds in full, and never more than the instant its read
   started.
+- For a load of whole days, a finished day may still be provisional. The claim
+  says the day was over when it was read, not that the source had finished
+  publishing it: Search Console publishes a day two to three days late and
+  GA4 processes one for 24 to 48 hours. Coverage subtracts no lag for this,
+  and later loads reread those days. The source's page says how late its days
+  settle.
 - A source publishes only after the loads the claim describes have completed,
   and never while a load package is pending. A record therefore never claims
   data that is not there. A run that fails after its load leaves the previous

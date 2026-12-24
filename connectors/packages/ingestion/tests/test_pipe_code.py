@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -17,7 +18,7 @@ from analytics_ingestion.client_pipes.code_run import CodeFailed, Limits, rows_o
 from analytics_ingestion.client_pipes.load import load_pipe
 from analytics_ingestion.client_pipes.pipe import parse_pipe, secret_values
 from analytics_ingestion.client_pipes.repository import read_pipe_file
-from analytics_ingestion.client_pipes.source import sender_for
+from analytics_ingestion.client_pipes.source import pipe_source, sender_for
 from tests.pipe_fakes import client_repo, commit
 from tests.source_environment import write_settings
 
@@ -167,6 +168,7 @@ def test_code_that_breaks_a_rule_is_refused(code: str | None, reason: str) -> No
             "not endpoint",
         ),
         ("write_disposition: merge", "write_disposition: skip", "must be one of"),
+        ("    primary_key: id\n", "", "needs a primary_key"),
         (
             "python: {settings: [client_secret]}",
             "python: {files: [a]}",
@@ -390,6 +392,49 @@ def test_code_that_never_ends_is_stopped() -> None:
 
     with pytest.raises(CodeFailed, match="ran too long"):
         _ = _run(code, Limits(seconds=1))
+
+
+def _slow_api(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+    api = Api()
+    respond = api.answer
+
+    def slow(request: requests.PreparedRequest) -> tuple[int, object]:
+        time.sleep(seconds)
+        return respond(request)
+
+    monkeypatch.setattr(api, "answer", slow)
+    _ = api.install(monkeypatch)
+
+
+def test_code_stopped_during_a_request_says_it_ran_too_long(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _slow_api(monkeypatch, 1.5)
+
+    with pytest.raises(CodeFailed, match="ran too long"):
+        _ = _run(CODE, Limits(seconds=1))
+
+
+def test_the_time_limit_counts_only_the_functions_own_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """dlt takes turns between resources, so four functions that each wait
+    0.8 seconds run beside each other for over three."""
+    _slow_api(monkeypatch, 0.2)
+    names = ("agents", "tags", "teams", "tickets")
+    code = "".join(
+        f"def {name}(http, since=None):\n"
+        "    for page in range(4):\n"
+        "        http.get('tickets')\n"
+        "        yield {'id': page}\n"
+        for name in names
+    )
+    resources = "".join(f"  - {{name: {n}, python: {n}}}\n" for n in names)
+    text = PIPE[: PIPE.index("python:")] + "resources:\n" + resources
+
+    source = pipe_source(parse_pipe("helpdesk", text, code), {}, Limits(seconds=2.5))
+
+    assert len(list(source)) == 16
 
 
 def test_code_that_asks_too_often_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:

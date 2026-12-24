@@ -20,16 +20,18 @@ lists include a table without a key and an unpaged list that is halved when
 refused (``veracore.tables``).
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
+from dlt.common.jsonpath import compile_path, find_values
 from dlt.common.schema.typing import TTableSchemaColumns
 from dlt.sources.rest_api.typing import (
     Endpoint,
     EndpointResource,
     IncrementalConfig,
     PaginatorConfig,
+    ResponseAction,
 )
 from requests import Response
 
@@ -57,8 +59,10 @@ class TableSpec:
     # The windowed table whose every key this snapshot lists (``kit.prune``).
     prunes: str | None = None
     # Whether an answer without its list is still a page of it, one with no
-    # records. Unset where an empty page is known to hold an empty list.
-    listless: Callable[[Mapping[str, object]], bool] | None = None
+    # records. Unset, a page without its list fails the read.
+    listless: Callable[[object], bool] | None = None
+    # What sees each response before the check that it holds its list.
+    actions: Sequence[ResponseAction] = ()
     # How the list pages when the client's own paginator does not fit. A
     # paginator object keeps its place, so a source makes one for each read
     # (``dataclasses.replace``); a name such as ``single_page`` can be declared.
@@ -169,17 +173,20 @@ class TableSpec:
 
 
 def _listing_only(spec: TableSpec) -> Callable[..., None]:
-    """A dlt response hook for a list whose absent rows are deleted: a page
-    without its list, such as an error sent with status 200, fails the read.
-    dlt alone would read it as an empty page."""
+    """A dlt response action: a page without its list, such as an error sent
+    with status 200, fails the read. dlt alone would read it as an empty page,
+    so a snapshot would lose its rows and a window would pass as read."""
+    # Past a wildcard, a page of records may hold none of the lists it names.
+    listed = compile_path(spec.selector.partition("[*]")[0])
 
     def check(response: Response, *_args: object, **_kwargs: object) -> None:
         if not response.ok:
             return
-        body = json_object(cast(object, response.json())) or {}
-        if spec.selector not in body and spec.listless and spec.listless(body):
+        body = cast(object, response.json())
+        found = cast(list[object], find_values(listed, json_object(body) or {}))
+        if not found and spec.listless and spec.listless(body):
             return
-        if not isinstance(body.get(spec.selector), list):
+        if not found or not isinstance(found[0], list):
             raise ValueError(f"{spec.path} answered without a list of {spec.selector}")
 
     return check
@@ -200,9 +207,8 @@ def resource(
         "path": spec.path,
         "data_selector": spec.selector,
         "params": dict(params),
+        "response_actions": [*spec.actions, _listing_only(spec)],
     }
-    if spec.prunes is not None:
-        endpoint["response_actions"] = [_listing_only(spec)]
     if incremental is not None:
         endpoint["incremental"] = incremental
     if spec.paginator is not None:

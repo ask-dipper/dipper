@@ -55,6 +55,8 @@ RETURNS = TableSpec(
     name="returns",
     path="warehouse/return/list",
     selector="returns",
+    # An empty first page is a bare list.
+    listless=lambda body: body == [],
     key=("shop_id", "return_id"),
     window="updated_at",
     required=(

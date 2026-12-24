@@ -51,7 +51,7 @@ the reads behind it. Any caller loads it with `kit.windowed.load(source, env,
   the day has and whether it withheld, grouped, sampled or truncated any. It
   merges on report and day, so it describes the last read.
 - **Late data.** GA4 processes a day for 24 to 48 hours and changes key-event
-  attribution for up to 12 days, so a caller rereads the `LATE_DAYS` (13)
+  attribution for up to 12 days, so a caller rereads the `rerun_days` (13)
   days before today.
 - **Errors.** dlt's default session retries rate limits (429) and server
   errors and gives each request a timeout. Other errors fail the load with
@@ -80,7 +80,8 @@ with the client's `reporting_time_zone`:
 - Coverage (`ga4` in `pipelines.coverage`) moves to the end of the window's
   last finished day, in the reporting time zone, once every report has every
   earlier day and each catalog table has loaded; a day still in progress is
-  read but not claimed.
+  read but not claimed. A finished day is claimed while GA4 may still be
+  processing it.
 
 ## Settings
 

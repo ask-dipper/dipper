@@ -42,7 +42,7 @@ reads behind it. Any caller loads it with `kit.windowed.load(source, env,
 - **Search appearance.** Search Console groups search appearance with no
   other dimension, so `search_appearance_daily` is read one day at a time.
 - **Late data.** Google publishes a day two to three days late and revises
-  fresh days, so a caller rereads the `LATE_DAYS` (4) days before today.
+  fresh days, so a caller rereads the `rerun_days` (4) days before today.
 - **Auth.** `kit.google.GoogleAuth` signs each request with the service
   account and refreshes the token when due.
 
@@ -65,7 +65,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
 - Coverage (`google_search_console` in `pipelines.coverage`) moves to the end
   of the window's last finished Pacific day, once every table has every
   earlier day, so a reporting zone east of Pacific never claims a Pacific day
-  still in progress. Recent days are fresh data and may still change.
+  still in progress. Recent days are fresh data: one may be claimed before
+  Google has published it, and may still change.
 
 ## Settings
 

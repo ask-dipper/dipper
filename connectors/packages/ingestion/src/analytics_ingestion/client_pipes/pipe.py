@@ -174,14 +174,52 @@ def _auth(value: object) -> None:
         raise PipeError(f"client.auth needs {', '.join(sorted(missing))}")
 
 
-def _headers(value: object) -> None:
+def _headers(value: object, where: str) -> None:
     if value is None:
         return
-    for key, found in mapping(value, "client.headers").items():
+    for key, found in mapping(value, where).items():
         if key.lower() in SIGN_IN_HEADERS:
-            raise PipeError(f"client.headers may not set {key}; use client.auth")
+            raise PipeError(f"{where} may not set {key}; use client.auth")
         if not isinstance(found, str):
-            raise PipeError(f"client.headers.{key} must be text")
+            raise PipeError(f"{where}.{key} must be text")
+
+
+def _endpoint(resource: Mapping[str, object], where: str) -> None:
+    """dlt lets one endpoint sign in by itself; a pipe signs in only with
+    ``client.auth``, which names its secrets."""
+    endpoint = resource.get("endpoint")
+    if endpoint is None or isinstance(endpoint, str):
+        return
+    settings = mapping(endpoint, f"{where}.endpoint")
+    if "auth" in settings:
+        raise PipeError(f"{where}.endpoint may not set auth; use client.auth")
+    _headers(settings.get("headers"), f"{where}.endpoint.headers")
+
+
+def _merge_key(resource: Mapping[str, object], name: str) -> None:
+    """dlt appends every row again when a merge has no key to match on. Its
+    ``scd2`` strategy compares whole rows, so it needs none."""
+    written = resource.get("write_disposition")
+    how = (
+        mapping(cast(object, written), f"{name}.write_disposition")
+        if isinstance(written, dict)
+        else {"disposition": written}
+    )
+    if how.get("disposition") != "merge" or how.get("strategy") == "scd2":
+        return
+    if not resource.get("primary_key") and not resource.get("merge_key"):
+        raise PipeError(f"{name} merges, so it needs a primary_key to match rows on")
+
+
+def _described(resources: Sequence[object], value: object) -> None:
+    """Check what the settings say of each resource, over the defaults."""
+    defaults = mapping({} if value is None else value, "resource_defaults")
+    _endpoint(defaults, "resource_defaults")
+    for item in resources:
+        own = {"name": item} if isinstance(item, str) else mapping(item, "resource")
+        name = str(own["name"])
+        _endpoint(own, name)
+        _merge_key({**defaults, **own}, name)
 
 
 def _no_addresses(value: object, where: str) -> None:
@@ -263,12 +301,13 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
     _base_url(client.get("base_url"), hosts)
     if "auth" in client:
         _auth(client["auth"])
-    _headers(client.get("headers"))
+    _headers(client.get("headers"), "client.headers")
     for key in ("headers", "paginator"):
         _no_addresses(client.get(key), f"client.{key}")
     _no_addresses(settings.get("resource_defaults"), "resource_defaults")
     _no_addresses(settings.get("resources"), "resources")
     described, coded = _resources(settings.get("resources"))
+    _described(described, settings.get("resource_defaults"))
     _code(name, python, coded)
     named = code_settings(settings.get("python"))
     if named and not coded:

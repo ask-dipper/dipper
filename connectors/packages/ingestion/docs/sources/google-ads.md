@@ -46,7 +46,7 @@ the reads behind it. Any caller loads it with `kit.windowed.load(source, env,
   A report row Google stops returning stays.
 - **Late conversions.** Google keeps attributing conversions to past days for
   the conversion window, 30 days by default, so a caller rereads the
-  `LATE_DAYS` (30) days before today to see them.
+  `rerun_days` (30) days before today to see them.
 - **Totals.** `campaign_daily` is the only report with all Performance Max
   spend. Use `ad_network_daily` instead of `ad_daily` for a network split;
   adding both reports counts the same performance twice. Performance Max has no ad or keyword rows, so `ad_daily` and

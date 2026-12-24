@@ -106,6 +106,25 @@ def test_each_tab_loads_as_displayed_text_keyed_by_its_first_row(
     ) == [("VARCHAR",)]
 
 
+def test_a_column_with_a_header_and_no_values_loads_as_nulls(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    values: Values = [["SKU", "Note"], ["A-1"]]
+    tabs = {
+        ("sheet-1", 0): FakeTab("Product catalog", values),
+        ("sheet-1", 42): FakeTab("Stock", values),
+    }
+    _ = FakeSheets(tabs).install(throttled_adapter, monkeypatch)
+
+    _ = load(snapshot((PRODUCTS, DAILY)), environment(tmp_path), WINDOW)
+
+    raw = "raw_google_sheets_catalog"
+    assert rows(tmp_path, f"select sku, note from {raw}.products") == [("A-1", None)]
+    assert rows(
+        tmp_path, f"select sku, note, typeof(_snapshot_date) from {raw}.stock"
+    ) == [("A-1", None, "DATE")]
+
+
 def test_a_load_replaces_each_tab_and_reads_only_the_tabs_asked_for(
     tmp_path: Path, throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -89,9 +89,9 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   retried twice.
 - A `schedule` block adds `gorgias_refresh_schedule`, stopped at first, skipping
   while a run of the job is active. At `hourly`, it runs an incremental
-  refresh of today's updated tickets, messages, customers, and events (plus
-  any recoverable gap) from five minutes before the end of that day's last
-  read, and pairs with `gorgias_daily_audit_schedule`, which queues behind
+  refresh of today's updated tickets, messages, customers, events, and
+  satisfaction surveys (plus any recoverable gap) from five minutes before the
+  end of that day's last read, and pairs with `gorgias_daily_audit_schedule`, which queues behind
   active loads once a day to reload `users`, `teams`, and `tags` and reread
   yesterday and today (including `satisfaction_surveys`). At `daily` or
   `weekly`, the refresh loads everything together with no daily audit schedule.

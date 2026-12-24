@@ -6,7 +6,7 @@ exactly the fields they select.
 
 from __future__ import annotations
 
-from analytics_ingestion.shopify.graphql import node_query
+from analytics_ingestion.shopify.graphql import METAFIELD_FIELDS, node_query
 from analytics_ingestion.shopify.queries import PAGE_INFO
 
 # Order.transactions and Order.refunds are truncating arrays, not connections.
@@ -289,7 +289,6 @@ FULFILLMENT_ORDER_FIELDS = (
     f"lineItems(first: {EXTRA_LINE_PAGE}) "
     f"{{ nodes {{ {FULFILLMENT_ORDER_LINE_FIELDS} }} {PAGE_INFO} }}"
 )
-METAFIELD_FIELDS = "id namespace key type value createdAt updatedAt"
 # Order connection -> its node fields; each follows with order_extra_page_query.
 EXTRA_CONNECTIONS = {
     "fulfillmentOrders": FULFILLMENT_ORDER_FIELDS,

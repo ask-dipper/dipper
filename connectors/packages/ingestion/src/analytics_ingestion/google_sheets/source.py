@@ -15,7 +15,8 @@ tab's title as it is now. A tab that is gone fails the loads that read it
 and no other tab. The tab's configured header row
 names its columns, in dlt's snake_case; every cell loads as the text the
 sheet displays, so a column's type never changes with what someone types in
-it. Columns without a header and rows without a value are left out.
+it. A column that holds no value yet loads as nulls; columns without a header
+and rows without a value are left out.
 
 A load replaces a tab's table. A tab with ``daily_snapshots`` instead keeps
 one copy per day: its rows are stamped with ``_snapshot_date``, the day the
@@ -186,15 +187,18 @@ def resource(
 
     def rows() -> Iterator[object]:
         names, data = _table(values(tab), tab)
+        if not names:
+            return
+        # A column nobody has filled in yet is still a column of the table.
+        columns: list[TColumnSchema] = [
+            {"name": name, "data_type": "text"} for name in names.values()
+        ]
+        _ = dlt.current.resource().apply_hints(columns=columns)
         emitted = False
         for record in records(names, data):
             emitted = True
             yield record if stamp is None else {**record, SNAPSHOT_DATE: stamp}
-        if names and not emitted:
-            columns: list[TColumnSchema] = [
-                {"name": name, "data_type": "text"} for name in names.values()
-            ]
-            _ = dlt.current.resource().apply_hints(columns=columns)
+        if not emitted:
             yield dlt.mark.materialize_table_schema()
 
     if stamp is None:

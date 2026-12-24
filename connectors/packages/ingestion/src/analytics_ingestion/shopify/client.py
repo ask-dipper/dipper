@@ -45,11 +45,12 @@ from analytics_ingestion.shopify.transport import (
     UrllibTransport as UrllibTransport,
 )
 
-# Seconds before each retry of a read, unless Shopify asks for longer; a read
-# makes one attempt more than there are delays. Throttled responses (GraphQL
-# THROTTLED and HTTP 429) get longer exponential backoff because ShopifyQL
-# enforces an unpublished analytical rate limit whose window resets over tens
-# of seconds even when the Admin GraphQL leaky bucket reports high capacity.
+# Seconds before each retry of a read, unless Shopify asks for longer. A read
+# stops when either list runs out, or after READ_ATTEMPTS in all. Throttled
+# responses (GraphQL THROTTLED and HTTP 429) get longer exponential backoff
+# because ShopifyQL enforces an unpublished analytical rate limit whose window
+# resets over tens of seconds even when the Admin GraphQL leaky bucket reports
+# high capacity.
 RETRY_DELAYS = (1.0, 2.0)
 THROTTLE_RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0, 32.0)
 READ_ATTEMPTS = max(len(RETRY_DELAYS), len(THROTTLE_RETRY_DELAYS)) + 1
@@ -302,8 +303,10 @@ class ShopifyClient:
     ) -> JsonObject:
         """Return ``data`` of a complete response; partial responses are rejected."""
         body = json.dumps({"query": document, "variables": dict(variables or {})})
-        last: SourceError = RetryableSourceError("No attempt made")
-        for attempt in range(READ_ATTEMPTS):
+        throttles, faults = iter(THROTTLE_RETRY_DELAYS), iter(RETRY_DELAYS)
+        attempts = 0
+        while True:
+            attempts += 1
             reserved = self.gate.admit(path, self.budget.wait)
             answer: list[JsonObject] = []
             try:
@@ -325,15 +328,12 @@ class ShopifyClient:
                 self.budget.remaining_seconds()
                 return self._parse(response, answer)
             except RetryableSourceError as error:
-                last = error
-                delays = THROTTLE_RETRY_DELAYS if error.throttled else RETRY_DELAYS
-                if attempt < len(delays):
-                    self.budget.wait(max(delays[attempt], error.wait))
-                else:
+                delay = next(throttles if error.throttled else faults, None)
+                if delay is None or attempts == READ_ATTEMPTS:
                     raise
+                self.budget.wait(max(delay, error.wait))
             finally:
                 self.gate.settle(path, reserved, answer[0] if answer else None)
-        raise last
 
     def _report(self) -> None:
         """Log the stats when ``REPORT_SECONDS`` have passed since the last line."""
