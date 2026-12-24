@@ -44,13 +44,7 @@ export {
 } from "./access/result.ts";
 export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { AppCheck } from "./apps/check-result.ts";
-export {
-  ANSWER,
-  Answer,
-  CHART_CELL_LIMIT,
-  CHART_SERIES_LIMIT,
-  type AnswerParts,
-} from "./apps/answer.ts";
+export { ANSWER, CHART_CELL_LIMIT, CHART_SERIES_LIMIT, type AnswerParts } from "./apps/answer.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
@@ -74,6 +68,7 @@ export {
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
+export { answerCsv, answerFileName } from "./apps/answer-file.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
@@ -157,9 +152,7 @@ export {
   type McpSignIn,
   type McpChoiceChange,
   McpProvider,
-  McpServerId,
   McpSignInStarted,
-  McpToolName,
   McpToolList,
   type McpToolKind,
   type McpToolView,
@@ -279,10 +272,46 @@ export {
 } from "./chat/mentions.ts";
 
 export { AnalysisResult } from "./stats/schema.ts";
-export { CodeResult } from "./sandbox/protocol.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
-export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
+export { BarSelection } from "./chat/bar-selection.ts";
+export { DriverNodeSelection } from "./chat/node-selection.ts";
+export { PlanStatus, statusFrom, type RunStatus } from "./chat/plan-status.ts";
+export {
+  type AnsweredSet,
+  ApprovalMode,
+  Attachment,
+  ChatStatus,
+  ConversationDetail,
+  ConversationSummary,
+  CsvFile,
+  CustomAppPreview,
+  DocumentFocus,
+  FileRef,
+  FollowedRun,
+  HistoryItem,
+  ImageRef,
+  MAX_FILES,
+  MAX_FILE_BYTES,
+  MAX_IMAGES,
+  MAX_IMAGE_BYTES,
+  NewMessage,
+  OpenQuestions,
+  PageContext,
+  Plan,
+  type PlanStep,
+  Question,
+  McpToolUsed,
+  QuestionAnswer,
+  SavedQuery,
+  Script,
+  ShownAnswer,
+  Speed,
+  ThinkingOptions,
+  ToolDisplay,
+  strictQuestions,
+} from "./chat/conversation-schema.ts";
+export { parseCsv } from "./dbt/seed-csv.ts";
 export {
   LineageConsumerKind,
   LineageEdge,

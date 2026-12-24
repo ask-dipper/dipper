@@ -7,7 +7,7 @@ import { argumentError, CallError, messageOf, reportFailure, type Io, type Outpu
 import { runHostAction } from "./remote/host-commands.ts";
 import { runRemote } from "./remote/run-remote.ts";
 import { settingsOf, targetOf, type Target } from "./remote/target.ts";
-import { USAGE } from "./usage.ts";
+import { ASK, USAGE } from "./usage.ts";
 
 /** Runs a call on this machine's own stack. */
 type RunLocal = (args: Arguments, io: Output) => Promise<number>;
@@ -37,14 +37,22 @@ function helpProblem({ values, positionals }: Arguments): string | undefined {
     : undefined;
 }
 
+const hasAskOptions = (values: Arguments["values"]) =>
+  (values.conversation ?? values.attach) !== undefined;
+const confirmsTool = (args: Arguments) =>
+  args.action === "workspace" && args.positionals[0] === "mcp.call";
+
 /** What is wrong with the options, whatever the call goes to. */
 function optionProblem(args: Arguments): string | undefined {
   const { action, values } = args;
-  if (values.confirm === true && (action !== "workspace" || args.positionals[0] !== "mcp.call")) {
+  if (values.confirm === true && !confirmsTool(args)) {
     return "--confirm is only for mcp.call.";
   }
   if (args.unsupportedJsonFlag) {
     return "--json is only for running workspace commands.";
+  }
+  if (action !== "ask" && hasAskOptions(values)) {
+    return "--conversation and --attach are only for ask.";
   }
   if (values.days !== undefined && action !== REVIEW) {
     return "--days is only for feedback-review.";
@@ -91,6 +99,10 @@ async function dispatch(args: Arguments, io: Output, runLocal: RunLocal | undefi
   const problem = optionProblem(args);
   if (problem !== undefined) {
     return argumentError(io, problem);
+  }
+  if (args.action === "help" && args.positionals.includes("ask")) {
+    io.out(ASK);
+    return 0;
   }
   if (args.action === "version") {
     return showVersion(args, io);

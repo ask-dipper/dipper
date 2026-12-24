@@ -68,6 +68,32 @@ describe("a command on a hosted Dipper", () => {
     expect(host.got).toHaveLength(2);
   });
 
+  test("ask creates, sends and waits on the selected server", async () => {
+    const host = await startHost({
+      "/api/commands/conversation.create": ok({
+        id: "12",
+        title: "",
+        createdAt: "",
+        updatedAt: "",
+        unread: false,
+      }),
+      "/api/commands/conversation.send": ok({ conversation: "12", message: "m", cursor: 3 }),
+      "/api/commands/conversation.wait": ok({
+        conversation: "12",
+        working: false,
+        cursor: 4,
+        questions: [],
+        messages: [{ type: "agent", text: "Four orders." }],
+      }),
+    });
+    const { run } = await laptop(token(host.url));
+    const answer = await run(["ask", "How many orders?"]);
+    expect(answer.code).toBe(0);
+    expect(answer.out).toContain("Four orders.");
+    expect(host.got[1]?.body).toMatchObject({ conversation: "12", text: "How many orders?" });
+    expect(host.got[2]?.body).toEqual({ conversation: "12", after: 3 });
+  });
+
   test("takes its input from a file", async () => {
     const host = await startHost({ "/api/commands/app.edit": ok({}) });
     const { run } = await laptop(token(host.url));

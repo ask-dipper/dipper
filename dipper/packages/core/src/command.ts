@@ -9,6 +9,9 @@ import type { AiHost } from "./ai/host.ts";
 import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork } from "./ai/network.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
+import type { HeldAnswers } from "./apps/held-answers.ts";
+import type { Conversations } from "./chat/conversations.ts";
+import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { hasRole, type Person, type Role } from "./access/access.ts";
@@ -105,10 +108,15 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Private skill records, outside the client repo. */
   readonly libraryDir?: string;
-  /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
-  readonly conversations?: () => Promise<
-    readonly { readonly id: string; readonly createdAt: string }[]
-  >;
+  /**
+   * People's chats, for conversation.*, which only the running web server holds. Unset anywhere
+   * else, and where no AI model is set.
+   */
+  readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page, for answer.export to draw. Only the web server has pages. */
+  readonly heldAnswers?: HeldAnswers | undefined;
+  /** Where conversation.rate keeps a rating of Dipper's reply. */
+  readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
   /**
    * True in the web server, whatever surface the call came from, so a refusal can say what the

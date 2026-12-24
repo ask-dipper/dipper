@@ -2,6 +2,7 @@
 // with --out, or with --wait how the runs it started ended.
 import { setTimeout as delay } from "node:timers/promises";
 import type { Arguments } from "./arguments.ts";
+import { runAsk } from "./ask.ts";
 import { EXPORT_DATASET, type Caller } from "./caller.ts";
 import {
   argumentError,
@@ -164,6 +165,9 @@ function problemOf({ values, positionals }: Arguments): string | undefined {
 export async function runCall(args: Arguments, caller: Caller, io: Output): Promise<number> {
   const { values, positionals } = args;
   const [name = "", text] = positionals;
+  if (args.action === "ask") {
+    return runAsk(args, caller, io);
+  }
   const problem = problemOf(args);
   if (problem !== undefined) {
     return argumentError(io, problem);

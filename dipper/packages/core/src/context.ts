@@ -17,6 +17,7 @@ import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
 import { folderFiles } from "./chat/attached-files.ts";
+import type { Conversations } from "./chat/conversations.ts";
 import type { Caps, Context, Surface } from "./command.ts";
 import { aiNetworkOf, pickerIsOn, serverAddresses, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -249,6 +250,12 @@ export interface ContextOptions {
   readonly mcp?: McpServers | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** People's chats, which the web server's agent holds. */
+  readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page to be drawn on. */
+  readonly heldAnswers?: Context["heldAnswers"];
+  /** Where ratings of the agent's replies are kept. */
+  readonly feedback?: Context["feedback"];
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
   /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
@@ -292,7 +299,19 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
 
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, mcp, routineRunner, summaryWriter, served }: ContextOptions,
+  {
+    stores,
+    tokens,
+    invites,
+    web,
+    mcp,
+    routineRunner,
+    conversations,
+    heldAnswers,
+    feedback,
+    summaryWriter,
+    served,
+  }: ContextOptions,
 ): Pick<
   Context,
   | keyof CommandStores
@@ -301,6 +320,9 @@ function servicesOf(
   | "web"
   | "mcp"
   | "routineRunner"
+  | "conversations"
+  | "heldAnswers"
+  | "feedback"
   | "summaryWriter"
   | "served"
 > {
@@ -314,6 +336,9 @@ function servicesOf(
     web: reader,
     mcp,
     routineRunner,
+    conversations,
+    heldAnswers,
+    feedback,
     summaryWriter,
     served,
   };

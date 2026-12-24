@@ -17,6 +17,7 @@ import {
 import {
   routineCreate,
   routineGet,
+  routineGrantAdd,
   routineGrantRevoke,
   routineList,
   routinePause,
@@ -26,6 +27,27 @@ import {
   routineRuns,
   routineUpdate,
 } from "./commands/routines.ts";
+import {
+  conversationAnswerExport,
+  conversationAnswerGet,
+  conversationRate,
+  conversationRatings,
+} from "./commands/conversation-answers.ts";
+import {
+  conversationAnswer,
+  conversationCreate,
+  conversationGet,
+  conversationImageGet,
+  conversationList,
+  conversationOptions,
+  conversationRead,
+  conversationRemove,
+  conversationSend,
+  conversationSet,
+  conversationStop,
+  conversationWait,
+  conversationWithdraw,
+} from "./commands/conversations.ts";
 import { aiModelList, aiModelsSet, aiModelTest, aiSettingsGet } from "./commands/ai.ts";
 import {
   aiKeyRemove,
@@ -34,6 +56,7 @@ import {
   aiProviderSave,
 } from "./commands/ai-providers.ts";
 import { answerChart } from "./commands/answer-chart.ts";
+import { answerExport } from "./commands/answer-export.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appRemove } from "./commands/app-remove.ts";
@@ -208,6 +231,7 @@ export const commands: readonly Command[] = [
   ...personalSkillCommands,
   queryRun,
   answerShow,
+  answerExport,
   answerChart,
   appAddAnswer,
   ...statisticsCommands,
@@ -338,7 +362,25 @@ export const commands: readonly Command[] = [
   routineRemove,
   routineRun,
   routineRuns,
+  routineGrantAdd,
   routineGrantRevoke,
+  conversationOptions,
+  conversationList,
+  conversationGet,
+  conversationCreate,
+  conversationSend,
+  conversationWait,
+  conversationAnswer,
+  conversationWithdraw,
+  conversationStop,
+  conversationRead,
+  conversationRemove,
+  conversationSet,
+  conversationImageGet,
+  conversationAnswerGet,
+  conversationAnswerExport,
+  conversationRate,
+  conversationRatings,
   homeMetricList,
   homeMetricRun,
   homeSet,

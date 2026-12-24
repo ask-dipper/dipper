@@ -60,7 +60,7 @@ it("turns chat on when an admin chooses a model, and off when it is taken away",
       },
     },
   });
-  expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog });
+  expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog, conversations: agent });
   expect(await pass()).toBe(0);
 
   await write(settings(true));
@@ -90,9 +90,15 @@ it("stops everything new while an admin has chat off, and keeps the conversation
     status: 503,
     reply: { error: { code: "not_set_up", message: CHAT_OFF.off } },
   };
+  expect(await ask("/api/commands/conversation.options", {})).toMatchObject({
+    reply: { result: { available: false, reason: "off" } },
+  });
+  expect(await ask("/api/commands/conversation.create", {})).toMatchObject({
+    reply: refused.reply,
+  });
   expect(await ask("/api/chat/conversations", {})).toMatchObject(refused);
   expect(await ask("/api/chat/conversations/2/messages", { text: "Hello" })).toMatchObject(refused);
-  const answers = { questionsId: "q", answers: [] };
+  const answers = { questionsId: "q", answers: [{ question: 0, picked: ["Allow"] }] };
   expect(await ask("/api/chat/conversations/2/answers", answers)).toMatchObject(refused);
   // An answer under way finishes, so the person can still read it, rate it, and stop it.
   const rating = await ask("/api/chat/conversations/2/feedback/0", { rating: "up" });
@@ -103,7 +109,7 @@ it("stops everything new while an admin has chat off, and keeps the conversation
   expect(await ask("/api/chat/conversations/2")).toMatchObject({ status: 200 });
   expect(await ask("/api/chat/conversations/2/read", {})).toMatchObject({ status: 200 });
   expect(await ask("/api/chat/conversations/2/abort", {})).toMatchObject({ status: 200 });
-  expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog });
+  expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog, conversations: agent });
   expect(await pass()).toBe(0);
 
   await write(settings(true));

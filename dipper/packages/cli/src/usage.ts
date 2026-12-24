@@ -1,6 +1,14 @@
+/** A command with its input, quoted so a shell takes it as it is. */
+export const commandLine = (invocation: string, input: unknown): string =>
+  `${invocation} '${JSON.stringify(input).replaceAll("'", "'\\''")}'`;
+
+export const ASK =
+  "ask: Send Dipper a message, wait for the reply, and print it. When Dipper asks something first, such as whether it may make a change, it prints the command for each answer. --conversation goes on with an earlier chat, --attach adds a PNG, JPEG, GIF, WebP, or CSV file, and --json prints the reply as JSON. It needs the running web server, with an AI model set.";
+
 // The lines every `dipper --help` starts with, kept apart so the installed client has them without
 // the command registry.
 export const USAGE = `Usage:
+  dipper ask "<text>" [--conversation <id>] [--attach <path>]... [--json]
   dipper login <address> [--read-only] [--name <name>]
   dipper <command> [<JSON> | --input-file <path|->] [--out <path|->] [--json] [--wait]
   dipper --as <email> <command> ...      on the machine that runs the stack

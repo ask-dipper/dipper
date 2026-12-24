@@ -83,12 +83,13 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
+export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
-export type { Routine, RoutineGrant } from "./routines/schema.ts";
-export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
+export type { Routine } from "./routines/schema.ts";
+export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineHeld,
@@ -133,7 +134,7 @@ export {
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
 export { replyForModel } from "./apps/drafts/reply.ts";
-export { capturePage, type Capture } from "./apps/render.ts";
+export type { Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
   signRenderToken,
@@ -231,7 +232,20 @@ export {
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
-export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
+export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
+export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
+export type { ErrorCode } from "./errors.ts";
+export type { FeedbackStore } from "./feedback/feedback.ts";
+export { NewRating, saveRating } from "./feedback/rate.ts";
+export { drawnAnswer } from "./apps/answer-picture.ts";
+export type {
+  AnswerOutcome,
+  Conversations,
+  NewConversation,
+  StoredImage,
+  TurnState,
+  WithdrawOutcome,
+} from "./chat/conversations.ts";
 
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
@@ -244,7 +258,7 @@ export {
   suppliedBy,
   type CodeKind,
 } from "@dipper/contracts";
-export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
+export { Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
 export { DEFAULT_HOME_DAYS } from "./home/range.ts";

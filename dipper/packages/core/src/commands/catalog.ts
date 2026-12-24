@@ -43,6 +43,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     dataset: "Run an app's datasets with input values.",
     export: "Export apps and datasets as files.",
     answer: "Show a chart or table in the chat as the answer.",
+    conversation:
+      "Ask Dipper and read its replies: start, continue, stop, and remove your chats, answer what it asks, and rate or save its answers.",
     calendar: "Read the client's week start.",
     web: "Read a web page.",
   }),

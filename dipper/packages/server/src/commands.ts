@@ -20,13 +20,14 @@ import {
   type RenderScope,
   type Surface,
 } from "@dipper/core";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
+import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
 import type { Services } from "./services.ts";
 
 /** What the server keeps between requests and hands to commands. */
-interface Kept {
+export interface Kept {
   /** Whether people sign in here, so a refusal can say to. */
   readonly signsIn: boolean;
   readonly services: Services;
@@ -59,24 +60,14 @@ export function surfaceOf(
 }
 
 /** The context a command runs in for the person, with everything this server can do for one. */
-async function contextOf(
+export async function contextOf(
   config: Config,
   person: RequestPerson,
   request: Request,
   { signsIn, services }: Kept,
 ): Promise<Context> {
   const cli = request.headers["x-dipper-client"] === "cli";
-  const { conversations, ...options } = await services();
-  const surface = surfaceOf(person, { cli, signsIn });
-  const context = await contextFor(config, person.email, surface, options);
-  if (conversations === undefined || !isInteractive(person)) {
-    return context;
-  }
-  return {
-    ...context,
-    conversations: async () =>
-      (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-  };
+  return contextFor(config, person.email, surfaceOf(person, { cli, signsIn }), await services());
 }
 
 type PersonHandler = (
@@ -201,7 +192,7 @@ async function sendData(
   }
 }
 
-function refuseRenderCommand(
+export function refuseRenderCommand(
   person: RequestPerson,
   name: string,
   input: unknown,
@@ -235,11 +226,16 @@ const RENDER_SCOPE_REFUSAL =
   "A headless render token can only read the single page it was minted to draw.";
 const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
 
+const OneAnswer = Type.Object({ conversation: Type.String(), call: Type.String() });
+
+const readsAnswer = (scope: RenderScope, input: unknown): boolean =>
+  Value.Check(OneAnswer, input) && drawsAnswer(scope, input);
+
 /** Whether a render token's signed scope permits running this read command with this input. */
 function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
   const shared = RENDER_SHARED_COMMANDS.has(name);
   if (scope.kind !== "app") {
-    return shared;
+    return shared || (name === "conversation.answer.get" && readsAnswer(scope, input));
   }
   if (shared || name === "event.list") {
     return true;

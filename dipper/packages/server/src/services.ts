@@ -1,4 +1,4 @@
-// What only the web server can do for a command: run a routine, write a summary, compile a custom
+// What only the web server can do for a command: reach people's chats, run a routine, write a summary, compile a custom
 // app, send an invite, and end someone's sign-ins. Every call this server answers gets the same
 // ones, whether it came from the web app, the CLI over HTTP, the chat, or /mcp, so a command never
 // works on one of them alone (concept/commands.md). A new service is one more line here.
@@ -11,6 +11,7 @@ import {
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
 import { codeTools } from "./code-tools.ts";
+import { heldAnswers } from "./held-answers.ts";
 import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
@@ -27,10 +28,8 @@ export interface ServiceParts {
   readonly capture?: ContextOptions["capture"];
 }
 
-/** What contextFor takes for one call in this server, and how to list a person's conversations. */
-export type Services = () => Promise<
-  ContextOptions & Pick<Awaited<ReturnType<AgentPorts>>, "conversations">
->;
+/** What contextFor takes for one call in this server. */
+export type Services = () => Promise<ContextOptions>;
 
 /** A draft file the draft list skipped. The log says only what kind of error, never the data. */
 function reportDraft(error: unknown): void {
@@ -50,6 +49,8 @@ export function servicesFor(
     served: true,
     report: reportDraft,
     stores,
+    heldAnswers,
+    feedback: stores.feedback,
     mcp,
     web,
     capture,

@@ -9,7 +9,7 @@ import {
   type CliTaskId,
   type Command,
 } from "@dipper/core";
-import { USAGE } from "./usage.ts";
+import { ASK, commandLine, USAGE } from "./usage.ts";
 
 const VALIDATE = "validate: Check a workspace repo's files.";
 
@@ -21,6 +21,7 @@ const REVIEW =
 
 /** The operator commands, which aren't in the registry. */
 const LOCAL = new Map<string | undefined, string>([
+  ["ask", ASK],
   ["feedback-review", REVIEW],
   ["validate", VALIDATE],
 ]);
@@ -51,7 +52,7 @@ function index(): string {
   const groups = TASKS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
+  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
 }
 
 function heading({ name, effects, role }: Command): string {
@@ -107,8 +108,7 @@ function usageLines({ name, starts, example }: Command): string[] {
   if (name === "export.app") {
     notes.push(`Example: ${EXPORT_OUT_EXAMPLE}`);
   } else if (example !== undefined) {
-    const json = JSON.stringify(example).replaceAll("'", "'\\''");
-    notes.push(`Example: ${invocation} '${json}'`);
+    notes.push(`Example: ${commandLine(invocation, example)}`);
   }
   return [`Usage: ${usage.join(" ")}`, ...notes];
 }
@@ -184,7 +184,7 @@ export function help(
   if (local !== undefined) {
     return scoped === undefined
       ? { text: local }
-      : { error: "validate and feedback-review do not take --as." };
+      : { error: "Help for ask, validate, and feedback-review does not take --as." };
   }
   return workspaceHelp(
     target,

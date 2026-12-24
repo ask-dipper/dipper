@@ -8,8 +8,10 @@ const flags = {
   options: {
     all: { type: "boolean" },
     as: { type: "string" },
+    attach: { type: "string", multiple: true },
     component: { type: "string" },
     confirm: { type: "boolean" },
+    conversation: { type: "string" },
     dataset: { type: "string" },
     days: { type: "string" },
     help: { type: "boolean", short: "h" },
@@ -37,7 +39,7 @@ export type HostAction = (typeof HOST_ACTIONS)[number];
 
 export interface Arguments extends Parsed {
   readonly action:
-    "version" | "help" | "mcp" | "workspace" | "validate" | typeof REVIEW | HostAction;
+    "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
   readonly unsupportedJsonFlag: boolean;
 }
 
@@ -49,7 +51,7 @@ function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] 
   if (values.help === true || name === "help") {
     return "help";
   }
-  if (name === REVIEW || name === "validate" || name === "mcp") {
+  if (name === REVIEW || name === "validate" || name === "mcp" || name === "ask") {
     return name;
   }
   return HOST_ACTIONS.find((action) => action === name) ?? "workspace";

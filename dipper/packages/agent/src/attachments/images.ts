@@ -2,17 +2,12 @@
 // anything is stored, sent to the AI model after the text, and read back by a reference that names
 // the transcript entry, so the history never carries their bytes. Screenshots the agent takes are
 // read back the same way.
+import type { StoredImage } from "@dipper/core";
 import type { ImageContent, Message, TextContent } from "@earendil-works/pi-ai";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { entryById, type Transcript } from "../content/transcript.ts";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, type Attachment, type ImageRef } from "../browser.ts";
 import { ImagesNotSupported, ImageRefused } from "../errors.ts";
-
-/** A stored image, as its owner's browser is sent it. */
-export interface StoredImage {
-  readonly mimeType: string;
-  readonly bytes: Uint8Array;
-}
 
 /** Base64 as the page sends a file's bytes. */
 export const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;

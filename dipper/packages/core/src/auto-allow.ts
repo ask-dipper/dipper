@@ -125,7 +125,17 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "routine.remove": NEVER,
   "routine.run": NEVER,
   "routine.grant.revoke": NEVER,
-  // Commands the agent doesn't run.
+  // Commands the agent doesn't run. One that chats, answers, or grants could approve its own changes.
+  "routine.grant.add": NEVER,
+  "conversation.create": NEVER,
+  "conversation.send": NEVER,
+  "conversation.answer": NEVER,
+  "conversation.withdraw": NEVER,
+  "conversation.stop": NEVER,
+  "conversation.read": NEVER,
+  "conversation.remove": NEVER,
+  "conversation.set": NEVER,
+  "conversation.rate": NEVER,
   "app.add_answer": NEVER,
   "app.summary": NEVER,
   "metric.set_wording": NEVER,

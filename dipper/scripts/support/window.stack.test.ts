@@ -102,7 +102,10 @@ async function attachChat(
   onTestFinished(session.close);
 }
 
-const hostedChat = (paths: string[]) => paths.filter((path) => path.startsWith("/api/chat"));
+const hostedChat = (paths: string[]) =>
+  paths.filter(
+    (path) => path.startsWith("/api/chat") || path.startsWith("/api/commands/conversation."),
+  );
 
 async function say(page: Page, text: string) {
   await page.locator('[contenteditable="true"]').first().click();
@@ -206,6 +209,12 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
   await ask(page);
   expect(paths.filter((path) => path === "/api/support/command.describe")).toHaveLength(1);
   expect(paths).not.toContain("/api/support/token.create");
+  expect(
+    await page.evaluate(async () => {
+      const response = await window.fetch("/api/commands/conversation.list", { method: "POST" });
+      return response.status;
+    }),
+  ).toBe(403);
   expect(
     await page.evaluate(async () => {
       const response = await window.fetch("/api/chat/unsupported");

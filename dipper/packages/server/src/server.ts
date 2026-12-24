@@ -4,7 +4,6 @@ import {
   openMcpServers,
   pickerIsOn,
   serverAddresses,
-  signRenderToken,
   type Capture,
   type Config,
   type McpServers,
@@ -21,9 +20,10 @@ import { cliDownloadRoutes } from "./cli-download.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes } from "./commands.ts";
+import { commandRoutes, contextOf } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
+import { heldAnswerRoutes } from "./held-answers.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import { servicesFor, type Services } from "./services.ts";
@@ -80,20 +80,6 @@ function verifiedWebUrl(config: Config, signIn: SignIn | undefined, picker: bool
     );
   }
   return config.webUrl;
-}
-
-/** How answer PNG rendering authenticates: render tokens when auth is set, else local picker. */
-function answerRendering(config: Config, picker: boolean) {
-  const secret = config.auth?.secret;
-  const renderToken =
-    secret === undefined
-      ? undefined
-      : (email: string, conversation: string, callId: string) =>
-          signRenderToken(secret, { email, scope: { kind: "answer", conversation, callId } });
-  return {
-    pagesUrl: picker || secret !== undefined ? config.webUrl : undefined,
-    renderToken,
-  };
 }
 
 /** Common response headers, including on errors before the routes run. */
@@ -157,26 +143,22 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(personRoutes(config, signIn));
   app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
-  const answers = {
-    whoIs,
-    feedback: stores.feedback,
-    ...answerRendering(config, picker),
-    capture,
-  };
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   app.use(
-    supportRoutes({ ...answers, contextOf: chatAgentOptions(config, stores, services).contextOf }),
-  );
-  app.use(
-    commandRoutes(config, whoIs, {
-      signsIn: signIn !== undefined,
-      services,
+    supportRoutes({
+      whoIs,
+      feedback: stores.feedback,
+      contextOf: chatAgentOptions(config, stores, services).contextOf,
     }),
   );
+  app.use(heldAnswerRoutes(whoIs));
+  const kept = { signsIn: signIn !== undefined, services };
+  app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({
       agent,
-      ...answers,
+      whoIs,
+      contextOf: async (person, request) => contextOf(config, person, request, kept),
       signsIn: signIn !== undefined,
       shutdown: options.shutdown,
     }),
