@@ -7,6 +7,9 @@ from analytics_client_config.sources import (
 
 CONNECTOR = "meta_ads"
 
+# The four sources' lanes allow for one ad account's rate limit, which they
+# share. An hourly refresh reads only today; the days Meta may still restate
+# wait for the daily audit.
 OBJECTS = windowed_source(
     "meta_ads_objects",
     "hourly",
@@ -28,6 +31,7 @@ INSIGHTS = windowed_source(
 )
 BREAKDOWNS = windowed_source(
     "meta_ads_breakdowns",
+    # Each split of an ad's day is a request of its own, 6 to 20 seconds a page.
     "daily",
     "The first day of breakdown ad insights, partitioned at midnight in the "
     "client's reporting time zone (each window reads every ad-account day it "
@@ -37,6 +41,8 @@ BREAKDOWNS = windowed_source(
 )
 HOURLY = windowed_source(
     "meta_ads_hourly",
+    # Hourly rows cost more of the rate limit than daily ones, so an account
+    # that also loads the other sources may need a slower refresh.
     "hourly",
     "The first day of hourly ad insights, partitioned at midnight in the "
     "client's reporting time zone (each window reads every ad-account day it "

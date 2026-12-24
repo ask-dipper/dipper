@@ -203,6 +203,8 @@ def _schema(rules: Rules) -> Schema:
 SOURCE = SourceDeclaration(
     name="google_sheets",
     connector="google_sheets",
+    # A refresh reads one tab: a lookup of its title and a request for its
+    # values.
     lane="sub_hourly",
     parse=_parse,
     schema=_schema,

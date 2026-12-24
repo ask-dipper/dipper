@@ -88,6 +88,9 @@ def _schema(rules: Rules) -> Schema:
 SOURCE = SourceDeclaration(
     name="bigquery",
     connector="bigquery",
+    # One query job per table, billed by bytes read. An hourly refresh reads
+    # only today's changed rows of a windowed table; the list of its keys is
+    # weekly. A snapshot table is read in full every time.
     lane="hourly",
     parse=_parse,
     schema=_schema,
