@@ -1,6 +1,8 @@
 import { renameInStores, usesOf } from "../model-uses.ts";
 import { playDesks } from "../db/scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
+import { Value } from "typebox/value";
+import { HomeOffers } from "../home/offers.ts";
 import { resultOf, type Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -175,6 +177,29 @@ it("leaves a configured number the person can't query out of their first copy an
   expect(await saved()).toEqual(["orders.count"]);
   expect(await runCommand("home.set", { metrics: null }, context)).toMatchObject({ ok: true });
   expect(await saved()).toEqual(["orders.count"]);
+});
+
+it("counts only a pin the person added as done, not the team layout's", async () => {
+  const at = (day: string, person: string) => ({
+    ...as(person),
+    now: () => new Date(`${day}T14:00:00.000Z`),
+  });
+  const pinned = async () => {
+    const offers = resultOf(await runCommand("home.offer.list", {}, as(sam)));
+    return Value.Parse(HomeOffers, offers).things.find(({ id }) => id === "pin")?.done;
+  };
+  const publish = async (day: string, starterVersion: number) =>
+    runCommand("home.starter.set", { version: 1, starterVersion }, at(day, maya));
+  await runCommand("pin.add", { app: "sales" }, as(maya));
+  expect(await publish("2026-11-19", 0)).toMatchObject({ ok: true });
+  expect(resultOf(await runCommand("pin.list", {}, as(sam)))).toMatchObject([{ id: "sales" }]);
+  expect(await pinned()).toBe(false);
+  expect(await edit([{ op: "tidy" }])).toMatchObject({ ok: true });
+  expect(await publish("2026-11-20", 1)).toMatchObject({ ok: true });
+  expect(await pinned()).toBe(false);
+  await runCommand("pin.remove", { app: "sales" }, as(sam));
+  await runCommand("pin.add", { app: "sales" }, at("2026-11-21", sam));
+  expect(await pinned()).toBe(true);
 });
 
 it("offers Use default when the team changes numbers after a person arranged Home", async () => {

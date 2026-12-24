@@ -173,7 +173,7 @@ export const homeStarterSet = defineCommand({
       );
     }
     const layout = sharedLayout(mine, access);
-    const pins = pinTimes(layout.items, [], context.now().toISOString());
+    const pins = pinTimes(layout.items, current.starting.pins, context.now().toISOString());
     if (!(await store.save(STARTER, starterVersion, { layout, pins, chosen: false }))) {
       stale();
     }
