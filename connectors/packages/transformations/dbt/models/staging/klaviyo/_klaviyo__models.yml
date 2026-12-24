@@ -502,7 +502,7 @@ models:
           kind: instant
           timezone: UTC
 - name: stg_klaviyo__campaign_values
-  description: 'Klaviyo campaign performance per message and channel, from the campaign values report over the last 365 days. A campaign older than that keeps its last figures. Conversions count the account''s conversion metric.'
+  description: 'Klaviyo campaign performance per message and channel, from the campaign values report over the last 365 days. Each read replaces the table, so an older campaign drops out. Conversions count the account''s conversion metric.'
   config:
     meta:
       grain: One row per Klaviyo campaign message and channel
