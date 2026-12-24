@@ -5,7 +5,7 @@ import { todayIn, type DateRangeValue, type Weekday } from "@dipper/core/browser
 import { CalendarDaysIcon, ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { Popover, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { Between, Counted, OneDate, UnitChoice, type FieldsProps } from "./date-range-fields.tsx";
 import { Periods } from "./date-range-periods.tsx";
 import { datesText, ruleText } from "./date-range-text.ts";
@@ -22,6 +22,7 @@ import {
   type DateRangeForm,
 } from "./date-range.ts";
 import { Choice, PILL, PillName } from "./fields.tsx";
+import { FilterPopover } from "./filter-popover.tsx";
 
 interface DateRangeControlProps {
   readonly label: string;
@@ -57,26 +58,19 @@ export function DateRangeControl(props: DateRangeControlProps): ReactNode {
         </button>
       </PopoverTrigger>
       {form === null ? null : (
-        <PopoverContent
-          align="start"
-          aria-label={`${label} filter`}
-          sideOffset={6}
-          className="w-auto min-w-[min(20rem,calc(100vw-1rem))] p-0 shadow-pop"
-        >
-          <Editor
-            label={label}
-            form={form}
-            weekStart={weekStart}
-            today={today}
-            onChange={setForm}
-            onDone={(next) => {
-              if (next !== undefined) {
-                onChange(next);
-              }
-              setForm(null);
-            }}
-          />
-        </PopoverContent>
+        <Editor
+          label={label}
+          form={form}
+          weekStart={weekStart}
+          today={today}
+          onChange={setForm}
+          onDone={(next) => {
+            if (next !== undefined) {
+              onChange(next);
+            }
+            setForm(null);
+          }}
+        />
       )}
     </Popover>
   );
@@ -112,34 +106,37 @@ function Editor(props: EditorProps) {
   const { form, onDone } = props;
   const rule = ruleOf(form);
   return (
-    <>
-      <div className="space-y-3 p-3">
-        <h2 className="text-sm font-semibold">{props.label}</h2>
-        <DateRule {...props} />
-      </div>
-      <footer className="flex justify-end gap-2 border-t px-3 py-2.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            onDone();
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={!rule.ok}
-          onClick={() => {
-            if (rule.ok) {
-              onDone(rule.value);
-            }
-          }}
-        >
-          Apply
-        </Button>
-      </footer>
-    </>
+    <FilterPopover
+      label={props.label}
+      wide={form.operator === "between"}
+      footer={
+        <footer className="flex shrink-0 justify-end gap-1 border-t px-4 py-2.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onDone();
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={!rule.ok}
+            onClick={() => {
+              if (rule.ok) {
+                onDone(rule.value);
+              }
+            }}
+          >
+            Apply
+          </Button>
+        </footer>
+      }
+    >
+      <h2 className="text-sm font-semibold">{props.label}</h2>
+      <DateRule {...props} />
+    </FilterPopover>
   );
 }
 
