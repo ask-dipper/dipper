@@ -18,7 +18,7 @@ import { clientRepoWith } from "./client-repo.ts";
 
 /** The parts of an older toolkit's contract.json that Dipper read, whose jobs have no role tag. */
 const OLD = {
-  client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: [] } },
+  client_yaml: { settings: { sources: [] } },
   startable_jobs: { by_source: {} },
   secrets_folder: { files: {} },
 };

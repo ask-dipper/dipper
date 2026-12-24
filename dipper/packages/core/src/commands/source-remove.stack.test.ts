@@ -21,7 +21,6 @@ const contract = {
   ...NO_SOURCES,
   client_yaml: {
     ...NO_SOURCES.client_yaml,
-    lanes: { [active]: "daily", [existing]: "daily" },
     connectors: { [active]: "shopify", [existing]: "shopify" },
     settings: { sources: [active, existing] },
   },

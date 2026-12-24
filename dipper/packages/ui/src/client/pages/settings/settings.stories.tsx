@@ -84,6 +84,21 @@ const SESSIONS: SessionInfo[] = [
   },
 ];
 
+const RESTART_ONLY = {
+  version: "2.2.0",
+  breaking: false,
+  needsSteps: false,
+  notes: "- Returns load four days per run. Upgrade step: none.",
+};
+
+const NEEDS_STEPS = {
+  version: "2.3.0",
+  breaking: false,
+  needsSteps: true,
+  notes:
+    "- Refunds have a `reason` column. Upgrade step: load refunds again to fill it for older days.",
+};
+
 /** An Api whose session is this one, and whose tokens are these. */
 function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Api> = {}): Api {
   return sampleApi({
@@ -115,14 +130,12 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
           pinned: "2.1.1",
           latest: "2.10.0",
           newer: [
-            {
-              version: "2.2.0",
-              breaking: false,
-              notes: "- Returns load four days per run. Upgrade step: none.",
-            },
+            RESTART_ONLY,
+            NEEDS_STEPS,
             {
               version: "2.10.0",
               breaking: true,
+              needsSteps: true,
               notes:
                 "- Breaking: `orders_load` is now `shop_orders_load`. Upgrade step: rename it in saved runs.\n- Shopify refunds now keep line-item tax adjustments. Upgrade step: none.",
             },
@@ -286,6 +299,21 @@ export const UsageNoCaps: Story = {
 /** App and connector library versions with newer breaking and non-breaking releases available. */
 export const Stack: Story = {
   args: { section: "stack", session: MAYA, api: apiFor(MAYA) },
+};
+
+/** Every newer release only adds, but one of them asks for a step. */
+export const StackNeedsSteps: Story = {
+  args: {
+    section: "stack",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, {
+      getStack: async () =>
+        Promise.resolve({
+          dipper: "0.0.7",
+          connectors: { pinned: "2.1.1", latest: "2.3.0", newer: [RESTART_ONLY, NEEDS_STEPS] },
+        }),
+    }),
+  },
 };
 
 /** Dipper Connectors is on the latest release. */

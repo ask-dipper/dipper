@@ -294,6 +294,15 @@ describe("the names Dipper uses", () => {
   });
 });
 
+test("a source whose schedule publishes no cadence is a problem", async () => {
+  const text = readFileSync(contractOf(KNOWN), "utf8");
+  const path = join(work, "no-cadences.json");
+  writeFileSync(path, text.replaceAll('"enum"', '"anything"'));
+  expect(await contractProblems(path, KNOWN)).toEqual([
+    "Dipper's parser doesn't find a cadence for every source with a schedule.",
+  ]);
+});
+
 /** What the checkers import that names nothing of Dipper Connectors'. */
 const NAMELESS = ["packages/core/src/errors.ts", "packages/core/src/repo/git.ts"];
 
