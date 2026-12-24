@@ -27,4 +27,9 @@ it("says when a deleted app's rows are left behind", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete app" }));
   expect(await screen.findByText("Its rows are still there.")).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
+  // The app is gone, so there is nothing left to delete, and closing leaves its page.
+  expect(screen.queryByRole("button", { name: "Delete app" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Go to Apps" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(globalThis.location.pathname).toBe("/apps");
 });

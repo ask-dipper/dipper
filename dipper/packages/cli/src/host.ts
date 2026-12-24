@@ -3,8 +3,9 @@
 // unread. None is a workspace command: they need this machine, and no person in access.yaml.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { clientsFolder } from "@dipper/core";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -16,6 +17,8 @@ export interface HostRun {
 }
 
 export interface HostIo {
+  /** The environment DIPPER_CLIENTS_DIR comes from. Left out, the process's. */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
   /** Starts the program on this terminal and gives its exit code. Left out, it really does. */
@@ -121,22 +124,23 @@ const LINES = [...VERBS.values(), CHECK].map(({ usage, about }) => `  ${usage}\n
 
 export const HOST_HELP = `Usage: dipper host <verb> [...]
 
-Runs this machine's operator scripts from this checkout of Dipper. <client> is a client's folder, or its name in the clients/ folder beside this checkout. A relative path starts at the checkout.
+Runs this machine's operator scripts from this checkout of Dipper. <client> is a client's folder, or its name in the clients/ folder beside this checkout, or in DIPPER_CLIENTS_DIR. A relative path starts at the checkout.
 
 ${LINES.join("\n")}
 
 Moving a lake to a bucket has a host step too: lake.prepare copies and verifies it, then docs/new-client.md says which settings to change before host restart.`;
 
-/** The client's folder, as stack/restart.sh finds it, or undefined when there is none. */
-function clientDir(client: string): string | undefined {
+/** The client's folder, as stack/web.sh finds it: `clients` holds the ones given by name. */
+function clientDir(client: string, clients: string): { dir: string } | { error: string } {
   const named = resolve(ROOT, client);
-  const beside = resolve(ROOT, "../clients", client);
-  return [named, ...(basename(client) === client ? [beside] : [])].find((dir) => existsSync(dir));
+  const beside = join(clients, client);
+  const dir = [named, ...(basename(client) === client ? [beside] : [])].find((each) =>
+    existsSync(each),
+  );
+  return dir === undefined
+    ? { error: `${client} is not a client folder, and there is no ${beside}.` }
+    : { dir };
 }
-
-const missing = (client: string) => ({
-  error: `${client} is not a client folder, and there is no ${client} in the clients/ folder beside this checkout.`,
-});
 
 /**
  * The script with its settings. `pnpm dipper` sets DIPPER_WEB_URL for commands, and a setting in
@@ -148,16 +152,20 @@ const scriptRun = (run: readonly string[], settings: readonly string[] = []): Ho
   cwd: ROOT,
 });
 
-function checkRun(args: readonly string[]): HostRun | { readonly error: string } {
+function checkRun(args: readonly string[], clients: string): HostRun | { readonly error: string } {
   const [client] = args;
   if (client === undefined || args.length > 1) {
     return { error: `Usage: dipper host ${CHECK.usage}` };
   }
-  const dir = clientDir(client);
-  return dir === undefined ? missing(client) : { ...scriptRun(["./check"]), cwd: dir };
+  const found = clientDir(client, clients);
+  return "error" in found ? found : { ...scriptRun(["./check"]), cwd: found.dir };
 }
 
-function verbRun(verb: Verb, args: readonly string[]): HostRun | { readonly error: string } {
+function verbRun(
+  verb: Verb,
+  args: readonly string[],
+  clients: string,
+): HostRun | { readonly error: string } {
   const named = verb.picksClient === true && args[0] === "--client";
   const client = named ? args[1] : undefined;
   const rest = named ? args.slice(2) : args;
@@ -167,10 +175,10 @@ function verbRun(verb: Verb, args: readonly string[]): HostRun | { readonly erro
   if (client === undefined) {
     return scriptRun([...verb.run, ...rest]);
   }
-  const dir = clientDir(client);
-  return dir === undefined
-    ? missing(client)
-    : scriptRun([...verb.run, ...rest], [`DIPPER_CLIENT_DIR=${dir}`]);
+  const found = clientDir(client, clients);
+  return "error" in found
+    ? found
+    : scriptRun([...verb.run, ...rest], [`DIPPER_CLIENT_DIR=${found.dir}`]);
 }
 
 /**
@@ -214,7 +222,7 @@ async function startOr(
 /** Runs one verb, and returns the script's own exit code. */
 export async function host(
   [name, ...args]: readonly string[],
-  { out, err, start = startHere }: HostIo,
+  { env, out, err, start = startHere }: HostIo,
 ): Promise<number> {
   if (name === undefined || name === "help" || asksHelp(name)) {
     out(HOST_HELP);
@@ -231,5 +239,8 @@ export async function host(
     out(`Usage: dipper host ${usage}\n\n${about}`);
     return 0;
   }
-  return startOr(verb === undefined ? checkRun(args) : verbRun(verb, args), start, err);
+  // The repo holds this product's folder, and clients/ is beside the repo.
+  const clients = resolve(ROOT, clientsFolder("../../clients", env));
+  const run = verb === undefined ? checkRun(args, clients) : verbRun(verb, args, clients);
+  return startOr(run, start, err);
 }

@@ -1,13 +1,13 @@
 // Which part of a draft an agent should look at after its edit. Only a picture says what code
 // draws, so an edit to a custom app or a custom component comes back with one.
-import { AppOp, type App } from "@dipper/contracts";
+import { AppEditOp, type App } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { EditedApp } from "../drafts/schema.ts";
 import { customCards } from "./code.ts";
 
 const CustomWrite = Type.Object({ id: Type.String() });
-const Ops = Type.Object({ ops: Type.Array(AppOp) });
+const Ops = Type.Object({ ops: Type.Array(AppEditOp) });
 
 export interface Look {
   readonly app: string;
@@ -15,8 +15,11 @@ export interface Look {
   readonly component?: string;
 }
 
-/** What the op says about code: the folder it writes, or the card it adds or changes. */
-function touched(op: AppOp): { readonly folder?: string; readonly card?: string } {
+/**
+ * What the op says about code: the folder it writes, or the card it adds or changes. Nothing for a
+ * recipe, which never copies a card drawn by code.
+ */
+function touched(op: AppEditOp): { readonly folder?: string; readonly card?: string } {
   if (op.op === "component.code") {
     return { folder: op.name };
   }
@@ -27,7 +30,7 @@ function touched(op: AppOp): { readonly folder?: string; readonly card?: string 
 }
 
 /** The cards drawn by code whose code or card one of the ops changed. */
-function changedCards(app: App, ops: readonly AppOp[]): string[] {
+function changedCards(app: App, ops: readonly AppEditOp[]): string[] {
   const changes = ops.map(touched);
   return customCards(app)
     .filter(({ card: { id }, folder }) =>

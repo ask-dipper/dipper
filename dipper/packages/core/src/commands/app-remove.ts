@@ -41,14 +41,13 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
 /**
  * What a custom app stores, its tables' rows and each person's preferences, lives in the database,
  * not the repo. So the app can't go while they can't be reached: a later app with its ID would
- * find them.
+ * find them. What it declares now doesn't say what an earlier version of it stored.
  */
 function mustReachRows(ctx: Context, app: App): void {
-  const { tables = [], preferences = false } = app.custom?.capabilities ?? {};
-  if ((tables.length > 0 || preferences) && ctx.customState === undefined) {
+  if (app.custom !== undefined && ctx.customState === undefined) {
     throw new CommandError(
       "not_set_up",
-      `${app.title} keeps rows or preferences in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
+      `${app.title} may have rows or preferences in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
     );
   }
 }

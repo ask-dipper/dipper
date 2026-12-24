@@ -41,15 +41,21 @@ describe("app.remove on an app with tables", () => {
     expect(await repo.run("omar@acme.com", "app.get", { app: "crm" })).toMatchObject({ ok: true });
   });
 
-  it("refuses an app that keeps only preferences there too", async () => {
+  it("refuses a custom app that no longer declares what it stored there too", async () => {
+    // Publishing keeps a table's file, and its rows, when the app stops declaring the table.
     await repo.run("omar@acme.com", "app.custom.create", {
-      app: "prefs",
-      title: "Prefs",
-      capabilities: { preferences: true },
-      files: { "src/App.tsx": "export default function App() { return <main>Hi</main>; }\n" },
+      app: "past",
+      title: "Past",
+      capabilities: {},
+      files: {
+        "src/App.tsx": "export default function App() { return <main>Hi</main>; }\n",
+        "tables/notes.yaml": NOTES,
+      },
     });
-    await repo.run("omar@acme.com", "app.publish", { app: "prefs", version: 1 });
-    expect(await removed(undefined, "prefs")).toMatchObject({
+    expect(
+      await repo.run("omar@acme.com", "app.publish", { app: "past", version: 1 }),
+    ).toMatchObject({ ok: true });
+    expect(await removed(undefined, "past")).toMatchObject({
       ok: false,
       error: { code: "not_set_up" },
     });
