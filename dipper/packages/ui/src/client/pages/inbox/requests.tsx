@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { InboxAnswer, InboxItem, InboxRequest } from "@dipper/core/browser";
+import type { InboxAnswer, InboxItem, InboxMessage, InboxRequest } from "@dipper/core/browser";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { usePageChat } from "../../page-chat.ts";
@@ -19,6 +19,10 @@ const STATUS: Record<InboxRequest["state"], string> = {
 
 function waiting({ state }: InboxRequest): boolean {
   return state === "pending" || state === "changed";
+}
+
+export function pendingFor(item: InboxItem, me: string): InboxMessage | undefined {
+  return item.messages.find(({ request }) => request?.to === me && waiting(request));
 }
 
 function requestDetails(request: InboxRequest, text: string) {
@@ -42,9 +46,6 @@ export function Receipt({
 }): ReactNode {
   const { state, to, result, investigationConversation } = request;
   const chat = usePageChat();
-  if (request.investigation !== undefined && waiting(request) && to === reader.me) {
-    return null;
-  }
   const person = requestRecipient(reader, to);
   const details = requestDetails(request, text);
   const warn = ["failed", "uncertain", "changed"].includes(state);
@@ -97,23 +98,28 @@ async function submitDecision(
   return changed.messages.find((m) => m.id === message)?.request?.investigationConversation;
 }
 
-function TakeQuestion({
-  asker,
-  question,
-  busy,
-  answer,
-}: {
+interface QuestionProps {
   readonly asker: string;
-  readonly question: string;
+  readonly source: string;
   readonly busy: boolean;
   readonly answer: (decision: InboxAnswer["decision"]) => void;
-}) {
+}
+
+function TakeQuestion({ asker, source, busy, answer }: QuestionProps) {
   const chat = usePageChat();
   return (
     <>
-      <h3 className="text-[14px] font-semibold">Request from {asker}</h3>
-      <p className="text-[13px] wrap-anywhere whitespace-pre-wrap text-fg-2">{question}</p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-[14px] font-semibold">
+          <a href={`#${source}`} className="hover:underline">
+            Request from {asker}
+          </a>
+        </h3>
+        <p className="text-xs text-fg-2">
+          Everyone here sees your decision.{chat ? " Dipper’s findings stay private." : null}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
         <Button
           size="sm"
           disabled={busy}
@@ -127,12 +133,13 @@ function TakeQuestion({
           <Button
             size="sm"
             variant="outline"
+            aria-label="Ask Dipper privately"
             disabled={busy}
             onClick={() => {
               answer("allow");
             }}
           >
-            Ask Dipper privately
+            Ask Dipper<span className="hidden sm:contents"> privately</span>
           </Button>
         ) : null}
         <Button
@@ -146,12 +153,33 @@ function TakeQuestion({
           Decline
         </Button>
       </div>
-      {chat ? (
-        <p className="text-xs text-fg-2">
-          Everyone sees your decision. Only you see Dipper’s findings until you share them.
-        </p>
-      ) : null}
     </>
+  );
+}
+
+/** The server's description includes the exact command after its human-readable
+ * target and plan. Keep those inputs available without repeating the whole request. */
+function CommandDetail({ request }: { readonly request: InboxRequest }) {
+  const lines = request.description.split("\n");
+  const only = request.commands?.length === 1 ? request.commands[0] : undefined;
+  const input = lines.at(-1);
+  const concise =
+    only !== undefined &&
+    lines.length > 1 &&
+    ["pin.add", "pin.remove", "load.history.start"].includes(only.command) &&
+    input?.startsWith(`${only.command} {`) === true;
+  return (
+    <div className="min-h-0 overflow-y-auto text-[13px] wrap-anywhere text-fg-2">
+      <p className="whitespace-pre-wrap">
+        {concise ? lines.slice(0, -1).join("\n") : request.description}
+      </p>
+      {concise ? (
+        <details>
+          <summary className="cursor-pointer py-1 text-xs hover:text-fg">Exact command</summary>
+          <code className="text-xs whitespace-pre-wrap">{input}</code>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
@@ -171,10 +199,8 @@ function ReviewChanges({
           ? "The target changed. Check it again."
           : "Allow this request?"}
       </h3>
-      <p className="text-[13px] wrap-anywhere whitespace-pre-wrap text-fg-2">
-        {request.description}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <CommandDetail request={request} />
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button
           size="sm"
           disabled={busy || request.target === ""}
@@ -206,7 +232,7 @@ export function Answer(props: SharedProps): ReactNode {
   const { item, reader } = props;
   const action = useAction({ again: true });
   const chat = usePageChat();
-  const open = item.messages.find(({ request }) => request?.to === reader.me && waiting(request));
+  const open = pendingFor(item, reader.me);
   if (!open?.request) {
     return null;
   }
@@ -219,12 +245,14 @@ export function Answer(props: SharedProps): ReactNode {
     });
   };
   return (
-    <div className="max-h-[35dvh] shrink-0 overflow-y-auto border-t bg-background px-5 py-4">
-      <div className={`${COLUMN} flex flex-col gap-2.5`}>
+    <div className="shrink-0 border-t bg-background px-4 py-3 sm:px-5 [@media(max-height:450px)]:py-1.5">
+      <div
+        className={`${COLUMN} flex max-h-[42dvh] flex-col gap-2 overflow-y-auto [@media(max-height:450px)]:gap-1`}
+      >
         {open.request.investigation !== undefined ? (
           <TakeQuestion
             asker={who(open.author, reader.me)}
-            question={open.request.investigation}
+            source={open.id}
             busy={action.busy}
             answer={answer}
           />

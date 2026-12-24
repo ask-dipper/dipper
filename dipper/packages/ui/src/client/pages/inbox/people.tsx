@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { listed, type InboxItem, type InboxPeople } from "@dipper/core/browser";
+import { listed, type InboxItem } from "@dipper/core/browser";
 import { useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
@@ -9,64 +9,63 @@ import {
   DialogDescription,
   DialogFooter,
 } from "../../../vendor/shadcn/dialog.tsx";
-import { Input } from "../../../vendor/shadcn/input.tsx";
+import { Audience, shortList } from "./audience.tsx";
+import { People } from "./person-picker.tsx";
 import { hasCode } from "../../data/load.ts";
 import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import type { Reader } from "./model.ts";
 
-interface ChooseProps {
-  readonly directory: InboxPeople;
-  readonly omit: readonly string[];
-  readonly selected: string[];
-  readonly onChange: (people: string[]) => void;
-  readonly label: string;
+function deliveryText(to: string[], outside: string[]) {
+  if (outside.length) {
+    if (to.length) {
+      return `You’ll confirm adding ${shortList(outside)} to the people above.`;
+    }
+    return `You’ll confirm before sending to ${shortList(outside)}.`;
+  }
+  return to.length ? null : "Only you will receive this note.";
 }
 
-export function People({ directory, omit, selected, onChange, label }: ChooseProps): ReactNode {
-  const [filter, setFilter] = useState("");
-  const names = directory.people.filter(({ email }) => !omit.includes(email));
-  const matches = names.filter(({ email, handle }) =>
-    `${email} ${handle}`.includes(filter.trim().toLowerCase()),
-  );
+export function DeliveryHint({
+  to,
+  outside,
+}: {
+  readonly to: string[];
+  readonly outside: string[];
+}): ReactNode {
+  const hint = deliveryText(to, outside);
+  return hint !== null ? (
+    <p aria-live="polite" className="text-[13px] wrap-anywhere text-fg-2">
+      {hint}
+    </p>
+  ) : null;
+}
+
+export function ReviewRecipients({
+  joined,
+  missing,
+  accept,
+}: {
+  readonly joined: string[];
+  readonly missing: boolean;
+  readonly accept: () => void;
+}): ReactNode {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1.5 text-[13px] font-medium">{label}</legend>
-      {names.length > 6 ? (
-        <Input
-          aria-label="Search coworkers"
-          value={filter}
-          placeholder="Search coworkers"
-          onChange={(event) => {
-            setFilter(event.target.value);
-          }}
-        />
+    <>
+      {joined.length ? (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-[13px] wrap-anywhere">
+          {shortList(joined)} joined while you were writing. They’ll also see your reply.
+          <Button size="xs" variant="outline" onClick={accept}>
+            Include new recipients
+          </Button>
+        </div>
       ) : null}
-      <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto p-1">
-        {matches.map(({ email, handle }) => (
-          <label
-            key={email}
-            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-control border px-2.5 py-1.5 text-[13px] has-checked:border-brand has-checked:bg-brand-tint has-checked:text-brand-strong"
-          >
-            <input
-              type="checkbox"
-              className="accent-brand"
-              checked={selected.includes(email)}
-              onChange={(event) => {
-                onChange(
-                  event.target.checked ? [...selected, email] : selected.filter((p) => p !== email),
-                );
-              }}
-            />
-            <span className="truncate" title={email}>
-              {handle}
-              <span className="sr-only"> {email}</span>
-            </span>
-          </label>
-        ))}
-        {!matches.length ? <p className="text-sm text-fg-2">No other coworkers found.</p> : null}
-      </div>
-    </fieldset>
+      {missing ? (
+        <p className="text-[13px] text-warning">
+          Add the person who should answer or remove the request.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -80,6 +79,7 @@ interface AddProps {
 
 function useAdd({ reader, item, named, onAdded }: AddProps) {
   const [chosen, setChosen] = useState<string[]>(named ?? []);
+  const [pending, setPending] = useState(false);
   const [version] = useState(item.version);
   const action = useAction({ again: true });
   const [conflict, setConflict] = useState(false);
@@ -104,12 +104,45 @@ function useAdd({ reader, item, named, onAdded }: AddProps) {
       setConflict(true);
     }
   };
-  return { chosen, setChosen, stale, action, add };
+  return { chosen, setChosen, pending, setPending, stale, action, add };
+}
+
+function historyReaders(people: string[]) {
+  if (!people.length) {
+    return "Anyone you add";
+  }
+  return people.length > 3 ? `These ${String(people.length)} people` : listed(people);
+}
+
+function HistoryWarning({
+  chosen,
+  fromMention,
+  stale,
+}: {
+  readonly chosen: string[];
+  readonly fromMention: boolean;
+  readonly stale: boolean;
+}) {
+  return (
+    <>
+      <DialogDescription className="wrap-anywhere">
+        {stale ? (
+          "No one was added. Review the latest messages before sharing this thread."
+        ) : (
+          <>
+            {historyReaders(chosen)} will see everything already said, including files and requests.
+            {fromMention ? " You can review your reply before sending it." : null}
+          </>
+        )}
+      </DialogDescription>
+      {fromMention && !stale && chosen.length > 3 ? <Audience people={chosen} /> : null}
+    </>
+  );
 }
 
 export function AddPeople(props: AddProps): ReactNode {
   const { reader, item, named, onCancel } = props;
-  const { chosen, setChosen, stale, action, add } = useAdd(props);
+  const { chosen, setChosen, pending, setPending, stale, action, add } = useAdd(props);
   return (
     <Dialog
       open
@@ -119,19 +152,9 @@ export function AddPeople(props: AddProps): ReactNode {
         }
       }}
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogTitle>{stale ? "The thread changed" : "Add to this thread?"}</DialogTitle>
-        <DialogDescription>
-          {stale ? (
-            "No one was added. Review the latest messages before sharing this thread."
-          ) : (
-            <>
-              {chosen.length ? listed(chosen) : "Anyone you add"} will see everything already said,
-              including files and requests.
-              {named ? " You can review your reply before sending it." : null}
-            </>
-          )}
-        </DialogDescription>
+        <HistoryWarning chosen={chosen} fromMention={named !== undefined} stale={stale} />
         {!named && !stale ? (
           <People
             label="Add coworkers"
@@ -139,6 +162,8 @@ export function AddPeople(props: AddProps): ReactNode {
             omit={item.participants}
             selected={chosen}
             onChange={setChosen}
+            onPending={setPending}
+            me={reader.me}
           />
         ) : null}
         <Problem text={action.problem} />
@@ -147,7 +172,7 @@ export function AddPeople(props: AddProps): ReactNode {
             Cancel
           </Button>
           <Button
-            disabled={action.busy || (!stale && !chosen.length)}
+            disabled={action.busy || (!stale && (pending || !chosen.length))}
             onClick={() => {
               action.run(add);
             }}
@@ -157,5 +182,64 @@ export function AddPeople(props: AddProps): ReactNode {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function Include({
+  props,
+  outside,
+  confirm,
+  busy,
+  accept,
+  cancel,
+}: {
+  readonly props: {
+    readonly reader: Reader;
+    readonly item?: InboxItem;
+    readonly to: string[];
+    readonly onSent: (item: InboxItem) => void;
+  };
+  readonly outside: string[];
+  readonly confirm: () => void;
+  readonly busy: boolean;
+  readonly accept: (added: string[]) => void;
+  readonly cancel: () => void;
+}): ReactNode {
+  const { reader, item, onSent } = props;
+  if (item) {
+    return (
+      <AddPeople
+        reader={reader}
+        item={item}
+        named={outside}
+        onCancel={cancel}
+        onAdded={(updated, added) => {
+          if (added) {
+            accept(added);
+          }
+          cancel();
+          onSent(updated);
+        }}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="min-w-0 wrap-anywhere">
+        {props.to.length + outside.length > 3 ? (
+          <>
+            Include {shortList(outside)}?<Audience people={[...outside, ...props.to]} />
+          </>
+        ) : (
+          <>Send to {listed([...props.to, ...outside])}?</>
+        )}
+      </div>
+      <Button size="sm" variant="outline" disabled={busy} onClick={confirm}>
+        Confirm and send
+      </Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={cancel}>
+        Cancel
+      </Button>
+    </div>
   );
 }

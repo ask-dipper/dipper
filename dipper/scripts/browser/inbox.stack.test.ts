@@ -99,7 +99,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
     .first()
     .click();
   await page.getByText("pin.add succeeded.").waitFor();
-  await page.getByRole("button", { name: "Ask privately" }).click();
+  await page.getByRole("button", { name: "Discuss privately" }).click();
   const privateChat = page.getByRole("complementary", { name: "Ask Dipper" });
   await privateChat.getByText(/Only you and Dipper can see this chat/).waitFor();
   expect(await stores.inbox.list(dev)).toHaveLength(1);
@@ -165,8 +165,15 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
   });
   const { page, errors } = browser;
   await browser.goto("/inbox/new");
-  await page.getByRole("checkbox", { name: /@dev/ }).check();
-  await page.getByRole("checkbox", { name: /@sam/ }).check();
+  const field = page.getByRole("textbox", { name: "Message", exact: true });
+  await field.waitFor();
+  expect(await field.evaluate((node) => node === document.activeElement)).toBe(true);
+  const recipients = page.getByRole("combobox", { name: "To", exact: true });
+  await recipients.fill("dev");
+  await page.getByRole("option", { name: /dev@acme.com/ }).click();
+  await recipients.fill("@sam");
+  await recipients.press("Enter");
+  await page.getByRole("button", { name: "Remove @sam" }).waitFor();
   await page.getByLabel("Subject").fill("Monthly sales");
   await page
     .getByRole("textbox", { name: "Message", exact: true })
@@ -433,14 +440,18 @@ test("typing @dev, pasting links and choosing a chart sends one request that Dev
   const browser = await openBrowser({ email: maya, stores });
   const { page, errors } = browser;
   await browser.goto("/inbox/new");
-  await page.getByRole("checkbox", { name: /@dev/ }).check();
+  const recipients = page.getByRole("combobox", { name: "To", exact: true });
+  await recipients.fill("dev");
+  await page.getByRole("option", { name: /dev@acme.com/ }).click();
   await page.getByLabel("Subject").fill("Check sales");
   const field = page.getByRole("textbox", { name: "Message", exact: true });
+  const before = await field.boundingBox();
   await field.fill("@net rev");
   await page
     .getByRole("option", { name: /Net revenue/i })
     .first()
     .waitFor();
+  expect((await field.boundingBox())?.y).toBe(before?.y);
   await field.press("Enter");
   await page.getByRole("button", { name: "Edit Net revenue chart" }).click();
   await page.getByRole("button", { name: "Apply", exact: true }).click();

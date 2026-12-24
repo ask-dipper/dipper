@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { listed, type InboxRow } from "@dipper/core/browser";
+import type { InboxRow } from "@dipper/core/browser";
 import {
   BellIcon,
   Clock3Icon,
@@ -15,6 +15,7 @@ import { When } from "../../components/as-of-time.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { STATUS_CHIP } from "../../components/status-chip.tsx";
 import type { Clock } from "../../data/clock.ts";
+import { shortList } from "./audience.tsx";
 import { type OpenThread, type View, who, type sections } from "./model.ts";
 
 interface ListProps {
@@ -35,7 +36,7 @@ function source(row: InboxRow, me: string) {
     return "Routine";
   }
   const others = row.participants.filter((person) => person !== me);
-  return others.length ? listed(others.map((person) => who(person, me))) : "Note to yourself";
+  return others.length ? shortList(others.map((person) => who(person, me))) : "Note to yourself";
 }
 
 function Source({ row, me }: { readonly row: InboxRow; readonly me: string }) {

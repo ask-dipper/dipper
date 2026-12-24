@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import {
-  listed,
   outsideThread,
   proposalText,
   type InboxAttachment,
@@ -16,10 +15,11 @@ import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Attachments, Paperclip, readFile } from "./compose-attachments.tsx";
 import { AttachRequest, type Action } from "./compose-request.tsx";
+import { missingNames, UnknownMention } from "./unknown-mention.tsx";
 import { requestFrom } from "./intent.ts";
 import { MentionField } from "./mention-picker.tsx";
 import { COLUMN, withReview, type Reader, type Update } from "./model.ts";
-import { AddPeople } from "./people.tsx";
+import { Include, DeliveryHint, ReviewRecipients } from "./people.tsx";
 import type { SharedProps } from "./requests.tsx";
 
 interface ComposeProps {
@@ -27,6 +27,7 @@ interface ComposeProps {
   readonly to: string[];
   readonly item?: InboxItem;
   readonly subject?: string;
+  readonly pending?: boolean;
   readonly onSent: Update;
 }
 
@@ -34,6 +35,7 @@ interface Draft {
   readonly text: string;
   readonly attachments: InboxAttachment[];
   readonly request?: InboxProposal | undefined;
+  readonly kept?: string[];
   readonly dismissed?: string | undefined;
   readonly audience?: string[] | undefined;
 }
@@ -188,9 +190,9 @@ function Typing({
 
 function EditorBox(editor: Editor) {
   const { props, change, draft } = editor;
-  const { reader, to } = props;
   const [action, setAction] = useState<CommandDraft>();
   const { problem, disabled, files } = useFiles(editor);
+  const typing = <Typing {...editor} {...{ disabled, files, setAction }} />;
   return (
     <>
       <div
@@ -207,16 +209,17 @@ function EditorBox(editor: Editor) {
           }
         }}
       >
+        {!props.item ? typing : null}
         <RequestPreview {...editor} busy={disabled} />
         <Attachments
-          reader={reader}
+          reader={props.reader}
           attachments={draft.attachments}
           disabled={disabled}
           change={(attachments) => {
             change({ attachments });
           }}
         />
-        <Typing {...editor} {...{ disabled, files, setAction }} />
+        {props.item ? typing : null}
       </div>
       <Problem text={problem} />
       <Dialog
@@ -230,8 +233,8 @@ function EditorBox(editor: Editor) {
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           {action ? (
             <AttachRequest
-              to={to}
-              reader={reader}
+              to={props.to}
+              reader={props.reader}
               action={action.action}
               text={action.text}
               add={(request) => {
@@ -258,52 +261,6 @@ function inputOf({ item, to, subject }: ComposeProps, draft: Draft): InboxSend {
   };
 }
 
-function Include({
-  props,
-  outside,
-  confirm,
-  busy,
-  accept,
-  cancel,
-}: {
-  readonly props: ComposeProps;
-  readonly outside: string[];
-  readonly confirm: () => void;
-  readonly busy: boolean;
-  readonly accept: (added: string[]) => void;
-  readonly cancel: () => void;
-}) {
-  const { reader, item, onSent } = props;
-  if (item) {
-    return (
-      <AddPeople
-        reader={reader}
-        item={item}
-        named={outside}
-        onCancel={cancel}
-        onAdded={(updated, added) => {
-          if (added) {
-            accept(added);
-          }
-          cancel();
-          onSent(updated);
-        }}
-      />
-    );
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-[13px]">
-      <span className="wrap-anywhere">Send to {listed([...props.to, ...outside])}?</span>
-      <Button size="sm" variant="outline" disabled={busy} onClick={confirm}>
-        Confirm and send
-      </Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={cancel}>
-        Cancel
-      </Button>
-    </div>
-  );
-}
-
 function changedAudience(draft: Draft, to: string[]) {
   const original = draft.audience;
   return original ? to.filter((person) => !original.includes(person)) : [];
@@ -315,34 +272,6 @@ function startDraft(draft: Draft, patch: Partial<Draft>, to: string[] | undefine
     return EMPTY;
   }
   return { ...next, audience: next.audience ?? to };
-}
-
-function ReviewRecipients({
-  joined,
-  missing,
-  accept,
-}: {
-  readonly joined: string[];
-  readonly missing: boolean;
-  readonly accept: () => void;
-}) {
-  return (
-    <>
-      {joined.length ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-[13px] wrap-anywhere">
-          {listed(joined)} joined while you were writing. They’ll also see your reply.
-          <Button size="xs" variant="outline" onClick={accept}>
-            Include new recipients
-          </Button>
-        </div>
-      ) : null}
-      {missing ? (
-        <p className="text-[13px] text-warning">
-          Add the person who should answer or remove the request.
-        </p>
-      ) : null}
-    </>
-  );
 }
 
 async function submitDraft(props: ComposeProps, draft: Draft) {
@@ -383,7 +312,9 @@ function useDraft(props: ComposeProps) {
   const joined = changedAudience(draft, to);
   const missing = draft.request !== undefined && !to.includes(draft.request.to);
   const { outgoing, empty } = messageFor(draft, reader);
-  const blocked = empty || missing || joined.length > 0;
+  const unknown = missingNames(draft.text, reader.directory, draft.kept ?? []);
+  const blocked =
+    empty || missing || unknown.length > 0 || joined.length > 0 || Boolean(props.pending);
   const deliver = (recipients: string[]) => {
     run(async () => {
       const result = await submitDraft({ ...props, to: recipients }, outgoing);
@@ -403,15 +334,16 @@ function useDraft(props: ComposeProps) {
     }
   };
   const editor = { props, draft: outgoing, change, send, busy, blocked };
-  return { editor, joined, missing, problem, asking, outside, deliver, setAsking };
+  return { editor, joined, missing, unknown, problem, asking, outside, deliver, setAsking, empty };
 }
 
 export function Composer(props: ComposeProps): ReactNode {
-  const { editor, joined, missing, problem, asking, outside, deliver, setAsking } = useDraft(props);
+  const { editor, joined, missing, unknown, problem, asking, outside, deliver, setAsking, empty } =
+    useDraft(props);
   const { to } = props;
   const { change, busy } = editor;
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-2">
+    <div className="group/composer grid min-w-0 grid-cols-1 gap-2">
       <ReviewRecipients
         {...{ joined, missing }}
         accept={() => {
@@ -419,8 +351,19 @@ export function Composer(props: ComposeProps): ReactNode {
         }}
       />
       <EditorBox {...editor} />
+      <UnknownMention
+        missing={unknown}
+        text={editor.draft.text}
+        directory={props.reader.directory}
+        replace={(text) => {
+          change({ text });
+        }}
+        keep={() => {
+          change({ kept: [...(editor.draft.kept ?? []), ...unknown] });
+        }}
+      />
       <Problem text={joined.length ? undefined : problem} />
-      {asking && outside.length > 0 ? (
+      {asking && outside.length > 0 && !editor.blocked ? (
         <Include
           {...{ props, outside, busy }}
           confirm={() => {
@@ -433,6 +376,8 @@ export function Composer(props: ComposeProps): ReactNode {
             setAsking(false);
           }}
         />
+      ) : !props.item && !empty && props.pending !== true ? (
+        <DeliveryHint to={to} outside={outside} />
       ) : null}
     </div>
   );

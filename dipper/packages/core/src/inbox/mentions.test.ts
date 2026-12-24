@@ -23,3 +23,11 @@ it("leaves invalid and non-web destinations as ordinary text without inviting an
   expect(messageParts(text).some((part) => part.href !== undefined)).toBe(false);
   expect(mentions(text)).toEqual([]);
 });
+
+it("never turns a dotted name or an email fragment into the shorter person's handle", () => {
+  const directory = { groups: [], people: [{ handle: "@dev", email: "dev@acme.com" }] };
+  expect(outsideThread("@dev.reed can you check?", directory, [])).toEqual([]);
+  expect(mentions("@dev.reed and @dev+work")).toEqual(["@dev.reed", "@dev+work"]);
+  expect(mentions("Thanks @dev. Please ask @sam!")).toEqual(["@dev", "@sam"]);
+  expect(mentions("Write to dev.reed@acme.com.")).toEqual([]);
+});

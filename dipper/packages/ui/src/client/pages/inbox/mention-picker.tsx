@@ -7,6 +7,7 @@ import { useLoad } from "../../data/load.ts";
 import { ACTIONS, type Action } from "./compose-request.tsx";
 import type { Chart } from "./compose-attachments.tsx";
 import type { Reader } from "./model.ts";
+import { matchingPeople } from "./person-matches.ts";
 
 interface Props {
   readonly reader: Reader;
@@ -38,9 +39,13 @@ function active(field: HTMLTextAreaElement): Cursor | undefined {
     return undefined;
   }
   const query = match[1] ?? "";
+  // Finishing a sentence after @dev must not select @dev-reed on Enter.
+  if (query.endsWith(".")) {
+    return undefined;
+  }
   return {
     start: end - query.length - 1,
-    end: end + (/^[\w-]*/u.exec(value.slice(end))?.[0].length ?? 0),
+    end: end + (/^(?:[\w-]|[.+](?=[\w-]))*/u.exec(value.slice(end))?.[0].length ?? 0),
     query: query.toLowerCase(),
   };
 }
@@ -65,19 +70,31 @@ function charts(metrics: Metric[], query: string): PickItem[] {
   return matches.slice(0, 8);
 }
 
+function coworkers(reader: Reader, to: string[], query: string) {
+  const people = matchingPeople(
+    reader.directory.people.filter(({ email }) => email !== reader.me),
+    query,
+    to,
+  );
+  const handles = people.map(({ handle }) => handle);
+  if ("dipper".startsWith(query)) {
+    handles.unshift("@Dipper");
+  }
+  const items: PickItem[] = handles
+    .slice(0, query ? 8 : 5)
+    .map((label) => ({ kind: "mention", label }));
+  return items;
+}
+
 function options(
   { reader, to, allowChart, allowRequest }: Props,
   metrics: Metric[],
   query: string,
 ) {
-  const people = reader.directory.people
-    .filter(({ email }) => email !== reader.me)
-    .toSorted((a, b) => Number(to.includes(b.email)) - Number(to.includes(a.email)));
-  const handles = ["@Dipper", ...people.map(({ handle }) => handle)];
-  const items: PickItem[] = handles
-    .filter((handle) => handle.slice(1).toLowerCase().startsWith(query))
-    .slice(0, query ? 8 : 5)
-    .map((label) => ({ kind: "mention", label }));
+  if (query.endsWith(" ") && reader.directory.people.some((p) => p.handle === `@${query.trim()}`)) {
+    return [];
+  }
+  const items = coworkers(reader, to, query);
   if (allowChart) {
     items.push(...charts(metrics, query));
   }
@@ -105,11 +122,13 @@ function row(item: PickItem) {
 }
 
 function Matches({
+  reply,
   id,
   items,
   selected,
   choose,
 }: {
+  readonly reply: boolean;
   readonly id: string;
   readonly items: PickItem[];
   readonly selected: number;
@@ -120,7 +139,10 @@ function Matches({
       id={id}
       role="listbox"
       aria-label="Mention or add a chart"
-      className="col-span-3 row-start-1 mb-1 max-h-[min(26dvh,14rem)] overflow-y-auto overscroll-contain border-b pb-1.5"
+      className={cn(
+        "col-span-3 max-h-[min(26dvh,14rem)] overflow-y-auto overscroll-contain",
+        reply ? "row-start-1 mb-1 border-b pb-1.5" : "row-start-3 mt-1 border-t pt-1.5",
+      )}
     >
       {items.map((item, i) => {
         const { Icon, detail } = row(item);
@@ -211,6 +233,11 @@ function useInsertionPoint() {
 function usePicker(props: Props) {
   const { reader, text, change, request } = props;
   const { field, caretRef } = useInsertionPoint();
+  useLayoutEffect(() => {
+    if (!props.reply && window.matchMedia("(pointer: fine)").matches) {
+      field.current?.focus({ preventScroll: true });
+    }
+  }, [field, props.reply]);
   const id = useId();
   const [cursor, setCursor] = useState<Cursor>();
   const [selected, setSelected] = useState(0);
@@ -219,6 +246,11 @@ function usePicker(props: Props) {
   const metrics = load.state === "loaded" ? load.value.metrics : [];
   const items = cursor && text[cursor.start] === "@" ? options(props, metrics, cursor.query) : [];
   const index = selected < items.length ? selected : 0;
+  useLayoutEffect(() => {
+    if (cursor) {
+      document.getElementById(id)?.scrollTo({ top: 0 });
+    }
+  }, [cursor, id]);
   const choose = (item: PickItem) => {
     if (!cursor) {
       return;
@@ -253,7 +285,7 @@ export function MentionField(props: Props): ReactNode {
   const { field, id, cursor, setCursor, update, index, choose, move, items } = usePicker(props);
   return (
     <>
-      {items.length ? <Matches {...{ id, items, choose }} selected={index} /> : null}
+      {items.length ? <Matches {...{ id, items, choose, reply }} selected={index} /> : null}
       <textarea
         ref={field}
         aria-label={reply ? "Reply" : "Message"}
@@ -263,7 +295,9 @@ export function MentionField(props: Props): ReactNode {
         aria-controls={items.length ? id : undefined}
         aria-activedescendant={items.length ? `${id}-${String(index)}` : undefined}
         placeholder={
-          reply ? "Reply or type @ for people and charts…" : "Write a message or type @…"
+          reply
+            ? "Reply or type @ for people and charts…"
+            : "Message or type @ for people and charts…"
         }
         rows={1}
         maxLength={20000}

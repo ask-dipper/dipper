@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { listed, messageParts, type InboxMessage } from "@dipper/core/browser";
+import { messageParts, type InboxMessage } from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import { useFollowReplies } from "../../components/use-follow-replies.ts";
 import { When } from "../../components/as-of-time.tsx";
@@ -8,8 +8,9 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Link, useHash } from "../../navigation/router.tsx";
 import { Attachment } from "./attachments.tsx";
 import { COLUMN, who, type Reader } from "./model.ts";
+import { Audience } from "./audience.tsx";
 import { Reply } from "./reply.tsx";
-import { Receipt, Answer, type SharedProps } from "./requests.tsx";
+import { Receipt, Answer, pendingFor, type SharedProps } from "./requests.tsx";
 
 function MessageText({ message }: { readonly message: InboxMessage }) {
   const { text, attachments, author } = message;
@@ -42,11 +43,20 @@ function InlineText({ text }: { readonly text: string }) {
   });
 }
 
+function needsReceipt({ request, text }: InboxMessage, active: boolean) {
+  if (!active) {
+    return true;
+  }
+  return request?.investigation !== undefined && request.investigation !== text;
+}
+
 function Message({
   message,
   reader,
   thread,
+  active,
 }: {
+  readonly active: boolean;
   readonly message: InboxMessage;
   readonly reader: Reader;
   readonly thread: string;
@@ -60,6 +70,7 @@ function Message({
       className="flex min-w-0 scroll-my-5 gap-3 rounded-control target:bg-brand-tint"
     >
       <span
+        id={`sender-${id}`}
         aria-hidden
         className={cn(
           "flex size-7 shrink-0 items-center justify-center text-[12px] font-semibold",
@@ -84,7 +95,9 @@ function Message({
         {attachments?.map((attachment, index) => (
           <Attachment key={String(index)} {...{ attachment, index, thread, api }} message={id} />
         ))}
-        {request ? <Receipt request={request} text={text} reader={reader} /> : null}
+        {request && needsReceipt(message, active) ? (
+          <Receipt request={request} text={text} reader={reader} />
+        ) : null}
         {message.email === "failed" ? (
           <p className="text-xs text-warning">Delivered in Inbox. The email couldn’t be sent.</p>
         ) : null}
@@ -96,8 +109,11 @@ function Message({
 export function Shared(props: SharedProps): ReactNode {
   const { item, reader } = props;
   const { id, source, subject, participants, messages } = item;
+  const active = pendingFor(item, reader.me);
   const hash = useHash();
-  const { viewport, contents } = useFollowReplies(id, hash.slice(1));
+  // Anchor on the author, so a tall request opens at the question, not its last line.
+  const target = hash.slice(1) || (active ? `sender-${active.id}` : undefined);
+  const { viewport, contents } = useFollowReplies(id, target);
   return (
     <>
       <div
@@ -109,14 +125,25 @@ export function Shared(props: SharedProps): ReactNode {
             <h2 className="text-[20px] leading-7 font-semibold tracking-tight text-balance wrap-anywhere">
               {subject}
             </h2>
-            <p className="text-[13px] wrap-anywhere text-fg-2">
-              {participants.length === 1
-                ? "Only you"
-                : listed(participants.map((person) => (person === reader.me ? "You" : person)))}
-            </p>
+            {participants.length <= 3 ? (
+              <div className="min-w-0 text-[13px] wrap-anywhere text-fg-2">
+                {participants.length === 1 ? (
+                  "Only you"
+                ) : (
+                  <Audience
+                    people={participants.map((person) => (person === reader.me ? "You" : person))}
+                  />
+                )}
+              </div>
+            ) : null}
           </header>
           {messages.map((message) => (
-            <Message key={message.id} thread={id} {...{ message, reader }} />
+            <Message
+              key={message.id}
+              thread={id}
+              active={message.id === active?.id}
+              {...{ message, reader }}
+            />
           ))}
         </div>
       </div>

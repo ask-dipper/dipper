@@ -1,4 +1,3 @@
-import { listed } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
@@ -6,9 +5,8 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { reportInboxChanged } from "../../data/change-signal.ts";
 import { COLUMN, type OpenThread, type Reader } from "./model.ts";
-import { People } from "./people.tsx";
+import { People } from "./person-picker.tsx";
 import { Composer } from "./reply.tsx";
-import { FIELD } from "./compose-attachments.tsx";
 
 export function MessageHeading({
   onClose,
@@ -35,17 +33,16 @@ function Subject({
   readonly setSubject: (text: string) => void;
 }) {
   return (
-    <label className={FIELD}>
-      Subject
-      <Input
-        placeholder="What’s this about?"
-        maxLength={160}
-        value={subject}
-        onChange={(e) => {
-          setSubject(e.target.value);
-        }}
-      />
-    </label>
+    <Input
+      aria-label="Subject"
+      className="h-10 rounded-none border-0 border-b border-line px-1 text-base shadow-none focus-visible:ring-0 md:text-sm"
+      placeholder="Subject (optional)"
+      maxLength={160}
+      value={subject}
+      onChange={(e) => {
+        setSubject(e.target.value);
+      }}
+    />
   );
 }
 
@@ -57,6 +54,7 @@ export function NewMessage({
   readonly onOpen: OpenThread;
 }): ReactNode {
   const [to, setTo] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
   const [subject, setSubject] = useState("");
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8">
@@ -74,26 +72,19 @@ export function NewMessage({
           omit={[reader.me]}
           selected={to}
           onChange={setTo}
+          onPending={setPending}
         />
-        <p className="-mt-3 text-[13px] wrap-anywhere text-fg-2">
-          {!to.length
-            ? "Choose people here or mention them below. With no recipients, the note goes only to you."
-            : `Sharing with ${listed(to)}`}
-        </p>
         <Subject {...{ subject, setSubject }} />
         <Composer
           reader={reader}
           to={to}
           subject={subject}
+          pending={pending}
           onSent={(item) => {
             reportInboxChanged();
             onOpen(item.id);
           }}
         />
-        <p className="text-[12.5px] text-fg-2">
-          Paste a link, type @ for a chart or ask @Dipper. Mention one person with “can you look
-          into this?” to request a reply.
-        </p>
       </div>
     </div>
   );

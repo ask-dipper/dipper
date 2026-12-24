@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { listed, type RoutineView } from "@dipper/core/browser";
+import type { RoutineView } from "@dipper/core/browser";
 import { MessageHeading } from "./new.tsx";
 import { useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -13,7 +13,8 @@ import { Problem } from "../../states/problem.tsx";
 import { Choice } from "../../inputs/fields.tsx";
 import { FIELD } from "./compose-attachments.tsx";
 import { COLUMN, type Reader } from "./model.ts";
-import { People } from "./people.tsx";
+import { Audience } from "./audience.tsx";
+import { People } from "./person-picker.tsx";
 
 interface Settings {
   readonly reader: Reader;
@@ -24,13 +25,22 @@ interface Settings {
 interface GrantOptions {
   readonly routines: RoutineView[];
   readonly groups: string[];
+  readonly coworkers: number;
   readonly routine: string;
   readonly setRoutine: (id: string) => void;
   readonly group: string;
   readonly setGroup: (name: string) => void;
 }
 
-function GrantChoices({ routines, groups, routine, setRoutine, group, setGroup }: GrantOptions) {
+function GrantChoices({
+  routines,
+  groups,
+  coworkers,
+  routine,
+  setRoutine,
+  group,
+  setGroup,
+}: GrantOptions) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={FIELD}>
@@ -55,7 +65,10 @@ function GrantChoices({ routines, groups, routine, setRoutine, group, setGroup }
           onChange={setGroup}
           options={[
             { value: "", label: "Selected people" },
-            ...groups.map((name) => ({ value: name, label: `Group · ${name}` })),
+            ...groups.map((name) => ({
+              value: name,
+              label: name === "everyone" ? `Everyone (${String(coworkers)})` : `Group · ${name}`,
+            })),
           ]}
         />
       </label>
@@ -68,6 +81,7 @@ function Permissions({ reader, routines, refresh }: Settings) {
   const [routine, setRoutine] = useState("");
   const [group, setGroup] = useState("");
   const [people, setPeople] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
   const action = useAction({ again: true });
   const grant = async () => {
     await api.inboxGrant({ ...(group ? { group } : { people }), ...(routine ? { routine } : {}) });
@@ -85,7 +99,12 @@ function Permissions({ reader, routines, refresh }: Settings) {
       <GrantChoices
         routines={routines}
         groups={directory.groups}
-        {...{ routine, setRoutine, group, setGroup }}
+        coworkers={directory.people.filter(({ email }) => email !== me).length}
+        {...{ routine, setRoutine, group }}
+        setGroup={(value) => {
+          setPending(false);
+          setGroup(value);
+        }}
       />
       {group.length > 0 ? null : (
         <People
@@ -94,13 +113,14 @@ function Permissions({ reader, routines, refresh }: Settings) {
           directory={directory}
           selected={people}
           onChange={setPeople}
+          onPending={setPending}
         />
       )}
       <Problem text={action.problem} />
       <Button
         className="justify-self-start"
         size="sm"
-        disabled={action.busy || (!group && !people.length)}
+        disabled={action.busy || (!group && (!people.length || pending))}
         onClick={() => {
           action.run(grant);
         }}
@@ -131,7 +151,9 @@ function Grants({
                     : "My chats"}
                   {group !== undefined ? ` · ${group}` : ""}
                 </p>
-                <p className="wrap-anywhere text-fg-2">{listed(people)}</p>
+                <div className="min-w-0 wrap-anywhere text-fg-2">
+                  <Audience people={people} />
+                </div>
               </div>
               <ConfirmRemove
                 name="this permission"
@@ -190,6 +212,7 @@ function Instructions({
 }
 
 function Trigger({ reader: { api, directory, me }, refresh }: Settings) {
+  const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [senders, setSenders] = useState<string[]>([]);
@@ -212,6 +235,7 @@ function Trigger({ reader: { api, directory, me }, refresh }: Settings) {
         label="When a message arrives from"
         selected={senders}
         onChange={setSenders}
+        onPending={setPending}
         omit={[me]}
         directory={directory}
       />
@@ -220,7 +244,7 @@ function Trigger({ reader: { api, directory, me }, refresh }: Settings) {
       <Button
         className="justify-self-start"
         size="sm"
-        disabled={action.busy || !senders.length || !name.trim() || !prompt.trim()}
+        disabled={action.busy || pending || !senders.length || !name.trim() || !prompt.trim()}
         onClick={() => {
           action.run(create);
         }}
@@ -239,6 +263,7 @@ interface EditProps extends Omit<Settings, "routines"> {
 }
 
 function EditSenders({ reader, routine, refresh, senders, setSenders, action }: EditProps) {
+  const [pending, setPending] = useState(false);
   const { api, directory, me } = reader;
   return (
     <div className="grid gap-2">
@@ -248,11 +273,12 @@ function EditSenders({ reader, routine, refresh, senders, setSenders, action }: 
         omit={[me]}
         selected={senders}
         onChange={setSenders}
+        onPending={setPending}
       />
       <div className="flex gap-2">
         <Button
           size="sm"
-          disabled={!senders.length || action.busy}
+          disabled={pending || !senders.length || action.busy}
           onClick={() => {
             action.run(async () => {
               await api.changeSenders(routine.id, senders);
@@ -292,12 +318,20 @@ function Existing({
   };
   return (
     <li className="grid gap-2 border-t py-4 text-[13px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 wrap-anywhere">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
           <p className="font-medium">
             {routine.name} · {active ? "Active" : "Paused"}
           </p>
-          <p className="text-fg-2">{routine.scheduleInWords}</p>
+          <div className="text-fg-2">
+            {(routine.senders?.length ?? 0) > 0 ? (
+              <>
+                Messages from <Audience people={routine.senders ?? []} />
+              </>
+            ) : (
+              routine.scheduleInWords
+            )}
+          </div>
         </div>
         <Button
           size="sm"

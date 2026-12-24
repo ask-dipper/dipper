@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { InboxItem, InboxMark, InboxSend } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
@@ -245,7 +245,12 @@ it("a new message can start with @dev and one recipient confirmation, without ch
   fireEvent.click(await screen.findByRole("button", { name: "New message" }));
   const field = await screen.findByRole("textbox", { name: "Message" });
   const text = "@dev can you look into this?";
+  expect(screen.queryByText(/Only you will receive/)).toBeNull();
+  fireEvent.change(field, { target: { value: "Remember to check sales" } });
+  expect(screen.getByText(/Only you will receive/)).toBeDefined();
   fireEvent.change(field, { target: { value: text } });
+  expect(screen.queryByText(/Only you will receive/)).toBeNull();
+  expect(screen.getByText("You’ll confirm before sending to dev@acme.com.")).toBeDefined();
   fireEvent.keyDown(field, { key: "Enter" });
   expect(sent).toEqual([]);
   expect(await screen.findByText("Send to dev@acme.com?")).toBeDefined();
@@ -255,5 +260,152 @@ it("a new message can start with @dev and one recipient confirmation, without ch
   fireEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
   await waitFor(() => {
     expect(sent).toEqual([{ to: [dev], text, request: { to: dev, investigation: text } }]);
+  });
+});
+
+it("in a full directory only suggestions and chosen people appear, even for a late exact match", async () => {
+  const people = [
+    ...Array.from({ length: 60 }, (_, i) => ({
+      handle: `@devon${String(i)}`,
+      email: `devon${String(i)}@acme.com`,
+    })),
+    { handle: "@sam-lee", email: "sam.lee@acme.com" },
+    { handle: "@maya", email: me },
+    { handle: "@dev", email: dev },
+  ];
+  const { sent } = setup({ inboxPeople: async () => Promise.resolve({ people, groups: [] }) });
+  fireEvent.click(await screen.findByRole("button", { name: "New message" }));
+  const to = await screen.findByRole("combobox", { name: "To" });
+  const field = screen.getByRole("textbox", { name: "Message" });
+  const send = screen.getByRole("button", { name: "Send" });
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  expect(screen.queryAllByRole("option")).toHaveLength(0);
+  fireEvent.change(field, { target: { value: "Here’s my update." } });
+  fireEvent.change(to, { target: { value: "@" } });
+  fireEvent.keyDown(to, { key: "Enter" });
+  expect(screen.queryByRole("button", { name: /Remove @/ })).toBeNull();
+  fireEvent.change(to, { target: { value: "DEV" } });
+  expect(send.hasAttribute("disabled")).toBe(true);
+  const options = await screen.findAllByRole("option");
+  expect(options.length).toBeLessThanOrEqual(6);
+  expect(options[0]?.textContent).toContain(dev);
+  fireEvent.keyDown(to, { key: "Enter" });
+  expect(screen.getByRole("button", { name: "Remove @dev" })).toBeDefined();
+  for (const value of ["dev@acme.com", "@dev", "DEV"]) {
+    fireEvent.change(to, { target: { value } });
+    expect(await screen.findByText("@dev is already selected.")).toBeDefined();
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.keyDown(to, { key: "Enter" });
+    expect(screen.queryByRole("button", { name: /Remove @devon/ })).toBeNull();
+  }
+  fireEvent.change(to, { target: { value: "maya" } });
+  expect(screen.queryByRole("option")).toBeNull();
+  fireEvent.change(to, { target: { value: "sam lee" } });
+  fireEvent.click(await screen.findByRole("option", { name: /sam.lee@acme.com/ }));
+  for (const value of ["Sam Lee", "sam.lee"]) {
+    fireEvent.change(to, { target: { value } });
+    expect(screen.getByText("@sam-lee is already selected.")).toBeDefined();
+    fireEvent.keyDown(to, { key: "Tab" });
+  }
+  fireEvent.keyDown(to, { key: "Escape" });
+  fireEvent.keyDown(to, { key: "Backspace" });
+  expect(screen.queryByRole("button", { name: "Remove @sam-lee" })).toBeNull();
+  fireEvent.change(to, { target: { value: "@devon59" } });
+  fireEvent.keyDown(to, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "Remove @devon59" }));
+  expect(sent).toHaveLength(0);
+  fireEvent.click(send);
+  await waitFor(() => {
+    expect(sent).toEqual([{ to: [dev], text: "Here’s my update." }]);
+  });
+});
+
+it("typing @dev in the message finds Dev even after many near matches", async () => {
+  const people = [
+    ...Array.from({ length: 55 }, (_, i) => ({
+      handle: `@developer${String(i)}`,
+      email: `developer${String(i)}@acme.com`,
+    })),
+    { handle: "@dev", email: dev },
+    { handle: "@dev-reed", email: "dev.reed@acme.com" },
+  ];
+  setup({ inboxPeople: async () => Promise.resolve({ people, groups: [] }) });
+  fireEvent.click(await screen.findByRole("button", { name: "New message" }));
+  const field = await screen.findByRole("textbox", { name: "Message" });
+  fireEvent.change(field, { target: { value: "@dev", selectionStart: 4, selectionEnd: 4 } });
+  const match = await screen.findByRole("option", { name: /^@dev\s/ });
+  expect(match.getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(field, { key: "Tab" });
+  expect(field).toHaveProperty("value", "@dev ");
+  const note = "Thanks @dev.";
+  fireEvent.change(field, {
+    target: { value: note, selectionStart: note.length, selectionEnd: note.length },
+  });
+  expect(screen.queryByRole("option")).toBeNull();
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(await screen.findByText("Send to dev@acme.com?")).toBeDefined();
+  expect(field).toHaveProperty("value", note);
+});
+
+it("a dotted or mistyped name cannot quietly deliver to a shorter handle or to the existing audience", async () => {
+  const { sent } = setup();
+  const field = await screen.findByRole("textbox", { name: "Reply" });
+  const send = screen.getByRole("button", { name: "Send" });
+  for (const handle of ["@dev.reed", "@deev"]) {
+    fireEvent.change(field, { target: { value: `${handle} can you look into this?` } });
+    expect(screen.getByText(new RegExp(`No match for ${handle}`))).toBeDefined();
+    expect(screen.queryByText(/Request for/)).toBeNull();
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(sent).toHaveLength(0);
+    expect(screen.queryByText(/everything already said/)).toBeNull();
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Keep as text" }));
+  fireEvent.click(send);
+  await waitFor(() => {
+    expect(sent).toEqual([{ id: "one", to: [sam], text: "@deev can you look into this?" }]);
+  });
+});
+
+it("keeps the audience of a long thread searchable without changing the reply", async () => {
+  const others = Array.from({ length: 46 }, (_, i) => `coworker.${String(i)}@acme.com`);
+  const participants = [me, "devon@acme.com", sam, ...others, dev];
+  const item = { ...one(), participants, unread: false };
+  const { sent } = setup({ inboxGet: async () => Promise.resolve(item) });
+  const reply = await screen.findByRole("textbox", { name: "Reply" });
+  fireEvent.change(reply, { target: { value: "This will reach the whole team." } });
+  fireEvent.click(screen.getByRole("button", { name: "50 people" }));
+  const search = await screen.findByRole("searchbox", { name: "Search participants" });
+  fireEvent.change(search, { target: { value: "coworker 45" } });
+  expect(screen.getByText("coworker.45@acme.com")).toBeDefined();
+  expect(screen.queryByText("coworker.44@acme.com")).toBeNull();
+  fireEvent.change(search, { target: { value: "@dev" } });
+  const list = within(screen.getByRole("dialog", { name: "People in this thread" }));
+  expect(list.getAllByRole("listitem")[0]?.textContent).toBe(dev);
+  expect(screen.queryByText("coworker.45@acme.com")).toBeNull();
+  expect(reply).toHaveProperty("value", "This will reach the whole team.");
+  expect(sent).toEqual([]);
+});
+
+it("a pasted group must resolve in full and includes each coworker only once", async () => {
+  const { sent } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "New message" }));
+  const to = await screen.findByRole("combobox", { name: "To" });
+  const field = screen.getByRole("textbox", { name: "Message" });
+  const send = screen.getByRole("button", { name: "Send" });
+  const paste = (text: string) => fireEvent.paste(to, { clipboardData: { getData: () => text } });
+  fireEvent.change(field, { target: { value: "Latest sales" } });
+  paste("sam@acme.com, @deev");
+  expect(await screen.findByText(/No one added.*@deev/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Remove @sam" })).toBeNull();
+  expect(send.hasAttribute("disabled")).toBe(true);
+  fireEvent.keyDown(to, { key: "Escape" });
+  paste("Sam <sam@acme.com>, DEV@acme.com; @sam\n@maya");
+  expect(await screen.findByRole("button", { name: "Remove @sam" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Remove @dev" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Remove @maya" })).toBeNull();
+  expect(sent).toHaveLength(0);
+  fireEvent.click(send);
+  await waitFor(() => {
+    expect(sent).toEqual([{ to: [sam, dev], text: "Latest sales" }]);
   });
 });

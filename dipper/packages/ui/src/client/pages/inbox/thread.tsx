@@ -29,6 +29,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Shared } from "./messages.tsx";
+import { ThreadReaders } from "./audience.tsx";
 import { AddPeople } from "./people.tsx";
 import { withReview, type Reader, type Update } from "./model.ts";
 
@@ -280,14 +281,14 @@ function Discuss({ item, reader }: Pick<DetailProps, "item" | "reader">) {
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Ask privately"
-        title="Ask privately"
+        aria-label="Discuss privately"
+        title="Discuss this thread privately without answering"
         disabled={action.busy}
         onClick={() => {
           action.run(open);
         }}
       >
-        <MessagesSquareIcon /> <span className="hidden sm:inline">Ask privately</span>
+        <MessagesSquareIcon /> <span className="hidden sm:inline">Discuss privately</span>
       </Button>
       <Problem text={action.problem} />
     </div>
@@ -301,7 +302,7 @@ function Detail(props: DetailProps) {
   const privateChat = item.source === "message" ? undefined : item.conversation;
   return (
     <>
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-4 py-2">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-4">
         <Button
           className="lg:hidden"
           size="icon-sm"
@@ -311,9 +312,12 @@ function Detail(props: DetailProps) {
         >
           <ArrowLeftIcon />
         </Button>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold">
           {privateChat !== undefined ? item.subject : null}
-        </span>
+          {item.source === "message" && item.participants.length > 3 ? (
+            <ThreadReaders people={item.participants} me={reader.me} directory={reader.directory} />
+          ) : null}
+        </div>
         {item.source === "alert" ? (
           <Link
             className="shrink-0 text-sm text-brand-strong hover:underline"

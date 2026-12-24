@@ -1,0 +1,65 @@
+import type { ReactNode } from "react";
+import { HANDLES, mentions, messageParts, type InboxPeople } from "@dipper/core/browser";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import { shortList } from "./audience.tsx";
+
+export function missingNames(text: string, directory: InboxPeople, kept: string[]): string[] {
+  const known = new Set(["@dipper", ...kept, ...directory.people.map(({ handle }) => handle)]);
+  return mentions(text).filter((name) => !known.has(name));
+}
+
+function correction(text: string, name: string, handle: string) {
+  return messageParts(text)
+    .map((part) =>
+      part.address === true
+        ? part.text
+        : part.text.replace(HANDLES, (word: string) =>
+            word.toLowerCase() === name ? handle : word,
+          ),
+    )
+    .join("");
+}
+
+interface NoticeProps {
+  readonly missing: string[];
+  readonly directory: InboxPeople;
+  readonly text: string;
+  readonly replace: (text: string) => void;
+  readonly keep: () => void;
+}
+
+export function UnknownMention({
+  missing,
+  directory,
+  text,
+  replace,
+  keep,
+}: NoticeProps): ReactNode {
+  const name = missing[0];
+  if (name === undefined) {
+    return null;
+  }
+  const same = directory.people.filter(({ email }) => `@${email.split("@")[0] ?? ""}` === name);
+  const suggestion = same.length === 1 ? same[0]?.handle : undefined;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] group-has-[[role=listbox]]/composer:hidden">
+      <span role="status" className="wrap-anywhere text-warning">
+        No match for {shortList(missing)}.
+      </span>
+      {suggestion !== undefined ? (
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            replace(correction(text, name, suggestion));
+          }}
+        >
+          Use {suggestion}
+        </Button>
+      ) : null}
+      <Button size="xs" variant="ghost" onClick={keep}>
+        Keep as text
+      </Button>
+    </div>
+  );
+}

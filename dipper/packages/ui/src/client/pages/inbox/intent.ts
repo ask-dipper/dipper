@@ -1,4 +1,4 @@
-import { mentions, type InboxPeople, type InboxProposal } from "@dipper/core/browser";
+import { mentions, messageParts, type InboxPeople, type InboxProposal } from "@dipper/core/browser";
 
 // Keep drafts local. A clear request for one coworker can ask for their attention,
 // never supply executable arguments or authorize a change on their behalf.
@@ -64,6 +64,12 @@ export function requestFrom(
   if (handles.length !== 1 || !person || person.email === me) {
     return undefined;
   }
-  const words = question(investigation, person.handle);
+  // Links can precede the ask. Read only the surrounding prose, keeping the
+  // original message (including every link) for the recipient.
+  const prose = messageParts(investigation)
+    .map((part) => (part.address === true ? " " : part.text))
+    .join("")
+    .trimStart();
+  const words = question(prose, person.handle);
   return words !== undefined && asks(words) ? { to: person.email, investigation } : undefined;
 }
