@@ -50,9 +50,11 @@ def _features(request: Request) -> tuple[list[str], Vector]:
 
 
 def _standardize(matrix: Vector) -> Vector:
-    scale = matrix.std(axis=0)
+    # Rounding can leave a constant column a tiny deviation, which scaling would blow up to 1.
+    constant = np.ptp(matrix, axis=0) == 0
     standardized = matrix - matrix.mean(axis=0)
-    standardized /= np.where(scale == 0, 1.0, scale)
+    standardized[:, constant] = 0
+    standardized /= np.where(constant, 1.0, matrix.std(axis=0))
     return standardized
 
 
@@ -110,6 +112,7 @@ def cluster(request: Request) -> Result:
     if best_labels is None:
         answer.verdict = "These traits don't split customers into separate groups."
         return answer
+    varies = standardized.any(axis=0)
     rows: list[Row] = []
     for label in sorted({int(value) for value in best_labels}):
         selected = best_labels == label
@@ -120,7 +123,8 @@ def cluster(request: Request) -> Result:
         else:
             averages = matrix[selected].mean(axis=0)
             effects = standardized[selected].mean(axis=0)
-            top = np.argsort(np.abs(effects))[::-1][:3]
+            ranked = np.argsort(np.abs(effects))[::-1]
+            top = ranked[varies[ranked]][:3]
             row["description"] = "; ".join(
                 _described(names[int(i)], float(averages[i]), above=bool(effects[i] > 0))
                 for i in top
