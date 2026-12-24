@@ -721,7 +721,7 @@ DuckDB files not named by a dbt source) or pending legacy load packages
 (`DBT_RAW_ROOT` locally or `ANALYTICS_MIGRATION_STATUS_FILE`), and skips toolkit
 staging whose raw tables have not loaded yet (logging one warning and reporting
 `skipped_raw_tables` and `skipped_models` in both output and failure metadata);
-client models and tests that depend on skipped staging are rejected before
+client models, functions and tests that depend on skipped staging are rejected before
 building, missing client sources that it builds from still fail the check, and if skipping leaves zero models or tests to
 run, `dbt_check` fails at `step: "build"` rather than reporting a vacuous pass. A run of underscores in the name becomes one there, so a staging model's name, such as
 `stg_helpdesk__tickets`, makes a namespace dbt accepts.
