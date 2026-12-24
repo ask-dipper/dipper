@@ -6,7 +6,7 @@ services:
     volumes:
       - ${FIXTURE}/writer-password:/run/secrets/ducklake_catalog_password:ro
       - ${FIXTURE}/reader-password:/run/secrets/ducklake_reader_password:ro
-      - ${FIXTURE}/pipelines/deploy/compose/ducklake-catalog.sql:/docker-entrypoint-initdb.d/lake.sql:ro
+      - ${FIXTURE}/connectors/deploy/compose/ducklake-catalog.sql:/docker-entrypoint-initdb.d/lake.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
       interval: 1s

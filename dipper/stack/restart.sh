@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # `pnpm client:restart <client>`: restarts all one client runs on this laptop, in order: its
-# Pipelines stack (Dagster and the lake), its Dipper stack (`pnpm stack`), and then the web app
+# Dipper Connectors stack (Dagster and the lake), its Dipper stack (`pnpm stack`), and then the web app
 # with chat (`pnpm web:chat`) in the background, which logs to the client's data folder. When the
 # client's dipper.env names its live web app's systemd service in DIPPER_WEB_SERVICE, it restarts
 # that service from the release instead (stack/web-service.sh).
 # <client> is the client's folder, or its name in the clients/ folder beside this checkout. Its
-# Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md). Pipelines
-# runs the toolkit version the client's toolkit.env pins, from this repo's history (stack/toolkit.sh).
+# connector settings match the pinned app (docs/new-client.md). The library runs the version
+# the client's toolkit.env pins, from this repo's history (stack/toolkit.sh).
 # Dipper runs the release the client's dipper.env pins, from a checkout of its tag in
 # ~/.dipper/releases/<version>, never this checkout (docs/release-policy.md).
 set -euo pipefail
@@ -33,15 +33,6 @@ name=$(basename "$dir")
 # shellcheck source=stack/host.sh
 source "$root/stack/host.sh"
 check_host "$dir" || exit 2
-env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
-if [[ ! -f $env_file ]]; then
-  echo "No $env_file. docs/new-client.md says how to make it." >&2
-  exit 2
-fi
-
-# shellcheck source=stack/private-settings.sh
-source "$root/stack/private-settings.sh"
-require_private_settings "$env_file" || exit 2
 
 # Resolve the tag once, before stopping anything. A new nightly gets its own checkout, build
 # lock and sandbox image: another client may still be running the previous commit.
@@ -87,6 +78,24 @@ if [[ $tag != nightly && $release_version != "$dipper_version" ]]; then
   echo "VERSION at $tag is not $dipper_version, so it is not that release." >&2
   exit 2
 fi
+# A checkout can restart workspaces on either side of the rename. The app's
+# release determines the host settings it reads, independently of toolkit.env.
+# Never fall back to the other folder if the expected settings are missing.
+if git -C "$repo" cat-file -e "$dipper_commit:pipelines" 2>/dev/null; then
+  env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
+  connector_prefix=DIPPER_PIPELINES
+else
+  env_file=$HOME/.dipper/clients/$name/connectors/connectors.env
+  connector_prefix=DIPPER_CONNECTORS
+fi
+if [[ ! -f $env_file ]]; then
+  echo "No $env_file for Dipper $tag. See docs/new-client.md#move-to-dipper-connectors." >&2
+  exit 2
+fi
+# shellcheck source=stack/private-settings.sh
+source "$root/stack/private-settings.sh"
+require_private_settings "$env_file" || exit 2
+
 dipper_release=$HOME/.dipper/releases/$dipper_version
 dipper_dir=$dipper_release/dipper
 # The release runs this checkout's .env, or the one DIPPER_ENV_FILE names from where this started.
@@ -128,7 +137,7 @@ check_runs
 
 # Run the same release in Dagster services, queued run containers and Dipper. The
 # release images carry the source commit; VERSION alone can also match unreleased main.
-# A client may pin nightly, which Pipelines moves to each push that passes.
+# A client may pin nightly, which Dipper Connectors moves to each push that passes.
 # shellcheck source=stack/toolkit.sh
 source "$root/stack/toolkit.sh"
 version=$(sed -n 's/^TOOLKIT_VERSION=//p' "$dir/toolkit.env")
@@ -153,17 +162,19 @@ if [[ $version == nightly || ! -d $release ]]; then
   commit=$(toolkit_commit "$repo" "$version" "$revision") || exit 2
   [[ -d $release ]] || toolkit_files "$repo" "$commit" "$release" || exit 2
 fi
-export DIPPER_PIPELINES_CONTRACT=$release/contract.json
-warehouse=$(toolkit_warehouse "$dir/client.yaml" "$DIPPER_PIPELINES_CONTRACT") || exit 2
+contract=$release/contract.json
+warehouse=$(toolkit_warehouse "$dir/client.yaml" "$contract") || exit 2
 # toolkit.get reads the notes of releases newer than the pin from this checkout as it is now. A
 # nightly pin reads the notes at its commit, whose Unreleased entries are what nightly carries.
-DIPPER_PIPELINES_CHANGELOG=$repo/pipelines/CHANGELOG.md
-if [[ $version == nightly ]]; then DIPPER_PIPELINES_CHANGELOG=$release/CHANGELOG.md; fi
-export DIPPER_PIPELINES_CHANGELOG
+changelog=$repo/connectors/CHANGELOG.md
+if [[ $version == nightly ]]; then changelog=$release/CHANGELOG.md; fi
+# The interactive process and the systemd service receive the same assignments.
+connector_settings=("${connector_prefix}_CONTRACT=$contract" "${connector_prefix}_CHANGELOG=$changelog")
+export "${connector_settings[@]}"
 # A live web service runs from the release with these settings too, checked before anything stops.
 if [[ -n $web_service ]]; then
   check_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
-    "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
+    "$contract" "$changelog" "$data_dir"
 fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
@@ -267,7 +278,7 @@ if [[ -n $maintenance_port ]]; then
   fi
 fi
 check_runs
-echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
+echo "Restarting Dipper Connectors ($ANALYTICS_PROJECT, toolkit $version)."
 (cd "$release" && python3 scripts/run_context.py --env-file "$env_file" --project-name "$ANALYTICS_PROJECT" \
   -f deploy/compose/compose.yaml -f deploy/compose/host.yaml -f deploy/compose/development.yaml \
   -f "deploy/compose/$warehouse.yaml" -f deploy/compose/release.yaml -- up --no-build \
@@ -280,7 +291,7 @@ echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 
 if [[ -n $web_service ]]; then
   restart_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
-    "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
+    "$DIPPER_SANDBOX_IMAGE" "${connector_settings[@]}" "$data_dir"
   echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
   exit 0
 fi

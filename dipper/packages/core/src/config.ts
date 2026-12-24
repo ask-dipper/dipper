@@ -15,8 +15,8 @@
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
 // code runs need it and DIPPER_SANDBOX_RUNTIME (such as runsc for gVisor). The opt-out
 // DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 only applies in local development.
-// The DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
-// source.* says sources aren't set up. DIPPER_PIPELINES_CHANGELOG is optional too: without it
+// The DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR pair is optional as well: without it
+// source.* says sources aren't set up. DIPPER_CONNECTORS_CHANGELOG is optional too: without it
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
@@ -123,16 +123,16 @@ export interface Config {
   /** Local development, where an AI provider may be on this machine or its network. */
   readonly aiLocal?: true;
   /**
-   * Pipelines' library and settings folder (concept/connectors.md#adding-an-api-source): the
+   * The connector library and settings folder (concept/connectors.md#adding-an-api-source): the
    * contract.json of the toolkit the client pins, and the folder its loaders read keys from. Unset,
    * source.* says sources aren't set up.
    */
   readonly sources?: SourceSetup;
   /**
-   * Pipelines' CHANGELOG.md, with a section for each released toolkit version, newer than the
+   * Dipper Connectors' CHANGELOG.md, with a section for each released toolkit version, newer than the
    * pinned one included. Unset, toolkit.get gives no release notes.
    */
-  readonly pipelinesChangelog?: string;
+  readonly connectorsChangelog?: string;
   /**
    * What warehouse.get may say of the warehouse: its kind and the name of the database Cube reads,
    * from Cube's own settings, and nothing that signs in to it (warehouse/settings.ts).
@@ -263,7 +263,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...decisionSettings(env),
     ...aiSettings(env, local),
     ...sourceSettings(env, repoDir),
-    ...optional(env, "DIPPER_PIPELINES_CHANGELOG", "pipelinesChangelog"),
+    ...optional(env, "DIPPER_CONNECTORS_CHANGELOG", "connectorsChangelog"),
     ...sandboxSettings(env, local),
     warehouse,
   };
@@ -309,9 +309,9 @@ function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox" | "sa
   );
 }
 
-/** Pipelines' library and settings folder, left out unless both are set. */
+/** The connector library and settings folder, left out unless both are set. */
 function sourceSettings(env: Env, repoDir: string): Pick<Config, "sources"> {
-  const found = pair(env, "DIPPER_PIPELINES_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR");
+  const found = pair(env, "DIPPER_CONNECTORS_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR");
   if (found === undefined) {
     return {};
   }

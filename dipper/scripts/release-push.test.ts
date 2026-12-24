@@ -9,7 +9,7 @@ import { NODE } from "./test/node.ts";
 const FILES = ["release.ts", "release-push.sh", "checks/changelog.ts", "checks/files.ts"];
 const IMPORTED = ["checks/last-pass.ts", "checks/py-test.ts"];
 const OURS = "dipper";
-const THEIRS = "pipelines/VERSION";
+const THEIRS = "connectors/VERSION";
 let work: string;
 let runner: string;
 let tested: string;
@@ -101,7 +101,7 @@ test("releases the tested commit with its tag", () => {
   );
 });
 
-test("a Pipelines change on main goes under the release commit", () => {
+test("a Dipper Connectors change on main goes under the release commit", () => {
   const moved = push(THEIRS);
   expect(release().stdout).toBe("0.3.3\n");
   expect(onMain("rev-parse", "main^")).toBe(moved);
@@ -138,7 +138,7 @@ cd "$HOME/other"
 unset GIT_DIR GIT_INDEX_FILE
 git pull --quiet origin main
 echo "$count" > ${THEIRS}
-git commit --quiet --all --message "Pipelines $count"
+git commit --quiet --all --message "Dipper Connectors $count"
 git push --quiet origin HEAD:main
 `;
   writeFileSync(join(runner, ".git/hooks/pre-push"), hook, { mode: 0o755 });
@@ -148,7 +148,7 @@ test("tries again when main moves between the fetch and the push", () => {
   moveMainBeforePush(2);
   expect(release().stdout).toBe("0.3.3\n");
   expect(onMain("log", "--format=%s", "main")).toBe(
-    "Release v0.3.3\nPipelines 1\nPipelines 0\nTested",
+    "Release v0.3.3\nDipper Connectors 1\nDipper Connectors 0\nTested",
   );
   expect(onMain("rev-parse", "v0.3.3^{commit}")).toBe(onMain("rev-parse", "main"));
 });

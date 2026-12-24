@@ -44,13 +44,13 @@ test("what changed is Dipper's folder and its files at the root, named from dipp
     git("add", "..");
     git("commit", "--quiet", "--message", "Base");
     git("update-ref", "refs/remotes/origin/main", "HEAD");
-    const workflows = ["dipper", "pipelines", "contract"].map(
+    const workflows = ["dipper", "connectors", "contract"].map(
       (name) => `.github/workflows/${name}.yml`,
     );
-    ["dipper/committed.sql", "pipelines/committed.sql", "README.md", ...workflows].forEach(write);
+    ["dipper/committed.sql", "connectors/committed.sql", "README.md", ...workflows].forEach(write);
     git("add", "..");
     git("commit", "--quiet", "--message", "Both sides");
-    ["dipper/new.py", "pipelines/new.py"].forEach(write);
+    ["dipper/new.py", "connectors/new.py"].forEach(write);
 
     const code = `
       import { repoFiles } from "./scripts/checks/files.ts";
@@ -107,7 +107,7 @@ test.each([
   ["dipper.yml", "test"],
   ["dipper.yml", "python"],
   ["stack.yml", "stack"],
-])("%s's %s job checks out no Pipelines, so Dipper is tested without it", (file, job) => {
+])("%s's %s job checks out no Dipper Connectors, so Dipper is tested without it", (file, job) => {
   const text = readFileSync(resolve(REPO, ".github/workflows", file), "utf8");
   const steps = Value.Parse(Checkouts, parse(text)).jobs[job]?.steps ?? [];
   const checkout = steps.find(({ uses }) => (uses ?? "").startsWith("actions/checkout@"));
@@ -240,10 +240,10 @@ test.each([
   ],
   ["skips when main was idle", [{ path: "dipper/a.ts", daysAgo: 3 }], "skip"],
   [
-    "skips when only Pipelines changed",
+    "skips when only Dipper Connectors changed",
     [
       { path: "dipper/a.ts", daysAgo: 3 },
-      { path: "pipelines/a.py", daysAgo: 0 },
+      { path: "connectors/a.py", daysAgo: 0 },
     ],
     "skip",
   ],

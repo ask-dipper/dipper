@@ -13,16 +13,16 @@ tasks, their parent issues, assignees, labels and linked pull requests.
 
 ## Pick up a task
 
-1. Start with [unassigned ready issues](https://github.com/ask-dipper/dipper/issues?q=is%3Aissue+is%3Aopen+label%3Aready+-label%3Ablocked+-label%3Aneeds-design+no%3Aassignee).
+1. You can start without an issue. To pick up a tracked task, see [unassigned ready issues](https://github.com/ask-dipper/dipper/issues?q=is%3Aissue+is%3Aopen+label%3Aready+-label%3Ablocked+-label%3Aneeds-design+no%3Aassignee).
    Check the parent, dependencies, recent comments and linked PRs. Comment with your plan
    before starting so others know who's working on it.
 2. Read [AGENTS.md](../dipper/AGENTS.md), the guide for each folder you touch and the relevant
-   [spec](../dipper/CONCEPT.md). For loading and staging, follow [Pipelines' guide](../pipelines/CONTRIBUTING.md)
+   [spec](../dipper/CONCEPT.md). For loading and staging, follow [the Dipper Connectors guide](../connectors/CONTRIBUTING.md)
    instead. For the rest, follow the [setup instructions](../dipper/DEVELOPMENT.md#run-it). Use made-up
    examples. Keep client details, data and secrets out of issues, branches, code and PRs.
 3. For a behavior change, write a failing test first. Run the
    [applicable checks](../dipper/DEVELOPMENT.md#check-it) and follow the [release policy](../dipper/docs/release-policy.md).
-4. Open a PR against `main`. Use `Closes #123` with the task number. Keep the parent open
+4. Open a PR against `main`. For a tracked task, use `Closes #123`. Keep its parent open
    until the feature ships. Explain how you verified each acceptance criterion and what
    still needs checking.
 

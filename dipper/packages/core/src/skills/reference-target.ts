@@ -18,7 +18,7 @@ import {
 } from "./reference.ts";
 
 /**
- * How the client's models name a cleaned table. A client Pipelines builds reaches them as models
+ * How the client's models name a cleaned table. A client Dipper Connectors builds reaches them as models
  * of the toolkit's package. Any other names the dbt source that holds every table the plugin
  * reads.
  */

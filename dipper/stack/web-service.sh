@@ -106,7 +106,7 @@ stop_web_service() {
 
 # Points the service at the release, restarts it, and waits until its own process answers.
 # restart_web_service <service> <client folder> <release folder> <.env file> <sandbox image>
-#   <Pipelines contract> <Pipelines changelog> <data folder>
+#   <contract NAME=path> <changelog NAME=path> <data folder>
 restart_web_service() {
   local service=$1 client=$2 release=$3 text state pid
   text="$web_service_header
@@ -115,7 +115,7 @@ restart_web_service() {
 [Service]
 WorkingDirectory=$release
 ExecStart=
-ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SANDBOX_IMAGE=$5\" \"DIPPER_STACK_WAIT_SECONDS=120\" \"DIPPER_PIPELINES_CONTRACT=$6\" \"DIPPER_PIPELINES_CHANGELOG=$7\" \"$release/stack/web.sh\" --built --chat \"$client\" --fixed-port"
+ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SANDBOX_IMAGE=$5\" \"DIPPER_STACK_WAIT_SECONDS=120\" \"$6\" \"$7\" \"$release/stack/web.sh\" --built --chat \"$client\" --fixed-port"
   if [[ ! -f $web_service_drop_in || $(<"$web_service_drop_in") != "$text" ]]; then
     printf '%s\n' "$text" >"$web_service_drop_in.new"
     mv "$web_service_drop_in.new" "$web_service_drop_in"

@@ -64,7 +64,7 @@ function find(
   if (!schedule.calendar || path === undefined) {
     throw new CommandError(
       "not_set_up",
-      `${schedule.name} has no editable calendar here. Check the connected Pipelines version and the schedule in client.yaml.`,
+      `${schedule.name} has no editable calendar here. Check the connected Dipper Connectors version and the schedule in client.yaml.`,
     );
   }
   return { load, schedule, path, timing: schedule.calendar };
@@ -82,7 +82,7 @@ function minimum(schedule: LoadSchedule): number {
   if (schedule.role === "weekly_audit") {
     return 10080;
   }
-  throw invalid(`Pipelines doesn't give a frequency limit for ${schedule.name}.`);
+  throw invalid(`Dipper Connectors doesn't give a frequency limit for ${schedule.name}.`);
 }
 
 function pause(value: Calendar, at: number, now: Date): Calendar {
@@ -402,7 +402,7 @@ export async function calendarPlan(
     "undo" in request
       ? await undo(context.repoDir, request.undo, loads, before)
       : changes(loads, request.changes, before, now);
-  // Pipelines validates inputs within one code location's definitions.
+  // Dipper Connectors validates inputs within one code location's definitions.
   for (const location of new Set(result.plans.map((plan) => plan.load.location))) {
     checkParents(
       loads.filter((load) => load.location === location),

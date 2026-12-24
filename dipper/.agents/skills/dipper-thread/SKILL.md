@@ -18,7 +18,7 @@ wrong in your own words, and use made-up values in any test you write from it.
 
 ## Reading one
 
-Run from `dipper/`, the folder beside `pipelines/`. Don't search the disk for `pi.sqlite` or read
+Run from `dipper/`, the folder beside `connectors/`. Don't search the disk for `pi.sqlite` or read
 the agent's storage code; the reader finds the stack. The reader only reads, and it works while the
 stack's server runs. Don't pass `pnpm -s`: pnpm 12 refuses it. pnpm prints its `$ node …` line to
 stderr, so stdout holds only the thread.

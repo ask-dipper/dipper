@@ -1,6 +1,6 @@
 // Turning a source off (concept/connectors.md#turning-a-source-off): its block leaves client.yaml,
 // committed as the person, and Dagster loads its code locations again until the source's load is
-// gone. Pipelines then drops the source's jobs and schedules and stops building its staging
+// gone. Dipper Connectors then drops the source's jobs and schedules and stops building its staging
 // tables, and the raw tables it loaded stay in the lake. The same commit deletes the dbt source file
 // source.declare wrote for those raw tables, since nothing may read them once the source is off. So
 // Dipper refuses while a client model reads those staging tables or raw tables, or a run of the
@@ -44,7 +44,7 @@ interface Model {
   readonly reads: readonly string[];
   /** The dbt sources it reads a table of with source(), by the source's name. */
   readonly sources: readonly string[];
-  /** Whether its SQL's config sets enabled to the expression Pipelines' staging uses. */
+  /** Whether its SQL's config sets enabled to the expression Dipper Connectors' staging uses. */
   readonly guarded: boolean;
 }
 
@@ -106,7 +106,7 @@ async function stagingReaders(
 ): Promise<string[]> {
   const bySource = (await readStaging(sourcesOf(context))).by_source;
   const { preset, connection } = placement;
-  // Pipelines names a staging folder after its source, or after the connection whose tables it
+  // Dipper Connectors names a staging folder after its source, or after the connection whose tables it
   // shapes, such as goodday for bigquery.goodday. A source's folder can also hold tables that
   // read every connection, such as VeraCore's: they stop building only with the last connection.
   const shared =

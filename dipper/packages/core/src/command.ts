@@ -85,7 +85,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * Unset where there is nowhere to keep them, and draft.publish says so.
    */
   readonly cubeDrafts?: string;
-  /** The reporting time zone, from client.yaml on Pipelines or dipper.config.yaml standalone. */
+  /** The reporting time zone, from client.yaml on Dipper Connectors or dipper.config.yaml standalone. */
   readonly timezone: string;
   /** The first day of the client's weeks, from dipper.config.yaml. */
   readonly weekStart: Weekday;
@@ -176,7 +176,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly confirmed?: string;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
-  /** Pipelines' library and settings folder for source.*. Unset where they aren't set up. */
+  /** The connector library and settings folder for source.*. Unset where they aren't set up. */
   readonly sources?: SourceSetup | undefined;
   /**
    * The warehouse by kind and name, for warehouse.get, never anything that signs in to it. Unset,
@@ -184,7 +184,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    */
   readonly warehouse?: WarehouseFacts | undefined;
   /**
-   * Pipelines' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
+   * Dipper Connectors' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
    */
   readonly toolkitNotes?: string | undefined;
   /** The chat conversation a call came from. Unset for a call from anywhere else. */

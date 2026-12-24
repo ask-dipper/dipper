@@ -9,5 +9,5 @@
   "stack/e2e.sh": 5,
   "stack/e2e/bucket.compose.yaml": 1,
   "stack/restart.sh": 1,
-  "stack/toolkit.sh": 4
+  "stack/toolkit.sh": 2
 }

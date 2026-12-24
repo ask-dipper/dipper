@@ -1,4 +1,4 @@
-// Match the refresh cron Pipelines emits, including its per-job minute offset.
+// Match the refresh cron Dipper Connectors emits, including its per-job minute offset.
 // Only schedules carrying a cadence setting are refresh schedules (not lookback schedules).
 import { minutesBetween } from "../loads/cadence.ts";
 import type { Load } from "../loads/runner.ts";
@@ -9,7 +9,7 @@ const EXPRESSIONS: Readonly<Record<string, RegExp>> = {
   hourly: /^\d+ \* \* \* \*$/u,
 };
 
-/** Whether a cron line is the one Pipelines emits for the cadence. */
+/** Whether a cron line is the one Dipper Connectors emits for the cadence. */
 export function runsAt(cadence: string, cron: string): boolean {
   const minutes = minutesBetween(cadence);
   const expression =

@@ -1,4 +1,4 @@
-// source.tables: the tables each source in Pipelines' standard library produces, with their
+// source.tables: the tables each source in Dipper's standard library produces, with their
 // columns (concept/connectors.md#what-a-source-loads). It reads the contract.json of the toolkit
 // the client pins, never the warehouse, so it says what a source's loads build, not what has
 // loaded. A page that lists every connector's tables can draw from the same answer.
@@ -48,7 +48,7 @@ function sourcesAsked(staging: Staging, source: string | undefined): string[] {
   if (!names.includes(source)) {
     throw new CommandError(
       "not_found",
-      `Pipelines publishes no tables for a source named ${source}. It publishes them for ${names.join(", ")}.`,
+      `Dipper Connectors publishes no tables for a source named ${source}. It publishes them for ${names.join(", ")}.`,
     );
   }
   return [source];
@@ -56,7 +56,7 @@ function sourcesAsked(staging: Staging, source: string | undefined): string[] {
 
 export const sourceTables = defineCommand({
   name: "source.tables",
-  description: `Lists the tables each source in Pipelines' standard library produces once it loads, such as Shopify orders' order tags, discount codes, and refunds, with each table's dbt reference, columns, and types. These are the staging tables a dbt model reads, so a column here that no mart or cube has can be added by a developer; one that isn't here isn't loaded at all. With no input: every source's tables by name. With source: every column of that source's tables. With search: the tables and columns whose name holds the word, across sources. It reads Pipelines' published list, never the warehouse, so it says what a source's loads build, not whether rows have arrived: load.list says when it last loaded. ${ONLY}`,
+  description: `Lists the tables each source in Dipper's standard library produces once it loads, such as Shopify orders' order tags, discount codes, and refunds, with each table's dbt reference, columns, and types. These are the staging tables a dbt model reads, so a column here that no mart or cube has can be added by a developer; one that isn't here isn't loaded at all. With no input: every source's tables by name. With source: every column of that source's tables. With search: the tables and columns whose name holds the word, across sources. It reads Dipper Connectors' published list, never the warehouse, so it says what a source's loads build, not whether rows have arrived: load.list says when it last loaded. ${ONLY}`,
   guidance:
     "Use when someone asks whether a tool's data includes something, such as order tags or a customer's email, and no cube or mart has it: search here before saying it isn't available or that you can't tell. Also use before writing a dbt model, to name the tables and columns it reads. Where a source with named connections, such as VeraCore, lists its tables under the source's name, they hold every connection's rows: their connection column says which, and the same ID can come from two connections, so a model joins and keys on connection too.",
   input: Type.Object(

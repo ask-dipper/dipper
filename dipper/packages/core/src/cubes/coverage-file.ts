@@ -1,5 +1,5 @@
-// The coverage cube Dipper adds for a client whose loads run in Pipelines
-// (concept/data-stack.md#freshness, docs/cube-conventions.md#coverage). Pipelines publishes
+// The coverage cube Dipper adds for a client whose loads run in Dipper Connectors
+// (concept/data-stack.md#freshness, docs/cube-conventions.md#coverage). Dipper Connectors publishes
 // pipelines.coverage beside the raw data, and freshness needs a cube on it. So the first time a
 // cube that names its sources is written, the coverage cube goes into the same commit, and nobody
 // writes it by hand. `pnpm client:new` writes the same file into a new client's repo.
@@ -17,7 +17,7 @@ const COVERAGE = "coverage";
 /** What a commit's message says after its own change when the coverage cube went in with it. */
 export const ADDED_COVERAGE = ", with the coverage cube";
 
-/** The schema and relation Pipelines publishes coverage as. */
+/** The schema and relation Dipper Connectors publishes coverage as. */
 const RELATION = "pipelines.coverage";
 
 /** A table's name in up to three parts, such as lake.marts.fct_orders, each a plain name. */
@@ -40,7 +40,7 @@ export interface CoverageFor {
   readonly table?: string | undefined;
 }
 
-/** Pipelines' coverage relation, in the database or catalog the cube's table names, if it names one. */
+/** Dipper Connectors' coverage relation, in the database or catalog the cube's table names, if it names one. */
 function relationFor(table: string | undefined): string {
   const parts = table !== undefined && TABLE.test(table) ? table.split(".") : [];
   const [database] = parts;
@@ -49,7 +49,7 @@ function relationFor(table: string | undefined): string {
 
 /** The coverage cube's file. */
 export function coverageCubeText({ warehouse = "duckdb", table }: CoverageFor = {}): string {
-  return `# How far each source's data is known to be complete, which Pipelines publishes. Dipper reads it
+  return `# How far each source's data is known to be complete, which Dipper Connectors publishes. Dipper reads it
 # for source freshness only. Reports need evidence from their own successful build.
 # Only Dipper's own group sees this cube. Added by Dipper.
 cubes:
@@ -84,7 +84,7 @@ export interface Written {
  * The coverage cube's file, to write in the same commit as a cube that names its sources, or
  * nothing. Nothing when the cube names no sources, when the model has a coverage cube or a file
  * where it would go, and when the client has no client.yaml: its loads then don't run in
- * Pipelines, so nothing publishes the relation the cube would read.
+ * Dipper Connectors, so nothing publishes the relation the cube would read.
  */
 export async function withCoverageCube(
   context: Pick<Context, "repoDir" | "cube">,

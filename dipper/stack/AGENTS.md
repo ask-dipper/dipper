@@ -18,12 +18,12 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
 - `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts
   `compose.yaml` (in `dipper/`) and builds the sandbox image, which code runs and the
   statistics commands start from.
-- `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Pipelines stack, its
+- `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Dipper Connectors stack, its
   Dipper stack, and the web app with chat, in the background, unless a load is running. Dipper
   runs from a checkout of the release tag the client's `dipper.env` pins, in
   `~/.dipper/releases/<version>` for stable or `~/.dipper/releases/nightly-<commit>` for nightly
   ([docs/release-policy.md](../docs/release-policy.md)).
-- `toolkit.sh` finds the Pipelines toolkit a client pins for `restart.sh`: the commit in this repo
+- `toolkit.sh` finds the connector release a client pins for `restart.sh`: the commit in this repo
   its images were built from, and the contract and Compose files there. `scripts/client-toolkit.test.ts`
   tests it.
 - `web.sh` is `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: it resolves a client

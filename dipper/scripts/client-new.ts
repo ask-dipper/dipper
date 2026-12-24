@@ -1,4 +1,4 @@
-// `pnpm client:new <folder>`: a new client's repo, which Pipelines' toolkit and Dipper both run
+// `pnpm client:new <folder>`: a new client's repo, which the connector library and the app both run
 // (concept/client-zero.md#a-new-client). It writes the starting files, makes the folder its own
 // git repo with one first commit, and says what is left: the .env, the warehouse, and the stacks.
 // It never overwrites a folder that holds anything.
@@ -13,11 +13,11 @@ import { filesFor, type NewClient } from "./client-new/files.ts";
 import { generateAtRelease } from "./client-new/released.ts";
 
 /**
- * The Pipelines toolkit a new client pins until it upgrades: the latest release at the Dipper
+ * The connector version a new client pins until it upgrades: the latest release at the Dipper
  * release it pins, whose generator writes the files.
  */
 const readToolkit = async (): Promise<string> =>
-  readVersion(await readFile(resolve(import.meta.dirname, "../../pipelines/VERSION"), "utf8"));
+  readVersion(await readFile(resolve(import.meta.dirname, "../../connectors/VERSION"), "utf8"));
 /**
  * The Dipper release a new client pins until it upgrades: this checkout's VERSION, which names the
  * latest release (docs/release-policy.md).
@@ -184,7 +184,7 @@ const USAGE =
 
 const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   1. Copy ${folder}/.env.example to .env and fill it in.
-  2. Put pipelines.env in place (docs/new-client.md) and run
+  2. Put connectors.env in place (docs/new-client.md) and run
      pnpm client:restart ${folder}
   3. Have a developer ask Dipper to build a reporting table and define its metrics.`;
 

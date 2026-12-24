@@ -2,7 +2,7 @@
 // Dagster takes (docs/dagster-conventions.md). Loads are a subset of startable jobs.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
-import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/pipelines-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/connector-jobs.ts";
 import { type Load, type LoadSchedule, type SettingValue, startsLoad } from "../loads/runner.ts";
 import { loadAbout, loadTitle } from "../loads/titles.ts";
 import { recentOf, Run } from "./job-runs.ts";

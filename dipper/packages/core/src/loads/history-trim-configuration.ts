@@ -22,7 +22,7 @@ export async function trimSupport(
   }
   const warnings = await trimWarnings(context.sources, TRIM_JOB, source);
   return warnings === undefined
-    ? { reason: "This Pipelines release has no date-cutoff rule for this source." }
+    ? { reason: "This Dipper Connectors release has no date-cutoff rule for this source." }
     : { warnings };
 }
 

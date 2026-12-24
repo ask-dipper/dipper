@@ -1,5 +1,5 @@
 // The layer section a drafted model needs in dbt_project.yml
-// (concept/data-stack.md#changing-dbt-models). Pipelines' dbt refuses a model whose folder names
+// (concept/data-stack.md#changing-dbt-models). Dipper Connectors' dbt refuses a model whose folder names
 // no schema, and its model checks ask each schema for a description. A client's project starts
 // with a section for marts only, so the first staging or intermediate model's draft adds its
 // layer's section, and publishing the model commits both.
@@ -14,7 +14,7 @@ const PROJECT_FILE = "transform/dbt_project.yml";
 const SECTIONS: Readonly<Record<string, { materialized: string; description: string }>> = {
   staging: {
     materialized: "view",
-    // Pipelines' toolkit builds its own staging models in this schema, and its model checks refuse
+    // Dipper Connectors builds its own staging models in this schema, and its model checks refuse
     // a schema with two descriptions, so this is the toolkit's text exactly, line break included.
     description:
       "Internal views, one per source entity: renamed, cast and lightly normalized raw data. Not a consumer interface.\n",
@@ -36,7 +36,7 @@ function projectOf(text: string): { doc: ReturnType<typeof parseDocument>; name:
 }
 
 /**
- * dbt_project.yml with the section for the model's layer added, where Pipelines builds the
+ * dbt_project.yml with the section for the model's layer added, where Dipper Connectors builds the
  * project (the client repo has client.yaml) and the layer's folder names no schema yet. Undefined
  * when there is nothing to add. `path` is the model's folders and name within its model folder.
  */

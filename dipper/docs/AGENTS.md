@@ -12,7 +12,7 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
   after their opening; overview and triage pages may omit it). A test fails a page that breaks this,
   or that names a command it doesn't list.
 - Guide pages are in plain words for someone who has never built a data pipeline, and cover only
-  what a person does in Dipper; running Pipelines by hand belongs in Pipelines' docs. Only
+  what a person does in Dipper; running Dipper Connectors by hand belongs in Dipper Connectors' docs. Only
   guide pages go in `guide/`: every `.md` there becomes one.
 - `command-conventions.md` explains how to name, write, and find commands.
 - `cube-conventions.md` and `dagster-conventions.md` say what a Cube model or a Dagster must do

@@ -1,9 +1,9 @@
-// Pipelines' jobs that delete by name (docs/dagster-conventions.md, Pipelines' ADR 0061): a
+// Dipper Connectors' jobs that delete by name (docs/dagster-conventions.md, Dipper Connectors' ADR 0061): a
 // source's data, one table a connection no longer lists, a draft's scratch build, and a removed
 // model's table. Each takes a name, never a
 // table, and refuses itself while anything still uses what it would delete. Dipper starts one only
 // from the command that owns it (loads/drops.ts), and never lists one as a load.
-import type { NonLoadJob } from "./pipelines-jobs.ts";
+import type { NonLoadJob } from "./connector-jobs.ts";
 import type { LoadRun } from "./run.ts";
 
 /** Each drop job by what it deletes, with the one setting it takes. */
@@ -55,7 +55,7 @@ export interface FinishedTrimApply {
   readonly applyKey: string;
 }
 
-/** Starts and reads Pipelines' history trims. */
+/** Starts and reads Dipper Connectors' history trims. */
 export interface HistoryTrims {
   readonly finishedTrimApplies: (signal?: AbortSignal) => AsyncIterable<FinishedTrimApply>;
   /** Throws not_set_up where Dagster has no such job. */
@@ -69,7 +69,7 @@ export interface HistoryTrims {
   readonly trimRevisions: (run: string, signal?: AbortSignal) => Promise<TrimRevisions | undefined>;
 }
 
-/** Starts Pipelines' drop jobs. Whoever builds a command's context hands one to commands. */
+/** Starts Dipper Connectors' drop jobs. Whoever builds a command's context hands one to commands. */
 export interface Drops {
   /** Starts the drop of what the name names. Throws not_set_up where Dagster has no such job. */
   readonly start: (

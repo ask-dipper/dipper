@@ -51,7 +51,7 @@ flowchart TB
     direction LR
     repo[("Client repo in git<br/>access.yaml, apps, hubs,<br/>model, transform, pipes")]
     cube["Cube<br/>metrics and joins"]
-    dagster["Dagster<br/>runs Pipelines' jobs"]
+    dagster["Dagster<br/>runs Dipper Connectors' jobs"]
     box["Sandbox container<br/><i>packages/data-core</i><br/>Python, no network"]
     pg[("Postgres<br/>sign-ins, usage, alerts,<br/>routines, pins, feedback")]
   end
@@ -108,7 +108,7 @@ What to notice:
   Dipper package dependencies. The agent, MCP server, and CLI each reach commands through
   `@dipper/core`.
 - **Dipper holds no warehouse login.** Rows come only through Cube, and the warehouse changes only
-  when Dipper asks Dagster to start a Pipelines job by name.
+  when Dipper asks Dagster to start a Dipper Connectors job by name.
 
 ## One command call
 
@@ -228,13 +228,12 @@ An app's draft changes through one command, `app.edit`. Every other kind of draf
 
 ## Data, from a tool to a chart
 
-Two products share this path. [Pipelines](../pipelines/README.md) loads and stages.
-Dipper builds everything above staging, and steers Pipelines only by naming a job for Dagster to
-start.
+[Dipper Connectors](../connectors/README.md) loads and stages source data. The app asks
+Dagster to start a named job. Each workspace builds its own models and dashboards on top.
 
 ```mermaid
 flowchart LR
-  subgraph pipelines["Pipelines, a separate product"]
+  subgraph connectors["Dipper Connectors"]
     direction LR
     src(["A tool's API<br/>Shopify, Klaviyo, ads"]) --> load["Load job"] --> raw[("Raw tables")] --> stg[("Staging")]
   end
@@ -266,7 +265,7 @@ flowchart LR
 ```
 
 Acme, the made-up client in `fixtures/client`, skips the left box: a generator writes synthetic
-staging tables, so every test and the local stack run with no Pipelines and no Dagster.
+staging tables, so every test and the local stack run with no Dipper Connectors and no Dagster.
 
 ## Code the agent writes
 

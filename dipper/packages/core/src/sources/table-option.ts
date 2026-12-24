@@ -3,7 +3,7 @@
 // part of it, and the port that starts and reads its runs. Types only, so the Dagster adapter and
 // each source's part import them without reaching a command.
 import Type, { type Static } from "typebox";
-import type { NonLoadJob } from "../loads/pipelines-jobs.ts";
+import type { NonLoadJob } from "../loads/connector-jobs.ts";
 import type { LoadRun } from "../loads/runner.ts";
 
 /** One thing a connection could load, with the settings that list it as a table. */
@@ -24,9 +24,9 @@ export interface Asked {
   readonly where: string;
 }
 
-/** One source's lookup: Pipelines' job, and how to ask it and read what it reports. */
+/** One source's lookup: Dipper Connectors' job, and how to ask it and read what it reports. */
 export interface TableLookup {
-  /** Pipelines' job, which is startable and never a load. */
+  /** Dipper Connectors' job, which is startable and never a load. */
   readonly job: NonLoadJob;
   /** The label of the run metadata that holds what it found. */
   readonly entry: string;
@@ -42,7 +42,7 @@ export interface TableLookup {
 export interface Looked {
   readonly run: LoadRun;
   readonly found?: unknown;
-  /** Why the lookup failed, as Pipelines said it. */
+  /** Why the lookup failed, as Dipper Connectors said it. */
   readonly reason?: string;
 }
 

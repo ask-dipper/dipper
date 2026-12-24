@@ -1,7 +1,7 @@
 // What the Data page's Models and Staging layers show, worked out from mart.list, source.tables,
 // and cube.list: the models to pick from, in groups, and what feeds a model and what it feeds.
 // Models holds the client's marts; Staging holds its staging and intermediate models and the
-// tables Pipelines cleans for each source.
+// tables Dipper Connectors cleans for each source.
 import type { CleanedTables, CubeList, ListedDraft, ModelSummary } from "@dipper/core/browser";
 import { cubePath } from "./view.ts";
 
@@ -32,7 +32,7 @@ export function sourceTitle(source: string): string {
 /** The table a model's source() names: acme_staging.stg_orders is stg_orders. */
 const tableOf = (source: string): string => source.slice(source.lastIndexOf(".") + 1);
 
-/** One model the picker lists: one of the client's own, or a table Pipelines cleans for a source. */
+/** One model the picker lists: one of the client's own, or a table Dipper Connectors cleans for a source. */
 export interface Listed {
   readonly name: string;
   /** The layer it lists on: Models for a mart, Staging for anything beneath one. */
@@ -42,7 +42,7 @@ export interface Listed {
   /** The source whose loads build it. One of the client's own models has none. */
   readonly source?: string;
   readonly description?: string;
-  /** How many columns it has, as far as dbt or Pipelines says. */
+  /** How many columns it has, as far as dbt or Dipper Connectors says. */
   readonly columns: number;
 }
 
@@ -88,7 +88,7 @@ export function listedModels(
   return [...yours, ...tables];
 }
 
-/** A model's draft. A cleaned table is Pipelines', so it has none. */
+/** A model's draft. A cleaned table is Dipper Connectors', so it has none. */
 export const draftOf = (drafts: readonly ListedDraft[], model: Listed): ListedDraft | undefined =>
   model.source === undefined ? drafts.find(({ name }) => name === model.name) : undefined;
 

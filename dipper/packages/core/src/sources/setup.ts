@@ -1,4 +1,4 @@
-// Where source.* finds Pipelines' library and settings folder.
+// Where source.* finds the connector library and settings folder.
 import { realpath } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { ifMissing } from "../repo/files.ts";
@@ -10,7 +10,7 @@ import type { SourceSetup } from "./library.ts";
 export function sourcesOf(context: Context): SourceSetup {
   return required(
     context.sources,
-    "Sources aren't set up here. Set DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR.",
+    "Sources aren't set up here. Set DIPPER_CONNECTORS_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR.",
   );
 }
 

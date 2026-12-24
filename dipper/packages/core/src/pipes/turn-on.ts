@@ -1,8 +1,8 @@
-// Turning a published pipe's load on (concept/connectors.md#preview-and-publish). Pipelines loads
-// the client's own pipes that client.yaml lists under pipes (Pipelines' ADR 0050), so publishing
+// Turning a published pipe's load on (concept/connectors.md#preview-and-publish). Dipper Connectors loads
+// the client's own pipes that client.yaml lists under pipes (Dipper Connectors' ADR 0050), so publishing
 // lists the pipe there, committed as the person, and has Dagster load the code location again
 // until the pipe's load shows. If Dagster refuses the change, Dipper takes out a listing this
-// publish added and checks whether Dagster can reload. Pipelines reads the pipe's file when a load runs.
+// publish added and checks whether Dagster can reload. Dipper Connectors reads the pipe's file when a load runs.
 import type { Context } from "../command.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
@@ -13,7 +13,7 @@ import { FIRST_CADENCE } from "./checks.ts";
 import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor } from "./keys.ts";
 
-/** The pipe's load in Dagster, as Pipelines names it. */
+/** The pipe's load in Dagster, as Dipper Connectors names it. */
 export const pipeLoad = (pipe: string): string => `pipe_${pipe}_load`;
 
 /** What publishing leaves of the pipe's load: the load once Dagster lists it, and what is next. */
@@ -34,7 +34,7 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
   const { pipe } = draft;
   if ((await readClientYaml(context)) === undefined) {
     return {
-      next: `The client repo has no client.yaml, so Pipelines doesn't load it yet. ${NEXT}`,
+      next: `The client repo has no client.yaml, so Dipper Connectors doesn't load it yet. ${NEXT}`,
     };
   }
   const path = ["pipes", pipe];

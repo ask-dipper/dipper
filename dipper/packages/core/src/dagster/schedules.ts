@@ -1,5 +1,5 @@
 // A load's schedules as Dipper shows them, from Dagster's listing (concept/data-stack.md#schedules).
-// Pipelines defines the schedules; Dipper reads them, switches them on and off, and finds where
+// Dipper Connectors defines the schedules; Dipper reads them, switches them on and off, and finds where
 // client.yaml sets a schedule's cadence and time of day.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -48,7 +48,7 @@ function nextTickOf(schedule: DagsterSchedule): number | undefined {
 }
 
 /**
- * The tags Pipelines puts on a schedule whose cadence client.yaml sets: the setting's path, the
+ * The tags Dipper Connectors puts on a schedule whose cadence client.yaml sets: the setting's path, the
  * cadences its lane allows, fastest first, and where its time of day goes
  * (docs/dagster-conventions.md#schedules).
  */

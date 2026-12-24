@@ -53,7 +53,7 @@ def test_only_a_full_success_publishes_captured_inputs(
             "timestamptz '2026-11-15 10:00:00+00' else timestamptz '2026-11-15 09:50:00+00' end"
         )
     assert published() == (12, "08:40")
-    # Pipelines' dbt_check can build every model, but only into scratch.
+    # Dipper Connectors' dbt_check can build every model, but only into scratch.
     with monkeypatch.context() as scratch:
         scratch.setenv("DBT_NAMESPACE", "local_check_draft")
         model.write_text("{{ config(schema='local_check_draft_marts') }} " + sql)

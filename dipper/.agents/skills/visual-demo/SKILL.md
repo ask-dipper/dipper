@@ -8,7 +8,7 @@ description: Run a hot-reload dev UI demo for visual changes and a Storybook pro
 Every visual task in Dipper follows one of two tracks: a **hot-reload dev UI demo** for changes to
 the real app, or a **Storybook prototype** for prototyping and exploration.
 
-Run every command from `dipper/`, the folder beside `pipelines/`. Paths here are from there.
+Run every command from `dipper/`, the folder beside `connectors/`. Paths here are from there.
 
 ## 1. Visual changes to the existing UI
 

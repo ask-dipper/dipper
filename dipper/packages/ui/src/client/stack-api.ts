@@ -254,7 +254,7 @@ function modelAndRawCommands(run: Run) {
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
       run("mart.get", { name: model }, ModelDetail),
-    /** The tables Pipelines cleans for every source, by name, or for one source with their columns. */
+    /** The tables Dipper Connectors cleans for every source, by name, or for one source with their columns. */
     listCleanedTables: async (source?: string): Promise<CleanedTables> =>
       run("source.tables", source === undefined ? {} : { source }, CleanedTables),
     /** A model's first rows as the warehouse has them, with each column's type there. */
@@ -342,7 +342,7 @@ function healthCommands(run: Run) {
     /** Cancels a queued or running run, and answers with the run as it then stands. */
     cancelRun: async (id: string): Promise<OneRun> =>
       (await run("run.cancel", { run: id }, RunCanceled)).run,
-    /** Writes a source's key from its form in the chat, straight to Pipelines' settings folder. */
+    /** Writes a source's key from its form in the chat, straight to Dipper Connectors' settings folder. */
     setSourceKey: async (
       source: string,
       values: Readonly<Record<string, string>>,

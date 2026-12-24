@@ -17,7 +17,7 @@ import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
 
-/** The schema dbt builds a seed in, which Pipelines' namespace goes before. */
+/** The schema dbt builds a seed in, which Dipper Connectors' namespace goes before. */
 const SEED_SCHEMA = "seeds";
 
 const Entry = Type.Object({

@@ -1,4 +1,4 @@
-# Acme's Pipelines configuration (aligned with TOOLKIT_VERSION in toolkit.env).
+# Acme's Dipper Connectors configuration (aligned with TOOLKIT_VERSION in toolkit.env).
 version: 1
 client: acme
 reporting_time_zone: America/New_York

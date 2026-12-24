@@ -1,4 +1,4 @@
-// Setting up a source and its first schedule from Pipelines' standard
+// Setting up a source and its first schedule from Dipper Connectors' standard
 // library (concept/connectors.md#the-standard-library). A preset needs its key, entered in a form
 // whose value never reaches the agent (source-keys.ts), and its block in client.yaml, which Dipper
 // commits as the person before Dagster loads it again.
@@ -32,7 +32,7 @@ export const NamedSource = Type.Object(
   { additionalProperties: false },
 );
 
-/** Each setting source.add takes in settings, with its description from Pipelines' contract. */
+/** Each setting source.add takes in settings, with its description from Dipper Connectors' contract. */
 function takenSettings(preset: Preset): Record<string, string> {
   const properties: unknown = preset.block?.["properties"];
   const all = Value.Check(Type.Record(Type.String(), Type.Unknown()), properties) ? properties : {};
@@ -43,7 +43,7 @@ function takenSettings(preset: Preset): Record<string, string> {
       const property = all[name];
       return [
         name,
-        Value.Check(described, property) ? property.description : "See Pipelines' docs.",
+        Value.Check(described, property) ? property.description : "See Dipper Connectors' docs.",
       ];
     }),
   );
@@ -84,7 +84,7 @@ async function entryOf(preset: Preset, settingsDir: string, blocks: ClientBlocks
 export const sourceList = defineCommand({
   name: "source.list",
   description:
-    "Lists the sources in Pipelines' standard library, for developers: whether client.yaml turns each on, whether its key is set (never the key), and the cadences its schedule may take.",
+    "Lists the sources in Dipper's standard library, for developers: whether client.yaml turns each on, whether its key is set (never the key), and the cadences its schedule may take.",
   guidance:
     "Use when someone wants to add or connect a tool such as Klaviyo or Shopify, before anything else.",
   input: Type.Object({}, { additionalProperties: false }),
@@ -115,7 +115,7 @@ async function placementFor(
 export const sourceKeyForm = defineCommand({
   name: "source.key.form",
   description:
-    "Shows the person a form for a source's key, for developers and admins. The form names the hosts the key goes to, and what they enter goes straight to Pipelines' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
+    "Shows the person a form for a source's key, for developers and admins. The form names the hosts the key goes to, and what they enter goes straight to Dipper Connectors' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
   guidance:
     "Use to get a source's key: never ask for a key, token, or password in the chat. The person fills in the form themselves.",
   input: NamedSource,
@@ -129,7 +129,7 @@ export const sourceKeyForm = defineCommand({
     if (form === undefined) {
       throw new CommandError(
         "invalid_input",
-        `${placement.file} has no form. An operator writes it in Pipelines' settings folder by hand.`,
+        `${placement.file} has no form. An operator writes it in Dipper Connectors' settings folder by hand.`,
       );
     }
     const shared = all
@@ -154,7 +154,7 @@ export const sourceKeyForm = defineCommand({
 export const sourceAdd = defineCommand({
   name: "source.add",
   description:
-    "Turns a source from Pipelines' standard library on, for developers: adds its block to client.yaml with its settings, its schedule (off until load.schedule switches it on), and history start, checked against the shape Pipelines publishes for it, commits as you, and has Dagster load it again. Its key must be set first. Returns what it wrote and the new load.",
+    "Turns a source from Dipper's standard library on, for developers: adds its block to client.yaml with its settings, its schedule (off until load.schedule switches it on), and history start, checked against the shape Dipper Connectors publishes for it, commits as you, and has Dagster load it again. Its key must be set first. Returns what it wrote and the new load.",
   guidance:
     "Use after source.list, once the person has saved the source's key in its form. Ask for the cadence and, for ads and reports, where history starts. Ask the person for each setting source.list says it needs, such as Loop Returns' shop_id, a BigQuery connection's project, dataset, and tables, or a Google Sheets connection's tabs: never guess one. For a source with named connections, ask what to call each one: a client with three VeraCore systems adds three connections, each with its own key. For a source with a lookup, such as Google Sheets, run source.table.options with the connection first and give each table the settings it returns for the title the person named; offer daily_snapshots: true on a tab whose past days they want to keep. Once the source is on, source.table.add adds a table to it.",
   input: Type.Object(
@@ -198,7 +198,7 @@ export const sourceAdd = defineCommand({
 export const sourceScheduleAdd = defineCommand({
   name: "source.schedule.add",
   description:
-    "Gives a source that is on without a schedule its first one, for developers: adds the schedule to the source's block in client.yaml, checked against the shape Pipelines publishes, commits as you, and has Dagster load it again. The schedule arrives off, until load.schedule switches it on. When every tab has an override, the connection default is saved for future tabs and no current tab changes. Returns what it wrote and the load when a load adopts the schedule.",
+    "Gives a source that is on without a schedule its first one, for developers: adds the schedule to the source's block in client.yaml, checked against the shape Dipper Connectors publishes, commits as you, and has Dagster load it again. The schedule arrives off, until load.schedule switches it on. When every tab has an override, the connection default is saved for future tabs and no current tab changes. Returns what it wrote and the load when a load adopts the schedule.",
   guidance:
     "Use when the person wants to schedule a manual source. Check firstSchedule in load.list for the source, connection and available cadences, or check source.list. The new schedule starts off. For an existing schedule use load.cadence.set for presets or load.schedule.preview for custom timing.",
   input: Type.Object(

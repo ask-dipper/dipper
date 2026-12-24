@@ -71,7 +71,7 @@ export const Sql: Story = {
   },
 };
 
-/** A table Pipelines cleans for a source, with the columns Pipelines publishes. */
+/** A table Dipper Connectors cleans for a source, with the columns Dipper Connectors publishes. */
 export const CleanedTable: Story = {
   args: { layer: "staging", model: "stg_shopify_orders__orders" },
 };
@@ -137,7 +137,7 @@ export const LongPublishSummary: Story = {
   },
 };
 
-/** A draft whose check failed at Pipelines' model checks, so it can't be published. */
+/** A draft whose check failed at Dipper Connectors' model checks, so it can't be published. */
 export const DraftCheckFailed: Story = {
   args: {
     api: sampleApi(

@@ -1,1 +1,1 @@
-"""Acme's synthetic data generator, which writes Pipelines-shaped staging tables."""
+"""Acme's synthetic data generator, which writes connector staging tables."""

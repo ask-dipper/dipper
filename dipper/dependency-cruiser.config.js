@@ -44,9 +44,9 @@ export default {
       to: { couldNotResolve: true },
     },
     {
-      name: "pipelines-stays-separate",
+      name: "connector-library-boundary",
       comment:
-        "Dipper uses only what Pipelines publishes, read from the version a client runs, never " +
+        "Dipper uses only what Dipper Connectors publishes, read from the version a client runs, never " +
         "from its folder in this repo. scripts/checks/boundary.ts finds what isn't an import.",
       severity: "error",
       from: {},

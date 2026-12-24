@@ -15,7 +15,7 @@ them, in `packages/core`, and every way in runs the same list:
              +-------------------- commands: packages/core/src/registry.ts ------------------+
                                    role check, input check, then the command's code
                                                       |
-   client repo (git)    Cube (metrics)    sandbox (packages/data-core)    Dagster (Pipelines: loads, dbt, checks)
+   client repo (git)    Cube (metrics)    sandbox (packages/data-core)    Dagster (Dipper Connectors: loads, dbt, checks)
 ```
 
 - **Commands** check who is calling and what they sent, then read or write. So a rule added to a
@@ -44,7 +44,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `stack/`              | Scripts and Compose files for the local stack and the end-to-end check                | [AGENTS.md](stack/AGENTS.md) |
 | `scripts/`            | Repo checks, evals, the end-to-end check, and helpers such as `client:new`            | [AGENTS.md](scripts/AGENTS.md) |
 | `docs/`               | The guide for people who use Dipper, which the agent reads too, and the conventions   | [AGENTS.md](docs/AGENTS.md) |
-| `../pipelines/`       | [Pipelines](../pipelines/README.md): loading and staging, a product with its own tools and releases | [AGENTS.md](../pipelines/AGENTS.md) |
+| `../connectors/`       | [Dipper Connectors](../connectors/README.md): standard library for loading and staging | [AGENTS.md](../connectors/AGENTS.md) |
 | `concept/`            | The spec, one file per area                                                           | [CONCEPT.md](CONCEPT.md)                                 |
 | `prototypes/`         | Throwaway spikes, outside every check                                                 |                                                          |
 
@@ -225,7 +225,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
-| `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
+| `pnpm e2e`        | Runs Dipper with its connector library on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
 | `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |
@@ -282,14 +282,14 @@ to find readable articles and check the commands available to you on this connec
   [docs/cube-conventions.md](docs/cube-conventions.md): what a Dagster or a Cube model must do
   for Dipper to work with it.
 
-## Dipper and Pipelines
+## Dipper Connectors
 
-This repo holds two products, and each works on its own. Dipper is in `dipper/`. Nothing in
-`pipelines/` reads, runs or imports anything outside it, and CI tests Dipper without that folder. Each has its own version,
-changelog, tags and workflow ([release policy](docs/release-policy.md)).
+[Dipper Connectors](../connectors/README.md) is the standard library for loading and staging
+data. It runs in its own Docker stack. Nothing in `connectors/` reads, runs or imports files
+outside it, and CI tests the app without that folder. The app and library have separate
+[release schedules](docs/release-policy.md).
 
-Acme needs no Pipelines and no Dagster. A client that loads its data with Pipelines points Dipper
-at that Dagster (`DIPPER_DAGSTER_URL`), and Dipper reads the `contract.json` of the toolkit version
-the client pins for the shape of each source. Dipper uses only what Pipelines publishes, and
-`pnpm check:boundary` counts each place that names its folder. Running Pipelines by hand is in its
-own [README](../pipelines/README.md).
+Acme needs neither the library nor Dagster. For a workspace using the library, set
+`DIPPER_DAGSTER_URL` to its Dagster instance. Dipper reads the pinned version’s `contract.json`
+to learn which sources and jobs are available. Use only what the library publishes;
+`pnpm check:boundary` counts references to its folder.

@@ -1,6 +1,6 @@
 # Acme's Shopify reporting tables: what each is, what every column means, and
 # the checks that keep its amounts in step with Shopify's sales report. Each model declares its
-# grain and key, and each column its type and meaning, as Pipelines' checks ask of a client's marts.
+# grain and key, and each column its type and meaning, as Dipper Connectors' checks ask of a client's marts.
 models:
   - name: fct_sales
     description: "One row per sale or refund line on a non-test Shopify order, from Shopify's sales agreements. Summed by day of happened_at, the money columns match Shopify's sales report. Amounts are in the shop's currency, before tax. Discounts and refunds are positive amounts taken off gross sales. Shopify's IDs are their number alone, without the gid://shopify/ prefix."

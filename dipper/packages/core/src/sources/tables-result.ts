@@ -3,7 +3,7 @@ import Type, { type Static } from "typebox";
 
 const Column = Type.Object({
   name: Type.String(),
-  type: Type.String({ description: "The column's type, as Pipelines publishes it." }),
+  type: Type.String({ description: "The column's type, as Dipper Connectors publishes it." }),
 });
 
 export const SourceTable = Type.Object({

@@ -6,7 +6,7 @@ The spec describes Dipper as it is built today. New work is one self-contained f
 
 ## Overview
 
-Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. [Pipelines](../pipelines/README.md) is the standard option for loading and staging, not a requirement for BI.
+Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
 
 Two modalities:
 
@@ -44,7 +44,7 @@ Principles:
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
-| Ingestion | Client's loaders or Pipelines | Pipelines loads and stages source data and publishes coverage |
+| Ingestion | Client's loaders or Dipper Connectors | Dipper Connectors loads and stages source data and publishes coverage |
 | Warehouse | DuckLake, MotherDuck or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
@@ -62,7 +62,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
-| Data | [Data stack](concept/data-stack.md) | Pipelines, client dbt marts, Cube, and optional Dagster; freshness |
+| Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
 | | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
@@ -102,9 +102,9 @@ Each new feature is one self-contained piece of work: it is designed in the spec
 
 These are planned checks and improvements, not prerequisites for using Dipper.
 
-1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Pipelines, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
-2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Pipelines stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
-3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
+1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Dipper Connectors, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
+2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Dipper Connectors stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
+3. **Prove independent adoption.** Connect a client's own refresh job without installing Dipper Connectors. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
 
 ### Planned Context work

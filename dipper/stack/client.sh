@@ -55,7 +55,7 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
   export DIPPER_DATA_DIR=${DIPPER_DATA_DIR:-$HOME/.dipper/clients/$(basename "$DIPPER_CLIENT_DIR")}
   export DIPPER_CUBE_SECRET=${DIPPER_CUBE_SECRET:-$CUBEJS_API_SECRET}
   export COMPOSE_FILE=$root/compose.yaml
-  # A lake that another stack loads, such as Pipelines' with DuckLake: its data files' volume and
+  # A lake that another stack loads, such as Dipper Connectors' with DuckLake: its data files' volume and
   # the network its catalog answers on (stack/lake.compose.yaml).
   if [[ -n ${DIPPER_LAKE_READER_SETTINGS_HOST_PATH:-} || ${DUCKLAKE_DATA_PATH:-} == s3:* ]]; then
     if [[ ${CUBEJS_DB_TYPE:-duckdb} != duckdb || -n ${DIPPER_LAKE_VOLUME:-} ]]; then

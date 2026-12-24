@@ -2,7 +2,7 @@
 // folder under the project's model path says so first. The client names each layer's folders in
 // dbt_layers in dipper.config.yaml, and a layer it leaves out keeps dbt's own layout
 // (models/staging, models/intermediate, models/marts), so it works for any dbt project, with or
-// without Pipelines. A model in none of those folders falls back to its name's prefix, stg_ or
+// without Dipper Connectors. A model in none of those folders falls back to its name's prefix, stg_ or
 // int_, and anything else is a mart.
 import { sep } from "node:path";
 import Type from "typebox";

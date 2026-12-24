@@ -1,7 +1,7 @@
 // source.pipe.test (concept/connectors.md#the-draft): tries one Python resource of a pipe's draft
 // offline, in the sandbox, against pages saved from the API's docs or an earlier check. The run has
 // no network and no key, so nothing reaches the API: each request the code makes is answered by a
-// saved page. The code runs under Pipelines' own rules, which its contract publishes, so code that
+// saved page. The code runs under Dipper Connectors' own rules, which its contract publishes, so code that
 // passes here isn't refused there for an import or for reaching into Python.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -81,7 +81,7 @@ function triedOf(answer: string | undefined): Static<typeof Tried> {
 
 export const sourcePipeTest = defineCommand({
   name: "source.pipe.test",
-  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Pipelines' rules, so an import or a name Pipelines would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
+  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Dipper Connectors' rules, so an import or a name Dipper Connectors would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
   guidance:
     "Use after source.pipe.draft whenever the draft holds code, before draft.check: one call for each resource that names a function, with pages for its sign-in, each page of rows, and the last page.",
   input: Type.Object(

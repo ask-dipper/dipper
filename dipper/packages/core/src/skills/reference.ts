@@ -29,7 +29,7 @@ export interface Reference {
 /** What changes in the dbt files for this client. */
 export interface DbtTarget {
   /**
-   * How the client's dbt project reaches Pipelines' cleaned tables: as models of the toolkit's dbt
+   * How the client's dbt project reaches Dipper Connectors' cleaned tables: as models of the toolkit's dbt
    * package, named with ref(), or as tables of a dbt source with this name.
    */
   readonly staging: "ref" | { readonly source: string };

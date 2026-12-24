@@ -118,10 +118,10 @@ const ClientConfigFile = Type.Object({
   usage: Type.Optional(UsageSettings),
 });
 
-/** The only part of Pipelines' client.yaml that the client settings need. */
-const PipelinesTimeZone = Type.Object({ reporting_time_zone: Type.String() });
+/** The only part of Dipper Connectors' client.yaml that the client settings need. */
+const ClientTimeZone = Type.Object({ reporting_time_zone: Type.String() });
 
-/** The client settings commands use, including the shared time zone when Pipelines is present. */
+/** The client settings commands use, including the shared time zone when Dipper Connectors is present. */
 export interface ClientConfig {
   readonly timezone: string;
   /** Monday when unset, as in Cube and Shopify. */
@@ -161,7 +161,7 @@ function timeZoneOf(clientYaml: string | undefined, standalone: string | undefin
   const timezone =
     clientYaml === undefined
       ? standalone
-      : parseYaml(PipelinesTimeZone, clientYaml, "client.yaml").reporting_time_zone;
+      : parseYaml(ClientTimeZone, clientYaml, "client.yaml").reporting_time_zone;
   if (timezone === undefined) {
     throw new Error("Set timezone in dipper.config.yaml.");
   }
@@ -367,7 +367,7 @@ export async function contextFor(
     ...dagsterOf(config),
     sources: config.sources,
     warehouse: config.warehouse,
-    toolkitNotes: config.pipelinesChangelog,
+    toolkitNotes: config.connectorsChangelog,
   };
 }
 

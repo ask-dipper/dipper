@@ -8,7 +8,7 @@ import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts"
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Held } from "../repo/lock.ts";
@@ -127,7 +127,7 @@ export interface Writes {
 }
 
 /**
- * Publishes only the version named, once Pipelines' check of it passed: commits the files as the
+ * Publishes only the version named, once Dipper Connectors' check of it passed: commits the files as the
  * person and removes the draft under one hold of the write lock, starts dbt_build, then clears
  * the check's branch and scratch build. Once the commit lands nothing later throws for a problem
  * the person can act on: it comes back as buildProblem or dropProblem.

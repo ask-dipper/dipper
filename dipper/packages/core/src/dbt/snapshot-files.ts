@@ -25,7 +25,7 @@ import {
 } from "./snapshot.ts";
 import { watchedColumns, type WatchedColumn } from "./watched.ts";
 
-/** The schema dbt builds a snapshot in, which Pipelines' namespace goes before. */
+/** The schema dbt builds a snapshot in, which Dipper Connectors' namespace goes before. */
 export const SNAPSHOT_SCHEMA = "snapshots";
 
 /** What dbt adds to every row of a snapshot, in Dipper's words. */

@@ -11,6 +11,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Breaking: admins can turn AI chat off for the whole workspace and on again, with a switch in **Settings → AI and API keys** or the new `enabled` field of `ai.models.set`. While it is off, nobody can ask, and routines and app summaries pause. Conversations, models, keys and limits are kept. In `ai.settings.get`, `chat` is now `not_set_up` when nobody has chosen a model, and `off` means an admin turned chat off. Upgrade step: update scripts that read `chat: "off"` as not set up.
 - While there is no chat, the **Ask** button stays in the top bar and says why: chat isn't set up yet, or an admin turned it off. It leads an admin to the settings and names the admins for everyone else. Upgrade step: none.
 - The TypeSafe key form in **Settings → AI and API keys** links to the page where you make one. Upgrade step: none.
+- Breaking: Dipper’s standard library is now called Dipper Connectors. `stack.get` returns `connectors` instead of `pipelines`. Upgrade step: Update callers and follow [the connector rename checklist](docs/new-client.md#move-to-dipper-connectors) to move host settings to `connectors/connectors.env` and rename `DIPPER_PIPELINES_CONTRACT` and `DIPPER_PIPELINES_CHANGELOG` to `DIPPER_CONNECTORS_CONTRACT` and `DIPPER_CONNECTORS_CHANGELOG`. Keep the numbered `TOOLKIT_VERSION` pin. Rebuild nightly images from `connectors-nightly`.
 
 ## 0.11.0
 

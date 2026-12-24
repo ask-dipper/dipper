@@ -14,7 +14,7 @@ import {
   type Drops,
   type HistoryTrims,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
 import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../pipes/checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
@@ -77,7 +77,7 @@ function askAt(url: string): Ask {
   return async (question, schema) => fetchGraphQL(url, question, schema);
 }
 
-/** The checks of dbt drafts that Pipelines' `name` job runs. */
+/** The checks of dbt drafts that Dipper Connectors' `name` job runs. */
 function checkJob(ask: Ask, name: string): Omit<DbtChecks, "rules"> {
   return {
     start: async ({ ref, name: build, tags }, signal) =>
@@ -85,7 +85,7 @@ function checkJob(ask: Ask, name: string): Omit<DbtChecks, "rules"> {
         ask,
         name,
         { settings: { ref, name: build }, tags },
-        `Dagster has no ${name} job, so it can't check dbt drafts. Pipelines adds it.`,
+        `Dagster has no ${name} job, so it can't check dbt drafts. Dipper Connectors adds it.`,
         signal,
       ),
     latest: async (model, signal) =>
@@ -93,7 +93,7 @@ function checkJob(ask: Ask, name: string): Omit<DbtChecks, "rules"> {
   };
 }
 
-/** The checks of pipe drafts that Pipelines' source_check job runs. */
+/** The checks of pipe drafts that Dipper Connectors' source_check job runs. */
 function pipeChecks(ask: Ask): PipeChecks {
   return {
     start: async ({ ref, name, tags }, signal) =>
@@ -101,7 +101,7 @@ function pipeChecks(ask: Ask): PipeChecks {
         ask,
         PIPE_CHECK_JOB,
         { settings: { ref, name }, tags },
-        `Dagster has no ${PIPE_CHECK_JOB} job, so it can't check pipes. Pipelines adds it where the client repo is mounted.`,
+        `Dagster has no ${PIPE_CHECK_JOB} job, so it can't check pipes. Dipper Connectors adds it where the client repo is mounted.`,
         signal,
       ),
     latest: async (pipe, signal) =>
@@ -111,7 +111,7 @@ function pipeChecks(ask: Ask): PipeChecks {
   };
 }
 
-/** Pipelines' lookup jobs, such as the one that lists a spreadsheet's tabs. */
+/** Dipper Connectors' lookup jobs, such as the one that lists a spreadsheet's tabs. */
 function lookups(ask: Ask): Lookups {
   return {
     start: async (name, settings, tags, signal) =>
@@ -119,7 +119,7 @@ function lookups(ask: Ask): Lookups {
         ask,
         name,
         { settings, tags },
-        `Dagster has no ${name} job. Upgrade Pipelines to a version that has it.`,
+        `Dagster has no ${name} job. Upgrade Dipper Connectors to a version that has it.`,
         signal,
       ),
     read: async (run, entry, signal) =>
@@ -127,7 +127,7 @@ function lookups(ask: Ask): Lookups {
   };
 }
 
-/** Pipelines' jobs that delete what a name owns. */
+/** Dipper Connectors' jobs that delete what a name owns. */
 function drops(ask: Ask): Drops {
   return {
     start: async ({ job, setting }, value, tags, signal) =>
@@ -135,13 +135,13 @@ function drops(ask: Ask): Drops {
         ask,
         job,
         { settings: { [setting]: value }, tags },
-        `Dagster has no ${job} job. Pipelines adds it in the release whose contract.json lists it under drop_jobs.`,
+        `Dagster has no ${job} job. Dipper Connectors adds it in the release whose contract.json lists it under drop_jobs.`,
         signal,
       ),
   };
 }
 
-/** Pipelines' jobs on the Dagster at `url` that trim a source's history. */
+/** Dipper Connectors' jobs on the Dagster at `url` that trim a source's history. */
 export function dagsterTrims(url: string): HistoryTrims {
   const ask = askAt(url);
   return {
@@ -152,7 +152,7 @@ export function dagsterTrims(url: string): HistoryTrims {
         ask,
         job,
         { settings, tags },
-        `Dagster has no ${job}. Update Pipelines to trim history.`,
+        `Dagster has no ${job}. Update Dipper Connectors to trim history.`,
         signal,
       ),
     trimBuild: async (receipt, signal) =>
@@ -196,11 +196,11 @@ export interface DagsterPorts {
   readonly dbtChecks: DbtChecks;
   /** Starts and reads pipe drafts' checks for draft.check. */
   readonly pipeChecks: PipeChecks;
-  /** Runs Pipelines' lookup jobs for source.table.options. */
+  /** Runs Dipper Connectors' lookup jobs for source.table.options. */
   readonly lookups: Lookups;
-  /** Starts Pipelines' jobs that delete by name. */
+  /** Starts Dipper Connectors' jobs that delete by name. */
   readonly drops: Drops;
-  /** Starts and reads Pipelines' history trims for load.history.trim.*. */
+  /** Starts and reads Dipper Connectors' history trims for load.history.trim.*. */
   readonly trims: HistoryTrims;
 }
 

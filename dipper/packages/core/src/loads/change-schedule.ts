@@ -50,7 +50,7 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
   const { found, change } = plan;
   const { name, location } = found;
   const { applied, restored } = reloadChecks(plan, edit, context.now());
-  const from = change.from ?? "the time Pipelines picks";
+  const from = change.from ?? "the time Dipper Connectors picks";
   const when = edit.kind === "time" ? `at ${change.to}` : change.to.replaceAll("_", " ");
   const verified = await changeLoadConfiguration(
     context,

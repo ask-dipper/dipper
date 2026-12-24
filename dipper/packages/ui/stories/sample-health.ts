@@ -158,7 +158,7 @@ export const ACME_LOADS: LoadList = {
   ],
 };
 
-/** When a sample schedule runs at each cadence, as Pipelines would set it. */
+/** When a sample schedule runs at each cadence, as Dipper Connectors would set it. */
 const SAMPLE_TIMES: Readonly<Record<string, { readonly when: string; readonly cron: string }>> = {
   every_5_minutes: { when: "Every 5 minutes", cron: "*/5 * * * *" },
   every_15_minutes: { when: "Every 15 minutes", cron: "*/15 * * * *" },

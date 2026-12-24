@@ -1,4 +1,4 @@
-// source.remove: turning a source from Pipelines' standard library off
+// source.remove: turning a source from Dipper's standard library off
 // (concept/connectors.md#turning-a-source-off). Its block leaves client.yaml with the dbt source
 // file source.declare wrote, committed as the person, and Dagster loads the client again without it.
 import { defineCommand } from "../command.ts";

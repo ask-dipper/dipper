@@ -1,4 +1,4 @@
-// Pipelines publishes this exact format in contract.json. Never select an algorithm or a path
+// Dipper Connectors publishes this exact format in contract.json. Never select an algorithm or a path
 // from the contract. Only ingestion has the private key.
 import { createPublicKey, type KeyObject } from "node:crypto";
 import { constants } from "node:fs";
@@ -26,7 +26,7 @@ export function requireEncryption(encryption: unknown): void {
   if (!isDeepStrictEqual(encryption, supported)) {
     throw new CommandError(
       "not_set_up",
-      "The pinned Pipelines toolkit reads source keys in a format this Dipper can't write. Upgrade Dipper before saving a key.",
+      "The pinned Dipper Connectors reads source keys in a format this Dipper can't write. Upgrade Dipper before saving a key.",
     );
   }
 }
@@ -34,7 +34,7 @@ export function requireEncryption(encryption: unknown): void {
 function missingKey(): CommandError {
   return new CommandError(
     "not_set_up",
-    `Have the operator prepare ${PUBLIC_KEY} with Pipelines before saving a source key.`,
+    `Have the operator prepare ${PUBLIC_KEY} with Dipper Connectors before saving a source key.`,
   );
 }
 

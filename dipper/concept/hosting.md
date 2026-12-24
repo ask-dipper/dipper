@@ -27,11 +27,11 @@ dipper/          this repo
 acme-dipper/     one repo per client
   dipper.config.yaml
   access.yaml    people, roles, groups
-  client.yaml    Pipelines' settings: sources, schedules, warehouse (a client Pipelines loads)
-  toolkit.env    the Pipelines toolkit version the client pins
+  client.yaml    Dipper Connectors' settings: sources, schedules, warehouse (a client Dipper Connectors loads)
+  toolkit.env    the Dipper Connectors version the client pins
   dipper.env     the Dipper version the client pins
   AGENTS.md
-  transform/     dbt project: marts over Pipelines staging
+  transform/     dbt project: marts over Dipper Connectors staging
   cube.js        Cube's configuration: the warehouse it attaches and how it reads groups
   model/         Cube: cubes/, dimensions.yml
   terms.yml      business terms with no data yet
@@ -41,7 +41,7 @@ acme-dipper/     one repo per client
   colors.yaml
 ```
 
-When the repo has a Pipelines `client.yaml`, set the reporting time zone once, in its
+When the repo has a Dipper Connectors `client.yaml`, set the reporting time zone once, in its
 `reporting_time_zone` field. Dipper reads it there and rejects a `timezone` entry in
 `dipper.config.yaml`. A standalone repo such as Acme has no `client.yaml`, so it sets `timezone`
 in `dipper.config.yaml` instead.
@@ -75,5 +75,5 @@ A developer runs a client's stack on their own machine with `pnpm stack`, from D
 - The client's secrets and warehouse settings live in a plain `.env` in its folder, which its git repo ignores and agents never read: Cube's settings, such as `CUBEJS_API_SECRET`, `CUBEJS_DB_TYPE`, and the warehouse login, and any of Dipper's in `.env.example`. Dipper signs Cube requests with the same secret.
 - `pnpm tunnel` serves the running local stack and `/mcp` on the internet through Tailscale Funnel until it is stopped, so a developer can sign in and connect Claude or ChatGPT to it as themselves. It refuses to start without sign-in, turns the "viewing as" picker off, and for Acme needs the developer's own email in the repo's `access.yaml`.
 - Each client's drafts and conversations live in its own data folder, `~/.dipper/clients/<folder name>`.
-- A client's lake can come from another stack on the same machine, such as Pipelines' with DuckLake. The client's `.env` names that stack's Docker volume of data files and its network, and the catalog's read-only login. Cube mounts the files read-only and reads the catalog through that login, so Dipper needs nothing from the other stack but what any DuckLake offers, and neither stack needs the other to run.
+- A client's lake can come from another stack on the same machine, such as Dipper Connectors' with DuckLake. The client's `.env` names that stack's Docker volume of data files and its network, and the catalog's read-only login. Cube mounts the files read-only and reads the catalog through that login, so Dipper needs nothing from the other stack but what any DuckLake offers, and neither stack needs the other to run.
 - Acme needs no `.env`: its local-only settings and its lake in `~/.dipper/acme` come from `stack/acme.compose.yaml`, and only Acme's stack loads the lake and copies its repo ([client zero](client-zero.md#client-zero)).

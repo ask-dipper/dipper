@@ -1,5 +1,5 @@
 // Real Acme staging rows through Cube. Only the test's private copy of client.yaml changes.
-// The miniature installed contract is independent of a sibling Pipelines checkout.
+// The miniature installed contract is independent of a sibling Dipper Connectors checkout.
 import { cp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";

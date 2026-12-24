@@ -43,7 +43,7 @@ How to work:
    - Use `discover` and `mart.get` to find existing work. Reuse a cube that answers the question,
      or add the missing metric to a suitable cube. If only the right mart exists, start at step 5.
    - From Staging, start at step 4. Read the selected model with `mart.get`, or find a table
-     cleaned by Pipelines with `source.tables`. Use the returned dbt reference; a table in the
+     cleaned by Dipper Connectors with `source.tables`. Use the returned dbt reference; a table in the
      source's contract does not prove it has loaded.
    - From Raw tables, see if the load already has a cleaned table or a declared source and a
      staging model before making any of them again. Use `load.list` for the load's status.
