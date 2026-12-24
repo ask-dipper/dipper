@@ -16,6 +16,8 @@ import {
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
   InboxSend,
+  type InboxAttachment,
+  proposalText,
   Audience,
   audienceText,
   cronOf,
@@ -166,16 +168,33 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
     : undefined;
 };
 
+function attachmentText(attachment: InboxAttachment): string {
+  switch (attachment.kind) {
+    case "file":
+      return `File · ${attachment.name}\n${attachment.text}`;
+    case "link":
+      return `Link · ${attachment.title}\n${attachment.url}`;
+    case "chart":
+      return [
+        `Chart · ${attachment.title}`,
+        `${attachment.measure} by ${attachment.granularity} · ${attachment.date}`,
+        `${attachment.from} through ${attachment.to}`,
+      ].join("\n");
+  }
+}
+
 const messageWording: Worded = (input) => {
   if (!Value.Check(InboxSend, input)) {
     return undefined;
   }
   const { to, text, subject, attachments, request } = input;
-  const extras = [attachments, request].flatMap((part) => (part ? [JSON.stringify(part)] : []));
+  const extras = attachments?.map(attachmentText) ?? [];
   const who = to !== undefined && to.length > 0 ? listed(to) : "yourself";
   return {
     question: `Send this message to ${who}?`,
-    allowing: [subject, text, ...extras].filter(Boolean).join("\n\n"),
+    allowing: [subject, text, ...extras, request && proposalText(request)]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 };
 

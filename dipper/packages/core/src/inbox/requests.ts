@@ -11,15 +11,7 @@ import { canonical } from "../json.ts";
 import { HistoryPreview } from "../loads/history.ts";
 import { namedLoad } from "../loads/guard.ts";
 import type { LoadSchedule } from "../loads/runner.ts";
-import type { InboxCall, InboxRequest, Proposal } from "./content.ts";
-
-const verbs: Record<InboxCall["command"], string> = {
-  "load.start": "Start a load",
-  "load.history.start": "Load past days",
-  "load.schedule": "Change a load schedule",
-  "pin.add": "Pin to your Home",
-  "pin.remove": "Unpin from your Home",
-};
+import { inboxAction, type InboxCall, type InboxRequest, type Proposal } from "./content.ts";
 
 function definition({ lastRun, nextRunAt, usualSeconds, ...schedule }: LoadSchedule) {
   return schedule;
@@ -106,7 +98,7 @@ async function describe(context: Context, commands: Commands, call: InboxCall) {
       ? await history(context, commands, call)
       : { call, detail: undefined };
   const description = [
-    `${verbs[command]} · ${label}`,
+    `${inboxAction[command]} · ${label}`,
     bound.detail,
     `${command} ${canonical(bound.call.input)}`,
   ]

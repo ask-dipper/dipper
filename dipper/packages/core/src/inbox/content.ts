@@ -59,6 +59,29 @@ export const Proposal = Type.Object(
 );
 export type Proposal = Static<typeof Proposal>;
 
+export const inboxAction: Readonly<Record<InboxCall["command"], string>> = {
+  "load.start": "Start a load",
+  "load.history.start": "Load past days",
+  "load.schedule": "Change a load schedule",
+  "pin.add": "Pin to Home",
+  "pin.remove": "Unpin from Home",
+};
+
+/** A sender sees the proposed action and every argument. The recipient also sees
+ * the resolved target and the current load plan after the server checks them. */
+export function proposalText({ to, investigation, commands = [] }: Proposal): string {
+  const steps = commands.map(
+    ({ command, input }) => `${inboxAction[command]}\n${command} ${JSON.stringify(input)}`,
+  );
+  return [
+    `Request for ${to}`,
+    investigation !== undefined && `Start a private investigation\n${investigation}`,
+    ...steps,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export const InboxRequest = Type.Object({
   ...Proposal.properties,
   description: Type.String(),

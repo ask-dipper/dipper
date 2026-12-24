@@ -72,6 +72,8 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
   await question.waitFor();
   expect(await question.innerText()).toContain(dev);
   expect(await question.innerText()).toContain(text);
+  expect(await question.innerText()).toContain("Pin to Home");
+  expect(await question.innerText()).toContain('pin.add {"app":"weekly-sales"}');
   expect(await stores.inbox.list(dev)).toHaveLength(0);
   await question
     .getByRole("radio", { name: /^Allow\b/ })

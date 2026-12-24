@@ -10,6 +10,7 @@ export {
   InboxGrant,
   InboxCall,
   Proposal as InboxProposal,
+  proposalText,
 } from "./inbox/content.ts";
 export { HANDLES, outsideThread } from "./inbox/mentions.ts";
 export {

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   listed,
   outsideThread,
+  proposalText,
   type InboxAttachment,
   type InboxItem,
   type InboxProposal,
@@ -75,11 +76,7 @@ function Extras({
       ))}
       {request ? (
         <div className="flex items-center justify-between gap-2 rounded-control bg-sunken px-3 py-2 text-[13px]">
-          <span className="min-w-0 wrap-anywhere">
-            For {request.to} ·{" "}
-            {request.investigation ??
-              request.commands?.map((c) => `${c.command} ${JSON.stringify(c.input)}`).join(", ")}
-          </span>
+          <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{proposalText(request)}</span>
           <Button
             size="icon-xs"
             variant="ghost"
