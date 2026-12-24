@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Dagster now describes the DuckLake backup and backup freshness schedules.
+  Upgrade step: none.
+
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 
