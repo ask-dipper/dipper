@@ -37,7 +37,7 @@ Open your account menu in the top right corner and choose **Settings**:
   browsers and command lines you're signed in on. Choose **Disconnect** or
   **Sign out** to end one at once, for example after losing a laptop.
 - **MCP sign-ins:** Sign in as yourself to the outside services your workspace
-  added, such as Gorgias or Gmail, and choose what Dipper may do there for you.
+  added, and choose what Dipper may do there for you.
   See [Use other services in chat](mcp-servers.md).
 
 ## Manage people, groups and scopes
