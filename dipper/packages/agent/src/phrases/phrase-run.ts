@@ -84,7 +84,7 @@ export async function settlePhrase(
   if (ran === undefined) {
     return false;
   }
-  const cutOff = await commitMessage(store, email, conversation, message);
+  const earlier = await commitMessage(store, email, conversation, message);
   const data: SettledPhrase = {
     ...ran,
     command: phrase.command,
@@ -93,7 +93,7 @@ export async function settlePhrase(
   };
   const said: UserMessage = {
     role: "user",
-    content: `${noteOf(message.text, phrase, ran.blocks)}${cutOff}`,
+    content: `${noteOf(message.text, phrase, ran.blocks)}${earlier}`,
     timestamp: store.now().getTime(),
   };
   await conversation.submit(

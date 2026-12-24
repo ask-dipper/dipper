@@ -1,5 +1,5 @@
 // What happens to messages, answers and Dipper's own turns that meet a run which has to stop
-// (concept/chat.md#a-run-in-progress).
+// (concept/chat.md#a-run-in-progress), and to answers that wait for another card.
 import { contextFor, fixtureRepo, memoryStores, startFakeCube, type Routine } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
 import {
@@ -23,6 +23,9 @@ const tool = (name: string, args: JsonObject) => fauxToolCall(name, args);
 const calls = (...made: ReturnType<typeof tool>[]) =>
   fauxAssistantMessage(made, { stopReason: "toolUse" });
 const command = (name: string, input: JsonObject) => tool("run_command", { command: name, input });
+/** Gives the agent the pins' rules, so its next pin.add asks. */
+const READ_RULES = calls(command("command.describe", { name: "pin.add" }));
+const PIN = command("pin.add", { app: "weekly-sales" });
 const ASK = tool("ask", {
   questions: [
     {
@@ -61,6 +64,7 @@ async function open() {
     faux,
     id,
     events,
+    stores,
     /** Each reply, after `before` when it is given, keeping what the AI model read for it. */
     script: (...steps: { reply: ReturnType<typeof calls>; before?: () => Promise<void> }[]) => {
       faux.setResponses(
@@ -187,4 +191,29 @@ it("goes on with an answer that arrives while a later run asks another question"
   expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Wholesale it is." });
   // The later question still waits.
   expect(await t.cards()).toHaveLength(1);
+});
+
+it("tells the agent of an allowed write when the person writes instead of answering the other card", async () => {
+  const t = await open();
+  t.script(
+    { reply: READ_RULES },
+    { reply: calls(PIN, ASK) },
+    { reply: answered("Weekly sales is pinned.") },
+  );
+  await t.send("Pin Weekly sales, and show revenue.");
+  await t.settled();
+  const write = (await t.cards()).find(({ kind }) => kind === "write");
+  await t.answer(write?.id ?? "", "Allow");
+  expect(await t.stores.pins.list(MAYA)).toHaveLength(1);
+  await t.send("What else?");
+  await t.settled();
+  const last = t.lastRead().at(-1) ?? "";
+  expect(last).toStartWith("What else?");
+  expect(last).toContain("Dipper ran that exact call once, and it worked.");
+  expect((await t.history()).slice(-3)).toMatchObject([
+    { type: "answers", sets: [{ kind: "write", answers: [{ picked: ["Allow"] }] }] },
+    { type: "person", text: "What else?" },
+    { type: "agent" },
+  ]);
+  expect(await t.cards()).toEqual([]);
 });

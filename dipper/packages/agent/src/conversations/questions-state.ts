@@ -21,6 +21,7 @@ import type { AnswerOutcome } from "@dipper/core";
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";
+import { dipperNote } from "../content/notes.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -137,12 +138,27 @@ function closeOpen(doc: Draft<QuestionsState>, by: string): void {
   doc.open = [];
 }
 
+/** The answers the closed questions held back, for the AI model to read after the new message. */
+function heldBack(pending: readonly string[]): string {
+  return pending.length === 0
+    ? ""
+    : `${dipperNote("The person gave these answers before they wrote this message:")}\n\n${pending.join("\n\n")}`;
+}
+
+/**
+ * Closes the open questions, since a new message is the reply. Returns what the AI model has to
+ * read after it: answers that waited for them, and a note about a write a stopped process cut off.
+ */
 export async function declineQuestions(tx: Tx, at: RunningIn, by: string): Promise<string> {
   const doc = await tx.doc(QuestionsDoc, at.conversation);
   closeOpen(doc, by);
+  if ((doc.settled ?? []).length > 0) {
+    // No message carries these answers, so the history keeps them in an entry of their own.
+    await tx.appendEntry(at.conversation, messageEntry({ sets: doc.settled }));
+  }
+  const note = `${heldBack(doc.pending)}${settleCutOff(doc, at) ?? ""}`;
   doc.pending = [];
   doc.settled = [];
-  const note = settleCutOff(doc, at) ?? "";
   doc.running = [];
   return note;
 }

@@ -181,8 +181,8 @@ function titleText(message: Message): string {
 /**
  * Commits what a message changes besides the transcript: the conversation's time and title, the
  * page, and its open questions, which close, since a new message instead of an answer is the reply
- * (concept/chat.md#asking-questions). Returns a note for the AI model about a write a stopped
- * process cut off, or nothing.
+ * (concept/chat.md#asking-questions). Returns what the AI model reads after the message about
+ * earlier questions, or nothing.
  */
 export async function commitMessage(
   store: Store,
@@ -228,8 +228,8 @@ export async function sendMessage(
   message: Outgoing,
 ): Promise<void> {
   const conversation = await ownConversation(store, email, id);
-  const cutOff = await commitMessage(store, email, conversation, message);
-  const prompt = `${message.prompt ?? message.text}${cutOff}`;
+  const earlier = await commitMessage(store, email, conversation, message);
+  const prompt = `${message.prompt ?? message.text}${earlier}`;
   await conversation.submit(
     {
       type: "input",

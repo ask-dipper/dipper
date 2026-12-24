@@ -241,6 +241,12 @@ function readEntry(entry: EntryRecord, reading: Reading): void {
   if (readRoutineEntry(entry, reading)) {
     return;
   }
+  const sets = entry.model === undefined ? messageDataOf(entry)?.sets : undefined;
+  if (sets !== undefined) {
+    // Answers the person gave before they closed the other questions with a message.
+    reading.items.push({ type: "answers", sets });
+    return;
+  }
   readModelEntry(entry, reading);
   const phrase = phraseOf(entry);
   reading.items.push(...(phrase === undefined ? [] : phraseItems(phrase)));
