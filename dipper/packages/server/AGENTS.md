@@ -51,7 +51,7 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 ## Tests
 
 - `test/server-harness.ts` starts a server on Acme, `test/sign-in-harness.ts` signs people in,
-  `test/http-harness.ts` calls it, and `test/clock-harness.ts` fakes the timers' clock.
+  and `test/http-harness.ts` calls it.
   `test/node-server.ts` starts `main.ts` in a Node process of its own, for read workers.
   *(advice)*
 - Run one file with `pnpm test packages/server/src/commands.test.ts`. A test directly in
