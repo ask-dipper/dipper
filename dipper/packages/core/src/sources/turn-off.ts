@@ -6,7 +6,7 @@
 // Dipper refuses while a client model reads those staging tables or raw tables, or a run of the
 // source's jobs is queued or running, and puts the block and the file back if Dagster can't load
 // the client without them.
-import { subjects, usesInput } from "../skills/delivered.ts";
+import { hasShopifySales, shopifySalesReads } from "../skills/delivered.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
@@ -172,17 +172,17 @@ export function modelReasons(
   return reasons;
 }
 
-/** Rewriting SQL or disabling the setup skill doesn't uninstall a delivered model. */
+/** Rewriting its SQL doesn't uninstall a model the retired Shopify sales plugin delivered. */
 async function installedReasons(context: Context, placement: Placement): Promise<string[]> {
-  const [models, staging] = await Promise.all([
-    subjects(context.repoDir),
-    readStaging(sourcesOf(context)),
-  ]);
+  if (!(await hasShopifySales(context.repoDir))) {
+    return [];
+  }
+  const staging = await readStaging(sourcesOf(context));
   const source = placement.preset.source;
   const tables = Object.keys(staging.by_source[placement.connection ?? source] ?? {});
-  return models
-    .filter((m) => m.installed && usesInput(m, source, tables))
-    .map((m) => `The installed ${m.title} data model depends on it.`);
+  return shopifySalesReads(source, tables)
+    ? ["The installed Shopify sales data model depends on it."]
+    : [];
 }
 
 /** Refuses while anything still needs the source, naming each. */

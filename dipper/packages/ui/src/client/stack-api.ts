@@ -80,6 +80,7 @@ import {
   RunCanceled,
   RunHistory,
   ScopeMembers,
+  ReviewPreviewResult,
   SegmentPreviewResult,
   SwitchedLoad,
   type TokenDays,
@@ -217,6 +218,9 @@ function dataCommands(run: Run) {
     /** The draft of who sees a cube: who sees each member now and after, and what stops showing. */
     previewCubeAccessDraft: async (cube: string): Promise<AudiencePreviewResult> =>
       run("draft.preview", { kind: "cube.access", name: cube }, AudiencePreviewResult),
+    /** The review of a cube's columns: what it records of each, and what Cube counted in it. */
+    previewCubeReviewDraft: async (cube: string): Promise<ReviewPreviewResult> =>
+      run("draft.preview", { kind: "cube.review", name: cube }, ReviewPreviewResult),
     /** The draft of a cube's file: what it changes, who sees less, and what uses it. */
     previewCubeEditDraft: async (cube: string): Promise<CubeEditPreviewResult> =>
       run("draft.preview", { kind: "cube.edit", name: cube }, CubeEditPreviewResult),

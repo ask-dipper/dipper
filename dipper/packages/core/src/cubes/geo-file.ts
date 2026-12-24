@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
+import { unreviewed } from "../model/column-facts.ts";
 import { membersOf, type Located, type ModelCube } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
-import { peersAround } from "../model/reads.ts";
+import { isKnown, peersAround } from "../model/reads.ts";
 import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { repoText } from "../repo/files.ts";
@@ -83,8 +84,8 @@ export function checkGeoAccess(
   const matching = membersOf(home).filter(
     (m) => readers.has(m.name) || m.name.toLowerCase() === name,
   );
-  const flagged = mart?.columns.some((c) => c.name.toLowerCase() === name && c.pii === true);
-  if (flagged === true || matching.some((m) => isPersonal(m.meta)) || peersFlag(peers, column)) {
+  const facts = mart?.columns.find((c) => c.name.toLowerCase() === name);
+  if (facts?.pii === true || matching.some((m) => isPersonal(m.meta)) || peersFlag(peers, column)) {
     throw new CommandError(
       "forbidden",
       `${home.name}.${column} is marked as personal data. Join on a non-personal geographic code, never on a postal code.`,
@@ -103,7 +104,22 @@ export function checkGeoAccess(
       `Joining geo could expose ${home.name}.${column} to people who cannot see it. Use a geographic code visible to every group that can read this cube.`,
     );
   }
+  mustBeKnown(home, isKnown(mart, column), column);
 }
+
+/** Throws for a column nobody has described, reviewed, or already shown people. */
+function mustBeKnown(home: ModelCube, known: boolean, column: string): void {
+  if (!known && !readsPlainly(home, column)) {
+    throw unreviewed(home.name, [column]);
+  }
+}
+
+/** Whether a dimension people already query shows the column as it is, unflagged. */
+export const readsPlainly = (cube: ModelCube, column: string): boolean =>
+  cube.dimensions?.some(
+    ({ sql, meta, public: open }) =>
+      open !== false && !isPersonal(meta) && (sql === column || sql === `{CUBE}.${column}`),
+  ) === true;
 
 /** Never replace a client's own geography or commandeer a file that defines other cubes. */
 export async function missingGeoCube(

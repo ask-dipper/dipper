@@ -5,10 +5,11 @@ import type {
   AudiencePreviewResult,
   CubeEditPreviewResult,
   KeptDimensionDraft,
+  ReviewPreviewResult,
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Period } from "../../chat/draft-card.tsx";
-import { columnLabel, formatCell } from "../../data/format.ts";
+import { columnLabel, counted, formatCell, formatCount } from "../../data/format.ts";
 
 /** Groups as people read them: everyone as Everyone, and none as Nobody. */
 function groupsText(groups: readonly string[]): string {
@@ -109,6 +110,58 @@ export function AccessDraftView({ preview }: { preview: AudiencePreviewResult })
           Stops showing for {groupsText(loses)}: {uses.join(", ")}.
         </p>
       )}
+    </div>
+  );
+}
+
+type Reviewed = ReviewPreviewResult["columns"][number];
+
+/** What a review says of one column beside whether it is personal, such as "date, unique". */
+function factsText({ type, unique, relates_to: related }: Reviewed): string {
+  return [
+    ...(type === undefined ? [] : [type]),
+    ...(unique === true ? ["unique"] : []),
+    ...(related === undefined ? [] : [`points at ${related.cube}.${related.column}`]),
+  ].join(", ");
+}
+
+/** A review of a cube's columns: its warnings, and what it records of each with its filled rows. */
+export function ReviewDraftView({ preview }: { preview: ReviewPreviewResult }): ReactNode {
+  const { warnings, columns, counts, rows } = preview;
+  const filled = new Map(counts.map((each) => [each.name, each.filled]));
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      {warnings.map((warning) => (
+        <p key={warning} className="text-[13px] text-pretty text-fg-2">
+          {warning}
+        </p>
+      ))}
+      <table className="w-full text-left text-[13px]">
+        <caption className="pb-1 text-left text-[12px] text-fg-3">
+          {counted(rows, "row")} in the cube
+        </caption>
+        <thead className="text-[12px] text-fg-3">
+          <tr>
+            <th className="py-1.5 pr-3 font-medium">Column</th>
+            <th className="py-1.5 pr-3 font-medium">Personal data</th>
+            <th className="py-1.5 text-right font-medium">With a value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {columns.map((column) => (
+            <tr key={column.name} className="border-t border-line-faint align-top">
+              <td className="py-1.5 pr-3 break-words">
+                <span className="font-medium text-foreground">{column.name}</span>
+                <span className="block text-[12px] text-fg-3">{factsText(column)}</span>
+              </td>
+              <td className="py-1.5 pr-3 text-fg-2">{column.pii ? "Yes" : "No"}</td>
+              <td className="py-1.5 text-right text-fg-2 tabular-nums">
+                {formatCount(filled.get(column.name) ?? 0)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

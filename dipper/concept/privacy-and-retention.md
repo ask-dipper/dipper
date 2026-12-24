@@ -14,6 +14,7 @@ Shopify and other sources hold personal data about the client's customers: names
 ## PII flags
 
 - A measure or dimension that holds customer details is flagged with `meta: { pii: true }` in the Cube model ([Cube conventions](../docs/cube-conventions.md#personal-data)). Dipper reads only this flag, so masking depends on nothing below Cube.
+- A column no member reads has no flag of its own. dbt flags it, or a person records it with `cube.review` ([column facts](metrics.md#column-facts)). A new metric, segment, dimension, or geography join that reads a column with neither is refused, so a missing answer never counts as safe.
 - People with the `pii` scope see a flagged member's values. For everyone else, every result shows `[hidden]` in their place, on every surface, and a query that filters or sorts by the member is refused, since either would reveal the values.
 - The starter kit's Cube model exposes no customer details, only a hashed customer key, so it flags nothing.
 - The starter kit's dbt project also flags personal fields it references in its staging source declarations. That tells whoever writes a Cube model which members to flag. Dipper doesn't read it.

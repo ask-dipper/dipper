@@ -35,9 +35,10 @@ export async function memberDrafts(context: Context): Promise<MemberDraft[]> {
 
 /** Every draft that would lose its cube if the cube were renamed or removed. */
 export async function draftedOn(context: Context, cube: string): Promise<string[]> {
-  const [members, audiences] = await Promise.all([
+  const [members, audiences, reviews] = await Promise.all([
     memberDrafts(context),
     context.draftStores?.["cube.access"]?.list(),
+    context.draftStores?.["cube.review"]?.list(),
   ]);
   return [
     ...members
@@ -46,5 +47,8 @@ export async function draftedOn(context: Context, cube: string): Promise<string[
     ...(audiences ?? [])
       .filter(({ definition }) => definition.cube === cube)
       .map(() => "the draft of who sees it"),
+    ...(reviews ?? [])
+      .filter(({ definition }) => definition.cube === cube)
+      .map(() => "the review of its columns"),
   ];
 }

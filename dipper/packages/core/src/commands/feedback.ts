@@ -54,6 +54,7 @@ export const feedbackFile = defineCommand({
   ),
   output: Type.Object({ url: Type.String(), number: Type.Number() }),
   effects: "external",
+  mcp: false,
   role: "developer",
   orAdmin: true,
   orSupport: true,

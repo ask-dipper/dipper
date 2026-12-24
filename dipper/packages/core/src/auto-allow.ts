@@ -154,11 +154,11 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 
 /** The kinds of draft whose publish can change who sees something. */
-const SEEN_KINDS = ["cube.access", "cube.edit", "cube.view.edit"];
+const SEEN_KINDS = ["cube.access", "cube.edit", "cube.review", "cube.view.edit"];
 
 /**
  * Whether the call can change who sees something: a command the table marks so, a draft of who sees
- * a cube or of a cube's file, or an app setting that changes who sees or owns the app, or locks it.
+ * a cube, of what is known of its columns, or of a cube's file, or an app setting that changes who sees or owns the app, or locks it.
  * The chat always asks the person about such a call on its own.
  */
 export function changesWhoSees(name: string, input: unknown): boolean {
@@ -167,7 +167,8 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   }
   const fields = fieldsOf(input);
   if (name === "draft.publish") {
-    // Who sees a cube, and a cube's or a view's file, which can change who sees a member.
+    // Who sees a cube, which of its columns are personal data, and a cube's or a view's file,
+    // which can change who sees a member.
     return SEEN_KINDS.includes(String(fields.get("kind")));
   }
   return name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key));

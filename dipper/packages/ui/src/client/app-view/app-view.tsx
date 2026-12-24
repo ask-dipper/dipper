@@ -79,10 +79,13 @@ function displayedApp(app: App): App {
 }
 
 /** What the app's components and inputs share (page.ts), with its datasets and events loading. */
-export function useAppPage(props: AppViewProps, inputs: Inputs): Page {
+export function useAppPage(
+  props: AppViewProps & { readonly inWindow?: boolean },
+  inputs: Inputs,
+): Page {
   const { theme, weekStart, timezone, api, changed, canEdit } = props;
   const app = useMemo(() => displayedApp(props.app), [props.app]);
-  const datasets = useDatasets(app, inputs, api);
+  const datasets = useDatasets(app, inputs, api, { handsOver: props.inWindow === true });
   const events = useEvents(app, datasets, api);
   const gaps = useGaps(app, api);
   const slotMap = theme.colors;
@@ -276,7 +279,7 @@ function filterBarTools(
 
 interface AppBodyProps extends AppViewProps {
   readonly state: InputState;
-  /** A window already has a main landmark on the page around it. */
+  /** A window on Home: the page has a main landmark, and Full screen takes over its results. */
   readonly inWindow?: boolean;
 }
 /** The app drawn with input values kept by whoever draws it. */

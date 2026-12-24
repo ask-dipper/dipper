@@ -19,6 +19,14 @@ import {
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppApi, DatasetAnswer, Inputs } from "../api.ts";
+import {
+  clearCache,
+  leaveCache,
+  takeCache,
+  waitingCache,
+  type DatasetCache,
+  type DatasetSource,
+} from "./dataset-cache.ts";
 import { datasetInputsKey } from "./dataset-key.ts";
 import { LOADING, settle, type Load } from "./load.ts";
 
@@ -119,19 +127,6 @@ export function tileDatasets(component: Component): (all: Results) => Results {
   };
 }
 
-interface Source {
-  readonly appId: string;
-  readonly api: AppApi;
-}
-
-interface Cache {
-  readonly source: Source;
-  readonly results: Map<string, Load<DatasetAnswer>>;
-  readonly reads: Map<string, AbortController>;
-  active: Reads;
-  api: AppApi;
-}
-
 // Allow many small KPIs, but only a few full tables. A short table can still hold long strings.
 const MAX_INACTIVE_RESULTS = 64;
 const MAX_INACTIVE_CELLS = 200_000;
@@ -179,7 +174,7 @@ function sizeOf(answer: DatasetAnswer) {
 }
 
 /** Keep recent successes that fit, leaving all the page's current reads alone. */
-function prune(cache: Cache): boolean {
+function prune(cache: DatasetCache): boolean {
   const active = new Set(cache.active.values());
   let slots = MAX_INACTIVE_RESULTS;
   let cells = MAX_INACTIVE_CELLS;
@@ -207,7 +202,7 @@ function prune(cache: Cache): boolean {
   return removed;
 }
 
-function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void): void {
+function runReads(cache: DatasetCache, keys: Reads, inputs: Inputs): void {
   function run(name: string, key: string): boolean {
     const previous = cache.results.get(key);
     if (previous?.state === "loading") {
@@ -238,11 +233,11 @@ function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void
       cache.reads.delete(key);
       const retry = () => {
         if (cache.active.get(name) === key && run(name, key)) {
-          publish();
+          cache.publish();
         }
       };
       cache.results.set(key, result.state === "failed" ? { ...result, retry } : result);
-      publish();
+      cache.publish();
     });
     return true;
   }
@@ -257,51 +252,64 @@ function runReads(cache: Cache, keys: Reads, inputs: Inputs, publish: () => void
   }
   // One snapshot for the whole batch, then publish each result as it arrives.
   if (changed) {
-    publish();
+    cache.publish();
   }
 }
 
+/** `handsOver`: on Full screen, leave the results for the app's page (dataset-cache.ts). */
 export function useDatasets(
   app: App,
   inputs: Inputs,
   api: AppApi,
+  { handsOver = false }: { readonly handsOver?: boolean } = {},
 ): ReadonlyMap<string, Load<DatasetAnswer>> {
   const keys = useMemo(() => datasetKeys(app, inputs), [app, inputs]);
   const underlying = api.datasetSource ?? api;
   const source = useMemo(() => ({ appId: app.id, api: underlying }), [app.id, underlying]);
-  const cache = useRef<Cache>(undefined);
-  const [snapshot, setSnapshot] = useState<{ source: Source; results: Results }>();
+  const cache = useRef<DatasetCache>(undefined);
+  // Results a window left show in the first draw, with no loading state before them.
+  const [snapshot, setSnapshot] = useState<{ source: DatasetSource; results: Results } | undefined>(
+    () => {
+      const waiting = waitingCache(source);
+      return waiting && { source, results: new Map(waiting.results) };
+    },
+  );
   useEffect(() => {
     return () => {
       const previous = cache.current;
       if (previous?.source === source) {
         cache.current = undefined;
-        previous.active = new Map();
-        previous.results.clear();
-        for (const reading of previous.reads.values()) {
-          reading.abort();
+        if (!handsOver || !leaveCache(previous)) {
+          clearCache(previous);
         }
-        previous.reads.clear();
       }
     };
-  }, [source]);
+  }, [source, handsOver]);
   useEffect(() => {
     if (cache.current?.source !== source) {
-      cache.current = {
+      const taken = takeCache(source);
+      const opened: DatasetCache = taken ?? {
         source,
         api,
         active: new Map(),
         results: new Map(),
         reads: new Map(),
+        publish: () => undefined,
       };
+      opened.publish = () => {
+        if (cache.current === opened) {
+          setSnapshot({ source, results: new Map(opened.results) });
+        }
+      };
+      cache.current = opened;
+      if (taken !== undefined) {
+        // A read may have ended since the first draw.
+        opened.publish();
+      }
     }
     const working = cache.current;
     working.api = api;
-    runReads(working, keys, inputs, () => {
-      if (cache.current === working) {
-        setSnapshot({ source, results: new Map(working.results) });
-      }
-    });
+    runReads(working, keys, inputs);
   }, [source, keys, inputs, api]);
   const results = snapshot?.source === source ? snapshot.results : undefined;
   return useMemo(

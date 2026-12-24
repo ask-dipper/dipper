@@ -160,7 +160,7 @@ export async function planView(context: Context, draft: ViewDraft): Promise<View
   const { name } = draft;
   const file = viewFile(name);
   const [model, before, other, access] = await Promise.all([
-    readModel(repoDir),
+    readModel(repoDir, context.modelEdits),
     editableView(repoDir, name),
     otherViewFile(repoDir, name, file),
     repoText(repoDir, "access.yaml"),
@@ -171,7 +171,10 @@ export async function planView(context: Context, draft: ViewDraft): Promise<View
   await mustCalculate(context, draft.multi_fact);
   const view = nativeOf(draft, model);
   const text = stringify({ views: [view] }, { lineWidth: 0 });
-  const reports = await viewReports(repoDir, new Map([[file, text]]));
+  const reports = await viewReports(
+    repoDir,
+    new Map([...(context.modelEdits ?? []), [file, text]]),
+  );
   const problems = reports.find((report) => report.file === file)?.problems ?? [];
   if (problems.length > 0) {
     throw new CommandError("invalid_input", problems.join(" "));

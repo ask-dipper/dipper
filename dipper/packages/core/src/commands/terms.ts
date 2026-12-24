@@ -20,6 +20,7 @@ export const termList = defineCommand({
   input: NOTHING,
   output: Type.Array(Term),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({ result: await readTerms(context.repoDir) }),
 });
@@ -71,6 +72,7 @@ export const termPublish = defineCommand({
   input: TermDraft,
   output: Term,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async (term, context) => ({
     result: await changeRepoFile(context, TERMS_FILE, (before) => {
@@ -88,6 +90,7 @@ export const termRemove = defineCommand({
   input: Type.Object({ id: TermDraft.properties.id }, { additionalProperties: false }),
   output: Term,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async ({ id }, context) => ({ result: await removeById(context, id, TERM_REMOVAL) }),
 });

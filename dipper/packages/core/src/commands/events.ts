@@ -47,6 +47,7 @@ export const eventList = defineCommand({
   ),
   output: Type.Array(Event),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ from, to, types }, context) => ({
     result: await eventsBetween(context, { from, to }, types),
@@ -82,6 +83,7 @@ export const eventPublish = defineCommand({
   input: EventDraft,
   output: Event,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async (draft, context) => {
     // Cube answers before the repo is locked, so a slow Cube holds up no one else's change.
@@ -175,6 +177,7 @@ export const eventRemove = defineCommand({
   input: Type.Object({ id: EventDraft.properties.id }, { additionalProperties: false }),
   output: Event,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async ({ id }, context) => ({ result: await removeById(context, id, EVENT_REMOVAL) }),
 });

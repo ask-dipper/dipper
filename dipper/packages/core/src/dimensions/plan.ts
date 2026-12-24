@@ -6,10 +6,11 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { timeSqlOf } from "../cubes/day-sql.ts";
 import { columnOf } from "../cubes/members.ts";
-import { columnsOf, martNameOf, peersAround, unnamedMart } from "../model/reads.ts";
+import { sameColumn, unreviewed } from "../model/column-facts.ts";
+import { columnsOf, describedColumns, peersAround, readFacts } from "../model/reads.ts";
 import { CommandError } from "../errors.ts";
-import { optionalMarts, warehouseTable } from "../model/warehouse.ts";
-import type { Mart } from "../marts/dbt.ts";
+import { optionalMarts, warehouseMarts } from "../model/warehouse.ts";
+import type { Mart, MartColumn } from "../marts/dbt.ts";
 import { changeable, type Existing } from "../metrics/change.ts";
 import { readExpression } from "../metrics/expression.ts";
 import type { ModelCube } from "../model/model.ts";
@@ -17,7 +18,13 @@ import { mustKnowGroups, planMember } from "../model/member-plan.ts";
 import { overlayModel, type PlanOptions } from "../metrics/draft-deps.ts";
 import { changeNotes, type Plan } from "../metrics/plan.ts";
 import { retireNotes, termsReplacedBy } from "../metrics/retire.ts";
-import { peersFlag, personalIn, type Peer } from "../model/visibility.ts";
+import {
+  extendsAnother,
+  peersFlag,
+  peersMarking,
+  personalIn,
+  type Peer,
+} from "../model/visibility.ts";
 import { isPersonal } from "../model/policy.ts";
 import { aliasWarnings } from "../model/wording-check.ts";
 import type { Warehouse } from "../cube/client.ts";
@@ -66,23 +73,27 @@ function dimensionOf(draft: DimensionDraft, column: FromColumn): Measure {
 }
 
 /**
- * The columns the cube reads: its dbt mart's, and its lookups'. Throws when the cube reads SQL of
- * its own that names no mart, or a mart the dbt project doesn't describe, since Dipper then can't
- * tell what columns it has.
+ * The columns the cube reads that are known, once each the dimension reads is among them. Throws
+ * for one nobody has described or reviewed, since it could hold personal data.
  */
-function martOf(marts: readonly Mart[], cube: ModelCube): Mart {
-  const table = martNameOf(cube);
-  const mart = columnsOf(cube, marts);
-  if (mart === undefined) {
-    throw new CommandError(
-      "invalid_file",
-      table === undefined
-        ? unnamedMart(cube.name)
-        : `The dbt project has no mart named ${table}, which the ${cube.name} cube reads, so Dipper can't tell what columns it has. Describe it in dbt first.`,
-    );
+function martOf(marts: readonly Mart[], cube: ModelCube, reads: readonly string[]): Mart {
+  const missing = readFacts(cube, marts, reads).unreviewed;
+  if (missing.length > 0) {
+    throw unreviewed(cube.name, missing);
   }
-  return mart;
+  return (
+    columnsOf(cube, marts) ?? {
+      name: cube.name,
+      file: `model/cubes/${cube.name}.yml`,
+      layer: "mart",
+      columns: [],
+    }
+  );
 }
+
+/** What is known of a column martOf found. */
+const factOf = (mart: Mart, name: string): MartColumn =>
+  mart.columns.find((column) => sameColumn(column.name, name)) ?? columnOf(mart, name);
 
 interface Flag {
   /** True when the draft takes the pii flag off a dimension that has it. */
@@ -91,26 +102,57 @@ interface Flag {
   readonly personal: boolean;
 }
 
-function sourceFlagError({ home, mart, draft }: Drafted, flagged: readonly string[]): CommandError {
+/** Why the flag stays: the place that marks the column personal is where it comes off. */
+function sourceFlagError(
+  { home, described, mart, draft }: Drafted,
+  flagged: readonly string[],
+): CommandError {
+  const stays = `${fullName(draft)} stays flagged`;
+  const bySource = flagged.filter(
+    (column) =>
+      described?.columns.some(({ name, pii }) => pii === true && sameColumn(name, column)) === true,
+  );
+  if (bySource.length === 0) {
+    return new CommandError(
+      "conflict",
+      `The review of ${home.name}'s columns marks ${flagged.join(", ")} as personal data, so ${stays}. Record pii false with cube.review first.`,
+    );
+  }
   return new CommandError(
     "conflict",
-    warehouseTable(home) !== undefined
-      ? `The warehouse definition flags ${flagged.join(", ")} as personal data. ${fullName(draft)} stays flagged.`
-      : `dbt flags ${flagged.join(", ")} of ${mart.name} as customer details (pii: true), so ${fullName(draft)} stays flagged. Take the flag off in dbt first.`,
+    warehouseMarts(home).length > 0
+      ? `The warehouse definition flags ${bySource.join(", ")} as personal data. ${stays}.`
+      : `dbt flags ${bySource.join(", ")} of ${mart.name} as customer details (pii: true), so ${stays}. Take the flag off with dbt.draft first.`,
   );
 }
 
+/** Throws while the column is marked as personal data, here or by another cube on the same table. */
+function mustUnflag(drafted: Drafted, marked: readonly string[]): void {
+  if (marked.length > 0) {
+    throw sourceFlagError(drafted, marked);
+  }
+  for (const column of drafted.columns) {
+    const [cube] = peersMarking(drafted.others, column);
+    if (cube !== undefined) {
+      throw new CommandError(
+        "conflict",
+        `${cube} reads the same table and marks ${column} as personal data, so ${fullName(drafted.draft)} stays flagged. If it isn't, record pii false for ${cube} with cube.review first.`,
+      );
+    }
+  }
+}
+
 /**
- * Whether the dimension is personal data: by the draft, dbt, or another member that reads the
- * column, here or in another cube on the mart. A draft that says pii false takes the flag off a
- * dimension that has it. Throws when dbt flags the column, which is then where the flag comes off.
+ * Whether the dimension is personal data: by the draft, the column's facts, or another member that reads
+ * the column, here or in another cube on the mart. A draft that says pii false takes the flag off a
+ * dimension that has it. Throws when the column itself is marked, which is then where the flag comes off.
  */
 function flagOf(drafted: Drafted, was: Existing | undefined): Flag {
   const { home, others, mart, draft, columns, byRefs } = drafted;
-  const byDbt = columns.filter((column) => columnOf(mart, column).pii === true);
+  const byDbt = columns.filter((column) => factOf(mart, column).pii === true);
   const unflag = draft.pii === false && isPersonal(was?.member.meta);
-  if (unflag && byDbt.length > 0) {
-    throw sourceFlagError(drafted, byDbt);
+  if (unflag) {
+    mustUnflag(drafted, byDbt);
   }
   const byOthers =
     byRefs ||
@@ -129,6 +171,8 @@ interface Drafted {
   /** The other cubes on a mart the cube reads. */
   readonly others: readonly Peer[];
   readonly mart: Mart;
+  /** The columns as dbt or the warehouse definition gives them, without what cube.review recorded. */
+  readonly described: Mart | undefined;
   readonly draft: DimensionDraft;
   /** The mart's columns the dimension reads. */
   readonly columns: readonly string[];
@@ -196,7 +240,7 @@ function written(
   was: Existing | undefined,
 ): { member: Measure; flag: Flag } {
   const { mart, draft, columns, zone } = drafted;
-  const [first] = columns.map((column) => columnOf(mart, column));
+  const [first] = columns.map((column) => factOf(mart, column));
   const flag = flagOf(drafted, was);
   // A draft that names a column gets dbt's description, and a date column read on its own day.
   const own = draft.column === undefined ? undefined : first;
@@ -283,11 +327,23 @@ export async function planDimension(
   const refs = dimensionRefs(model, home, name, reads.refs);
   const named = { noun: "dimension" as const, list: LIST, short } as const;
   const was = await changeable(context, model, home, named);
+  if (home.cube.extends !== undefined) {
+    throw extendsAnother(home.cube.name, "dimension");
+  }
   const others = peersAround(model, home.cube);
-  const mart = martOf(marts, home.cube);
+  const mart = martOf(marts, home.cube, reads.columns);
   const zone = { timezone: context.timezone, warehouse: context.cube.warehouse };
   const drafted = written(
-    { home: home.cube, others, mart, draft, columns: reads.columns, zone, byRefs: refs.personal },
+    {
+      home: home.cube,
+      others,
+      mart,
+      described: describedColumns(home.cube, marts),
+      draft,
+      columns: reads.columns,
+      zone,
+      byRefs: refs.personal,
+    },
     reads.sql,
     was,
   );

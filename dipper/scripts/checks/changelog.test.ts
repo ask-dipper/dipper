@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { type TArrayOptions, Type } from "typebox";
 import { describe, expect, it } from "bun:test";
 import {
@@ -16,8 +16,6 @@ import { tempFolder } from "../test/temp-folder.ts";
 
 const CHANGELOG = `# Changelog
 
-## Unreleased
-
 ## 1.1.0
 
 - Breaking: \`query.run\` takes \`measures\` only. Upgrade step: scripts rename \`metrics\`.
@@ -27,13 +25,10 @@ const CHANGELOG = `# Changelog
 - The first release. Upgrade step: none.
 `;
 
-const WITH_ENTRY = CHANGELOG.replace(
-  "## Unreleased\n",
-  "## Unreleased\n\n- New. Upgrade step: none.\n",
-);
+const UNRELEASED = CHANGELOG.replace("## 1.1.0", "## Unreleased\n\n- New.\n\n## 1.1.0");
 
 describe("versionProblems", () => {
-  it("passes a version that is the newest section, under an empty Unreleased", () => {
+  it("passes a version that is the newest section", () => {
     expect(versionProblems("1.1.0", CHANGELOG)).toEqual([]);
   });
 
@@ -48,8 +43,7 @@ describe("versionProblems", () => {
   it.each([
     ["1.2.0", CHANGELOG, /no "## 1\.2\.0" section/u],
     ["1.0.0", CHANGELOG, /not the newest section/u],
-    ["1.1.0", WITH_ENTRY, /"## Unreleased" has entries/u],
-    ["1.1.0", CHANGELOG.replace("## Unreleased\n", ""), /starts with "## Unreleased"/u],
+    ["1.1.0", UNRELEASED, /An entry goes in a file of its own \(changes\/README\.md\)/u],
     ["1.1.0", CHANGELOG.replace(/- Breaking:[^\n]+\n/u, ""), /lists no changes/u],
   ])("refuses %s", (version, changelog, problem) => {
     expect(versionProblems(version, changelog).join("\n")).toMatch(problem);
@@ -58,17 +52,19 @@ describe("versionProblems", () => {
 
 describe("changelogRuleProblems", () => {
   it.each([SHAPES_FILE, "scripts/client-new/files.ts"])(
-    "refuses a change to %s without a CHANGELOG.md entry",
+    "refuses a change to %s without an entry",
     (path) => {
       expect(changelogRuleProblems([path]).join("\n")).toMatch(
-        new RegExp(`${path}.*CHANGELOG\\.md`, "su"),
+        new RegExp(`${path}.*changes/README\\.md`, "su"),
       );
-      expect(changelogRuleProblems([path, "CHANGELOG.md"])).toEqual([]);
+      expect(changelogRuleProblems([path, "changes/a.md"])).toEqual([]);
+      // A release's changelog and the folder's guide are no entry.
+      expect(changelogRuleProblems([path, "CHANGELOG.md", "changes/README.md"])).toHaveLength(1);
     },
   );
 
   it("refuses a change to VERSION, which only the release job makes", () => {
-    expect(changelogRuleProblems(["VERSION", "CHANGELOG.md"]).join("\n")).toMatch(
+    expect(changelogRuleProblems(["VERSION", "changes/a.md"]).join("\n")).toMatch(
       /VERSION changed\. Only the release job/u,
     );
   });
@@ -79,59 +75,102 @@ describe("changelogRuleProblems", () => {
   });
 });
 
-it("passes a release commit followed by new entries, and names a later unlogged shape change", async () => {
-  const repo = await tempFolder();
-  const run = (args: readonly string[]) =>
-    execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args], {
-      encoding: "utf8",
+describe("mergedChangelogProblems", () => {
+  /** A repo on main with one entry waiting, and what a test does to it. */
+  async function mainWithEntry() {
+    const repo = await tempFolder();
+    const run = (args: readonly string[]) =>
+      execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args], {
+        encoding: "utf8",
+      });
+    run(["init", "--quiet", "--initial-branch=main"]);
+    /** Commits these files, where undefined takes one away, and gives the commit. */
+    const commit = async (message: string, files: Readonly<Record<string, string | undefined>>) => {
+      for (const [path, text] of Object.entries(files)) {
+        const file = join(repo, path);
+        if (text === undefined) {
+          await rm(file);
+        } else {
+          await mkdir(dirname(file), { recursive: true });
+          await writeFile(file, text);
+        }
+      }
+      run(["add", "--all"]);
+      run(["commit", "--quiet", `--message=${message}`]);
+      return run(["rev-parse", "HEAD"]).trim();
+    };
+    /** The release job's commit: it moves what is in changes/a.md under the version. */
+    const release = async (version: string, entry: string) => {
+      const changelog = CHANGELOG.replace("## 1.1.0", `## ${version}\n\n${entry}\n\n## 1.1.0`);
+      const files = { VERSION: `${version}\n`, "CHANGELOG.md": changelog, [ENTRY]: undefined };
+      await commit(`Release v${version}`, files);
+      run(["tag", "--annotate", `v${version}`, `--message=Dipper ${version}`]);
+    };
+    const base = await commit("Base", {
+      [SHAPES_FILE]: "{}\n",
+      VERSION: "1.1.0\n",
+      "CHANGELOG.md": CHANGELOG,
+      "changes/README.md": "How to write an entry.\n",
+      [ENTRY]: `${NEW}\n`,
     });
-  run(["init", "--quiet", "--initial-branch=main"]);
-  await mkdir(join(repo, "packages", "core"), { recursive: true });
-  await writeFile(join(repo, SHAPES_FILE), "{}\n");
-  await writeFile(join(repo, "VERSION"), "1.0.0\n");
-  await writeFile(join(repo, "CHANGELOG.md"), WITH_ENTRY);
-  run(["add", "."]);
-  run(["commit", "--quiet", "--message=Base"]);
-  const base = run(["rev-parse", "HEAD"]).trim();
-
-  // The release job's commit, then a change that adds a new entry under Unreleased.
-  await writeFile(join(repo, "VERSION"), "1.1.0\n");
-  await writeFile(join(repo, "CHANGELOG.md"), CHANGELOG);
-  run(["commit", "--quiet", "--all", "--message=Release v1.1.0"]);
-  run(["tag", "--annotate", "v1.1.0", "--message=Dipper 1.1.0"]);
-  await writeFile(join(repo, "CHANGELOG.md"), WITH_ENTRY);
-  run(["commit", "--quiet", "--all", "--message=Log a change"]);
-  expect(mergedChangelogProblems(run, base)).toEqual([]);
-
-  await writeFile(join(repo, SHAPES_FILE), '{"query.run":"changed"}\n');
-  run(["commit", "--quiet", "--all", "--message=Change query shape"]);
-  const original = run(["rev-parse", "HEAD"]).trim();
-  const unlogged = original.slice(0, 12);
-  const repair = (sha: string) =>
-    WITH_ENTRY.replace("- New.", `- Query now returns totals. <!-- repairs ${sha} -->`);
-  await writeFile(join(repo, "CHANGELOG.md"), repair(unlogged));
-  run(["commit", "--quiet", "--all", "--message=Short reference"]);
-  await writeFile(join(repo, "VERSION"), "1.2.0\n");
-  run(["commit", "--quiet", "--all", "--message=Bump VERSION by hand"]);
-  const bumped = run(["rev-parse", "--short=12", "HEAD"]).trim();
-  const problems = mergedChangelogProblems(run, base);
-  expect(problems[0]).toContain(`${unlogged}: ${SHAPES_FILE} changed`);
-  const later = problems.slice(1);
-  expect(later.length).toBeGreaterThan(0);
-  for (const problem of later) {
-    expect(problem).toContain(`${bumped}: VERSION changed, but not in a release.`);
+    return { run, commit, release, problems: () => mergedChangelogProblems(run, base) };
   }
-  await writeFile(join(repo, "CHANGELOG.md"), repair(original));
-  run(["commit", "--quiet", "--all", "--message=Log the missing change"]);
-  expect(mergedChangelogProblems(run, base)).toEqual(later);
+  const ENTRY = "changes/a.md";
+  const NEW = "- New. Upgrade step: none.";
+  const repair = (sha: string) =>
+    `- Query returns totals. <!-- repairs ${sha} --> Upgrade step: none.`;
 
-  // A manual release does not advance the last successful push.
-  const shipped = repair(original).replace("## Unreleased", "## Unreleased\n\n## 1.3.0");
-  await writeFile(join(repo, "CHANGELOG.md"), shipped);
-  await writeFile(join(repo, "VERSION"), "1.3.0\n");
-  run(["commit", "--quiet", "--all", "--message=Release v1.3.0"]);
-  run(["tag", "--annotate", "v1.3.0", "--message=Dipper 1.3.0"]);
-  expect(mergedChangelogProblems(run, base)).toEqual(later);
+  it("passes a release, and a shape change with an entry of its own", async () => {
+    const { commit, release, problems } = await mainWithEntry();
+    await release("1.2.0", NEW);
+    await commit("Change query", { [SHAPES_FILE]: '{"query.run":"b"}\n', "changes/b.md": NEW });
+    expect(problems()).toEqual([]);
+  });
+
+  it("refuses a shape change whose only entry change is to take one away", async () => {
+    const { commit, problems } = await mainWithEntry();
+    const sha = await commit("Change", { [SHAPES_FILE]: '{"a":"b"}\n', [ENTRY]: undefined });
+    const [only = "", ...others] = problems();
+    expect(only).toContain(`${sha.slice(0, 12)}: ${SHAPES_FILE} changed`);
+    expect(others).toEqual([]);
+  });
+
+  it("refuses a release that leaves entries behind, or has no tag", async () => {
+    const { commit, problems } = await mainWithEntry();
+    const changelog = CHANGELOG.replace("## 1.1.0", `## 1.2.0\n\n${NEW}\n\n## 1.1.0`);
+    await commit("Bump by hand", { VERSION: "1.2.0\n", "CHANGELOG.md": changelog });
+    const [left = "", tag = "", ...others] = problems();
+    expect(left).toMatch(/not in a release\. A release moves every entry.*left changes\/a\.md/u);
+    expect(tag).toMatch(/not in a release\. No tag v1\.2\.0/u);
+    expect(others).toEqual([]);
+  });
+
+  it("lets a later entry repair a missing one by its full hash, also once released", async () => {
+    const { commit, release, problems } = await mainWithEntry();
+    const sha = await commit("Change query shape", { [SHAPES_FILE]: '{"query.run":"b"}\n' });
+    await commit("Short reference", { [ENTRY]: `${repair(sha.slice(0, 12))}\n` });
+    expect(problems()).toHaveLength(1);
+    await commit("Log the missing change", { [ENTRY]: `${repair(sha)}\n` });
+    expect(problems()).toEqual([]);
+    // A manual release does not advance the last successful push.
+    await release("1.2.0", repair(sha));
+    expect(problems()).toEqual([]);
+  });
+
+  it("holds commits from before changes/ to an entry in CHANGELOG.md", async () => {
+    const { run, commit } = await mainWithEntry();
+    const none = { "changes/README.md": undefined, [ENTRY]: undefined };
+    const old = await commit("Before", { ...none, "CHANGELOG.md": `${CHANGELOG}\n` });
+    await commit("Logged", { [SHAPES_FILE]: '{"a":"b"}\n', "CHANGELOG.md": UNRELEASED });
+    const released = UNRELEASED.replace("## Unreleased", "## Unreleased\n\n## 1.2.0");
+    await commit("Release v1.2.0", { VERSION: "1.2.0\n", "CHANGELOG.md": released });
+    run(["tag", "--annotate", "v1.2.0", "--message=Dipper 1.2.0"]);
+    const unlogged = await commit("Unlogged", { [SHAPES_FILE]: '{"a":"c"}\n' });
+    await commit("Move entries", { "changes/README.md": "How.\n", [ENTRY]: NEW });
+    const [only = "", ...others] = mergedChangelogProblems(run, old);
+    expect(only).toContain(`${unlogged.slice(0, 12)}: ${SHAPES_FILE} changed`);
+    expect(others).toEqual([]);
+  });
 });
 
 describe("commandShapes", () => {

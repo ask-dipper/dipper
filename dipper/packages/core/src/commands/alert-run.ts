@@ -65,6 +65,7 @@ export const alertRun = defineCommand({
     }),
   }),
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => {
     const alert = await runnable(context, id);

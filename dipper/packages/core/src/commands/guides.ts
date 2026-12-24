@@ -12,6 +12,7 @@ export const guideList = defineCommand({
   input: Type.Object({}, { additionalProperties: false }),
   output: Type.Array(Type.Object(Summary)),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_, context) => ({
     result: (await agentGuidesFor(context)).map(({ name, description }) => ({ name, description })),
@@ -31,6 +32,7 @@ export const guideGet = defineCommand({
   ),
   output: Type.Object({ ...Summary, instructions: Type.String() }),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ name }, context) => {
     const guide = (await agentGuidesFor(context)).find((item) => item.name === name);
