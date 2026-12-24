@@ -1,7 +1,7 @@
 ---
 description: Align dates, incomplete periods and comparison bases.
 for: everyone
-commands: [calendar.get, stats.compare]
+commands: [calendar.get, function.run]
 ---
 
 ## Choose like periods
@@ -37,7 +37,7 @@ baseline, relative change is difference divided by baseline. For zero or a sign
 change prefer absolute change, not a misleading percentage. A rate moving from
 4% to 5% is up one percentage point, or 25% relative. Use unrounded values.
 
-A difference in totals isn't a statistical test. Use `stats.compare` for a question
-about a difference in means with enough comparable observations, not two totals
+A difference in totals isn't a statistical test. Use `function.run` with
+`builtins.stats.test_difference` for a question about a difference in averages with enough comparable observations, not two totals
 treated as samples. Give no verdict on insufficient data. For a simple comparison
 stop after the numbers and any material caveat.

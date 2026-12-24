@@ -58,7 +58,7 @@ Acme demo stack is ready:
   Data health: /data-health (sample runs and loads)
 
 EOF
-echo "Code runs and statistics work once their image is built, which goes on in the background."
+echo "Code runs and functions work once their image is built, which goes on in the background."
 echo "Its log is $sandbox_log."
 
 export DIPPER_SAMPLE_DATA_HEALTH=1

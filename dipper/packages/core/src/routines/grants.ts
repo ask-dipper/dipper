@@ -244,6 +244,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "context.publish": constantPolicy("Save brand context"),
   "skill.publish": NEVER,
   "skill.remove": NEVER,
+  "function.remove": NEVER,
   "app.set": { allow: "target", derive: appSetTarget },
   "app.workbook.create": NEVER,
   "app.workbook.edit": NEVER,

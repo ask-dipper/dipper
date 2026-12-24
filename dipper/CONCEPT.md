@@ -27,7 +27,7 @@ Principles:
 - Clients choose which AI providers may handle their data, and can run Dipper on [keys of their own](concept/models-and-usage.md#providers-and-keys). Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
-- Governed metrics. Results from statistics commands are labeled Analysis.
+- Governed metrics. Results from functions are labeled Analysis.
 - Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
 - Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
 - Central core, per-client config.
@@ -40,7 +40,7 @@ Principles:
 | Commands | TypeScript + TypeBox | One definition of every action, including role checks |
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
 | Agent | Pi Durable | Chat, drafts, multiplayer |
-| Statistics | Python (SciPy, statsmodels, scikit-learn) | Fixed methods for correlation, trend, anomaly, comparison, clustering, and drivers on governed data |
+| Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: nine for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
@@ -59,7 +59,8 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Core | [Command registry](concept/commands.md) | One typed definition per action, the `effects` flag, role checks, generated adapters |
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
-| | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
+| | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
+| | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
@@ -122,7 +123,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
 - **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack and email as channels for [alerts](concept/alerts.md) and [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
-- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by `stats.anomaly` ([alerts](concept/alerts.md)).
+- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
 - **More for components:** a library of [custom components](concept/custom-components.md) shared between apps, MCP datasets, and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.

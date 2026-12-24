@@ -10,7 +10,7 @@ import { Answer } from "../apps/answer.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
 import { CHAT_STEPS } from "../chat-steps.ts";
 import { Screenshot } from "@dipper/contracts";
-import { AnalysisResult } from "../stats/schema.ts";
+import { FunctionResult } from "../functions/schema.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { commandsOn } from "../registry.ts";
 import { ViewOpened, ViewSet } from "../web/view.ts";
@@ -188,12 +188,7 @@ describe("commands the chat follows with a step of its own", () => {
       "app.custom.edit": "carried",
       "app.edit": "carried",
       "app.workbook.create": "carried",
-      "stats.anomaly": "carried",
-      "stats.cluster": "carried",
-      "stats.compare": "carried",
-      "stats.correlate": "carried",
-      "stats.drivers": "carried",
-      "stats.trend": "carried",
+      "function.run": "carried",
     });
   });
 
@@ -202,12 +197,12 @@ describe("commands the chat follows with a step of its own", () => {
   // that type here, and the command to CHAT_STEPS.
   it("covers every command that returns something the chat shows, opens, or takes a picture of", () => {
     const shows: ReadonlySet<unknown> = new Set([
-      ...[AnalysisResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
+      ...[FunctionResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
     const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);
     expect(shown).toContain("app.edit");
-    expect(shown).toContain("stats.trend");
+    expect(shown).toContain("function.run");
     expect(shown.filter((name) => !Object.hasOwn(CHAT_STEPS, name))).toEqual([]);
   });
 

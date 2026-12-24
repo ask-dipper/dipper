@@ -3,7 +3,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
-import { analysisFixture } from "../stats/fixtures.ts";
+import { returnedFixture } from "../functions/fixtures.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { fixtureRepo } from "../commands/client-repo.ts";
@@ -107,7 +107,7 @@ describe("a script that calls a calculation while others hold every place", () =
     const quick = countedSandbox(0).sandbox;
     const script = fakeSandbox(async (run) => {
       await run.read();
-      run.write(callLine("stats.trend"));
+      run.write(callLine("function.run"));
       await run.read();
       run.write(doneLine({ answer: "Done." }));
     });
@@ -155,22 +155,23 @@ it("lets every code run finish a calculation it calls while code runs hold every
       })),
     })),
   );
+  const query = {
+    measures: ["orders.count"],
+    timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" }],
+  };
   const input = {
-    query: {
-      measures: ["orders.count"],
-      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" }],
-    },
-    value: "orders.count",
-    includeIncomplete: true,
+    name: "builtins.stats.trend",
+    tables: { data: { query, includeIncomplete: true } },
+    params: { value: "orders.count", time: "orders.ordered_at.day" },
   };
   const replies: unknown[] = [];
   const sandbox: Sandbox = fakeSandbox(async (run) => {
     const start = await run.read();
-    if (start?.includes("dipper_data_core.statistics") === true) {
-      run.write(doneLine({ answer: JSON.stringify(analysisFixture()) }));
+    if (start?.includes("dipper_data_core.functions") === true) {
+      run.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
       return;
     }
-    run.write(callLine("stats.trend", input));
+    run.write(callLine("function.run", input));
     const reply: unknown = JSON.parse((await run.read()) ?? "null");
     replies.push(Value.Check(Reply, reply) ? reply.envelope : reply);
     run.write(doneLine({ answer: "Done." }));

@@ -1,13 +1,13 @@
 // What the chat shows of a successful call's result, read back out of the tool result's text
 // blocks (command-runtime/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
 // (history.ts) both read it here, so they always show the same things:
-// - an Analysis table from a fixed statistics command;
+// - what a function worked out (function.run);
 // - a chart or table the agent showed as an answer (concept/chat.md#answers);
 // - a query.run result (concept/chat.md#numbers): the rows a number tag in the agent's text points
 //   into, under the name the result's label gave it, so the chat can check each quoted number
 //   against the stored value and show where it came from.
 import {
-  AnalysisResult,
+  FunctionResult,
   Answer,
   CodeResult,
   CubePreviewResult,
@@ -68,9 +68,9 @@ function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
   return found === undefined ? {} : { keyForm: found.result };
 }
 
-function analysisOf(tool: string, blocks: readonly string[]): { analysis?: AnalysisResult } {
+function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
   const found =
-    tableKindOf(tool) === "analysis" ? resultIn(blocks, fits(AnalysisResult)) : undefined;
+    tableKindOf(tool) === "analysis" ? resultIn(blocks, fits(FunctionResult)) : undefined;
   return found === undefined ? {} : { analysis: found.result };
 }
 
@@ -94,9 +94,22 @@ function codeTable(blocks: readonly string[], shown?: number): ChartResult | und
   return run?.table === undefined ? undefined : { table: { ...run.table, truncated: false } };
 }
 
+/** A function's nth table, or its first. */
+function functionTable(blocks: readonly string[], shown = 1): ChartResult | undefined {
+  const found = resultIn(blocks, fits(FunctionResult));
+  const table = Object.values(found?.result.tables ?? {})[shown - 1];
+  return found === undefined || table === undefined
+    ? undefined
+    : {
+        table,
+        asOf: found.asOf,
+        note: found.result.warnings.length === 0 ? null : found.result.warnings.join(" "),
+      };
+}
+
 /**
  * Read the typed table before applying the row cap for number tags. `shown` picks one of the
- * queries a code run showed, and no other result has any.
+ * queries a code run showed, or one of the tables a function returned.
  */
 export function chartTableOf(
   kind: TableKind,
@@ -106,6 +119,9 @@ export function chartTableOf(
   if (kind === "code") {
     return codeTable(blocks, shown);
   }
+  if (kind === "analysis") {
+    return functionTable(blocks, shown);
+  }
   if (shown !== undefined) {
     return undefined;
   }
@@ -113,17 +129,7 @@ export function chartTableOf(
     const found = resultIn(blocks, isQuery);
     return found === undefined ? undefined : { table: found.result, asOf: found.asOf };
   }
-  if (kind === "chart") {
-    return priorChart(blocks);
-  }
-  const found = resultIn(blocks, fits(AnalysisResult));
-  return found === undefined
-    ? undefined
-    : {
-        table: found.result.table,
-        asOf: found.asOf,
-        note: found.result.warnings.length === 0 ? null : found.result.warnings.join(" "),
-      };
+  return priorChart(blocks);
 }
 
 /** A call as the chat remembers it until its result comes: its command, and a code run's script. */

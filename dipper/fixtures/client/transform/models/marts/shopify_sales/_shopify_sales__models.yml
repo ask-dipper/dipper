@@ -209,7 +209,7 @@ models:
         config: { meta: { "pii": false } }
 
   - name: dim_customers
-    description: "One hashed customer per shop with non-cancelled orders, for customer statistics."
+    description: "One hashed customer per shop with non-cancelled orders, for grouping customers."
     config:
       meta:
         grain: "One row per known customer of a shop with at least one order that wasn't cancelled."
@@ -226,7 +226,7 @@ models:
         config: { meta: { "pii": false } }
         data_tests: [not_null]
       - name: average_order_value
-        description: "The average net revenue of those orders. Empty when it is unknown; statistics refuses missing traits."
+        description: "The average net revenue of those orders. Empty when it is unknown."
         data_type: double
         config: { meta: { "pii": false } }
       - name: first_order_channel

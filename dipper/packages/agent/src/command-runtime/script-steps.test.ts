@@ -209,7 +209,7 @@ it("offers to publish drafts together after a script drafts one, even when it th
 });
 
 it.each([undefined, "Oops."])(
-  "shows the card of a statistic a script ran, live and after a restart: error %p",
+  "shows the card of a function a script ran, live and after a restart: error %p",
   async (error) => {
     await using folder = await mkdtempDisposable(join(tmpdir(), "script-cards-"));
     const file = join(folder.path, "chat.sqlite");
@@ -218,7 +218,13 @@ it.each([undefined, "Oops."])(
       ...(error === undefined ? {} : { error }),
     });
     const verdict = "Orders grew by about 3 per week.";
-    const analyses = [{ label: "Analysis", verdict, table: { rows: [{ value: 3 }] } }];
+    const analyses = [
+      {
+        label: "Analysis",
+        summary: verdict,
+        tables: { trends: { rows: [{ change_per_period: 3 }] } },
+      },
+    ];
     expect(ran.end).toMatchObject({ ok: error === undefined, analyses });
     // Only the chat reads the card.
     expect(ran.text).not.toContain(verdict);
@@ -252,16 +258,17 @@ it("shows the last 10 cards of a script, and tells the agent and the person of t
   expect(end).toMatchObject({ analysesLeftOut: 2 });
   expect(saved).toMatchObject({ analysesLeftOut: 2 });
   expect(saved).toHaveProperty("analyses.length", 10);
-  expect(text).toContain("the last 10 of the 12 statistics");
+  expect(text).toContain("the last 10 of the 12 functions");
 });
 
-it("keeps the unusual periods of a long series, which the card lists", () => {
+it("keeps the unusual periods of a long series, in the table its card keeps", () => {
   const fixture = analysisFixture();
   const rows = Array.from({ length: 900 }, (_, value) => ({ value, unusual: value === 899 }));
-  const result = { ...fixture, table: { ...fixture.table, rows } };
-  const kept = withScriptCards([{ command: "stats.anomaly", input: {}, result }], said(""));
+  const points = { columns: [], rows, truncated: false };
+  const result = { ...fixture, tables: { points } };
+  const kept = withScriptCards([{ command: "function.run", input: {}, result }], said(""));
   const [card] = cardsIn("code.run", kept.details).analyses ?? [];
-  expect(card?.table.rows).toHaveLength(500);
-  expect(card?.table).toMatchObject({ truncated: true });
-  expect(card?.table.rows.at(-1)).toEqual({ value: 899, unusual: true });
+  expect(card?.tables["points"]?.rows).toHaveLength(500);
+  expect(card?.tables["points"]).toMatchObject({ truncated: true });
+  expect(card?.tables["points"]?.rows.at(-1)).toEqual({ value: 899, unusual: true });
 });

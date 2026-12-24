@@ -115,7 +115,7 @@ Good habits that need no key:
 - **One measure per meaning.** "Net revenue, online store only" is net revenue with a filter, not a second measure.
 - **Shared dimension names.** A dimension's name should mean the same thing in every cube that has it, so one filter can apply across apps.
 - **Segments for named filters.** A filter people ask for by name, such as returning customers, is a Cube segment.
-- **Hashed keys.** A cube with one row per customer exposes a hashed key, not the source's customer ID. The statistics commands that group customers read whichever cube and key the caller names, so any such cube works.
+- **Hashed keys.** A cube with one row per customer exposes a hashed key, not the source's customer ID. Functions that group customers take any cube, with or without a key.
 
 ## Metrics added from Dipper
 
@@ -437,7 +437,7 @@ cubes:
 
 **Cube rollups.** A pre-aggregation is a summary built separately from the report's tables. If Cube serves the evidence or any of the result from one, Dipper returns the rows without an “As of” time. Bypassing Cube's result cache alone cannot prove when that summary read its inputs.
 
-Statistics cannot use the report's publication time to decide which periods in a summary are complete. If either time series in a comparison uses a summary, Dipper names that query and stops before calculating. The same rule applies to a single series and to models without publication evidence. Set `includeIncomplete: true` only to accept possibly unfinished periods. The result then carries a warning and no “As of” time.
+A function's time series cannot use the report's publication time to decide which periods in a summary are complete. If a table with a period uses a summary, Dipper names that table and stops before the function runs. The same rule applies to models without publication evidence. Set `includeIncomplete: true` only to accept possibly unfinished periods. The result then carries a warning and no “As of” time.
 
 [Acme's dbt hooks](../fixtures/client/transform/macros/report_coverage.sql) use one writer and a full serving build. They record per-invocation inputs and replace `lake.main.report_coverage` after all models succeed. Neither hook runs in a scratch namespace. Acme serves the `lake` target's `main` schema with no `DBT_NAMESPACE`; other projects must check their own serving namespace. This is a lower bound, not an atomic swap of all marts. If a build can roll data back, publish its evidence atomically with its tables or omit the times. Don't point other projects at Acme's relation.
 

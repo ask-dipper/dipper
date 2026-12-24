@@ -33,6 +33,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "event.remove": JUDGE,
   "context.publish": JUDGE,
   "skill.remove": JUDGE,
+  "function.remove": JUDGE,
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.workbook.create": JUDGE,

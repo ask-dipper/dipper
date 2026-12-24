@@ -7,7 +7,7 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile, removeRepoFile } from "../change-repo.ts";
 import { skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
 import { SKILL_WRITERS, SkillName } from "./skills.ts";
@@ -87,19 +87,15 @@ export const skillRemove = defineCommand({
   ...SKILL_WRITERS,
   mcp: "developer",
   run: async ({ skill }, context) => {
-    const file = skillFile(skill);
+    const gone = (): CommandError =>
+      BUILT_IN_NAMES.includes(skill)
+        ? new CommandError(
+            "invalid_input",
+            `${skill} is built into Dipper, so it can't be removed. skill.switch stops offering it.`,
+          )
+        : new CommandError("not_found", `There is no skill named ${skill}.`);
     return {
-      result: await changeRepoFile(context, file, (before) => {
-        if (before === undefined) {
-          throw BUILT_IN_NAMES.includes(skill)
-            ? new CommandError(
-                "invalid_input",
-                `${skill} is built into Dipper, so it can't be removed. skill.switch stops offering it.`,
-              )
-            : new CommandError("not_found", `There is no skill named ${skill}.`);
-        }
-        return { text: undefined, message: `Remove skill ${skill}`, result: { file } };
-      }),
+      result: await removeRepoFile(context, skillFile(skill), `Remove skill ${skill}`, gone),
     };
   },
 });

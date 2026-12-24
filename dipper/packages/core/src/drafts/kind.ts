@@ -109,6 +109,8 @@ export interface KeptKind {
   readonly openStore: Drafts<object>["openStore"];
   /** True when an admin may read and discard the kind's drafts too, as for who sees a cube. */
   readonly orAdmin?: true;
+  /** True when an editor may keep, read, and discard their own drafts of the kind, as a function's. */
+  readonly editors?: true;
   /** Whether a name is one the kind's drafts may be kept by. */
   readonly names: (name: string) => boolean;
   /** Whether the context has somewhere to keep the kind's drafts. */

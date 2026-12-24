@@ -36,6 +36,6 @@ it.each([
   async (sandbox, lists) => {
     const names = await commandNamesFor(sandbox);
     expect(names.includes("code.run")).toBe(lists);
-    expect(names.includes("stats.trend")).toBe(lists);
+    expect(names.includes("function.run")).toBe(lists);
   },
 );

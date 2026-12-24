@@ -1,7 +1,7 @@
 ---
 title: Investigate a change in sales
 for: everyone
-commands: [stats.compare, stats.trend, stats.anomaly, stats.correlate, stats.drivers, stats.cluster, event.list, query.run, answer.chart]
+commands: [function.list, function.run, function.draft, event.list, query.run, answer.chart]
 ---
 
 # Investigate a change in sales
@@ -34,6 +34,10 @@ where analysis is set up.
      last 12 weeks?”
    - **What’s behind the total:** “Which products explain the drop in net revenue
      last month?”
+   - **Trying out values:** “What would weekly orders be at $20k of ad spend and
+     15% off?” This reads your past weeks. It isn’t a forecast.
+   - **Bought together:** “Which products end up in the same order more often than
+     chance?”
    - **Grouping similar items:** “Group our customers by order count and total
      spend over the last year.”
 
@@ -42,6 +46,19 @@ where analysis is set up.
    [events your team has recorded](events.md), such as a flash sale or a site
    outage. A sale on the same day is a strong clue, though it isn’t proof on
    its own.
+
+## Save a calculation you’ll want again
+
+Ask Dipper to keep it: “Save that as a function we can all run.” Dipper writes it as a
+**function**, tries it on your data and saves a draft.
+
+- Any editor can draft functions and run their own drafts.
+- A developer or an admin publishes one for everyone. Until then, only they and its
+  author see it.
+- Functions can use each other, so a saved one can be a step in the next: “Group our
+  customers, then check which group’s orders are falling.”
+
+Ask “Which functions can I run?” to see yours beside the nine that come with Dipper.
 
 ## Turning a finding into a dashboard chart
 
