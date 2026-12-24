@@ -89,13 +89,11 @@ export async function dateWarnings(repoDir: string, zone: DayZone): Promise<File
     }
     throw error;
   }
-  // Without dbt columns we can't identify a plain date. Calendar joins can still be checked
-  // because Cube treats an unknown column as an instant.
+  // A column neither dbt nor a review describes reads as an instant, as Cube treats it.
   const marts = await martsOrNone(repoDir);
-  const shifted =
-    checkDays && marts.length > 0
-      ? warningsByFile(model, (cube) => dayShiftWarnings(cube, marts, zone))
-      : [];
+  const shifted = checkDays
+    ? warningsByFile(model, (cube) => dayShiftWarnings(cube, marts, zone))
+    : [];
   const setting = { model, marts, zone };
   const joins = warningsByFile(model, (cube) => calendarJoinWarnings(cube, setting));
   return [...shifted, ...joins];

@@ -11,6 +11,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
+import { sameColumn } from "../model/column-facts.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { addJoin, dropJoin } from "../model/write.ts";
 import { CALENDAR, DATE_KEY, isCalendar, withCalendarCube } from "./calendar-file.ts";
@@ -36,17 +37,22 @@ function columnOf(
   cube: ModelCube,
   date: string,
   { marts, zone }: JoinSetting,
-): { readonly column: string; readonly day: boolean } | undefined {
+): { readonly column: string; readonly day: boolean; readonly typed: boolean } | undefined {
   const dimension = (cube.dimensions ?? []).find(({ name }) => name === date);
   const sql = (dimension?.sql ?? "").trim();
   const columns = columnsOf(cube, marts)?.columns ?? [];
   const read = sql.replace(/^\{CUBE\}\./, "");
   if (isColumnName(read)) {
-    return { column: read, day: columns.some((each) => each.name === read && isDateOnly(each)) };
+    const known = columns.find((each) => sameColumn(each.name, read));
+    return {
+      column: read,
+      day: known !== undefined && isDateOnly(known),
+      typed: known?.type !== undefined,
+    };
   }
   // A date column as Dipper writes its time dimension: the instant its day began.
   const started = columns.find((each) => isDateOnly(each) && sql === dayStartSql(each.name, zone));
-  return started && { column: started.name, day: true };
+  return started && { column: started.name, day: true, typed: true };
 }
 
 /** The instant in `column` as the client's local day, as Cube's own day grouping converts it. */
@@ -135,6 +141,18 @@ export interface Dated {
   readonly joined: boolean;
   /** Why Dipper wrote no join, when the cube has a date and no join. */
   readonly reason?: string;
+  /** What to tell the person of the join it wrote: that it had to guess the column's type. */
+  readonly guessed?: string;
+}
+
+/** Says that nothing tells a day from an instant in the date's column, so it was taken as an instant. */
+function guessedType(cube: ModelCube, date: string, setting: JoinSetting) {
+  const read = columnOf(cube, date, setting);
+  return read === undefined || read.typed
+    ? {}
+    : {
+        guessed: `Nobody has recorded the type of ${cube.name}'s column ${read.column}, so Dipper took it as a time. If it is a plain date, record type date with cube.review, then give the date again.`,
+      };
 }
 
 /** What `datedCube` works from: the cube as its file's `text` has it, and its date or none. */
@@ -170,5 +188,6 @@ export async function datedCube(
     text: withCalendarJoin(text, cube, join.sql),
     beside: await withCalendarCube(context, model),
     joined: true,
+    ...guessedType(cube, date, { model, marts, zone }),
   };
 }

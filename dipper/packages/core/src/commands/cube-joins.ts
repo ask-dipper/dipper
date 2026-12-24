@@ -4,19 +4,33 @@ import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { addJoinTo, previewJoin, removeJoin } from "../cubes/join.ts";
 import { CubeName, Joined, JoinInput, JoinPreview } from "../cubes/join-schema.ts";
+import { DraftRef, withDraftsOf } from "./draft-overlay.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const HOW =
-  "Use column and to_column for a many-to-one join, or relationship one_to_one for unique keys on both sides. A dbt relationships test can supply a single pair. For composite keys give every pair in columns. Cube checks uniqueness unless dbt already does. For US geography, preview with just cube and to for a suggestion, or supply us_location using source columns or simple dimension names. Confirm the location and coverage, then pass explicit fields to add. Use geo_states for states, geo_counties for counties, geo_cities for Census places, geo for metros. For existing US-only codes join directly to state_code, county_code, city_code or metro_code respectively. Never join ZIPs as geographic codes. Missing built-in references install alongside the first join. ZIP and coordinate lookups share their source fields across levels.";
+  "Use column and to_column for a many-to-one join, or relationship one_to_one for unique keys on both sides. A dbt relationships test, or relates_to recorded with cube.review, can supply a single pair. One-to-one needs the cube's own column tested as unique in dbt or recorded as unique with cube.review, and Cube counts what was recorded. For composite keys give every pair in columns. Cube checks uniqueness unless dbt already does. For US geography, preview with just cube and to for a suggestion, or supply us_location using source columns or simple dimension names, each described in dbt or recorded with cube.review, also on a cube with SQL of its own. Confirm the location and coverage, then pass explicit fields to add. Use geo_states for states, geo_counties for counties, geo_cities for Census places, geo for metros. For existing US-only codes join directly to state_code, county_code, city_code or metro_code respectively. Never join ZIPs as geographic codes. Missing built-in references install alongside the first join. ZIP and coordinate lookups share their source fields across levels.";
 
 const preview: Command = defineCommand({
   name: "cube.join.preview",
-  description: `Shows a join between two cubes as it would be and writes nothing: its SQL, the joined cube's key with its rows and distinct values where Cube counted them, and warnings. Cube runs a query across the join from a draft the live model never holds. ${HOW} ${ONLY} Show it to the person before cube.join.add.`,
+  description: `Shows a join between two cubes as it would be and writes nothing: its SQL, the joined cube's key with its rows and distinct values where Cube counted them, and warnings. Cube runs a query across the join from a draft the live model never holds. It reads the open drafts of both cubes, so a join can be previewed on a cube nobody has published. ${HOW} ${ONLY} Show it to the person before cube.join.add.`,
   input: JoinInput,
-  output: JoinPreview,
+  output: Type.Object({
+    ...JoinPreview.properties,
+    drafts: Type.Array(DraftRef, {
+      description:
+        "The open drafts of the two cubes the preview read. Publish them before cube.join.add.",
+    }),
+  }),
   effects: "read",
   ...FOR_AUTHORS,
-  run: async (input, context) => ({ result: await previewJoin(context, input) }),
+  run: async (input, live) => {
+    const {
+      result,
+      drafts,
+      warnings: left,
+    } = await withDraftsOf(live, [input.cube, input.to], async (over) => previewJoin(over, input));
+    return { result: { ...result, warnings: [...result.warnings, ...left], drafts } };
+  },
 });
 
 const add: Command = defineCommand({

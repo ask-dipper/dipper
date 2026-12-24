@@ -16,7 +16,8 @@ import {
   type StoredLookup,
 } from "../model/lookups.ts";
 import { findMart } from "./members.ts";
-import { columnsOf, martNameOf, tablesOf } from "../model/reads.ts";
+import type { columnsOf } from "../model/reads.ts";
+import { describedColumns, martNameOf, tablesOf } from "../model/reads.ts";
 
 /** The cube's own keys and meta keys once its lookups change, and what Cube must count first. */
 export interface LookupChange {
@@ -30,12 +31,12 @@ export interface LookupChange {
 /** Throws unless Dipper reads the cube as its mart with lookups: on a table, or written with them. */
 function mustBeReadable({ cube }: Located, marts: Parameters<typeof columnsOf>[1]): void {
   const hand = cube.sql !== undefined && lookupsIn(cube) === undefined;
-  if (hand || columnsOf(cube, marts) === undefined) {
+  if (hand || describedColumns(cube, marts) === undefined) {
     throw new CommandError(
       "conflict",
       hand
         ? `The ${cube.name} cube reads SQL of its own, written by hand, so its lookups are written in that SQL, with cube.edit. A join to another cube with cube.join.add needs no change to its SQL.`
-        : `The ${cube.name} cube doesn't read a dbt mart Dipper knows, so Dipper can't give it lookups. Describe ${martNameOf(cube) ?? "its mart"} in dbt first.`,
+        : `The ${cube.name} cube doesn't read a dbt mart Dipper knows, so Dipper can't give it lookups. Describe ${martNameOf(cube) ?? "its mart"} with dbt.draft first.`,
     );
   }
 }

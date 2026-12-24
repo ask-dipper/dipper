@@ -1,10 +1,12 @@
 // Made-up drafts of Acme's Orders cube, for the Data page's stories and tests
-// (concept/interface.md#drafts-in-the-app): a new dimension, a change to a segment, an edit of its file, and who sees it.
+// (concept/interface.md#drafts-in-the-app): a new dimension, a change to a segment, a review of its
+// columns, an edit of its file, and who sees it.
 import type {
   AudiencePreviewResult,
   CubeEditPreviewResult,
   KeptDimensionDraft,
   ListedDraft,
+  ReviewPreviewResult,
   SegmentPreviewResult,
 } from "@dipper/core/browser";
 
@@ -37,6 +39,7 @@ const CUSTOMER_REGION_DRAFT = listed("dimension", "customers.region", "Region", 
 export const CUBE_DRAFTS: Readonly<Record<string, ListedDraft[]>> = {
   dimension: [DISCOUNT_CODE_DRAFT, CUSTOMER_REGION_DRAFT],
   segment: [BIG_ORDERS_SEGMENT_DRAFT],
+  "cube.review": [listed("cube.review", "orders", "orders", "omar@acme.com")],
   "cube.edit": [listed("cube.edit", "orders", "orders", "omar@acme.com")],
   "cube.access": [ORDERS_ACCESS_DRAFT],
 };
@@ -83,6 +86,34 @@ export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
     },
   ],
   version: 2,
+};
+
+export const ORDERS_REVIEW_PREVIEW: ReviewPreviewResult = {
+  name: "orders",
+  file: "model/cubes/orders.yml",
+  columns: [
+    { name: "shipping_zip", pii: true, was: null },
+    { name: "shipping_city", pii: true, was: null },
+    { name: "placed_on", pii: false, type: "date", was: null },
+    {
+      name: "invoice_id",
+      pii: false,
+      unique: true,
+      relates_to: { cube: "invoices", column: "invoice_id" },
+      was: null,
+    },
+  ],
+  warnings: [
+    "orders.shipping_city already reads shipping_city, and this review doesn't hide it. Flag a dimension with dimension.draft and pii true, and change or remove a metric or segment.",
+  ],
+  rows: 20163,
+  counts: [
+    { name: "shipping_zip", filled: 19874 },
+    { name: "shipping_city", filled: 19902 },
+    { name: "placed_on", filled: 20163 },
+    { name: "invoice_id", filled: 18455, values: 18455 },
+  ],
+  version: 1,
 };
 
 export const BIG_ORDERS_SEGMENT_PREVIEW: SegmentPreviewResult = {

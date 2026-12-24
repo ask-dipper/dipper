@@ -36,7 +36,11 @@ import {
   type Side,
 } from "./edit-diff.ts";
 import type { CubeEditDraft } from "./edit-draft.ts";
-import { columnsOf } from "../model/reads.ts";
+import type { Warehouse } from "../cube/client.ts";
+import type { Mart } from "../marts/dbt.ts";
+import { readExpression } from "../metrics/expression.ts";
+import { recordedFacts, sameColumn } from "../model/column-facts.ts";
+import { columnsOf, readFacts } from "../model/reads.ts";
 
 /** The cube's keys that say what it reads and joins. */
 const READS = ["sql", "sql_table", "extends", "data_source", "joins"];
@@ -281,7 +285,78 @@ function sqlIn(value: unknown, key = ""): string[] {
     : [];
 }
 
-/** Each member the draft adds or changes whose SQL names a column dbt flags as personal, unflagged. */
+/** The cube's own columns a member's SQL reads, or undefined where Dipper can't read the SQL. */
+async function columnsRead(
+  sqls: readonly string[],
+  warehouse: Warehouse | undefined,
+): Promise<string[] | undefined> {
+  try {
+    const read = await Promise.all(
+      sqls.map(async (sql) => readExpression(sql, "sql", "metric", warehouse)),
+    );
+    return [...new Set(read.flatMap(({ columns }) => columns))];
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** A warning for a member whose SQL reads columns nobody has said are personal data or not. */
+async function unreviewedWarning(
+  context: Context,
+  { cube, marts }: { readonly cube: ModelCube; readonly marts: readonly Mart[] },
+  { name, sqls }: { readonly name: string; readonly sqls: readonly string[] },
+): Promise<string[]> {
+  const columns = await columnsRead(sqls, context.cube.warehouse);
+  if (columns === undefined) {
+    const known = columnsOf(cube, marts);
+    return known === undefined || known.partial === true
+      ? [
+          `Dipper can't tell which columns ${cube.name}.${name} reads, so it didn't look for ones nobody has reviewed. Record each with cube.review.`,
+        ]
+      : [];
+  }
+  const missing = readFacts(cube, marts, columns).unreviewed;
+  if (cube.extends !== undefined && missing.length > 0) {
+    return [
+      `${cube.name}.${name} reads ${missing.join(", ")}, and ${cube.name} extends ${cube.extends}, so Dipper can't tell whether anyone has reviewed it. Review it there with cube.review for ${cube.extends}.`,
+    ];
+  }
+  return missing.length === 0
+    ? []
+    : [
+        `${cube.name}.${name} reads ${missing.join(", ")}, which nobody has reviewed for personal data. Run cube.review to say whether ${missing.length === 1 ? "it is" : "each is"}.`,
+      ];
+}
+
+/** What the draft changes of the facts recorded on the cube's columns, which cube.review counts. */
+function factWarnings(before: Side, after: Side): string[] {
+  const was = recordedFacts(before.cube);
+  const now = recordedFacts(after.cube);
+  const marked = (facts: typeof now, name: string): boolean =>
+    facts.some((fact) => fact.pii && sameColumn(fact.name, name));
+  const lifted = was.filter(({ name, pii }) => pii && !marked(now, name)).map(({ name }) => name);
+  const moved =
+    was.length > 0 &&
+    ["sql", "sql_table"].some((key) => !isDeepStrictEqual(before.raw[key], after.raw[key]));
+  const name = after.cube.name;
+  return [
+    ...(lifted.length === 0
+      ? []
+      : [
+          `Takes the personal data mark off ${lifted.join(", ")} of ${name}, so new metrics, segments, and dimensions may show ${lifted.length === 1 ? "it" : "them"}.`,
+        ]),
+    ...(moved
+      ? [
+          `Changes what ${name} reads, and its columns were reviewed as they were. Run cube.review again for any that now hold something else.`,
+        ]
+      : []),
+  ];
+}
+
+/** Each member the draft adds or changes whose SQL reads a personal column, or an unreviewed one. */
 async function personalWarnings(
   context: Context,
   { cube, raw }: Side,
@@ -293,26 +368,29 @@ async function personalWarnings(
   if (touched.length === 0) {
     return [];
   }
-  const mart = columnsOf(cube, await martsOrNone(context.repoDir));
-  if (mart === undefined) {
-    return [
-      `Dipper can't tell which columns the ${cube.name} cube has, so it didn't look for personal data in what the draft adds or changes.`,
-    ];
-  }
-  const personal = mart.columns.filter(({ pii }) => pii === true).map(({ name }) => name);
-  return touched.flatMap(({ list, name }) => {
-    const words = sqlIn(listOf(raw[list]).find((each) => nameOf(each) === name))
-      .join(" ")
-      .toLowerCase()
-      .split(/[^a-z0-9_]+/);
-    const column = personal.find((each) => words.includes(each.toLowerCase()));
-    const flagged = list === "dimensions" && isPersonal(memberIn(cube, name)?.meta);
-    return column === undefined || flagged
-      ? []
-      : [
-          `${cube.name}.${name} reads the column ${column}, which dbt flags as personal data${list === "dimensions" ? ", without meta.pii: true" : ""}.`,
-        ];
-  });
+  const marts = await martsOrNone(context.repoDir);
+  const personal = (columnsOf(cube, marts)?.columns ?? [])
+    .filter(({ pii }) => pii === true)
+    .map(({ name }) => name);
+  const warnings = await Promise.all(
+    touched.map(async ({ list, name }) => {
+      const sqls = sqlIn(listOf(raw[list]).find((each) => nameOf(each) === name));
+      if (list === "dimensions" && isPersonal(memberIn(cube, name)?.meta)) {
+        return [];
+      }
+      const words = sqls
+        .join(" ")
+        .toLowerCase()
+        .split(/[^a-z0-9_]+/);
+      const column = personal.find((each) => words.includes(each.toLowerCase()));
+      return column === undefined
+        ? unreviewedWarning(context, { cube, marts }, { name, sqls })
+        : [
+            `${cube.name}.${name} reads the column ${column}, which is marked as personal data${list === "dimensions" ? ", without meta.pii: true" : ""}.`,
+          ];
+    }),
+  );
+  return warnings.flat();
 }
 
 /** What Cube runs: each member the draft adds, changes, or retitles that some group can query. */
@@ -465,6 +543,7 @@ async function partOf(
       ...shapeWarnings(was, after),
       ...(await titlesOf(models, diffs, was.cube, after.cube)),
       ...(await personalWarnings(context, after, diffs)),
+      ...factWarnings(was, after),
     ],
     checks: checksOf(after.cube, diffs),
     changed: changedIn(before, after, diffs),

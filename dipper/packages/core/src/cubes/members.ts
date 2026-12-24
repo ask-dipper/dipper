@@ -47,7 +47,9 @@ export function findMart(marts: readonly Mart[], name: string): Mart {
   if (mart === undefined) {
     throw new CommandError(
       "not_found",
-      `The dbt project has no mart named ${name}. See the marts with mart.list.`,
+      marts.length === 0
+        ? `There is no dbt mart named ${name}: Dipper found none. Find a table with warehouse.catalog and add a cube on it with cube.draft, or record a cube's columns with cube.review.`
+        : `The dbt project has no mart named ${name}. See the marts with mart.list.`,
     );
   }
   return mart;
@@ -60,13 +62,13 @@ export function columnOf(mart: Mart, name: string): MartColumn {
     const known = mart.columns.map((column) => column.name).join(", ");
     if (mart.file.startsWith("model/cubes/")) {
       throw invalidInput(
-        `${name} isn't a reviewed warehouse column of ${mart.name}. Reviewed columns: ${known}.`,
+        `${name} isn't a reviewed warehouse column of ${mart.name}. Reviewed columns: ${known}. Record it with cube.review, or for a new cube, among warehouse.columns in cube.draft.`,
       );
     }
     throw invalidInput(
       mart.columns.length === 0
-        ? `The dbt project's YAML describes no columns of ${mart.name}, so Dipper can't tell what a cube on it could read. Describe them in dbt first.`
-        : `${mart.name} has no column ${name} in the dbt project's YAML (${mart.file}). Its columns are: ${known}.`,
+        ? `The dbt project's YAML describes no columns of ${mart.name}, so Dipper can't tell what a cube on it could read. Describe them with dbt.draft first.`
+        : `${mart.name} has no column ${name} in the dbt project's YAML (${mart.file}). Its columns are: ${known}. Describe another with dbt.draft.`,
     );
   }
   return found;

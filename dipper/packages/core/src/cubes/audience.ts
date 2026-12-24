@@ -187,7 +187,7 @@ function seenIn(before: ModelCube, after: ModelCube, groups: readonly string[]):
 
 /** The change that shows the cube to the groups asked for. Throws when it can't be as asked. */
 export async function planAudience(context: Context, draft: AudienceDraft): Promise<AudiencePlan> {
-  const model = await readModel(context.repoDir);
+  const model = await readModel(context.repoDir, context.modelEdits);
   const { cube, file, text } = findCube(model, draft.cube);
   const now = groupsNow(cube);
   const groups = await asked(context, draft, now);

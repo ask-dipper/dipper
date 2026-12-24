@@ -270,6 +270,9 @@ function kindAsking(name: string, kind: string, target: string): string {
       ? `Change who sees the cube ${target}?`
       : `${verbOf(name)} ${DRAFTED.get(kind) ?? kind} ${target}?`;
   }
+  if (kind === "cube.review" && name === "draft.publish") {
+    return `Record what the columns of the cube ${target} hold?`;
+  }
   return `${verbOf(name)} the ${DRAFTED.get(kind) ?? kind} ${target}?`;
 }
 
