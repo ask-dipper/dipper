@@ -18,7 +18,8 @@ const Point = Type.Object(
       Type.Object(
         {
           value: Type.Number(),
-          bucket: Bucket,
+          /** Left out when the comparison lines up by category, which is the selection's own. */
+          bucket: Type.Optional(Bucket),
           dates: DatasetResult.properties.current.properties.dates,
         },
         { additionalProperties: false },
@@ -60,6 +61,8 @@ export const BarSelection = Type.Object(
   {
     derivedPeriod: Type.Optional(Type.Union([Type.Literal("current"), Type.Literal("comparison")])),
     point: Type.Optional(Point),
+    /** The value a bar shows, with its comparison. A line point keeps its own in `point`. */
+    displayed: Type.Optional(Point),
     metro: Type.Optional(Metro),
     label: Type.String({ minLength: 1, maxLength: 2000 }),
     app: Name,

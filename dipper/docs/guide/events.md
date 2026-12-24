@@ -37,8 +37,9 @@ saving:
 2. Check Dipper’s preview — the title, type, dates and who will see it — then
    confirm. Dipper saves it straight to your workspace’s `events.yaml` file.
 3. Look for the marker on any time-series line, bar or stacked bar chart that
-   covers those dates. Hover over a marker to read the event’s title, dates and
-   link. In chat, Dipper also checks overlapping events when looking at unusual
+   covers those dates. Hover over, tap or tab to a marker to read the event’s
+   title and dates. Inspecting a date close to an event lists it under
+   **Nearby**, which means only that the dates are close. In chat, Dipper also checks overlapping events when looking at unusual
    days, and can compare one promotion against another (such as this year’s
    Black Friday against last year’s).
 
