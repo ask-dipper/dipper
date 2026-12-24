@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { api, ApiError } from "../api.ts";
 import { counted } from "../data/format.ts";
 import { useLoad } from "../data/load.ts";
+import { Problem } from "../states/problem.tsx";
 
 function Sample({ preview }: { readonly preview: WarehousePreview }) {
   return (
@@ -85,11 +86,7 @@ export function useWarehousePreview(requests: Question["warehouse"]): {
   if (load.state === "failed") {
     return {
       blocked: true,
-      card: (
-        <p role="alert" className="text-sm text-destructive">
-          {load.message}
-        </p>
-      ),
+      card: <Problem text={load.message} />,
     };
   }
   return {

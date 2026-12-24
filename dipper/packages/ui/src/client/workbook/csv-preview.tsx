@@ -4,6 +4,7 @@ import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { counted } from "../data/format.ts";
 import { readSnapshot, type Snapshot } from "./csv.ts";
+import { Problem } from "../states/problem.tsx";
 
 export function CsvPreview({ table }: { readonly table: CsvSheet }): ReactNode {
   const { header, rows, columns } = table;
@@ -100,11 +101,7 @@ export function CsvFile({ available, setName, show }: UploadProps): ReactNode {
           void select(event.target.files?.[0]);
         }}
       />
-      {problem !== undefined ? (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      ) : null}
+      <Problem text={problem} />
     </div>
   );
 }

@@ -63,6 +63,8 @@ export async function listen(config: Config, capture?: Context["capture"]): Prom
 interface Reply {
   readonly status: number;
   readonly body: unknown;
+  /** The Cache-Control header. */
+  readonly cacheControl: string | undefined;
 }
 
 /**
@@ -74,11 +76,14 @@ export async function call(
   path: string,
   method: string,
   params: object,
+  /** The Origin header a browser sends. */
+  origin?: string,
 ): Promise<Reply> {
   const headers = {
     host: `127.0.0.1:${String(port)}`,
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
+    ...(origin === undefined ? {} : { origin }),
   };
   return new Promise<Reply>((resolve, reject) => {
     const options = { host: "127.0.0.1", port, path, method: "POST", headers };
@@ -88,7 +93,8 @@ export async function call(
       res.on("end", () => {
         const json = /^data: (.*)$/m.exec(text)?.[1] ?? text;
         const body: unknown = json === "" ? undefined : JSON.parse(json);
-        resolve({ status: res.statusCode ?? 0, body });
+        const cacheControl = res.headers["cache-control"];
+        resolve({ status: res.statusCode ?? 0, body, cacheControl });
       });
     });
     req.on("error", reject);
