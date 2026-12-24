@@ -156,6 +156,13 @@ export interface Look {
   readonly color?: Color | undefined;
 }
 
+/** The folder it is in, or nothing for one in no folder. */
+export function folderOf({ folder }: { readonly folder?: string | undefined }): {
+  folder?: string;
+} {
+  return folder === undefined ? {} : { folder };
+}
+
 /** The icon and color it has, without the ones it lacks. */
 export function lookOf({ icon, color }: Look): { icon?: Icon; color?: Color } {
   return {
