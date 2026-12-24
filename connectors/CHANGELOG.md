@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- `contract.json` now gives each staging column its reviewed personal-data mark,
+  `pii`, as `true` or `false`, taken from the model YAML. In an older release's
+  contract a column has no `pii`, which means the release does not say, not that
+  the column is free of personal data. Upgrade step: none.
+
 - A person can now confirm that a source table is really empty. A load whose key
   listing would delete every row of a table still deletes nothing, and it no
   longer retries. When the listing is empty, the error names the new

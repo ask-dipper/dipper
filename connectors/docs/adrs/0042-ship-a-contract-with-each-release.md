@@ -90,3 +90,10 @@ what a consumer compares with: each role a job can have
 `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). The packages' records
 take them from the code that sets them. A new role or label is an added entry,
 so a consumer passes over one it does not know.
+
+## Addendum: 2026-12-24
+
+Each staging column also carries `pii`, the reviewed personal-data mark its
+model YAML must declare, as `true` or `false`. The package's record takes it
+from the dbt manifest. The key is always written, so a contract without it is
+from an older release, whose marks are unknown. Adding the key is not breaking.

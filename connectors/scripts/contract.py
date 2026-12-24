@@ -4,7 +4,7 @@ Each package keeps a reviewed record of its part, and a test in that package
 keeps the record equal to the code:
 
 * ``packages/transformations/tests/fixtures/contract/staging.json``: every
-  staging model with its columns and types.
+  staging model with its columns, their types and their reviewed ``pii`` marks.
 * ``packages/ingestion/tests/fixtures/contract.json``: the coverage relation,
   the jobs that are safe to start by hand and the roles a job can have, which
   loads take history by day and how many days a run takes, the tags on
@@ -68,8 +68,11 @@ RECORDS = {
 }
 # Bump when the layout of contract.json itself changes.
 FORMAT = 1
-# A staging column as json.dumps prints it, over four lines.
-COLUMN = re.compile(r'\{\n\s+("name": "[^"]*"),\n\s+("type": "[^"]*")\n\s+\}')
+# A column as json.dumps prints it, over several lines. Coverage's have no pii.
+COLUMN = re.compile(
+    r'\{\n\s+("name": "[^"]*"),\n\s+("type": "[^"]*")'
+    r'(?:,\n\s+("pii": (?:true|false)))?\n\s+\}'
+)
 
 
 def _read(path: Path) -> dict[str, object]:
@@ -109,11 +112,15 @@ def build(root: Path) -> str:
     expanded = json.dumps(definitions, indent=2).replace("\n", "\n        ")
     # A column takes one line too: the file stays below the 500 KB that a
     # commit accepts.
-    text = COLUMN.sub(r"{\1, \2}", json.dumps(contract, indent=2))
+    text = COLUMN.sub(_one_line, json.dumps(contract, indent=2))
     return (
         text.replace(f'"$defs": {expanded}', f'"$defs": {json.dumps(definitions)}')
         + "\n"
     )
+
+
+def _one_line(column: re.Match[str]) -> str:
+    return "{" + ", ".join(part for part in column.groups() if part) + "}"
 
 
 def _drop_jobs(ingestion: object, root: Path) -> dict[str, object]:

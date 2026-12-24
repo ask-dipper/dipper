@@ -23,7 +23,12 @@ const Form = Type.Object({
 const Schema = Type.Record(Type.String(), Type.Unknown());
 
 /** One column of a table Dipper Connectors publishes. */
-const StagingColumn = Type.Object({ name: Type.String(), type: Type.String() });
+const StagingColumn = Type.Object({
+  name: Type.String(),
+  type: Type.String(),
+  // Whether it holds personal data. Toolkits up to 8.2.0 don't say.
+  pii: Type.Optional(Type.Boolean()),
+});
 
 /** The staging tables Dipper Connectors builds from each source's loads, with every column. */
 const Staging = Type.Object({

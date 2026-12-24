@@ -28,7 +28,7 @@ const DRAFT = {
 describe("a dbt snapshot as Dipper writes it", () => {
   it("records a change between two builds as a second version, and passes its tests", async () => {
     const probe = await dbtProbe({ "probe.yml": MODELS, "dim_probe.sql": PROBE });
-    const { files } = await snapshotFilesOf(probe.repoDir, DRAFT);
+    const { files } = await snapshotFilesOf({ repoDir: probe.repoDir }, DRAFT);
     await probe.write(files);
     await probe.build({ category: "shelf_a" });
     await probe.build({ category: "shelf_b" });

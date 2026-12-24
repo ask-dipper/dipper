@@ -123,17 +123,18 @@ async function filesFor(
 }
 
 async function filesForCarried(
-  repoDir: string,
+  context: Context,
   item: CarriedDraft,
   written: ReadonlyMap<string, string>,
 ): Promise<readonly RepoFile[]> {
+  const { repoDir } = context;
   if (item.kind === "dbt") {
     return (await filesFor(repoDir, item.kept.definition, written)).files;
   }
   if (item.kind === "dbt.seed") {
     return (await seedFilesOf(repoDir, item.kept.definition, written)).files;
   }
-  return (await snapshotFilesOf(repoDir, item.kept.definition, written)).files;
+  return (await snapshotFilesOf(context, item.kept.definition, written)).files;
 }
 
 /**
@@ -146,7 +147,7 @@ export async function chainFiles(context: Context, draft: StoredDbtDraft): Promi
   for (const item of below) {
     let lower: readonly RepoFile[];
     try {
-      lower = await filesForCarried(context.repoDir, item, written);
+      lower = await filesForCarried(context, item, written);
     } catch (error) {
       if (error instanceof CommandError && error.code === "conflict") {
         throw new CommandError(

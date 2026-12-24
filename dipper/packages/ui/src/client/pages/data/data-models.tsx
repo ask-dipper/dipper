@@ -72,7 +72,13 @@ async function loadColumns(api: ModelsApi, model: Listed): Promise<readonly Mode
   const { sources } = await api.listCleanedTables(model.source);
   const tables = sources.flatMap(({ tables: all }) => all);
   const columns = tables.find(({ name }) => name === model.name)?.columns ?? [];
-  return columns.map((column) => ({ ...column, unique: false, notNull: false }));
+  return columns.map(({ name, type, pii }) => ({
+    name,
+    type,
+    unique: false,
+    notNull: false,
+    ...(pii === true ? { pii } : {}),
+  }));
 }
 
 interface ShownProps {

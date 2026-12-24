@@ -1,12 +1,13 @@
 // The file a drafted dbt snapshot writes in the client repo (concept/data-stack.md#snapshots):
 // its entry in a YAML file of the project's snapshot folder, snapshots/<name>.yml for a new one,
 // in the YAML form dbt has read since 1.9. Each column takes its description and pii decision from
-// the table it watches, and dbt's own columns take Dipper's. A published snapshot keeps its key,
-// its strategy, and the table it watches.
+// the table it watches, a staging table's personal columns stay personal, and dbt's own columns
+// take Dipper's. A published snapshot keeps its key, its strategy, and the table it watches.
 import { basename } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
+import type { Context } from "../command.ts";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
@@ -23,6 +24,7 @@ import {
   type StoredSnapshot,
   type Watched,
 } from "./snapshot.ts";
+import { publishedPii } from "./published.ts";
 import { watchedColumns, type WatchedColumn } from "./watched.ts";
 
 /** The schema dbt builds a snapshot in, which Dipper Connectors' namespace goes before. */
@@ -223,8 +225,37 @@ function columnsOf(described: readonly WatchedColumn[], draft: SnapshotDraft): W
   const given = new Map((draft.columns ?? []).map((column) => [column.name, column]));
   const named = new Set(described.map(({ name }) => name));
   return [
-    ...described.map((column) => given.get(column.name) ?? column),
+    ...described.map((column) => ({ ...column, ...given.get(column.name) })),
     ...(draft.columns ?? []).filter(({ name }) => !named.has(name)),
+  ];
+}
+
+/**
+ * The columns with the marks Dipper Connectors publishes: a personal one stays personal, the draft
+ * may mark more, and one nothing else decides takes its mark. A personal column the draft leaves
+ * out is added, so its description is asked for. Throws naming those the draft says aren't personal.
+ */
+function withPublished(
+  columns: readonly WatchedColumn[],
+  draft: SnapshotDraft,
+  marks: ReadonlyMap<string, boolean>,
+): WatchedColumn[] {
+  const personal = (name: string) => marks.get(name.toLowerCase()) === true;
+  const unmarked = (draft.columns ?? []).filter(({ name, pii }) => pii === false && personal(name));
+  if (unmarked.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Dipper Connectors marks these columns of ${relationOf(draft.watches)} as personal data: ${unmarked.map(({ name }) => name).join(", ")}. A snapshot keeps that mark, so leave pii out for them, or give true.`,
+    );
+  }
+  const named = new Set(columns.map(({ name }) => name.toLowerCase()));
+  const leftOut = [...marks.keys()].filter((name) => personal(name) && !named.has(name));
+  return [
+    ...columns.map((column) => {
+      const pii = personal(column.name) || (column.pii ?? marks.get(column.name.toLowerCase()));
+      return pii === undefined ? column : { ...column, pii };
+    }),
+    ...leftOut.map((name) => ({ name, pii: true })),
   ];
 }
 
@@ -368,23 +399,26 @@ async function sqlFilesOf(repoDir: string, draft: SqlSnapshot): Promise<Snapshot
 
 /**
  * The YAML file the draft writes. Throws invalid_input for a column with no description or pii
- * decision, a key or column to compare the watched table doesn't have, or a change to what a
- * published snapshot keeps its history by.
+ * decision, one the draft unmarks that Dipper Connectors marks as personal data, a key or column to
+ * compare the watched table doesn't have, or a change to what a published snapshot keeps its
+ * history by.
  */
 export async function snapshotFilesOf(
-  repoDir: string,
+  context: Pick<Context, "repoDir" | "sources">,
   draft: StoredSnapshot,
   written?: ReadonlyMap<string, string>,
 ): Promise<SnapshotFiles> {
+  const { repoDir } = context;
   if ("file" in draft) {
     return sqlFilesOf(repoDir, draft);
   }
-  const [{ snapshots, folders, sql }, described] = await Promise.all([
+  const [{ snapshots, folders, sql }, described, marks] = await Promise.all([
     projectSnapshots(repoDir),
     watchedColumns(repoDir, draft.watches),
+    publishedPii(context, draft.watches),
   ]);
   await mustBeYaml(repoDir, sql, draft.snapshot);
-  const columns = mustBeDescribed(columnsOf(described, draft), draft);
+  const columns = mustBeDescribed(withPublished(columnsOf(described, draft), draft, marks), draft);
   const published = snapshots.find(({ name }) => name === draft.snapshot);
   if (published !== undefined) {
     mustKeepHistory(published, draft);

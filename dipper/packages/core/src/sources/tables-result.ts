@@ -4,6 +4,12 @@ import Type, { type Static } from "typebox";
 const Column = Type.Object({
   name: Type.String(),
   type: Type.String({ description: "The column's type, as Dipper Connectors publishes it." }),
+  pii: Type.Optional(
+    Type.Boolean({
+      description:
+        "Whether the column holds personal data, as Dipper Connectors reviewed it. Left out where the toolkit is too old to say, which doesn't mean it holds none.",
+    }),
+  ),
 });
 
 export const SourceTable = Type.Object({
