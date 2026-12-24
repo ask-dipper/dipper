@@ -44,7 +44,8 @@ git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - |
 # the folders that git archive filled.
 # Replace only the entry point: the nested check validates the generated
 # LAUNCHER_ENV in this file against the Dagster template.
-sed '/^if __name__ == "__main__":/,$d' scripts/run_context.py > "$nested_root/scripts/run_context.py"
+grep -Fxq 'if __name__ == "__main__":' scripts/run_context.py || nested_fail 'missing run_context guard'
+sed '/^if __name__ == "__main__":$/,$d' scripts/run_context.py > "$nested_root/scripts/run_context.py"
 cat >> "$nested_root/scripts/run_context.py" <<'PYTHON'
 import os
 
