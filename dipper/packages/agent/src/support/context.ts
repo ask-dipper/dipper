@@ -94,7 +94,7 @@ async function runRemote(
       confirmed: name === "web.read" ? allowedHost(hosts, input) : answered,
       chart,
     },
-    as.onCodeAsks,
+    as,
   );
 }
 
