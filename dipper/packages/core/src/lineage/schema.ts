@@ -97,7 +97,7 @@ export const LineageGraph = Type.Object({
   dagsterConnected: Type.Boolean(),
   dagsterWarning: Type.Optional(Type.String()),
   stagingWarning: Type.Optional(
-    Type.String({ description: "Why Pipelines' staging tables couldn't be read." }),
+    Type.String({ description: "Why Dipper Connectors' staging tables couldn't be read." }),
   ),
 });
 export type LineageGraph = Static<typeof LineageGraph>;

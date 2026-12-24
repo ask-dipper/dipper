@@ -29,7 +29,7 @@ export function historiesOf(context: Context): LoadHistories {
   return required(context.histories, NO_LOADS);
 }
 
-export const NO_TRIMS = "Connect to a Pipelines stack that supports history trimming.";
+export const NO_TRIMS = "Connect to a Dipper Connectors stack that supports history trimming.";
 
 /** A command that needs these jobs refuses with the same reason the history view shows. */
 export function trimJobsOf({ trims }: Context): HistoryTrims {
@@ -68,7 +68,7 @@ export async function datasetOf(context: Context, load: string): Promise<string>
   if (found.dataset === undefined) {
     throw new CommandError(
       "not_set_up",
-      `Dagster doesn't say which dataset ${load} writes, so there is nothing to look at. Upgrade Pipelines to a version that names it.`,
+      `Dagster doesn't say which dataset ${load} writes, so there is nothing to look at. Upgrade Dipper Connectors to a version that names it.`,
     );
   }
   return found.dataset;

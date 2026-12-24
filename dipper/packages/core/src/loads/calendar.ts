@@ -1,5 +1,5 @@
 // The same optional calendar lives on a refresh, a daily audit, or a weekly audit.
-// Pipelines publishes the shape once under client_yaml.calendar in contract.json.
+// Dipper Connectors publishes the shape once under client_yaml.calendar in contract.json.
 import Type, { type Static } from "typebox";
 
 import { CommandError } from "../errors.ts";

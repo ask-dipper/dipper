@@ -121,7 +121,7 @@ release that made it, or a newer one. Test it on an isolated stack first.
 5. Start the web app. Sign in, and open a conversation and an alert from before the backup.
 
 It doesn't hold the client's repo, the .env files, the database password, the source keys, the
-warehouse or lake outside the data folder, or Pipelines. Keep their own copies. Dipper fills Home's
+warehouse or lake outside the data folder, or Dipper Connectors. Keep their own copies. Dipper fills Home's
 copy of its numbers again by itself.
 EOF
 

@@ -1,5 +1,5 @@
 // How often one schedule runs, as a button that opens its choices: Off, then each cadence its lane
-// allows, or On where Pipelines times the schedule itself (concept/data-stack.md#schedules). Off
+// allows, or On where Dipper Connectors times the schedule itself (concept/data-stack.md#schedules). Off
 // and On switch at once. A new cadence commits client.yaml, so it asks first with a button that
 // names it. For a standard-library source it stars the cadence Dipper recommends and marks the
 // faster ones, whose runs can overlap.

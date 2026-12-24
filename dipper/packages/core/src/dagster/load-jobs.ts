@@ -99,7 +99,7 @@ async function switchSchedule(
 
 /**
  * Why a reload failed, in one line: the error the definitions raised, such as a client.yaml
- * setting Pipelines refused, or else the first line of Dagster's message. Never a stack trace.
+ * setting Dipper Connectors refused, or else the first line of Dagster's message. Never a stack trace.
  */
 function reasonOf(
   message: string | undefined,

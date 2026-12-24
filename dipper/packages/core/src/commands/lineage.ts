@@ -1,4 +1,4 @@
-// lineage.get: traces end-to-end data lineage from raw loads and Pipelines staging through
+// lineage.get: traces end-to-end data lineage from raw loads and Dipper Connectors staging through
 // client dbt models and Cubes/views to visible Apps, Alerts, and Home.
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
@@ -19,7 +19,7 @@ export const lineageGet = defineCommand({
   name: "lineage.get",
   summary:
     "Traces end-to-end lineage across raw loads, staging tables, dbt models, cubes, apps, alerts, and Home.",
-  description: `Returns the workspace's end-to-end data lineage graph from Dagster loads and assets (when connected), Pipelines staging tables, client dbt models, Cube models and views, and downstream Apps, Alerts, and Home tiles. A node a stale or failed source reaches is marked affected. Pass node to narrow the graph to one table, model, cube, or consumer; leave it out for the whole workspace. ${ONLY}`,
+  description: `Returns the workspace's end-to-end data lineage graph from Dagster loads and assets (when connected), Dipper Connectors staging tables, client dbt models, Cube models and views, and downstream Apps, Alerts, and Home tiles. A node a stale or failed source reaches is marked affected. Pass node to narrow the graph to one table, model, cube, or consumer; leave it out for the whole workspace. ${ONLY}`,
   guidance:
     "Use when asked where a metric, cube, or model gets its data from, or what downstream models, cubes, apps, and alerts a table change affects.",
   input: Type.Object(

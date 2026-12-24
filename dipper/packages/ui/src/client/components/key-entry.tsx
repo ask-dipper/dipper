@@ -273,8 +273,8 @@ export function KeyEntry({
         ))}
       </fieldset>
       <p className="rounded bg-sunken px-3 py-2 text-[12.5px] text-pretty wrap-anywhere">
-        It goes only to {confirmed.hosts.join(", ")}. Dipper encrypts the key for Pipelines. It
-        stays out of chat.
+        It goes only to {confirmed.hosts.join(", ")}. Dipper encrypts the key and keeps it out of
+        chat.
       </p>
       <Problem text={error} className="text-[13px] text-destructive" />
       <SaveKey busy={busy} blocked={blocked} onCancel={onCancel} />

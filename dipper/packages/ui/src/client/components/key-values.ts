@@ -7,7 +7,7 @@ export interface KeyValue {
   readonly problem?: string;
 }
 
-// Pipelines caps the entire encrypted payload at 48 KiB. The server checks the
+// Dipper Connectors caps the entire encrypted payload at 48 KiB. The server checks the
 // final size including the other fields and the authenticated filename.
 const MAX_BYTES = 48 * 1024;
 

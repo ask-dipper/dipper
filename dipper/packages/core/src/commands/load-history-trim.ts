@@ -1,4 +1,4 @@
-// The destructive cutoff is confirmed in Dipper and applied only by the named Pipelines job.
+// The destructive cutoff is confirmed in Dipper and applied only by the named Dipper Connectors job.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import type { OneRun } from "../loads/run-reader.ts";

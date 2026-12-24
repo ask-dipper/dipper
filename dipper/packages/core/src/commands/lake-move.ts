@@ -4,7 +4,7 @@ import { defineCommand, type Context } from "../command.ts";
 import type { LakeOperation, LakeJob } from "../dagster/lake-moves.ts";
 import { CommandError } from "../errors.ts";
 import { actor, listedLoads } from "../loads/guard.ts";
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
 import { LoadRun } from "../loads/run.ts";
 import { runsOf } from "../loads/waiting.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -55,7 +55,7 @@ async function operation(context: Context, direction: Direction) {
   ) {
     throw new CommandError(
       "not_set_up",
-      "Lake moves need DuckLake, Dagster and a Pipelines release that supports both move and rollback.",
+      "Lake moves need DuckLake, Dagster and a Dipper Connectors release that supports both move and rollback.",
     );
   }
   const selected = await context.lakeMoves(JOBS[direction], context.signal);
@@ -113,7 +113,7 @@ export const lakeMovePreview = defineCommand({
 export const lakeMoveStart = defineCommand({
   name: "lake.move.start",
   description:
-    "Starts a confirmed Pipelines job to copy and verify DuckLake files. Only the host can activate the copy. Returns the run to follow.",
+    "Starts a confirmed Dipper Connectors job to copy and verify DuckLake files. Only the host can activate the copy. Returns the run to follow.",
   guidance:
     "Use only after lake.move.preview and the developer's explicit confirmation. Repeat that direction and version. If stale or busy, preview again. Report preparation separately from the host cutover. Chat follows the run automatically.",
   input: Type.Object(

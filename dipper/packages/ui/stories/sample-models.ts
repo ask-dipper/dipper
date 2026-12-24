@@ -1,4 +1,4 @@
-// Acme's made-up dbt models and the tables Pipelines cleans for its sources, as mart.list,
+// Acme's made-up dbt models and the tables Dipper Connectors cleans for its sources, as mart.list,
 // mart.get, and source.tables answer, for the Data page's Models and Staging layers in stories and
 // tests.
 import type { CleanedTables, ModelColumn, ModelDetail, ModelSummary } from "@dipper/core/browser";

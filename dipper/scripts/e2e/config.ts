@@ -5,7 +5,7 @@ const CUBE = /^http:\/\/127\.0\.0\.1:[1-9][0-9]*\/cubejs-api\/v1$/u;
 const DAGSTER = /^http:\/\/127\.0\.0\.1:[1-9][0-9]*$/u;
 
 /** Refuse a direct invocation with ordinary Dipper or client settings. */
-export function isLocalRun(config: Config, mode: "pipelines" | "bucket" = "pipelines"): boolean {
+export function isLocalRun(config: Config, mode: "connectors" | "bucket" = "connectors"): boolean {
   const { dataDir, repoDir, sources, cube, dagsterUrl, warehouse } = config;
   return (
     dataDir !== undefined &&
@@ -18,6 +18,6 @@ export function isLocalRun(config: Config, mode: "pipelines" | "bucket" = "pipel
   );
 }
 
-function localDagster(url: string | undefined, mode: "pipelines" | "bucket"): boolean {
+function localDagster(url: string | undefined, mode: "connectors" | "bucket"): boolean {
   return mode === "bucket" ? url === undefined : DAGSTER.test(url ?? "");
 }

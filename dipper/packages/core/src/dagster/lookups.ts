@@ -1,4 +1,4 @@
-// Reads one run of a Pipelines lookup job from Dagster's GraphQL API (sources/table-lookup.ts):
+// Reads one run of a Dipper Connectors lookup job from Dagster's GraphQL API (sources/table-lookup.ts):
 // the run, and what its op leaves as metadata under one label, the same way as a check's report
 // (checks.ts).
 import type { Looked } from "../sources/table-option.ts";

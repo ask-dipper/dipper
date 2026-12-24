@@ -48,8 +48,8 @@ The sandbox runs code an AI model wrote, possibly after reading text someone out
 
 ## Phases
 
-1. **Secrets and presets.** Built. The key form, and adding a preset from Pipelines' standard library from the chat ([connectors](connectors.md#adding-an-api-source)). No sandbox yet.
-2. **Custom pipes from a REST API.** A loader drafted as dlt's REST API settings, checked by a job in Pipelines that loads a sample into a scratch schema, kept in the client repo, and published by an admin.
+1. **Secrets and presets.** Built. The key form, and adding a preset from Dipper's standard library from the chat ([connectors](connectors.md#adding-an-api-source)). No sandbox yet.
+2. **Custom pipes from a REST API.** A loader drafted as dlt's REST API settings, checked by a job in Dipper Connectors that loads a sample into a scratch schema, kept in the client repo, and published by an admin.
 3. **The sandbox for analysis.** Built. `code.run` with read commands only.
 4. **Python resources for custom pipes.** Built. For APIs the REST API settings can't describe, written in the draft and tried here offline with `source.pipe.test` ([connectors](connectors.md#the-draft)).
 5. **Scripts that edit drafts.** Built. Draft-edit commands open to runs, and one question for a batch of writes.

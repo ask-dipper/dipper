@@ -1,4 +1,4 @@
-// Dipper's docs link into Pipelines, whose pushes don't run dipper.yml. A file or heading renamed
+// Dipper's docs link into Dipper Connectors, whose pushes don't run dipper.yml. A file or heading renamed
 // there must not hold back Dipper's releases, so `check:docs` leaves those links to `check:links`,
 // which only contract.yml runs in CI.
 import { spawnSync } from "node:child_process";
@@ -61,10 +61,10 @@ beforeAll(() => {
   write("README.md", "[e](gone-root.md)\n");
   write("AGENTS.md", "");
   write(".github/a.md", "");
-  write("pipelines/README.md", "# Pipelines\n\n[Gone](gone-inside.md)\n");
+  write("connectors/README.md", "# Dipper Connectors\n\n[Gone](gone-inside.md)\n");
   write(
     "dipper/docs/guide.md",
-    "[a](../../pipelines/gone.md) [b](../../pipelines/README.md#gone) [c](../../pipelines/README.md) [d](gone.md)\n",
+    "[a](../../connectors/gone.md) [b](../../connectors/README.md#gone) [c](../../connectors/README.md) [d](gone.md)\n",
   );
 });
 
@@ -76,10 +76,10 @@ test("check:docs reads the links between Dipper's own files", () => {
   expect(brokenLinks("check:docs")).toEqual(["gone.md"]);
 });
 
-test("check:links also reads Dipper's links into Pipelines, and the root's", () => {
+test("check:links also reads Dipper's links into Dipper Connectors, and the root's", () => {
   expect(brokenLinks("check:links").toSorted()).toEqual([
     "#gone",
-    "../../pipelines/gone.md",
+    "../../connectors/gone.md",
     "gone-root.md",
     "gone.md",
   ]);
@@ -94,6 +94,6 @@ test("only contract.yml, which blocks no release, runs check:links", () => {
     Type.Object({ on: Type.Object({ push: Type.Object({ paths: Type.Array(Type.String()) }) }) }),
     parse(workflow("contract.yml")),
   );
-  expect(on.push.paths).toContain("pipelines/**");
+  expect(on.push.paths).toContain("connectors/**");
   expect(on.push.paths).toContain("**/*.md");
 });

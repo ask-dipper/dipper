@@ -1,8 +1,8 @@
-// The files `pnpm client:new` writes: a client repo that Pipelines' toolkit and Dipper both run
-// (concept/client-zero.md#a-new-client). Pipelines reads client.yaml, toolkit.env, and the dbt
+// The files `pnpm client:new` writes: a client repo that the connector library and the app both run
+// (concept/client-zero.md#a-new-client). Dipper Connectors reads client.yaml, toolkit.env, and the dbt
 // project in transform/. Dipper reads the same client.yaml and transform/, and its own files beside
 // them. The repo starts with no source or mart, and six cubes: the coverage cube, which reads how
-// far Pipelines has loaded each source, so freshness shows once a load has run, and the calendar
+// far Dipper Connectors has loaded each source, so freshness shows once a load has run, and the calendar
 // cube, one row per day, and US geography references shared with Acme.
 import { calendarCubeText, coverageCubeText, geoCubeText } from "@dipper/core";
 
@@ -16,7 +16,7 @@ export interface NewClient {
   readonly admin: string;
   /** Added to Acme's ports, so this client's stack runs beside the others. */
   readonly offset: number;
-  /** The Pipelines toolkit version the client pins. */
+  /** The Dipper Connectors version the client pins. */
   readonly toolkit: string;
   /** The Dipper release the client pins. */
   readonly dipper: string;
@@ -32,7 +32,7 @@ const CLIENT_YAML = ({
   name,
   timezone,
   warehouse,
-}: NewClient) => `# ${name}'s settings, read by the Pipelines toolkit's images and by Dipper.
+}: NewClient) => `# ${name}'s settings, read by Dipper and its connector library.
 version: 1
 client: ${name}
 reporting_time_zone: ${timezone}
@@ -46,7 +46,7 @@ sources: {}
 
 const TOOLKIT_ENV = ({
   toolkit,
-}: NewClient) => `# The Pipelines toolkit version this client runs: the one pin. To upgrade, change it, run
+}: NewClient) => `# The Dipper Connectors version this client runs: the one pin. To upgrade, change it, run
 # ./check, then deploy.
 TOOLKIT_VERSION=${toolkit}
 `;
@@ -133,7 +133,7 @@ ${IGNORED}`;
 
 const DBT_PROJECT = ({ name }: NewClient) => {
   const project = name.replaceAll("-", "_");
-  return `# ${name}'s own marts, built on the Pipelines toolkit's staging models.
+  return `# ${name}'s own marts, built on staging models from Dipper Connectors.
 name: ${project}
 version: "0.1.0"
 config-version: 2
@@ -146,12 +146,12 @@ clean-targets: ["target", "dbt_packages"]
 
 models:
   ${project}:
-    # Pipelines' check needs an owner on every model; a model's own meta can name another.
+    # Dipper Connectors' check needs an owner on every model; a model's own meta can name another.
     +meta:
       owner: ${name}
-    # A raw table Pipelines doesn't clean, such as a Google Sheets tab, gets a staging model here,
+    # A raw table Dipper Connectors doesn't clean, such as a Google Sheets tab, gets a staging model here,
     # in staging/<source>/, named stg_<source>__<table>. Marts read it with ref(). The description
-    # is the Pipelines toolkit's own, word for word: its check refuses a schema with two.
+    # must match the library's exactly: the check refuses a schema with two descriptions.
     staging:
       +schema: staging
       +materialized: view
@@ -193,7 +193,7 @@ if (key) {
 
 `;
 
-const DUCKLAKE_DRIVER = `  // Pipelines owns the catalog and files. Cube reads both without permission to write.
+const DUCKLAKE_DRIVER = `  // Dipper Connectors owns the catalog and files. Cube reads both without permission to write.
   driverFactory: dipper.lakeDriver,
 `;
 
@@ -238,16 +238,16 @@ SNOWFLAKE_PRIVATE_KEY_BASE64=
 
 const DUCKLAKE_ENV = (
   name: string,
-) => `# Pipelines' DuckLake stack for this client, as pnpm client:restart names it: analytics-${name}.
+) => `# Dipper Connectors' DuckLake stack for this client, as pnpm client:restart names it: analytics-${name}.
 # For bucket storage, replace the volume with DUCKLAKE_DATA_PATH and
 # DIPPER_LAKE_READER_SETTINGS_HOST_PATH, and set DIPPER_READY_QUERY below.
 DIPPER_LAKE_VOLUME=analytics-${name}_lake
 DIPPER_LAKE_NETWORK=analytics-${name}_network
 CUBEJS_DB_TYPE=duckdb
 CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres
-# Use Pipelines' container name, not the postgres service name shared with Dipper.
+# Use Dipper Connectors' container name, not the postgres service name shared with Dipper.
 PGHOST=analytics-${name}-postgres-1
-# Use the reader password from Pipelines, not the catalog owner's password.
+# Use the reader password from Dipper Connectors, not the catalog owner's password.
 PGPORT=5432
 PGDATABASE=ducklake
 PGUSER=ducklake_reader
@@ -258,7 +258,7 @@ PGPASSWORD=
 
 const MOTHERDUCK_ENV = (
   database: string,
-) => `# MotherDuck, read by Cube's DuckDB with a read scaling token, which can't write. Pipelines
+) => `# MotherDuck, read by Cube's DuckDB with a read scaling token, which can't write. Dipper Connectors
 # writes with its own token, which never goes here. The extension's name tells Dipper the
 # warehouse is MotherDuck, and the database's name is the one the cubes' tables start with.
 CUBEJS_DB_TYPE=duckdb
@@ -278,9 +278,9 @@ function warehouseEnv({ name, warehouse, database = "" }: NewClient): string {
 /** A note for the warehouse that needs one before Dipper starts. */
 const WAREHOUSE_NOTE: Readonly<Record<NewClient["warehouse"], string>> = {
   ducklake:
-    "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n",
+    "\nStart Dipper Connectors' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n",
   motherduck:
-    "\nThe data is in MotherDuck. Give Cube a read scaling token in `.env`, and Pipelines the database and\na token that can write in its own `pipelines.env`. Name each cube's table in full, starting with the\ndatabase.\n",
+    "\nThe data is in MotherDuck. Give Cube a read scaling token in `.env`, and Dipper Connectors the database and\na token that can write in its own `connectors.env`. Name each cube's table in full, starting with the\ndatabase.\n",
   snowflake: "",
 };
 
@@ -295,7 +295,7 @@ function coverageFor({ warehouse, database }: NewClient): Parameters<typeof cove
 const ENV_EXAMPLE = (
   client: NewClient,
 ) => `# Copy to .env, which git ignores, and fill it in. Cube and Dipper's stack scripts read it.
-# Pipelines reads its own env file, outside this repo.
+# Dipper Connectors reads its own env file, outside this repo.
 
 # Cube's secret, which Dipper signs requests with: \`openssl rand -hex 32\`.
 CUBEJS_API_SECRET=
@@ -304,22 +304,22 @@ ${warehouseEnv(client)}
 # Added to Acme's ports, so this stack runs beside every other client's.
 DIPPER_PORT_OFFSET=${String(client.offset)}
 
-# Pipelines, for loads, schedules, and sources: its Dagster, the contract.json of the toolkit
+# Dipper Connectors, for loads, schedules, and sources: its Dagster, the contract.json of the toolkit
 # version this client pins, and the folder its loaders read keys from. pnpm client:restart keeps the
 # contract in this client's data folder: <home>/.dipper/clients/${client.name}/toolkit/current/contract.json
 DIPPER_DAGSTER_URL=http://localhost:3000
-DIPPER_PIPELINES_CONTRACT=
+DIPPER_CONNECTORS_CONTRACT=
 DIPPER_SOURCE_SETTINGS_DIR=
 `;
 
 const README = ({ name, warehouse }: NewClient) => `# ${name} on Dipper
 
-${name}'s client repo for [Dipper](https://github.com/ask-dipper/dipper) and
-[Pipelines](https://github.com/ask-dipper/dipper/tree/main/pipelines), made by Dipper's \`pnpm client:new\`.
+This is ${name}'s [Dipper](https://github.com/ask-dipper/dipper) workspace, created by \`pnpm client:new\`.
 
-Pipelines reads \`client.yaml\`, \`toolkit.env\`, and the dbt project in \`transform/\`. Dipper reads
+[Dipper Connectors](https://github.com/ask-dipper/dipper/tree/main/connectors), the standard library
+for loading and staging, reads \`client.yaml\`, \`toolkit.env\`, and the dbt project in \`transform/\`. Dipper reads
 the same \`client.yaml\` and \`transform/\`, and \`dipper.config.yaml\`, \`access.yaml\`, \`cube.js\`, and
-the Cube model in \`model/\`. \`toolkit.env\` pins the Pipelines release the client runs, and
+the Cube model in \`model/\`. \`toolkit.env\` pins the Dipper Connectors release the client runs, and
 \`dipper.env\` pins the Dipper release.
 
 It starts with no source or mart, and with six cubes. \`model/cubes/coverage.yml\` lets Dipper say
@@ -329,7 +329,7 @@ with Census population estimates. \`geo_cities\` has US Census places, not metro
 \`geo_states\` and \`geo_counties\` cover the 50 states and DC.
 A developer can ask Dipper to build reporting tables and define metrics on them.
 ${WAREHOUSE_NOTE[warehouse]}
-Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Pipelines' own
+Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Dipper Connectors' own
 env file and source settings folder on the machine that runs the loads.
 `;
 

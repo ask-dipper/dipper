@@ -1,4 +1,4 @@
-"""Seed Acme's local DuckLake with Pipelines-shaped staging and coverage tables."""
+"""Seed Acme's local DuckLake with connector staging and coverage tables."""
 
 import json
 import sys
@@ -60,7 +60,7 @@ class Column(TypedDict):
 
 
 class Contract(TypedDict):
-    """The subset of Pipelines' contract used by the demo."""
+    """The subset of Dipper Connectors' contract used by the demo."""
 
     toolkit_version: str
     staging: dict[str, list[Column]]

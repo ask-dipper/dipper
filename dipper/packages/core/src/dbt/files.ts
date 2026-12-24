@@ -53,7 +53,7 @@ function testsOf(column: DbtColumn): unknown[] {
   ];
 }
 
-/** A column's meta: its pii decision, and what Pipelines' check asks a mart to declare. */
+/** A column's meta: its pii decision, and what Dipper Connectors' check asks a mart to declare. */
 function metaOf({ pii, identity, temporal, currency }: DbtColumn): Record<string, unknown> {
   return {
     pii,

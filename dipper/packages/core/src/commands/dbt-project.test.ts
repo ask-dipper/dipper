@@ -24,7 +24,7 @@ const MACRO = "{% macro net_of_tax(amount) %}{{ amount }} / 1.2{% endmacro %}\n"
 const PACKAGES = "packages:\n  - local: \"{{ env_var('ANALYTICS_TOOLKIT_DBT') }}\"\n";
 const NAMED = { kind: "dbt.project", name: "dbt_project_files" };
 
-/** Pipelines' checks: each one started passes, on the commit it was given. */
+/** Dipper Connectors' checks: each one started passes, on the commit it was given. */
 function passing(): DbtChecks {
   let latest: DbtCheck | undefined;
   const run = { id: "check-1", load: "dbt_check", status: "succeeded" as const };

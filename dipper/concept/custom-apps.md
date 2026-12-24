@@ -95,7 +95,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 | Ephemeral | Selected row, open drawer, slider drag before saving | Browser memory |
 | Personal | Saved filters, table layout, preferred theme | Dipper-managed per-user preferences |
 | Shared operational | Notes, assignments, saved segment rules, scenarios | Dipper-managed Postgres tables (separate schema from sign-in; in-memory fallback when no DB is configured) |
-| Analytical (later) | Published snapshots for BI reporting | Dedicated DuckLake or Snowflake schema via Pipelines jobs |
+| Analytical (later) | Published snapshots for BI reporting | Dedicated DuckLake or Snowflake schema via Dipper Connectors jobs |
 
 - **Keyed by stable IDs.** Operational records reference business entities by stable identifiers (such as `customer_id`), never duplicating governed customer tables.
 - **Draft isolation.** Previewing an unpublished app or draft reads and writes isolated scratch tables so experiments never corrupt live team records.
@@ -116,7 +116,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 
 **Deferred beyond v1:**
 
-- One-way analytical warehouse publication (DuckLake and Snowflake schemas managed through Pipelines jobs).
+- One-way analytical warehouse publication (DuckLake and Snowflake schemas managed through Dipper Connectors jobs).
 - Promoting an app's Python function into a reviewed, scheduled dbt/warehouse model.
 - Cross-app table read grants and reusable custom app templates.
 - Reverse ETL and outbound external destinations (such as reconciling saved segments to Klaviyo lists).

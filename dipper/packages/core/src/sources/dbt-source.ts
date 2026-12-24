@@ -251,7 +251,7 @@ export const sourceRead = (source: string, table: string): string =>
 
 const stagingFolder = (source: string): string => `staging/${source}`;
 
-/** Pipelines reserves the double underscore for the break between source and table. */
+/** Dipper Connectors reserves the double underscore for the break between source and table. */
 export function stagingFor(source: string, table: string): { model: string; folder: string } {
   return {
     model: `stg_${source}__${table.toLowerCase().replace(/_{2,}/gu, "_")}`,

@@ -1,4 +1,4 @@
-// Where each load's source comes from (concept/interface.md#data-health-page): Pipelines' standard
+// Where each load's source comes from (concept/interface.md#data-health-page): Dipper Connectors' standard
 // library, with the connector its contract names, or a pipe of the client's own. The Data health
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";

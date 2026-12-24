@@ -9,7 +9,7 @@ import {
 } from "./sync-acme-contract.ts";
 import { tempFolder } from "./test/temp-folder.ts";
 
-function makeFakePipelinesContract() {
+function makeFakeConnectorContract() {
   const bySource: Record<string, Record<string, { name: string; type: string }[]>> = {
     bigquery: {
       stg_bigquery__unused: [{ name: "id", type: "varchar" }],
@@ -46,7 +46,7 @@ describe("parseToolkitVersion", () => {
 
 describe("buildAcmeStagingContract", () => {
   it("filters to Acme's sources, sorts tables alphabetically, and rejects missing sources", () => {
-    const contract = buildAcmeStagingContract(makeFakePipelinesContract(), "2.1.1");
+    const contract = buildAcmeStagingContract(makeFakeConnectorContract(), "2.1.1");
     expect(contract.toolkit_version).toBe("2.1.1");
     expect(Object.keys(contract.staging)).toHaveLength(ACME_SOURCES.length);
     expect(contract.staging["stg_bigquery__unused"]).toBeUndefined();
@@ -59,24 +59,24 @@ describe("buildAcmeStagingContract", () => {
       { name: "complete_until", type: "timestamp with time zone" },
     ]);
 
-    const incomplete = makeFakePipelinesContract();
+    const incomplete = makeFakeConnectorContract();
     delete incomplete.staging.by_source["loop_returns"];
     expect(() => buildAcmeStagingContract(incomplete, "2.1.1")).toThrow("loop_returns");
   });
 });
 
 describe("syncAcmeContract", () => {
-  it("detects drift from the repo's own Pipelines before syncing", async () => {
+  it("detects drift from the repo's own Dipper Connectors before syncing", async () => {
     const repoRoot = await tempFolder();
-    const pipelinesDir = join(repoRoot, "pipelines");
-    await mkdir(join(pipelinesDir, "examples", "sample-client"), { recursive: true });
+    const connectorsDir = join(repoRoot, "connectors");
+    await mkdir(join(connectorsDir, "examples", "sample-client"), { recursive: true });
     await mkdir(join(repoRoot, "dipper", "fixtures", "client", "generator"), { recursive: true });
     await writeFile(
-      join(pipelinesDir, "contract.json"),
-      JSON.stringify(makeFakePipelinesContract()),
+      join(connectorsDir, "contract.json"),
+      JSON.stringify(makeFakeConnectorContract()),
     );
     await writeFile(
-      join(pipelinesDir, "examples", "sample-client", "toolkit.env"),
+      join(connectorsDir, "examples", "sample-client", "toolkit.env"),
       "TOOLKIT_VERSION=2.1.1\n",
     );
 

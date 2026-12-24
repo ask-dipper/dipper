@@ -257,7 +257,7 @@ function packageProblems(before: unknown, after: unknown): string[] {
   );
   return lost || strange
     ? [
-        "A package is added or changed by its name and version on dbt's hub. One from a folder or git, such as Pipelines' own, stays as it is.",
+        "A package is added or changed by its name and version on dbt's hub. One from a folder or git, such as Dipper Connectors' own, stays as it is.",
       ]
     : [];
 }

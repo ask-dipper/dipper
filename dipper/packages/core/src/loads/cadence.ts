@@ -4,7 +4,7 @@ import Type, { type Static } from "typebox";
 import { Load } from "./runner.ts";
 
 /**
- * A cadence in words, such as Hourly or Every 30 minutes. Pipelines lists the cadences and may add
+ * A cadence in words, such as Hourly or Every 30 minutes. Dipper Connectors lists the cadences and may add
  * one, so the words come from the cadence's own name and need no list here to keep up.
  */
 export function cadenceInWords(cadence: string): string {

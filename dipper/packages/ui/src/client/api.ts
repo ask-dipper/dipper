@@ -714,7 +714,7 @@ export const api = {
   theme: async (): Promise<ThemeResult> => run("theme.get", {}, ThemeResult),
   /** This month's AI model spend against the client's caps, by person for an admin. */
   usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),
-  /** The Dipper and Pipelines versions running this workspace. */
+  /** The app and connector library versions running this workspace. */
   getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,

@@ -1,6 +1,6 @@
-// Whether Dipper can use a Pipelines contract.json: its parser reads every part, and the jobs,
+// Whether Dipper can use a Dipper Connectors contract.json: its parser reads every part, and the jobs,
 // tags, roles and report labels Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
-// the file's path, on the contract Pipelines has in this repo now. released-contracts.ts has the
+// the file's path, on the contract Dipper Connectors has in this repo now. released-contracts.ts has the
 // released ones.
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -11,7 +11,7 @@ import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
 import { CommandError } from "../errors.ts";
 import { DROPS, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";

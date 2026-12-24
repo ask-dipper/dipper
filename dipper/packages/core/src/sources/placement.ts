@@ -4,7 +4,7 @@
 import { CommandError } from "../errors.ts";
 import { CONNECTION, TABLE, type Preset } from "./library.ts";
 
-/** A connection's name: what client.yaml takes as its key, and Pipelines as its dataset name. */
+/** A connection's name: what client.yaml takes as its key, and Dipper Connectors as its dataset name. */
 const NAME = /^[a-z][a-z0-9_]*$/u;
 
 export interface Placement {

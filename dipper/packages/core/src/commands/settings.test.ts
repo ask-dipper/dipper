@@ -279,7 +279,7 @@ test("Settings that would break what is loaded can't be changed, and the refusal
   );
 });
 
-test("A setting only Pipelines knows is listed at once, and set once Dagster can check it.", () => {
+test("A setting only Dipper Connectors knows is listed at once, and set once Dagster can check it.", () => {
   expect(
     clientYamlSettings({ "": ["sources", "alerts"], alerts: ["pager"], sources: ["x"] }),
   ).toEqual([

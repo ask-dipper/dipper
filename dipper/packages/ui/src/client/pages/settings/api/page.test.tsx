@@ -265,5 +265,7 @@ it("says when data sources aren't set up", async () => {
     sampleAi(AI_SETTINGS, USAGE, { ...SOURCE_KEYS, set_up: false, connections: [] }),
   );
   const data = await card("Data connections");
-  expect(await data.findByText(/^Data sources aren’t set up/u)).toBeTruthy();
+  expect(
+    await data.findByText(/ask whoever hosts this workspace to set up Dipper Connectors/iu),
+  ).toBeTruthy();
 });

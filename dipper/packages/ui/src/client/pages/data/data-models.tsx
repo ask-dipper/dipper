@@ -1,8 +1,8 @@
 // The Data page's Models and Staging layers (concept/interface.md, "Data page"), at /data/models
 // and /data/staging, for developers: the dbt models beneath the cubes. Models holds the client's
-// marts; Staging holds its staging and intermediate models and the tables Pipelines cleans for
+// marts; Staging holds its staging and intermediate models and the tables Dipper Connectors cleans for
 // each source. The client's own models come from its dbt project and the cleaned tables from
-// Pipelines' published list, so the page reads files and reads the warehouse only for Rows. A
+// Dipper Connectors' published list, so the page reads files and reads the warehouse only for Rows. A
 // model with a draft shows it (concept/interface.md#drafts-in-the-app).
 import type { ListedDraft, ModelColumn } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
@@ -64,7 +64,7 @@ function useAround(api: ModelsApi): Load<Around> {
   }, [known, cubes]);
 }
 
-/** The model's columns: dbt's for one of the client's own, Pipelines' for a cleaned table. */
+/** The model's columns: dbt's for one of the client's own, Dipper Connectors' for a cleaned table. */
 async function loadColumns(api: ModelsApi, model: Listed): Promise<readonly ModelColumn[]> {
   if (model.source === undefined) {
     return (await api.getModel(model.name)).columns;

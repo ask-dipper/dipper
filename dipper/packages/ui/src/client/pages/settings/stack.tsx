@@ -1,6 +1,6 @@
 // Stack, where admins, developers, and Dipper's support account see the Dipper release and, when
-// configured, the Pipelines toolkit version running this workspace (concept/settings.md).
-import type { PipelinesVersion, StackInfo, ToolkitRelease } from "@dipper/core/browser";
+// configured, the Dipper Connectors version running this workspace (concept/settings.md).
+import type { ConnectorsVersion, StackInfo, ToolkitRelease } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Api } from "../../api.ts";
@@ -25,20 +25,20 @@ function ReleaseNotesBody({ markdown }: { readonly markdown: string }): ReactNod
   );
 }
 
-function PipelinesChip({ pipelines }: { readonly pipelines: PipelinesVersion }): ReactNode {
-  if (pipelines.pinned === "nightly") {
+function ConnectorsChip({ connectors }: { readonly connectors: ConnectorsVersion }): ReactNode {
+  if (connectors.pinned === "nightly") {
     const label =
-      pipelines.latest === undefined ? "Nightly" : `Unreleased beyond ${pipelines.latest}`;
+      connectors.latest === undefined ? "Nightly" : `Unreleased beyond ${connectors.latest}`;
     return <StatusChip tone="bg-neutral-bg text-neutral">{label}</StatusChip>;
   }
-  if (pipelines.newer === undefined) {
+  if (connectors.newer === undefined) {
     return null;
   }
-  if (pipelines.newer.length === 0) {
+  if (connectors.newer.length === 0) {
     return <StatusChip tone="bg-good-bg text-good">No newer release in local notes</StatusChip>;
   }
-  const latest = pipelines.latest ?? pipelines.newer.at(-1)?.version ?? "";
-  const breaking = pipelines.newer.some((release) => release.breaking);
+  const latest = connectors.latest ?? connectors.newer.at(-1)?.version ?? "";
+  const breaking = connectors.newer.some((release) => release.breaking);
   return (
     <StatusChip tone={breaking ? "bg-warning-bg text-warning" : "bg-selected text-foreground"}>
       {`${latest} available${breaking ? " · Breaking" : ""}`}
@@ -50,7 +50,7 @@ function NewerReleases({ releases }: { readonly releases: readonly ToolkitReleas
   const count = releases.length;
   return (
     <Section
-      title="Newer Pipelines releases"
+      title="Newer Dipper Connectors releases"
       aside={
         <span className="text-[12px] text-fg-3 tabular-nums">
           {counted(count, "release")} behind
@@ -85,7 +85,7 @@ function UnreleasedChanges({
 }): ReactNode {
   return (
     <Section
-      title="Unreleased Pipelines changes"
+      title="Unreleased Dipper Connectors changes"
       aside={
         latest === undefined ? undefined : (
           <span className="text-[12px] text-fg-3 tabular-nums">{`Beyond ${latest}`}</span>
@@ -99,13 +99,15 @@ function UnreleasedChanges({
   );
 }
 
-const unreleasedNotes = (pipelines: PipelinesVersion | undefined): string | undefined =>
-  pipelines?.pinned === "nightly" && pipelines.unreleased !== "" ? pipelines.unreleased : undefined;
+const unreleasedNotes = (connectors: ConnectorsVersion | undefined): string | undefined =>
+  connectors?.pinned === "nightly" && connectors.unreleased !== ""
+    ? connectors.unreleased
+    : undefined;
 
 function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
-  const { pipelines } = stack;
-  const newer = pipelines?.newer?.toReversed() ?? [];
-  const unreleased = unreleasedNotes(pipelines);
+  const { connectors } = stack;
+  const newer = connectors?.newer?.toReversed() ?? [];
+  const unreleased = unreleasedNotes(connectors);
   return (
     <>
       <Section title="Versions">
@@ -113,17 +115,19 @@ function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
           <Row label="Dipper" hint="Web app and server.">
             <span className="font-semibold text-foreground tabular-nums">{stack.dipper}</span>
           </Row>
-          {pipelines === undefined ? null : (
-            <Row label="Pinned Pipelines version" hint="Source loaders and staging.">
-              <span className="font-semibold text-foreground tabular-nums">{pipelines.pinned}</span>
-              <PipelinesChip pipelines={pipelines} />
+          {connectors === undefined ? null : (
+            <Row label="Dipper Connectors" hint="Pinned version of the standard connector library.">
+              <span className="font-semibold text-foreground tabular-nums">
+                {connectors.pinned}
+              </span>
+              <ConnectorsChip connectors={connectors} />
             </Row>
           )}
         </Rows>
       </Section>
       {newer.length > 0 ? <NewerReleases releases={newer} /> : null}
       {unreleased === undefined ? null : (
-        <UnreleasedChanges latest={pipelines?.latest} notes={unreleased} />
+        <UnreleasedChanges latest={connectors?.latest} notes={unreleased} />
       )}
     </>
   );
@@ -132,9 +136,9 @@ function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
 export function StackSection({ api }: { readonly api: StackApi }): ReactNode {
   const load = useLoad(useCallback(async () => api.getStack(), [api]));
   const intro =
-    load.state === "loaded" && load.value.pipelines === undefined
+    load.state === "loaded" && load.value.connectors === undefined
       ? "The Dipper version running this workspace."
-      : "The running Dipper version and pinned Pipelines version for this workspace.";
+      : "The app and connector library versions for this workspace.";
   return (
     <SettingsPanel title="Stack" intro={intro}>
       <Loaded load={load}>{(stack) => <StackDetails stack={stack} />}</Loaded>

@@ -6,7 +6,7 @@ Settings is one area with two halves, opened from the avatar menu. Everyone sees
 
 Nobody edits a settings file to change how the workspace runs. `settings.list` gives every key of `dipper.config.yaml`, and every setting of `client.yaml` beside its sources and pipes, with what it does, its value, what holds without one, and who may change it. `settings.get` adds what its value may be. `settings.set` changes one or several.
 
-- **Made from the schemas.** The list comes from the schema `dipper.config.yaml` is checked against and from what Pipelines' contract publishes, so a new key can be read and set with no command of its own.
+- **Made from the schemas.** The list comes from the schema `dipper.config.yaml` is checked against and from what Dipper Connectors' contract publishes, so a new key can be read and set with no command of its own.
 - **Who.** Admins, developers, and Dipper's support account read them. Admins and developers change the week start, Home's defaults, alerts, and switched-off skills. Admins change the theme and the AI models. Developers change the time zone, the dbt layers, and `client.yaml`. The support account changes any.
 - **Checked whole, then committed.** The whole file is read as Dipper would read it before anything is saved, and the change commits as the person with comments and layout kept. A change to `client.yaml` is then loaded by Dagster, and put back when Dagster refuses it. The chat asks first.
 - **What can't change says why.** The client's name, the file's version, and the warehouse are fixed once the stack is set up. `reporting_time_zone` can change only while no source or pipe is on, since loaded days would split.
@@ -40,4 +40,4 @@ Admins only, but for MCP servers and Stack. Each change commits to the client re
 - **All tokens.** Every person's API tokens, with Revoke.
 - **All apps and devices.** Every person's connected apps and sign-ins, with Disconnect and Sign out.
 - **MCP servers.** The outside [MCP servers](mcp-servers.md) the chat can use: add one Dipper knows or any other by its address, change or remove it, and save its shared key or client secret, which nobody can read again. For each server, one setting covers the tools that only read and one covers the rest, and a single tool can have its own ([what may run](mcp-servers.md#what-may-run)). It shows the redirect address to register with a provider. Open to admins and developers.
-- **Stack.** The Dipper release and, when the workspace uses Pipelines, the pinned Pipelines version with update status and newer release notes (or unreleased changes for a nightly pin). Open to admins, developers, and Dipper's support account.
+- **Stack.** The Dipper release and, when the workspace uses Dipper Connectors, the pinned Dipper Connectors version with update status and newer release notes (or unreleased changes for a nightly pin). Open to admins, developers, and Dipper's support account.

@@ -4,7 +4,7 @@ import { git, report } from "./files.ts";
 
 const DATA = /\.(?:parquet|duckdb|wal|db|sqlite3?|csv|tsv|xlsx?|arrow|feather|avro|orc)$/i;
 // Small, made-up test data may use data formats here.
-const FIXTURES = /^(?:dipper|pipelines\/packages\/[^/]+\/tests)\/fixtures\//;
+const FIXTURES = /^(?:dipper|connectors\/packages\/[^/]+\/tests)\/fixtures\//;
 const LOCKFILE = /^dipper\/pnpm-lock\.yaml$|(?:^|\/)uv\.lock$/;
 const MAX_BYTES = 500 * 1024;
 

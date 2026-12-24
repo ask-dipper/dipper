@@ -647,7 +647,7 @@ describe("a native Cube view's freshness", () => {
 
 describe("a coverage cube Cube can't run", () => {
   it("leaves asOf unknown and still runs the query", async () => {
-    // Pipelines makes pipelines.coverage on a source's first publish, so until then the cube
+    // Dipper Connectors makes pipelines.coverage on a source's first publish, so until then the cube
     // reads a table that isn't there, and Cube answers with a failure.
     fake.replies.push(() => undefined, count("12"));
     expect(await runCommand("query.run", { measures: ["orders.count"] }, sam())).toMatchObject({

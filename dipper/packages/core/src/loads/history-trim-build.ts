@@ -5,7 +5,7 @@ import { withRepoOperationLock } from "../repo/lock.ts";
 import { AFTER_TRIM } from "./drop-runner.ts";
 import { actor, loadsOf, trimJobsOf } from "./guard.ts";
 import { ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
-import { DBT_BUILD_JOB } from "./pipelines-jobs.ts";
+import { DBT_BUILD_JOB } from "./connector-jobs.ts";
 import type { LoadRun } from "./run.ts";
 
 /** Finds the receipt, reuses its build, or starts one from the checked revision. */

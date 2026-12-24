@@ -1,4 +1,4 @@
-// A dedicated launcher with no caller-supplied settings. Only Pipelines owns the
+// A dedicated launcher with no caller-supplied settings. Only Dipper Connectors owns the
 // storage details and the host's later cutover.
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "../loads/run.ts";
@@ -27,7 +27,7 @@ export function lakeMovesThrough(ask: Ask): LakeMoves {
     ) {
       throw new CommandError(
         "not_set_up",
-        `Dagster needs the startable ${name} job with its confirmation setting. Check Pipelines' lake move configuration.`,
+        `Dagster needs the startable ${name} job with its confirmation setting. Check Dipper Connectors' lake move configuration.`,
       );
     }
     return {

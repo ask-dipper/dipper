@@ -1,5 +1,5 @@
 // A client's own pipe as it is published (concept/connectors.md#a-published-pipe): the file the
-// client repo holds, pipes/<pipe>.yaml, which Pipelines reads at each load, with pipes/<pipe>.py
+// client repo holds, pipes/<pipe>.yaml, which Dipper Connectors reads at each load, with pipes/<pipe>.py
 // where a resource names a Python function. A pipe names its secrets and never holds one, so the
 // file reads back whole. A file someone wrote by hand may break that rule: then what looks like a
 // secret is masked and the broken rules are named.
@@ -40,7 +40,7 @@ function parsed(text: string): { written: unknown; description?: string } {
   };
 }
 
-/** What the file says, checked against Pipelines' rules, as far as it can be read. */
+/** What the file says, checked against Dipper Connectors' rules, as far as it can be read. */
 function understood(
   pipe: string,
   { written, description }: ReturnType<typeof parsed>,
@@ -50,7 +50,9 @@ function understood(
     return {
       hosts: [],
       settings: [],
-      problems: [`${pipeFile(pipe)} doesn't read as a pipe's settings, so Pipelines refuses it.`],
+      problems: [
+        `${pipeFile(pipe)} doesn't read as a pipe's settings, so Dipper Connectors refuses it.`,
+      ],
     };
   }
   const named = { ...written, pipe, description: description ?? pipe, keys: [] };

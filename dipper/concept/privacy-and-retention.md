@@ -4,7 +4,7 @@ Shopify and other sources hold personal data about the client's customers: names
 
 ## Loading less
 
-- Loads keep what each source returns, street address lines and phone numbers included. The [pipelines](../../pipelines/README.md) toolkit drops nothing at load, so the raw and staging tables hold them.
+- Loads keep what each source returns, street address lines and phone numbers included. The [connectors](../../connectors/README.md) toolkit drops nothing at load, so the raw and staging tables hold them.
 - Marts and the Cube model leave street lines and phone numbers out. People and AI models read only through Cube, so what the model leaves out reaches no one. Country, region, and city are in the model, for maps.
 - Landing page paths load only for the home page, products, collections, pages, and blogs, lowercased and without a query string. Other paths, such as order status pages, can carry a token that opens a customer's order, so they load empty.
 - Customer names, emails, and postal codes load and are flagged as PII.
@@ -71,11 +71,11 @@ history or use this operation to process a shopper's deletion request.
 
 - **AI providers' keys and TypeSafe's** are kept in the stack's data folder, in `ai-keys`, one file each that only the server's account can read. Each is encrypted with a key made from the stack's sign-in secret, and tied to its provider and address ([providers and keys](models-and-usage.md#providers-and-keys)). A copy of the folder without the secret opens nothing. A changed secret means entering the keys again.
 - **Beside each** is who entered it, when, its address, and its last four characters.
-- **Sources' keys** are in Pipelines' settings folder ([the key](connectors.md#the-key)), as Pipelines reads them.
+- **Sources' keys** are in Dipper Connectors' settings folder ([the key](connectors.md#the-key)), as Dipper Connectors reads them.
 - **Host keys** stay in the server's environment. Dipper never copies them to the data folder or the client repo.
 - **A key never** reaches the client repo, a log, an error, the chat, or an AI model, and no command returns one.
 
 ## Agreements
 
 - Each client signs a data processing agreement with me. It says I read a conversation only when someone sends it with feedback ([reading conversations](measurement.md#reading-conversations)). It lists Fireworks, Anthropic, GitHub, and Postmark as subprocessors. TypeSafe joins that list, with zero data retention turned on, before a client's stack gets its key. An admin can also enter keys for other AI providers, or an address of the brand's own, and conversations then go there: what a person types, and the results the AI model reads. The brand chooses that recipient and holds its own account with it, so it checks that provider's terms and retention first, and the agreement lists any that act as a subprocessor. TypeSafe on the brand's own key is the same: the brand turns on zero data retention for its account. For `feedback.file`, a developer, admin or support account approves the issue text and identifying details before they go to the Dipper team's private GitHub inbox. The agent is told to omit secrets, the brand's figures and customer details ([chat](chat.md#feedback)).
-- A client can connect Pipelines to Shopify through a custom-distribution Shopify app. Custom-distribution Shopify apps get names and emails without review, but Shopify still expects every Shopify app to meet its [data protection requirements](https://shopify.dev/docs/apps/launch/protected-customer-data). The rules above cover loading less, flagging, and masking. Dipper doesn't act on a shopper's deletion request, so the brand handles one itself.
+- A client can connect Dipper Connectors to Shopify through a custom-distribution Shopify app. Custom-distribution Shopify apps get names and emails without review, but Shopify still expects every Shopify app to meet its [data protection requirements](https://shopify.dev/docs/apps/launch/protected-customer-data). The rules above cover loading less, flagging, and masking. Dipper doesn't act on a shopper's deletion request, so the brand handles one itself.

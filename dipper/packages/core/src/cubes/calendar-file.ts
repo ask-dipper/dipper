@@ -1,5 +1,5 @@
 // The calendar cube every client's model has (docs/cube-conventions.md#calendar): one row per day,
-// from SQL Cube runs in the warehouse, so it needs nothing from Pipelines or dbt. Cubes that count
+// from SQL Cube runs in the warehouse, so it needs nothing from Dipper Connectors or dbt. Cubes that count
 // by day meet on it: each cube that declares its date joins it (calendar-join.ts), so a view over
 // two of them reads both through one day, and people group by its fields, such as day of week.
 // `pnpm client:new` writes it into a new client's repo, and the first cube whose date Dipper sets

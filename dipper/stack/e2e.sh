@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run Dipper's commands against a disposable, local Pipelines DuckLake and a synthetic HTTPS API.
+# Run Dipper's commands against a disposable, local Dipper Connectors DuckLake and a synthetic HTTPS API.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
@@ -27,7 +27,7 @@ if [[ $endpoint != unix:///* ]]; then
   echo 'The end-to-end check needs a local Docker socket.' >&2
   exit 2
 fi
-pipelines=$(dirname "$root")/pipelines
+connectors=$(dirname "$root")/connectors
 
 if [[ $bucket == true ]]; then
   if [[ $keep == true || ${#args[@]} != 1 ]]; then
@@ -42,9 +42,9 @@ work=$(cd "$work" && pwd -P)
 client=$work/client
 sources=$work/sources
 project=dipper-e2e-$("${clean[@]}" node -p 'crypto.randomUUID()')
-platform_project=$project-pipelines
+platform_project=$project-connectors
 cube_project=$project-cube
-compose=$pipelines/deploy/compose
+compose=$connectors/deploy/compose
 printf 'End-to-end files: %s\n' "$work"
 
 platform() {
@@ -58,9 +58,9 @@ platform() {
     INGESTION_IMAGE="$platform_project-ingestion:local" \
     TRANSFORMATIONS_IMAGE="$platform_project-transformations:local" \
     REHEARSAL_TLS_DIR="$work/tls" REHEARSAL_FIXTURE_IMAGE="$platform_project-ingestion:local" \
-    python3 "$pipelines/scripts/run_context.py" --env-file /dev/null -p "$platform_project" \
+    python3 "$connectors/scripts/run_context.py" --env-file /dev/null -p "$platform_project" \
     -f "$compose/compose.yaml" -f "$compose/host.yaml" -f "$compose/ducklake.yaml" \
-    -f "$compose/rehearsal.yaml" -f "$root/stack/e2e/pipelines.compose.yaml" -- "$@"
+    -f "$compose/rehearsal.yaml" -f "$root/stack/e2e/connectors.compose.yaml" -- "$@"
 }
 
 cube() {
@@ -84,7 +84,7 @@ cleanup() {
     cube down --volumes --remove-orphans || cleanup_status=1
   fi
   if [[ $platform_started == true ]]; then
-    if ((status != 0)); then platform logs --no-color >"$work/pipelines.log" 2>&1 || true; fi
+    if ((status != 0)); then platform logs --no-color >"$work/connectors.log" 2>&1 || true; fi
     # Dagster launches its own containers, outside Compose. Stop the launcher before removing them.
     platform stop daemon webserver || cleanup_status=1
     local runs id service image
@@ -109,7 +109,7 @@ trap 'exit 143' TERM
 
 umask 077
 mkdir -p "$sources" "$work/private" "$work/input" "$work/cube-drafts" "$work/tls"
-# Pipelines runs as a non-root container user. Keep the enclosing host folder private,
+# Dipper Connectors runs as a non-root container user. Keep the enclosing host folder private,
 # but allow readers of the mounted synthetic repo to read it.
 (
   umask 022
@@ -162,7 +162,7 @@ offline=("${clean[@]}" docker run --rm --network none --read-only)
   --mount "type=bind,source=$sources,target=/output" "$image" -ec '
     chown 10001:10001 /input /input/e2e_petstore.json /private /output
   '
-# Pipelines' guide gives operators this command (docs/encrypted-source-settings.md there).
+# Dipper Connectors' guide gives operators this command (docs/encrypted-source-settings.md there).
 tool=analytics_ingestion.kit.prepare_settings
 "${offline[@]}" --cap-drop ALL --entrypoint python \
   --mount "type=bind,source=$work/private,target=/private" \
@@ -193,6 +193,6 @@ dagster_address=$(address platform port webserver 3000)
 cube_address=$(address cube port cube 4000)
 "${clean[@]}" DIPPER_REPO="$client" DIPPER_DATA_DIR="$work" \
   DIPPER_CUBE_URL="http://$cube_address/cubejs-api/v1" DIPPER_CUBE_SECRET="$cube_secret" \
-  DIPPER_DAGSTER_URL="http://$dagster_address" DIPPER_PIPELINES_CONTRACT="$pipelines/contract.json" \
+  DIPPER_DAGSTER_URL="http://$dagster_address" DIPPER_CONNECTORS_CONTRACT="$connectors/contract.json" \
   DIPPER_SOURCE_SETTINGS_DIR="$sources" CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres \
   pnpm --dir "$root" exec node "${args[@]}" --report "$work/report.md"

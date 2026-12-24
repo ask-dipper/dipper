@@ -67,14 +67,14 @@ const FEATURES: readonly Known[] = [
   {
     name: "sources",
     about: "Dipper adds sources, saves their keys, and writes pipes.",
-    settings: ["DIPPER_PIPELINES_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR"],
+    settings: ["DIPPER_CONNECTORS_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR"],
     isSet: ({ sources }) => sources !== undefined,
   },
   {
     name: "release_notes",
-    about: "Dipper shows what newer Pipelines releases change.",
-    settings: ["DIPPER_PIPELINES_CHANGELOG"],
-    isSet: ({ pipelinesChangelog }) => pipelinesChangelog !== undefined,
+    about: "Dipper shows what newer Dipper Connectors releases change.",
+    settings: ["DIPPER_CONNECTORS_CHANGELOG"],
+    isSet: ({ connectorsChangelog }) => connectorsChangelog !== undefined,
   },
   {
     name: "code_runs",

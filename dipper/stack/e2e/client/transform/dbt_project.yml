@@ -1,4 +1,4 @@
-# The scratch client's own models: staging for its pipes, and marts on that and on the Pipelines
+# The scratch client's own models: staging for its pipes, and marts on that and on the Dipper Connectors
 # toolkit's staging models.
 name: e2e_client
 version: "0.1.0"
@@ -14,7 +14,7 @@ models:
   e2e_client:
     +meta:
       owner: Dipper end-to-end check
-    # The models on a pipe's raw tables. Pipelines stages only its own library's sources.
+    # The models on a pipe's raw tables. Dipper Connectors stages only its own library's sources.
     staging:
       +schema: staging
       +materialized: view

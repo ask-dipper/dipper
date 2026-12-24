@@ -122,7 +122,7 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
-  /** What draft.check and draft.check.get run, when Pipelines checks the kind's drafts. */
+  /** What draft.check and draft.check.get run, when Dipper Connectors checks the kind's drafts. */
   readonly check?: DraftCheck;
   /** What draft.preview runs, when the kind has a preview. */
   readonly preview?: DraftStep;

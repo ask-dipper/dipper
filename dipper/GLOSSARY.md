@@ -125,8 +125,11 @@ _Avoid_: vendor, bare "provider" where a data source could be meant
 A client's DuckLake store.
 _Avoid_: database, warehouse (for a single lake)
 
+**Dipper Connectors**:
+Dipper’s standard library of **pipes** and staging models for bringing data from outside tools into a warehouse.
+
 **Pipe**:
-A source connector in Pipelines that brings data from one outside tool into the warehouse.
+A loader that brings data from one outside tool into the warehouse. It can come from **Dipper Connectors** or be specific to one client.
 _Avoid_: pipeline, integration, sync
 
 **Connector**:

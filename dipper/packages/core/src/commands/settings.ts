@@ -65,7 +65,7 @@ function entryOf(
 export const settingsList = defineCommand({
   name: "settings.list",
   description:
-    "Lists every setting of the workspace: the week start, time zone, theme, Home's default numbers and refresh, AI models, providers and monthly limits, switched-off skills, alert hours and failure limits, dbt layers, and Pipelines' own settings. Each comes with what it does, its value now, what holds without one, and who may change it. A source's own settings are in source.list. Admins, developers, and Dipper's support account only.",
+    "Lists every setting of the workspace: the week start, time zone, theme, Home's default numbers and refresh, AI models, providers and monthly limits, switched-off skills, alert hours and failure limits, dbt layers, and Dipper Connectors' own settings. Each comes with what it does, its value now, what holds without one, and who may change it. A source's own settings are in source.list. Admins, developers, and Dipper's support account only.",
   input: NOTHING,
   output: Type.Object({ settings: Type.Array(SettingEntry) }),
   effects: "read",

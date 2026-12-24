@@ -1,5 +1,5 @@
 // source.data.remove: deleting what a source loaded, once it's off
-// (concept/connectors.md#removing-a-sources-data). Dipper names the source to Pipelines'
+// (concept/connectors.md#removing-a-sources-data). Dipper names the source to Dipper Connectors'
 // source_drop job, never a table: the job works out what is the source's and deletes it. Dipper
 // refuses first while client.yaml turns the source on, or a run of its jobs is queued or running.
 import Type from "typebox";
@@ -22,7 +22,7 @@ import { sourcesOf } from "../sources/setup.ts";
 import { activeRunReasons } from "../sources/active-runs.ts";
 import { sourceLoads } from "../sources/load-owner.ts";
 
-/** The source whose data goes, as Pipelines' source_drop names it, and how to tell it's done. */
+/** The source whose data goes, as Dipper Connectors' source_drop names it, and how to tell it's done. */
 interface Dropping {
   /** The library source's name, <source>.<connection> for a connection, or the pipe's name. */
   readonly name: string;
@@ -34,7 +34,7 @@ interface Dropping {
   readonly off: string;
 }
 
-/** A source from Pipelines' library, or one of the client's own pipes, published now or before. */
+/** A source from the connector library, or one of the client's own pipes, published now or before. */
 async function droppingOf(
   context: Context,
   source: string,
@@ -54,7 +54,7 @@ async function droppingOf(
   if ((await fileLog(context.repoDir, pipeFile(source))).length === 0) {
     throw new CommandError(
       "not_found",
-      `Pipelines' library has no source named ${source}, and the client repo never published a pipe by that name. source.list lists the sources.`,
+      `The connector library has no source named ${source}, and the client repo never published a pipe by that name. source.list lists the sources.`,
     );
   }
   const owns = (job: string) => job === pipeLoad(source);
@@ -74,12 +74,12 @@ async function mustBeOff(context: Context, { name, path, owns, off }: Dropping):
 }
 
 const NEXT =
-  "Pipelines' source_drop deletes its raw tables, its cleaned tables, the loader's record of where it stopped, its coverage, and Dagster's record of the days it loaded. run.wait waits for it. Its key stays saved until source.key.remove. Turned on again, it loads from the start, as far back as the tool still has its data.";
+  "Dipper Connectors' source_drop deletes its raw tables, its cleaned tables, the loader's record of where it stopped, its coverage, and Dagster's record of the days it loaded. run.wait waits for it. Its key stays saved until source.key.remove. Turned on again, it loads from the start, as far back as the tool still has its data.";
 
 export const sourceDataRemove = defineCommand({
   name: "source.data.remove",
   description:
-    "Deletes everything Pipelines keeps for a source that is off, for developers: its raw tables, its cleaned tables, the loader's record of where it stopped, its coverage, so its freshness is unknown again, and Dagster's record of the days it loaded. It starts Pipelines' source_drop job with the source's name, never a table's: drop is its run, which run.wait waits for. It can't be undone: turned on again, the source loads from the start, as far back as the tool still has its data. Its key stays saved until source.key.remove. For a client's own pipe, name the pipe, also once source.pipe.remove has unpublished it. Refused while client.yaml turns the source on, or while a run of its jobs is queued or running.",
+    "Deletes everything Dipper Connectors keeps for a source that is off, for developers: its raw tables, its cleaned tables, the loader's record of where it stopped, its coverage, so its freshness is unknown again, and Dagster's record of the days it loaded. It starts Dipper Connectors' source_drop job with the source's name, never a table's: drop is its run, which run.wait waits for. It can't be undone: turned on again, the source loads from the start, as far back as the tool still has its data. Its key stays saved until source.key.remove. For a client's own pipe, name the pipe, also once source.pipe.remove has unpublished it. Refused while client.yaml turns the source on, or while a run of its jobs is queued or running.",
   guidance:
     "Use when a developer asks to delete a source's data, or to start a source over, once it's off and they confirm: name what goes and say it can't be undone. It's the step after source.remove, or source.pipe.remove for a pipe, in removing a source completely. When it's refused, offer source.remove, source.pipe.remove, or run.cancel, as it says.",
   input: Type.Object(

@@ -75,7 +75,7 @@ These test different needs: bespoke visualization, expensive computation, shared
 | [Datasets and inputs](../concept/datasets.md) and [commands](../concept/commands.md) provide governed reads and checked operations. | A small app-facing interface, scoped to each app and viewer. An existing command is not automatically safe to expose. |
 | [Sandbox design](../concept/sandbox.md), [TypeScript runtime](../packages/core/src/sandbox/) and [Python bridge](../packages/data-core/src/dipper_data_core/sandbox/) cover isolated computations and command exchange. | Interactive function calls, structured results for an app rather than a chat answer, cancellation, latency and browser isolation. The spec defers custom **components**; a whole stateful app is a larger proposal. |
 | [Data stack](../concept/data-stack.md) describes Cube's read-only path, DuckLake and Snowflake. Dipper already uses Postgres for sign-ins. | Durable operational storage with its own ownership, backup and privacy rules. Existing Postgres availability does not establish that sign-in storage should hold app records. |
-| [Dagster conventions](dagster-conventions.md) and [connectors](../concept/connectors.md) separate Dipper commands from Pipelines jobs. Pipelines already ingests Klaviyo profiles and membership. | Managed warehouse publication is new. Inbound ingestion is not an outbound connector. Preserve standalone BI for clients without Pipelines. |
+| [Dagster conventions](dagster-conventions.md) and [connectors](../concept/connectors.md) separate Dipper commands from Dipper Connectors jobs. Dipper Connectors already ingests Klaviyo profiles and membership. | Managed warehouse publication is new. Inbound ingestion is not an outbound connector. Preserve standalone BI for clients without Dipper Connectors. |
 
 The existing sandbox design gives a useful baseline: a fresh restricted container, scratch space, no credentials or network, a command bridge and bounded resources. Its proposed starting limits (2 CPUs, 2 GB, 60 seconds, 100 commands, 10 MB of input rows and 1 MB back to the model) are **not** measured interactive app limits. Don't assume the deployed runtime implements every design goal or that a chat-oriented response format fits an interactive app.
 
@@ -89,7 +89,7 @@ Dipper chat and app shell: preview, identity, permissions, approvals
                 ├── private preferences and shared app records
                 ├── isolated Python functions with bounded inputs and results
                 ├── permitted Dipper commands and trusted confirmation UI
-                └── later: managed warehouse publication through Pipelines
+                └── later: managed warehouse publication through Dipper Connectors
 ```
 
 **Arbitrary code does not mean arbitrary access.** Let the agent compose its own modules, components and functions from a generous, pinned library catalog. Don't expose credentials, host files, arbitrary database connections, runtime package installation or unrestricted networking. Dipper's own design system and charts should be available but not compulsory.
@@ -143,7 +143,7 @@ segment_membership_history  segment_id, customer_id, entered_at, exited_at  (lat
 
 Dipper should own identifiers, validation, creation and modification history, conflict handling, backups, recovery and access policies. Decide how records behave when a source customer is deleted or merged. Saving a rule need not materialize a list of customer identities. Treat notes and free text as potentially sensitive too.
 
-For warehouse publication, examples are `dipper_apps_crm`, `dipper_apps_inventory_planner` and `dipper_apps_finance`, separate from raw, staging and analytics. Bind ownership to stable app IDs, not mutable display names. Publish only declared tables or queryable views; never give generated code the warehouse writer's credentials. Keep Cube read-only. Dipper would request a named job; Pipelines would implement the write. Check both repos' contract and conventions before designing that change.
+For warehouse publication, examples are `dipper_apps_crm`, `dipper_apps_inventory_planner` and `dipper_apps_finance`, separate from raw, staging and analytics. Bind ownership to stable app IDs, not mutable display names. Publish only declared tables or queryable views; never give generated code the warehouse writer's credentials. Keep Cube read-only. Dipper would request a named job; Dipper Connectors would implement the write. Check both repos' contract and conventions before designing that change.
 
 Test each backend independently for schema isolation, permissions, incremental updates and deletes, concurrent loads, interrupted jobs, repeat runs without duplication, reconciliation, recovery and cost. Keep app storage useful even when a workspace has only a read-only warehouse connection. A dedicated schema for published analytical results is not the same as the isolated scratch storage used to test an unpublished app.
 

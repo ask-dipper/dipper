@@ -1,4 +1,4 @@
-// Reads Pipelines' source_check runs from Dagster's GraphQL API (pipes/checks.ts): the run, and the
+// Reads Dipper Connectors' source_check runs from Dagster's GraphQL API (pipes/checks.ts): the run, and the
 // report its op leaves as metadata, the same way as a dbt draft's check (checks.ts).
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -6,7 +6,7 @@ import { PIPE_CHECK_TAGS, type CheckedTable, type PipeCheck } from "../pipes/che
 import { type CheckedRun, jsonOf, latestRun, reported, textOf } from "./checks.ts";
 import type { ReportEvent } from "./run-events.ts";
 
-/** A table as Pipelines reports it. */
+/** A table as Dipper Connectors reports it. */
 const ReportedTable = Type.Object({
   name: Type.String(),
   rows: Type.Integer(),

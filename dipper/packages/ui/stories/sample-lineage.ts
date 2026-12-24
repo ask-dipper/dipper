@@ -329,7 +329,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
 
 export const SAMPLE_LINEAGE_NO_DAGSTER: LineageGraph = {
   dagsterConnected: false,
-  dagsterWarning: "Dagster isn’t reachable — showing local dbt, Pipelines, and Cube links.",
+  dagsterWarning: "Dagster isn’t reachable — showing local dbt, Dipper Connectors, and Cube links.",
   nodes: SAMPLE_LINEAGE.nodes
     .filter((node) => node.layer !== "raw")
     .map(({ dagster: _dagster, ...rest }) => rest),

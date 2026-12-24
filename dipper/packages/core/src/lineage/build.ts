@@ -1,5 +1,5 @@
 // Builds Dipper's end-to-end lineage graph by combining Dagster assets/loads (when connected),
-// Pipelines staging tables, client dbt models, Cube models/views/coverage, drafts, and consumers.
+// Dipper Connectors staging tables, client dbt models, Cube models/views/coverage, drafts, and consumers.
 import type { Context } from "../command.ts";
 import type { Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
@@ -7,7 +7,7 @@ import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError, ifRefused } from "../errors.ts";
-import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
@@ -85,7 +85,7 @@ interface StagingRead {
   readonly warning?: string;
 }
 
-async function readPipelinesStaging(context: Context): Promise<StagingRead> {
+async function readConnectorStaging(context: Context): Promise<StagingRead> {
   if (context.sources === undefined) {
     return {};
   }
@@ -446,7 +446,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   const [
     relations,
     feeds,
-    pipelines,
+    connectors,
     clientYaml,
     meta,
     located,
@@ -457,7 +457,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   ] = await Promise.all([
     optionalMarts(context.repoDir),
     readFeeds(context.repoDir).catch(ifRefused(new Map<string, Feeds>(), "not_found")),
-    readPipelinesStaging(context),
+    readConnectorStaging(context),
     readClientYaml(context),
     visibleMeta(context),
     readModel(context.repoDir).catch(ifRefused<Located[]>([], "invalid_file")),
@@ -473,7 +473,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   const edges = new Map<string, LineageEdge>();
 
   addDbtNodes(nodes, relations, drafts);
-  addStagingNodes(nodes, pipelines.staging, clientYaml, referencedTableNames(feeds, dagster));
+  addStagingNodes(nodes, connectors.staging, clientYaml, referencedTableNames(feeds, dagster));
   const rawKeys = mergeDagsterNodes(nodes, dagster, context.now());
   addCubeNodes(nodes, {
     meta,
@@ -498,6 +498,6 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     edges: [...edges.values()].toSorted((a, b) => a.id.localeCompare(b.id)),
     dagsterConnected: dagster.connected,
     ...(dagster.warning === undefined ? {} : { dagsterWarning: dagster.warning }),
-    ...(pipelines.warning === undefined ? {} : { stagingWarning: pipelines.warning }),
+    ...(connectors.warning === undefined ? {} : { stagingWarning: connectors.warning }),
   };
 }

@@ -1,6 +1,6 @@
 // Remove a published pipe completely, in the order the agent follows
 // (concept/connectors.md#removing-a-source-completely): the cube on its mart, the models that
-// read it, the pipe itself, the data it loaded, and its key. Pipelines' drop jobs delete the
+// read it, the pipe itself, the data it loaded, and its key. Dipper Connectors' drop jobs delete the
 // tables, and each step waits for its drop and reads what the job said it deleted.
 import { finished, loadNamed } from "./shared.ts";
 import { at, listAt, textAt } from "./read.ts";

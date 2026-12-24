@@ -1,4 +1,4 @@
-// Pipelines' standard library of sources, read from the contract.json of the toolkit the client
+// Dipper's standard library of sources, read from the contract.json of the toolkit the client
 // pins (concept/connectors.md#the-standard-library): which sources client.yaml may turn on, the
 // settings each takes there, its settings file, and the form a person fills that file in with. A
 // contract older than OLDEST_TOOLKIT is refused, so everything read here is in every contract it takes.
@@ -7,7 +7,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import type { PipelineJobs } from "../loads/listable.ts";
-import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/pipelines-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/connector-jobs.ts";
 import { ifMissing } from "../repo/files.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
 import { requireEncryption } from "./encrypt.ts";
@@ -19,23 +19,23 @@ const Form = Type.Object({
   fields: Type.Array(KeyField),
 });
 
-/** A JSON Schema, as Pipelines publishes one. */
+/** A JSON Schema, as Dipper Connectors publishes one. */
 const Schema = Type.Record(Type.String(), Type.Unknown());
 
-/** One column of a table Pipelines publishes. */
+/** One column of a table Dipper Connectors publishes. */
 const StagingColumn = Type.Object({ name: Type.String(), type: Type.String() });
 
-/** The staging tables Pipelines builds from each source's loads, with every column. */
+/** The staging tables Dipper Connectors builds from each source's loads, with every column. */
 const Staging = Type.Object({
   schema: Type.String(),
   by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Array(StagingColumn))),
 });
 export type Staging = Static<typeof Staging>;
 
-/** The layout of contract.json Dipper reads, which Pipelines raises when it changes the layout. */
+/** The layout of contract.json Dipper reads, which Dipper Connectors raises when it changes the layout. */
 const FORMAT = 1;
 
-/** The parts of contract.json Dipper reads. Pipelines may add more. */
+/** The parts of contract.json Dipper reads. Dipper Connectors may add more. */
 const Contract = Type.Object({
   format: Type.Literal(FORMAT),
   staging: Staging,
@@ -125,7 +125,7 @@ export const TABLE = "<table>";
 export interface SourceSetup {
   /** The contract.json of the toolkit version the client pins. */
   readonly contract: string;
-  /** Pipelines' settings folder, as this machine sees it. */
+  /** Dipper Connectors' settings folder, as this machine sees it. */
   readonly settingsDir: string;
   /** The client repo, whose toolkit.env pins the toolkit version. */
   readonly repoDir: string;
@@ -139,7 +139,7 @@ const FASTEST: Readonly<Record<string, string>> = {
 
 /**
  * The cadences a lane allows, fastest first: from the lane's fastest cadence. A lane Dipper
- * doesn't know allows none, so it never offers a cadence Pipelines would reject.
+ * doesn't know allows none, so it never offers a cadence Dipper Connectors would reject.
  */
 function allowed(cadences: readonly string[], lane: string | undefined): string[] {
   if (lane === undefined) {
@@ -199,19 +199,19 @@ async function tooOld({ contract, repoDir }: SourceSetup): Promise<CommandError>
   if (pinned !== undefined && pinned !== NIGHTLY && byVersion(pinned, OLDEST_TOOLKIT) < 0) {
     return new CommandError(
       "not_set_up",
-      `This workspace runs Pipelines toolkit ${pinned}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. ${rest}`,
+      `This workspace runs Dipper Connectors ${pinned}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. ${rest}`,
     );
   }
   return new CommandError(
     "not_set_up",
-    `The contract at ${contract} is from a Pipelines toolkit before ${OLDEST_TOOLKIT}, the oldest Dipper's source and load commands can use. Point DIPPER_PIPELINES_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. ${rest}`,
+    `The contract at ${contract} is from a version of Dipper Connectors before ${OLDEST_TOOLKIT}, the oldest Dipper's source and load commands can use. Point DIPPER_CONNECTORS_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. ${rest}`,
   );
 }
 
 function unknownFormat(format: number): CommandError {
   return new CommandError(
     "not_set_up",
-    `This workspace's Pipelines toolkit writes contract.json in format ${String(format)}, and this version of Dipper reads only format ${String(FORMAT)}. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.`,
+    `This version of Dipper Connectors writes contract.json in format ${String(format)}, and this version of Dipper reads only format ${String(FORMAT)}. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.`,
   );
 }
 
@@ -219,11 +219,14 @@ function unknownFormat(format: number): CommandError {
 async function readContract(setup: SourceSetup): Promise<Contract> {
   const text = await readFile(setup.contract, "utf8").catch(ifMissing(undefined));
   if (text === undefined) {
-    throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
+    throw new CommandError(
+      "not_set_up",
+      `There is no Dipper Connectors contract at ${setup.contract}.`,
+    );
   }
   const value = parsedJson(text);
   if (value === undefined) {
-    throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
+    throw new CommandError("upstream", "Dipper Connectors' contract.json isn't JSON.");
   }
   if (Value.Check(Formatted, value) && value.format !== FORMAT) {
     throw unknownFormat(value.format);
@@ -232,7 +235,10 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     throw await tooOld(setup);
   }
   if (!Value.Check(Contract, value)) {
-    throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
+    throw new CommandError(
+      "upstream",
+      "Dipper Connectors' contract.json lacks the sources Dipper reads.",
+    );
   }
   return value;
 }
@@ -274,7 +280,7 @@ export async function readClientSettings(
   return (await readContract(setup)).client_yaml.settings;
 }
 
-/** Pipelines' rules for a pipe's Python: the modules its code may import. */
+/** Dipper Connectors' rules for a pipe's Python: the modules its code may import. */
 export interface PipeCodeRules {
   readonly imports: readonly string[];
 }
@@ -297,7 +303,7 @@ export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRul
   return (await readContract(setup)).client_pipes.python;
 }
 
-/** The tables Pipelines publishes for each source. */
+/** The tables Dipper Connectors publishes for each source. */
 export async function readStaging(setup: SourceSetup): Promise<Staging> {
   return (await readContract(setup)).staging;
 }
@@ -306,7 +312,7 @@ export function unknownSource(presets: readonly Preset[], source: string): never
   const names = presets.map((each) => each.source).join(", ");
   throw new CommandError(
     "not_found",
-    `Pipelines' library has no source named ${source}. It has ${names}.`,
+    `The connector library has no source named ${source}. It has ${names}.`,
   );
 }
 

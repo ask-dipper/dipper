@@ -102,9 +102,9 @@ export const dbtCleanupList = defineCommand({
 export const dbtCleanup = defineCommand({
   name: "dbt.cleanup",
   description:
-    "Deletes the warehouse table or view a removed dbt model left behind, for Developers. Refused unless the client repo records its removal and no model, snapshot, or cube reads it. Starts Pipelines’ dbt_model_drop with the model name, never a table name or SQL. Returns its run, which run.wait waits for. Changes no files.",
+    "Deletes the warehouse table or view a removed dbt model left behind, for Developers. Refused unless the client repo records its removal and no model, snapshot, or cube reads it. Starts Dipper Connectors’ dbt_model_drop with the model name, never a table name or SQL. Returns its run, which run.wait waits for. Changes no files.",
   guidance:
-    "Use when a Developer asks to retry table cleanup after dbt.remove reports dropProblem, or to clean up a dbt model already removed in a commit. Ask first: say which model’s leftover warehouse table or view will be permanently deleted. If Dagster lacks dbt_model_drop, say the client’s Pipelines stack must be updated before retrying. Do not use SQL or try dbt.remove again.",
+    "Use when a Developer asks to retry table cleanup after dbt.remove reports dropProblem, or to clean up a dbt model already removed in a commit. Ask first: say which model’s leftover warehouse table or view will be permanently deleted. If Dagster lacks dbt_model_drop, say the client’s Dipper Connectors stack must be updated before retrying. Do not use SQL or try dbt.remove again.",
   input: Type.Object({ model: ModelName }, { additionalProperties: false }),
   output: ModelCleanup,
   effects: "write",

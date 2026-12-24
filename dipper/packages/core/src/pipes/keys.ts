@@ -1,6 +1,6 @@
 // A custom pipe's key (concept/connectors.md#the-key): entered in the same form as a preset's, with
 // a field for each setting the draft's sign-in names, and bound to the draft's hosts. Its file is
-// <pipe>.json in Pipelines' settings folder, beside the presets' own.
+// <pipe>.json in Dipper Connectors' settings folder, beside the presets' own.
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import { hasRole } from "../access/access.ts";
@@ -61,7 +61,7 @@ export function mustNotShadow(presets: readonly Preset[], pipe: string): void {
   if (taken !== undefined) {
     throw new CommandError(
       "invalid_input",
-      `${pipe} is taken by Pipelines' library (${taken.source}, ${taken.file}). Name the pipe something else.`,
+      `${pipe} is taken by the connector library (${taken.source}, ${taken.file}). Name the pipe something else.`,
     );
   }
 }
@@ -90,7 +90,7 @@ export async function findPresetOrPipe(
 /**
  * A published pipe's key form, from the pipe's own file: a field for each setting its sign-in
  * names, bound to its hosts. Undefined for a pipe that takes no key, or whose file breaks
- * Pipelines' rules, since its hosts can't be trusted.
+ * Dipper Connectors' rules, since its hosts can't be trusted.
  */
 async function publishedPreset(context: Context, pipe: string): Promise<Preset | undefined> {
   if (!Value.Check(PipeName, pipe)) {

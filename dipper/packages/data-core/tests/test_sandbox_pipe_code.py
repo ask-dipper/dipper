@@ -1,4 +1,4 @@
-"""Trying a pipe's Python offline: saved pages answer its requests, under Pipelines' rules."""
+"""Test a pipe offline with saved pages under the same rules as Dipper Connectors."""
 
 import io
 import json

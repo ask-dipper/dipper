@@ -1,6 +1,6 @@
 {# Acme builds every reporting table in one dbt build, with one writer. A load
    can finish during the build: never read the live source times on success. #}
-{# Acme's serving project has no DBT_NAMESPACE. In particular a Pipelines
+{# Acme's serving project has no DBT_NAMESPACE. In particular a Dipper Connectors
    draft check sets its own namespace even for a successful full build. #}
 {% macro acme_publication() %}
     {{ return(execute and flags.WHICH == 'build' and target.name == 'lake'

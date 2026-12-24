@@ -1,6 +1,6 @@
 // What is Google Sheets' own about listing a connection's tables
 // (concept/connectors.md#the-tables-of-a-connection). client.yaml names a tab by its ID, which a
-// rename leaves as it was and which a person rarely knows, so Pipelines' google_sheets_tabs job
+// rename leaves as it was and which a person rarely knows, so Dipper Connectors' google_sheets_tabs job
 // lists a spreadsheet's tabs. The job reads with the key of the connection Dipper names, reads no
 // cells, and Dipper holds no Google key. Everything else about a tab is a table like any other
 // (table-change.ts).
@@ -27,7 +27,7 @@ function spreadsheetOf(given: string | undefined): string {
   return spreadsheetId;
 }
 
-/** A tab as Pipelines reports it. */
+/** A tab as Dipper Connectors reports it. */
 const Reported = Type.Array(Type.Object({ tab_id: Type.Integer(), title: Type.String() }));
 
 /** A spreadsheet's tabs, each with the settings that list it as a table of the connection. */

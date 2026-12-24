@@ -3,9 +3,9 @@
 useDefault = true
 
 [[allowlists]]
-description = "Pipelines' documented offline fixture password"
-# Its path before and after Pipelines moved into this repo.
-paths = ['''^(pipelines/)?deploy/compose/\.env\.local\.example$''']
+description = "Dipper Connectors' documented offline fixture password"
+# Scan history under the original and current paths.
+paths = ['''^((pipelines|connectors)/)?deploy/compose/\.env\.local\.example$''']
 regexTarget = "line"
 regexes = ['''^\s*DOCS_PASSWORD_HASH=''']
 condition = "AND"

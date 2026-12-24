@@ -1,4 +1,4 @@
-// Starts Pipelines' drop jobs (drop-runner.ts) for the commands that own them: source.data.remove, and
+// Starts Dipper Connectors' drop jobs (drop-runner.ts) for the commands that own them: source.data.remove, and
 // the discards, publishes, and removes that leave a scratch build or a table behind.
 import type { Context } from "../command.ts";
 import type { Drop } from "./drop-runner.ts";

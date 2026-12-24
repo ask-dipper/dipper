@@ -1,6 +1,6 @@
 // source.set and source.table.set (concept/connectors.md#changing-a-sources-settings): the settings
 // in client.yaml of a source that is on, or of one table it lists. The commands are the same for
-// every source: Pipelines' contract says what each takes.
+// every source: Dipper Connectors' contract says what each takes.
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { Load } from "../loads/runner.ts";
@@ -33,7 +33,7 @@ const changed = {
 const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
 
 const HOW =
-  "Checks the result against the shape Pipelines publishes, commits client.yaml as you, and has Dagster read it again. If Dagster can't, Dipper puts the settings back. What is loaded already stays as it is.";
+  "Checks the result against the shape Dipper Connectors publishes, commits client.yaml as you, and has Dagster read it again. If Dagster can't, Dipper puts the settings back. What is loaded already stays as it is.";
 
 export const sourceSet = defineCommand({
   name: "source.set",

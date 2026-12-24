@@ -245,7 +245,7 @@ async function sourceTarget(
       ? loadNameForTable(placement, first)
       : placement.loads[0];
   if (load === undefined) {
-    throw new CommandError("upstream", `Pipelines' contract names no load for ${label}.`);
+    throw new CommandError("upstream", `Dipper Connectors' contract names no load for ${label}.`);
   }
   const running = { jobs: sourceLoads(placement, blocks).jobs(presets) };
   return { placement, path, label, load, text, blocks, running };

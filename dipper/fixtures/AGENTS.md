@@ -15,8 +15,8 @@ repo.
 - `apps/`, `hubs/`, `skills/`, `themes/`, `events.yaml`, `terms.yml`: what a client publishes.
 - `model/cubes/`: the Cube model, which `cube.js` loads.
 - `transform/`: the dbt project that builds Acme's marts from its staging tables.
-- `generator/`: makes Acme's synthetic data in the shapes of Pipelines' staging tables
-  (`staging-contract.json`), so nothing here needs Pipelines or a source key.
+- `generator/`: makes Acme's synthetic data in the shapes of Dipper Connectors' staging tables
+  (`staging-contract.json`), so nothing here needs Dipper Connectors or a source key.
 
 ## Changing it
 

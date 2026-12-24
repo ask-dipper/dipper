@@ -1,21 +1,23 @@
 # Release Dipper
 
-This repo releases two products, each with its own version, changelog and pin. Neither release
-waits for the other's checks.
+Dipper’s app and its standard connector library have separate release schedules. A workspace
+can upgrade one without changing the other. Each has a version, changelog and pin.
 
-| | Dipper | Pipelines |
+| | Dipper app | Dipper Connectors |
 | --- | --- | --- |
-| Files | `dipper/` | `pipelines/` |
-| Version and changelog | [`dipper/VERSION`](../VERSION), [`dipper/CHANGELOG.md`](../CHANGELOG.md) | [`pipelines/VERSION`](../../pipelines/VERSION), [`pipelines/CHANGELOG.md`](../../pipelines/CHANGELOG.md) |
-| Stable tag | `v<version>` | `pipelines-v<version>` |
-| Nightly tag | `nightly` | `pipelines-nightly` |
-| Workflow | `dipper.yml` | `pipelines.yml` |
+| Files | `dipper/` | `connectors/` |
+| Version and changelog | [`dipper/VERSION`](../VERSION), [`dipper/CHANGELOG.md`](../CHANGELOG.md) | [`connectors/VERSION`](../../connectors/VERSION), [`connectors/CHANGELOG.md`](../../connectors/CHANGELOG.md) |
+| Stable tag | `v<version>` | `connectors-v<version>` |
+| Nightly tag | `nightly` | `connectors-nightly` |
+| Workflow | `dipper.yml` | `connectors.yml` |
 | A client's pin | `DIPPER_VERSION` in `dipper.env` | `TOOLKIT_VERSION` in `toolkit.env` |
 
-A change goes in the changelog of the product it changes. GitHub's "Latest" badge is always
-Dipper's. The rest of this page is about Dipper; Pipelines' rules are in its
-[engineering standards](../../pipelines/engineering-standards.md#containers-and-releases), and
-[new-client.md](new-client.md#pin-a-toolkit-version) says how to pin and build a toolkit.
+Update the changelog for each part you change. GitHub’s “Latest” badge marks the app release.
+Older connector releases keep their `pipelines-v<version>` tags and original folder.
+The app pin determines which [host settings](new-client.md#move-to-dipper-connectors)
+a restart uses. Migrate those settings when upgrading the app, one workspace at a time.
+See the [library’s release rules](../../connectors/engineering-standards.md#containers-and-releases)
+and [how to pin a connector version](new-client.md#pin-a-toolkit-version).
 
 Dipper ships two ways. **Stable** is a numbered release that passed the full release checks.
 **Nightly** is the latest push to `main` that passed the checks for its changes. New clients
@@ -87,8 +89,8 @@ entries, even if the last push was days ago, the workflow:
    `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
 A push does not cancel a stable run. If Dipper's own files change on `main` during its checks, the
-next scheduled or manual run releases the changes together. A push that changed only `pipelines/`,
-such as a Pipelines release, doesn't hold Dipper's back: `scripts/release-push.sh` puts the release
+next scheduled or manual run releases the changes together. A push that changed only `connectors/`,
+such as a connector release, doesn't hold Dipper's back: `scripts/release-push.sh` puts the release
 commit on `main` as it is then. With no pending entries there is no new version. The schedule still
 runs all unit tests if Dipper's own files changed in the past 25 hours.
 
@@ -100,20 +102,20 @@ Each GitHub release starts with what the upgrade takes: **restart only**, when e
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
 first. The changes follow.
 
-The two products meet at Pipelines' `contract.json`. On each push to `main` that changes
-`pipelines/`, a Markdown file or the code that reads the contract, the
+The app reads the library’s `contract.json`. On each push to `main` that changes
+`connectors/`, a Markdown file or the code that reads the contract, the
 [contract workflow](../../.github/workflows/contract.yml) checks that Dipper can use the contract as
 it is there. No release waits for that, because a client runs the contract of the
-Pipelines version it pins. Dipper's own unit tests read released contracts from their tags, from
+connector version it pins. Dipper's own unit tests read released contracts from their tags, from
 `OLDEST_TOOLKIT` (`packages/core/src/toolkit/releases.ts`) to `NEWEST_CHECKED`
 (`packages/core/src/test/released-contracts.ts`), and check that the release before those is refused
-with a clear message. The upper end is there so that a Pipelines release can't stop a Dipper one.
+with a clear message. The upper end is there so that a connector release can't stop a Dipper one.
 The contract workflow covers the releases after it: when it passes on them, raise `NEWEST_CHECKED`
 to the latest. Raising `OLDEST_TOOLKIT` is a breaking change with an upgrade step. A job that only a
 later toolkit has goes in `JOBS_SINCE` (`packages/core/src/test/contract.ts`) with that version.
 
 The contract workflow also runs `pnpm check:links`, which checks the links from Dipper's docs into
-`pipelines/`. The Dipper workflow leaves those out, so a file or heading renamed in Pipelines can't
+`connectors/`. The Dipper workflow leaves those out, so a file or heading renamed in the library can't
 hold back a Dipper release. When it fails, fix the link.
 
 The release commit lands on `main` after your PR merges. Update your branch from `main` before
@@ -121,7 +123,7 @@ opening the next PR.
 
 ## Pin and upgrade a client
 
-A client's repo pins the Dipper version it runs in `dipper.env`, beside the Pipelines pin in
+A client's repo pins the Dipper version it runs in `dipper.env`, beside the connector pin in
 `toolkit.env`:
 
 ```sh
@@ -161,7 +163,7 @@ start and names the one that runs, from the lock `web.lock` in the client's data
 `~/.dipper/clients/<client>/`. A lock left by a server that stopped doesn't count. Acme takes no
 lock, so each worktree can run its own.
 
-A client's Dipper stack starts again after its machine restarts, like its Pipelines stack, and its
+A client's Dipper stack starts again after its machine restarts, like its connector stack, and its
 live web service waits for it ([new-client.md](new-client.md#run-the-live-web-app-as-a-service)).
 A client gets this from the first release that has it, at its next `pnpm client:restart`.
 
@@ -175,7 +177,7 @@ recovery, remove its checkout with `git worktree remove ~/.dipper/releases/<vers
 ### Run a nightly build
 
 Prefer stable for clients. Try changes on Acme first. Nightly can include breaking changes
-and has passed only the checks selected for each push. The Dipper and Pipelines pins are
+and has passed only the checks selected for each push. The app and connector pins are
 independent.
 
 1. On the client's host, make sure the Dipper checkout you run `pnpm client:restart` from
@@ -245,5 +247,5 @@ go on, so a client made before the host pin keeps running until it is pinned. To
 commit it there. To move a client, stop it on the old machine, change `DIPPER_HOST`, commit it,
 and start it on the new one.
 
-The pin is a file of its own, not a line in `toolkit.env`, because `toolkit.env` belongs to
-Pipelines: its `./check` and Compose read it, and Pipelines reads nothing of Dipper's.
+The host pin lives in `dipper.env`. The connector library’s `./check` and Compose read
+`toolkit.env` without needing any app settings.

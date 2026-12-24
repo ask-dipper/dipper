@@ -93,4 +93,4 @@ from the tables people read. You publish it like any other draft.
   has at least one reporting table) and choose **Clean up removed model…** when
   it’s offered. Check the table name and confirm. Dipper blocks the cleanup if
   anything still reads the table. If the cleanup run isn’t supported, ask
-  whoever hosts your workspace to update Pipelines.
+  whoever hosts your workspace to update Dipper Connectors.

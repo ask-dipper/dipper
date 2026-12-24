@@ -7,12 +7,12 @@ export const ToolkitRelease = Type.Object({
     description: "Whether a note starts with Breaking:, a change to act on before upgrading.",
   }),
   notes: Type.String({
-    description: "The release's notes as Pipelines wrote them, each with its upgrade step.",
+    description: "The release's notes as Dipper Connectors wrote them, each with its upgrade step.",
   }),
 });
 export type ToolkitRelease = Static<typeof ToolkitRelease>;
 
-export const PipelinesVersion = Type.Object({
+export const ConnectorsVersion = Type.Object({
   pinned: Type.String({
     description: "The version the client repo's toolkit.env pins, or nightly.",
   }),
@@ -34,12 +34,12 @@ export const PipelinesVersion = Type.Object({
     }),
   ),
 });
-export type PipelinesVersion = Static<typeof PipelinesVersion>;
+export type ConnectorsVersion = Static<typeof ConnectorsVersion>;
 
 export const StackInfo = Type.Object({
   dipper: Type.String({
     description: "The Dipper release running this workspace.",
   }),
-  pipelines: Type.Optional(PipelinesVersion),
+  connectors: Type.Optional(ConnectorsVersion),
 });
 export type StackInfo = Static<typeof StackInfo>;

@@ -84,18 +84,18 @@ function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
 
 export function SqlSource({
   source,
-  fromPipelines,
+  fromConnectors,
 }: {
   readonly source: Load<ModelSql>;
-  readonly fromPipelines: boolean;
+  readonly fromConnectors: boolean;
 }): ReactNode {
   return (
     <Loaded load={source} skeleton={<TableSkeleton />} heading="Couldn’t load the SQL.">
       {(found) =>
         found === null ? (
           <p className="py-6 text-[13px] text-fg-2">
-            {fromPipelines
-              ? "Pipelines manages this staging table. Its SQL isn’t in this workspace’s dbt project."
+            {fromConnectors
+              ? "Dipper Connectors manages this staging table. Its SQL isn’t in this workspace’s dbt project."
               : "This model has no SQL file in the workspace’s dbt project."}
           </p>
         ) : (

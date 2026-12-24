@@ -132,11 +132,11 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "source.data.remove": always(
     (fields) => `Delete the data ${sourceNamed(fields)} loaded?`,
-    "Pipelines deletes its raw tables, its cleaned tables, its record of where it stopped, and its freshness. It can't be undone: turned on again, it loads from the start, as far back as the tool still has its data. Its key stays.",
+    "Dipper Connectors deletes its raw tables, its cleaned tables, its record of where it stopped, and its freshness. It can't be undone: turned on again, it loads from the start, as far back as the tool still has its data. Its key stays.",
   ),
   "source.key.remove": always(
     (fields) => `Remove the key for ${sourceNamed(fields)}?`,
-    "Dipper deletes it from Pipelines' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
+    "Dipper deletes it from Dipper Connectors' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
   ),
   "source.schedule.add": always(
     (fields) =>

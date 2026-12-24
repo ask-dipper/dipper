@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -13,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { REPO, ROOT } from "./files.ts";
 
-const THEIR_HOOK = "pipelines/.githooks/pre-commit";
+const THEIR_HOOK = "connectors/.githooks/pre-commit";
 let work: string;
 let repo: string;
 
@@ -47,7 +48,8 @@ function recorded(name: string): string {
 }
 
 beforeEach(() => {
-  work = mkdtempSync(join(tmpdir(), "dipper-commit-"));
+  // Compare the physical path Git reports, including on hosts where /var is a symlink.
+  work = realpathSync(mkdtempSync(join(tmpdir(), "dipper-commit-")));
   repo = join(work, "repo");
   write(join(work, ".gitconfig"), "[user]\nname = Dipper Test\nemail = test@example.com\n");
   for (const tool of ["gitleaks", "node", "uv"]) {
@@ -75,8 +77,8 @@ afterEach(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-test("Pipelines' files go through its hook, and stay out of ours", () => {
-  const { status, stderr } = commit(repo, "pipelines/a.py", "dipper/b.ts");
+test("Dipper Connectors' files go through its hook, and stay out of ours", () => {
+  const { status, stderr } = commit(repo, "connectors/a.py", "dipper/b.ts");
   expect([status, stderr]).toEqual([0, ""]);
   expect(recorded("theirs")).toBe(`${repo}\n`);
   expect(recorded("formatted")).toContain(" b.ts");
@@ -93,18 +95,18 @@ test("workflows and issue forms at the root are formatted as check:format does",
   );
 });
 
-test("a commit without Pipelines' files leaves its hook alone", () => {
+test("a commit without Dipper Connectors' files leaves its hook alone", () => {
   expect(commit(repo, "dipper/b.ts").status).toBe(0);
   expect(recorded("theirs")).toBe("");
 });
 
-test("a file Pipelines' hook refuses is not committed", () => {
+test("a file Dipper Connectors' hook refuses is not committed", () => {
   write(join(repo, THEIR_HOOK), "#!/bin/sh\nexit 1\n");
-  expect(commit(repo, "pipelines/a.py").status).toBe(1);
+  expect(commit(repo, "connectors/a.py").status).toBe(1);
   expect(git(repo, "log", "-1", "--format=%s").stdout).toBe("Start\n");
 });
 
-test("a file at the root goes through neither product's hook", () => {
+test("a file at the root goes through neither folder's hook", () => {
   expect(commit(repo, "README.md").status).toBe(0);
   expect([recorded("theirs"), recorded("formatted")]).toEqual(["", ""]);
 });
@@ -115,10 +117,10 @@ test.each(["repo", "linked"])("commits what was staged and nothing else, in %s",
   if (name === "linked") {
     git(repo, "worktree", "add", "--quiet", cwd);
   }
-  expect(commit(cwd, ".github/a.yml", "dipper/b.ts", "pipelines/a.py").status).toBe(0);
+  expect(commit(cwd, ".github/a.yml", "dipper/b.ts", "connectors/a.py").status).toBe(0);
   expect(recorded("theirs")).toBe(`${cwd}\n`);
   const committed = () => git(cwd, "show", "--format=", "--name-only", "HEAD").stdout;
-  expect(committed()).toBe(".github/a.yml\ndipper/b.ts\npipelines/a.py\n");
+  expect(committed()).toBe(".github/a.yml\nconnectors/a.py\ndipper/b.ts\n");
   expect(git(cwd, "show", "HEAD:.github/a.yml").stdout).toBe("formatted\n");
   write(join(cwd, "dipper/b.ts"), "again\n");
   expect(git(cwd, "commit", "--quiet", "--message", "Named", "dipper/b.ts").status).toBe(0);

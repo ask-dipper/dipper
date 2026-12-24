@@ -1,4 +1,4 @@
-# Each product's folder has a .gitignore of its own. These are for any folder.
+# The app and connector library have their own .gitignore files. These rules apply everywhere.
 .env
 .env.*
 !.env.example

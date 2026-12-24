@@ -47,7 +47,7 @@ Developers see a layer bar above the table to step beneath the cubes:
   directly to upstream tables or downstream cubes. If a removed model still has
   a leftover table, **Clean up removed model…** appears here too.
 - **Staging:** Your staging and intermediate models plus the cleaned tables
-  Pipelines provides for each connected source.
+  Dipper Connectors provides for each connected source.
 - **Raw tables:** The exact rows a source load wrote before any cleaning. Switch
   between **rows**, **columns** and **lineage**, or pick another table or load
   from the heading.
@@ -79,7 +79,7 @@ naming them.
   hidden until Dagster is connected.
 - **Lineage says load health is hidden.** Dipper couldn’t read your loads, so
   it doesn’t mark any source as failed or stale. The notice says why, such as
-  a Pipelines toolkit that needs an upgrade.
+  a version of Dipper Connectors that needs an upgrade.
 - **A calculated metric has no column in Cubes rows.** Ratios, averages and
   unique counts can’t be calculated on a single row, so Dipper lists them under
   the **columns** panel instead. Use chat or an app to see their totals.

@@ -83,9 +83,9 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
-      "Say which Dipper and Pipelines versions run this workspace and which features are set up, and update its database.",
+      "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
     toolkit:
-      "Say which Pipelines toolkit version the workspace runs and what newer versions change.",
+      "Say which Dipper Connectors version the workspace runs and what newer versions change.",
     dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),

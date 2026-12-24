@@ -74,7 +74,7 @@ change while nothing is loaded: Dipper says how to start the source over.
   [move its start earlier](load-history.md). For any other, ask Dipper to start
   it over: turn it off, delete what it loaded, and turn it on again with an
   earlier date.
-- **You’re told your Pipelines toolkit is too old.** Dipper’s source and load
+- **Dipper Connectors needs an update.** Dipper’s source and load
   commands need a newer version of the loading service. Ask whoever hosts your
   workspace to update it. Your queries and apps still work.
 - **You want to back out.** [Turn off or remove the source](remove-a-source.md).

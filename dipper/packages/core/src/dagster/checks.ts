@@ -1,4 +1,4 @@
-// Reads Pipelines' dbt_check runs from Dagster's GraphQL API (dbt/checks.ts): the run, and the
+// Reads Dipper Connectors' dbt_check runs from Dagster's GraphQL API (dbt/checks.ts): the run, and the
 // report its op leaves as metadata, on its output when the check passed and on its failure when
 // it didn't. client.ts asks; this file says what to ask and reads the reply.
 import Type, { type Static } from "typebox";
@@ -90,7 +90,7 @@ export async function readCheck(
   throw new CommandError("upstream", "The check's event limit was reached before its report.");
 }
 
-/** A node as Pipelines reports it, with nulls for what doesn't apply. */
+/** A node as Dipper Connectors reports it, with nulls for what doesn't apply. */
 const ReportedNode = Type.Object({
   node: Type.String(),
   status: Type.String(),
@@ -99,10 +99,10 @@ const ReportedNode = Type.Object({
   message: Nullable(Type.String()),
 });
 
-/** Where a node's message is cut: past a contract's mismatch table, as Pipelines cuts it. */
+/** Where a node's message is cut: past a contract's mismatch table, as Dipper Connectors cuts it. */
 const MAX_NODE_MESSAGE = 4000;
 
-/** The report's nodes, or none where it isn't as Pipelines writes it. */
+/** The report's nodes, or none where it isn't as Dipper Connectors writes it. */
 function nodesOf(parsed: unknown): CheckNode[] {
   if (!Value.Check(Type.Array(ReportedNode), parsed)) {
     return [];

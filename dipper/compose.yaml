@@ -4,7 +4,7 @@
 # the made-up client in fixtures/client, whose settings and lake stack/acme.compose.yaml adds.
 # stack/client.sh names each client's stack and picks its ports, so stacks run side by side. It
 # sets DIPPER_RESTART to unless-stopped for a client, so Docker starts its stack again after the
-# machine restarts, as it does Pipelines'. Acme's stays stopped.
+# machine restarts, as it does Dipper Connectors'. Acme's stays stopped.
 name: dipper
 
 services:

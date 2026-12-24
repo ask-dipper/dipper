@@ -29,7 +29,7 @@ import { listedModels, type Around, type Listed } from "./model-view.ts";
 
 type Layer = "cubes" | "models" | "staging" | "raw";
 
-/** The client's dbt models, and with Pipelines' cleaned tables, every model each layer lists. */
+/** The client's dbt models, and with Dipper Connectors' cleaned tables, every model each layer lists. */
 export type KnownModels = Pick<Around, "models" | "listed">;
 
 interface Known {

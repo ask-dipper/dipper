@@ -1,5 +1,5 @@
 // One model on the Data page's Models or Staging layer: its heading, which picks another model, where it
-// comes from and goes to, and its columns as dbt or Pipelines describes them, or its first rows.
+// comes from and goes to, and its columns as dbt or Dipper Connectors describes them, or its first rows.
 // A model with a draft carries the Draft mark, and shows the draft's columns and changes.
 import { BrushCleaningIcon, LayersIcon } from "lucide-react";
 import type { ListedDraft, ModelColumn, ModelRows, ModelSql } from "@dipper/core/browser";
@@ -128,7 +128,7 @@ function ViewBody(
     return <LineagePanel target={{ kind: "model", name: props.model.name }} api={props.api} />;
   }
   if (view === "sql") {
-    return <SqlSource source={reads.sql} fromPipelines={props.model.source !== undefined} />;
+    return <SqlSource source={reads.sql} fromConnectors={props.model.source !== undefined} />;
   }
   if (view === "rows") {
     return <Rows rows={reads.rows} />;

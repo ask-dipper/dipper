@@ -48,7 +48,7 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     "restart",
     {
       usage: "restart <client> [--nightly-commit <full SHA>]",
-      about: "Restart a client's Pipelines, stack, and web app at the releases it pins.",
+      about: "Restart a client's Dipper Connectors, stack, and web app at the releases it pins.",
       run: ["stack/restart.sh"],
     },
   ],

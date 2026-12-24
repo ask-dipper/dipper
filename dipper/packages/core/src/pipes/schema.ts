@@ -1,8 +1,8 @@
 // What source.pipe.draft takes (concept/connectors.md#the-draft): a custom pipe, as dlt's REST API
-// settings for the tool and the hosts it may reach, which Pipelines reads from pipes/<pipe>.yaml in
+// settings for the tool and the hosts it may reach, which Dipper Connectors reads from pipes/<pipe>.yaml in
 // the client repo. Settings first: a resource names a Python function only where the settings fall
-// short, and its code goes in pipes/<pipe>.py (code.ts). These are Pipelines' own rules (ADRs 0049
-// and 0051), checked here so a draft fails before its check does; Pipelines checks them again when
+// short, and its code goes in pipes/<pipe>.py (code.ts). These are Dipper Connectors' own rules (ADRs 0049
+// and 0051), checked here so a draft fails before its check does; Dipper Connectors checks them again when
 // it reads the files.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -132,7 +132,7 @@ export const PipeDraft = Type.Object(
         {
           additionalProperties: false,
           description:
-            "The key form's settings the code may name as http.setting(<name>). Pipelines fills each in as it sends the request: the code never holds a key.",
+            "The key form's settings the code may name as http.setting(<name>). Dipper Connectors fills each in as it sends the request: the code never holds a key.",
         },
       ),
     ),
@@ -141,7 +141,7 @@ export const PipeDraft = Type.Object(
         minLength: 1,
         maxLength: MAX_CODE,
         description:
-          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since=None), that yields rows as dicts or lists of dicts. since is the cursor's last value. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Pipelines to the pipe's hosts with the pipe's sign-in, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Pipelines allows.",
+          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since=None), that yields rows as dicts or lists of dicts. since is the cursor's last value. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Dipper Connectors to the pipe's hosts with the pipe's sign-in, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Dipper Connectors allows.",
       }),
     ),
   },

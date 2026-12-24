@@ -1,5 +1,5 @@
 // Reads and changes the workspace's settings (concept/settings.md#every-setting-is-a-command). A
-// change writes one file, checks the whole file as Dipper and Pipelines would read it, and commits
+// change writes one file, checks the whole file as Dipper and Dipper Connectors would read it, and commits
 // as the person. client.yaml goes through Dagster too, and back as it was when Dagster refuses it.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
@@ -280,7 +280,7 @@ function mustKnow(context: Context, chosen: readonly Setting[]): void {
   if (unknown !== undefined && context.loads === undefined) {
     throw new CommandError(
       "not_set_up",
-      `Only Pipelines knows what ${unknown.key} may be, and there is no Dagster here to check it. Set DIPPER_DAGSTER_URL.`,
+      `Only Dipper Connectors knows what ${unknown.key} may be, and there is no Dagster here to check it. Set DIPPER_DAGSTER_URL.`,
     );
   }
 }

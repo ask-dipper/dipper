@@ -16,7 +16,7 @@ const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8
 /** This machine's short host name, which a new client's repo names as the one it runs on. */
 const HOST = hostname().split(".")[0] ?? "";
 
-/** The toolkit release a new client pins: Pipelines' latest, which `pnpm client:new` reads. */
+/** The toolkit release a new client pins: Dipper Connectors' latest, which `pnpm client:new` reads. */
 const TOOLKIT = "8.1.0";
 
 const ASKED = { timezone: "America/Los_Angeles", admin: "dev@beta.com", offset: "7" };
@@ -98,7 +98,7 @@ describe("pinProblem", () => {
 });
 
 describe("makeClientRepo", () => {
-  it("writes what Pipelines and Dipper each read, and commits it once as the admin", async () => {
+  it("writes what the connector library and the app each read, and commits it once as the admin", async () => {
     await made();
     expect(await readdir(target)).toEqual<unknown>(
       expect.arrayContaining([
@@ -122,7 +122,7 @@ describe("makeClientRepo", () => {
     expect((await stat(join(target, "check"))).mode & 0o111).not.toBe(0);
   });
 
-  it("starts with no source, in the shape Pipelines reads", async () => {
+  it("starts with no source, in the shape Dipper Connectors reads", async () => {
     await made();
     const config = await read("client.yaml");
     expect(config).toContain("client: beta-blankets\nreporting_time_zone: America/Los_Angeles\n");
@@ -132,12 +132,13 @@ describe("makeClientRepo", () => {
     const project = await read("transform/dbt_project.yml");
     expect(project).toContain("name: beta_blankets\n");
     expect(project).toContain("profile: analytics\n");
-    // Pipelines' check needs an owner on every model.
+    // Dipper Connectors' check needs an owner on every model.
     expect(project).toContain("    +meta:\n      owner: beta-blankets\n");
     expect(await read("access.yaml")).toContain(
       "email: dev@beta.com, role: developer, admin: true",
     );
     expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
+    expect(await read(".env.example")).toContain("DIPPER_CONNECTORS_CONTRACT=\n");
     // pnpm client:restart runs the Dipper release this pins.
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
     expect(await read("toolkit.env")).toMatch(/^TOOLKIT_VERSION=8\.1\.0$/mu);

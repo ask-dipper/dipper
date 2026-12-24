@@ -16,7 +16,7 @@ import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { readLibrary } from "../sources/library.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
-/** Refuses a draft that breaks Pipelines' rules, or takes a library source's name. */
+/** Refuses a draft that breaks Dipper Connectors' rules, or takes a library source's name. */
 async function mustBeValid(context: Context, draft: PipeDraft): Promise<void> {
   const problems = pipeProblems(draft);
   if (problems.length > 0) {
@@ -30,7 +30,7 @@ async function mustBeValid(context: Context, draft: PipeDraft): Promise<void> {
 
 export const sourcePipeDraft = defineCommand({
   name: "source.pipe.draft",
-  description: `Checks one of the client's own pipes, for a tool Pipelines' library doesn't cover, and saves it as that pipe's draft, replacing the draft it had. ${ONLY} A pipe is dlt's REST API settings: client (base_url, auth, headers, paginator), resource_defaults, and resources, as dlt's rest_api source takes them, plus hosts, every host it may reach, and keys, the key form's fields. A secret is never written: auth names it as { setting: <name> }, and keys gives that setting a label and where to find it. base_url is https on one of hosts, and nothing else may hold an address. Only where the settings can't describe a resource, such as a sign-in that trades a secret for a token, a GraphQL body, or a file to parse, the resource names a function with python and code holds it. Returns the file publishing would write, pipes/<pipe>.yaml in the client repo, with pipes/<pipe>.py for its code, and the draft's new version. It loads nothing: draft.check does.`,
+  description: `Checks one of the client's own pipes, for a tool the connector library doesn't cover, and saves it as that pipe's draft, replacing the draft it had. ${ONLY} A pipe is dlt's REST API settings: client (base_url, auth, headers, paginator), resource_defaults, and resources, as dlt's rest_api source takes them, plus hosts, every host it may reach, and keys, the key form's fields. A secret is never written: auth names it as { setting: <name> }, and keys gives that setting a label and where to find it. base_url is https on one of hosts, and nothing else may hold an address. Only where the settings can't describe a resource, such as a sign-in that trades a secret for a token, a GraphQL body, or a file to parse, the resource names a function with python and code holds it. Returns the file publishing would write, pipes/<pipe>.yaml in the client repo, with pipes/<pipe>.py for its code, and the draft's new version. It loads nothing: draft.check does.`,
   guidance:
     "Use when someone wants to load a tool that source.list doesn't have. Read the tool's API docs or OpenAPI spec with web.read first, and draft settings. Write code only for a resource the settings can't describe, say why, and try it with source.pipe.test before draft.check.",
   input: Type.Object(

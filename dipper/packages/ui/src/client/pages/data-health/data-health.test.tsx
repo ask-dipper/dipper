@@ -7,7 +7,7 @@ import { failing } from "../../../../test/client/fake-api.ts";
 import { DataHealthPage } from "./data-health.tsx";
 
 const NO_DAGSTER = "Loads aren't set up here. Set DIPPER_DAGSTER_URL.";
-const OLD_TOOLKIT = "This workspace runs Pipelines toolkit 7.2.0, and Dipper needs 7.3.0 or later.";
+const OLD_TOOLKIT = "This workspace runs Dipper Connectors 7.2.0, and Dipper needs 7.3.0 or later.";
 
 it.each([
   ["a viewer", false],

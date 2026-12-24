@@ -51,7 +51,7 @@ export interface Model {
   readonly folder?: string;
   readonly description: string;
   readonly sql: string;
-  /** The columns that name one row, which Pipelines' check asks every model to declare. */
+  /** The columns that name one row, which Dipper Connectors' check asks every model to declare. */
   readonly key: readonly string[];
   readonly columns: readonly Readonly<Record<string, unknown>>[];
 }
@@ -80,7 +80,7 @@ export async function checked(
   });
 }
 
-/** Drafts a dbt model, checks it in Pipelines, previews it, publishes it, and waits for the build. */
+/** Drafts a dbt model, checks it in Dipper Connectors, previews it, publishes it, and waits for the build. */
 export function modelSteps(draft: Model): Step[] {
   const { model } = draft;
   let version = 0;

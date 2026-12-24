@@ -1,6 +1,6 @@
 // The workspace's settings, one by one, made from the schemas the files are checked against
 // (concept/settings.md#every-setting-is-a-command): each key of dipper.config.yaml, and each
-// workspace key of client.yaml that Pipelines' contract publishes. A key added to either is listed
+// workspace key of client.yaml that Dipper Connectors' contract publishes. A key added to either is listed
 // and can be set at once. SAID only adds what a schema can't say, and a key it leaves out still
 // works, for admins.
 import Type, { IsObject, type TSchema } from "typebox";
@@ -53,7 +53,7 @@ export interface Setting extends Said {
   /** Its dotted path in the file, such as usage.ceiling. */
   readonly key: string;
   readonly file: SettingsFile;
-  /** What it may be. Undefined for a client.yaml key only Pipelines knows, which Dagster checks. */
+  /** What it may be. Undefined for a client.yaml key only Dipper Connectors knows, which Dagster checks. */
   readonly schema?: TSchema;
 }
 
@@ -73,7 +73,7 @@ const layer = (named: string): Said => ({
 /** What a schema can't say of each setting: who changes it, and what holds until someone does. */
 export const SAID: Readonly<Record<string, Said>> = {
   timezone: {
-    about: "The reporting time zone, for a workspace without Pipelines.",
+    about: "The reporting time zone, for a workspace without Dipper Connectors.",
     by: "developer",
     after:
       "A calendar cube, and any SQL that names the old zone, keeps it until it is changed too.",
@@ -180,15 +180,15 @@ export const SAID: Readonly<Record<string, Said>> = {
   version: {
     about: "The version of client.yaml's format.",
     by: "developer",
-    fixed: "It says which format the file is in, and changes only with Pipelines itself.",
+    fixed: "It says which format the file is in, and changes only with Dipper Connectors itself.",
   },
   client: {
-    about: "The client's name in Pipelines.",
+    about: "The client's name in Dipper Connectors.",
     by: "developer",
     fixed: "It names this client's stack, which is set up once under that name.",
   },
   warehouse: {
-    about: "The kind of warehouse Pipelines loads into.",
+    about: "The kind of warehouse Dipper Connectors loads into.",
     by: "developer",
     fixed:
       "Everything loaded is in this warehouse, and another one would start empty. lake.move.preview prepares a DuckLake's move to a bucket or back.",
@@ -215,7 +215,7 @@ export const SAID: Readonly<Record<string, Said>> = {
   },
 };
 
-/** What each of client.yaml's workspace settings may be. Pipelines publishes only their names. */
+/** What each of client.yaml's workspace settings may be. Dipper Connectors publishes only their names. */
 const CLIENT_YAML_VALUES: Readonly<Record<string, TSchema>> = {
   version: Type.Integer(),
   client: Type.String(),
@@ -257,7 +257,7 @@ export const CONFIG_SETTINGS: readonly Setting[] = leavesOf(ClientConfigFile).ma
   settingOf(key, CONFIG_FILE, schema),
 );
 
-/** What client.yaml may set beside its sources and pipes, by the names Pipelines publishes. */
+/** What client.yaml may set beside its sources and pipes, by the names Dipper Connectors publishes. */
 function publishedKeys(settings: Readonly<Record<string, readonly string[]>>, at = ""): string[] {
   return (settings[at] ?? [])
     .filter((name) => at !== "" || !OWN_COMMANDS.has(name))

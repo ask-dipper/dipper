@@ -1,4 +1,4 @@
-// Clients pin the two products apart, so Dipper reads the contract of every Pipelines release from
+// A workspace can pin the connector library separately, so Dipper reads each contract from
 // OLDEST_TOOLKIT to NEWEST_CHECKED, and refuses an older one with the way to fix it.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,16 +53,18 @@ describe("the releases these tests cover", () => {
   });
 
   test("need this clone's tags", () => {
-    expect(() => sortReleases(["7.2.0", "7.3.0"], "7.3.0", "8.0.0")).toThrow("lacks Pipelines'");
-    expect(() => sortReleases([], "7.3.0", "8.0.0")).toThrow("lacks Pipelines'");
+    expect(() => sortReleases(["7.2.0", "7.3.0"], "7.3.0", "8.0.0")).toThrow(
+      "lacks Dipper Connectors'",
+    );
+    expect(() => sortReleases([], "7.3.0", "8.0.0")).toThrow("lacks Dipper Connectors'");
   });
 
   test("start at a release", () => {
     expect(() => sortReleases(RELEASES, "7.4.0", "8.0.0")).toThrow(
-      "OLDEST_TOOLKIT is 7.4.0, which Pipelines hasn't released.",
+      "OLDEST_TOOLKIT is 7.4.0, which Dipper Connectors hasn't released.",
     );
     expect(() => sortReleases(RELEASES, "11.0.0", "10.0.0")).toThrow(
-      "OLDEST_TOOLKIT is 11.0.0, which Pipelines hasn't released.",
+      "OLDEST_TOOLKIT is 11.0.0, which Dipper Connectors hasn't released.",
     );
   });
 });
@@ -82,7 +84,7 @@ test("the release before it is refused, naming the client's version and the olde
   const contract = contractOf(tooOld);
   writeFileSync(join(dirname(contract), "toolkit.env"), `TOOLKIT_VERSION=${tooOld}\n`);
   expect((await contractProblems(contract)).join("\n")).toContain(
-    `toolkit ${tooOld}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later`,
+    `Dipper Connectors ${tooOld}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later`,
   );
 });
 
@@ -126,13 +128,13 @@ describe("the names Dipper uses", () => {
       "a renamed role tag",
       '"analytics/job-role"',
       '"analytics/new"',
-      "Pipelines' contract.json lacks the sources Dipper reads.",
+      "Dipper Connectors' contract.json lacks the sources Dipper reads.",
     ],
     [
       "a renamed job role",
       '"role_tag": "analytics/job-role",',
       '"role_tag": "analytics/job-role", "role_values": ["ingest", "build"],',
-      "Pipelines' contract.json lacks the sources Dipper reads.",
+      "Dipper Connectors' contract.json lacks the sources Dipper reads.",
     ],
     [
       "a renamed schedule role",
@@ -155,7 +157,7 @@ describe("the names Dipper uses", () => {
   });
 });
 
-/** What the checkers import that names nothing of Pipelines'. */
+/** What the checkers import that names nothing of Dipper Connectors'. */
 const NAMELESS = ["packages/core/src/errors.ts", "packages/core/src/repo/git.ts"];
 
 test("contract.yml runs for each module the check reads names from", () => {

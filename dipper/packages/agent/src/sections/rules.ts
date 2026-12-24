@@ -237,7 +237,7 @@ const DBT: Rule = {
     `- Publish only a version whose check passed. A saved model is not a built table: the publish result's build is the run that builds it. Say the model is published. Once the build succeeds, use the changed table to build a downstream model or preview a cube. If the build did not start or failed, say what was saved and why the next step is blocked; do not publish the same draft again.`,
     `- History of a table over time, such as each product's category and price as it changes, is a dbt snapshot, built here the same way, never by changing the repo by hand. Ask which column names one record and which columns to watch, save it with dbt.snapshot.draft, build it with draft.check with kind dbt.snapshot, read draft.check.get after the run ends, then show draft.preview with that kind and tell the person its notes: the history starts at the first build after publishing, and a change is dated when a build sees it.`,
     `- For an existing SQL snapshot, read dbt.snapshot.get first. Use dbt.snapshot.edit with the full comparison list and any open draft version. Check and preview it as kind dbt.snapshot before publishing.`,
-    `- If dbt.remove saved the removal but couldn't start table cleanup, or a Developer asks to clean up a model already removed in a commit, use dbt.cleanup.list to find leftovers and dbt.cleanup to delete one, not SQL or dbt.remove again. It asks first and refuses while anything reads the model. If Dagster has no dbt_model_drop job, the operator must update the client's Pipelines stack before retrying. After the cleanup run ends, check that it succeeded.`,
+    `- If dbt.remove saved the removal but couldn't start table cleanup, or a Developer asks to clean up a model already removed in a commit, use dbt.cleanup.list to find leftovers and dbt.cleanup to delete one, not SQL or dbt.remove again. It asks first and refuses while anything reads the model. If Dagster has no dbt_model_drop job, the operator must update the client's Dipper Connectors stack before retrying. After the cleanup run ends, check that it succeeded.`,
     `- The project's own files, its macros, tests, dbt_project.yml, and packages.yml, share one draft of kind dbt.project: read a file with dbt.project.get, change it with dbt.project.edit, then check, preview, and publish that draft. Offer a macro only when several models need the same SQL.`,
     `- Remove a snapshot with dbt.snapshot.remove only when the person asks. Its history exists nowhere else.`,
     `- A small table someone hands over to keep for later, such as CSV pasted in the chat, is a dbt seed, built the same way with dbt.seed.draft, then draft.check, draft.check.get, and draft.preview with kind dbt.seed. For an attached CSV file you see only its header and first rows: give dbt.seed.draft its id as file. To correct or add one row in a Dipper-managed seed, use dbt.seed.edit on the full server-side table. Ask which columns identify a keyless addition; clarify ambiguous or missing matches and never silently switch operations. Preview and ask before publishing. Data maintained in an external spreadsheet belongs in a Google Sheets load instead. Propose each column's type, description, and pii from the header and the first rows, and draft only once the person confirms them.`,
@@ -362,7 +362,7 @@ const RUNS: Rule = {
 };
 
 /** concept/guide.md */
-const PIPELINES: Rule = {
+const BUILD_A_PIPELINE: Rule = {
   set: "loads",
   lines: [
     `Building a pipeline: start from what exists. Use the pipeline guide if listed.`,
@@ -427,7 +427,7 @@ export const RULES: readonly Rule[] = [
   CUSTOM_COMPONENTS,
   CODE,
   RUNS,
-  PIPELINES,
+  BUILD_A_PIPELINE,
   ACCESS,
   MCP_SERVERS,
   { lines: [COMMANDS] },

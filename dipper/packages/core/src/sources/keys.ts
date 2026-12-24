@@ -1,4 +1,4 @@
-// A source's key in Pipelines' settings folder (concept/connectors.md#the-key): saved there
+// A source's key in Dipper Connectors' settings folder (concept/connectors.md#the-key): saved there
 // from the form and never read back. Beside it, under .dipper/, Dipper records only who set it,
 // when, and the hosts they confirmed, which is all it ever shows.
 import Type from "typebox";
