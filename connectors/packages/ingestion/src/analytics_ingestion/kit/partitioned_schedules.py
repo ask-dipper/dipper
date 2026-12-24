@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, timedelta
 
 import dagster as dg
-from analytics_client_config import TIMED, Audit
+from analytics_client_config import TIMED
 from analytics_client_config.run_tags import READ_FROM
 from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
@@ -65,7 +65,6 @@ def _narrow_selection(
 def daily_audit_schedule(
     source: WindowedSource,
     plan: Plan,
-    audit: Audit,
     daily: dg.DailyPartitionsDefinition,
     time_zone: str,
 ) -> dg.ScheduleDefinition:
@@ -73,11 +72,13 @@ def daily_audit_schedule(
     (at ``REFRESH_HOUR`` or ``schedule.audits.daily.at``) of every non-weekly
     table over today and ``rerun_days``, queuing behind running loads. It
     starts running and skips while the refresh schedule is off."""
+    assert plan.schedule is not None
     job = plan.job_name
     chosen = _non_weekly_selection(source, plan.slots.weekly)
     audited = _narrow_selection(source, plan.slots.weekly)
 
     name = audit_schedule_name(job, "daily")
+    audit = plan.schedule.audits.daily
     timer = Timer(
         cron("daily", name, REFRESH_HOUR, at=audit.at),
         time_zone,
@@ -120,7 +121,6 @@ def daily_audit_schedule(
 def weekly_audit_schedule(
     source: WindowedSource,
     plan: Plan,
-    audit: Audit,
     daily: dg.DailyPartitionsDefinition | None,
     time_zone: str,
 ) -> dg.ScheduleDefinition:
@@ -131,6 +131,7 @@ def weekly_audit_schedule(
     audit reads has loaded, when a missed Sunday left that earlier. It queues
     behind a running load, starts running and skips while the refresh
     schedule is off."""
+    assert plan.schedule is not None
     job = plan.job_name
     slots = plan.slots
     chosen = slots.weekly | slots.weekly_days.keys()
@@ -143,6 +144,7 @@ def weekly_audit_schedule(
     }
 
     name = audit_schedule_name(job, "weekly")
+    audit = plan.schedule.audits.weekly
     timer = Timer(
         cron("weekly", name, NIGHTLY_HOUR, at=audit.at),
         time_zone,
@@ -252,16 +254,11 @@ def plan_schedules(
         refresh_description(source, plan, narrow=narrow),
     )
     timers = [refresh_schedule(spec, plan.schedule, time_zone, requests)]
-    audits = plan.schedule.audits
     if narrow:
         assert daily is not None
-        timers.append(
-            daily_audit_schedule(source, plan, audits.daily, daily, time_zone)
-        )
+        timers.append(daily_audit_schedule(source, plan, daily, time_zone))
     if plan.slots.weekly or plan.slots.weekly_days:
-        timers.append(
-            weekly_audit_schedule(source, plan, audits.weekly, daily, time_zone)
-        )
+        timers.append(weekly_audit_schedule(source, plan, daily, time_zone))
     return timers
 
 
