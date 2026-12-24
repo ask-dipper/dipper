@@ -107,6 +107,9 @@ it("runs commands, help and status on a real server with a personal token", asyn
   });
   expect((await dipper("help")).out).toContain(`Commands you can use on ${origin}`);
   expect((await dipper("help", "calendar.get")).out).toContain("Input schema:");
+  const all = await dipper("help", "--all");
+  expect(all.out).toContain("calendar.get");
+  expect(all.err).toBe("");
   const refused = await dipper("app.discard", '{"app":"weekly-sales"}');
   expect(refused.code).toBe(1);
   expect(JSON.parse(refused.out)).toMatchObject({ ok: false, error: { code: "forbidden" } });

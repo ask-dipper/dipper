@@ -23,6 +23,12 @@ it("lists table options as the only table job chat can start without confirmatio
   expect(lookups.map(({ name }) => name)).toEqual(["source.table.options"]);
 });
 
+it("says which commands can be waited on before a CLI starts them", async () => {
+  const context = { ...fake.as("omar@acme.com", repoDir), workspaceDagster: true };
+  const reply = await runCommand("command.describe", { name: "load.start" }, context);
+  expect(reply).toMatchObject({ ok: true, result: { name: "load.start", starts: "run" } });
+});
+
 describe("catalog batch lookup", () => {
   it("describes multiple commands in one call and lists missing ones", async () => {
     const context = fake.as("sam@acme.com", repoDir);

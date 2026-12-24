@@ -16,6 +16,7 @@ import {
 import type { Arguments } from "./arguments.ts";
 import type { Caller } from "./caller.ts";
 import { argumentError, CallError, reportFailure, type Output } from "./io.ts";
+import { ServerError } from "./remote/errors.ts";
 import { commandLine } from "./usage.ts";
 
 const IMAGES: Readonly<Record<string, Attachment["mimeType"]>> = {
@@ -53,6 +54,30 @@ function invocation({ as: email, host }: Arguments["values"]): string {
   return host === undefined ? "dipper" : `dipper --host ${quoted(host)}`;
 }
 
+/** A failed wait can be retried. An uncertain send must be checked, never repeated. */
+function recovery(error: CallError, name: string, input: object, run: string): CallError {
+  if (name === "conversation.wait") {
+    const wait = commandLine(`${run} conversation.wait`, input);
+    return new CallError(
+      error.code,
+      `${error.message} Your message was sent. Resume with: ${wait}`,
+    );
+  }
+  if (
+    error instanceof ServerError &&
+    !error.ranNothing &&
+    name === "conversation.send" &&
+    "conversation" in input
+  ) {
+    const get = commandLine(`${run} conversation.get`, { conversation: input.conversation });
+    return new CallError(
+      error.code,
+      `${error.message} Your message may have reached Dipper. Check before resending: ${get}`,
+    );
+  }
+  return error;
+}
+
 export async function runAsk(
   { values, positionals }: Arguments,
   caller: Caller,
@@ -71,16 +96,21 @@ export async function runAsk(
       'dipper ask takes one message in quotes, "<text>", and optional --conversation or --attach.',
     );
   }
+  const run = invocation(values);
   const call: CallCommand = async (name, input) => {
-    const answer = await caller.call(name, input);
-    if (!answer.ok) {
-      throw new CallError(answer.error.code, answer.error.message);
+    try {
+      const answer = await caller.call(name, input);
+      if (!answer.ok) {
+        throw new CallError(answer.error.code, answer.error.message);
+      }
+      return answer;
+    } catch (error) {
+      throw error instanceof CallError ? recovery(error, name, input, run) : error;
     }
-    return answer;
   };
   try {
     const { conversation, attach } = values;
-    return await ask({ text, conversation, attach }, { ...io, call, run: invocation(values) });
+    return await ask({ text, conversation, attach }, { ...io, call, run });
   } catch (error) {
     if (error instanceof CallError || error instanceof CommandError) {
       return reportFailure(io, error.code, error.message);

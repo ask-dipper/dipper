@@ -47,7 +47,11 @@ async function draw(name: string, rows: Rows, more: object = {}): Promise<Page> 
 
 /** The filter values the code has set, once there are this many. */
 async function told(page: Page, count: number): Promise<unknown> {
-  await page.waitForFunction(`window.told.length >= ${String(count)}`);
+  // The component sandbox forbids evaluating a string as a predicate.
+  await page.waitForFunction((minimum: number) => {
+    const values: unknown = Reflect.get(globalThis, "told");
+    return Array.isArray(values) && values.length >= minimum;
+  }, count);
   return page.evaluate("window.told");
 }
 

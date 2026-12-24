@@ -165,12 +165,12 @@ function problemOf({ values, positionals }: Arguments): string | undefined {
 export async function runCall(args: Arguments, caller: Caller, io: Output): Promise<number> {
   const { values, positionals } = args;
   const [name = "", text] = positionals;
-  if (args.action === "ask") {
-    return runAsk(args, caller, io);
-  }
   const problem = problemOf(args);
   if (problem !== undefined) {
     return argumentError(io, problem);
+  }
+  if (args.action === "ask") {
+    return runAsk(args, caller, io);
   }
   let input;
   try {

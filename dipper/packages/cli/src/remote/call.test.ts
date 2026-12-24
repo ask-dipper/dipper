@@ -68,6 +68,38 @@ describe("a command on a hosted Dipper", () => {
     expect(host.got).toHaveLength(2);
   });
 
+  test("ask refuses sign-in options before reading attachments or contacting the host", async () => {
+    const host = await startHost({});
+    const { run } = await laptop(token(host.url));
+    for (const flag of [["--read-only"], ["--name", "alias"], ["--profile", "developer"]]) {
+      const answer = await run(["ask", "Hi", "--attach", "/no/such.png", ...flag]);
+      expect(answer.err).toContain("only for mcp and login");
+    }
+    expect(host.got).toHaveLength(0);
+  });
+
+  test.each(["send", "wait"])(
+    "a lost %s response says how to recover without resending",
+    async (step) => {
+      const host = await startHost({
+        "/api/commands/conversation.send": ok({ conversation: "12", message: "m", cursor: 3 }),
+        [`/api/commands/conversation.${step}`]: (_got, response) => {
+          response.destroy();
+        },
+      });
+      const { run } = await laptop(token(host.url));
+      const answer = await run(["ask", "Hi", "--conversation", "12"]);
+      expect(answer.code).toBe(1);
+      expect(answer.err).toContain(step === "send" ? "may have reached" : "was sent");
+      expect(answer.err).toContain(
+        `dipper --host ${host.url} conversation.${step === "send" ? "get" : "wait"}`,
+      );
+      const input = step === "wait" ? { conversation: "12", after: 3 } : { conversation: "12" };
+      expect(answer.err).toContain(JSON.stringify(input));
+      expect(host.got.filter(({ path }) => path.endsWith(".send"))).toHaveLength(1);
+    },
+  );
+
   test("ask creates, sends and waits on the selected server", async () => {
     const host = await startHost({
       "/api/commands/conversation.create": ok({
@@ -90,6 +122,7 @@ describe("a command on a hosted Dipper", () => {
     const answer = await run(["ask", "How many orders?"]);
     expect(answer.code).toBe(0);
     expect(answer.out).toContain("Four orders.");
+    expect(answer.err).toContain(`dipper --host ${host.url} ask --conversation 12`);
     expect(host.got[1]?.body).toMatchObject({ conversation: "12", text: "How many orders?" });
     expect(host.got[2]?.body).toEqual({ conversation: "12", after: 3 });
   });
@@ -296,9 +329,33 @@ describe("--wait", () => {
     queuedAt: "2026-03-01T09:00:00Z",
   });
 
+  test("refuses --wait before running a command that starts nothing", async () => {
+    const host = await startHost({
+      "/api/commands/command.describe": ok({
+        name: "app.remove",
+        description: "Deletes an app.",
+        effects: "write",
+        role: "editor",
+      }),
+      "/api/commands/app.remove": ok({}),
+    });
+    const { run } = await laptop(token(host.url));
+    const answer = await run(["app.remove", '{"app":"sales"}', "--wait"]);
+    expect(answer.code).toBe(1);
+    expect(answer.err).toContain("app.remove starts none");
+    expect(host.got.map(({ path }) => path)).toEqual(["/api/commands/command.describe"]);
+  });
+
   test("reads the run on the server until it ends, through a restart", async () => {
     let reads = 0;
     const host = await startHost({
+      "/api/commands/command.describe": ok({
+        name: "load.start",
+        description: "Starts a load.",
+        effects: "write",
+        role: "viewer",
+        starts: "run",
+      }),
       "/api/commands/load.start": ok({ run: { id: "run-1" } }),
       "/api/commands/run.get": (_got, response) => {
         reads += 1;
@@ -318,6 +375,7 @@ describe("--wait", () => {
     });
     expect(pauses).toEqual([15_000, 15_000]);
     expect(host.got.map(({ body }) => body)).toEqual([
+      { name: "load.start" },
       { load: "orders" },
       { run: "run-1" },
       { run: "run-1" },

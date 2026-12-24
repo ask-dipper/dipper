@@ -141,8 +141,16 @@ function metadata({
   guidance,
   effects,
   role,
-}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role">) {
-  return { name, description, ...(guidance === undefined ? {} : { guidance }), effects, role };
+  starts,
+}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role" | "starts">) {
+  return {
+    name,
+    description,
+    ...(guidance === undefined ? {} : { guidance }),
+    effects,
+    role,
+    ...(starts === undefined ? {} : { starts }),
+  };
 }
 
 /** The command's details, including its portable input schema. */
@@ -152,6 +160,7 @@ export function describeCommand(command: Command): {
   guidance?: string;
   effects: Command["effects"];
   role: Command["role"];
+  starts?: "run";
   input: ReturnType<typeof draft2020>;
 } {
   return {

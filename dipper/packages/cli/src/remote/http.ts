@@ -47,9 +47,6 @@ function refuseRedirect(url: URL, reply: IncomingMessage): ServerError | undefin
 
 /** Ends an attempt to connect that takes too long, without limiting how long the reply takes. */
 function limitConnecting(socket: Socket, secure: boolean, stop: () => void): void {
-  if (!socket.connecting) {
-    return;
-  }
   const timer = setTimeout(stop, CONNECT_MS);
   const clear = () => {
     clearTimeout(timer);
@@ -84,6 +81,9 @@ export async function send(url: URL, call: HttpCall): Promise<HttpReply> {
     );
     sent.once("socket", (socket) => {
       connected = !socket.connecting;
+      if (connected) {
+        return;
+      }
       socket.once(secure ? "secureConnect" : "connect", () => {
         connected = true;
       });
