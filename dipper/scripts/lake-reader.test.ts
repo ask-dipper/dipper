@@ -52,7 +52,7 @@ async function madeUpClient() {
       return lines.split("\n").slice(0, -1);
     },
     move: (...args: string[]) => {
-      const { status, stdout, stderr } = spawnSync("stack/lake-reader.sh", args, {
+      const { status, stdout, stderr } = spawnSync("bash", ["stack/lake-reader.sh", ...args], {
         cwd: ROOT,
         env: {
           PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
