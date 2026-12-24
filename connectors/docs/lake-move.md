@@ -103,8 +103,9 @@ retained file. An interrupted final copy keeps the active root and writer hold.
 A file copied back to disk belongs to the writer's user. Before finishing,
 a disk reader's owner checks that the reader can open the lake's files, and
 grants access according to the volume's existing ownership or ACL policy.
-Dipper's `lake-reader` command makes this check before it switches Cube to disk,
-and switches nothing when a file fails.
+Before Dipper's `lake-reader` command switches Cube to disk, it checks that each
+file the catalog lists is in the volume, readable and the recorded size, and
+switches nothing when one is not.
 Resolve capacity or conflicting file contents, then retry. A deployment never
 deletes the previous root. Retiring that volume is a separate operator decision.
 

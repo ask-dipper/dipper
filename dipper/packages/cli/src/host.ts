@@ -95,7 +95,7 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
       usage:
         "lake-reader --client <client> bucket <s3 prefix> <reader settings file> | disk <volume>",
       about:
-        "During a lake cutover, check restored files and point the client's Cube at the lake's new root.",
+        "During a lake cutover, point the client's Cube at the lake's new root. For disk, check the volume against the catalog first.",
       run: ["stack/lake-reader.sh"],
       picksClient: true,
     },

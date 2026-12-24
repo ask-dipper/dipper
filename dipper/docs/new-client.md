@@ -307,15 +307,24 @@ pnpm dipper host lake-reader --client /path/to/client bucket s3://example-bucket
 pnpm dipper host lake-reader --client /path/to/client disk analytics-example_lake
 ```
 
-For disk, it first opens every file in the volume from a new Cube container. If one can't be opened,
-or the volume is empty, it changes nothing: the client's `.env` and the running Cube stay as they
-were. `lake-cutover` itself compares the files' contents with the catalog. The command then sets
-`DUCKLAKE_DATA_PATH`, `DIPPER_LAKE_VOLUME` and `DIPPER_LAKE_READER_SETTINGS_HOST_PATH` in the client's
-`.env`, leaves every other line alone, recreates Cube, and waits for it to answer
-`DIPPER_READY_QUERY`. Choose a query that reads a data file, as above.
+For disk, it first compares the volume with the lake's catalog, using the client's catalog login. The
+catalog must point at the lake's disk root, so run `lake-cutover disk` first. Every data and delete
+file that a kept snapshot uses must be in the volume, readable, at the size the catalog records, and
+start and end as a Parquet file. The check doesn't read what lies between: `lake-cutover` compares
+whole files as it copies them. If anything fails, the client's `.env` and the running Cube stay as
+they were. A bucket gets no such check: Cube proves it can read it once it restarts.
 
-If it fails, keep launches paused, correct what it names, and run the same command again. That is
-safe after any failure or a success. Run `lake-cutover finish` only once it succeeds.
+The command then sets `DUCKLAKE_DATA_PATH`, `DIPPER_LAKE_VOLUME` and
+`DIPPER_LAKE_READER_SETTINGS_HOST_PATH` in the client's `.env`, leaves every other line alone,
+recreates Cube, and waits for it to answer `DIPPER_READY_QUERY`. Choose a query that reads a data
+file, as above.
+
+If it fails, keep launches paused, correct what it names, and run the same command again. Repeating it
+is safe, whether it failed or succeeded. Run `lake-cutover finish` only once it succeeds. To go back
+instead, even after the new settings are saved, switch the lake first and then Cube:
+
+- From a bucket to disk: `lake-cutover disk`, then `lake-reader` with `disk <volume>`.
+- From disk to the bucket: `lake-cutover bucket`, then `lake-reader` with `bucket` and its two values.
 
 ### Share source credentials with Dagster
 

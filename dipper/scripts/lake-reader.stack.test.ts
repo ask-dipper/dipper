@@ -1,5 +1,6 @@
-// stack/lake-reader.sh with real Docker, over copies of the test run's made-up DuckLake. It has its
-// own client, volumes, network, Compose project and port, and removes them all.
+// stack/lake-reader.sh with real Docker, over a made-up DuckLake with its catalog in Postgres, laid
+// out as a client's is. It has its own client, volumes, network, Compose project and port, and
+// removes them all.
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -7,27 +8,42 @@ import { createServer } from "node:net";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it, onTestFinished } from "bun:test";
-import { readTestStack } from "@dipper/core";
 import { tempFolder } from "./test/temp-folder.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const IMAGE = "cubejs/cube:v1.8.15";
+const CUBE = "cubejs/cube:v1.8.15";
+// The one compose.yaml runs.
+const POSTGRES =
+  "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328";
+const DISK_ROOT = "/var/lib/analytics/lake/";
+const PASSWORD = "made-up-reader";
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 
-// The catalog sits in the volume here, so the test needs no Postgres.
-const CUBE_JS = `module.exports = {
-  driverFactory: () => ({
-    type: "duckdb",
-    initSql:
-      "ATTACH 'ducklake:/lake/data/catalog.duckdb' AS lake (DATA_PATH '/lake/data/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY)",
-  }),
-};
+const CUBE_JS = `const dipper = require("../../stack/cube/dipper.js");
+module.exports = { driverFactory: dipper.lakeDriver };
 `;
 const MODEL = `cubes:
   - name: orders
-    sql_table: lake.marts.fct_orders
+    sql_table: lake.shop.orders
     measures: [{ name: count, type: count }]
-    dimensions: [{ name: order_name, sql: order_name, type: string, primary_key: true, public: true }]
+    dimensions: [{ name: order_id, sql: order_id, type: number, primary_key: true, public: true }]
+`;
+// Two data files, a delete file, and an older table that only earlier snapshots read.
+const LAKE = `
+const { DuckDBInstance } = require("@duckdb/node-api");
+(async () => {
+  const lake = await (await DuckDBInstance.create()).connect();
+  for (const sql of [
+    "INSTALL postgres", "INSTALL ducklake", "LOAD postgres", "LOAD ducklake",
+    "ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '${DISK_ROOT}', METADATA_SCHEMA 'lake')",
+    "CREATE SCHEMA lake.shop",
+    "CREATE TABLE lake.shop.orders AS SELECT i AS order_id FROM range(5000) t(i)",
+    "INSERT INTO lake.shop.orders SELECT i FROM range(5000, 9000) t(i)",
+    "DELETE FROM lake.shop.orders WHERE order_id % 7 = 0 AND order_id < 5000",
+    "CREATE TABLE lake.shop.dropped AS SELECT i FROM range(3000) t(i)",
+    "DROP TABLE lake.shop.dropped",
+  ]) await lake.run(sql);
+})().catch((error) => { console.error(error.message); process.exit(1); });
 `;
 
 /** An offset whose Cube port is free, high enough to stay clear of stacks people run. */
@@ -51,34 +67,74 @@ async function freeOffset(): Promise<number> {
   throw new Error("No free Cube port for the test.");
 }
 
-/** A volume holding a copy of the test run's lake, which sits beside its repo. */
-function lakeVolume(name: string): void {
-  const lake = resolve(readTestStack().repoDir, "..");
-  docker("volume", "create", name);
-  inVolume(name, "cp /from/catalog.duckdb /to/ && cp -R /from/data /to/", `${lake}:/from:ro`);
-}
-
-function inVolume(name: string, command: string, ...mounts: string[]): void {
+/** Runs a command over a lake volume, at /to, with any other volumes. */
+function inVolume(name: string, command: string, ...mounts: string[]): string {
   const volumes = [`${name}:/to`, ...mounts].flatMap((mount) => ["-v", mount]);
-  docker("run", "--rm", "--network=none", ...volumes, "--entrypoint=sh", IMAGE, "-ec", command);
+  return docker(
+    "run",
+    "--rm",
+    "--network=none",
+    ...volumes,
+    "--entrypoint=sh",
+    CUBE,
+    "-ec",
+    command,
+  );
 }
 
-it("switches to checked files, holds back from ones that fail, and runs again", async () => {
+/** Starts Postgres with the lake's catalog, and fills the volume through DuckLake. */
+function makeLake(name: string, volume: string): (sql: string) => string {
+  docker(
+    ...["run", "-d", "--name", `${name}-catalog`, "--network", name, "--network-alias", "catalog"],
+    ...["-e", "POSTGRES_USER=ducklake", "-e", "POSTGRES_PASSWORD=made-up-writer", POSTGRES],
+  );
+  docker(
+    ...["exec", `${name}-catalog`, "sh", "-c"],
+    "until pg_isready -h 127.0.0.1 -U ducklake; do sleep 0.2; done",
+  );
+  const psql = (sql: string) =>
+    docker(
+      ...[
+        "exec",
+        `${name}-catalog`,
+        "psql",
+        "-U",
+        "ducklake",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-Atc",
+        sql,
+      ],
+    );
+  // Cube signs in as a reader, as it does to a client's catalog.
+  psql(`CREATE ROLE ducklake_reader LOGIN PASSWORD '${PASSWORD}'; CREATE SCHEMA lake;
+    GRANT USAGE ON SCHEMA lake TO ducklake_reader;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA lake GRANT SELECT ON TABLES TO ducklake_reader;`);
+  docker(
+    ...["run", "--rm", "--network", name, "-v", `${volume}:${DISK_ROOT}`, "-e", "PGHOST=catalog"],
+    ...["-e", "PGUSER=ducklake", "-e", "PGPASSWORD=made-up-writer", "-e", "PGDATABASE=ducklake"],
+    ...["--entrypoint=node", CUBE, "-e", LAKE],
+  );
+  return psql;
+}
+
+it("switches only to a volume that holds the lake its catalog describes", async () => {
   const home = await tempFolder();
   const name = `lake-reader-${randomUUID()}`;
   const project = `dipper-${name}`;
   const dir = join(home, name);
-  const [first, second] = [`${name}-first`, `${name}-second`];
+  const [first, second, other] = ["first", "second", "other"].map((each) => `${name}-${each}`);
+  if (first === undefined || second === undefined || other === undefined) {
+    throw new Error("Expected three volumes.");
+  }
   onTestFinished(() => {
     const ids = docker("ps", "-aq", "--filter", `label=com.docker.compose.project=${project}`);
-    if (ids !== "") {
-      docker("rm", "-f", ...ids.split("\n"));
-    }
+    spawnSync("docker", ["rm", "-fv", `${name}-catalog`, ...ids.split("\n").filter(Boolean)]);
     // One of these may not exist when the test stopped early, so each goes on its own.
     for (const network of [name, `${project}_default`]) {
       spawnSync("docker", ["network", "rm", network]);
     }
-    spawnSync("docker", ["volume", "rm", "-f", first, second]);
+    spawnSync("docker", ["volume", "rm", "-f", first, second, other]);
   });
 
   await mkdir(join(dir, "model"), { recursive: true });
@@ -88,22 +144,29 @@ it("switches to checked files, holds back from ones that fail, and runs again", 
   await writeFile(join(dir, "model", "orders.yml"), MODEL);
   await writeFile(join(dir, ".gitignore"), ".env\n");
   await writeFile(join(dir, "dipper.env"), `DIPPER_HOST=${hostname()}\n`);
-  await writeFile(
-    join(dir, ".env"),
-    `${[
-      "CUBEJS_API_SECRET=made-up",
-      "CUBEJS_DB_TYPE=duckdb",
-      "CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake",
-      `DIPPER_PORT_OFFSET=${String(await freeOffset())}`,
-      `DIPPER_LAKE_VOLUME=${first}`,
-      `DIPPER_LAKE_NETWORK=${name}`,
-      'DIPPER_READY_QUERY={"dimensions":["orders.order_name"],"limit":1}',
-    ].join("\n")}\n`,
-    { mode: 0o600 },
-  );
+  const env = join(dir, ".env");
+  const lines = [
+    "CUBEJS_API_SECRET=made-up",
+    "CUBEJS_DB_TYPE=duckdb",
+    "CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres",
+    "PGHOST=catalog",
+    "PGPORT=5432",
+    "PGDATABASE=ducklake",
+    "PGUSER=ducklake_reader",
+    `PGPASSWORD=${PASSWORD}`,
+    `DIPPER_PORT_OFFSET=${String(await freeOffset())}`,
+    `DIPPER_LAKE_NETWORK=${name}`,
+    'DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"limit":1}',
+    `DIPPER_LAKE_VOLUME=${first}`,
+  ];
+  await writeFile(env, `${lines.join("\n")}\n`, { mode: 0o600 });
   docker("network", "create", name);
-  lakeVolume(first);
-  lakeVolume(second);
+  for (const volume of [first, second, other]) {
+    docker("volume", "create", volume);
+  }
+  const psql = makeLake(name, first);
+  inVolume(second, "cp -a /from/. /to/", `${first}:/from:ro`);
+  inVolume(other, "echo unrelated >/to/readme.txt");
 
   const move = (volume: string) => {
     const set = [
@@ -115,12 +178,14 @@ it("switches to checked files, holds back from ones that fail, and runs again", 
     ];
     const { status, stdout, stderr } = spawnSync(
       "env",
-      [...set, "stack/lake-reader.sh", "disk", volume],
+      [...set, "bash", "stack/lake-reader.sh", "disk", volume],
       { cwd: ROOT, encoding: "utf8" },
     );
-    return { status, text: stdout + stderr };
+    const text = stdout + stderr;
+    expect(text).not.toContain(PASSWORD);
+    return { status, text };
   };
-  const settings = async () => readFile(join(dir, ".env"), "utf8");
+  const settings = async () => readFile(env, "utf8");
   /** The one container of this stack, its health, and the volume it reads. */
   const cube = () =>
     docker(
@@ -132,20 +197,52 @@ it("switches to checked files, holds back from ones that fail, and runs again", 
 
   const passed = move(first);
   expect(passed).toMatchObject({ status: 0 });
-  expect(passed.text).toMatch(/Cube can open all [1-9][0-9]* files/u);
+  // Files only an earlier snapshot reads count too.
+  expect(passed.text).toContain("The volume has all 4 files the lake's catalog lists.");
   expect(cube()).toEndWith(`healthy ${first}`);
-
-  // Cube runs as root here and opens any plain file, so a link to a missing one stands for a file
-  // that wasn't restored.
-  inVolume(second, "ln -s missing.parquet /to/data/lost.parquet");
   const [before, running] = [await settings(), cube()];
-  const refused = move(second);
-  expect(refused.status).toBe(1);
-  expect(refused.text).toContain("Unexpected lake entry /lake/data/data/lost.parquet");
-  expect(await settings()).toBe(before);
-  expect(cube()).toBe(running);
 
-  inVolume(second, "rm /to/data/lost.parquet");
+  const refuses = async (volume: string, reason: string) => {
+    const refused = move(volume);
+    expect(refused.text).toContain(reason);
+    expect(refused.status).toBe(1);
+    expect(await settings()).toBe(before);
+    expect(cube()).toBe(running);
+  };
+
+  const inBucket = "s3://fixture/data/";
+  const setRoot = (root: string) =>
+    psql(`UPDATE lake.ducklake_metadata SET value='${root}' WHERE key='data_path'`);
+  setRoot(inBucket);
+  await refuses(second, `still points at ${inBucket}`);
+  setRoot(DISK_ROOT);
+
+  await refuses(other, "4 of 4 files failed");
+
+  // Damage one file at a time, from the live table, then from the dropped one.
+  const live = inVolume(second, "find /to/shop/orders -name '*.parquet' | sort | head -n 1");
+  const old = inVolume(second, "find /to/shop/dropped -name '*.parquet'");
+  expect(live).toStartWith("/to/shop/orders/");
+  const damage = [
+    [live, 'rm "$F"', "is missing"],
+    [old, 'rm "$F"', "is missing"],
+    [live, 'chmod 000 "$F"', "can't be read by its owner"],
+    [live, 'printf x >>"$F"', "bytes, not"],
+    [live, 'head -c "$(stat -c %s "$F")" /dev/zero >/tmp/z; cat /tmp/z >"$F"', "is not a whole"],
+  ] as const;
+  for (const [path, command, problem] of damage) {
+    inVolume(second, `F=${path}; ${command}`);
+    await refuses(
+      second,
+      `${path.replace("/to/", "")} ${problem === "bytes, not" ? "has" : problem}`,
+    );
+    inVolume(second, "rm -rf /to/shop; cp -a /from/. /to/", `${first}:/from:ro`);
+  }
+
+  psql("ALTER ROLE ducklake_reader PASSWORD 'changed'");
+  await refuses(second, "Couldn't read the lake's catalog (28P01)");
+  psql(`ALTER ROLE ducklake_reader PASSWORD '${PASSWORD}'`);
+
   expect(move(second)).toMatchObject({ status: 0 });
   expect(cube()).toEndWith(`healthy ${second}`);
   const after = await settings();

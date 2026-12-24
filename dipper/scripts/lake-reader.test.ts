@@ -1,7 +1,16 @@
 // stack/lake-reader.sh with a made-up client and Docker: what it changes in the client's .env, what
 // it starts, and what it refuses. scripts/lake-reader.stack.test.ts runs it on real volumes.
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "bun:test";
@@ -40,6 +49,13 @@ async function madeUpClient() {
   await writeFile(join(home, "docker"), DOCKER, { mode: 0o700 });
   await writeFile(join(home, "fails"), "");
   await writeFile(join(home, "calls"), "");
+  const env = {
+    PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
+    HOME: home,
+    LC_ALL: "en_US.UTF-8",
+    DIPPER_ENV_FILE: "/dev/null",
+    DIPPER_CLIENT_DIR: dir,
+  };
   return {
     dir,
     bucketKey,
@@ -54,15 +70,23 @@ async function madeUpClient() {
     move: (...args: string[]) => {
       const { status, stdout, stderr } = spawnSync("bash", ["stack/lake-reader.sh", ...args], {
         cwd: ROOT,
-        env: {
-          PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
-          HOME: home,
-          DIPPER_ENV_FILE: "/dev/null",
-          DIPPER_CLIENT_DIR: dir,
-        },
+        env,
         encoding: "utf8",
       });
       return { status, text: stdout + stderr };
+    },
+    /** Runs a move on a terminal, and answers "n" to anything it asks. */
+    moveOnTerminal: async (...args: string[]) => {
+      const child = Bun.spawn(["bash", "stack/lake-reader.sh", ...args], {
+        cwd: ROOT,
+        env,
+        terminal: {
+          data: (terminal) => {
+            terminal.write("n\n");
+          },
+        },
+      });
+      return child.exited;
     },
   };
 }
@@ -101,7 +125,7 @@ describe("stack/lake-reader.sh", () => {
     await client.fail("run");
     const refused = client.move("disk", "restored");
     expect(refused.status).toBe(1);
-    expect(refused.text).toContain("Cube still uses its old settings");
+    expect(refused.text).toContain("The client's .env and Cube are unchanged");
     expect(await client.settings()).toBe(file(SETTINGS));
     expect(await client.calls()).toEqual(DISK_CALLS.slice(0, 2));
 
@@ -116,6 +140,7 @@ describe("stack/lake-reader.sh", () => {
     const stopped = client.move("disk", "restored");
     expect(stopped.status).toBe(1);
     expect(stopped.text).toContain("run this again");
+    expect(stopped.text).toContain("To go back instead, run lake-cutover bucket");
     expect(await client.settings()).toBe(onDisk);
     await client.calls();
 
@@ -138,5 +163,60 @@ describe("stack/lake-reader.sh", () => {
     expect(client.move("disk", "missing").status).not.toBe(0);
     expect(await client.calls()).toEqual(["volume inspect missing"]);
     expect(await client.settings()).toBe(file(SETTINGS));
+  });
+
+  it("replaces a read-only .env without asking, and keeps it read-only", async () => {
+    const client = await madeUpClient();
+    const env = join(client.dir, ".env");
+    await chmod(env, 0o400);
+    expect(await client.moveOnTerminal("disk", "restored")).toBe(0);
+    expect(await client.settings()).toBe(onDisk);
+    expect((await stat(env)).mode & 0o777).toBe(0o400);
+  });
+
+  it("leaves Cube alone when it can't save the settings", async () => {
+    const client = await madeUpClient();
+    await writeFile(join(client.dir, "..", "mv"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+    expect(client.move("disk", "restored").status).not.toBe(0);
+    expect(await client.settings()).toBe(file(SETTINGS));
+    expect(await client.calls()).toEqual(DISK_CALLS.slice(0, 2));
+    expect((await readdir(client.dir)).filter((name) => name.startsWith(".env"))).toEqual([".env"]);
+  });
+
+  it("recovers from saved reader settings that no longer work", async () => {
+    const client = await madeUpClient();
+    const env = join(client.dir, ".env");
+    // The saved key file has moved.
+    const moved = reader("s3://fixture/data/", "", join(client.dir, "..", "gone.json"));
+    await writeFile(env, file([...OTHERS, ...moved]));
+    expect(client.move("bucket", "s3://fixture/data/", client.bucketKey).status).toBe(0);
+    // Both a volume and a bucket are set.
+    await writeFile(
+      env,
+      file([...OTHERS, ...reader("s3://fixture/data/", "old", client.bucketKey)]),
+    );
+    expect(client.move("disk", "restored").status).toBe(0);
+    expect(await client.settings()).toBe(onDisk);
+  });
+
+  it("explains a missing or linked .env", async () => {
+    const client = await madeUpClient();
+    const env = join(client.dir, ".env");
+    await rename(env, join(client.dir, "..", "elsewhere"));
+    const missing = client.move("disk", "restored");
+    expect(missing.status).toBe(2);
+    expect(missing.text).toContain("must be a regular file");
+    await symlink(join(client.dir, "..", "elsewhere"), env);
+    expect(client.move("disk", "restored").text).toContain("must be a regular file");
+    expect(await client.calls()).toEqual([]);
+  });
+
+  it("keeps bytes that aren't UTF-8", async () => {
+    const client = await madeUpClient();
+    const env = join(client.dir, ".env");
+    const odd = Buffer.concat([Buffer.from("ODD="), Buffer.from([0xff, 0xfe, 0x0a])]);
+    await writeFile(env, Buffer.concat([odd, Buffer.from(file(SETTINGS))]));
+    expect(client.move("disk", "restored").status).toBe(0);
+    expect((await readFile(env)).equals(Buffer.concat([odd, Buffer.from(onDisk)]))).toBe(true);
   });
 });
