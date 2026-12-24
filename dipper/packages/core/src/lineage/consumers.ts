@@ -1,5 +1,9 @@
 // Resolves visible downstream consumers (Apps, Alerts, and Home) that read cubes the caller's
 // groups can query, respecting per-app visibility, private alerts, and personal Home choices.
+import { membersRead } from "@dipper/contracts";
+import { currentHome } from "../home/initial.ts";
+import { numbers } from "../home/references.ts";
+import { widgetComponents, widgetDatasets } from "../home/widgets.ts";
 import { scheduleInWords } from "../schedule/words.ts";
 import { appFile, visibleApps } from "../apps/files.ts";
 import type { Context } from "../command.ts";
@@ -135,8 +139,25 @@ async function homeConsumer(
   context: Context,
   visibleCubes: ReadonlySet<string>,
 ): Promise<ConsumerGraph> {
-  const chosen = await context.homeChoices?.get(personKey(context.person.email));
-  const metrics = chosen ?? context.homeMetrics ?? [];
+  const {
+    data: {
+      layout: { items },
+    },
+  } = await currentHome(context);
+  const tiles = items.filter((item) => item.kind === "component");
+  const apps = await visibleApps(context, new Set(tiles.map((tile) => tile.app)));
+  const reads = tiles.flatMap((tile) => {
+    const app = apps.find((each) => each.id === tile.app && each.archived === undefined);
+    if (app === undefined) {
+      return [];
+    }
+    const component = widgetComponents(app).find((each) => each.id === tile.component);
+    if (component === undefined) {
+      return [];
+    }
+    return widgetDatasets(component).flatMap((name) => membersRead(app.datasets ?? {}, name));
+  });
+  const metrics = [...numbers(items), ...reads];
   const cubes = [
     ...new Set(
       metrics
@@ -156,7 +177,7 @@ async function homeConsumer(
         title: "Home",
         layer: "consumer",
         group: "Home",
-        description: "Number tiles on your Home page.",
+        description: "Numbers and app widgets on your Home page.",
         href: pathOf({ page: "home" }),
         consumerKind: "home",
       },

@@ -3,9 +3,8 @@
 import type { AlertStore } from "./alerts/store.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
-import type { HomeMetricStore } from "./home/metrics.ts";
+import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
-import type { PinStore } from "./home/pins.ts";
 import type { HomeOfferStore } from "./home/offer-store.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { McpVault } from "./mcp/vault.ts";
@@ -17,9 +16,8 @@ import type { UsageLedger } from "./usage/ledger.ts";
 /** The stores commands reach through Context. */
 export interface CommandStores {
   readonly usage: UsageLog;
-  readonly pins: PinStore;
-  /** Each person's choice of the metrics on their Home (concept/interface.md#home). */
-  readonly homeChoices: HomeMetricStore;
+  /** A person's Home layout, including their pins, metrics and date choices. */
+  readonly homeDesks: HomeDeskStore;
   /** What each person did with Home's things to do (concept/interface.md#things-to-do). */
   readonly homeOffers: HomeOfferStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */

@@ -42,11 +42,11 @@ async function open({ web, pinning, ...options }: Options) {
     routines: stores.routines,
     captureContext: async (email) => ({
       ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
-      pins: {
-        ...stores.pins,
-        pin: async (...pin) => {
+      homeDesks: {
+        ...stores.homeDesks,
+        save: async (...change) => {
           await pinning?.();
-          await stores.pins.pin(...pin);
+          return stores.homeDesks.save(...change);
         },
       },
     }),
@@ -306,5 +306,9 @@ it("goes on waiting while what the person allowed runs", async () => {
   saving.resolve(undefined);
   expect(said((await waiting).messages)).toEqual(["Pinned it."]);
   expect(await answered).toMatchObject({ ok: true });
-  expect(await stores.pins.list(MAYA)).toMatchObject([{ id: "weekly-sales" }]);
+  expect((await stores.homeDesks.get(MAYA))?.data.pins).toMatchObject([{ id: "weekly-sales" }]);
+  expect(await runCommand("pin.list", {}, context)).toMatchObject({
+    ok: true,
+    result: [{ id: "weekly-sales" }],
+  });
 });

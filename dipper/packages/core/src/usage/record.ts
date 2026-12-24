@@ -3,6 +3,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppId } from "@dipper/contracts";
+import { HubId } from "../hubs/schema.ts";
 import type { Context } from "../command.ts";
 
 /**
@@ -16,6 +17,7 @@ import type { Context } from "../command.ts";
  * one, and isn't recorded either.
  */
 const DRAW_COMMANDS: ReadonlySet<string> = new Set([
+  "home.widget.get",
   "app.draft.get",
   "app.summary",
   "app.summary.get",
@@ -43,6 +45,7 @@ function isRecorded(command: string, surface: Context["surface"]): boolean {
   return !draws || !(DRAW_COMMANDS.has(command) || CHAT_READS.has(command));
 }
 
+const NamesHub = Type.Object({ hub: HubId });
 const NamesApp = Type.Object({ app: AppId });
 
 /**
@@ -52,7 +55,10 @@ const NamesApp = Type.Object({ app: AppId });
  * person can't see, so its `app` is only what the caller typed, and recording it would keep that
  * text in the daily totals for the contract term.
  */
-function touchedApp(input: unknown, ok: boolean): string | null {
+function touchedApp(command: string, input: unknown, ok: boolean): string | null {
+  if (command === "hub.get") {
+    return ok && Value.Check(NamesHub, input) ? input.hub : null;
+  }
   return ok && Value.Check(NamesApp, input) ? input.app : null;
 }
 
@@ -83,7 +89,7 @@ export async function recorded<T extends { readonly ok: boolean }>(
       command,
       person: person.email.toLowerCase(),
       surface: surface.name,
-      app: touchedApp(input, ok),
+      app: touchedApp(command, input, ok),
       ms: Math.max(0, now().getTime() - started.getTime()),
       ok,
     });

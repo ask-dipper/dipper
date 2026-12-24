@@ -155,10 +155,23 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
 }
 export function Frame(props: FrameProps): ReactNode {
   const { id, title, dataset, metric, status, gap, custom, children } = props;
-  const { datasets, changed } = usePage();
+  const { datasets, changed, embedded } = usePage();
   const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
   const load = dataset === undefined ? undefined : datasets.get(dataset);
+  if (embedded === true) {
+    return (
+      <section
+        data-component={id}
+        aria-busy={load?.state === "loading"}
+        className="flex h-full min-h-0 min-w-0 flex-col gap-1"
+      >
+        {status}
+        <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
+        <CutNotices dataset={dataset} also={props.also} />
+      </section>
+    );
+  }
   const card = (
     <section
       data-component={id}

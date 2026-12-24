@@ -5,8 +5,7 @@ import { memoryAlerts } from "./alerts/store.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
-import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
-import { memoryPins, sqlPins } from "./home/pins.ts";
+import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
@@ -21,6 +20,7 @@ import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
 import type { Config } from "./config.ts";
+import { readClientConfig } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
@@ -52,8 +52,7 @@ export function memoryStores(report: Report): OpenStores {
   return opened(
     {
       usage: memoryUsage(),
-      pins: memoryPins(),
-      homeChoices: memoryHomeMetrics(),
+      homeDesks: memoryHomeDesks(),
       homeOffers: memoryHomeOffers(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
@@ -76,8 +75,17 @@ export interface DatabaseOptions {
    * database isn't behind, and stack.migrate applies them (storeMigration).
    */
   readonly makeTables?: boolean;
+  /** The workspace whose default numbers are applied during the Home upgrade. */
+  readonly repoDir?: string;
   /** The most connections to open at a time, for a thread that is one of several. */
   readonly connections?: number;
+}
+
+/** Only a saved pin or date without a metric selection needs workspace defaults. */
+async function upgrade(sql: Sql, repoDir: string | undefined): Promise<SchemaUpdate> {
+  const defaults =
+    repoDir === undefined ? undefined : async () => (await readClientConfig(repoDir)).homeMetrics;
+  return updateSchema(sql, undefined, defaults);
 }
 
 /**
@@ -87,10 +95,10 @@ export interface DatabaseOptions {
 async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
-  { makeTables = false }: DatabaseOptions = {},
+  { makeTables = false, repoDir }: DatabaseOptions = {},
 ): Promise<OpenStores> {
   try {
-    await (makeTables ? updateSchema(sql) : checkSchema(sql));
+    await (makeTables ? upgrade(sql, repoDir) : checkSchema(sql));
   } catch (error) {
     await sql.close();
     throw error;
@@ -98,8 +106,7 @@ async function sqlStores(
   return opened(
     {
       usage: sqlUsage(sql),
-      pins: sqlPins(sql),
-      homeChoices: sqlHomeMetrics(sql),
+      homeDesks: sqlHomeDesks(sql),
       homeOffers: sqlHomeOffers(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
@@ -129,7 +136,7 @@ export async function postgresStores(
  * a database.
  */
 export function storeMigration(
-  { auth }: Pick<Config, "auth">,
+  { auth, repoDir }: Pick<Config, "auth"> & Partial<Pick<Config, "repoDir">>,
   report: Report,
 ): (() => Promise<SchemaUpdate>) | undefined {
   if (auth === undefined) {
@@ -138,7 +145,7 @@ export function storeMigration(
   return async () => {
     const sql = postgres(auth.databaseUrl, report);
     try {
-      return await updateSchema(sql);
+      return await upgrade(sql, repoDir);
     } catch (error) {
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());

@@ -14,8 +14,8 @@ export type HubPinCalls = Pick<Api, "pinHub" | "unpinHub">;
 
 export interface HubMenuItemsProps {
   readonly hub: Pick<HubSummary, "id" | "title" | "can">;
-  /** Whether the person pinned the hub to Home, from pin.list. */
-  readonly pinned: boolean;
+  /** Whether the person pinned the hub to Home. Undefined until pin.list succeeds. */
+  readonly pinned: boolean | undefined;
   /** True on the hub's own page: Copy link keeps its filters and open tab. */
   readonly current?: boolean;
   readonly notify: ShowToast;
@@ -33,14 +33,16 @@ export function HubMenuItems(props: HubMenuItemsProps): ReactNode {
   const pin = useMenuWork(api, `pin:hub:${hub.id}`, notify);
   const togglePin = (): void => {
     pin.run(async () => {
-      onPinned(await (pinned ? api.unpinHub(hub.id) : api.pinHub(hub.id)));
+      onPinned(await (pinned === true ? api.unpinHub(hub.id) : api.pinHub(hub.id)));
     });
   };
   return (
     <>
-      <Item icon={pinned ? PinOffIcon : PinIcon} disabled={pin.busy} onSelect={togglePin}>
-        {pinned ? "Unpin from Home" : "Pin to Home"}
-      </Item>
+      {pinned !== undefined ? (
+        <Item icon={pinned ? PinOffIcon : PinIcon} disabled={pin.busy} onSelect={togglePin}>
+          {pinned ? "Unpin from Home" : "Pin to Home"}
+        </Item>
+      ) : null}
       <CopyLinkItem current={current} path={pathOf({ page: "hub", hub: hub.id })} notify={notify} />
       {hub.can.edit && ask !== undefined ? (
         <Item

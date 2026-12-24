@@ -11,13 +11,15 @@ import { CommandError } from "../errors.ts";
 import { visibleHubs } from "../hubs/files.ts";
 import { HubId } from "../hubs/schema.ts";
 import { kept } from "../kept.ts";
-import { HUB_PIN, PinnedApp, type PinStore } from "../home/pins.ts";
+import { pinIcon } from "../home/starter.ts";
+import { homeToEdit, saveHome } from "../home/initial.ts";
+import { arrange, nextId } from "../home/arrange.ts";
+import { pinId, shortcuts } from "../home/references.ts";
+import { HUB_PIN, PinnedApp } from "../home/pins.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { NAMED_DAYS, RecentApp } from "../usage/events.ts";
 import { personOf } from "../access/person.ts";
 import { dayOf } from "../usage/rollup.ts";
-
-const pinsOf = (context: Context): PinStore => kept(context.pins, "Pins are");
 
 /** Only the entries whose app the person would see in app.list. */
 async function shown<T extends { readonly id: string }>(
@@ -35,8 +37,8 @@ async function listedHubs(context: Context, ids: ReadonlySet<string>): Promise<S
 }
 
 /** The person's pins they can open now, apps and hubs, in the order they pinned them. */
-async function pinsShown(context: Context): Promise<PinnedApp[]> {
-  const pins = await pinsOf(context).list(personOf(context));
+export async function pinsShown(context: Context): Promise<PinnedApp[]> {
+  const pins = await kept(context.homeDesks, "Pins are").pins.list(personOf(context));
   const appIds = new Set<string>();
   const hubIds = new Set<string>();
   for (const { id } of pins) {
@@ -103,6 +105,7 @@ function pinCommand(
     mcp: false,
     example: { app: "weekly-sales" },
     run: async (given, context) => {
+      kept(context.homeDesks, "Pins are");
       await ("app" in given
         ? change(context, "app", given.app)
         : change(context, "hub", given.hub));
@@ -120,14 +123,34 @@ export const pinAdd = pinCommand(
       // The same answer as reading it, so a hidden one can't be found by pinning it.
       throw new CommandError("not_found", `There is no ${noun} ${id}.`);
     }
-    await pinsOf(context).pin(personOf(context), prefix + id, context.now().toISOString());
+    const { data, version } = await homeToEdit(context);
+    if (data.pins.some((pin) => pin.id === prefix + id)) {
+      return;
+    }
+    const item = pinIcon(prefix + id, nextId(data.layout.items, "pin"));
+    await saveHome(context, version, {
+      ...data,
+      layout: arrange(data.layout, { op: "add", item }),
+    });
   },
 );
 
 export const pinRemove = pinCommand(
   "pin.remove",
   "Removes an app or a hub from your home page's pins, and is fine with one that isn't pinned. Returns your pins, apps and hubs",
-  async (context, noun, id) => pinsOf(context).unpin(personOf(context), PINNABLE[noun].prefix + id),
+  async (context, noun, id) => {
+    const target = PINNABLE[noun].prefix + id;
+    const { data, version } = await homeToEdit(context);
+    const icons = shortcuts(data.layout.items).filter((icon) => pinId(icon) === target);
+    if (icons.length === 0) {
+      return;
+    }
+    const layout = icons.reduce(
+      (next, icon) => arrange(next, { op: "remove", id: icon.id }),
+      data.layout,
+    );
+    await saveHome(context, version, { ...data, layout });
+  },
 );
 
 export const pinList = defineCommand({
@@ -144,15 +167,26 @@ export const pinList = defineCommand({
 export const appRecent = defineCommand({
   name: "app.recent",
   description:
-    "Lists the apps you opened in the last 90 days, each with when you last opened it, most recent first.",
-  input: NOTHING,
+    "Lists the apps you opened in the last 90 days, each with when you last opened it, most recent first. Set hubs to true to include the hubs you opened, marked with kind hub.",
+  input: Type.Object({ hubs: Type.Optional(Type.Boolean()) }, strict),
   output: Type.Array(RecentApp),
   effects: "read",
   role: "viewer",
-  run: async (_input, context) => {
+  run: async ({ hubs }, context) => {
     const usage = kept(context.usage, "Opened apps are");
     // The days whose events still name people (usage/rollup.ts).
     const since = `${addDays(dayOf(context.now()), -NAMED_DAYS)}T00:00:00.000Z`;
-    return { result: await shown(await usage.opened(personOf(context), since), context) };
+    const apps = await shown(await usage.opened(personOf(context), since), context);
+    if (hubs !== true) {
+      return { result: apps };
+    }
+    const opened = await usage.opened(personOf(context), since, "hub.get");
+    const allowed = await listedHubs(context, new Set(opened.map(({ id }) => id)));
+    const recent = opened
+      .filter(({ id }) => allowed.has(id))
+      .map((item) => ({ ...item, kind: "hub" as const }));
+    return {
+      result: [...apps, ...recent].toSorted((a, b) => b.openedAt.localeCompare(a.openedAt)),
+    };
   },
 });

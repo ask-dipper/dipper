@@ -15,7 +15,8 @@ import type { DbtDraftBody } from "../dbt/draft.ts";
 import type { DimensionDraftBody } from "../dimensions/draft.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { DraftStores } from "../drafts/stores.ts";
-import { memoryHomeMetrics } from "../home/metrics.ts";
+import { memoryHomeDesks } from "../home/desk-store.ts";
+import { initialLayout } from "../home/starter.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
@@ -134,8 +135,12 @@ describe("buildLineage", () => {
     });
     const draftStores: DraftStores = { dbt: dbtDrafts, dimension: dimensions };
 
-    const homeChoices = memoryHomeMetrics();
-    await homeChoices.set("dev@acme.com", ["orders.count"], "2026-11-18T12:00:00.000Z");
+    const homeDesks = memoryHomeDesks();
+    await homeDesks.save("dev@acme.com", 0, {
+      layout: initialLayout([], ["orders.count"]),
+      pins: [],
+      chosen: true,
+    });
 
     const context: Context = {
       person: findPerson(acmeAccess, "dev@acme.com"),
@@ -146,7 +151,7 @@ describe("buildLineage", () => {
       repoDir: acmeDir,
       now: () => new Date("2026-11-18T14:00:00.000Z"),
       draftStores,
-      homeChoices,
+      homeDesks,
     };
 
     const graph = await buildLineage(context);

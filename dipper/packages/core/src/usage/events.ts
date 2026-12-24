@@ -15,7 +15,7 @@ export interface UsageEvent {
   /** The caller's email, in lowercase, or "dipper" for a pass Dipper made itself. */
   readonly person: string;
   readonly surface: "cli" | "mcp" | "web" | "chat" | "schedule" | "sandbox";
-  /** The app the call touched, when its input named one and the call worked. */
+  /** The app the call touched, or the hub ID for a successful hub.get. */
   readonly app: string | null;
   /** How long the call took, in milliseconds. */
   readonly ms: number;
@@ -26,6 +26,7 @@ export interface UsageEvent {
 /** An app the person opened, with the last time they did. */
 export const RecentApp = Type.Object({
   id: Type.String(),
+  kind: Type.Optional(Type.Literal("hub")),
   /** The last time the person opened the app, as an ISO 8601 instant. */
   openedAt: Type.String(),
 });
@@ -55,7 +56,11 @@ export interface UsageLog {
    */
   readonly record: (event: UsageEvent) => void;
   /** The apps the person opened since the instant, most recently opened first. */
-  readonly opened: (person: string, since: string) => Promise<RecentApp[]>;
+  readonly opened: (
+    person: string,
+    since: string,
+    command?: "app.get" | "hub.get",
+  ) => Promise<RecentApp[]>;
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
 }

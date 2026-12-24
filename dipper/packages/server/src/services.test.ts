@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  contextFor,
   fixtureRepo,
   memoryStores,
   openMcpServers,
@@ -29,6 +30,41 @@ import { openPasses } from "./timers.ts";
 afterEach(async () => {
   await closeServers();
   closeSignIns();
+});
+
+it("offers a read-only Home without a database even while the server has temporary stores", async () => {
+  const config = { ...testConfig(), repoDir: await fixtureRepo() };
+  const stores = memoryStores(() => undefined);
+  const services = servicesFor(
+    {},
+    {
+      stores,
+      mcp: openMcpServers(config, stores.mcpVault),
+      agent: async () => Promise.resolve({}),
+    },
+  );
+  const context = await contextFor(config, "maya@acme.com", { name: "chat" }, await services());
+  const home = { ...context, homeMetrics: [] };
+  expect(await runCommand("home.layout.get", {}, home)).toMatchObject({
+    ok: true,
+    result: { canSave: false, canSetStarter: false },
+  });
+  expect(
+    await runCommand("home.layout.edit", { version: 0, changes: [{ op: "tidy" }] }, home),
+  ).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+  expect(await runCommand("pin.list", {}, home)).toMatchObject({
+    ok: false,
+    error: { code: "not_set_up" },
+  });
+  expect(await runCommand("home.set", { metrics: null }, home)).toMatchObject({
+    ok: false,
+    error: { code: "not_set_up" },
+  });
+  expect(await runCommand("home.offer.list", {}, home)).toMatchObject({
+    ok: true,
+    result: { canMark: false },
+  });
+  await stores.close();
 });
 
 it("never lets chat on a picker stack rename the picked account", async () => {

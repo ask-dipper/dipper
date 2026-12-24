@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
-import { pinIds, pinnedHubs, usePins } from "../../data/pins.ts";
+import { menuPins, usePins } from "../../data/pins.ts";
 import { AppMenuProvider, useAppMenu } from "../../app-menu/context.tsx";
 import { HubMenuItems } from "../../app-menu/hub-items.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
@@ -20,8 +20,7 @@ export function AppsWithMenus(): ReactNode {
 function ListWithMenus(): ReactNode {
   const { notify } = useAppMenu();
   const pins = usePins(api);
-  const pinned = new Set(pinIds(pins).pinned);
-  const hubs = new Set(pinnedHubs(pins));
+  const pinned = menuPins(pins);
   // A pin changes only the shared pins, which every list follows. Any other change from a menu,
   // such as a new icon or an archive, can move an app between lists, so the page reads its lists
   // again quietly, keeping what it shows until the answers come.
@@ -32,7 +31,7 @@ function ListWithMenus(): ReactNode {
       menu={(app) => (
         <AppMenuItems
           app={app}
-          pinned={pinned.has(app.id)}
+          pinned={pinned?.apps.has(app.id)}
           onChanged={reportWrote}
           onPinned={setPinned}
           onArchived={reportWrote}
@@ -41,7 +40,7 @@ function ListWithMenus(): ReactNode {
       hubMenu={(hub) => (
         <HubMenuItems
           hub={hub}
-          pinned={hubs.has(hub.id)}
+          pinned={pinned?.hubs.has(hub.id)}
           onPinned={setPinned}
           notify={notify}
           api={api}
