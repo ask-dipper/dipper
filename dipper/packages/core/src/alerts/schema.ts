@@ -6,7 +6,7 @@ import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
 import { SAME_AS } from "../strict.ts";
-import { Preset, TRIGGERED } from "./preset.ts";
+import { inPercent, Preset, TRIGGERED } from "./preset.ts";
 
 /** The most active alerts one person may have. */
 export const MAX_ACTIVE = 25;
@@ -43,7 +43,16 @@ export const AlertQuery = Type.Object(
 export type AlertQuery = Static<typeof AlertQuery>;
 
 /** A measure an alert can check, with its title for a person. */
-const Checkable = Type.Object({ name: Type.String(), title: Type.String() });
+const Checkable = Type.Object({
+  name: Type.String(),
+  title: Type.String(),
+  format: Type.Optional(
+    Type.String({
+      description:
+        "The model's number format, such as currency or percent. A percent's values and thresholds are fractions, such as 0.03 for 3%.",
+    }),
+  ),
+});
 
 export const AlertStart = Type.Object({ query: AlertQuery, measures: Type.Array(Checkable) });
 export type AlertStart = Static<typeof AlertStart>;
@@ -183,15 +192,19 @@ export interface AlertRunNow {
 
 /**
  * The check's values as the app writes them, each with its column's name, without the column
- * that says true or false. A missing value is a dash.
+ * that says true or false. A missing value is a dash. `format` is that of a preset's measure, which
+ * its value and threshold share.
  */
 export function checkValues(
   row: Readonly<Record<string, Static<typeof Cell>>>,
+  format?: string,
 ): [name: string, text: string][] {
+  const number =
+    format === "percent" ? inPercent : (value: number) => value.toLocaleString("en-US");
   return Object.entries(row)
     .filter(([name]) => name !== TRIGGERED)
     .map(([name, value]) => {
-      const written = typeof value === "number" ? value.toLocaleString("en-US") : String(value);
+      const written = typeof value === "number" ? number(value) : String(value);
       return [name, value === null ? "–" : written];
     });
 }

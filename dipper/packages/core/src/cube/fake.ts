@@ -15,6 +15,8 @@ interface FakeMember {
   readonly description?: string;
   /** Such as number, string, or time. */
   readonly type?: string;
+  /** A measure's number format, such as percent. */
+  readonly format?: string;
   /** The member's meta in the model, such as its aliases. */
   readonly meta?: Record<string, unknown>;
 }

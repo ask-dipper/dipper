@@ -55,8 +55,6 @@ export async function alertName(
   }
   const { cubes } = await visibleMeta(context);
   const measure = cubes.flatMap((cube) => cube.measures).find((m) => m.name === preset.measure);
-  return presetName(preset, measure === undefined ? preset.measure : titleOf(measure)).slice(
-    0,
-    120,
-  );
+  const title = measure === undefined ? preset.measure : titleOf(measure);
+  return presetName(preset, title, measure?.format).slice(0, 120);
 }

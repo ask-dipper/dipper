@@ -31,8 +31,9 @@ sees them. Your workspace needs email delivery set up for the messages to go out
    one channel first.
 3. Set the condition and schedule. Pick whether the number goes above, falls
    below or reaches your threshold, and how often to check: every hour, every
-   day or every week (in your workspace’s time zone). Add a short note if you’d
-   like a reminder in the email, such as “Check the Meta campaigns.”
+   day or every week (in your workspace’s time zone). For a percentage, type 3
+   for 3%. Add a short note if you’d like a reminder in the email, such as
+   “Check the Meta campaigns.”
 4. Choose **Preview**. Dipper tests the check on current data and tells you
    “This would send now” or “This would not send now” without saving or emailing
    anything. If it would fire right away and that’s not what you expected, tune

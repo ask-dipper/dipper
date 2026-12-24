@@ -25,7 +25,9 @@ export const Preset = Type.Object(
       { description: "above and below are strict. reaches also counts the threshold itself." },
     ),
     threshold: Type.Union([
-      Type.Number(),
+      Type.Number({
+        description: "In the measure's own unit. A percent is a fraction, such as 0.03 for 3%.",
+      }),
       Type.Object(
         {
           target: Type.String({
@@ -63,8 +65,17 @@ export function presetSql({ measure, comparison, threshold }: Preset): string {
   ].join("\n");
 }
 
-/** What an alert on the preset is called until the person names it. */
-export function presetName({ comparison, threshold }: Preset, title: string): string {
-  const limit = typeof threshold === "number" ? String(threshold) : threshold.target;
+/** A fraction as a person reads it, such as 2.835% for 0.0283456. */
+export const inPercent = (value: number): string =>
+  value.toLocaleString("en-US", { style: "percent", maximumFractionDigits: 3 });
+
+/** What an alert on the preset is called until the person names it. `format` is its measure's. */
+export function presetName(
+  { comparison, threshold }: Preset,
+  title: string,
+  format?: unknown,
+): string {
+  const written = format === "percent" ? inPercent : String;
+  const limit = typeof threshold === "number" ? written(threshold) : threshold.target;
   return `${title} ${COMPARISONS[comparison].words} ${limit}`;
 }

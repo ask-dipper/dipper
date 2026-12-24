@@ -48,6 +48,30 @@ describe("an alert's preset", () => {
     });
   });
 
+  it("names a percent measure's threshold in percent, and says the measure is one", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure", title: "Orders", format: "percent" },
+    ]);
+    const rate = { ...preset, threshold: 0.03 };
+    const made = await runCommand(
+      "alert.create",
+      { query, preset: rate, schedule: "0 9 * * *" },
+      context,
+    );
+    expect(made).toMatchObject({ ok: true, result: { name: "Orders falls below 3%" } });
+    fake.members.set("finance", [{ name: "orders.cogs", kind: "measure", title: "COGS" }]);
+    const start = { app: "sales", dataset: "totals" };
+    expect(await runCommand("alert.from_dataset", start, context)).toMatchObject({
+      ok: true,
+      result: {
+        measures: [
+          { name: "orders.count", title: "Orders", format: "percent" },
+          { name: "orders.cogs", title: "COGS" },
+        ],
+      },
+    });
+  });
+
   it("previews without SQL", async () => {
     expect(await runCommand("alert.preview", { query, preset }, context)).toMatchObject({
       ok: true,
