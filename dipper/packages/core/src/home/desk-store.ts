@@ -26,7 +26,7 @@ export interface HomeUses {
 }
 
 /** Count the team layout separately, even when it shares numbers with personal layouts. */
-export function homeUses(rows: readonly Row[]): HomeUses {
+export function homeUses(rows: readonly Pick<Row, "person">[]): HomeUses {
   const team = rows.some(({ person }) => person === STARTER);
   return { team, people: team ? rows.length - 1 : rows.length };
 }
@@ -37,7 +37,6 @@ export interface HomeDeskStore {
   readonly metrics: HomeMetricStore;
   readonly get: (person: string) => Promise<Row | undefined>;
   readonly save: (person: string, version: number, data: Saved) => Promise<boolean>;
-  readonly all: () => Promise<Row[]>;
   /** Rename all affected metrics in each layout in a single version change. */
   readonly rename: (changes: ReadonlyMap<string, string>) => Promise<HomeUses>;
   /** Only one visit on the client's day wins, even across browsers. */
@@ -73,7 +72,6 @@ export function sqlHomeDesks(sql: Sql): HomeDeskStore {
     metrics: sqlHomeMetrics(sql),
     get: async (person) =>
       rowsOf(Row, (await sql.query(`${GET} WHERE person=$1`, [person])).rows)[0],
-    all: async () => rowsOf(Row, (await sql.query(GET)).rows),
     save: async (person, version, data) => {
       const result =
         version === 0
@@ -104,7 +102,6 @@ export function memoryHomeDesks(): HomeDeskStore {
     },
     metrics: memoryHomeMetrics(rows),
     get: async (person) => Promise.resolve(structuredClone(rows.get(person))),
-    all: async () => Promise.resolve(structuredClone([...rows.values()])),
     save: async (person, version, data) => {
       if ((rows.get(person)?.version ?? 0) !== version) {
         return Promise.resolve(false);

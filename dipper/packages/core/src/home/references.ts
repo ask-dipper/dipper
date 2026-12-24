@@ -14,13 +14,15 @@ export function numbers(items: readonly HomeTile[]): string[] {
   return items.flatMap((item) => (item.kind === "number" ? [item.metric] : []));
 }
 
+/** The metrics its icons open, in folders too. */
+export function iconMetrics(items: readonly HomeTile[]): string[] {
+  return shortcuts(items)
+    .filter((item) => item.kind === "metric")
+    .map((item) => item.target);
+}
+
 export function metricRefs(items: readonly HomeTile[]): string[] {
-  return [
-    ...numbers(items),
-    ...shortcuts(items)
-      .filter((item) => item.kind === "metric")
-      .map((item) => item.target),
-  ];
+  return [...numbers(items), ...iconMetrics(items)];
 }
 
 function rewriteIcon<T extends HomeShortcut>(icon: T, changes: ReadonlyMap<string, string>): T {

@@ -34,12 +34,20 @@ export async function playPins(store: HomeDeskStore): Promise<unknown> {
   };
 }
 
-/** Check metric order after edits and a model rename, including a return to the default. */
+/** Check metric order after edits and a model rename, metrics that icons open, and a return to the default. */
 export async function playChoices(store: HomeDeskStore): Promise<unknown> {
   const choices = store.metrics;
   const never = await choices.get(SAM);
   await store.save(SAM, 0, desktop(["sales.net_revenue", "orders.count"]));
-  await store.save(MAYA, 0, desktop(["margins.gross_margin"]));
+  const maya = desktop(["margins.gross_margin"]);
+  const spot = { x: 0, y: 3, w: 1, h: 1 };
+  const icon = { id: "icon", kind: "metric", target: "orders.count" } as const;
+  const inside = [{ ...icon, id: "in-folder", target: "sales.net_revenue" }];
+  maya.layout.items.push(
+    { ...spot, ...icon },
+    { ...spot, id: "folder", kind: "folder", name: "Sales", inside },
+  );
+  await store.save(MAYA, 0, maya);
   const first = await choices.get(SAM);
   await store.save(SAM, 1, desktop(["orders.count", "sales.return_rate"]));
   const second = await choices.get(SAM);
@@ -165,7 +173,7 @@ export async function playDesks(store: HomeDeskStore): Promise<unknown> {
     duplicate,
     winners: races.filter(Boolean).length,
     renamed,
-    rows: (await store.all()).length,
+    rows: (await store.metrics.all()).length,
     mine: await store.get(SAM),
     other: await store.get(MAYA),
     greetings: days.filter(Boolean).length,
