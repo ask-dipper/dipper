@@ -43,6 +43,10 @@ first whether an upgrade needs any step.
   Contributors who run `check` need Python 3.12 or newer (the guides said
   3.10, where `check` fails) and `uv` or `pipx`. Upgrade step: none.
 
+- Fix: the hourly `lake_backup_freshness` job now queues in the `rules` lane and
+  takes turns with rules checks. Before, it had no lane and could take the place
+  kept free for a rules check of a draft. Upgrade step: none.
+
 ## 8.2.0
 
 - Pipelines moved to the `pipelines/` folder of the

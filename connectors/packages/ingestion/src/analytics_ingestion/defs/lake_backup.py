@@ -6,7 +6,7 @@ from uuid import UUID
 
 import dagster as dg
 from analytics_client_config import ClientConfig
-from analytics_client_config.run_tags import DBT_PROJECT, WORK_LANE
+from analytics_client_config.run_tags import DBT_PROJECT, RULES_LANE, WORK_LANE
 
 from analytics_ingestion.backup.__main__ import check
 from analytics_ingestion.backup.operations import backup, days
@@ -48,6 +48,9 @@ lake_backup_freshness = dg.JobDefinition(
     graph_def=dg.GraphDefinition(
         name="lake_backup_freshness", node_defs=[check_backup_age]
     ),
+    # It reads only the archive's record of the latest backup, never the lake,
+    # so it takes no place of a run that opens the warehouse (ADR 0060).
+    tags=RULES_LANE,
     executor_def=dg.in_process_executor,
 )
 
