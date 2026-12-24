@@ -87,7 +87,7 @@ const Sent = Type.Object(
     hash: Type.String(),
     entries: Type.Array(Type.String()),
     code: Type.Optional(
-      Type.String({ description: "The hash of the components' code it wrote, when it had any." }),
+      Type.String({ description: "The hash of the code it wrote, when it had any." }),
     ),
   },
   {

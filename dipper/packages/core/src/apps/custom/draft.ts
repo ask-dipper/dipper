@@ -154,11 +154,58 @@ interface OpenedCustom {
   readonly stored: StoredDraft;
 }
 
+/**
+ * Whether a publish that committed left this draft behind: the published files are the ones it
+ * wrote. An edit drops the note, so a draft that changed since is never taken for one.
+ */
+function wasPublished({ stored, publishedText, publishedFiles }: OpenedCustom): boolean {
+  const sent = stored.draft?.sent;
+  return (
+    sent !== undefined &&
+    publishedText !== undefined &&
+    sent.hash === hashOf(publishedText) &&
+    sent.code === customFilesHash(publishedFiles ?? {})
+  );
+}
+
+/**
+ * Opens the app's draft for the person. A draft that a publish committed but couldn't clear is
+ * cleared under the repo write lock, which `held` says the caller has.
+ */
 async function openCustom(
   context: Context,
   id: string,
-  { change }: { readonly change: boolean },
+  { change, held = false }: { readonly change: boolean; readonly held?: boolean },
 ): Promise<OpenedCustom> {
+  const opened = await readCustom(context, id, change);
+  if (!wasPublished(opened)) {
+    return opened;
+  }
+  if (!held) {
+    return withWriteLock(
+      context.repoDir,
+      async () => openCustom(context, id, { change, held: true }),
+      { signal: context.signal },
+    );
+  }
+  const version = await deleteDraft(context, id, opened.stored.version);
+  if (version === undefined) {
+    throw stale(id);
+  }
+  return { ...opened, stored: { version, draft: undefined } };
+}
+
+/** Deletes a draft. Its scratch rows go first, so a failure leaves a draft to delete again. */
+async function deleteDraft(
+  context: Context,
+  id: string,
+  version: number,
+): Promise<number | undefined> {
+  await context.customState?.clearDraftScope(id);
+  return storeOf(context.drafts).update(id, version, null);
+}
+
+async function readCustom(context: Context, id: string, change: boolean): Promise<OpenedCustom> {
   const stored = await storeOf(context.drafts).get(id);
   const publishedText = await repoText(context.repoDir, appFile(id));
   const app = await resolveCustomApp(context, id, publishedText, stored.draft, change);
@@ -319,7 +366,7 @@ async function changeCustomDraft(
   await withWriteLock(
     context.repoDir,
     async () => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
@@ -532,9 +579,11 @@ function buildEditedBody(
       receipt(context, now, defaultEditSummary(input, touched), touched),
     ],
   };
-  return existingDraft === undefined
-    ? newBody(context, input.app, now, nextCustom, { published: opened.publishedText })
-    : { ...existingDraft, custom: nextCustom, updatedAt: now };
+  if (existingDraft === undefined) {
+    return newBody(context, input.app, now, nextCustom, { published: opened.publishedText });
+  }
+  const { sent: _sent, ...kept } = existingDraft;
+  return { ...kept, custom: nextCustom, updatedAt: now };
 }
 
 /** Edits a custom app's shared draft atomically (starting a draft from published files if needed). */
@@ -828,11 +877,11 @@ async function commitCustomPublish(
   return withWriteLock(
     context.repoDir,
     async ({ gitRoot }) => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
-      const sent = { hash: hashOf(appYaml), entries: [] };
+      const sent = { hash: hashOf(appYaml), entries: [], code: customFilesHash(files) };
       const marked = await storeOf(context.drafts).update(id, opened.stored.version, {
         ...draft,
         sent,

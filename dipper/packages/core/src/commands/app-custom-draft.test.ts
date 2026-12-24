@@ -1,0 +1,105 @@
+// What a custom app's draft does when a publish is cut short, when its published files change
+// under it, and when its code doesn't compile (concept/edit-lifecycle.md).
+import { beforeEach, describe, expect, it } from "bun:test";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import { DraftView, type AppDraftStore } from "../apps/drafts/schema.ts";
+import { git } from "../repo/git.ts";
+import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { answer } from "../test/result.ts";
+import { failed } from "./client-repo.ts";
+
+const fake = salesCube();
+const OMAR = "omar@acme.com";
+const NO_DRAFT = failed("not_found", "CRM has no draft.");
+const page = (text: string) => ({
+  "src/App.tsx": `export default function App() { return <main>${text}</main>; }\n`,
+});
+
+/** A draft store whose next delete fails, as when its database is away for a moment. */
+function flakyDrafts(): { readonly drafts: AppDraftStore; readonly failNextDelete: () => void } {
+  const drafts = memoryAppDrafts();
+  let failing = false;
+  return {
+    drafts: {
+      ...drafts,
+      update: async (id, version, next) => {
+        if (next === null && failing) {
+          failing = false;
+          throw new Error("disk full");
+        }
+        return drafts.update(id, version, next);
+      },
+    },
+    failNextDelete: () => {
+      failing = true;
+    },
+  };
+}
+
+let repo: DraftsRepo;
+let flaky: ReturnType<typeof flakyDrafts>;
+
+const run = async (name: string, input: object = {}) =>
+  repo.run(OMAR, name, { app: "crm", ...input });
+const create = async () => run("app.custom.create", { title: "CRM", files: page("one") });
+const edit = async (text: string) => run("app.custom.edit", { files: page(text) });
+const view = async () => answer(DraftView, await run("app.draft.get"));
+
+async function published(): Promise<void> {
+  expect(await create()).toMatchObject({ ok: true });
+  expect(await run("app.publish")).toMatchObject({ ok: true });
+}
+
+beforeEach(async () => {
+  flaky = flakyDrafts();
+  repo = await draftsRepo(fake.cube, undefined, flaky.drafts);
+});
+
+describe("a draft its own publish left behind", () => {
+  const leftBehind = async () => {
+    flaky.failNextDelete();
+    expect(await run("app.publish")).toMatchObject({
+      ok: true,
+      result: { warning: "Published, but the draft remains: disk full" },
+    });
+  };
+
+  it("clears itself the next time it opens", async () => {
+    await published();
+    await edit("two");
+    await leftBehind();
+    expect(await run("app.draft.get")).toEqual(NO_DRAFT);
+    expect((await repo.drafts.get("crm")).draft).toBeUndefined();
+  });
+
+  it("clears itself after an app's first publish too", async () => {
+    await create();
+    await leftBehind();
+    expect(await run("app.draft.get")).toEqual(NO_DRAFT);
+  });
+
+  it("gives way to a new edit, which publishes", async () => {
+    await published();
+    await edit("two");
+    await leftBehind();
+    expect(await edit("three")).toMatchObject({ ok: true, result: { drift: false } });
+    expect(await run("app.publish")).toMatchObject({ ok: true });
+  });
+
+  it("stays when the commit failed, with nothing published", async () => {
+    await published();
+    await edit("two");
+    // Git refuses the commit while another process holds its index.
+    const lock = join(repo.repoDir, ".git/index.lock");
+    await Bun.write(lock, "");
+    const refused = await run("app.publish").catch(String);
+    expect(refused).not.toMatchObject({ ok: true });
+    await rm(lock);
+    await git(repo.repoDir, ["checkout", "HEAD", "--", "apps/crm"]);
+    expect((await repo.drafts.get("crm")).draft?.sent).toBeDefined();
+    expect((await view()).changes).toHaveLength(1);
+    expect(await run("app.publish")).toMatchObject({ ok: true });
+  });
+});
