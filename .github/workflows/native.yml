@@ -214,7 +214,7 @@ jobs:
           while read -r platform sha256; do
             [ "$(shasum -a 256 < "library/$platform-$HASH.node")" = "$sha256  -" ]
           done <<< "$BUILT"
-          [ "$(find library -type f | wc -l)" = 4 ]
+          [ "$(find library -type f | wc -l)" -eq 4 ]
       - id: release
         name: Find the release, and what it holds of these sources
         run: |
