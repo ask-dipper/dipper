@@ -1,5 +1,5 @@
 // The only credential bytes Dipper handles are the ones a person is saving. Status reads
-// the private note, never the settings file Pipelines uses.
+// the private note, never the settings file Dipper Connectors uses.
 import { constants, type Stats } from "node:fs";
 import {
   chmod,

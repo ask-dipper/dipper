@@ -2,7 +2,7 @@
 // job `shopify_orders_dlt_load`; the Data health page and the agent say "Shopify orders". The name
 // stays what commands take.
 
-import { NON_LOAD_JOBS } from "./pipelines-jobs.ts";
+import { NON_LOAD_JOBS } from "./connector-jobs.ts";
 
 /** Jobs whose names say how they are built, not what they do. */
 const NAMED: Readonly<Record<string, string>> = {
@@ -10,7 +10,7 @@ const NAMED: Readonly<Record<string, string>> = {
   ...NON_LOAD_JOBS,
 };
 
-/** Schedules Pipelines names for how they work. */
+/** Schedules Dipper Connectors names for how they work. */
 const SCHEDULES: Readonly<Record<string, string>> = {
   refresh: "Keep up to date",
   lookback: "Nightly catch-up",
@@ -46,7 +46,7 @@ function inWords(snake: string, everyWord = false): string {
     .join(" ");
 }
 
-/** A connector's name for people, from the name Pipelines' contract gives it: "Google Sheets". */
+/** A connector's name for people, from the name Dipper Connectors' contract gives it: "Google Sheets". */
 export const connectorTitle = (connector: string): string => inWords(connector, true);
 
 /** A setting's name for people, such as "API token" for api_token. */
@@ -63,7 +63,7 @@ export function scheduleTitle(schedule: string, job: string): string {
   const subject = subjectOf(job);
   const own = schedule.replace(/^pipe_/u, "").replace(/_schedule$/u, "");
   const left = own.startsWith(`${subject}_`) ? own.slice(subject.length + 1) : own;
-  // Pipelines names a schedule for the tool that loads, as in `shopify_orders_dlt_refresh`.
+  // Dipper Connectors names a schedule for the tool that loads, as in `shopify_orders_dlt_refresh`.
   const rest = left.replace(/^dlt_/u, "");
   if (rest === subject || rest === "") {
     return "Schedule";

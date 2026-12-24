@@ -3,8 +3,8 @@
 [post-start]
 # The existing prepare script sets up Git hooks and DuckDB.
 dependencies = "cd dipper && pnpm install --frozen-lockfile"
-# Pipelines' Python environments and its local stack's settings file.
-pipelines = "sh pipelines/scripts/worktree-setup.sh {{ primary_worktree_path }}"
+# Dipper Connectors' Python environments and its local stack's settings file.
+connectors = "sh connectors/scripts/worktree-setup.sh {{ primary_worktree_path }}"
 
 [pre-merge]
 checks = "cd dipper && pnpm check"

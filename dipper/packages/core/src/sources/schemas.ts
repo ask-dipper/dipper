@@ -36,7 +36,7 @@ const SourceEntry = Type.Object({
   source: Type.String({ description: "The source's name, which source.add takes." }),
   file: Type.String({
     description:
-      "Its settings file in Pipelines' settings folder. bigquery_<connection>.json: one per named connection.",
+      "Its settings file in Dipper Connectors' settings folder. bigquery_<connection>.json: one per named connection.",
   }),
   form: Type.Boolean({
     description: "Whether its key is entered in Dipper's form. False: an operator writes it.",
@@ -85,7 +85,7 @@ const SourceKey = Type.Object({
   on: Type.Boolean({ description: "Whether client.yaml turns on something that reads it." }),
   pipe: Type.Boolean({ description: "Whether it is the client's own pipe's." }),
   connector: Type.Optional(
-    Type.String({ description: "The tool it signs in to, as Pipelines names it." }),
+    Type.String({ description: "The tool it signs in to, as Dipper Connectors names it." }),
   ),
   key: KeyStatus,
 });

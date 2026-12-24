@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run between Pipelines lake-cutover bucket|disk and lake-cutover finish.
+# Run between Dipper Connectors lake-cutover bucket|disk and lake-cutover finish.
 # Leave launches paused on failure. Correct the settings and rerun this step.
 set -euo pipefail
 cd "$(dirname "$0")/.."

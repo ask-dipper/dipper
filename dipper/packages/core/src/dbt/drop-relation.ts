@@ -20,7 +20,7 @@ export const Removed = Type.Object({
 
 /**
  * Removes a model, a snapshot, or a seed, committed as the person, unless a model, a snapshot, or a
- * cube reads it. Once it's committed, Pipelines' dbt_model_drop deletes its table.
+ * cube reads it. Once it's committed, Dipper Connectors' dbt_model_drop deletes its table.
  */
 export async function removeUnread(
   context: Context,

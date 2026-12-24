@@ -47,7 +47,8 @@ export const LoadHistory = Type.Object({
   load: Type.String({ description: "The load's name." }),
   canTrim: Type.Optional(
     Type.Literal(true, {
-      description: "The Developer and this Pipelines stack can preview a trim for this source.",
+      description:
+        "The Developer and this Dipper Connectors stack can preview a trim for this source.",
     }),
   ),
   trimBlocked: Type.Optional(Type.String({ description: "Why this load cannot be trimmed." })),

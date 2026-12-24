@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the rehearsal mart from the pinned Pipelines image and check reader access."""
+"""Write the rehearsal mart from the pinned Dipper Connectors image and check reader access."""
 
 from __future__ import annotations
 

@@ -27,7 +27,7 @@ const ModelColumnName = Type.String(MODEL_COLUMN);
 /** A warehouse type's name in any case, such as bigint, VARCHAR, or NUMBER(38,2). */
 export const COLUMN_TYPE = "^[A-Za-z][A-Za-z0-9_ (),]*$";
 
-/** What an id identifies, which Pipelines' check needs on a mart's id columns. */
+/** What an id identifies, which Dipper Connectors' check needs on a mart's id columns. */
 const Identity = Type.Union(
   [
     Type.Object(
@@ -55,7 +55,7 @@ const Identity = Type.Union(
   { description: "What an id column identifies. A mart's id and *_id columns need it." },
 );
 
-/** How a timestamp or date column tells time, which Pipelines' check needs on a mart's. */
+/** How a timestamp or date column tells time, which Dipper Connectors' check needs on a mart's. */
 const Temporal = Type.Union(
   [
     Type.Object(
@@ -148,7 +148,7 @@ export const DbtDraft = Type.Object(
         minLength: 1,
         maxLength: 120,
         description:
-          "Who answers for the model, such as a team or a person's name, written to its meta owner. Pipelines' check needs an owner on every model; left out, the model takes the one dbt_project.yml sets for its folder, and where none is set Pipelines' model checks refuse the draft.",
+          "Who answers for the model, such as a team or a person's name, written to its meta owner. Dipper Connectors' check needs an owner on every model; left out, the model takes the one dbt_project.yml sets for its folder, and where none is set Dipper Connectors' model checks refuse the draft.",
       }),
     ),
     grain: Type.Optional(
@@ -178,7 +178,7 @@ export const DbtDraft = Type.Object(
       minLength: 1,
       maxLength: 50_000,
       description:
-        "The model's SQL: one select with safe dbt Jinja — {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Pipelines builds the project, a cleaned table is a model, read with {{ ref('stg_<source>__<table>') }}. Written in the warehouse's SQL, which warehouse.get names. Write it for a person to read: lowercase keywords, each CTE and clause on its own line, one column per line in a long select list, and indented blocks.",
+        "The model's SQL: one select with safe dbt Jinja — {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Dipper Connectors builds the project, a cleaned table is a model, read with {{ ref('stg_<source>__<table>') }}. Written in the warehouse's SQL, which warehouse.get names. Write it for a person to read: lowercase keywords, each CTE and clause on its own line, one column per line in a long select list, and indented blocks.",
     }),
     columns: Type.Array(Column, {
       minItems: 1,

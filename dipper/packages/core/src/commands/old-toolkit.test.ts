@@ -57,7 +57,7 @@ async function pinning(
     DIPPER_CUBE_URL: fake.cube.apiUrl,
     DIPPER_CUBE_SECRET: fake.cube.secret,
     DIPPER_DAGSTER_URL: dagsterUrl,
-    DIPPER_PIPELINES_CONTRACT: contract,
+    DIPPER_CONNECTORS_CONTRACT: contract,
     DIPPER_SOURCE_SETTINGS_DIR: folder,
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake",
   });
@@ -66,6 +66,14 @@ async function pinning(
 }
 
 describe("a client below the oldest toolkit Dipper reads", () => {
+  it("still reports the pinned version under connectors in stack.get", async () => {
+    const { context } = await pinning("7.2.0");
+    expect(await runCommand("stack.get", {}, context)).toMatchObject({
+      ok: true,
+      result: { connectors: { pinned: "7.2.0" } },
+    });
+  });
+
   it.each([
     ["source.list", {}],
     ["source.tables", {}],
@@ -80,7 +88,7 @@ describe("a client below the oldest toolkit Dipper reads", () => {
       error: {
         code: "not_set_up",
         message:
-          "This workspace runs Pipelines toolkit 7.2.0, and Dipper's source and load commands need 7.3.0 or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. Queries and apps still work.",
+          "This workspace runs Dipper Connectors 7.2.0, and Dipper's source and load commands need 7.3.0 or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. Queries and apps still work.",
       },
     });
   });
@@ -120,7 +128,7 @@ describe("a client below the oldest toolkit Dipper reads", () => {
     dagster.close();
     const graph = Value.Parse(Type.Object({ result: LineageGraph }), answer).result;
     expect(graph.dagsterConnected).toBe(true);
-    expect(graph.dagsterWarning).toContain("This workspace runs Pipelines toolkit 7.2.0");
+    expect(graph.dagsterWarning).toContain("This workspace runs Dipper Connectors 7.2.0");
     const built = graph.nodes.filter((node) => node.dagster !== undefined);
     expect(built.map(({ id, freshness }) => [id, freshness])).toEqual([
       ["raw:raw/klaviyo/events", undefined],
@@ -141,7 +149,7 @@ describe("a client below the oldest toolkit Dipper reads", () => {
     );
     const graph = Value.Parse(Type.Object({ result: LineageGraph }), answer).result;
     expect(graph.dagsterWarning).toBe(dagsterWarning);
-    expect(graph.stagingWarning).toContain("This workspace runs Pipelines toolkit 7.2.0");
+    expect(graph.stagingWarning).toContain("This workspace runs Dipper Connectors 7.2.0");
   });
 
   it("points at the file when the pin has moved on and the contract hasn't", async () => {
@@ -150,7 +158,7 @@ describe("a client below the oldest toolkit Dipper reads", () => {
       ok: false,
       error: {
         code: "not_set_up",
-        message: `The contract at ${contract} is from a Pipelines toolkit before 7.3.0, the oldest Dipper's source and load commands can use. Point DIPPER_PIPELINES_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. Queries and apps still work.`,
+        message: `The contract at ${contract} is from a version of Dipper Connectors before 7.3.0, the oldest Dipper's source and load commands can use. Point DIPPER_CONNECTORS_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. Queries and apps still work.`,
       },
     });
   });
@@ -169,7 +177,7 @@ describe("a client whose contract has a layout Dipper doesn't know", () => {
       error: {
         code: "not_set_up",
         message:
-          "This workspace's Pipelines toolkit writes contract.json in format 2, and this version of Dipper reads only format 1. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.",
+          "This version of Dipper Connectors writes contract.json in format 2, and this version of Dipper reads only format 1. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.",
       },
     });
   });

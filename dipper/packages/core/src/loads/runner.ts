@@ -23,7 +23,7 @@ const LoadSetting = Type.Object({
   description: Type.Optional(Type.String({ description: "What the setting does, from Dagster." })),
 });
 
-/** What role a schedule plays for its job (Pipelines ADR 0077). */
+/** What role a schedule plays for its job (Dipper Connectors ADR 0077). */
 export const ScheduleRole = Type.Union(
   [Type.Literal("refresh"), Type.Literal("daily_audit"), Type.Literal("weekly_audit")],
   { description: "Role the schedule plays for its job: refresh, daily_audit, or weekly_audit." },
@@ -64,13 +64,13 @@ export const LoadSchedule = Type.Object({
         at: Type.Optional(
           Type.String({
             description:
-              "The time of day client.yaml gives it now, HH:MM in its timeZone. Unset, Pipelines picks the time.",
+              "The time of day client.yaml gives it now, HH:MM in its timeZone. Unset, Dipper Connectors picks the time.",
           }),
         ),
       },
       {
         description:
-          "How often it runs, when client.yaml sets that: load.cadence.set changes it. Unset for a schedule Pipelines times itself.",
+          "How often it runs, when client.yaml sets that: load.cadence.set changes it. Unset for a schedule Dipper Connectors times itself.",
       },
     ),
   ),
@@ -83,7 +83,7 @@ export const LoadSchedule = Type.Object({
   at: Type.Optional(
     Type.String({
       description:
-        "The time of day client.yaml gives this audit schedule now, HH:MM in its timeZone. Unset, Pipelines picks the time.",
+        "The time of day client.yaml gives this audit schedule now, HH:MM in its timeZone. Unset, Dipper Connectors picks the time.",
     }),
   ),
   lastRun: Type.Optional(LoadRun),
@@ -120,7 +120,7 @@ export const Load = Type.Object({
   origin: Type.Optional(
     Type.Union([Type.Literal("library"), Type.Literal("pipe")], {
       description:
-        "Where the load's source comes from: library for Pipelines' standard library, tested and updated with each toolkit version, or pipe for a pipe of the client's own. Unset for a job that loads no source, such as the dbt build.",
+        "Where the load's source comes from: library for Dipper's standard library, tested and updated with each toolkit version, or pipe for a pipe of the client's own. Unset for a job that loads no source, such as the dbt build.",
     }),
   ),
   connector: Type.Optional(
@@ -131,7 +131,7 @@ export const Load = Type.Object({
       },
       {
         description:
-          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe.",
+          "The outside tool a library load's source belongs to, as Dipper Connectors' contract names it. Every Shopify source's load names Shopify. Unset for a pipe.",
       },
     ),
   ),

@@ -85,4 +85,4 @@ refuses while anything else still reads it.
   has at least one reporting table) and choose **Clean up removed model…** when
   it’s offered. Check the table name and confirm. Dipper blocks the cleanup if
   anything still reads the table. If the cleanup run isn’t supported, ask
-  whoever hosts your workspace to update Pipelines.
+  whoever hosts your workspace to update Dipper Connectors.

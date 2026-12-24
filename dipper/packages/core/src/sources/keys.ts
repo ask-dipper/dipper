@@ -1,4 +1,4 @@
-// A source's key in Pipelines' settings folder (concept/connectors.md#the-key): saved there
+// A source's key in Dipper Connectors' settings folder (concept/connectors.md#the-key): saved there
 // from the form and never read back. Beside it, under .dipper/, Dipper records only who set it,
 // when, and the hosts they confirmed, which is all it ever shows.
 import Type from "typebox";
@@ -142,7 +142,7 @@ export async function writeKey(
   if (form === undefined) {
     throw new CommandError(
       "invalid_input",
-      `${file} has no form. An operator writes it in Pipelines' settings folder by hand.`,
+      `${file} has no form. An operator writes it in Dipper Connectors' settings folder by hand.`,
     );
   }
   const settings = settingsFrom(form.fields, values);

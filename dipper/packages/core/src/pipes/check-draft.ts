@@ -31,7 +31,7 @@ export const PIPE_CHECKING = {
 export function pipeChecksOf(context: Context): PipeChecks {
   return required(
     context.pipeChecks,
-    "Checking pipes needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
+    "Checking pipes needs Dipper Connectors' Dagster. Set DIPPER_DAGSTER_URL.",
   );
 }
 
@@ -61,7 +61,7 @@ export function checkForPerson(check: Checked, context: Context): Checked {
 }
 
 /**
- * What draft.check and draft.check.get run for a pipe: Pipelines' source_check of a draft's
+ * What draft.check and draft.check.get run for a pipe: Dipper Connectors' source_check of a draft's
  * version, once its key is set, and the latest check of the draft with what each table loaded.
  */
 export const pipeCheck: DraftCheck = {

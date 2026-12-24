@@ -1,6 +1,6 @@
 // source.declare (concept/connectors.md#declaring-raw-tables): the dbt source for the raw tables
-// of a load Pipelines cleans no table of, such as a Google Sheets tab or a BigQuery table. dbt
-// reads a raw table only where a source declares it, and Pipelines ships no declaration for
+// of a load Dipper Connectors cleans no table of, such as a Google Sheets tab or a BigQuery table. dbt
+// reads a raw table only where a source declares it, and Dipper Connectors ships no declaration for
 // tables a person names, so Dipper writes one from what the load wrote and the person's decisions
 // on personal data, as publishing a pipe does for the pipe's tables (sources/dbt-source.ts).
 import Type from "typebox";
@@ -29,7 +29,7 @@ import { FOR_AUTHORS } from "./roles.ts";
 import { datasetOf } from "../loads/guard.ts";
 
 /**
- * The type a source declares for a type Snowflake names its own way. Pipelines builds an empty
+ * The type a source declares for a type Snowflake names its own way. Dipper Connectors builds an empty
  * copy of the table from it when it checks the client's dbt project offline, so each is a type
  * DuckDB takes. Any other type is declared as the warehouse names it, in lowercase.
  */
@@ -47,7 +47,7 @@ const TYPES: Readonly<Record<string, string>> = {
 /** dlt's own bookkeeping tables, which no model reads. */
 const isBookkeeping = (table: string): boolean => table.toLowerCase().startsWith("_dlt_");
 
-/** Refuses a load whose source Pipelines builds cleaned tables for, which a model reads with ref(). */
+/** Refuses a load whose source Dipper Connectors builds cleaned tables for, which a model reads with ref(). */
 async function mustNeedDeclaring(context: Context, load: string): Promise<void> {
   if (context.sources === undefined) {
     return;
@@ -61,7 +61,7 @@ async function mustNeedDeclaring(context: Context, load: string): Promise<void> 
   if (source !== undefined && cleaned !== undefined) {
     throw new CommandError(
       "invalid_input",
-      `Pipelines cleans ${source}'s tables itself, so a model reads them with ref(), such as {{ ref('${cleaned}') }}, and needs no source. source.tables lists them.`,
+      `Dipper Connectors cleans ${source}'s tables itself, so a model reads them with ref(), such as {{ ref('${cleaned}') }}, and needs no source. source.tables lists them.`,
     );
   }
 }
@@ -124,7 +124,7 @@ const DeclarePii = piiInput(
 export const sourceDeclare = defineCommand({
   name: "source.declare",
   description:
-    "Declares raw tables a load wrote to dbt, for developers and Dipper's support account, so a dbt model can read them: adds or refreshes the tables named in pii in the client's dbt source file, using each table's columns as the warehouse has them now and your pii decisions, and commits as you. For a load Pipelines builds no cleaned tables of, such as Google Sheets tabs or a BigQuery connection's tables: until a table is declared, dbt refuses a model that reads it. Returns the source's name, its file, and for each declared table the source() a staging model reads it with, and that staging model's name and folder. Name only the tables you are adding or refreshing now — already-declared tables left out of pii stay as they are, and tables no longer listed in client.yaml are pruned. It reads the columns through Cube, starts nothing in Dagster, and builds nothing.",
+    "Declares raw tables a load wrote to dbt, for developers and Dipper's support account, so a dbt model can read them: adds or refreshes the tables named in pii in the client's dbt source file, using each table's columns as the warehouse has them now and your pii decisions, and commits as you. For a load Dipper Connectors builds no cleaned tables of, such as Google Sheets tabs or a BigQuery connection's tables: until a table is declared, dbt refuses a model that reads it. Returns the source's name, its file, and for each declared table the source() a staging model reads it with, and that staging model's name and folder. Name only the tables you are adding or refreshing now — already-declared tables left out of pii stay as they are, and tables no longer listed in client.yaml are pruned. It reads the columns through Cube, starts nothing in Dagster, and builds nothing.",
   guidance:
     "Check source.declared first to see which tables are already declared and their current pii decisions. Use after the first load of Google Sheets tabs, a BigQuery connection, or any load source.tables lists no tables for, before drafting a dbt model on the table. Look at the tables you need with warehouse.query first, and ask the person which columns hold personal data only for the table or tables being declared or refreshed — never re-ask about already-declared tables you aren't changing. Then read each table with the source() this returns, in a staging model: never guess a source's name. Only a staging model reads a source(), so for each table draft stg_<source>__<table> in the folder staging/<source> with dbt.draft, check it, and publish it, before any mart, which reads the staging model with ref().",
   input: Type.Object(

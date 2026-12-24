@@ -177,7 +177,7 @@ export const sourceDeclared = defineCommand({
   name: "source.declared",
   description: `Lists the raw dbt sources and tables declared in the client's dbt project, with each table's source() expression, column types, and personal-data (pii) decisions. With no input: every declared source and its tables with column counts and which columns are flagged pii. With source (by dbt source name or raw schema) or table: full columns with types and pii flags. With search: matching sources, tables, and columns. It reads only YAML files in the client repo, never the warehouse or Dagster. ${ONLY}`,
   guidance:
-    "Use before source.declare to check which raw tables of a connection or custom pipe are already declared in dbt, what source() expression reads them, and which columns are already flagged as personal data. Unlike source.tables (which lists Pipelines' standard-library cleaned tables from the contract), this reads the client repo's dbt source YAML files directly.",
+    "Use before source.declare to check which raw tables of a connection or custom pipe are already declared in dbt, what source() expression reads them, and which columns are already flagged as personal data. Unlike source.tables (which lists Dipper Connectors' standard-library cleaned tables from the contract), this reads the client repo's dbt source YAML files directly.",
   input: Type.Object(
     {
       source: Type.Optional(

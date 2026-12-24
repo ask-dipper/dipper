@@ -17,7 +17,7 @@ tasks, their parent issues, assignees, labels and linked pull requests.
    Check the parent, dependencies, recent comments and linked PRs. Comment with your plan
    before starting so others know who's working on it.
 2. Read [AGENTS.md](../dipper/AGENTS.md), the guide for each folder you touch and the relevant
-   [spec](../dipper/CONCEPT.md). For loading and staging, follow [Pipelines' guide](../pipelines/CONTRIBUTING.md)
+   [spec](../dipper/CONCEPT.md). For loading and staging, follow [the Dipper Connectors guide](../connectors/CONTRIBUTING.md)
    instead. For the rest, follow the [setup instructions](../dipper/DEVELOPMENT.md#run-it). Use made-up
    examples. Keep client details, data and secrets out of issues, branches, code and PRs.
 3. For a behavior change, write a failing test first. Run the

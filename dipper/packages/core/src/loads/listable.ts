@@ -1,11 +1,11 @@
 // One classification for Dagster reads and launches, command checks and Data health.
 // Browser code imports this module too.
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "./pipelines-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "./connector-jobs.ts";
 import type { Load } from "./runner.ts";
 
 export type LoadPlace = "build" | "source";
 
-/** What Pipelines' contract says of its jobs. Each of them carries a role. */
+/** What Dipper Connectors' contract says of its jobs. Each of them carries a role. */
 export interface PipelineJobs {
   readonly drops: ReadonlySet<string>;
 }
@@ -19,7 +19,7 @@ export function reservedJob(name: string, jobs?: PipelineJobs): boolean {
   return Object.hasOwn(NON_LOAD_JOBS, name) || jobs?.drops.has(name) === true;
 }
 
-/** Only for a stack with no Pipelines contract, whose jobs may carry no role. */
+/** Only for a stack with no Dipper Connectors contract, whose jobs may carry no role. */
 function untaggedPlace(load: Placed): LoadPlace | undefined {
   if (load.name === DBT_BUILD_JOB) {
     return "build";

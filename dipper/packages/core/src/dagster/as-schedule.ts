@@ -1,6 +1,6 @@
 // Starting the run one of a load's schedules would start now (concept/data-stack.md#loading). A
 // load's schedules differ in what their runs do, such as a refresh and a nightly catch-up, and
-// only Pipelines knows each one's settings. Dagster works them out without starting anything, and
+// only Dipper Connectors knows each one's settings. Dagster works them out without starting anything, and
 // the run then starts with them, tagged with the schedule as its own runs are.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";

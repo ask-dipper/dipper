@@ -78,9 +78,9 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     mcp: "Use the tools of outside MCP servers the workspace added, such as Gorgias or Gmail, and set what those tools may do.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
-    stack: "Say which Dipper and Pipelines versions run this workspace.",
+    stack: "Say which versions of the app and connector library run this workspace.",
     toolkit:
-      "Say which Pipelines toolkit version the workspace runs and what newer versions change.",
+      "Say which Dipper Connectors version the workspace runs and what newer versions change.",
     dbt: "Draft, check, preview, publish, and remove the client's own dbt models.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),

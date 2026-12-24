@@ -20,7 +20,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
   then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
   client's folder to run all of these against it instead, in place, with settings from its own `.env` (`.env.example`). *(advice)*
-- Source loading and staging belong in [Pipelines](../pipelines/README.md), a separate product in `../pipelines/` that reads, runs and imports nothing outside that folder. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Pipelines job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
+- Source loading and staging belong in [Dipper Connectors](../connectors/README.md), the standard library in `../connectors/` that reads, runs and imports nothing outside that folder. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Dipper Connectors job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
 
 ## Checks and commits
 
@@ -43,7 +43,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   the CLI and the server's logger print. *(check: `oxlint.config.ts`, `pyproject.toml`)*
 - Keep function complexity at or below 10. *(check: `oxlint.config.ts`, `pyproject.toml`)*
 - Choose parameters for clarity at the call site. Split files by responsibility, not line count. *(advice)*
-- Import another package by its name, never by a relative path, and create no import cycles. Use only what Pipelines publishes: `boundary-allowances.json` counts the places that name its folder or modules, and only the user raises a count.
+- Import another package by its name, never by a relative path, and create no import cycles. Use only what Dipper Connectors publishes: `boundary-allowances.json` counts the places that name its folder or modules, and only the user raises a count.
   *(check: `dependency-cruiser.config.js`, `pyproject.toml`, `scripts/checks/boundary.ts`)*
 - Browser code imports core only from `@dipper/core/browser`, and nothing it reaches imports a
   Node built-in module, even for types. *(check: `dependency-cruiser.config.js`)*

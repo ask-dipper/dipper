@@ -29,7 +29,7 @@ interface Keyed {
   readonly placement: Placement;
   /** Every source that reads the same file. */
   readonly sharing: Placement[];
-  /** Whether the source is Pipelines' library's, not the client's own pipe. */
+  /** Whether the source is from the standard library, not the client's own pipe. */
   readonly library: boolean;
 }
 
@@ -48,7 +48,7 @@ async function keyed(
     return { placement, sharing: [placement], library: false };
   }
   const placement = placementOf(preset, connection);
-  // A custom pipe has no load until Pipelines loads published pipes, so nothing reloads for one.
+  // A custom pipe has no load until Dipper Connectors loads published pipes, so nothing reloads for one.
   const sharing = all
     .filter((each) => each.file === placement.preset.file)
     .map((each) => placementOf(each, connection));
@@ -137,7 +137,7 @@ export const sourceKeySet = defineCommand({
   name: "source.key.set",
   webSession: true,
   description:
-    "Writes a source's key to Pipelines' settings folder from its form, for developers and admins. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Dipper Connectors' settings folder from its form, for developers and admins. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       ...NamedSource.properties,
@@ -196,7 +196,7 @@ export const sourceKeySet = defineCommand({
 export const sourceKeyRemove = defineCommand({
   name: "source.key.remove",
   description:
-    "Deletes a source's key from Pipelines' settings folder, for developers and admins: the settings file that every source reading it shares, and Dipper's note of who set it. It can't be undone; entering the key again takes its form. A client's own pipe's key stays after source.pipe.remove, and this deletes it too. Refused while client.yaml turns on a source that reads the file, since Dagster refuses to load a client whose source has no key, or lists the pipe that reads it. Returns that the key is no longer set.",
+    "Deletes a source's key from Dipper Connectors' settings folder, for developers and admins: the settings file that every source reading it shares, and Dipper's note of who set it. It can't be undone; entering the key again takes its form. A client's own pipe's key stays after source.pipe.remove, and this deletes it too. Refused while client.yaml turns on a source that reads the file, since Dagster refuses to load a client whose source has no key, or lists the pipe that reads it. Returns that the key is no longer set.",
   guidance:
     "Use when a developer or an admin asks to remove or forget a source's key, such as the last step of removing a source completely, once they confirm. When it's refused, offer source.remove for the sources it names first, or source.pipe.remove for a pipe. Only a developer can run those.",
   input: NamedSource,

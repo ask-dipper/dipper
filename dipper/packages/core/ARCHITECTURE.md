@@ -109,7 +109,7 @@ flowchart TB
     pipes["pipes 1.2k<br/>custom API loaders"]
     loads["loads 1.7k<br/>load, history, drop ports"]
     dagster["dagster 3.7k<br/>Dagster adapters"]
-    toolkit["toolkit 0.1k<br/>Pipelines release pin"]
+    toolkit["toolkit 0.1k<br/>Dipper Connectors release pin"]
   end
 
   subgraph govern["Govern: people and their schedules"]

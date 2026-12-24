@@ -16,7 +16,7 @@ const AGAIN = "Ask Dipper to check it, then publish once it passes.";
 /** Where a failed check stopped, in plain words, for a check that gives no reason. */
 const STEP: Readonly<Record<NonNullable<Check["step"]>, string>> = {
   parse: "dbt couldn’t read the project",
-  rules: "the draft breaks Pipelines’ model checks",
+  rules: "the draft breaks Dipper Connectors’ model checks",
   build: "a model or test failed to build",
 };
 

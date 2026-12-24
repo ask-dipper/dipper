@@ -151,7 +151,7 @@ async function coverageCubes(
 /**
  * Each source's time in the coverage cube named `cube`. A model without that cube provides no
  * coverage, so every source it would hold is unknown. So is every source of a coverage cube Cube
- * can't run: Pipelines makes the relation it reads on a source's first publish, and a result with
+ * can't run: Dipper Connectors makes the relation it reads on a source's first publish, and a result with
  * no known freshness is still a result.
  */
 async function timesIn(

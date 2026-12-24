@@ -1,6 +1,6 @@
 // Turning a preset on in client.yaml (concept/connectors.md#the-standard-library): Dipper adds the
 // source's block under sources, with only the settings the preset offers, checked against the shape
-// Pipelines publishes for it, and leaves the rest of the file, comments included, as it was.
+// Dipper Connectors publishes for it, and leaves the rest of the file, comments included, as it was.
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { Document, isMap, isNode, isScalar, parseDocument, Scalar, visit, type Node } from "yaml";
@@ -126,7 +126,7 @@ export function blockOf(
 }
 
 /**
- * Checks the block against the shape Pipelines publishes for it, so a wrong value is refused with
+ * Checks the block against the shape Dipper Connectors publishes for it, so a wrong value is refused with
  * its setting's path rather than stopping every load once Dagster reads client.yaml.
  */
 export function checkBlock(placement: Placement, block: unknown): void {

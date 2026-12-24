@@ -1,4 +1,4 @@
-// client.yaml in the client repo, where Pipelines reads how often each source's load runs
+// client.yaml in the client repo, where Dipper Connectors reads how often each source's load runs
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes one value and leaves
 // every other character, comments included, as it was.
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
@@ -365,7 +365,7 @@ function placedOrKeyEnd(text: string, setting: string): number {
 /**
  * The file with the time of day at settings.time, such as sources.shopify_orders.schedule.at,
  * replaced where the file sets it, or added after the cadence at settings.cadence beside it,
- * quoted as Pipelines reads it. Nothing else changes. Throws not_found when the file doesn't set
+ * quoted as Dipper Connectors reads it. Nothing else changes. Throws not_found when the file doesn't set
  * the cadence.
  */
 export function withTime(

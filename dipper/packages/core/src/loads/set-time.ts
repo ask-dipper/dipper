@@ -50,7 +50,7 @@ async function timedSchedule(context: Context, input: TimeInput) {
   }
   throw new CommandError(
     "invalid_input",
-    `${input.schedule} runs at times Pipelines sets, so its time of day can't change here.`,
+    `${input.schedule} runs at times Dipper Connectors sets, so its time of day can't change here.`,
   );
 }
 

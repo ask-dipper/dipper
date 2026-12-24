@@ -1,7 +1,7 @@
 // A connector's group in the Loads table, closed to one summary row: the connector's icon and name,
 // how many of its loads have a schedule on, how their last runs went, and when the soonest next
 // runs. Its button opens the group to each load's own rows (concept/interface.md#data-health-page).
-// Also the mark a load from Pipelines' standard library carries.
+// Also the mark a load from Dipper's standard library carries.
 import { isAudit } from "@dipper/core/browser";
 import { BadgeCheckIcon, ChevronDownIcon, CircleCheckIcon, CircleXIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,7 +14,7 @@ import { SourceIcon } from "../../components/source-icon.tsx";
 
 const LIBRARY = "From Dipper’s library: tested, and updated with each toolkit version.";
 
-/** The check mark after the name of a group, or a load alone, from Pipelines' standard library. */
+/** The check mark after the name of a group, or a load alone, from Dipper's standard library. */
 function LibraryMark(): ReactNode {
   return (
     <span role="img" aria-label={LIBRARY} title={LIBRARY} className="inline-flex align-[-2px]">

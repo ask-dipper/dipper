@@ -9,7 +9,9 @@ export const TIMED_CADENCES: readonly string[] = ["daily", "weekly"];
 export const TimeChange = Type.Object({
   setting: Type.String({ description: "Where client.yaml sets it." }),
   from: Type.Optional(
-    Type.String({ description: "The time client.yaml gives it now. Unset, Pipelines picks it." }),
+    Type.String({
+      description: "The time client.yaml gives it now. Unset, Dipper Connectors picks it.",
+    }),
   ),
   to: Type.String({ description: "The time of day it starts after the change, HH:MM." }),
   before: Type.String({ description: "When it ran before, in words, such as Daily at 6:11 AM." }),

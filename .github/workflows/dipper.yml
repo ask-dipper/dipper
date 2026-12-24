@@ -1,5 +1,5 @@
 # Dipper's checks, unit tests, and stack/browser E2E tests run in parallel before a release can
-# proceed. Pipelines has pipelines.yml.
+# proceed. Dipper Connectors has connectors.yml.
 name: Dipper
 
 # Review happens in pull requests to main (AGENTS.md). This workflow runs after merge;
@@ -191,10 +191,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          # The test jobs leave out Pipelines, so they show that Dipper works without it. Tests
+          # The test jobs leave out Dipper Connectors, so they show that Dipper works without it. Tests
           # read the hooks and the workflows.
           sparse-checkout-cone-mode: false
-          sparse-checkout: &without-pipelines |
+          sparse-checkout: &without-connectors |
             /dipper/
             /.githooks/
             /.github/
@@ -215,11 +215,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout-cone-mode: false
-          sparse-checkout: *without-pipelines
+          sparse-checkout: *without-connectors
           # Without a filter of its own, a sparse checkout fetches old files one at a time.
           filter: blob:limit=1g
       # Released contracts, which contract.test.ts reads up to a version it names. It fails without them.
-      - run: git fetch --quiet --no-tags --depth=1 origin 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
+      - run: >-
+          git fetch --quiet --no-tags --depth=1 origin
+          'refs/tags/connectors-v*:refs/tags/connectors-v*'
+          'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
       - uses: ./dipper/scripts/actions/setup-node-pnpm
       - name: Run the affected unit tests
         if: needs.last-pass.outputs.scope == 'related'

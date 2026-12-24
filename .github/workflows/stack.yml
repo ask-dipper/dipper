@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Without Pipelines, as in dipper.yml's test jobs.
+          # Without Dipper Connectors, as in dipper.yml's test jobs.
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /dipper/

@@ -4,7 +4,7 @@ import type { LoadList, RawTable } from "@dipper/core/browser";
 import type { Api } from "../src/client/api.ts";
 import { ACME_LOADS } from "./sample-health.ts";
 
-/** Each load's dataset, as a Pipelines that names them would say. */
+/** Each load's dataset, as reported by Dipper Connectors. */
 const DATASETS: Readonly<Record<string, string>> = {
   shopify_orders_dlt_load: "SHOPIFY_ORDERS_RAW",
   klaviyo_load: "KLAVIYO_RAW",

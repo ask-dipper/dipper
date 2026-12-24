@@ -29,43 +29,44 @@ The [Snowflake drill](snowflake-check.md) shows the modeled query, group restric
 developer SQL on a separate synthetic development database, with expected results and cleanup.
 
 For MotherDuck, use `--warehouse motherduck --database <database>`, naming the MotherDuck
-database Pipelines loads. The pinned toolkit's contract must list the `motherduck` warehouse, as
+database Dipper Connectors loads. The pinned toolkit's contract must list the `motherduck` warehouse, as
 every version from 7.4.0 on does: `pnpm client:restart` refuses one that doesn't. In
-`pipelines.env`, set `MOTHERDUCK_DATABASE` and `MOTHERDUCK_TOKEN_HOST_PATH`, the file holding the
-token Pipelines writes with, as its example file describes. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
+`connectors.env`, set `MOTHERDUCK_DATABASE` and `MOTHERDUCK_TOKEN_HOST_PATH`, the file holding the
+token Dipper Connectors writes with, as its example file describes. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
 [read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
-which can't write, never to Pipelines' own. Cube attaches every database the
+which can't write, never to Dipper Connectors' own. Cube attaches every database the
 token's account can read, so each cube names its table in full, such as
 `<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
 client has run on MotherDuck yet, so check a known row after the first load.
 
 ### Pin a toolkit version
 
-`toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
+`toolkit.env` pins the Dipper Connectors version the client runs, and `./check` needs that
 version's images on this machine. A new repo pins the toolkit release that was the latest when its
-Dipper version was released. Check [`pipelines/VERSION`](../../pipelines/VERSION) for a newer one.
+Dipper version was released. Check [`connectors/VERSION`](../../connectors/VERSION) for a newer one.
 
 Pin a released version, `MAJOR.MINOR.PATCH`, 7.3.0 or later. On an older one Dipper starts and
 answers queries, but its source and load commands refuse and name the version to move to. Its
-[GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines-v) and its tag are named
-`pipelines-v<version>`. From `dipper/`, fetch that one tag and build its images in `pipelines/`:
+[GitHub release](https://github.com/ask-dipper/dipper/releases?q=connectors-v) and its tag are named
+`connectors-v<version>` for new releases. Earlier releases, including 8.2.0, keep their
+`pipelines-v<version>` tags. From `dipper/`, fetch the exact tag and build its images:
 
 ```sh
-tag=pipelines-v8.1.0  # The client's target version.
+tag=pipelines-v8.2.0  # Replace with the tag of the client's target release.
 git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
-(cd ../pipelines && umask 022 && ./scripts/platform local release "$tag")
+(cd ../connectors && umask 022 && ./scripts/platform local release "$tag")
 ```
 
-Then follow Pipelines' [release image checks](../../pipelines/deploy/compose/README.md#build-and-check-release-images).
+Then follow Dipper Connectors' [release image checks](../../connectors/deploy/compose/README.md#build-and-check-release-images).
 
-Pipelines makes a stable release each night when its changelog has entries and every check passes.
-To run newer code before that, pin `TOOLKIT_VERSION=nightly`: each push that changes `pipelines/`
-and passes its checks moves the `pipelines-nightly` tag. Build its images, and again to move to a
+Dipper Connectors makes a stable release each night when its changelog has entries and every check passes.
+To run newer code before that, pin `TOOLKIT_VERSION=nightly`: each push that changes `connectors/`
+and passes its checks moves the `connectors-nightly` tag. Build its images, and again to move to a
 newer nightly:
 
 ```sh
-git fetch --no-tags origin +refs/tags/pipelines-nightly:refs/tags/pipelines-nightly
-(cd ../pipelines && umask 022 && ./scripts/platform local release nightly)
+git fetch --no-tags origin +refs/tags/connectors-nightly:refs/tags/connectors-nightly
+(cd ../connectors && umask 022 && ./scripts/platform local release nightly)
 ```
 
 `pnpm client:restart` refuses nightly images that don't match the tag. Nightly passes only the
@@ -75,35 +76,64 @@ hand-build a test version for a client, because no changelog describes it.
 Set `TOOLKIT_VERSION` in `toolkit.env`, run `./check` in the client's repo, and commit the pin
 there. `./check` passes when it ends with "Client checks passed against toolkit <version>".
 
-Read [`pipelines/CHANGELOG.md`](../../pipelines/CHANGELOG.md) between the old and new versions for upgrade steps. For example,
+Read [`connectors/CHANGELOG.md`](../../connectors/CHANGELOG.md) between the old and new versions for upgrade steps. For example,
 1.0.0 needs the `read_locations` scope on a client's Shopify app. A developer can ask Dipper
 instead: "what toolkit version are we on, and what's new?" (`toolkit.get`). `pnpm client:restart`
-points Dipper at that file in this checkout (`DIPPER_PIPELINES_CHANGELOG`), so update the checkout
+points Dipper at that file in this checkout (`DIPPER_CONNECTORS_CHANGELOG`), so update the checkout
 to hear of newer versions. Dipper only reports the versions: moving the pin and restarting stay the
 steps above.
 
+### Move to Dipper Connectors
+
+The pinned **app** determines the settings names, independently of `TOOLKIT_VERSION`.
+An updated checkout can restart an older app with its existing `pipelines/pipelines.env`
+and `DIPPER_PIPELINES_*` settings. Leave them in place until you upgrade that workspace’s
+app. No warehouse objects, source names or numbered connector pins change.
+
+When moving the app to a release that uses Dipper Connectors, update the checkout
+that runs `pnpm client:restart` and keep the previous settings and images for rollback.
+
+1. Pause scheduled launches and key changes, let active runs finish and stop the old
+   services before moving any files they mount. Keep the same Compose project and volumes.
+2. Under `~/.dipper/clients/<client>/`, rename `pipelines/` to `connectors/` and
+   `pipelines.env` inside it to `connectors.env`. Don't overwrite an existing folder.
+   Preserve ownership and permissions. Update paths into the renamed folder, including
+   `SOURCE_SETTINGS_HOST_DIR`, `DIPPER_SOURCE_SETTINGS_DIR` and any password file paths.
+3. Rename `DIPPER_PIPELINES_CONTRACT` to `DIPPER_CONNECTORS_CONTRACT` and, if set,
+   `DIPPER_PIPELINES_CHANGELOG` to `DIPPER_CONNECTORS_CHANGELOG`. Leave the contract
+   pointed at `toolkit/current/contract.json`. If you set the changelog path by hand,
+   use `connectors/CHANGELOG.md` in the updated checkout. Update any scripts reading
+   `stack.get` to use `connectors` instead of `pipelines`.
+4. A host with only the old `pipelines-nightly` tag can restart that exact build.
+   To resume nightly updates, fetch `connectors-nightly` and rebuild the images as
+   described [above](#pin-a-toolkit-version). Once fetched, the new tag takes precedence.
+5. [Pin the new app release](#pin-a-dipper-version) and restart from the updated
+   checkout. Verify both versions in **Settings → Stack** and check the source and
+   load lists before restoring schedules. To roll back, restore the previous app
+   pin, settings names and paths together.
+
 ### Upgrade a toolkit from before the move
 
-Pipelines had its own repo, now archived, up to the versions in
-[`release-commits.txt`](../../pipelines/deploy/release-commits.txt). A client that pins one of those
+The library once had its own repo, now archived, up to the versions in
+[`release-commits.txt`](../../connectors/deploy/release-commits.txt). A client that pins one of those
 keeps running it with the images it has, so keep those images. In this order:
 
 1. Update the Dipper checkout you run `pnpm client:restart` from. A client that pins `nightly`
-   can't restart on images from the old repo: build them again from `pipelines-nightly`, or pin a
+   can't restart on images from the old repo: build them again from `connectors-nightly`, or pin a
    release ([Pin a toolkit version](#pin-a-toolkit-version)).
 2. If the client pins a toolkit before 7.3.0, move it to a newer one as part of this restart, since
-   Dipper's source and load commands refuse an older one. First read `pipelines/CHANGELOG.md`
+   Dipper's source and load commands refuse an older one. First read `connectors/CHANGELOG.md`
    between the two versions and do its upgrade steps. A lake that still has raw schemas named before
    toolkit 2.1 stops at 6.0.0 for `raw_upgrade`, with the Dipper it has now. Then build the images
    and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)).
-3. Run `pnpm client:restart <client>`. It no longer reads the old Pipelines checkout or
+3. Run `pnpm client:restart <client>`. It no longer reads the archived checkout or
    `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
-4. In the client's `.env`, set `DIPPER_PIPELINES_CONTRACT` to the full path of
+4. In the client's `.env`, set `DIPPER_CONNECTORS_CONTRACT` to the full path of
    `toolkit/current/contract.json` in that folder
    ([Fill in the client's `.env`](#fill-in-the-clients-env)). `pnpm dipper` and `pnpm web` run by
    hand read this setting, which may still name a file in the old checkout.
 5. Move any settings or secret files out of the old checkout, and change every path in `.env` and
-   `pipelines.env` that names it. If you changed `pipelines.env`, restart again.
+   `connectors.env` that names it. If you changed `connectors.env`, restart again.
 6. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
 
 To move to a newer toolkit later, build its images from this repo, change the pin, and restart.
@@ -118,7 +148,7 @@ from a checkout of its tag
 client has no pin or this checkout lacks the tag (run `git fetch origin tag v<version>`).
 
 Prefer a numbered release for clients. To try a change before the next stable release, use
-Acme first. A host can opt a client into `DIPPER_VERSION=nightly`, independently of Pipelines.
+Acme first. A host can opt a client into `DIPPER_VERSION=nightly`, independently of Dipper Connectors.
 Follow [the nightly instructions](release-policy.md#run-a-nightly-build) to fetch and review
 the tested commit before each restart. A push does not update a running client.
 
@@ -138,12 +168,12 @@ client without `DIPPER_HOST` only gets a warning: run `hostname -s` on its machi
 `dipper.env`, and commit it. To move a client to another machine, change `DIPPER_HOST` and commit
 it ([release-policy.md](release-policy.md#pin-a-client-to-its-machine)).
 
-### Start the client's Pipelines
+### Start Dipper Connectors
 
-Keep the client's Pipelines settings outside this repo and the client's, in
-`~/.dipper/clients/<client>/pipelines/`: a `pipelines.env` made from
-`pipelines/deploy/compose/.env.development.example`, the source settings folder, and the catalog and reader
-password files. In `pipelines.env`, set `CLIENT_REPO_HOST_DIR` to the absolute path of the
+Keep the client's Dipper Connectors settings outside this repo and the client's, in
+`~/.dipper/clients/<client>/connectors/`: a `connectors.env` made from
+`connectors/deploy/compose/.env.development.example`, the source settings folder, and the catalog and reader
+password files. In `connectors.env`, set `CLIENT_REPO_HOST_DIR` to the absolute path of the
 client's Git repository. Draft checks, ref-pinned builds, and client pipes need its commits at
 `/opt/client/repo`; Compose resolves relative paths from `deploy/compose/`.
 
@@ -157,7 +187,7 @@ It keeps the client's existing lake and Dagster history. Don't start a pinned cl
 ### Keep settings files private
 
 Dipper checks the client's ignored `.env`, the host's `.env` (or `DIPPER_ENV_FILE`), and the
-`pipelines.env` used by `pnpm client:restart`. Each existing file must be a regular file owned
+`connectors.env` used by `pnpm client:restart`. Each existing file must be a regular file owned
 by the account running that command, with one link and mode `0600` or `0400`. Symlinks are
 refused. Keep these files and backups on encrypted storage, with no extra readers through
 access control lists. Only the account that runs the stack should be able to write the parent
@@ -179,16 +209,16 @@ Protect archived logs and the systemd journal separately.
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:
 
-- For DuckLake, `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Pipelines stack:
+- For DuckLake, `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Dipper Connectors stack:
   `analytics-<client>_lake`, `analytics-<client>_network`, and `analytics-<client>-postgres-1`.
   `pnpm client:new` fills them in.
-- `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `pipelines.env`, such as
+- `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `connectors.env`, such as
   `http://127.0.0.1:3001`.
-- `DIPPER_PIPELINES_CONTRACT` is the full path of `toolkit/current/contract.json` in the client's
+- `DIPPER_CONNECTORS_CONTRACT` is the full path of `toolkit/current/contract.json` in the client's
   data folder, `~/.dipper/clients/<client>` unless `DIPPER_DATA_DIR` moves it. Each
   `pnpm client:restart` points `current` at the pinned toolkit, so `pnpm dipper` and the web app
   read the same contract. The file is there after the first restart.
-- `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
+- `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Dipper Connectors mounts.
 - For DuckLake, `PGPASSWORD` is the reader password, from the reader password file.
 
 ### Check the settings Cube reads
@@ -219,7 +249,7 @@ Python pipe tests are unavailable. Sign-in and queries still work. The exception
 
 ### Bucket-backed DuckLake
 
-Keep the Pipelines catalog network and its read-only Postgres login. Remove the
+Keep the Dipper Connectors catalog network and its read-only Postgres login. Remove the
 `DIPPER_LAKE_VOLUME` line from the client's ignored `.env` and set these values there.
 
 ```dotenv
@@ -228,7 +258,7 @@ DIPPER_LAKE_READER_SETTINGS_HOST_PATH=/srv/dipper/private/lake-reader.json
 DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
 ```
 
-Use the exact prefix in the Pipelines catalog. Choose an existing model and a stable row
+Use the exact prefix in the Dipper Connectors catalog. Choose an existing model and a stable row
 in Parquet that the readiness token's `everyone` group may read through a public dimension. The example values are
 placeholders. A metadata-only count can succeed even when data files are inaccessible.
 
@@ -239,7 +269,7 @@ symbolic or hard links. Give only the Cube service account read access (mode `04
 `0600`) or use a dedicated Cube group (`0440` or `0640`). Dipper checks the file metadata
 without opening it. Rotate the bucket key if others could have read it.
 
-Use the Pipelines settings fields `endpoint_url`, `region`,
+Use the Dipper Connectors settings fields `endpoint_url`, `region`,
 `access_key_id` and `secret_access_key`, each a string. Use an HTTPS endpoint without a
 path. Cube mounts the file read-only and uses path-style S3 requests. Recreate Cube after
 rotating the file so the new binding and credentials take effect.
@@ -255,7 +285,7 @@ from the extension registry after that build.
 
 Dipper saves one encrypted JSON file per connector or named connection. Several sources may use
 the same file. The form sends new values to the Dipper server over HTTPS. The server encrypts
-them in memory with the workspace's public key before writing any file. Only the Pipelines
+them in memory with the workspace's public key before writing any file. Only the Dipper Connectors
 ingestion service and its runs receive the private key.
 
 Run the web process under a different account, without access to the private key, ingestion's
@@ -266,22 +296,22 @@ ingestion host. Check access as the running web process. It must be able to read
 `source-settings.pub` and write settings, but unable to read the private key or control
 ingestion's containers.
 
-Before the first save, follow [Pipelines' preparation and upgrade guide](../../pipelines/docs/encrypted-source-settings.md)
+Before the first save, follow [Dipper Connectors' preparation and upgrade guide](../../connectors/docs/encrypted-source-settings.md)
 on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
 for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
 and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
 
 For custom pipes with credentials, verify the approved hosts with the key owner. Include
-the [pipe host approvals](../../pipelines/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
+the [pipe host approvals](../../connectors/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
 when preparing existing settings, including an earlier encrypted directory whose keys predate
 host checks. A rotation preserves approvals. Confirm each published pipe passes its check
 before resuming its schedule. A draft with different hosts needs its own name and key while
 the published pipe still uses the original key. Library sources need no host file.
 
-In `pipelines.env`, point `SOURCE_SETTINGS_HOST_DIR` at the prepared folder and
+In `connectors.env`, point `SOURCE_SETTINGS_HOST_DIR` at the prepared folder and
 `SOURCE_SETTINGS_KEY_HOST_PATH` at the matching private file outside it. Keep that file under
 ingestion's ownership with mode `0400` or `0600`. Give Dipper only the folder through
-`DIPPER_SOURCE_SETTINGS_DIR` and the matching contract through `DIPPER_PIPELINES_CONTRACT`.
+`DIPPER_SOURCE_SETTINGS_DIR` and the matching contract through `DIPPER_CONNECTORS_CONTRACT`.
 Confirm ingestion can load the sources before reopening the form. A missing public key or
 a contract with another key format prevents a save. Installing Dipper alone never converts existing files.
 
@@ -292,7 +322,7 @@ inside the client checkout.
 
 Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper` directory
 inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
-Pipelines doesn't need those notes. Check permissions on existing files without opening them.
+Dipper Connectors doesn't need those notes. Check permissions on existing files without opening them.
 
 On Linux, transfer ownership of the prepared folder, its encrypted JSON files and
 `source-settings.pub` to Dipper. Give the workspace its own dedicated Dagster group. Use the group
@@ -341,8 +371,8 @@ On a laptop or desktop, sign in as the first admin from `access.yaml`. The app s
 client's name. A phone shows “Dipper works on bigger screens!” instead. This is expected,
 not a sign-in failure.
 
-Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines, its Dipper
-stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It
+Later, `pnpm client:restart <client>` restarts the connector services, the app’s stack
+and the web app with chat in the background, at the release `dipper.env` pins. It
 refuses if a load is queued or running, or if it cannot check a running stack. If another app owns
 port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<client>/web.log`.
 
@@ -353,11 +383,11 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    protected [sign-in database backup](#upgrade-the-sign-in-database). Verify the hosted HTTPS
    origin, [chat model and credentials](#run-the-live-web-app-as-a-service) and
    [sandbox runtime](#isolate-code-runs) before the maintenance window.
-2. Build and check the exact Pipelines release images as described under [Pin a toolkit
+2. Build and check the exact Dipper Connectors release images as described under [Pin a toolkit
    version](#pin-a-toolkit-version). In the client's repo, set `version` to the target version
    and run `TOOLKIT_VERSION="$version" ./check` before changing the live pin. On an isolated
    stack, confirm the exact target Dipper release
-   accepts the target Pipelines `contract.json` and can list sources (`source.list`) and loads
+   accepts the target Dipper Connectors `contract.json` and can list sources (`source.list`) and loads
    (`load.list`). A passing model check does not prove those controls work.
 3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
    work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
@@ -488,7 +518,7 @@ again. A drop-in of Dipper's under another name wouldn't do: systemd applies dro
 order, so `override.conf` would win. When the service doesn't come up, read
 `journalctl --user -u <service>`.
 
-After the machine restarts, Docker starts the client's Pipelines and Dipper stacks again: a
+After the machine restarts, Docker starts the app and connector stacks again: a
 client's Dipper stack runs with `restart: unless-stopped`, and Acme's, or a copy of it, doesn't. A `--user` service
 can't wait on Docker with `After=`, so the web server waits up to `DIPPER_STACK_WAIT_SECONDS` for
 the client's Postgres before it starts, then exits, and `Restart=on-failure` tries again.

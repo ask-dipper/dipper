@@ -1,6 +1,6 @@
 // A source's key form in the chat (concept/connectors.md#the-key). The agent asks for it with
 // source.key.form; the person fills it in here, and what they enter goes from this form to
-// source.key.set, straight to Pipelines' settings folder. It never reaches the agent, and it is
+// source.key.set, straight to Dipper Connectors' settings folder. It never reaches the agent, and it is
 // never shown again: the card then says only that a key is set, by whom, and when.
 import type { KeyForm, KeyStatus } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";

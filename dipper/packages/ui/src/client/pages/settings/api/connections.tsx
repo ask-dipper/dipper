@@ -102,8 +102,8 @@ function Connections({ list, ...props }: ListProps): ReactNode {
   if (!list.set_up) {
     return (
       <Empty>
-        Data sources aren’t set up in this workspace yet. Whoever hosts Dipper connects Pipelines
-        first, and then each connection’s key goes here.
+        Ask whoever hosts this workspace to set up Dipper Connectors. Then you can enter each
+        connection’s key here.
       </Empty>
     );
   }

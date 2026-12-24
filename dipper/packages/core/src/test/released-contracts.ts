@@ -1,6 +1,6 @@
-// The contracts of Pipelines' releases, from this repo's tags, taken out with the function a
+// The contracts of Dipper Connectors releases, from this repo's tags, taken out with the function a
 // client's restart uses. contract.test.ts holds Dipper to the releases up to NEWEST_CHECKED.
-// contract.yml runs this file on the ones after it, so a Pipelines release never fails a test that
+// contract.yml runs this file on the ones after it, so a connector release never fails a test that
 // Dipper's own releases wait for.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -13,9 +13,10 @@ import { contractProblems } from "./contract.ts";
 
 const DIPPER = fileURLToPath(new URL("../../../..", import.meta.url));
 const REPO = join(DIPPER, "..");
-const TAGS = "refs/tags/pipelines-v*";
+// Released tags are immutable. Fetch releases from both sides of the library rename.
+const TAGS = ["refs/tags/connectors-v*", "refs/tags/pipelines-v*"];
 
-/** The newest Pipelines release Dipper's unit tests cover. Raise it once contract.yml passes on it. */
+/** The newest Dipper Connectors release Dipper's unit tests cover. Raise it once contract.yml passes on it. */
 const NEWEST_CHECKED = "8.2.0";
 
 interface Releases {
@@ -27,7 +28,7 @@ interface Releases {
   readonly newer: readonly string[];
 }
 
-/** Sorts Pipelines' releases by what Dipper promises of each. */
+/** Sorts connector releases by what Dipper promises of each. */
 export function sortReleases(
   versions: readonly string[],
   oldest = OLDEST_TOOLKIT,
@@ -37,13 +38,13 @@ export function sortReleases(
   const tooOld = releases.findLast((version) => byVersion(version, oldest) < 0);
   if (tooOld === undefined || !releases.includes(newest)) {
     throw new Error(
-      "This clone lacks Pipelines' release tags, whose contracts this reads. " +
-        `Run git fetch --no-tags origin '${TAGS}:${TAGS}'`,
+      "This clone lacks Dipper Connectors' release tags, whose contracts this reads. " +
+        `Run git fetch --no-tags origin ${TAGS.map((tag) => `'${tag}:${tag}'`).join(" ")}`,
     );
   }
   if (!releases.includes(oldest)) {
     throw new Error(
-      `OLDEST_TOOLKIT is ${oldest}, which Pipelines hasn't released. Name a release, and list a job only a later toolkit has in JOBS_SINCE.`,
+      `OLDEST_TOOLKIT is ${oldest}, which Dipper Connectors hasn't released. Name a release, and list a job only a later toolkit has in JOBS_SINCE.`,
     );
   }
   return {
@@ -57,17 +58,18 @@ export function sortReleases(
 
 /** The version of each release this clone has the tag of. */
 export async function releasedVersions(): Promise<string[]> {
-  const tags = await git(REPO, ["for-each-ref", "--format=%(refname:strip=2)", TAGS]);
-  return tags
-    .split("\n")
-    .filter(Boolean)
-    .map((tag) => tag.replace("pipelines-v", ""));
+  const tags = await git(REPO, ["for-each-ref", "--format=%(refname:strip=2)", ...TAGS]);
+  const versions = tags.split("\n").flatMap((tag) => {
+    const version = /^(?:connectors|pipelines)-v(\d+\.\d+\.\d+)$/u.exec(tag)?.[1];
+    return version === undefined ? [] : [version];
+  });
+  return [...new Set(versions)];
 }
 
 /** Puts a release's contract in the folder, and returns its path. */
 export function takeOutContract(version: string, folder: string): string {
-  const script = 'source "$0"; toolkit_files "$@"';
-  const args = [REPO, `pipelines-v${version}`, join(folder, version)];
+  const script = 'source "$0"; toolkit_files "$1" "$(toolkit_tag "$1" "$2")" "$3"';
+  const args = [REPO, version, join(folder, version)];
   const { status, stderr } = spawnSync(
     "bash",
     ["-euo", "pipefail", "-c", script, "stack/toolkit.sh", ...args],

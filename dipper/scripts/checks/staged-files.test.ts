@@ -26,18 +26,18 @@ test("allows code, docs, and test data in dipper/fixtures/", () => {
   expect(stagedProblems(files.map((path) => ({ path, bytes: 10 })))).toEqual([]);
 });
 
-test("holds Pipelines to the same rule, with its test data in its packages' fixtures", () => {
-  const data = "pipelines/packages/ingestion/tests/fixtures/seeds/countries.csv";
+test("holds Dipper Connectors to the same rule, with its test data in its packages' fixtures", () => {
+  const data = "connectors/packages/ingestion/tests/fixtures/seeds/countries.csv";
   const problems = stagedProblems([
     { path: data, bytes: 10 },
-    { path: "pipelines/packages/ingestion/orders.csv", bytes: 10 },
-    { path: "pipelines/packages/ingestion/uv.lock", bytes: 900 * 1024 },
-    { path: "pipelines/contract.json", bytes: 600 * 1024 },
+    { path: "connectors/packages/ingestion/orders.csv", bytes: 10 },
+    { path: "connectors/packages/ingestion/uv.lock", bytes: 900 * 1024 },
+    { path: "connectors/contract.json", bytes: 600 * 1024 },
     { path: data, bytes: 600 * 1024 },
   ]);
   expect(problems).toEqual([
-    "pipelines/packages/ingestion/orders.csv is a data file. Keep data out of git; test data goes in fixtures/.",
-    "pipelines/contract.json is 600 KB. The limit is 500 KB.",
+    "connectors/packages/ingestion/orders.csv is a data file. Keep data out of git; test data goes in fixtures/.",
+    "connectors/contract.json is 600 KB. The limit is 500 KB.",
     `${data} is 600 KB. The limit is 500 KB.`,
   ]);
 });

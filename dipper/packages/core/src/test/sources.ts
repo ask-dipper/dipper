@@ -1,4 +1,4 @@
-// Pipelines' library as a made-up client sees it, for the source.* commands' tests: a slice of
+// The connector library as a made-up client sees it, for the source.* commands' tests: a slice of
 // contract.json, a client repo whose client.yaml turns on Shopify orders, a settings folder, and a
 // Dagster that lists the new source's load once it reloads.
 import { readFile, writeFile } from "node:fs/promises";
@@ -23,7 +23,7 @@ const SCHEDULE = {
   },
 };
 
-// A slice of the block shapes Pipelines publishes, as JSON Schema.
+// A slice of the block shapes Dipper Connectors publishes, as JSON Schema.
 const BLOCKS = {
   "sources.klaviyo": {
     type: ["object", "null"],
@@ -98,7 +98,7 @@ export const NO_SOURCES = {
   client_pipes: { python: { imports: ["dlt"] } },
 };
 
-// A made-up slice of Pipelines' contract.json.
+// A made-up slice of Dipper Connectors' contract.json.
 const CONTRACT = {
   ...NO_SOURCES,
   staging: {
@@ -310,7 +310,7 @@ async function contractFile(contract: object): Promise<{ folder: string; file: s
   return { folder, file };
 }
 
-/** Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads into. */
+/** Google Sheets' block as Dipper Connectors publishes it: each tab under tables, by the table it loads into. */
 const SHEET_SCHEDULE = {
   type: "object",
   additionalProperties: false,
@@ -349,7 +349,7 @@ const SHEETS_BLOCK = {
 
 /**
  * The contract's file with Google Sheets in the library: a source with named connections, each a
- * group of tabs with a load of its own, whose staging Pipelines doesn't build.
+ * group of tabs with a load of its own, whose staging Dipper Connectors doesn't build.
  */
 export async function contractWithSheets(): Promise<string> {
   const { client_yaml: clientYaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;

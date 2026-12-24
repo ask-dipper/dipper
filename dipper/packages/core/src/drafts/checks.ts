@@ -97,7 +97,7 @@ async function clearBranch(context: Context, branch: string): Promise<Cleared> {
 }
 
 /**
- * Deletes the branch a draft's checks committed to, and has Pipelines drop the scratch build they
+ * Deletes the branch a draft's checks committed to, and has Dipper Connectors drop the scratch build they
  * left, once the draft is discarded or published. The draft is gone by then, so what couldn't be
  * cleared comes back as dropProblem instead of a throw: a drop that can't start, such as where
  * Dagster isn't set up, leaves the scratch build until a drop of it runs. Takes the write lock,

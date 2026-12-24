@@ -7,7 +7,7 @@ import { Value } from "typebox/value";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 
-/** The 15 Pipelines sources populated by the Acme fixture generator. */
+/** The 15 Dipper Connectors sources populated by the Acme fixture generator. */
 export const ACME_SOURCES = [
   "shopify_orders",
   "shopify_products",
@@ -31,7 +31,7 @@ const ColumnSchema = Type.Object({
   type: Type.String({ minLength: 1 }),
 });
 
-const PipelinesContractSchema = Type.Object({
+const ConnectorContractSchema = Type.Object({
   staging: Type.Object({
     by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Array(ColumnSchema))),
   }),
@@ -48,7 +48,7 @@ export interface AcmeStagingContract {
   coverage: AcmeColumn[];
 }
 
-/** Extract `TOOLKIT_VERSION` from a Pipelines `toolkit.env` file. */
+/** Extract `TOOLKIT_VERSION` from a Dipper Connectors `toolkit.env` file. */
 export function parseToolkitVersion(toolkitEnv: string): string {
   const version = /^TOOLKIT_VERSION=([^\s#]+)$/m.exec(toolkitEnv)?.[1];
   if (version === undefined) {
@@ -57,16 +57,16 @@ export function parseToolkitVersion(toolkitEnv: string): string {
   return version;
 }
 
-/** Filter and validate the full Pipelines contract down to Acme's 15 sources. */
+/** Filter and validate the full Dipper Connectors contract down to Acme's 15 sources. */
 export function buildAcmeStagingContract(
   rawContract: unknown,
   toolkitVersion: string,
 ): AcmeStagingContract {
-  const { staging, coverage } = Value.Parse(PipelinesContractSchema, rawContract);
+  const { staging, coverage } = Value.Parse(ConnectorContractSchema, rawContract);
   const tables = ACME_SOURCES.flatMap((source) => {
     const sourceTables = staging.by_source[source];
     if (!sourceTables) {
-      throw new Error(`Pipelines contract is missing staging source: ${source}`);
+      throw new Error(`Dipper Connectors contract is missing staging source: ${source}`);
     }
     return Object.entries(sourceTables);
   });
@@ -89,15 +89,15 @@ export interface SyncResult {
   driftedFiles: string[];
 }
 
-/** Sync (or verify with `check: true`) Acme's staging contract and `toolkit.env` with pipelines/. */
+/** Sync (or verify with `check: true`) Acme's staging contract and `toolkit.env` with connectors/. */
 export async function syncAcmeContract(options: {
   repoRoot?: string;
   check?: boolean;
 }): Promise<SyncResult> {
   const repoRoot = options.repoRoot ?? REPO_ROOT;
-  const pipelinesDir = join(repoRoot, "pipelines");
-  const toolkitSrc = join(pipelinesDir, "examples", "sample-client", "toolkit.env");
-  const contractSrc = join(pipelinesDir, "contract.json");
+  const connectorsDir = join(repoRoot, "connectors");
+  const toolkitSrc = join(connectorsDir, "examples", "sample-client", "toolkit.env");
+  const contractSrc = join(connectorsDir, "contract.json");
   const [rawContractText, toolkitEnvText] = await Promise.all([
     readFile(contractSrc, "utf8"),
     readFile(toolkitSrc, "utf8"),
@@ -154,13 +154,13 @@ async function main(): Promise<number> {
   const drifted = result.driftedFiles.length > 0;
   if (check && drifted) {
     console.error(
-      `Acme contract drifted from Pipelines ${result.toolkitVersion}:\n${result.driftedFiles.join("\n")}`,
+      `Acme contract drifted from Dipper Connectors ${result.toolkitVersion}:\n${result.driftedFiles.join("\n")}`,
     );
     return 1;
   }
   const verb = check ? "Verified" : drifted ? "Synced" : "Up to date";
   console.log(
-    `${verb}: Pipelines ${result.toolkitVersion} (${String(result.tableCount)} staging tables)`,
+    `${verb}: Dipper Connectors ${result.toolkitVersion} (${String(result.tableCount)} staging tables)`,
   );
   return 0;
 }

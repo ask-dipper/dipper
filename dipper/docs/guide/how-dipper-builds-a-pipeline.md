@@ -65,10 +65,11 @@ A pipeline keeps three things in three places.
 
 ## Troubleshooting
 
-- **Dipper says loading isn’t set up.** Loading runs on a separate service
-  called [Pipelines](https://github.com/ask-dipper/dipper/tree/main/pipelines). Without it,
+- **Dipper says loading isn’t set up.** Ask whoever hosts your workspace to set up
+  [Dipper Connectors](https://github.com/ask-dipper/dipper/tree/main/connectors), Dipper’s
+  standard connector library. Without it,
   Dipper can still answer questions about data already in your warehouse, but
-  it can’t connect tools or load. Whoever hosts your workspace sets this up.
+  it can’t connect tools or load new data.
 - **A load or build failed.** See [Troubleshoot a run](when-something-goes-wrong.md).
 - **A number looks wrong but nothing failed.** Start with [what the metric counts](metrics.md)
   and [where the number came from](sources.md).

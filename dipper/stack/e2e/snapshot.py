@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write a small table that no source loads to the lake of the scratch Pipelines stack."""
+"""Write a small table that no source loads to the lake of the scratch Dipper Connectors stack."""
 
 from __future__ import annotations
 

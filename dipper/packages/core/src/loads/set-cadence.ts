@@ -30,7 +30,7 @@ async function timedSchedule(context: Context, { load, schedule }: CadenceInput)
   if (named.cadence === undefined) {
     throw new CommandError(
       "invalid_input",
-      `${schedule} runs at times Pipelines sets, so its cadence can't change here.`,
+      `${schedule} runs at times Dipper Connectors sets, so its cadence can't change here.`,
     );
   }
   const { setting, timeSetting } = named.cadence;

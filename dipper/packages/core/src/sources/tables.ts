@@ -1,5 +1,5 @@
 // The tables one source, or one of its connections, lists in client.yaml
-// (concept/connectors.md#the-tables-of-a-connection). Pipelines publishes a block with a `tables`
+// (concept/connectors.md#the-tables-of-a-connection). Dipper Connectors publishes a block with a `tables`
 // map for each source that lets a client choose what it loads: a BigQuery or Snowflake
 // connection's tables, a Google Sheets connection's tabs. Each key is the raw table's name and
 // each value is that table's own settings. Dipper adds or takes out one entry and leaves the rest
@@ -14,7 +14,7 @@ import type { Placement } from "./placement.ts";
 /** The setting that holds a block's tables. */
 const TABLES = "tables";
 
-/** A block whose tables are a map by table name, as Pipelines publishes it. */
+/** A block whose tables are a map by table name, as Dipper Connectors publishes it. */
 const Listing = Type.Object({
   properties: Type.Object({
     [TABLES]: Type.Object({ additionalProperties: Type.Record(Type.String(), Type.Unknown()) }),
@@ -22,7 +22,7 @@ const Listing = Type.Object({
 });
 
 /**
- * Pipelines also writes <table>_keys beside a windowed table: every key the source has now, which
+ * Dipper Connectors also writes <table>_keys beside a windowed table: every key the source has now, which
  * prunes rows deleted there. It comes and goes with its table.
  */
 const KEYS_SUFFIX = "_keys";

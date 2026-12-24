@@ -29,17 +29,17 @@ cleanup() {
 }
 trap cleanup EXIT
 umask 077
-mkdir -p "$work/pipelines" "$work/cube-drafts" "$work/sources"
-git -C "$root/.." archive "$release:pipelines" | tar -x -C "$work/pipelines"
+mkdir -p "$work/connectors" "$work/cube-drafts" "$work/sources"
+git -C "$root/.." archive "$release:pipelines" | tar -x -C "$work/connectors"
 if ! docker image inspect "$LOADER_IMAGE" >/dev/null 2>&1; then
   docker build --build-arg PROJECT_DIR=packages/ingestion --target runtime -t "$LOADER_IMAGE" \
-    -f "$work/pipelines/deploy/compose/Dockerfile.python" "$work/pipelines"
+    -f "$work/connectors/deploy/compose/Dockerfile.python" "$work/connectors"
 fi
 # The parent temp directory protects the files on the host. Container users read the mounts.
 cp -R "$root/stack/e2e/client" "$work/client"
 cp "$root/fixtures/client/cube.js" "$work/client/cube.js"
 chmod -R a+rX "$work/client"
-chmod a+r "$work/pipelines/deploy/compose/ducklake-catalog.sql"
+chmod a+r "$work/connectors/deploy/compose/ducklake-catalog.sql"
 git -C "$work/client" init -q
 for role in writer reader; do
   openssl rand -hex 24 > "$work/$role-password"
@@ -73,7 +73,7 @@ address=$(cube port cube 4000)
 [[ $address =~ ^127\.0\.0\.1:[1-9][0-9]*$ ]]
 export DIPPER_CUBE_URL=http://$address/cubejs-api/v1 DIPPER_REPO=$work/client
 export CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres,httpfs
-export DIPPER_PIPELINES_CONTRACT=$work/pipelines/contract.json
+export DIPPER_CONNECTORS_CONTRACT=$work/connectors/contract.json
 export DIPPER_SOURCE_SETTINGS_DIR=$work/sources
 node "$root/scripts/e2e/main.ts" --bucket
 cube logs --no-color cube > "$work/healthy.log"

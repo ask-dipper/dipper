@@ -52,7 +52,7 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
     getStack: async () =>
       Promise.resolve({
         dipper: "0.0.7",
-        pipelines: {
+        connectors: {
           pinned: "2.1.1",
           latest: "2.10.0",
           newer: [
@@ -209,12 +209,12 @@ export const UsageNoCaps: Story = {
   },
 };
 
-/** Dipper and Pipelines versions with newer breaking and non-breaking releases available. */
+/** App and connector library versions with newer breaking and non-breaking releases available. */
 export const Stack: Story = {
   args: { section: "stack", session: MAYA, api: apiFor(MAYA) },
 };
 
-/** Pipelines is on the latest release. */
+/** Dipper Connectors is on the latest release. */
 export const StackUpToDate: Story = {
   args: {
     section: "stack",
@@ -223,13 +223,13 @@ export const StackUpToDate: Story = {
       getStack: async () =>
         Promise.resolve({
           dipper: "0.0.7",
-          pipelines: { pinned: "2.10.0", latest: "2.10.0", newer: [] },
+          connectors: { pinned: "2.10.0", latest: "2.10.0", newer: [] },
         }),
     }),
   },
 };
 
-/** Pipelines is pinned to nightly, showing unreleased changes beyond the latest release. */
+/** Dipper Connectors is pinned to nightly, showing unreleased changes beyond the latest release. */
 export const StackNightly: Story = {
   args: {
     section: "stack",
@@ -238,7 +238,7 @@ export const StackNightly: Story = {
       getStack: async () =>
         Promise.resolve({
           dipper: "0.0.7",
-          pipelines: {
+          connectors: {
             pinned: "nightly",
             latest: "2.10.0",
             newer: [],
@@ -250,8 +250,8 @@ export const StackNightly: Story = {
   },
 };
 
-/** A workspace without Pipelines: only the Dipper version shows. */
-export const StackNoPipelines: Story = {
+/** A workspace without Dipper Connectors: only the Dipper version shows. */
+export const StackNoConnectors: Story = {
   args: {
     section: "stack",
     session: MAYA,

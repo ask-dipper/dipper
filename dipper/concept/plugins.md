@@ -27,7 +27,7 @@ skills/built-in/marketing-spend/
 - **The reference files are real files.** Each model and cube works as shipped, with the usual answer to every question, so a plugin is tested like any client's repo. There is no fill-in-the-blank text.
 - **A model reads only cleaned tables of the plugin's sources,** and other models of the same plugin. It follows the same rule as a model drafted in Dipper: one plain `select`, with `source()` and `ref()` as its only Jinja ([dbt models](data-stack.md#changing-dbt-models)).
 - **Definitions follow the source's own reports,** so a brand's numbers match what its team already sees ([client zero](client-zero.md#starter-kit)).
-- **A model declares what Pipelines' checks ask of a client's marts,** so it lands in a Pipelines client with nothing to add: its grain and key, and for every column its type, its meaning, and whether it is personal. A Shopify ID is named `shopify_<thing>_id`, and an amount ends in `_amount` and sits beside its `currency_code`.
+- **A model declares what Dipper Connectors' checks ask of a client's marts,** so it lands in a Dipper Connectors client with nothing to add: its grain and key, and for every column its type, its meaning, and whether it is personal. A Shopify ID is named `shopify_<thing>_id`, and an amount ends in `_amount` and sits beside its `currency_code`.
 - **A plugin names no brand.** Nothing in its files is specific to one client. A test checks that every metric the skill names is one its reference cubes define.
 
 The rest of this page is about a plugin that brings models and cubes.
@@ -36,7 +36,7 @@ The rest of this page is about a plugin that brings models and cubes.
 
 `skill.reference` gives a plugin's reference files fitted to this client, for people who build. Two things are fitted, and nothing else in a file changes.
 
-- **How a model names a cleaned table.** In the reference it is `source('staging', '<table>')`. A client on Pipelines reaches cleaned tables as models of the toolkit's dbt package, so its copy says `ref('<table>')`. Acme's copy names its own source, `acme_staging`.
+- **How a model names a cleaned table.** In the reference it is `source('staging', '<table>')`. A client on Dipper Connectors reaches cleaned tables as models of the toolkit's dbt package, so its copy says `ref('<table>')`. Acme's copy names its own source, `acme_staging`.
 - **Where a cube's table is.** In the reference it is `marts.<model>`. The client's copy names its own marts, such as `lake.marts.fct_orders`. Dipper reads where the marts are from the cubes the client has, and the agent asks only where no cube reads a dbt model yet.
 - **On Snowflake,** the SHA-256 hash is spelled `sha2`. A plugin's SQL otherwise keeps to what DuckDB and Snowflake both run.
 

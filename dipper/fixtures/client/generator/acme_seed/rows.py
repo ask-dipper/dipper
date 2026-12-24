@@ -37,7 +37,7 @@ def start_of(day: date) -> datetime:
 
 
 def day_bounds(day: date, now: datetime) -> JsonObject:
-    """Return Pipelines Shopify report window metadata for ``day`` as of ``now``."""
+    """Return Dipper Connectors Shopify report window metadata for ``day`` as of ``now``."""
     ended = start_of(day + timedelta(days=1))
     return {
         "shop_time_zone": ZONE.key,

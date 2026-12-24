@@ -1,5 +1,5 @@
 // Looking up what a connection could load as tables
-// (concept/connectors.md#the-tables-of-a-connection). Where Pipelines has a job that lists them
+// (concept/connectors.md#the-tables-of-a-connection). Where Dipper Connectors has a job that lists them
 // for a source, Dipper starts it as the person and waits a short while for what it reports. The
 // answer is each option's title and the settings that list it under the connection's tables, so
 // nobody types an ID.
@@ -36,7 +36,7 @@ async function readLookup(context: Context, lookup: TableLookup, asked: Asked): 
 }
 
 /**
- * Runs the lookup. Fails with Pipelines' reason when its run failed, and answers with the run
+ * Runs the lookup. Fails with Dipper Connectors' reason when its run failed, and answers with the run
  * alone while it is still queued or running.
  */
 export async function lookUp(context: Context, lookup: TableLookup, asked: Asked): Promise<Lookup> {
@@ -49,7 +49,7 @@ export async function lookUp(context: Context, lookup: TableLookup, asked: Asked
     const why = reason ?? `Its run ${run.status === "canceled" ? "was canceled" : run.status}.`;
     throw new CommandError(
       "upstream",
-      `Pipelines couldn't list what ${asked.where} holds (run ${run.id}). ${why}`,
+      `Dipper Connectors couldn't list what ${asked.where} holds (run ${run.id}). ${why}`,
     );
   }
   return { run, options };
@@ -85,7 +85,7 @@ export async function mustBeAnOption(
     const titles = options.map(({ title }) => JSON.stringify(title)).join(", ");
     throw new CommandError(
       "invalid_input",
-      `Pipelines' lookup found nothing in ${asked.where} with those settings. It holds ${titles}. source.table.options gives each one's settings.`,
+      `Dipper Connectors' lookup found nothing in ${asked.where} with those settings. It holds ${titles}. source.table.options gives each one's settings.`,
     );
   }
 }

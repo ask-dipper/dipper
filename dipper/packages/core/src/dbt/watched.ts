@@ -1,7 +1,7 @@
 // What the client's dbt project says of the table a snapshot watches
 // (concept/data-stack.md#snapshots): each column's description and pii decision, from the YAML
 // that describes the model it reads with ref(), or the source it reads with source(). A cleaned
-// table of Pipelines' package isn't in the client's project, so the project says nothing of it.
+// table of Dipper Connectors' package isn't in the client's project, so the project says nothing of it.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";

@@ -174,8 +174,8 @@ conversations:
 - **MCP servers:** Admins and developers add the outside services chat can use,
   save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
   for everyone.
-- **Stack:** Admins and developers can check the workspace’s Dipper and
-  Pipelines versions and see whether newer Pipelines releases are available.
+- **Stack:** Admins and developers can check which versions of the app and
+  Dipper Connectors the workspace uses and see what’s new in the connector library.
 
 ## Troubleshooting
 

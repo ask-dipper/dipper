@@ -93,7 +93,9 @@ it("says that a key was refused after its form has gone", async () => {
 
 it("says that a connection's key wasn't saved after its form has gone", async () => {
   const { wait, release } = held();
-  open(AI_SETTINGS, { setSourceKey: async () => wait.then(failing("Pipelines isn’t answering.")) });
+  open(AI_SETTINGS, {
+    setSourceKey: async () => wait.then(failing("Dipper Connectors isn’t answering.")),
+  });
   await press("Replace key for Shopify");
   await type("Shop", "acme");
   await type("Admin API access token", KEY);
@@ -101,7 +103,7 @@ it("says that a connection's key wasn't saved after its form has gone", async ()
   await press("Replace key for Anthropic");
   release();
   expect(
-    await screen.findByText("The Shopify key wasn’t saved. Pipelines isn’t answering."),
+    await screen.findByText("The Shopify key wasn’t saved. Dipper Connectors isn’t answering."),
   ).toBeTruthy();
   expect(screen.getByLabelText("Anthropic key")).toBeTruthy();
 });
@@ -370,21 +372,21 @@ it("won't name a new connection after one there is", async () => {
 });
 
 it("lets a new connection be left when its form can't be read", async () => {
-  open(AI_SETTINGS, { getSourceKeyForm: failing("Pipelines isn’t answering.") });
+  open(AI_SETTINGS, { getSourceKeyForm: failing("Dipper Connectors isn’t answering.") });
   const stripe = async (): Promise<void> => {
     await press("Add connection");
     fireEvent.click(await screen.findByRole("option", { name: "Stripe" }));
-    await screen.findByText("Pipelines isn’t answering.");
+    await screen.findByText("Dipper Connectors isn’t answering.");
   };
   await stripe();
   const panel = within(screen.getByRole("group", { name: "New Stripe key" }));
   fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
   await focused("Add connection");
-  expect(screen.queryByText("Pipelines isn’t answering.")).toBeNull();
+  expect(screen.queryByText("Dipper Connectors isn’t answering.")).toBeNull();
   await stripe();
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   await waitFor(() => {
-    expect(screen.queryByText("Pipelines isn’t answering.")).toBeNull();
+    expect(screen.queryByText("Dipper Connectors isn’t answering.")).toBeNull();
   });
 });
 

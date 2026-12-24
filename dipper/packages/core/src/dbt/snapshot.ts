@@ -23,7 +23,7 @@ const Watched = Type.Union(
       {
         additionalProperties: false,
         description:
-          "A model, read with ref(): one of the project's own, or a cleaned table of Pipelines' package, such as stg_shopify__products.",
+          "A model, read with ref(): one of the project's own, or a cleaned table of Dipper Connectors' package, such as stg_shopify__products.",
       },
     ),
     Type.Object(

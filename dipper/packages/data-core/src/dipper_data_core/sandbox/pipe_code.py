@@ -1,12 +1,12 @@
 """Trying a pipe's Python resource offline, inside a code run (concept/connectors.md#the-draft).
 
 A custom pipe may hold a small Python file where dlt's REST API settings fall short: one function
-per resource, `def <name>(http, since=None)`, that yields rows. Pipelines runs it in a process of
-its own, where `http` sends each request through Pipelines to the pipe's hosts. Here the same
-function runs against pages someone saved, from the API's docs or an earlier check, so nothing
-leaves the run: `http` answers each request with the next saved page that matches it.
+per resource, `def <name>(http, since=None)`, that yields rows. Dipper Connectors runs it in
+a separate process, where `http` sends requests to the pipe's hosts. Here the same function
+runs against pages saved from the API's docs or an earlier check. Nothing leaves the run:
+`http` answers each request with the next saved page that matches it.
 
-The rules are Pipelines' own (its ADR 0051), so code that passes here passes there: only the
+The rules are Dipper Connectors' own (its ADR 0051), so code that passes here passes there: only the
 modules its contract lists may be imported, and code that reaches for Python's internals is
 refused before it runs.
 """
@@ -26,7 +26,7 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 FILE = "pipe.py"
-# The most rows one trial reads, as Pipelines' check loads at most this many from a resource.
+# A trial reads at most as many rows per resource as Dipper Connectors checks.
 MAX_ROWS = 1000
 SAMPLE_ROWS = 5
 # The first status that isn't a success.
@@ -72,11 +72,11 @@ BUILTINS = (
 
 
 class PipeCodeError(Exception):
-    """The code breaks one of Pipelines' rules, or didn't yield rows."""
+    """The code breaks one of Dipper Connectors' rules, or didn't yield rows."""
 
 
 class HttpError(Exception):
-    """A request no saved page answers, or one Pipelines would refuse."""
+    """A request no saved page answers, or one Dipper Connectors would refuse."""
 
 
 class Page(BaseModel):
@@ -107,7 +107,7 @@ class Trial(BaseModel):
 
 
 class Response:
-    """What the API answered, as Pipelines hands it to the code."""
+    """What the API answered, as Dipper Connectors hands it to the code."""
 
     def __init__(self, page: Page) -> None:
         """Hold the saved page's status, headers, and body."""
@@ -181,11 +181,11 @@ class Http:
         raise HttpError(msg)
 
     def setting(self, name: str) -> dict[str, str]:
-        """A value from the pipe's key form, by name. Pipelines fills it in as it sends."""
+        """A value from the pipe's key form, by name. Dipper Connectors fills it in as it sends."""
         return {"setting": name}
 
     def _named(self, value: object) -> None:
-        """Refuse a setting the draft's python.settings doesn't list, as Pipelines does."""
+        """Refuse a setting the draft's python.settings doesn't list, as Dipper Connectors does."""
         if isinstance(value, dict):
             found = cast("dict[str, object]", value)
             name = found.get("setting")
@@ -231,7 +231,7 @@ def _reach_problem(node: ast.AST) -> str | None:
 
 
 def check_code(trial: Trial) -> None:
-    """Refuse code that breaks Pipelines' rules, or lacks the function."""
+    """Refuse code that breaks Dipper Connectors' rules, or lacks the function."""
     try:
         tree = ast.parse(trial.code)
     except SyntaxError as error:
@@ -277,7 +277,7 @@ def _importer(allowed: frozenset[str]) -> Callable[..., object]:
 
 
 def _quiet(*_: object, **__: object) -> None:
-    """The code's prints go nowhere, as in Pipelines."""
+    """The code's prints go nowhere, as in Dipper Connectors."""
 
 
 def _scope(allowed: frozenset[str]) -> dict[str, object]:

@@ -1,6 +1,6 @@
-// What a model's, a snapshot's, and a seed's drafts share: saving one with Pipelines' rules check
+// What a model's, a snapshot's, and a seed's drafts share: saving one with Dipper Connectors' rules check
 // run on it, and what draft.check and draft.check.get run for it
-// (concept/data-stack.md#changing-dbt-models): Pipelines' dbt_check on a draft, under the draft's
+// (concept/data-stack.md#changing-dbt-models): Dipper Connectors' dbt_check on a draft, under the draft's
 // name, and its latest check.
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "./checks.ts";
@@ -24,7 +24,7 @@ export const DBT_CHECKING = {
 /** How a model's or a snapshot's draft is checked, by its name, which no two share. */
 export const DBT_CHECKS: Checking = {
   ...DBT_CHECKING,
-  // Both of Pipelines' checks commit on the branch: the rules check a draft runs, and the check.
+  // Both of Dipper Connectors' checks commit on the branch: the rules check a draft runs, and the check.
   runs: async ({ dbtChecks: checks, signal }, name) => {
     if (checks === undefined) {
       return [];
@@ -40,12 +40,12 @@ export const DBT_CHECKS: Checking = {
 export function checksOf(context: Context): DbtChecks {
   return required(
     context.dbtChecks,
-    "Checking dbt drafts needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
+    "Checking dbt drafts needs Dipper Connectors' Dagster. Set DIPPER_DAGSTER_URL.",
   );
 }
 
 /**
- * The scratch build's name, which Pipelines allows 40 characters: the model's name, or for a
+ * The scratch build's name, which Dipper Connectors allows 40 characters: the model's name, or for a
  * longer one its start and a hash, so two long names never share a build.
  */
 export function scratchName(model: string): string {
@@ -61,7 +61,7 @@ type FilesOf<D> = (context: Context, draft: D) => Promise<{ readonly files: read
 
 /**
  * Commits the version named of a model's, a snapshot's, or a seed's draft on its check's branch
- * and starts Pipelines' dbt_check on it, in the scratch namespace of the draft's name.
+ * and starts Dipper Connectors' dbt_check on it, in the scratch namespace of the draft's name.
  */
 async function checkDraft<D extends object>(
   context: Context,
@@ -119,7 +119,7 @@ interface Saving<D> {
 }
 
 /**
- * Runs Pipelines' rules check on the draft's files, where there is one to run, then saves the
+ * Runs Dipper Connectors' rules check on the draft's files, where there is one to run, then saves the
  * draft, whatever the check found. Returns its new version, and the rules check's run, if it ran.
  */
 export async function saveRuled<D extends object>(

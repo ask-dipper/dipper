@@ -1,7 +1,7 @@
 // The names of the client's dbt models, snapshots, and seeds (concept/data-stack.md): dbt names
 // every one of them apart, and their drafts' checks go by the name, so a draft of one kind can't
 // take a name another kind has, published or drafted. A draft command checks the name first, so a
-// taken one is refused before Pipelines' rules run, and saving the draft checks it again under the
+// taken one is refused before Dipper Connectors' rules run, and saving the draft checks it again under the
 // repo lock (stored.ts), so two kinds drafted at once never both take it.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";

@@ -1,5 +1,5 @@
 // The dbt source a published pipe's tables get (concept/connectors.md#preview-and-publish). dbt
-// reads a raw table only where a source declares it, and Pipelines' checks need each of a client's
+// reads a raw table only where a source declares it, and Dipper Connectors' checks need each of a client's
 // own sources to declare its columns, each with a type and a decision on personal data. Publishing
 // writes that file from what the pipe's check loaded and the decisions its publisher made, so a
 // staging model can read the tables with source('<pipe>', '<table>').
@@ -8,7 +8,7 @@ import type { CheckedTable } from "./checks.ts";
 import type { PipeDraft } from "./schema.ts";
 
 /**
- * The type a source column declares, for the type dlt found. Pipelines builds an empty copy of the
+ * The type a source column declares, for the type dlt found. Dipper Connectors builds an empty copy of the
  * table from it when it checks the client's dbt project offline, so each is a type DuckDB takes.
  */
 const TYPES: Readonly<Record<string, string>> = {
@@ -25,7 +25,7 @@ const TYPES: Readonly<Record<string, string>> = {
   json: "json",
 };
 
-/** The schema the pipe's load writes, as Pipelines names it. */
+/** The schema the pipe's load writes, as Dipper Connectors names it. */
 const datasetOf = (pipe: string): string => `raw_${pipe}`;
 
 /** The pipe's sources file, as publishing writes it. Throws invalid_input for decisions that don't fit. */

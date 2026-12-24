@@ -1,4 +1,4 @@
-# The catalog and bucket belong to Pipelines. Only Cube receives the bucket reader file.
+# The catalog and bucket belong to Dipper Connectors. Only Cube receives the bucket reader file.
 services:
   cube:
     image: dipper-cube-lake:v1.8.15

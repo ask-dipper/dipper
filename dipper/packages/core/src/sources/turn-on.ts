@@ -113,7 +113,7 @@ function nextFor(load: Load): string {
 }
 
 /**
- * What is left for a source Pipelines builds no cleaned tables of, such as Google Sheets: dbt
+ * What is left for a source Dipper Connectors builds no cleaned tables of, such as Google Sheets: dbt
  * reads its raw tables only once source.declare has declared them. Nothing for any other source.
  */
 async function declaringOf(context: Context, source: string): Promise<string> {
@@ -121,5 +121,5 @@ async function declaringOf(context: Context, source: string): Promise<string> {
   if (staging.by_source[source] !== undefined) {
     return "";
   }
-  return " Pipelines builds no cleaned tables of it: after its first load, source.declare declares its raw tables, so a dbt model can read them.";
+  return " Dipper Connectors builds no cleaned tables of it: after its first load, source.declare declares its raw tables, so a dbt model can read them.";
 }

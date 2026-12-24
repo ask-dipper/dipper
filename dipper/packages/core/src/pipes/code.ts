@@ -1,10 +1,10 @@
 // A pipe's Python resources (concept/connectors.md#the-draft): where dlt's REST API settings can't
 // describe a resource, it names a function in the draft's code, which publishing writes to
-// pipes/<pipe>.py. Pipelines runs that code in a process of its own that holds no key (its ADR
+// pipes/<pipe>.py. Dipper Connectors runs that code in a process of its own that holds no key (its ADR
 // 0051) and refuses code that breaks its rules; these are the rules a draft can break before any
 // code is read.
 
-/** The most code a draft holds, as Pipelines reads at most this much. */
+/** The most code a draft holds, as Dipper Connectors reads at most this much. */
 export const MAX_CODE = 100_000;
 
 /** What a resource that names a function may set. Its endpoint is the function's business. */

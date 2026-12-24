@@ -134,7 +134,7 @@ export async function readTablesNamed(
   return readTables(context, { table, catalog });
 }
 
-// The live model schemas Pipelines' dbt_model_drop checks, not scratch or raw datasets.
+// The live model schemas Dipper Connectors' dbt_model_drop checks, not scratch or raw datasets.
 const MODEL_SCHEMAS = ["local", "ci", "development", "production"].flatMap((environment) =>
   ["staging", "intermediate", "marts", "seeds", "snapshots"].map(
     (layer) => `${environment}_${layer}`,

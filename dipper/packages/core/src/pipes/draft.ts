@@ -1,4 +1,4 @@
-// Pipelines' rules for a pipe's draft (schema.ts) that a schema can't say, and the pipe's files.
+// Dipper Connectors' rules for a pipe's draft (schema.ts) that a schema can't say, and the pipe's files.
 import { Document } from "yaml";
 import { codeProblems } from "./code.ts";
 import { secretsOf, type PipeDraft } from "./schema.ts";
@@ -69,7 +69,7 @@ function headersProblem({ client }: PipeDraft): string | undefined {
     : `client.headers may not set ${signIn}: sign in with client.auth and a setting.`;
 }
 
-/** What breaks Pipelines' rules for a pipe, in words, or none. */
+/** What breaks Dipper Connectors' rules for a pipe, in words, or none. */
 export function pipeProblems(draft: PipeDraft): string[] {
   const names = draft.resources.map((resource) => resource.name);
   const twice = names.filter((name, at) => names.indexOf(name) !== at);
@@ -92,7 +92,7 @@ export const pipeFile = (pipe: string): string => `${PIPES_FOLDER}/${pipe}.yaml`
 /** The pipe's Python file in the client repo, which it has only when a resource names a function. */
 export const pipeCodeFile = (pipe: string): string => `${PIPES_FOLDER}/${pipe}.py`;
 
-/** The pipe's file as Pipelines reads it, with its description as a comment. Its code is apart. */
+/** The pipe's file as Dipper Connectors reads it, with its description as a comment. Its code is apart. */
 export function pipeText(draft: PipeDraft): string {
   const { hosts, client, resource_defaults: defaults, resources, python } = draft;
   const document = new Document({

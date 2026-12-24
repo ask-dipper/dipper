@@ -1,4 +1,4 @@
-// End-to-end lineage graph builder tests across Acme (no Dagster), Dagster + Pipelines contract,
+// End-to-end lineage graph builder tests across Acme (no Dagster), Dagster + Dipper Connectors contract,
 // Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -176,7 +176,7 @@ describe("buildLineage", () => {
     expect(edgeIds.has("cube:orders->consumer:app:weekly-sales")).toBe(true);
   });
 
-  it("stitches Dagster raw assets, Pipelines staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
+  it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
     const repoDir = await tempFolder();
     const contractDir = await tempFolder();
     const contractFile = join(contractDir, "contract.json");

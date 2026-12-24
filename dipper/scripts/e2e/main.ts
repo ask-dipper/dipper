@@ -55,7 +55,7 @@ function optionsOf(args: readonly string[]): Options | string {
 async function run(options: Options): Promise<PathReport[]> {
   const kit = kitFor(dipper, options.timeoutMinutes * 60_000);
   const reports: PathReport[] = [];
-  // One path at a time: Pipelines runs one job at a time, and both paths commit to one repo.
+  // One path at a time: Dipper Connectors runs one job at a time, and both paths commit to one repo.
   for (const name of options.paths) {
     const path = PATHS[name];
     if (path === undefined) {

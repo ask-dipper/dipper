@@ -1,5 +1,5 @@
 // Work in local calendar minutes, not elapsed UTC milliseconds. These tests and
-// Pipelines' test_calendar.py cover the same day and lane boundary cases.
+// Dipper Connectors' test_calendar.py cover the same day and lane boundary cases.
 import { CommandError } from "../errors.ts";
 import { parseInstant } from "../schedule/cron.ts";
 import { baseWindow, type Calendar, type CalendarTiming, type CalendarWindow } from "./calendar.ts";

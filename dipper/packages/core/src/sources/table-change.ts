@@ -42,7 +42,7 @@ export interface TablePlace {
   readonly table: string;
 }
 
-/** A source, or one of its connections, that lists its tables in the client's Pipelines. */
+/** A source, or one of its connections, that lists its tables in the client's Dipper Connectors. */
 export async function tablesPlacement(
   context: Context,
   { source, connection }: Omit<TablePlace, "table">,
@@ -80,7 +80,10 @@ export async function onSource(
   }
   const [load] = placement.loads;
   if (load === undefined) {
-    throw new CommandError("upstream", `Pipelines' contract names no load for ${placement.label}.`);
+    throw new CommandError(
+      "upstream",
+      `Dipper Connectors' contract names no load for ${placement.label}.`,
+    );
   }
   return { placement, load, text, blocks, tables: tableListing(blocks, placement) };
 }
@@ -138,7 +141,7 @@ async function datasetOf(
   if (placement.connection === undefined) {
     throw new CommandError(
       "not_set_up",
-      `Dagster doesn't say which dataset ${load} writes, so Dipper can't check what holds or reads ${placement.label}'s tables. Set DIPPER_DAGSTER_URL, or upgrade Pipelines where its loads carry no dataset.`,
+      `Dagster doesn't say which dataset ${load} writes, so Dipper can't check what holds or reads ${placement.label}'s tables. Set DIPPER_DAGSTER_URL, or upgrade Dipper Connectors where its loads carry no dataset.`,
     );
   }
   return `raw_${placement.connection}`;
@@ -185,7 +188,7 @@ export interface AddedTable extends Changed {
 }
 
 const afterAdd = (load: string, table: string, perTable: boolean): string =>
-  `load.start runs ${load}, which loads ${perTable ? "this tab" : "every table it lists"}. Where Pipelines cleans none of them, source.declare declares ${table} after its first load, with its pii decisions, so a dbt model can read it without re-declaring existing tables.`;
+  `load.start runs ${load}, which loads ${perTable ? "this tab" : "every table it lists"}. Where Dipper Connectors cleans none of them, source.declare declares ${table} after its first load, with its pii decisions, so a dbt model can read it without re-declaring existing tables.`;
 
 /** Adds the table to the block's tables and has Dagster read it. */
 export async function addTable(
