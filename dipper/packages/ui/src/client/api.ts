@@ -229,9 +229,14 @@ export async function run<T extends TSchema>(
 }
 
 /** A command's envelope. A refusal's status isn't 200, and its envelope still says why. */
-async function post(name: string, input: object, signal?: AbortSignal): Promise<unknown> {
+async function post(
+  name: string,
+  input: object,
+  signal?: AbortSignal,
+  timeoutMs = TIMEOUT_MS,
+): Promise<unknown> {
   const init = { method: "POST", signal: signal ?? null, ...jsonBody(input) };
-  return readJson(await fetchOrFail(`/api/commands/${name}`, init, TIMEOUT_MS, true));
+  return readJson(await fetchOrFail(`/api/commands/${name}`, init, timeoutMs, true));
 }
 
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
@@ -689,7 +694,8 @@ export const api = {
     ),
   /** Runs a custom app's saved checks on the draft version the person sees, then reads it again. */
   testDraft: async (app: string, version: number): Promise<DraftView> => {
-    await run("app.custom.test", { app, version }, Type.Unknown());
+    // The checks run one after another, and may wait for a browser like a file does.
+    successful(await post("app.custom.test", { app, version }, undefined, FILE_TIMEOUT_MS));
     return run("app.draft.get", { app }, DraftView);
   },
   /** Discards the draft at the version the person saw. A draft that changed since is refused. */
