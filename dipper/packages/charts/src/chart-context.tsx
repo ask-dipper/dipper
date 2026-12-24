@@ -1,0 +1,229 @@
+"use client";
+
+import type { Transition } from "motion/react";
+import {
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type RefObject,
+  type SetStateAction,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import type { ChartReveal } from "./use-chart-reveal.ts";
+import type { XModel } from "./x-model.ts";
+import { type LineConfig, normalizeYAxisId, type YScale, type YScales } from "./y-axis-scales.ts";
+
+export type { LineConfig } from "./y-axis-scales.ts";
+
+// CSS variable references for theming
+export const chartCssVars = {
+  background: "var(--chart-background)",
+  foreground: "var(--chart-foreground)",
+  foregroundMuted: "var(--chart-foreground-muted)",
+  linePrimary: "var(--chart-line-primary)",
+  crosshair: "var(--chart-crosshair)",
+  grid: "var(--chart-grid)",
+  markerBackground: "var(--chart-marker-background)",
+  markerBorder: "var(--chart-marker-border)",
+  markerForeground: "var(--chart-marker-foreground)",
+  badgeBackground: "var(--chart-marker-badge-background)",
+  badgeForeground: "var(--chart-marker-badge-foreground)",
+};
+
+/** Default scatter series colors from the chart palette (`--chart-1` … `--chart-5`). */
+export const defaultScatterColors = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+] as const;
+
+export interface Margin {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 };
+
+/**
+ * The chart's margins, the defaults under what it asks for. The same object while the four values
+ * are, so a parent that passes a new object each render doesn't redraw every part of the chart.
+ */
+export function useMargin(asked: Partial<Margin> | undefined): Margin {
+  const { top, right, bottom, left } = { ...DEFAULT_MARGIN, ...asked };
+  return useMemo(() => ({ top, right, bottom, left }), [top, right, bottom, left]);
+}
+
+export interface TooltipData {
+  /** The data point being hovered */
+  point: Record<string, unknown>;
+  /** Index in the data array */
+  index: number;
+  /** X position in pixels (relative to chart area) */
+  x: number;
+  /** Y positions for each line, keyed by dataKey */
+  yPositions: Record<string, number>;
+  /** X positions for each series (for grouped bars), keyed by dataKey */
+  xPositions?: Record<string, number> | undefined;
+}
+
+export interface TooltipState {
+  readonly tooltipData: TooltipData | null;
+  readonly setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
+}
+
+export interface ChartContextValue extends TooltipState, ChartReveal, YScales {
+  data: Record<string, unknown>[];
+  /** Where each row sits across the plot (x-model.ts). */
+  x: XModel;
+  width: number;
+  height: number;
+  innerWidth: number;
+  innerHeight: number;
+  margin: Margin;
+  containerRef: RefObject<HTMLDivElement | null>;
+  lines: LineConfig[];
+  animationDuration: number;
+  enterTransition?: Transition | undefined;
+  /** Each row's name on the x axis and in the tooltip, in row order. */
+  xLabels: string[];
+  orientation?: "vertical" | "horizontal" | undefined;
+  stacked?: boolean | undefined;
+  stackOffsets?: Map<number, Map<string, number>> | undefined;
+}
+
+/**
+ * Everything but what changes while the pointer moves. `setTooltipData` is a state setter, which
+ * never changes, so an overlay can open the tooltip without redrawing on every hover.
+ */
+export type ChartStableContextValue = Omit<ChartContextValue, "tooltipData">;
+
+const ChartStableContext = createContext<ChartStableContextValue | null>(null);
+const TooltipDataContext = createContext<TooltipData | null | undefined>(undefined);
+
+function useStableSlice(v: ChartContextValue): ChartStableContextValue {
+  return useMemo(
+    () => ({
+      data: v.data,
+      x: v.x,
+      yScale: v.yScale,
+      yScales: v.yScales,
+      width: v.width,
+      height: v.height,
+      innerWidth: v.innerWidth,
+      innerHeight: v.innerHeight,
+      margin: v.margin,
+      containerRef: v.containerRef,
+      lines: v.lines,
+      isLoaded: v.isLoaded,
+      animationDuration: v.animationDuration,
+      enterTransition: v.enterTransition,
+      revealEpoch: v.revealEpoch,
+      xLabels: v.xLabels,
+      orientation: v.orientation,
+      stacked: v.stacked,
+      stackOffsets: v.stackOffsets,
+      setTooltipData: v.setTooltipData,
+    }),
+    [
+      v.data,
+      v.x,
+      v.yScale,
+      v.yScales,
+      v.width,
+      v.height,
+      v.innerWidth,
+      v.innerHeight,
+      v.margin,
+      v.containerRef,
+      v.lines,
+      v.isLoaded,
+      v.animationDuration,
+      v.enterTransition,
+      v.revealEpoch,
+      v.xLabels,
+      v.orientation,
+      v.stacked,
+      v.stackOffsets,
+      v.setTooltipData,
+    ],
+  );
+}
+
+export function ChartProvider({
+  children,
+  value,
+}: {
+  readonly children: ReactNode;
+  readonly value: ChartContextValue;
+}): ReactNode {
+  const stable = useStableSlice(value);
+  return (
+    <ChartStableContext.Provider value={stable}>
+      <TooltipDataContext.Provider value={value.tooltipData}>
+        {children}
+      </TooltipDataContext.Provider>
+    </ChartStableContext.Provider>
+  );
+}
+
+/** Resolves a chart's portal container ref into state after mount so render never reads ref.current. */
+export function usePortalContainer(
+  containerRef: RefObject<HTMLDivElement | null>,
+): HTMLDivElement | null {
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setContainer(containerRef.current);
+  }, [containerRef]);
+  return container;
+}
+
+/** Draws HTML over the whole chart, outside its svg. */
+export function ChartOverlay({ children }: { readonly children: ReactNode }): ReactNode {
+  const container = usePortalContainer(useChartStable().containerRef);
+  return container === null
+    ? null
+    : createPortal(
+        <div className="pointer-events-none absolute inset-0">{children}</div>,
+        container,
+      );
+}
+
+export function useChartStable(): ChartStableContextValue {
+  const context = useContext(ChartStableContext);
+  if (context === null) {
+    throw new Error(
+      "useChartStable must be used within a ChartProvider. " +
+        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ScatterChart>.",
+    );
+  }
+  return context;
+}
+
+/** Y-scale for a series axis (`yAxisId` on Line / Area / YAxis). */
+export function useYScale(yAxisId?: string | number): YScale {
+  const { yScales, yScale } = useChartStable();
+  return yScales[normalizeYAxisId(yAxisId)] ?? yScale;
+}
+
+/** Only marks that follow the pointer subscribe here. A null value hides the tooltip. */
+export function useTooltipData(): TooltipData | null {
+  const data = useContext(TooltipDataContext);
+  if (data === undefined) {
+    throw new Error("useTooltipData must be used within a ChartProvider.");
+  }
+  return data;
+}
+
+export function useChart(): ChartContextValue {
+  const stable = useChartStable();
+  const tooltipData = useTooltipData();
+  return { ...stable, tooltipData };
+}
