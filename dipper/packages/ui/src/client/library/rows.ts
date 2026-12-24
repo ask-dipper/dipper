@@ -9,6 +9,15 @@ export type Item =
   | { readonly kind: "app"; readonly app: AppSummary }
   | { readonly kind: "hub"; readonly hub: HubSummary };
 
+/** A folder of apps, which is only the name they share (concept/apps.md#folders). */
+export interface Folder {
+  readonly kind: "folder";
+  /** The name in one case, so a folder typed two ways is one folder. */
+  readonly key: string;
+  readonly name: string;
+  readonly apps: readonly AppSummary[];
+}
+
 /** What the person's own marks say about each row. Pins and opens are missing until they load. */
 export interface Marks {
   /** Who is viewing, whose apps are Mine. */
@@ -82,8 +91,10 @@ export function isPinned(item: Item, marks: Pick<Marks, "pinned" | "pinnedHubs">
 
 function matches(item: Item, query: string): boolean {
   const { title, description } = summaryOf(item);
+  const folder = appOf(item)?.folder;
   return (
     matchScore(title, query) > 0 ||
+    (folder !== undefined && matchScore(folder, query) > 0) ||
     (description !== undefined && matchScore(description, query) >= DESCRIPTION_FLOOR)
   );
 }
@@ -125,6 +136,38 @@ export function rowsOf(
 ): Item[] {
   const rows = ordered(kept(items, view.filter, marks), orderOf(view));
   return view.query.trim() === "" ? rows : rows.filter((item) => matches(item, view.query));
+}
+
+/**
+ * The rows with each folder's apps gathered into it, folders first. By name, the folders follow
+ * the names' order. By time, each comes where its first app would. The apps keep their order.
+ */
+export function foldersOf(rows: readonly Item[], order: Order): (Folder | Item)[] {
+  const folders = new Map<string, { name: string; apps: AppSummary[] }>();
+  const loose: Item[] = [];
+  for (const row of rows) {
+    const app = appOf(row);
+    if (app?.folder === undefined) {
+      loose.push(row);
+      continue;
+    }
+    const key = app.folder.toLowerCase();
+    const folder = folders.get(key) ?? { name: app.folder, apps: [] };
+    folder.apps.push(app);
+    // Of two spellings, the capitalized one shows, whatever order the list is in.
+    folder.name = app.folder < folder.name ? app.folder : folder.name;
+    folders.set(key, folder);
+  }
+  const gathered = [...folders].map(([key, { name, apps }]): Folder => ({
+    kind: "folder",
+    key,
+    name,
+    apps,
+  }));
+  if (order === "title-asc" || order === "title-desc") {
+    gathered.sort((a, b) => a.name.localeCompare(b.name, "en-US", { sensitivity: "base" }));
+  }
+  return [...(order === "title-desc" ? gathered.toReversed() : gathered), ...loose];
 }
 
 /** How many rows each filter holds, for the counts beside them. Missing until its marks load. */

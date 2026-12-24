@@ -208,6 +208,7 @@ const SETTING_VERBS: Readonly<Record<string, string>> = {
   title: "Rename",
   description: "Change the description of",
   icon: "Change the icon of",
+  folder: "Change the folder of",
   visibility: "Change who can see",
   owner: "Change the owner of",
 };

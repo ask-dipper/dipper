@@ -31,6 +31,7 @@ import { withAuthor } from "../ops/callouts.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
+  folderOf,
   driverTreeDepth,
   AppOp,
   type App,
@@ -772,6 +773,7 @@ function newSummary(context: Context, draft: Draft): AppSummary[] {
     {
       id: app.id,
       title: app.title,
+      ...folderOf(app),
       ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
       visibility: app.access?.visibility ?? "restricted",
       groups: app.access?.groups ?? [],

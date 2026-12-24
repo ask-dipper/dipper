@@ -659,6 +659,8 @@ export const api = {
   // The picker sets both: one it leaves out goes back to the plain one.
   setAppIcon: async (app: string, { icon, color }: Look): Promise<AppSummary> =>
     setApp(app, { icon: icon ?? null, color: color ?? null }),
+  setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
+    setApp(app, { folder }),
   setAppVisibility: async (app: string, sharing: Sharing): Promise<AppSummary> =>
     setApp(app, sharing),
   setAppOwner: async (app: string, owner: string): Promise<AppSummary> => setApp(app, { owner }),
