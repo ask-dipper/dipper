@@ -126,11 +126,18 @@ function axesOf(
 
 /** The room a label with a time of day needs, such as "Nov 14, 12:30 PM", in pixels. */
 const CLOCK_LABEL_SLOT = 128;
+/** The room a date with its year needs, such as "Nov 14, 2026", in pixels. */
+const DATE_LABEL_SLOT = 96;
 
-/** Buckets shorter than a day are labeled with their time, which is wider than a date. */
-function labelSlotOf({ granularity = "" }: ChartData): number | undefined {
-  const clock = granularity === "second" || minutesOf(granularity) !== undefined;
-  return clock ? CLOCK_LABEL_SLOT : undefined;
+/**
+ * Dates get room for their year, and buckets shorter than a day for their time, so an axis writes
+ * fewer of them rather than cutting each short.
+ */
+function labelSlotOf({ granularity = "", time }: ChartData): number | undefined {
+  if (granularity === "second" || minutesOf(granularity) !== undefined) {
+    return CLOCK_LABEL_SLOT;
+  }
+  return time ? DATE_LABEL_SLOT : undefined;
 }
 
 /** A time axis places its buckets by date; any other gives each a band, in order. */

@@ -3,6 +3,7 @@ import { MapViewport } from "./map-viewport.tsx";
 import type { MetroQuestion } from "./metro-question.ts";
 import { TooltipContent } from "@dipper/charts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { ownSpace } from "../../data/on-screen.ts";
 import { formatCount } from "../../data/format.ts";
 import {
   statePaths,
@@ -51,23 +52,22 @@ function Legend({ scale: { colors, ticks } }: { scale: Scale }): ReactNode {
 }
 
 function placeCallout(box: HTMLDivElement, anchor: SVGPathElement, card: HTMLDivElement) {
-  const place = anchor.getBoundingClientRect(),
-    bounds = box.getBoundingClientRect();
-  const left = place.left - bounds.left,
-    right = place.right - bounds.left;
-  const top = place.top - bounds.top;
+  const bounds = ownSpace(box);
+  const mark = anchor.getBoundingClientRect();
+  const { x: left, y: top } = bounds.at({ clientX: mark.left, clientY: mark.top });
+  const { x: right, y: bottom } = bounds.at({ clientX: mark.right, clientY: mark.bottom });
   const roomRight = bounds.width - right > card.offsetWidth + 12;
   const vertical = !roomRight && left < card.offsetWidth + 12;
   const x = vertical
-    ? left + (place.width - card.offsetWidth) / 2
+    ? (left + right - card.offsetWidth) / 2
     : roomRight
       ? right + 10
       : left - card.offsetWidth - 10;
   const y = vertical
     ? top > card.offsetHeight + 10
       ? top - card.offsetHeight - 8
-      : top + place.height + 8
-    : top + (place.height - card.offsetHeight) / 2;
+      : bottom + 8
+    : (top + bottom - card.offsetHeight) / 2;
   card.style.left = `${String(Math.max(0, Math.min(bounds.width - card.offsetWidth, x)))}px`;
   card.style.top = `${String(Math.max(0, Math.min(bounds.height - card.offsetHeight, y)))}px`;
 }

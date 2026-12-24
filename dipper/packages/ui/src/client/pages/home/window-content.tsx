@@ -47,6 +47,9 @@ interface Opened {
   readonly reopen: () => void;
 }
 
+/** Zoomed out as far as the window says (zoomOf in frames.ts). */
+const ZOOMED = "[zoom:var(--window-zoom)]";
+
 function note({ hub, tab }: Selection): ReactNode {
   const labels = tab.unbound.map((name) => {
     const filter = hub.filters?.[name];
@@ -100,6 +103,7 @@ function Published(props: Opened): ReactNode {
   const { page, app, reopen } = props;
   const view = useView(props);
   if (app.workbook) {
+    // Not zoomed: a click on a zoomed grid lands on another cell, and a sheet scrolls instead.
     return (
       <WorkbookPage
         app={app.id}
@@ -114,10 +118,15 @@ function Published(props: Opened): ReactNode {
       />
     );
   }
-  if (app.custom) {
-    return <SandboxFrame appId={app.id} title={app.title} isDraft={false} api={page.api} />;
-  }
-  return <AppBody inWindow {...page} app={view.app} state={view.state} titleInTopBar />;
+  return (
+    <div className={`flex min-h-0 flex-1 flex-col ${ZOOMED}`}>
+      {app.custom ? (
+        <SandboxFrame appId={app.id} title={app.title} isDraft={false} api={page.api} />
+      ) : (
+        <AppBody inWindow {...page} app={view.app} state={view.state} titleInTopBar />
+      )}
+    </div>
+  );
 }
 
 interface OpenProps {
@@ -186,7 +195,7 @@ function Hub({ hub, page }: { readonly hub: LiveHub; readonly page: WindowPage }
   );
   return (
     <>
-      <nav aria-label="Apps in this hub" className="mx-6 mt-4 flex flex-wrap gap-1.5">
+      <nav aria-label="Apps in this hub" className={`mx-6 mt-4 flex flex-wrap gap-1.5 ${ZOOMED}`}>
         {hub.tabs.map((each) => (
           <button
             type="button"

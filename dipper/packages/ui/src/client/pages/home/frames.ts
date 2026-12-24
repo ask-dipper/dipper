@@ -26,6 +26,14 @@ export function fitted(box: Frame, area: Area): Frame {
   return { w, h, x: between(0, box.x, area.w - w), y: between(0, box.y, area.h - h) };
 }
 
+/** The width of the page an app is laid out for, such as a laptop's. */
+const PAGE_PX = 1440;
+/** Below this the smallest text is hard to read, so a narrow window reflows its app instead. */
+const LEAST_ZOOM = 0.8;
+
+/** How far a window `width` pixels wide zooms out, so its app wraps and cuts no more than on its page. */
+export const zoomOf = (width: number): number => between(LEAST_ZOOM, width / PAGE_PX, 1);
+
 export function pull(from: Frame, area: Area, edge: string, dx: number, dy: number): Frame {
   if (edge === "move") {
     return fitted({ ...from, x: from.x + dx, y: from.y + dy }, area);
