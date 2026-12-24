@@ -1,4 +1,6 @@
-// Each completed trim needs one reporting build, even when the developer has left.
+// Each completed trim needs one reporting build. It starts as the developer who applied the trim, so
+// when they have left, or are no longer a developer, the pass says once that another must start it.
+import { CommandError } from "../errors.ts";
 import type { FinishedTrimApply, HistoryTrims } from "./drop-runner.ts";
 import { reportedApply } from "./history-trim-report.ts";
 import type { Runs } from "./run-reader.ts";
@@ -12,7 +14,7 @@ export interface TrimBuilds {
 
 export type TrimBuildPass = (signal?: AbortSignal) => Promise<number>;
 
-type Rebuild = (apply: FinishedTrimApply, signal?: AbortSignal) => Promise<"started" | "pending">;
+type Rebuild = (apply: FinishedTrimApply, signal?: AbortSignal) => Promise<void>;
 
 async function reconcileApply(
   deps: TrimBuilds,
@@ -31,12 +33,26 @@ async function reconcileApply(
   if (!reportedApply(run, apply)) {
     return "handled";
   }
-  return rebuild(apply, signal);
+  await rebuild(apply, signal);
+  return "started";
 }
 
-/** Keep handled receipts between passes. Missing runs, unavailable owners and errors can be retried. */
+/**
+ * Keep handled receipts between passes. Missing runs and errors can be retried. A refusal stands
+ * until someone's access changes, so it is retried too but reported once.
+ */
 export function trimBuildPass(deps: TrimBuilds, rebuild: Rebuild): TrimBuildPass {
   const handled = new Set<string>();
+  const refused = new Set<string>();
+  function report({ id }: FinishedTrimApply, error: unknown): void {
+    if (error instanceof CommandError && error.code === "forbidden") {
+      if (refused.has(id)) {
+        return;
+      }
+      refused.add(id);
+    }
+    deps.reportError(error);
+  }
   return async (signal?: AbortSignal): Promise<number> => {
     let reconciled = 0;
     for await (const apply of deps.applies(signal)) {
@@ -54,7 +70,7 @@ export function trimBuildPass(deps: TrimBuilds, rebuild: Rebuild): TrimBuildPass
         }
       } catch (error) {
         signal?.throwIfAborted();
-        deps.reportError(error);
+        report(apply, error);
       }
     }
     return reconciled;

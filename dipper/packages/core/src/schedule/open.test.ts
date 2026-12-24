@@ -1,5 +1,7 @@
 // The scheduled passes over stores in memory: what each does without the web server, what is kept
 // and logged of it, and that two processes never make the same one at once.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith } from "../commands/client-repo.ts";
@@ -11,6 +13,7 @@ import type { SendMail } from "../email.ts";
 import type { OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { matching } from "../test/matching.ts";
 import type { UsageEvent } from "../usage/events.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "./pass-scenario.ts";
@@ -89,6 +92,44 @@ const ordersAre = (count: number): void => {
   });
 };
 
+/** A Dagster whose history trim, applied by omar, has succeeded, with the replies that say so. */
+async function trimmed() {
+  const dagster = await startFakeDagster();
+  const trim = {
+    runId: "trim",
+    status: "SUCCESS",
+    jobName: "source_history_trim",
+    creationTime: 1,
+    startTime: 1,
+    endTime: 2,
+    hasTerminatePermission: true,
+    tags: [
+      { key: "dipper/started-by", value: "omar@acme.com" },
+      { key: "dipper/trim-apply", value: "klaviyo/2026-01-01" },
+    ],
+  };
+  const report = Object.entries({
+    source: "klaviyo",
+    cutoff: "2026-01-01",
+    mode: "apply",
+    reporting_time_zone: "America/New_York",
+    receipt_run: "trim",
+  }).map(([label, text]) => ({ label, text }));
+  const event = {
+    __typename: "ExecutionStepOutputEvent",
+    stepKey: "trim_history",
+    metadataEntries: report,
+  };
+  const eventConnection = { cursor: "1", hasMore: false, events: [event] };
+  const runs = (...results: object[]) => ({ runsOrError: { __typename: "Runs", results } });
+  const read = [
+    { runOrError: { __typename: "Run", ...trim, eventConnection } },
+    { succeeded: { __typename: "Runs", results: [] } },
+  ];
+  config = { ...config, dagsterUrl: dagster.url };
+  return { dagster, trim, runs, read };
+}
+
 it("keeps leases and passes in memory", async () => {
   expect(await playPasses(memoryPasses())).toEqual(PASS_ANSWERS);
 });
@@ -165,44 +206,12 @@ describe("a timer's pass", () => {
   });
 
   it("starts a trim's build as Dipper's own call, not the developer's who trimmed", async () => {
-    const dagster = await startFakeDagster();
-    const trim = {
-      runId: "trim",
-      status: "SUCCESS",
-      jobName: "source_history_trim",
-      creationTime: 1,
-      startTime: 1,
-      endTime: 2,
-      hasTerminatePermission: true,
-      tags: [
-        { key: "dipper/started-by", value: "omar@acme.com" },
-        { key: "dipper/trim-apply", value: "klaviyo/2026-01-01" },
-      ],
-    };
-    const report = Object.entries({
-      source: "klaviyo",
-      cutoff: "2026-01-01",
-      mode: "apply",
-      reporting_time_zone: "America/New_York",
-      receipt_run: "trim",
-    }).map(([label, text]) => ({ label, text }));
-    const event = {
-      __typename: "ExecutionStepOutputEvent",
-      stepKey: "trim_history",
-      metadataEntries: report,
-    };
-    const eventConnection = { cursor: "1", hasMore: false, events: [event] };
-    const runs = (...results: object[]) => ({ runsOrError: { __typename: "Runs", results } });
-    const read = [
-      { runOrError: { __typename: "Run", ...trim, eventConnection } },
-      { succeeded: { __typename: "Runs", results: [] } },
-    ];
+    const { dagster, trim, runs, read } = await trimmed();
     // The pass finds no build. By the time the command holds the repo's lock, there is one.
     const build = { ...trim, runId: "build", jobName: "dbt_build" };
     for (const data of [runs(trim), runs(), ...read, ...read, runs(build)]) {
       dagster.replies.push({ body: { data } });
     }
-    config = { ...config, dagsterUrl: dagster.url };
     try {
       expect(await open().onTimer("trim_builds", turn)).toMatchObject({ acted: 1, errors: [] });
     } finally {
@@ -212,6 +221,33 @@ describe("a timer's pass", () => {
     expect(events.map(({ command, person }) => [command, person])).toEqual([
       ["schedule.run", "dipper"],
     ]);
+  });
+
+  it.each([
+    ["has left", "people: []\n"],
+    ["is no longer a developer", "people: [{ email: omar@acme.com, role: editor }]\n"],
+  ])("says once that a trim's build waits when who applied it %s", async (_which, access) => {
+    await writeFile(join(config.repoDir, "access.yaml"), access);
+    const { dagster, trim, runs, read } = await trimmed();
+    const schedule = open();
+    const errors: string[][] = [];
+    try {
+      for (let pass = 0; pass < 3; pass += 1) {
+        for (const data of [runs(trim), runs(), ...read]) {
+          dagster.replies.push({ body: { data } });
+        }
+        const made = await schedule.onTimer("trim_builds", turn);
+        errors.push(made === "running" ? [made] : made.errors);
+      }
+    } finally {
+      dagster.close();
+    }
+    expect(errors).toEqual([["forbidden"], [], []]);
+    expect(reported).toMatchObject([
+      ["trim_builds", { message: matching(/load\.history\.trim\.rebuild with run trim/u) }],
+    ]);
+    const status = (await schedule.status()).passes.find(({ pass }) => pass === "trim_builds");
+    expect(status?.lastError).toMatchObject({ error: "forbidden" });
   });
 
   it("doesn't count a turn the process stopped as a failure", async () => {
