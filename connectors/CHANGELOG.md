@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Dagster uses the same sub-hourly intervals as calendar validation and
+  rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
+
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
 
