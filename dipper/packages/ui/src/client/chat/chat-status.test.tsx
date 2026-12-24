@@ -8,7 +8,7 @@ import { AI_NEW, sampleAi } from "../../../stories/sample-ai.ts";
 import { sampleApi } from "../../../stories/sample.ts";
 import { followedByChat } from "../pages/settings/api/page-state.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
-import { useAnswers, useWrites } from "../data/change-signal.ts";
+import { useAnswers, useDraftChanges, useWrites } from "../data/change-signal.ts";
 import { openAppStore } from "../data/open-app.ts";
 import { chatApi, forgetStatus, type Watcher } from "./chat-api.ts";
 import { useChatDock } from "./dock.tsx";
@@ -132,6 +132,18 @@ it("asks about chat again after the agent changes the models", async () => {
   send({ ...ran, tool: "ai.models.set" });
   await chatApi.status();
   expect(asked).toBe(2);
+});
+
+it("reads again what a script changed, even when the script then failed", async () => {
+  const seen = renderHook(() => ({ drafts: useDraftChanges(), writes: useWrites() }));
+  const before = seen.result.current;
+  const send = await openChat();
+  const ran = { type: "tool_end", callId: "1", tool: "code.run", wrote: true } as const;
+  send({ ...ran, ok: false });
+  expect(seen.result.current).toEqual(before);
+  send({ ...ran, ok: false, changed: ["app.edit"] });
+  expect(seen.result.current.drafts).not.toEqual(before.drafts);
+  expect(seen.result.current.writes).not.toEqual(before.writes);
 });
 
 it("says when an answer ended, without having every page read again", async () => {

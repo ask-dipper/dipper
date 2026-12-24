@@ -49,6 +49,13 @@ export type RunDone = Static<typeof RunDone>;
 export const RunAsk = Type.Object({ command: Type.String(), input: Type.Unknown() }, strict);
 export type RunAsk = Static<typeof RunAsk>;
 
+/** A call a script made that worked, for whoever started the script to act on. */
+export const ScriptCall = Type.Object(
+  { command: Type.String(), input: Type.Unknown(), result: Type.Unknown() },
+  strict,
+);
+export type ScriptCall = Static<typeof ScriptCall>;
+
 /**
  * One query a script showed: the rows as query.run returned them, kept by Dipper and never touched
  * by the script, so they stay governed.
