@@ -360,7 +360,7 @@ export function changedSince(
 }
 
 /** Why the draft can't be published whatever its changes: the file it is for was taken or lost. */
-function fileGone(
+export function fileGone(
   draft: DraftBody,
   text: string | undefined,
   published: App | undefined,

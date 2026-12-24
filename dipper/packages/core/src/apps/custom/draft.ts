@@ -21,7 +21,14 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
-import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
+import {
+  appIn,
+  changedSince,
+  fileGone,
+  formatted,
+  SETTINGS,
+  withSettings,
+} from "../drafts/replay.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
@@ -283,20 +290,20 @@ function evaluateDraft(
   custom: CustomDraft,
 ): EvaluatedDraft {
   const merged = mergedDraft(opened, draft, custom);
+  const publishedApp = opened.publishedText === undefined ? undefined : opened.app;
+  const gone = fileGone(draft, opened.publishedText, publishedApp);
   const { app, problems } = parseCheckedApp(draft.app, merged.appYaml, context);
   if (app?.custom === undefined) {
-    return {
-      ...merged,
-      problems: problems.length > 0 ? problems : ["Custom app manifest is invalid."],
-    };
+    const invalid = problems.length > 0 ? problems : ["Custom app manifest is invalid."];
+    return { ...merged, problems: [...gone, ...invalid] };
   }
   const reviewed = reviewCustomApp({
     app,
     files: custom.files,
-    publishedApp: opened.publishedText === undefined ? undefined : opened.app,
+    publishedApp,
     publishedFiles: opened.publishedFiles,
   });
-  return { ...merged, app, ...reviewed };
+  return { ...merged, app, ...reviewed, problems: [...gone, ...reviewed.problems] };
 }
 
 /** How the draft's saved checks went on this version, when it has any. */

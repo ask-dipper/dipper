@@ -1,13 +1,13 @@
 // What a custom app's draft does when a publish is cut short, when its published files change
 // under it, and when its code doesn't compile (concept/edit-lifecycle.md).
 import { beforeEach, describe, expect, it } from "bun:test";
-import { rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { DraftView, type AppDraftStore } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
-import { git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 import { failed } from "./client-repo.ts";
@@ -131,5 +131,44 @@ describe("scratch rows that can't be cleared", () => {
     expect(await whileAway("app.discard").catch(String)).toBe("Error: db away");
     expect((await view()).changes).toHaveLength(1);
     expect(await run("app.discard")).toMatchObject({ ok: true });
+  });
+});
+
+describe("a draft whose app was taken or removed outside it", () => {
+  const FILES = ["apps/crm/app.yaml", "apps/crm/src/App.tsx"];
+  const commit = async () =>
+    commitFiles(repo.repoDir, FILES, { author: "li@acme.com", message: "Outside" });
+  const refusedFor = async (problem: string) => {
+    expect((await view()).problems).toEqual([problem]);
+    expect(await run("app.publish")).toEqual(
+      failed("invalid_input", `The draft can't be published: ${problem}`),
+    );
+    expect(await run("app.discard")).toMatchObject({ ok: true });
+  };
+
+  it("won't replace an app someone else published under its id", async () => {
+    await create();
+    const theirs = `id: crm
+title: Theirs
+owner: li@acme.com
+access: { visibility: workspace }
+custom: { version: 1, runtime: v1, entry: src/App.tsx, capabilities: {} }
+layout: []
+`;
+    await mkdir(join(repo.repoDir, "apps/crm/src"), { recursive: true });
+    await Bun.write(join(repo.repoDir, "apps/crm/app.yaml"), theirs);
+    await Bun.write(join(repo.repoDir, "apps/crm/src/App.tsx"), page("theirs")["src/App.tsx"]);
+    await commit();
+    await refusedFor("Someone published an app crm meanwhile.");
+    expect(await Bun.file(join(repo.repoDir, "apps/crm/app.yaml")).text()).toBe(theirs);
+  });
+
+  it("won't bring back an app that was removed", async () => {
+    await published();
+    await edit("two");
+    await rm(join(repo.repoDir, "apps/crm"), { recursive: true });
+    await commit();
+    await refusedFor("The published app's file was removed, so the draft can't be published.");
+    expect(await Bun.file(join(repo.repoDir, "apps/crm/app.yaml")).exists()).toBe(false);
   });
 });
