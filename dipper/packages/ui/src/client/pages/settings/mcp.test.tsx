@@ -345,8 +345,9 @@ it("saves a client secret only once it can say which host gets it", async () => 
 });
 
 it("puts a person's own group setting back to the workspace's", async () => {
-  const setMcpChoice = vi.fn<Api["setMcpChoice"]>(async () => Promise.resolve());
-  show("mcp", { setMcpChoice });
+  const api = mcpApi();
+  const setMcpChoice = vi.fn(api.setMcpChoice);
+  show("mcp", { ...api, setMcpChoice });
   await press("Tools of Gorgias");
   const back = { name: "Same as workspace for Reads of Gorgias" };
   expect(screen.queryByRole("button", back)).toBeNull();
