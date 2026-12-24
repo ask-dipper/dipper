@@ -1,5 +1,5 @@
 // Full screen on a Home window opens the app's page with the window's filters and results.
-import { arrange } from "@dipper/core/browser";
+import { arrange, initialLayout, type HomeLayout } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "bun:test";
 import type { ReactNode } from "react";
@@ -126,6 +126,43 @@ it("keeps a filter that isn’t the default, and its results", async () => {
   expect(new URLSearchParams(window.location.search).get("channel")).toBe("web");
   expect(reads.length).toBe(before);
   expect(reads.every(([, , inputs]) => inputs["channel"] === "web")).toBe(true);
+});
+
+it("opens a second chart from the same app with its own filters", async () => {
+  const charts = [
+    { id: "web", channel: "web", x: 4 },
+    { id: "pos", channel: "pos", x: 8 },
+  ];
+  const layout = charts.reduce<HomeLayout>(
+    (before, { id, channel, x }) =>
+      arrange(before, {
+        op: "add",
+        item: {
+          id,
+          kind: "component",
+          app: "weekly-sales",
+          component: "rev_trend",
+          inputs: { channel },
+        },
+        x,
+        y: 4,
+        w: 2,
+        h: 2,
+      }),
+    initialLayout([], []),
+  );
+  const { api } = recorded(layout);
+  await openWindow(api, "Net revenue over time");
+  const [, second] = screen.getAllByRole("button", { name: "Net revenue over time" });
+  if (second === undefined) {
+    throw new Error("No second chart on Home.");
+  }
+  fireEvent.pointerDown(second);
+  fireEvent.pointerUp(second);
+  fireEvent.click(second);
+  await settled();
+  await fullScreen();
+  expect(new URLSearchParams(window.location.search).get("channel")).toBe("pos");
 });
 
 it("lets reads still running finish on the page", async () => {

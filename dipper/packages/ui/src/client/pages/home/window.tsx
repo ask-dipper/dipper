@@ -176,7 +176,13 @@ export function AppWindow(props: Props): ReactNode {
             </p>
           }
         >
-          <Content source={source} initial={inputs ?? {}} report={report} />
+          <Content
+            // Another chart of the same app opens in this window with its own filters.
+            key={JSON.stringify(inputs ?? {})}
+            source={source}
+            initial={inputs ?? {}}
+            report={report}
+          />
         </Suspense>
       </div>
       {EDGES.map(([edge, position]) => (
