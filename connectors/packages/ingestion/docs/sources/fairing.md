@@ -23,7 +23,9 @@ declared.
 ## How it reads
 
 If a key listing would delete every eligible response row, the load fails
-before pruning. Check the account and the complete key listing before retrying.
+before pruning, and Dagster does not retry it. Check the account and the
+complete key listing. If `responses` really is empty at the source,
+[confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 
 `source.FAIRING` is the source: the manifest above and one dlt `rest_api`
 config for `https://app.fairing.co/api/`. `responses` asks `/responses` for

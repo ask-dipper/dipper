@@ -31,7 +31,9 @@ read with one service account. Each table is one of two kinds:
   `prune_deletes: false` drops the keys snapshot, for a table too large to
   list in full; rows deleted at the source then stay in raw.
   If a key listing would delete every eligible table row, the load fails
-  before pruning. Check the account and the complete key listing before retrying.
+  before pruning, and Dagster does not retry it. Check the account and the
+  complete key listing. If the table really is empty at the source,
+  [confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 - **Snapshot**: it names nothing. Every load reads the whole table and
   replaces it. With `keep_history: true`, every load instead adds its rows
   as one more read, stamped with `_snapshot_at`, the end of the load's

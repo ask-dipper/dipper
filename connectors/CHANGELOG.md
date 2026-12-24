@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- A person can now confirm that a source table is really empty. A load whose key
+  listing would delete every row of a table still deletes nothing, and it no
+  longer retries. When the listing is empty, the error names the new
+  `source_table_empty` job, which previews the rows and, once confirmed, reads
+  the source again and deletes them only if it is still empty
+  ([guide](packages/ingestion/docs/confirm-an-empty-table.md)). `contract.json`
+  lists the job under `drop_jobs`. Upgrade step: none. To confirm from Dipper,
+  upgrade Dipper Connectors first, then Dipper.
+
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 

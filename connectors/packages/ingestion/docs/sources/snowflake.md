@@ -39,7 +39,9 @@ snapshots, exactly as a [BigQuery connection's](bigquery.md#connections):
   has; for a table too large to list each run, `prune_deletes: false` drops
   the keys snapshot, and rows deleted at the source then stay in raw.
   If a key listing would delete every eligible table row, the load fails
-  before pruning. Check the account and the complete key listing before retrying.
+  before pruning, and Dagster does not retry it. Check the account and the
+  complete key listing. If the table really is empty at the source,
+  [confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 - **Snapshot**: it names nothing. Every load reads the whole table and
   replaces it, or with `keep_history: true` adds it as one more read, stamped
   with `_snapshot_at`.

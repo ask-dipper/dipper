@@ -56,8 +56,10 @@ from analytics_ingestion.defs import (
     source_drop,
     source_history_trim,
     source_table_drop,
+    source_table_empty,
 )
 from analytics_ingestion.kit import coverage, raw_look
+from analytics_ingestion.kit.prune import EMPTIED
 from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
 from analytics_ingestion.registry import default_registry
@@ -86,6 +88,7 @@ SHARED_STARTABLE_JOBS = {
     raw_look_defs.JOB_NAME: "lookup",
     source_drop.JOB_NAME: "maintenance",
     source_history_trim.JOB_NAME: "maintenance",
+    source_table_empty.JOB_NAME: "maintenance",
     source_table_drop.JOB_NAME: "maintenance",
 }
 
@@ -296,11 +299,10 @@ def typed(settings: dict[str, dict[str, Setting]]) -> dict[str, object]:
 def drop_jobs() -> dict[str, object]:
     """The jobs that delete what a source or a check wrote (ADR 0061): a
     caller offers them as deletions, never as loads."""
+    modules = (source_table_drop, source_table_empty, source_drop, source_history_trim)
     loaded = dg.Definitions.merge(
         source_check_drop.build_definitions({REPO_VARIABLE: "/srv/client"}),
-        dg.Definitions(
-            jobs=[source_table_drop.job, source_drop.job, source_history_trim.job]
-        ),
+        dg.Definitions(jobs=[module.job for module in modules]),
     )
     jobs: dict[str, dict[str, object]] = {
         name: {
@@ -310,6 +312,7 @@ def drop_jobs() -> dict[str, object]:
         }
         for name, metadata in (
             (source_table_drop.JOB_NAME, source_table_drop.METADATA),
+            (source_table_empty.JOB_NAME, source_table_empty.METADATA),
             (source_check_drop.JOB_NAME, source_check_drop.METADATA),
             (source_drop.JOB_NAME, source_drop.METADATA),
             (source_history_trim.JOB_NAME, source_history_trim.METADATA),
@@ -321,6 +324,11 @@ def drop_jobs() -> dict[str, object]:
     jobs[source_history_trim.JOB_NAME]["warnings"] = {
         source: list(source_history_trim.trimmable(source).warnings)
         for source in sorted(HISTORY_TRIM_SOURCES)
+    }
+    # What a load that the job can confirm reports when it fails.
+    jobs[source_table_empty.JOB_NAME]["refused_load"] = {
+        "refusal_kind": EMPTIED,
+        "failure_metadata": ["refusal_kind", "source", "table"],
     }
     return {"tag": STARTABLE, "jobs": jobs}
 

@@ -45,7 +45,7 @@ from dlt.pipeline.pipeline import Pipeline
 from analytics_ingestion.kit.migrated_schema import restore_migrated_schema
 from analytics_ingestion.kit.migrations import require_migrated
 from analytics_ingestion.kit.progress import attempt
-from analytics_ingestion.kit.prune import prune
+from analytics_ingestion.kit.prune import Listing, prune
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.tables import ensure_nested_tables
 from analytics_ingestion.kit.writes import open_writes, row_counts
@@ -302,7 +302,8 @@ def load(
             ensure_nested_tables(writes.pipeline, nested)
         for snapshot in chosen:
             if (pruned := source.table(snapshot).prunes) is not None:
-                prune(writes.pipeline, source.table(pruned), snapshot, began)
+                listing = Listing(source.name, source.table(pruned), snapshot)
+                prune(writes.pipeline, listing, began)
         counts = {
             table: rows
             for table, rows in row_counts(writes.pipeline).items()

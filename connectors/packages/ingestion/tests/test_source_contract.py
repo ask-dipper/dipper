@@ -17,12 +17,14 @@ ZONE = "America/Denver"
 DIAGNOSTIC = "scaffold_check"
 # Jobs that write nothing: the diagnostic, the look at a raw dataset, and the
 # list of a spreadsheet's tabs, which is there before Google Sheets is listed.
-# A history trim names its source's resource when launched, not in its definition.
+# A history trim or a confirmed emptying names its source's resource when
+# launched, not in its definition.
 NOT_LOADS = {
     DIAGNOSTIC,
     "google_sheets_tabs",
     "raw_look",
     "source_history_trim",
+    "source_table_empty",
 }
 # Lookup and removal jobs exist even when a source isn't enabled.
 ALWAYS = {"google_sheets_tabs", "source_table_drop"}

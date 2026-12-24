@@ -2,68 +2,213 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from dlt.common.destination.exceptions import DestinationUndefinedEntity
+from dlt.destinations.sql_client import SqlClientBase
 from dlt.pipeline.pipeline import Pipeline
 
 if TYPE_CHECKING:
     from analytics_ingestion.kit.windowed import Table
 
+# The reviewed job that confirms a source table is empty (ADR 0103).
+CONFIRM_JOB = "source_table_empty"
+# How a load says it refused because of one, for a tool to offer that job.
+EMPTIED = "source_emptied"
 
-def prune(pipeline: Pipeline, table: Table, snapshot: str, began: datetime) -> None:
+
+class PruneRefused(ValueError):
+    """A key listing that would delete a whole population. ``facts`` names the
+    table when it lists nothing at all, which ``CONFIRM_JOB`` can confirm."""
+
+    def __init__(self, listing: Listing, listed: int) -> None:
+        source, table = listing.source, listing.table.name
+        emptied = {"refusal_kind": EMPTIED, "source": source, "table": table}
+        self.facts: dict[str, str] = {} if listed else emptied
+        step = (
+            f"It lists nothing. Check the account. If {table} really is empty at the "
+            f"source, confirm it with the {CONFIRM_JOB} job: preview source {source}, "
+            f"table {table}, then apply that preview."
+            if not listed
+            else f"It lists {listed} keys, none of them loaded. Verify the account "
+            "and full ID list before retrying."
+        )
+        super().__init__(
+            f"{source}: {listing.snapshot} could remove all eligible {table} rows in a "
+            f"population. Nothing pruned. {step}"
+        )
+
+
+@dataclass(frozen=True)
+class Listing:
+    """``snapshot``, every key ``source`` has now of its windowed ``table``."""
+
+    source: str
+    table: Table
+    snapshot: str
+
+
+@dataclass(frozen=True)
+class _Relations:
+    """The tables a prune touches, by the names the warehouse knows."""
+
+    root: str
+    listed: str
+    keys: tuple[str, ...]
+    changed: str
+    # Each child's name and relation. dlt creates one only once a row needs it.
+    children: tuple[tuple[str, str], ...]
+    row_id: str
+    root_id: str
+
+    def of_root(self, predicate: str) -> str:
+        """The rows of a child whose root row matches ``predicate``."""
+        return (
+            f"{self.root_id} in (select {self.row_id} from {self.root} "
+            f"where {predicate})"
+        )
+
+
+def _relations(
+    pipeline: Pipeline, client: SqlClientBase[object], listing: Listing
+) -> _Relations:
+    table, snapshot = listing.table, listing.snapshot
+    named = pipeline.default_schema.naming.normalize_identifier
+    if table.window_field is None:
+        raise ValueError(f"{snapshot} prunes {table.name}, which is not windowed")
+    return _Relations(
+        client.make_qualified_table_name(named(table.name)),
+        client.make_qualified_table_name(named(snapshot)),
+        tuple(client.escape_column_name(named(key)) for key in table.primary_key),
+        client.escape_column_name(named(table.window_field)),
+        tuple(
+            (child, client.make_qualified_table_name(child)) for child in table.nested
+        ),
+        client.escape_column_name("_dlt_id"),
+        client.escape_column_name("_dlt_root_id"),
+    )
+
+
+def _loaded(pipeline: Pipeline, table: str) -> bool:
+    named = pipeline.default_schema.naming.normalize_identifier
+    return named(table) in pipeline.default_schema.tables
+
+
+def _count(
+    client: SqlClientBase[object], relation: str, where: str = "true", *args: object
+) -> int:
+    rows: Sequence[Sequence[object]] | None = client.execute_sql(
+        f"select count(*) from {relation} where {where}", *args
+    )
+    if not rows:
+        raise ValueError(f"Could not count the rows of {relation}")
+    return int(str(rows[0][0]))
+
+
+def _delete(
+    client: SqlClientBase[object], at: _Relations, predicate: str, began: datetime
+) -> None:
+    for _, child in at.children:
+        try:
+            _ = client.execute_sql(
+                f"delete from {child} where {at.of_root(predicate)}", began
+            )
+        except DestinationUndefinedEntity:
+            continue
+    _ = client.execute_sql(f"delete from {at.root} where {predicate}", began)
+
+
+def prune(pipeline: Pipeline, listing: Listing, began: datetime) -> None:
     """Remove children and parents absent from a full ID list, keeping new edits.
 
     A completed list may still be empty or belong to a different account.
     Stop before deleting anything if an entire existing population would go.
     """
-    if table.window_field is None:
-        raise ValueError(f"{snapshot} prunes {table.name}, which is not windowed")
+    table = listing.table
     if not table.primary_key or (
         table.prune_scope is not None and table.prune_scope not in table.primary_key
     ):
         raise ValueError(f"Invalid prune key or scope for {table.name}")
-    named = pipeline.default_schema.naming.normalize_identifier
-    root_name = named(table.name)
-    if root_name not in pipeline.default_schema.tables:
+    if not _loaded(pipeline, table.name):
         return
+    named = pipeline.default_schema.naming.normalize_identifier
     with pipeline.sql_client() as client:
-        root = client.make_qualified_table_name(root_name)
-        listed = client.make_qualified_table_name(named(snapshot))
-        keys = [client.escape_column_name(named(key)) for key in table.primary_key]
-        columns = ", ".join(keys)
-        changed = client.escape_column_name(named(table.window_field))
-        gone = f"{changed} < %s and ({columns}) not in (select {columns} from {listed})"
-        matches = " and ".join(f"d.{key} = s.{key}" for key in keys)
+        at = _relations(pipeline, client, listing)
+        columns = ", ".join(at.keys)
+        gone = (
+            f"{at.changed} < %s and ({columns}) not in "
+            f"(select {columns} from {at.listed})"
+        )
+        matches = " and ".join(f"d.{key} = s.{key}" for key in at.keys)
         group = (
             f"group by d.{client.escape_column_name(named(table.prune_scope))} "
             if table.prune_scope is not None
             else ""
         )
-        row_id = client.escape_column_name("_dlt_id")
-        root_id = client.escape_column_name("_dlt_root_id")
         with client.begin_transaction():
             blocked = client.execute_sql(
-                f"select 1 from {root} d left join {listed} s on {matches} "
-                f"where d.{changed} < %s {group}"
-                f"having count(*) > 0 and count(s.{keys[0]}) = 0 limit 1",
+                f"select 1 from {at.root} d left join {at.listed} s on {matches} "
+                f"where d.{at.changed} < %s {group}"
+                f"having count(*) > 0 and count(s.{at.keys[0]}) = 0 limit 1",
                 began,
             )
             if blocked is None or blocked:
-                raise ValueError(
-                    f"{snapshot} could remove all eligible {table.name} rows "
-                    "in a population. Nothing pruned. Verify the account and "
-                    "full ID list before retrying."
-                )
-            for child in table.nested:
-                try:
-                    client.execute_sql(
-                        f"delete from {client.make_qualified_table_name(child)} "
-                        f"where {root_id} in (select {row_id} from {root} "
-                        f"where {gone})",
-                        began,
-                    )
-                except DestinationUndefinedEntity:
-                    continue
-            client.execute_sql(f"delete from {root} where {gone}", began)
+                listed = _count(client, at.listed)
+                raise PruneRefused(listing, listed)
+            _delete(client, at, gone, began)
+
+
+def _emptied(
+    client: SqlClientBase[object], at: _Relations, table: str, began: datetime
+) -> dict[str, int]:
+    """The rows an emptied ``table`` still holds, by table: what goes. Refuses
+    while its listing has a row."""
+    if (listed := _count(client, at.listed)) > 0:
+        raise ValueError(
+            f"The source still lists {listed} rows of {table}, so it is not "
+            "empty. Nothing was deleted. Run its load again instead."
+        )
+    old = f"{at.changed} < %s"
+    counts = {table: _count(client, at.root, old, began)}
+    for name, child in at.children:
+        try:
+            counts[name] = _count(client, child, at.of_root(old), began)
+        except DestinationUndefinedEntity:
+            continue
+    return counts
+
+
+def preview_emptied(
+    pipeline: Pipeline, listing: Listing, began: datetime
+) -> dict[str, int]:
+    """The rows confirming that the table is empty would delete, by table,
+    once its last listing holds none (ADR 0103). Changes nothing."""
+    table = listing.table
+    if not (_loaded(pipeline, table.name) and _loaded(pipeline, listing.snapshot)):
+        raise ValueError(f"{table.name} has not loaded, so there is nothing to remove")
+    with pipeline.sql_client() as client:
+        at = _relations(pipeline, client, listing)
+        counts = _emptied(client, at, listing.table.name, began)
+    if not counts[table.name]:
+        raise ValueError(f"{table.name} holds no rows, so there is nothing to remove")
+    return counts
+
+
+def delete_emptied(
+    pipeline: Pipeline, listing: Listing, began: datetime, reviewed: Mapping[str, int]
+) -> dict[str, int]:
+    """Delete the rows of the table and its children that a person reviewed,
+    and only while its listing, just read again, still holds none. Keeps the
+    tables, and rows changed since ``began``. All or nothing."""
+    with pipeline.sql_client() as client, client.begin_transaction():
+        at = _relations(pipeline, client, listing)
+        counts = _emptied(client, at, listing.table.name, began)
+        if counts != reviewed:
+            raise ValueError(
+                "The preview's row counts changed. Nothing was deleted. Preview again."
+            )
+        _delete(client, at, f"{at.changed} < %s", began)
+    return counts

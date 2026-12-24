@@ -8838,6 +8838,43 @@
           "dropped",
           "assets"
         ]
+      },
+      "source_table_empty": {
+        "settings": {
+          "confirm_empty_table": {
+            "source": {
+              "type": "String",
+              "required": true
+            },
+            "table": {
+              "type": "String",
+              "required": true
+            },
+            "mode": {
+              "type": "Literal['preview', 'apply']",
+              "required": true
+            },
+            "preview_run_id": {
+              "type": "String",
+              "required": false
+            }
+          }
+        },
+        "lane": "work",
+        "metadata": [
+          "source",
+          "table",
+          "mode",
+          "rows"
+        ],
+        "refused_load": {
+          "refusal_kind": "source_emptied",
+          "failure_metadata": [
+            "refusal_kind",
+            "source",
+            "table"
+          ]
+        }
       }
     }
   }

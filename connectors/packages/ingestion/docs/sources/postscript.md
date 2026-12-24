@@ -27,7 +27,9 @@ cannot load them.
 ## How it reads
 
 If a key listing would delete every eligible subscriber row, the load fails
-before pruning. Check the account and the complete key listing before retrying.
+before pruning, and Dagster does not retry it. Check the account and the
+complete key listing. If `subscribers` really is empty at the source,
+[confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 
 `source.POSTSCRIPT` is the source: the manifest above and one dlt
 `rest_api` config for `https://api.postscript.io/api/v2/`, signed with the

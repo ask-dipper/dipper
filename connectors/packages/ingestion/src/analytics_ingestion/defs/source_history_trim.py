@@ -3,7 +3,7 @@ declaration supports a history trim (ADR 0065)."""
 
 import os
 from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -28,8 +28,13 @@ from analytics_ingestion.kit.history_trim import (
     committed_trim,
     preview_trim,
 )
-from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.raw_assets import source_prefix
+from analytics_ingestion.kit.review import (
+    reviewed_output,
+    reviewed_rows,
+    row_metadata,
+    successful_run,
+)
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import pipeline as windowed_pipeline
 from analytics_ingestion.registry import default_registry
@@ -38,7 +43,6 @@ JOB_NAME = "source_history_trim"
 OP_NAME = "trim_history"
 DBT_JOB = "dbt_history_trim_check"
 DBT_OP = "check_history_trim_project"
-PREVIEW_SECONDS = 15 * 60
 METADATA = (
     "source",
     "cutoff",
@@ -113,56 +117,21 @@ def _busy(context: dg.OpExecutionContext, source: str) -> bool:
     return False
 
 
-def _approved_run(
-    context: dg.OpExecutionContext, run_id: str | None, job: str
-) -> dg.DagsterRun:
-    found = context.instance.get_run_by_id(run_id) if run_id else None
-    if (
-        found is None
-        or found.job_name != job
-        or found.status != dg.DagsterRunStatus.SUCCESS
-    ):
-        raise ValueError(f"Use a successful {job} run to review the trim")
-    return found
-
-
 def _review_counts(
     context: dg.OpExecutionContext, preview: dg.DagsterRun
 ) -> tuple[str, dict[str, int]]:
-    events = context.instance.all_logs(preview.run_id, dg.DagsterEventType.STEP_OUTPUT)
-    for entry in events:
-        event = entry.dagster_event
-        if event is None or event.step_key != OP_NAME:
-            continue
-        if datetime.now(UTC).timestamp() - entry.timestamp > PREVIEW_SECONDS:
-            raise ValueError("The preview is older than 15 minutes; preview it again")
-        metadata = event.step_output_data.metadata
-        rev = metadata.get("revision")
-        counts = metadata.get("rows")
-        if isinstance(rev, dg.TextMetadataValue) and isinstance(
-            counts, dg.JsonMetadataValue
-        ):
-            return rev.value, _counts(counts.value)
-    raise ValueError("The preview did not report reviewed row counts")
-
-
-def _counts(raw: object) -> dict[str, int]:
-    values = json_object(raw)
-    if values is None:
-        raise ValueError("The preview did not report counts by table")
-    checked: dict[str, int] = {}
-    for key, value in values.items():
-        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            raise ValueError("The preview contains invalid row counts")
-        checked[key] = value
-    return checked
+    metadata = reviewed_output(context.instance, preview, OP_NAME)
+    rev = metadata.get("revision")
+    if not isinstance(rev, dg.TextMetadataValue):
+        raise ValueError("The preview did not report the reviewed client revision")
+    return rev.value, reviewed_rows(metadata)
 
 
 def _proof(
     context: dg.OpExecutionContext, ask: TrimConfig
 ) -> tuple[str, dict[str, int]]:
-    preview = _approved_run(context, ask.preview_run_id, JOB_NAME)
-    check = _approved_run(context, ask.project_check_run_id, DBT_JOB)
+    preview = successful_run(context.instance, ask.preview_run_id, JOB_NAME)
+    check = successful_run(context.instance, ask.project_check_run_id, DBT_JOB)
     if any(
         run_setting(preview, OP_NAME, key) != value
         for key, value in {
@@ -190,12 +159,6 @@ def _receipt_metadata(receipt: Receipt | None) -> dict[str, dg.TextMetadataValue
     if receipt.revision is not None:
         fields["build_revision"] = dg.MetadataValue.text(receipt.revision)
     return fields
-
-
-def _row_metadata(counts: dict[str, int]) -> dict[str, dg.IntMetadataValue]:
-    return {
-        f"removed:{name}": dg.MetadataValue.int(count) for name, count in counts.items()
-    }
 
 
 def _operate(
@@ -226,7 +189,7 @@ def _operate(
         return {
             **metadata,
             "rows": dg.MetadataValue.json(counts),
-            **_row_metadata(counts),
+            **row_metadata(counts),
             **_receipt_metadata(receipt),
         }
     reviewed, counts = _proof(context, ask)
@@ -238,7 +201,7 @@ def _operate(
     return {
         **metadata,
         "rows": dg.MetadataValue.json(receipt.counts),
-        **_row_metadata(receipt.counts),
+        **row_metadata(receipt.counts),
         **_receipt_metadata(receipt),
     }
 
