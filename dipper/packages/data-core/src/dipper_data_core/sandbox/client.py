@@ -32,6 +32,10 @@ class Index(Protocol):
         """A name per level, or None for a level without one."""
         ...
 
+    def set_names(self, names: Sequence[object]) -> Index:
+        """The same labels under other names, one per level."""
+        ...
+
     def to_frame(self, *, index: Literal[False]) -> Frame:
         """The labels as a frame of their own, one column per level."""
         ...
@@ -145,13 +149,30 @@ def _column(name: str, values: list[object]) -> Column:
     return Column(name=name, title=name, type=kind)
 
 
+def _level_names(names: Sequence[object]) -> dict[str, str]:
+    """The named levels of an index by position. A name used twice gets its position added."""
+    found: dict[str, str] = {}
+    for level, name in enumerate(names):
+        if name is not None:
+            text = str(name)
+            found[str(level)] = f"{text} {level + 1}" if text in found.values() else text
+    return found
+
+
 def _records(frame: Frame) -> Sequence[Mapping[str, object]]:
     """The frame's rows, with the labels of a named index first. A column of the same name wins."""
     rows = frame.to_dict(orient="records")
-    if all(name is None for name in frame.index.names):
+    names = _level_names(frame.index.names)
+    if not names:
         return rows
-    labels = frame.index.to_frame(index=False).to_dict(orient="records")
-    return [{**label, **row} for label, row in zip(labels, rows, strict=True)]
+    # A groupby by year and month of one date names both levels alike, which to_frame refuses.
+    positions = [str(level) for level in range(len(frame.index.names))]
+    labels = frame.index.set_names(positions).to_frame(index=False).to_dict(orient="records")
+    return [
+        {name: label[level] for level, name in names.items()}
+        | {str(name): value for name, value in row.items()}
+        for label, row in zip(labels, rows, strict=True)
+    ]
 
 
 def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:

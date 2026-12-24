@@ -120,6 +120,14 @@ dipper.answer(table=frame)
             [{"channel": "pos", "day": 2, "sales": 4}, {"channel": "web", "day": 1, "sales": 1}],
         ),
         (
+            "frame.groupby([frame['day'], frame['day'] * 10])[['sales']].sum()",
+            [{"day": 1, "day 2": 10, "sales": 1}, {"day": 2, "day 2": 20, "sales": 6}],
+        ),
+        (
+            "pd.concat([frame.head(1)], keys=['now'], names=['period'])",
+            [{"period": "now", "channel": "web", "day": 1, "sales": 1}],
+        ),
+        (
             "frame.set_index('channel').head(1).set_axis(pd.CategoricalIndex(['a', 'b']), axis=1)",
             [{"channel": "web", "a": 1, "b": 1}],
         ),
@@ -129,7 +137,15 @@ dipper.answer(table=frame)
         ),
         ("frame.head(1)", [{"channel": "web", "day": 1, "sales": 1}]),
     ],
-    ids=["group", "two levels", "categorical columns", "index kept as a column", "unnamed"],
+    ids=[
+        "group",
+        "two levels",
+        "two levels of one name",
+        "one level named",
+        "categorical columns",
+        "index kept as a column",
+        "unnamed",
+    ],
 )
 def test_a_table_keeps_the_labels_in_a_named_index(
     table: str, rows: list[dict[str, JsonValue]], tmp_path: Path
