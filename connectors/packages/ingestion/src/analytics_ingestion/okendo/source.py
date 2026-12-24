@@ -42,7 +42,9 @@ BASE_URL = "https://api.okendo.io/enterprise/"
 API_VERSION = "2025-02-01"
 # Okendo's largest page.
 PAGE_SIZE = 100
-STATUSES = ("approved", "pending", "rejected")
+# Read in the order moderation moves a review, so one moderated during the read
+# is in two lists, not in none. Staging keeps the later.
+STATUSES = ("pending", "approved", "rejected")
 FIELDS: dict[str, tuple[TDataType, str]] = {
     "review_id": ("text", "Okendo review identity; the key."),
     "subscriber_id": ("text", "The store's Okendo user ID."),

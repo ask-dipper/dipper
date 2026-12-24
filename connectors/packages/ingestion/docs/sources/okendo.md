@@ -28,6 +28,12 @@ read takes every review and replaces the table, and the window is ignored. A
 review deleted in Okendo leaves `reviews` with the next load; nothing else
 records it.
 
+The lists are read in the order moderation moves a review: pending,
+approved, rejected. One moderated during the read can then be in two lists,
+and staging keeps it as the later list has it. One moved back to an earlier
+list, such as from rejected to approved, can still be missing until the next
+load.
+
 Okendo allows two requests a second. dlt retries rate limits and server
 errors with a timeout on each request, and the table is replaced only once
 every page has been read, so a failed run leaves the last load in place.
@@ -49,9 +55,10 @@ Another orchestrator can call the same `load`.
 
 ## Staging
 
-`stg_okendo__reviews` is one row per review, every status, with Shopify's
-product, variant and order IDs as numbers (`shopify_product_id` is null for
-a product outside Shopify), UTC times and the JSON lists as they are.
+`stg_okendo__reviews` is one row per review, every status, in the later one
+when two lists held it, with Shopify's product, variant and order IDs as
+numbers (`shopify_product_id` is null for a product outside Shopify), UTC
+times and the JSON lists as they are.
 Filter on `status = 'approved'` for the reviews the store shows. Review
 text, titles, reviewer names and emails, media and replies are restricted
 PII.

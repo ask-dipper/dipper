@@ -119,6 +119,28 @@ def test_a_load_reads_every_page_of_every_status(
     ) == [("a1", "approved"), ("a2", "approved"), ("a3", "approved"), ("p1", "pending")]
 
 
+def test_a_review_approved_during_the_read_is_not_lost(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    okendo = FakeOkendo({"pending": [[review("p1", "pending")]]})
+
+    def answer(request: requests.PreparedRequest) -> str:
+        found = okendo.answer(request)
+        # Someone approves it as soon as the first list is read.
+        okendo.reviews = {"approved": [[review("p1")]]}
+        return found
+
+    _ = throttled_adapter(HOST, answer)
+
+    _ = load(OKENDO, write_settings(tmp_path), (START, END))
+
+    # Staging keeps the approved row (test_okendo_staging).
+    assert rows(tmp_path, "select status from raw_okendo.reviews order by 1") == [
+        ("approved",),
+        ("pending",),
+    ]
+
+
 def test_objects_flatten_lists_stay_json_and_undeclared_fields_drop(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:

@@ -39,7 +39,9 @@ select key as review_id, 'fixture-user' as subscriber_id,
     cast(null as boolean) as reward__is_coupon_upgrade,
     '1795669866.9396026' as _dlt_load_id, key as _dlt_id
 from (values ('r1', 'shopify-123', 'approved'), ('r2', 'shopify-x', 'pending'),
-    ('r3', 'other-9', 'rejected')) as reviews(key, product, status);
+    ('r3', 'other-9', 'rejected'), ('r4', 'other-9', 'pending'),
+    ('r4', 'other-9', 'approved'), ('r5', 'other-9', 'rejected'),
+    ('r5', 'other-9', 'approved')) as reviews(key, product, status);
 """
 
 
@@ -66,5 +68,12 @@ def test_reviews_are_renamed_typed_and_keyed(
     assert rows(
         raw,
         "select review_id, okendo_product_id, shopify_product_id "
-        "from okendo_staging.stg_okendo__reviews where review_id <> 'r1' order by 1",
+        "from okendo_staging.stg_okendo__reviews where review_id in ('r2', 'r3') "
+        "order by 1",
     ) == [("r2", "shopify-x", None), ("r3", "other-9", None)]
+    # A review moderated during the read was in two lists; the later one stands.
+    assert rows(
+        raw,
+        "select review_id, status from okendo_staging.stg_okendo__reviews "
+        "where review_id in ('r4', 'r5') order by 1",
+    ) == [("r4", "approved"), ("r5", "rejected")]
