@@ -71,6 +71,8 @@ export interface DatabaseOptions {
    * database isn't behind.
    */
   readonly makeTables?: boolean;
+  /** The most connections to open at a time, for a thread that is one of several. */
+  readonly connections?: number;
 }
 
 /**
@@ -112,5 +114,5 @@ export async function postgresStores(
   report: Report,
   options: DatabaseOptions = {},
 ): Promise<OpenStores> {
-  return sqlStores(postgres(databaseUrl, report), report, options);
+  return sqlStores(postgres(databaseUrl, report, options.connections), report, options);
 }

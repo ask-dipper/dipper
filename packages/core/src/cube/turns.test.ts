@@ -8,7 +8,7 @@ import { contextFor } from "../context.ts";
 import { requestFor } from "../query/request.ts";
 import { loadQuery, type CubeConnection } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
-import { configureCubeGate } from "./turns.ts";
+import { configureCubeGate, cubeShare } from "./turns.ts";
 
 const ROWS = JSON.stringify({
   annotation: {
@@ -268,5 +268,33 @@ describe("a turn", () => {
     expect(JSON.stringify([url, headers, fake.queries])).not.toContain("dev@");
     response.end(ROWS);
     await asked;
+  });
+});
+
+describe("cubeShare", () => {
+  it.each([
+    { warehouse: "duckdb", workers: 1, main: [4, 2], worker: [6, 4] },
+    { warehouse: "duckdb", workers: 2, main: [4, 2], worker: [3, 2] },
+    { warehouse: "duckdb", workers: 3, main: [4, 2], worker: [2, 1] },
+    { warehouse: "snowflake", workers: 1, main: [6, 3], worker: [10, 6] },
+    { warehouse: "snowflake", workers: 2, main: [6, 3], worker: [5, 3] },
+    { warehouse: "snowflake", workers: 3, main: [6, 3], worker: [3, 2] },
+  ] as const)(
+    "divides the slots of $warehouse between main and $workers workers",
+    ({ warehouse, workers, main, worker }) => {
+      const share = (thread: "main" | "worker") => {
+        const { slots, perOwner } = cubeShare({ warehouse, workers, thread });
+        return [slots, perOwner];
+      };
+      expect(share("main")).toEqual([...main]);
+      expect(share("worker")).toEqual([...worker]);
+    },
+  );
+
+  it("leaves one thread alone all of them, and gives each of many threads at least one", () => {
+    const alone = cubeShare({ warehouse: undefined, workers: 0, thread: "main" });
+    expect(alone).toEqual({ slots: 10, perOwner: 4 });
+    const many = cubeShare({ warehouse: undefined, workers: 8, thread: "worker" });
+    expect(many).toEqual({ slots: 1, perOwner: 1 });
   });
 });

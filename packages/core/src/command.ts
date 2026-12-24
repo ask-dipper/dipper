@@ -271,6 +271,12 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
    */
   readonly unasked?: true;
   /**
+   * True for a read the web server may answer on a worker thread (packages/server's read-pool.ts).
+   * It must keep nothing on the main thread, and one that sometimes needs it, such as for SQL in
+   * DuckDB, says so before it asks Cube (main-thread.ts).
+   */
+  readonly thread?: true;
+  /**
    * "run" for a command whose result is a run it started in Dagster, such as load.start, which
    * the chat follows and the CLI's --wait waits on (concept/commands.md, followed.ts).
    */

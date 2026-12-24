@@ -62,6 +62,12 @@ export async function readTotals(sql: Sql, from: string, to: string): Promise<Da
 }
 
 /**
+ * How long a write of usage events may take. The next one waits for it, and so does a server that
+ * is stopping, so one that a lost connection never answers must end.
+ */
+const INSERT_MS = 15_000;
+
+/**
  * Usage events and daily totals in Postgres. A rollup on `today` totals the newest day the totals
  * already hold again, and every day after it up to today: the days before it were totaled by an
  * earlier run and can't have changed, the days after it are new, and a skipped night is caught up
@@ -73,7 +79,7 @@ export async function readTotals(sql: Sql, from: string, to: string): Promise<Da
 export function sqlUsage(sql: Sql): UsageStore {
   return {
     insert: async (events) => {
-      await sql.query(INSERT, [
+      const columns = [
         events.map(({ at }) => at),
         events.map(({ command }) => command),
         events.map(({ person }) => person),
@@ -81,7 +87,8 @@ export function sqlUsage(sql: Sql): UsageStore {
         events.map(({ app }) => app),
         events.map(({ ms }) => Math.round(ms)),
         events.map(({ ok }) => ok),
-      ]);
+      ];
+      await sql.query(INSERT, columns, { timeoutMs: INSERT_MS });
     },
     opened: async (person, since) =>
       rowsOf(RecentApp, (await sql.query(OPENED, [person, since])).rows),

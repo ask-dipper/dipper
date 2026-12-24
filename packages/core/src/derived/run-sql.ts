@@ -32,6 +32,7 @@ const LOCKED_DOWN = {
  */
 const reads = createGate({
   name: "sql reads",
+  onMain: true,
   slots: 3,
   perOwner: 2,
   waitingPerOwner: 32,
@@ -45,6 +46,7 @@ const reads = createGate({
  */
 const databases = createGate({
   name: "sql databases",
+  onMain: true,
   slots: 6,
   perOwner: 3,
   waitingPerOwner: 32,
@@ -60,6 +62,7 @@ const databases = createGate({
  */
 const statements = createGate({
   name: "sql statements",
+  onMain: true,
   slots: 3,
   perOwner: 2,
   waitingPerOwner: 8,

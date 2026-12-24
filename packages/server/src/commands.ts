@@ -1,85 +1,31 @@
 // The JSON API: one endpoint that runs a command as the viewing person and returns its envelope,
 // and one that sends a dataset's CSV as it is written.
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
-import { brotliCompress, constants, createGzip, gzip as gzipBuffer } from "node:zlib";
+import { brotliCompress, constants, gzip as gzipBuffer } from "node:zlib";
 import {
   CommandError,
   ComponentBundleResult,
   CustomBundleResult,
   commandDefinition,
-  contextFor,
   downloadDataset,
   failure,
   runCommand,
   sandboxHeaders,
   type Config,
   type Context,
-  type Envelope,
   type RenderScope,
-  type McpServers,
-  type Stores,
-  type Surface,
 } from "@dipper/core";
-import { codeTools } from "./code-tools.ts";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import type { AgentPorts } from "./agent-ports.ts";
-import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
-import type { SignIn } from "./sign-in.ts";
-import { errorName, log } from "./telemetry/log.ts";
+import { contextOf, type Kept } from "./command-context.ts";
+import { refuseNobody, type RequestPerson } from "./person.ts";
+import { readElsewhere } from "./read-elsewhere.ts";
+import type { ReadPool } from "./read-pool.ts";
+import { closing, sendData, sendReply } from "./replies.ts";
 
-/**
- * The context a command runs in for the person. The command layer decides who reaches the tokens,
- * and records each call in the usage log.
- */
-async function contextOf(
-  config: Config,
-  person: RequestPerson,
-  { signIn, stores, mcp, agent }: Kept,
-) {
-  const { routineRunner, summaryWriter, conversations, aiCatalog } = await agent();
-  const surface: Surface = { name: "web", via: person.via };
-  const context = await contextFor(config, person.email, surface, {
-    report: reportDraft,
-    stores,
-    tokens: signIn?.tokens,
-    invites: signIn?.invites,
-    mcp,
-    routineRunner,
-    aiCatalog,
-    code: codeTools,
-  });
-  if (!isInteractive(person)) {
-    return context;
-  }
-  return {
-    ...context,
-    summaryWriter,
-    ...(conversations === undefined
-      ? {}
-      : {
-          conversations: async () =>
-            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-        }),
-  };
-}
-
-/** A draft file the draft list skipped. The log says only what kind of error, never the data. */
-export function reportDraft(error: unknown): void {
-  log("warn", "draft_unreadable", { error: errorName(error) });
-}
-
-/** What the server keeps between requests and hands to commands. */
-interface Kept {
-  /** What the chat's agent offers, as it is at each request. */
-  readonly agent: AgentPorts;
-  readonly signIn: SignIn | undefined;
-  /** Usage events, pins, alerts, and routines. */
-  readonly stores: Stores;
-  /** The MCP servers, which hold the sign-ins in progress. */
-  readonly mcp: McpServers;
+export interface CommandServices extends Kept {
+  /** The worker threads that answer reads. Without them, the main thread runs every command. */
+  readonly readers?: ReadPool | undefined;
 }
 
 type PersonHandler = (
@@ -88,37 +34,53 @@ type PersonHandler = (
   response: Response,
 ) => Promise<void>;
 
+/** Answers the person without a context of this thread's, and says whether it did. */
+type Elsewhere = (person: RequestPerson, request: Request, response: Response) => Promise<boolean>;
+
 /** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
 export function commandRoutes(
   config: Config,
   whoIs: (request: Request) => Promise<RequestPerson | undefined>,
-  kept: Kept,
+  { readers, ...kept }: CommandServices,
 ): Router {
   const router = Router();
-  /** Runs the handler with the caller's command context, or writes the refusal. */
+  const contextOrRefusal = async (
+    person: RequestPerson,
+    response: Response,
+  ): Promise<Context | undefined> => {
+    try {
+      return await contextOf(config, person, kept);
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "forbidden") {
+        response.json(failure("forbidden", error.message));
+        return undefined;
+      }
+      throw error;
+    }
+  };
+  /**
+   * Runs the handler with the caller's command context, or writes the refusal. `elsewhere` may
+   * answer the person first, which saves making the context here.
+   */
   const asPerson =
-    (handler: PersonHandler) =>
+    (handler: PersonHandler, elsewhere?: Elsewhere) =>
     async (request: Request, response: Response): Promise<void> => {
       const person = await whoIs(request);
       if (person === undefined) {
         refuseNobody(response, kept.signIn !== undefined);
         return;
       }
-      let context: Context;
-      try {
-        context = await contextOf(config, person, kept);
-      } catch (error) {
-        if (error instanceof CommandError && error.code === "forbidden") {
-          response.json(failure("forbidden", error.message));
-          return;
-        }
-        throw error;
+      if ((await elsewhere?.(person, request, response)) === true) {
+        return;
       }
-      if (!response.destroyed) {
+      const context = await contextOrRefusal(person, response);
+      if (context !== undefined && !response.destroyed) {
         await handler({ person, context }, request, response);
       }
     };
-  router.post("/api/commands/:name", refuseExport, asPerson(sendCommand));
+  const onReader: Elsewhere = async (person, request, response) =>
+    readElsewhere(readers, { person, ...askedIn(request) }, request, response);
+  router.post("/api/commands/:name", refuseExport, asPerson(sendCommand, onReader));
   router.post("/api/downloads/dataset", asPerson(sendDataset));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
   router.get("/api/app-components/:app/:component/frame", asPerson(sendComponentFrame));
@@ -134,9 +96,13 @@ function refuseExport(request: Request, response: Response, next: NextFunction):
   next();
 }
 
+/** The command a request names, and its input. */
+function askedIn(request: Request): { readonly name: string; readonly input: unknown } {
+  return { name: String(request.params["name"]), input: request.body ?? {} };
+}
+
 const sendCommand: PersonHandler = async ({ person, context }, request, response) => {
-  const name = String(request.params["name"]);
-  const input: unknown = request.body ?? {};
+  const { name, input } = askedIn(request);
   if (refuseRenderCommand(person, name, input, response)) {
     return;
   }
@@ -149,60 +115,6 @@ const sendCommand: PersonHandler = async ({ person, context }, request, response
     await sendReply(request, response, name, answer);
   }
 };
-
-/** Allow only data rows, metric definitions, and custom app bundles. Other commands can return credentials. */
-const COMPRESSIBLE = new Set([
-  "dataset.run",
-  "query.run",
-  "metric.list",
-  "app.custom.bundle",
-  "app.custom.dataset",
-  "app.custom.query",
-]);
-
-async function sendReply(
-  request: Request,
-  response: Response,
-  name: string,
-  answer: Envelope,
-): Promise<void> {
-  if (!answer.ok || !COMPRESSIBLE.has(name)) {
-    response.json(answer);
-    return;
-  }
-  response.type("application/json");
-  await sendData(request, response, JSON.stringify(answer));
-}
-
-/** Stream at the browser's pace. CSV has no known length, so never collect it to check the size. */
-async function sendData(
-  request: Request,
-  response: Response,
-  data: string | AsyncIterable<string>,
-): Promise<void> {
-  response.vary("Accept-Encoding");
-  response.setHeader("cache-control", "no-store");
-  const gzip = request.acceptsEncodings("gzip", "identity") === "gzip";
-  if (typeof data === "string" && (data.length < 16_384 || !gzip)) {
-    response.send(data);
-    return;
-  }
-  // Let Node encode each piece before writing it. A string can cross the socket's
-  // high water mark in UTF-8 bytes alone, leaving the response waiting for drain.
-  const source = Readable.from(data, { objectMode: false, highWaterMark: 1 });
-  try {
-    if (gzip) {
-      response.setHeader("content-encoding", "gzip");
-      // Flush each CSV chunk so even a highly repetitive page reaches the browser before the next.
-      const flush = typeof data === "string" ? constants.Z_NO_FLUSH : constants.Z_SYNC_FLUSH;
-      await pipeline(source, createGzip({ level: constants.Z_BEST_SPEED, flush }), response);
-    } else {
-      await pipeline(source, response);
-    }
-  } catch (error) {
-    response.destroy(error instanceof Error ? error : new Error(String(error)));
-  }
-}
 
 function refuseRenderCommand(
   person: RequestPerson,
@@ -258,11 +170,7 @@ function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): 
 
 /** A disconnected browser no longer needs its read. */
 function stopOnClose(context: Context, response: Response): Context {
-  const stop = new AbortController();
-  response.once("close", () => {
-    stop.abort();
-  });
-  return { ...context, signal: stop.signal };
+  return { ...context, signal: closing(response) };
 }
 
 const DOWNLOAD_ONLY =
