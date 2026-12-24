@@ -184,3 +184,17 @@ def test_questions_are_a_snapshot_with_their_options_as_json_text(
 
 def _at(hour: int) -> datetime:
     return datetime(2026, 11, 1, hour, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("body", [{"message": "access suspended"}, {"data": None}])
+def test_a_listing_without_its_list_is_not_an_empty_one(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, body: Record
+) -> None:
+    """An error sent with status 200 must not read as every response deleted."""
+    env = write_settings(tmp_path)
+    _ = FakeFairing([response("r1")]).install(throttled_adapter)
+    load(FAIRING, env, (START, END), ["responses", "response_ids"])
+    _ = throttled_adapter(HOST, lambda _request: json.dumps(body))
+    with pytest.raises(Exception, match="answered without a list of data"):
+        load(FAIRING, env, (START, END), ["response_ids"])
+    assert rows(tmp_path, "select id from raw_fairing.response_ids") == [("r1",)]

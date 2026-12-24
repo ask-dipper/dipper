@@ -258,3 +258,27 @@ def _utc(value: object) -> datetime:
 def _int(value: object) -> int:
     assert isinstance(value, int)
     return value
+
+
+@pytest.mark.parametrize(
+    "body", [{"message": "access suspended"}, {"subscribers": None}]
+)
+def test_a_listing_without_its_list_is_not_an_empty_one(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    throttled_adapter: ThrottledAdapter,
+    body: Record,
+) -> None:
+    """An error sent with status 200 must not read as every subscriber gone."""
+    monkeypatch.setattr(
+        "analytics_ingestion.postscript.source.FIRST_JOIN",
+        datetime(2026, 9, 25, tzinfo=UTC),
+    )
+    env = write_settings(tmp_path)
+    _ = FakePostscript([subscriber("s_1")]).install(throttled_adapter)
+    load(POSTSCRIPT, env, HOUR, ["subscribers", "subscriber_ids"])
+    _ = throttled_adapter(HOST, lambda _request: json.dumps(body))
+    with pytest.raises(Exception, match="answered without a list of subscribers"):
+        load(POSTSCRIPT, env, HOUR, ["subscriber_ids"])
+    listed = rows(tmp_path, "select id from raw_postscript.subscriber_ids")
+    assert listed == [("s_1",)]

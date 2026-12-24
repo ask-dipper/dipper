@@ -41,7 +41,8 @@ snapshots, exactly as a [BigQuery connection's](bigquery.md#connections):
   If a key listing would delete every eligible table row, the load fails
   before pruning, and Dagster does not retry it. Check the account and the
   complete key listing. If the table really is empty at the source,
-  [confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
+  [confirm it](../confirm-an-empty-table.md) with `source_table_empty`. A row access
+  policy can also return no rows without an error, so check the key's access first.
 - **Snapshot**: it names nothing. Every load reads the whole table and
   replaces it, or with `keep_history: true` adds it as one more read, stamped
   with `_snapshot_at`.

@@ -23,6 +23,15 @@ first whether an upgrade needs any step.
   lists the job under `drop_jobs`. Upgrade step: none. To confirm from Dipper,
   upgrade Dipper Connectors first, then Dipper.
 
+- Fix: removing rows deleted at the source is now all or nothing on DuckDB and
+  DuckLake when a declared nested table does not exist yet. A failure partway
+  could remove nested rows and keep their parents. Upgrade step: none.
+
+- Fix: a Fairing or Postscript answer without its list, such as an error sent
+  with status 200, now fails the load. It was read as an empty list. An empty
+  Shopify order or Postscript subscriber page that says more follow now fails
+  too. Upgrade step: none.
+
 - Breaking: a source audit with `calendar.rules: []` or every window disabled
   now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
   Upgrade step: if you use Dipper, update it first with the previous Connectors

@@ -11,7 +11,8 @@ person confirms it with the `source_table_empty` job
 ([ADR 0103](../../../docs/adrs/0103-confirm-an-emptied-source-table-through-a-reviewed-job.md)):
 
 1. Open the source and check that it is the right account and that the table
-   is empty there.
+   is empty there. For BigQuery or Snowflake, also check that no row access policy
+   hides the rows from the key: that returns no rows and no error.
 2. Start `source_table_empty` with the `source` as client.yaml names it, such as
    `shopify_discounts` or `bigquery.<connection>`, the `table`, such as
    `discounts`, and `mode: preview`. The run reports `rows`: how many rows of the
@@ -22,9 +23,9 @@ person confirms it with the `source_table_empty` job
    removes the rows from reports.
 
 The apply run reads the listing from the source again. It deletes nothing when
-the source lists a row again, when the row counts differ from the preview, or
-while another run of the source is queued or running. It deletes the rows in one
-transaction, keeps the tables, and never retries. The rows can't be restored
+the source lists a row again, when the row counts differ from the preview, or while
+another run of the source is queued or running. It deletes the rows in one transaction, keeps the tables, and never
+retries. The rows can't be restored
 from the raw tables, so load history again if the source gets them back.
 
 A listing that holds keys, none of them loaded, is not an empty table, and the

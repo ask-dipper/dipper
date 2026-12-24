@@ -33,8 +33,10 @@ relation names.
   the source again, and deletes in one transaction only if the listing is still
   empty and the counts equal the preview's. Otherwise it deletes nothing. It keeps
   the tables, and rows changed since it started.
-- The job has no retries. A confirmation covers one deletion: the next listing
-  that would delete a whole table is refused again.
+- The job has no retries. A confirmation changes no setting: the next listing
+  that would delete a whole table is refused again. A used preview can be applied
+  again within its 15 minutes, since each apply still needs the source to be
+  empty and the counts to match.
 
 A load refused this way fails without a retry. When the listing is empty, the
 error names this job, and its failure metadata gives `refusal_kind:
@@ -51,3 +53,6 @@ source starts the dbt build, as it does after any other prune.
 - An empty wrong account passes the second read. The person confirms the account,
   and the error, the preview guide and the source pages ask for that first.
 - After an apply, reports keep the rows until the next load and build succeed.
+- The second read proves nothing if a source answers an error as an empty list.
+  So a listing that prunes fails when a page lacks its list, or is empty but not
+  the last.

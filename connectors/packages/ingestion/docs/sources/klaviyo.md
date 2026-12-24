@@ -49,7 +49,8 @@ type fails the load. A field Klaviyo adds is ignored until it is declared.
 If a key listing would delete every eligible profile row, the load fails
 before pruning, and Dagster does not retry it. Check the account and the
 complete key listing. If `profiles` really is empty at the source,
-[confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
+[confirm it](../confirm-an-empty-table.md) with `source_table_empty`. The paired
+scan of `profile_readers: "2"` refuses an empty listing, so set one reader first.
 
 A response containing errors cannot replace a snapshot. Events must match
 both the requested time range and any metric filter. Membership reads reject

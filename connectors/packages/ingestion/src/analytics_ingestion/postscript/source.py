@@ -213,6 +213,8 @@ class PsIdPages(BasePaginator):
             raise ValueError("Postscript /subscribers returned a row without ps_id")
         body = json_object(cast(object, response.json())) or {}
         pages = (json_object(body.get("page_info")) or {}).get("total_pages")
+        if not found and isinstance(pages, int) and pages > 1:
+            raise ValueError("Postscript /subscribers was empty but not the last page")
         if not found or (isinstance(pages, int) and pages <= 1):
             self._has_next_page = False
             return

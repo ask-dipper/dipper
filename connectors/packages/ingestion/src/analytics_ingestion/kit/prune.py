@@ -59,7 +59,9 @@ class _Relations:
     listed: str
     keys: tuple[str, ...]
     changed: str
-    # Each child's name and relation. dlt creates one only once a row needs it.
+    # Each existing child's name and relation. dlt creates one only once a row
+    # needs it, and a statement that fails would end a DuckDB transaction, so
+    # no statement inside one may name a child that is not there.
     children: tuple[tuple[str, str], ...]
     row_id: str
     root_id: str
@@ -70,6 +72,14 @@ class _Relations:
             f"{self.root_id} in (select {self.row_id} from {self.root} "
             f"where {predicate})"
         )
+
+
+def _exists(client: SqlClientBase[object], relation: str) -> bool:
+    try:
+        _ = client.execute_sql(f"select 1 from {relation} limit 1")
+    except DestinationUndefinedEntity:
+        return False
+    return True
 
 
 def _relations(
@@ -85,7 +95,9 @@ def _relations(
         tuple(client.escape_column_name(named(key)) for key in table.primary_key),
         client.escape_column_name(named(table.window_field)),
         tuple(
-            (child, client.make_qualified_table_name(child)) for child in table.nested
+            (child, relation)
+            for child in table.nested
+            if _exists(client, relation := client.make_qualified_table_name(child))
         ),
         client.escape_column_name("_dlt_id"),
         client.escape_column_name("_dlt_root_id"),
@@ -112,12 +124,9 @@ def _delete(
     client: SqlClientBase[object], at: _Relations, predicate: str, began: datetime
 ) -> None:
     for _, child in at.children:
-        try:
-            _ = client.execute_sql(
-                f"delete from {child} where {at.of_root(predicate)}", began
-            )
-        except DestinationUndefinedEntity:
-            continue
+        _ = client.execute_sql(
+            f"delete from {child} where {at.of_root(predicate)}", began
+        )
     _ = client.execute_sql(f"delete from {at.root} where {predicate}", began)
 
 
@@ -174,10 +183,7 @@ def _emptied(
     old = f"{at.changed} < %s"
     counts = {table: _count(client, at.root, old, began)}
     for name, child in at.children:
-        try:
-            counts[name] = _count(client, child, at.of_root(old), began)
-        except DestinationUndefinedEntity:
-            continue
+        counts[name] = _count(client, child, at.of_root(old), began)
     return counts
 
 
@@ -203,12 +209,14 @@ def delete_emptied(
     """Delete the rows of the table and its children that a person reviewed,
     and only while its listing, just read again, still holds none. Keeps the
     tables, and rows changed since ``began``. All or nothing."""
-    with pipeline.sql_client() as client, client.begin_transaction():
+    with pipeline.sql_client() as client:
         at = _relations(pipeline, client, listing)
-        counts = _emptied(client, at, listing.table.name, began)
-        if counts != reviewed:
-            raise ValueError(
-                "The preview's row counts changed. Nothing was deleted. Preview again."
-            )
-        _delete(client, at, f"{at.changed} < %s", began)
+        with client.begin_transaction():
+            counts = _emptied(client, at, listing.table.name, began)
+            if counts != reviewed:
+                raise ValueError(
+                    "The preview's row counts changed. Nothing was deleted. "
+                    "Preview again."
+                )
+            _delete(client, at, f"{at.changed} < %s", began)
     return counts
