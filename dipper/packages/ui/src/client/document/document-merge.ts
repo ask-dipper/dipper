@@ -63,6 +63,60 @@ export function editAgain(theirs: string, base: string, mine: string): string {
   return mine;
 }
 
+const textOf = (block: DocumentBlock | undefined): string =>
+  block !== undefined && "text" in block ? block.text : "";
+
+/** The page on each side of a removal. */
+export interface Removal {
+  readonly before: Blocks;
+  readonly after: Blocks;
+}
+
+/** Whether a split took the end of the joined words out of the block above and into this one. */
+function splitOff(whole: string, end: string, above: string, part: string): boolean {
+  const wasJoined = end !== "" && whole.includes(end);
+  // While the block above still has them all, the refusal takes the end out of it.
+  const moved = !above.includes(whole) && (above + part).includes(whole);
+  return wasJoined && (part.includes(end) || moved);
+}
+
+/** The block on the page that a split made below another one, if neither list has it. */
+function newBelow(id: string | undefined, page: Blocks, known: Blocks) {
+  const at = page.findIndex((block) => block.id === id);
+  const [above, part] = at === -1 ? [] : page.slice(at, at + 2);
+  return above === undefined || part === undefined || byId(known).has(part.id)
+    ? undefined
+    : { above, part };
+}
+
+/**
+ * Blocks to show as the ones a refused removal puts back, by their IDs on the page. Splitting two
+ * joined blocks again leaves the second one's words in a new block, and they would show twice.
+ */
+export function splitAgain(
+  server: Blocks,
+  { before, after }: Removal,
+  page: Blocks,
+): ReadonlyMap<string, DocumentBlock> {
+  const [theirs, joined, mine] = [byId(server), byId(after), byId(page)];
+  const back = new Map<string, DocumentBlock>();
+  for (const [index, gone] of before.entries()) {
+    const kept = joined.has(gone.id) || mine.has(gone.id) ? undefined : theirs.get(gone.id);
+    const split = newBelow(before[index - 1]?.id, page, [...server, ...after]);
+    if (kept === undefined || split === undefined) {
+      continue;
+    }
+    const { above, part } = split;
+    const whole = textOf(joined.get(above.id));
+    const end = textOf(gone);
+    // Someone else's words in the block that was put back stay beside the ones on the page.
+    if (textOf(kept) === end && splitOff(whole, end, textOf(above), textOf(part))) {
+      back.set(part.id, withWords(kept, textOf(part)));
+    }
+  }
+  return back;
+}
+
 interface MergeOptions {
   /** Puts only the words typed since `base` in the server's, where mine otherwise win whole. */
   readonly onlyEdits: boolean;

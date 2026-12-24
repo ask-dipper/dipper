@@ -7,8 +7,16 @@ import { useCallback, useLayoutEffect, useState } from "react";
 import { Value } from "typebox/value";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import { diffBlockOps } from "./block-history.ts";
-import { FROM_SERVER, showBlocks } from "./document-edits.ts";
-import { byId, mergeBlocks, sameShape, withWords, wordsOf } from "./document-merge.ts";
+import { FROM_SERVER, isBlankText, showBlocks } from "./document-edits.ts";
+import {
+  byId,
+  mergeBlocks,
+  sameShape,
+  splitAgain,
+  withWords,
+  wordsOf,
+  type Removal,
+} from "./document-merge.ts";
 import { blocksOf } from "./document-schema.ts";
 
 const SAVE_DELAY_MS = 600;
@@ -85,13 +93,8 @@ interface Save {
   readonly ops: readonly AppOp[];
   /** The page as the save leaves it. */
   readonly after: Blocks;
+  /** What it removed, so that a refusal takes back the removal and no other edit. */
   readonly removal: Removal | undefined;
-}
-
-/** The page on each side of a removal, so that a refusal takes back the removal and no other edit. */
-interface Removal {
-  readonly before: Blocks;
-  readonly after: Blocks;
 }
 
 /**
@@ -127,8 +130,13 @@ class SaveQueue {
     this.options = options;
   }
 
+  /** The blocks on the page. The blank paragraph that an empty page opens on is not one of them. */
   private page(): readonly DocumentBlock[] {
-    return blocksOf(this.options.editor.state.doc);
+    const blocks = blocksOf(this.options.editor.state.doc);
+    const [first] = blocks;
+    const isEmpty =
+      blocks.length === 1 && isBlankText(first) && this.sent.every(({ id }) => id !== first?.id);
+    return isEmpty ? [] : blocks;
   }
 
   /** Catches up with the server's blocks once no save is on its way, and saves what waited. */
@@ -139,6 +147,9 @@ class SaveQueue {
     }
     if (this.refused !== undefined || this.seen !== server) {
       this.draw(server);
+      // Words typed in a block that someone else removed are on no server until they are sent.
+      const [theirs, mine] = [byId(server), byId(this.page())];
+      this.waiting ||= this.sent.some(({ id }) => mine.has(id) && !theirs.has(id));
       // Only once they are shown, so blocks that never were can't be saved over.
       this.seen = server;
       this.sent = server;
@@ -156,7 +167,11 @@ class SaveQueue {
     const { editor, onOutside } = this.options;
     const { removal } = this;
     const mine = this.page();
-    const next = this.onServer(server, mine);
+    const renamed = this.renamed(server, mine);
+    const next = this.onServer(
+      server,
+      mine.map((block) => renamed.get(block.id) ?? block),
+    );
     if (removal !== undefined) {
       this.removal = {
         before: this.onServer(server, removal.before),
@@ -165,10 +180,16 @@ class SaveQueue {
     }
     // The server writes a block's fields in its own order, which is no change.
     if (!Value.Equal(next, mine)) {
-      editor.view.dispatch(showBlocks(editor.state, next));
+      editor.view.dispatch(showBlocks(editor.state, next, renamed));
       clearHistory(editor);
       onOutside();
     }
+  }
+
+  /** The blocks that a refused join puts back, where the person split them again. */
+  private renamed(server: Blocks, page: Blocks): ReadonlyMap<string, DocumentBlock> {
+    const removal = this.refused?.removal;
+    return removal === undefined ? new Map() : splitAgain(server, removal, page);
   }
 
   /** The server's blocks with what the person did on a page, less what the server refused. */
@@ -295,12 +316,13 @@ class SaveQueue {
       return;
     }
     clearTimeout(this.timer);
-    const mine = this.page();
     const was = blocksOf(transaction.before);
-    const kept = byId(mine);
+    const now = blocksOf(this.options.editor.state.doc);
+    const kept = byId(now);
     if (was.some(({ id }) => !kept.has(id))) {
-      this.removed(was, mine);
+      this.removed(was, now);
     }
+    const mine = this.page();
     if (sameBlocks(this.inFlight?.after ?? this.sent, mine)) {
       this.timer = setTimeout(this.flush, SAVE_DELAY_MS);
     } else {

@@ -12,9 +12,8 @@ before creating a duplicate.
 
 ## Start from the right version
 
-- New: `app.create` with document: true starts a private draft holding one empty
-  text block, b1. Write the opening into it with document.block.update, or remove it,
-  so the page doesn't start with a blank paragraph.
+- New: `app.create` with document: true starts a private draft with no blocks. Write
+  the opening with document.block.add.
 - Existing: read the open draft with `app.draft.get`, or `app.get` when there is none.
   Note each block's id and order before changing anything.
 - Find metrics and dimensions with `discover`. Reuse the app's datasets and inputs

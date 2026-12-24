@@ -413,6 +413,125 @@ describe("typing in a document while the server answers", () => {
     expect(lines()).toEqual(["text: Two", "text: One, by them"]);
   });
 
+  it("keeps both people's words when they start in the same empty document", async () => {
+    const { saves, serve, settle } = open([]);
+    caretIn(caret()[0]);
+    type("Mine");
+    const [op] = saves[0]?.ops ?? [];
+    const id = op?.op === "document.block.add" ? op.block.id : "";
+    // Their page opened on a blank paragraph too, so the two must never share an ID.
+    expect(id).not.toBe("b1");
+    await settle(0, true);
+    await serve([text(id, "M"), text("theirs", "Theirs")]);
+    expect(lines()).toEqual(["text: Mine", "text: Theirs"]);
+    expect(caret()).toEqual([id, "Mine".length]);
+  });
+
+  it("saves nothing for the blank paragraph an empty document opens on", async () => {
+    const { saves, serve, close } = open([]);
+    caretIn(caret()[0]);
+    leave();
+    await serve([]);
+    close();
+    expect(saves).toEqual([]);
+  });
+
+  it("leaves no block in a document that is cleared", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    act(() => {
+      page().commands.clearContent(true);
+    });
+    expect(saves[0]?.ops.map(({ op }) => op)).toEqual([
+      "document.block.remove",
+      "document.block.remove",
+    ]);
+    await settle(0, true);
+    await serve([]);
+    expect(lines()).toEqual(["text:"]);
+    caretIn(caret()[0]);
+    type("New");
+    expect(saves[1]?.ops.map(({ op }) => op)).toEqual(["document.block.add"]);
+  });
+
+  it("shows joined words once when they were split again before the join was refused", async () => {
+    const { saves, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 3);
+    press("Enter");
+    caretIn(caret()[0]);
+    type(" more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "text: Two more"]);
+    expect(caret()).toEqual(["b", "Two more".length]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "Two more")]);
+  });
+
+  it("loses no words when joined words were split elsewhere before the join was refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 4);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: OneT", "text: wo"]);
+  });
+
+  it("keeps joined words when a paragraph is added below them before the join is refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a");
+    press("Enter");
+    type("New");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "text: New", "text: Two"]);
+  });
+
+  it("puts a joined heading back as a heading when it was split again", async () => {
+    const { settle } = open([
+      text("a", "One"),
+      { id: "b", type: "heading", level: 2, text: "Two" },
+    ]);
+    caretIn("b", 0);
+    act(() => {
+      page().commands.joinBackward();
+    });
+    expect(lines()).toEqual(["text: OneTwo"]);
+    caretIn("a", 3);
+    press("Enter");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One", "heading: Two"]);
+  });
+
+  it("keeps and saves words typed in a block that someone else removed", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b");
+    type(" typed");
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One", "text: Two typed"]);
+    expect(caret()).toEqual(["b", "Two typed".length]);
+    leave();
+    await settle(0, true);
+    expect(saves.map((save) => save.ops)).toEqual([
+      [{ op: "document.block.add", position: 1, block: text("b", "Two typed") }],
+    ]);
+  });
+
+  it("keeps words typed in a block whose removal the page hears of from a refused save", async () => {
+    const { saves, serve, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b");
+    type(" typed");
+    leave();
+    await settle(0, false);
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One", "text: Two typed"]);
+    leave();
+    expect(saves.at(-1)?.ops).toEqual([
+      { op: "document.block.add", position: 1, block: text("b", "Two typed") },
+    ]);
+  });
+
   it("saves words typed just before the page closes", () => {
     const { saves, close } = open([text("a", "One")]);
     caretIn("a");

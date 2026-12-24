@@ -1,6 +1,6 @@
 import type { DocumentBlock } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
-import { editAgain, mergeBlocks } from "./document-merge.ts";
+import { editAgain, mergeBlocks, splitAgain } from "./document-merge.ts";
 
 const text = (id: string, words: string): DocumentBlock => ({ id, type: "text", text: words });
 
@@ -34,5 +34,32 @@ describe("mergeBlocks", () => {
       text("b", "Two!"),
       text("a", "One"),
     ]);
+  });
+});
+
+describe("splitAgain", () => {
+  const before = [text("a", "One"), text("b", "Two")];
+  const removal = { before, after: [text("a", "OneTwo")] };
+  const page = [text("a", "One"), text("n", "Two more")];
+
+  it("finds the block that holds the words of the one a refusal puts back", () => {
+    expect([...splitAgain(before, removal, page)]).toEqual([["n", text("b", "Two more")]]);
+  });
+
+  it("leaves a new block alone when the words are not all there, or someone changed them", () => {
+    const without = [text("a", "One"), text("n", "Other")];
+    expect(splitAgain(before, removal, without).size).toBe(0);
+    const changed = [text("a", "One"), text("b", "Two, by them")];
+    expect(splitAgain(changed, removal, page).size).toBe(0);
+  });
+
+  it("leaves a new block alone while the words are still in the block they were joined to", () => {
+    const started = [text("a", "OneTwo"), text("n", "New")];
+    expect(splitAgain(before, removal, started).size).toBe(0);
+  });
+
+  it("leaves a new block alone below one that was removed without a join", () => {
+    const removed = { before, after: [text("a", "One")] };
+    expect(splitAgain(before, removed, page).size).toBe(0);
   });
 });

@@ -28,7 +28,11 @@ function targetFor(block: DocumentBlock, mode: AskTarget["mode"]): AskTarget {
 }
 
 /** Where the target is in the blocks as they are now, which may have moved since it was opened. */
-function focusFor(target: AskTarget, blocks: readonly DocumentBlock[]): DocumentFocus {
+function focusFor(
+  target: AskTarget,
+  blocks: readonly DocumentBlock[],
+  saved: readonly DocumentBlock[],
+): DocumentFocus {
   const position = Math.max(
     0,
     blocks.findIndex(({ id }) => id === target.blockId),
@@ -40,13 +44,18 @@ function focusFor(target: AskTarget, blocks: readonly DocumentBlock[]): Document
       ...(target.componentId === undefined ? {} : { componentId: target.componentId }),
     };
   }
-  return target.replaceEmpty
+  if (!target.replaceEmpty) {
+    return { position: position + 1 };
+  }
+  // The blank paragraph that an empty document opens on isn't saved, so there is none to replace.
+  return saved.some(({ id }) => id === target.blockId)
     ? { position, blockId: target.blockId, replace: true }
-    : { position: position + 1 };
+    : { position };
 }
 
 export function useDocumentAsk(
   currentBlocks: () => readonly DocumentBlock[],
+  savedBlocks: readonly DocumentBlock[],
   ask: ((message: Message) => void) | undefined,
   setFocus: ((focus: DocumentFocus | undefined) => void) | undefined,
 ): DocumentAsk {
@@ -69,7 +78,7 @@ export function useDocumentAsk(
       if (target === undefined || ask === undefined) {
         return;
       }
-      setFocus?.(focusFor(target, currentBlocks()));
+      setFocus?.(focusFor(target, currentBlocks(), savedBlocks));
       try {
         ask({ text: prompt, typed: prompt });
       } finally {
