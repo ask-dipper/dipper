@@ -319,7 +319,13 @@ export function boundsOf(dates: Resolved): { start: string | null; end: string |
   return { start: dates.spans[0]?.start ?? null, end: dates.spans.at(-1)?.end ?? null };
 }
 
-const TABLE_KEYWORDS = new Set(["from", "join"]);
+/** The words that end a FROM clause's list of tables. */
+const LIST_ENDS = new Set(
+  "select where group having window qualify order limit offset union intersect except".split(" "),
+);
+
+/** Functions whose arguments take FROM as a word of their own, as in extract(year from day). */
+const FROM_FUNCTIONS = new Set(["extract", "overlay", "substring", "trim"]);
 
 function renameTableToken(
   raw: string,
@@ -337,9 +343,41 @@ function isCommentOrSpace(raw: string): boolean {
   return raw.trim() === "" || raw.startsWith("--") || raw.startsWith("/*");
 }
 
+/** The SQL between one pair of brackets, or outside them all. */
+interface SqlScope {
+  /** Whether the scan is in a FROM clause, where a comma starts another table. */
+  inTables: boolean;
+  readonly fromFunction: boolean;
+}
+
 interface SqlRewriteState {
   expectTable: boolean;
+  /** The last word or character, in lowercase, with the quotes of a quoted name. */
   prevToken: string;
+  scope: SqlScope;
+  readonly outer: SqlScope[];
+}
+
+/** Follows a word that names no table: FROM and JOIN come before one, and others end the list. */
+function readWord(state: SqlRewriteState, word: string): void {
+  const { scope, prevToken } = state;
+  const isFrom = word === "from" && !scope.fromFunction && prevToken !== "distinct";
+  state.expectTable = isFrom || word === "join";
+  if (isFrom) {
+    scope.inTables = true;
+  } else if (LIST_ENDS.has(word) && prevToken !== ".") {
+    scope.inTables = false;
+  }
+}
+
+function readCharacter(state: SqlRewriteState, raw: string): void {
+  if ("([{".includes(raw)) {
+    state.outer.push(state.scope);
+    state.scope = { inTables: false, fromFunction: FROM_FUNCTIONS.has(state.prevToken) };
+  } else if (")]}".includes(raw)) {
+    state.scope = state.outer.pop() ?? state.scope;
+  }
+  state.expectTable = raw === "," && state.scope.inTables;
 }
 
 function rewriteSqlPiece(
@@ -361,23 +399,28 @@ function rewriteSqlPiece(
     const lower = piece.name.toLowerCase();
     const shouldRename: boolean =
       state.expectTable || (sql[piece.end] === "." && state.prevToken !== ".");
-    state.expectTable = !shouldRename && TABLE_KEYWORDS.has(lower);
-    state.prevToken = lower;
+    if (shouldRename) {
+      state.expectTable = false;
+    } else {
+      readWord(state, raw.toLowerCase());
+    }
+    state.prevToken = raw.toLowerCase();
     return {
       text: shouldRename ? renameTableToken(raw, lower, datasetRenames) : raw,
       end: piece.end,
     };
   }
   if (!isCommentOrSpace(raw)) {
-    state.expectTable = false;
+    readCharacter(state, raw);
     state.prevToken = raw;
   }
   return { text: raw, end: piece.end };
 }
 
 /**
- * Rewrites `$input` parameters and `FROM`/`JOIN` (or `table.col` qualifier) dataset references in
- * derived SQL while leaving string literals, comments, and aliases untouched.
+ * Rewrites `$input` parameters and the dataset references in derived SQL, which follow `FROM`,
+ * `JOIN`, or a comma in a list of tables, or qualify a column as in `table.col`. Leaves string
+ * literals, comments, and aliases untouched.
  */
 export function rewriteDerivedSql(
   sql: string,
@@ -388,7 +431,12 @@ export function rewriteDerivedSql(
     return sql;
   }
   const out: string[] = [];
-  const state: SqlRewriteState = { expectTable: false, prevToken: "" };
+  const state: SqlRewriteState = {
+    expectTable: false,
+    prevToken: "",
+    scope: { inTables: false, fromFunction: false },
+    outer: [],
+  };
   let at = 0;
   while (at < sql.length) {
     const step = rewriteSqlPiece(sql, at, state, inputRenames, datasetRenames);
