@@ -80,6 +80,19 @@ export const Rename: Story = open("rename");
 /** The icons and colors to pick from, with the app's own picked. */
 export const IconAndColor: Story = open("icon", { ...SALES, icon: "shopping-cart", color: "teal" });
 
+/** The folder the app is in, to change for another one, a new one, or none. */
+export const Folder: Story = {
+  args: {
+    ...open("folder", { ...SALES, folder: "Weekly reports" }).args,
+    api: sampleApi({
+      listApps: async () =>
+        Promise.resolve([
+          appSummary("october", "October review", { folder: "Monthly business review" }),
+        ]),
+    }),
+  },
+};
+
 /** A restricted app, with the groups from access.yaml and what each is for. */
 export const Visibility: Story = open("visibility");
 

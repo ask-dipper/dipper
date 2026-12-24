@@ -14,6 +14,7 @@ id: weekly-sales
 title: Weekly sales
 icon: shopping-cart      # optional: the icon on the Apps page
 color: sky               # optional: the icon's color
+folder: Weekly reports   # optional: the folder it is in on the Apps page
 owner: sam@acme.com
 locked: true             # optional: only the owner and admins edit and publish
 inputs:
@@ -52,6 +53,17 @@ An app or a hub can wear an icon and a color, so a long list is easy to scan. It
 - `icon` is one of about 60 Lucide icon names Dipper lists, such as `shopping-cart` or `percent`. Without it, an app wears the plain app icon and a hub the plain hub icon.
 - `color` is one of eight names for the interface's series colors: `sky`, `honey`, `sage`, `lavender`, `teal`, `plum`, `slate`, and `olive`. Without it, the icon is gray. The file never holds a color value.
 - Editors pick an app's from its settings menu, or ask the agent (`app.set` with `icon` and `color`, or `hub.save` for a hub). Like a rename, the change commits to the client repo.
+
+### Folders
+
+A folder keeps apps that belong together in one place on the Apps page, such as a monthly business review with a copy for each month.
+
+- **Only a name.** `folder` on the app is all there is. Apps with the same name, in any case, are in one folder. An app is in one folder or none, folders don't nest, and hubs aren't in them. Naming a new folder makes it, and a folder with no apps left is gone.
+- **Everyone has the same folders.** They aren't personal.
+- **No permissions.** A folder never changes who can see an app. A person sees the folder with the apps in it that they can see, and its count covers only those. With none, they don't see the folder.
+- **Moving an app.** Any editor who can edit the app picks its folder in its settings menu, or asks the agent (`app.set` with `folder`). Like a rename, the change commits to the client repo.
+- **Renaming a folder.** Any editor who sees the folder renames it in one step, from its menu on the Apps page or by asking the agent (`app.folder.rename`). Every app in it moves to the new name in one commit: archived ones, never-published ones, locked ones, and ones the editor can't see too, so a rename never splits a folder. The answer names only the apps the editor sees. A name another folder they see has is refused.
+- **A copy stays in the folder** of the app it was copied from. Restoring an earlier version of an app leaves its folder as it is.
 
 ## Card filters
 

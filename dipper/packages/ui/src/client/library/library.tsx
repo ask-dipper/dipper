@@ -5,6 +5,7 @@ import type { AppSummary, HubSummary } from "@dipper/core/browser";
 import { ArchiveIcon, LayoutGridIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { AskButton } from "../chat/ask-button.tsx";
+import type { Api } from "../api.ts";
 import type { Load } from "../data/load.ts";
 import { pinIds, pinnedHubs, usePins, type PinsApi } from "../data/pins.ts";
 import type { HubMenu, RowMenu } from "./app-rows.tsx";
@@ -23,7 +24,7 @@ export interface Viewer {
 }
 
 /** The pins come from the store every reader of the same Api shares, so the page loads them once. */
-export type LibraryApi = ArchiveApi & PinsApi;
+export type LibraryApi = ArchiveApi & PinsApi & Pick<Api, "renameFolder">;
 
 export interface LibraryProps {
   readonly apps: readonly AppSummary[];
@@ -141,8 +142,9 @@ export function Library(props: LibraryProps): ReactNode {
       timezone,
       menu,
       hubMenu: props.hubMenu,
+      renameFolder: viewer.editor ? api.renameFolder : undefined,
     }),
-    [viewer.email, pinned, now, timezone, menu, props.hubMenu],
+    [viewer.email, viewer.editor, api, pinned, now, timezone, menu, props.hubMenu],
   );
   return (
     <div className="grid items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">

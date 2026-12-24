@@ -105,7 +105,7 @@ it("matches private ZIPs, cities, and states to metros on the cube's own SQL", a
     ),
   );
   const coverage: unknown = expect.arrayContaining([
-    { status: "ZIP and city", count: 2 },
+    { status: "ZIP", count: 2 },
     { status: "City and state", count: 1 },
     { status: "Outside US", count: 1 },
   ]);

@@ -76,6 +76,8 @@ export interface Settings {
   /** A new icon or color, or null for the plain one. */
   readonly icon?: Look["icon"] | null;
   readonly color?: Look["color"] | null;
+  /** The folder to list it in, or null for none. */
+  readonly folder?: string | null;
   readonly visibility?: Visibility;
   readonly groups?: readonly string[];
   readonly owner?: string;
@@ -113,6 +115,17 @@ function setLook({ icon, color }: Pick<Settings, "icon" | "color">): Change {
       ...(color === undefined ? [] : [keyOf("color", color)]),
     ],
     message: plain("Set the icon of"),
+  };
+}
+
+function moveTo(folder: string | null): Change {
+  return {
+    open: toEdit,
+    keys: [keyOf("folder", folder)],
+    message: (app) =>
+      folder === null
+        ? `Take app "${app.title}" out of its folder`
+        : `Move app "${app.title}" to the folder "${folder}"`,
   };
 }
 
@@ -178,7 +191,7 @@ function archive(context: Context, archived: boolean): Change {
 
 /** The changes the settings name, in the order the menu lists them. */
 async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
-  const { title, description, icon, color, visibility, groups, owner, locked } = settings;
+  const { title, description, icon, color, folder, visibility, groups, owner, locked } = settings;
   const changes: Change[] = [];
   if (title !== undefined) {
     changes.push(rename(title));
@@ -188,6 +201,9 @@ async function changesOf(context: Context, id: string, settings: Settings): Prom
   }
   if (icon !== undefined || color !== undefined) {
     changes.push(setLook({ icon, color }));
+  }
+  if (folder !== undefined) {
+    changes.push(moveTo(folder));
   }
   if (visibility !== undefined) {
     changes.push(share(visibility, groups ?? []));
@@ -263,6 +279,12 @@ export const SettingsInput = {
   ),
   color: Type.Optional(
     Type.Union([Color, Type.Null()], { description: "A new color, or null for the plain one." }),
+  ),
+  folder: Type.Optional(
+    Type.Union([Type.String({ ...Title }), Type.Null()], {
+      description:
+        "The folder to list it in on the Apps page, by name, or null to take it out of its folder. Naming a new folder makes it, and one with no apps left is gone. app.list says which folder each app is in.",
+    }),
   ),
   visibility: Type.Optional(Visibility),
   groups: Type.Optional(
