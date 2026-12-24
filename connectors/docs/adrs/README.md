@@ -50,7 +50,7 @@ rules for implementing those choices.
 | 0037 | [Build marts in place in the serving warehouse](0037-build-marts-in-place-in-the-serving-warehouse.md) | Accepted; scheduling amended by 0044 and 0064; amended by 0079 |
 | 0038 | [Serve each client from DuckLake or Snowflake](0038-serve-each-client-from-ducklake-or-snowflake.md) | Accepted; extended by 0078; amended by 0096 |
 | 0039 | [Focus the toolkit on source pipelines](0039-focus-the-toolkit-on-source-pipelines.md) | Accepted; narrowed by 0049 |
-| 0040 | [Schedule sources by lane](0040-schedule-sources-by-lane.md) | Accepted; extended by 0063 and 0077 |
+| 0040 | [Schedule sources by lane](0040-schedule-sources-by-lane.md) | Accepted; extended by 0063 and 0077; amended by 0104 |
 | 0041 | [Publish source coverage from ingestion](0041-publish-source-coverage-from-ingestion.md) | Accepted; amended by 0061 |
 | 0042 | [Ship a contract with each release](0042-ship-a-contract-with-each-release.md) | Accepted; major-version rule amended by 0076 |
 | 0043 | [Let an orders lookback compare before it reads](0043-let-an-orders-lookback-compare-before-it-reads.md) | Superseded by 0058 |
@@ -87,7 +87,7 @@ rules for implementing those choices.
 | 0074 | [Run every after-upgrade step in one job](0074-run-every-after-upgrade-step-in-one-job.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0075 | [Rehearse raw upgrades](0075-rehearse-raw-upgrades.md) | Accepted |
 | 0076 | [Reserve major versions for shape changes](0076-reserve-major-versions-for-shape-changes.md) | Accepted; fix-only releases amended by 0082 |
-| 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089 |
+| 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089; amended by 0104 |
 | 0078 | [Keep a week of DuckLake history](0078-keep-a-week-of-ducklake-history.md) | Accepted; settle period amended in place (2026-12-06); amended by 0090 |
 | 0079 | [Build only what changed since the last build](0079-build-only-what-changed-since-the-last-build.md) | Accepted by the owner on 2026-12-06; amended by 0086 and 0093 |
 | 0080 | [Count a run as a load by its tag](0080-count-a-run-as-a-load-by-its-tag.md) | Accepted |
@@ -109,6 +109,7 @@ rules for implementing those choices.
 | 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
+| 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 
 ## Convention
 
