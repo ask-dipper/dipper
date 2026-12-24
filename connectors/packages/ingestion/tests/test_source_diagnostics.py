@@ -14,6 +14,7 @@ from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.ga4 import source as ga4
 from analytics_ingestion.google_ads import source as google
+from analytics_ingestion.kit.redaction import redact_response
 from analytics_ingestion.klaviyo import api as klaviyo
 from analytics_ingestion.meta_ads import graph as meta
 from analytics_ingestion.northbeam import source as northbeam
@@ -171,7 +172,7 @@ def test_klaviyo_hides_the_key_in_the_http_reason(
     monkeypatch.setattr(HTTPAdapter, "send", send)
     with pytest.raises(requests.HTTPError, match="403.*api/rows") as caught:
         _ = list(klaviyo.documents(klaviyo.rest_client(VALUE), "events"))
-    _safe(caught.value)
+    _safe_chain(caught.value)
 
 
 def _northbeam_failure(tmp_path: Path, match: str) -> ResourceExtractionError:
@@ -225,7 +226,35 @@ def test_northbeam_hides_the_poll_url_on_transport_failure(
     _ = FakeNorthbeam([[]], export_id=quote_plus(VALUE), poll_error=True).install(
         monkeypatch
     )
-    _safe_chain(_northbeam_failure(tmp_path, "poll"))
+    problem = _northbeam_failure(tmp_path, "poll failed: RequestException")
+    _safe_chain(problem)
+
+
+def test_northbeam_masks_only_the_secret_parts_of_a_file_link(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ = FakeNorthbeam(
+        [[]],
+        folder="2026-01-01/abc123",
+        signature="abc123&day=2026-01-01&X-Amz-SignedHeaders=sales",
+        header=["oops"],
+        pending=0,
+    ).install(monkeypatch)
+    problem = _northbeam_failure(tmp_path, "/2026-01-01/.*/sales-0.csv")
+    assert "abc123" not in str(problem)
+
+
+def test_a_body_nested_too_deeply_to_parse_is_still_masked() -> None:
+    deep = "[" * 200_000
+    response = _reply({})
+    response.raw = io.BytesIO(f'{deep}"{VALUE}"'.encode())
+    assert VALUE not in redact_response(response)
+
+
+def test_a_masked_body_keeps_its_letters() -> None:
+    said = redact_response(_reply({"message": f"Accès refusé {VALUE}"}))
+    assert "Accès refusé" in said
+    assert VALUE not in said
 
 
 def test_northbeam_masks_the_export_id_on_timeout(
@@ -290,7 +319,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "veracore": test_veracore_masks_an_issued_token_in_api_and_report_errors,
     }
     # Exemptions cover error bodies only. A default dlt/requests HTTP error
-    # hides the body but can still include the HTTP reason and request URL.
+    # quotes the reason phrase, which test_http_reasons.py covers, and the URL.
     without_diagnostics = {
         # SQL drivers, not HTTP responses.
         "bigquery",

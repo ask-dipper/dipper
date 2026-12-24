@@ -165,7 +165,6 @@ import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { statisticsCommands } from "./commands/stats.ts";
 import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
-import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { connectionList, connectionRevoke } from "./commands/connections.ts";
@@ -318,7 +317,6 @@ export const commands: readonly Command[] = [
   workspaceValidate,
   skillList,
   skillGet,
-  skillReference,
   skillPreview,
   skillPublish,
   skillRemove,

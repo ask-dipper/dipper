@@ -32,6 +32,7 @@ from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import RESTAPIConfig
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
@@ -160,7 +161,9 @@ def read(
                 location="header",
             ),
             "paginator": JSONLinkPaginator(next_url_path="nextPageUrl"),
-            "session": Client(request_timeout=REQUEST_TIMEOUT_SECONDS).session,
+            "session": retrying_session(
+                Client(request_timeout=REQUEST_TIMEOUT_SECONDS)
+            ),
         },
         "resources": [
             # One page of states, as rest_api reads a parent's pages.

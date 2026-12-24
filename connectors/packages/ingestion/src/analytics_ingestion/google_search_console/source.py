@@ -51,6 +51,7 @@ from analytics_ingestion.google_search_console.source_declaration import (
     SETTINGS as GOOGLE_SEARCH_CONSOLE,
 )
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.schema import columns
 from analytics_ingestion.kit.settings_file import json_value, text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
@@ -216,7 +217,11 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
         "processing_steps": [{"map": _appearance(site_url)}],
     }
     config: RESTAPIConfig = {
-        "client": {"base_url": BASE_URL, "auth": GoogleAuth(credentials)},
+        "client": {
+            "base_url": BASE_URL,
+            "auth": GoogleAuth(credentials),
+            "session": retrying_session(),
+        },
         "resources": [
             *(report(table, *spec) for table, spec in REPORTS.items()),
             _days(first, last),

@@ -176,7 +176,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   "guide.get": ["Read a task guide", "Reading a task guide"],
   "skill.list": ["Listed the skills", "Listing the skills"],
   "skill.get": ["Read a skill's steps", "Reading a skill's steps"],
-  "skill.reference": ["Read a plugin's standard files", "Reading a plugin's standard files"],
   "skill.preview": ["Checked a skill", "Checking a skill"],
   "skill.publish": ["Saved a skill", "Saving a skill"],
   "skill.remove": ["Removed a skill", "Removing a skill"],

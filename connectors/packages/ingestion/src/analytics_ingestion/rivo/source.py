@@ -41,6 +41,7 @@ from dlt.sources.helpers.rest_client.paginators import BaseReferencePaginator
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
@@ -88,6 +89,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
+            "session": retrying_session(),
             "auth": APIKeyAuth(
                 name="Authorization",
                 api_key=text_value(SETTINGS.read(env), "api_key"),
