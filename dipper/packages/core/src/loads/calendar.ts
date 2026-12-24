@@ -109,16 +109,19 @@ export function hasCustomTiming(calendar: Calendar | undefined, now: number): bo
   );
 }
 
+/** Whether steps of this many minutes stay evenly spaced from one hour to the next. */
+const fillsHour = (step: number): boolean => step > 0 && step < 60 && 60 % step === 0;
+
 /** Invert just the fixed presets the toolkit emits, never an arbitrary cron. */
 export function baseWindow(cron: string): CalendarWindow {
-  const parts = /^(\d+)(?:-59\/(5|15|30))? (\*|\d+) \* \* (\*|0)$/u.exec(cron);
-  if (!parts) {
+  const parts = /^(\d+)(?:-59\/(\d+))? (\*|\d+) \* \* (\*|0)$/u.exec(cron);
+  const [, at = "", step, hour, day] = parts ?? [];
+  if (!parts || (step !== undefined && !fillsHour(Number(step)))) {
     throw new CommandError(
       "invalid_input",
       "This schedule has no editable base time. Check the schedule in load.list.",
     );
   }
-  const [, at = "", step, hour, day] = parts;
   const start = `${hour === "*" ? "00" : String(hour).padStart(2, "0")}:${at.padStart(2, "0")}`;
   if (hour === "*") {
     return { start, everyMinutes: Number(step ?? 60) };

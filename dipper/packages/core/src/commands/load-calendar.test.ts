@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { dagsterPorts } from "../dagster/client.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import type { Context } from "../command.ts";
-import type { Calendar } from "../loads/calendar.ts";
+import { baseWindow, type Calendar } from "../loads/calendar.ts";
 import { calendarPlan } from "../loads/calendar-plan.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
@@ -178,5 +178,12 @@ it("masks credentials but preserves the exact audit setting on reload", async ()
     expect(!result.ok && result.reason).not.toMatch(/fake-login|fake-pass/);
   } finally {
     fake.close();
+  }
+});
+
+it("reads any step that fills an hour evenly from a schedule's cron line", () => {
+  expect(baseWindow("3-59/10 * * * *")).toEqual({ start: "00:03", everyMinutes: 10 });
+  for (const step of [0, 7, 60]) {
+    expect(() => baseWindow(`0-59/${String(step)} * * * *`)).toThrow("no editable base time");
   }
 });

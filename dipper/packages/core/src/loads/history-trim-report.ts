@@ -26,6 +26,12 @@ const TrimReady = Type.Object({
   receipt_run: Type.Optional(Type.String()),
 });
 
+/** What Dipper reads of a trim's report, by the label it has there. */
+export const TRIM_REPORT_LABELS: readonly string[] = Object.keys(TrimReady.properties);
+
+/** The label a refused trim's failure gives its kind under. */
+export const REFUSAL_KIND = "refusal_kind";
+
 export function warningsDigest(warnings: readonly string[]): string {
   return hashOf(JSON.stringify(warnings));
 }
@@ -70,9 +76,7 @@ export function ready(run: OneRun): Static<typeof TrimReady> {
   if (fields === undefined) {
     const reason = run.reason ?? "Wait for the trim to finish and report its result.";
     const code =
-      run.failure?.details?.["refusal_kind"] === "time_zone_mismatch"
-        ? "invalid_input"
-        : "conflict";
+      run.failure?.details?.[REFUSAL_KIND] === "time_zone_mismatch" ? "invalid_input" : "conflict";
     throw new CommandError(code, reason);
   }
   return fields;

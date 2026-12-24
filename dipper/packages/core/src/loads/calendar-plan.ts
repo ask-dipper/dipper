@@ -7,6 +7,7 @@ import { CommandError } from "../errors.ts";
 import { fileAt, fileLog } from "../repo/git.ts";
 import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 import { calendarPath, readCalendar, writeCalendar } from "./calendar-file.ts";
+import { intervalOf } from "./cadence.ts";
 import { baseWindow } from "./calendar.ts";
 import { resumeAt, possibleStarts, shortestGap, validateCalendar } from "./calendar-times.ts";
 import { calendarWords } from "./calendar-words.ts";
@@ -30,14 +31,6 @@ import {
 
 const PREFIX = "Change load schedules: ";
 export const RESTORE = "Restore schedules after failed verification: ";
-const MINUTES: Readonly<Record<string, number>> = {
-  every_5_minutes: 5,
-  every_15_minutes: 15,
-  every_30_minutes: 30,
-  hourly: 60,
-  daily: 1440,
-  weekly: 10080,
-};
 const invalid = (message: string) => new CommandError("invalid_input", message);
 const conflict = () =>
   new CommandError(
@@ -84,7 +77,7 @@ function find(
 
 function minimum(schedule: LoadSchedule): number {
   const key = schedule.cadence?.allowed[0];
-  const interval = key === undefined ? undefined : MINUTES[key];
+  const interval = key === undefined ? undefined : intervalOf(key);
   if (interval !== undefined) {
     return interval;
   }
