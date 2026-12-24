@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- The guide page [Use other services in chat](docs/guide/mcp-servers.md) now covers any MCP server instead of a few named services. It says how to tell whether one needs a sign-in, an app registered first, an API or service key, or nothing, and how to set up each. Upgrade step: none.
 - Breaking: `skill.reference` is gone. It gave a setup plugin's standard dbt models and cubes, and Dipper has shipped no such plugin since `shopify-sales` was retired, so it answered `not_found` for every skill. `source.remove` still refuses to turn off a source that the Shopify sales models use. Upgrade step: remove `skill.reference` from scripts, and ask Dipper to build the tables you need.
 - Breaking: Claude and ChatGPT no longer have `load.history.preview` on the analyst profile. It sizes a history load, which only the developer profile can start. Chat, the CLI and the developer profile keep it. Upgrade step: connect with the developer profile to size a history load over MCP.
 - A date filter set to **In the last** has an **Include today** box. It keeps today in the range when the filter also has a comparison, which used to stop at yesterday without saying so. Saved filters keep the dates they had. In an app's files and in commands, set `includeToday: true` beside `compare`. Each rule in the date filter's menu also has an icon. Upgrade step: none.
