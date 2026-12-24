@@ -11,6 +11,7 @@ import type { KeyChange } from "./edit.ts";
 import { findApp, openApp } from "./files.ts";
 import { Color, Icon, type Look, Title, Visibility, type App } from "@dipper/contracts";
 import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
+import { checkOwner, checkSharing } from "./validate.ts";
 
 export const COMMITS = "The change is committed to the client repo, like a publish.";
 
@@ -217,6 +218,32 @@ async function changesOf(context: Context, id: string, settings: Settings): Prom
   return changes;
 }
 
+/** The change with its checks in Cube, when it sets who sees the app or who owns it. */
+async function reviewed(
+  context: Context,
+  change: Change,
+  { visibility, groups = [], owner }: Settings,
+): Promise<Change> {
+  if (visibility === undefined && owner === undefined) {
+    return change;
+  }
+  const names =
+    visibility === undefined
+      ? accessNames(await readAccessFile(context.repoDir))
+      : await checkedGroups(context, visibility, groups);
+  return {
+    ...change,
+    review: async (app) => {
+      const { problems, restricted } =
+        visibility === undefined
+          ? { problems: [], restricted: [] }
+          : await checkSharing(app, context.cube, names);
+      const owned = owner === undefined ? [] : await checkOwner(app, context.cube, names);
+      return { problems: [...new Set([...problems, ...owned])], restricted };
+    },
+  };
+}
+
 /**
  * One change that makes every change the settings name, in one commit. Archiving or restoring
  * goes on its own, since an archived app changes in nothing else.
@@ -254,11 +281,7 @@ export async function settingsChange(
           keys: changes.flatMap(({ keys }) => keys),
           message: (app) => changes.map((each) => each.message(app)).join("; "),
         };
-  if (settings.visibility === undefined) {
-    return change;
-  }
-  const sharing = await checkedGroups(context, settings.visibility, settings.groups ?? []);
-  return { ...change, sharing };
+  return reviewed(context, change, settings);
 }
 
 /** What app.set takes beside the app: each setting, left out to keep it as it is. */
