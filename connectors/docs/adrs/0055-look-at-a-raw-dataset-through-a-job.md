@@ -6,6 +6,8 @@ Date: 2026-11-22
 
 Accepted by the owner on 2026-11-22, who chose it for developers only.
 Amended on 2026-12-06, when the owner chose to let it run on the local target.
+Amended by [0101](0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md):
+only a startable job with the `load` role names a dataset it may read.
 
 ## Context
 

@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 from typing import cast
 
-from analytics_client_config.run_tags import JOB_ROLE, RUN_LANE, STARTABLE
+from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STARTABLE
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
 
@@ -87,6 +87,16 @@ def test_only_the_project_build_is_offered_as_a_build() -> None:
         "dbt_check_drop": "maintenance",
         "dbt_model_drop": "maintenance",
     }
+
+
+def test_no_job_here_says_it_loads_raw_data() -> None:
+    """Loads carry both tags, and all of them are in ingestion (ADR 0101)."""
+    assert {
+        job.name
+        for job in defs().resolve_all_job_defs()
+        for tags in (job.tags, job.run_tags)
+        if tags.get(JOB_ROLE) == "load" or LOADS_RAW.keys() & tags.keys()
+    } == set()
 
 
 def test_the_jobs_record_matches_the_code() -> None:
