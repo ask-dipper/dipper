@@ -6,12 +6,13 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { EMPTY_JOB, EMPTY_REPORT_STEP } from "../loads/drop-runner.ts";
 import { actor } from "../loads/guard.ts";
-import { removedRows, reportOf, reviewedByCaller, runOfJob } from "../loads/reviewed-run.ts";
 import type { LoadRun } from "../loads/run.ts";
 import { type EmptiedTable, labelled } from "../loads/emptied.ts";
 import { EmptyPreview, EmptyStatus } from "../loads/table-empty.ts";
 import { Connection } from "../sources/schemas.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
+
+const REVIEW_MS = 15 * 60_000;
 
 const place = {
   source: Type.String({ description: "The source's name, as source.list gives it." }),
@@ -42,13 +43,27 @@ async function start(
   return drops.startEmpty(settings, actor(context), context.signal);
 }
 
+function countsIn(details: Readonly<Record<string, string>>): Record<string, number> {
+  const prefix = "removed:";
+  return Object.fromEntries(
+    Object.entries(details).flatMap(([name, count]) =>
+      name.startsWith(prefix) && /^\d+$/u.test(count)
+        ? [[name.slice(prefix.length), Number(count)] as const]
+        : [],
+    ),
+  );
+}
+
 async function statusOf(context: Context, id: string): Promise<EmptyStatus> {
-  const run = await runOfJob(context, id, EMPTY_JOB);
-  const details = reportOf(run, EMPTY_REPORT_STEP);
+  const run = await context.runs?.get(id, context.signal);
+  if (run?.job !== EMPTY_JOB) {
+    throw new CommandError("not_found", `Dagster has no ${EMPTY_JOB} run with that ID.`);
+  }
+  const details = run.reported?.find(({ step }) => step === EMPTY_REPORT_STEP)?.details;
   if (run.status !== "succeeded" || !Value.Check(Report, details)) {
     return { run, rows: {} };
   }
-  const rows = removedRows(details);
+  const rows = countsIn(details);
   const { source, table, mode } = details;
   const total = Object.values(rows).reduce((sum, count) => sum + count, 0);
   return { run, ...labelled(source), table, mode, rows, total };
@@ -84,6 +99,12 @@ const ApplyInput = Type.Object(
   { additionalProperties: false },
 );
 
+/** Whether the run ended within the time a review stands. */
+function recent(context: Context, { endedAt = "" }: EmptyStatus["run"]): boolean {
+  const age = context.now().getTime() - Date.parse(endedAt);
+  return age >= 0 && age <= REVIEW_MS;
+}
+
 /** Refuses unless this person reviewed this table's rows, just now. */
 async function reviewed(context: Context, ask: Static<typeof ApplyInput>): Promise<void> {
   const seen = await statusOf(context, ask.preview);
@@ -95,7 +116,8 @@ async function reviewed(context: Context, ask: Static<typeof ApplyInput>): Promi
   }
   const same =
     seen.source === ask.source && seen.connection === ask.connection && seen.table === ask.table;
-  if (!same || !reviewedByCaller(context, seen.run, seen.mode)) {
+  const mine = seen.run.startedBy === context.person.email && seen.mode === "preview";
+  if (!same || !mine || !recent(context, seen.run)) {
     throw new CommandError(
       "conflict",
       "Use a preview you ran in the last 15 minutes for this source and table.",

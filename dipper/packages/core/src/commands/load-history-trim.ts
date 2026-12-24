@@ -23,7 +23,6 @@ import {
 } from "../loads/history-trim-report.ts";
 import { TrimPreview, TrimStatus } from "../loads/history-trim.ts";
 import { configureTrim, trimSupport } from "../loads/history-trim-configuration.ts";
-import { reviewedByCaller } from "../loads/reviewed-run.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import type { Placement } from "../sources/placement.ts";
@@ -32,6 +31,7 @@ import { FOR_DEVELOPERS } from "./roles.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
+const REVIEW_MS = 15 * 60_000;
 async function trimOf(context: Context, load: string) {
   const found = await namedLoad(context, load);
   const history = await historiesOf(context).read(load, context.signal);
@@ -113,10 +113,13 @@ interface Confirm {
 
 function checkPreview(context: Context, confirm: Confirm, preview: OneRun) {
   const fields = ready(preview);
+  const age = context.now().getTime() - Date.parse(preview.endedAt ?? "");
   if (
-    !reviewedByCaller(context, preview, fields.mode) ||
+    preview.startedBy !== context.person.email ||
+    fields.mode !== "preview" ||
     fields.source !== confirm.source.label ||
-    fields.cutoff !== confirm.cutoff
+    fields.cutoff !== confirm.cutoff ||
+    !(age >= 0 && age <= REVIEW_MS)
   ) {
     throw new CommandError(
       "conflict",
