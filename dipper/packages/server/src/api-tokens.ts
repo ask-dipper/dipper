@@ -2,10 +2,10 @@
 // an MCP client such as Claude Code sends one as `Authorization: Bearer dipper_…`, to /mcp or the
 // web API, and reads Dipper as the token's owner. Dipper keeps only a hash of each token. The token
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
+import { accountId, EVERY_ROW, withOwners } from "./account-owners.ts";
 import { revokeAppGrants } from "./app-grants.ts";
 import { apiKey } from "@better-auth/api-key";
-import { CommandError } from "@dipper/core";
-import type { TokenDays, TokenInfo, TokenStore } from "@dipper/core";
+import { CommandError, type TokenDays, type TokenInfo, type TokenStore } from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -60,8 +60,6 @@ const Row = Type.Object({
 });
 type Row = Static<typeof Row>;
 
-const User = Type.Object({ id: Type.String(), email: Type.String() });
-
 function infoOf(row: Row, owner: string): TokenInfo {
   return {
     id: row.id,
@@ -74,18 +72,9 @@ function infoOf(row: Row, owner: string): TokenInfo {
   };
 }
 
-/** The id of the account with this email, if they have ever signed in. */
-async function userIdOf<Options extends BetterAuthOptions>(
-  context: AuthContext<Options>,
-  email: string,
-): Promise<string | undefined> {
-  return (await context.internalAdapter.findUserByEmail(email))?.user.id;
-}
-
 /**
- * The unexpired tokens, of one account or of everyone, oldest first, with their owners' emails.
- * A token whose owner access.yaml no longer lists is left out: it can't be used, and goes the
- * first time someone tries.
+ * The unexpired tokens, of one account or of everyone, oldest first, with their listed owners'
+ * emails (account-owners.ts).
  */
 async function listTokens<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
@@ -99,27 +88,11 @@ async function listTokens<Options extends BetterAuthOptions>(
       ...(userId === undefined ? [] : [{ field: "referenceId", value: userId }]),
     ],
     sortBy: { field: "createdAt", direction: "asc" },
+    limit: EVERY_ROW,
   });
-  if (rows.length === 0) {
-    return [];
-  }
   const parsed = rows.map((row) => Value.Parse(Row, row));
-  const ownerIds = [...new Set(parsed.map((row) => row.referenceId))];
-  const users: unknown[] = await context.adapter.findMany({
-    model: "user",
-    where: [{ field: "id", operator: "in", value: ownerIds }],
-  });
-  const emails = new Map(users.map((user) => Value.Parse(User, user)).map((u) => [u.id, u.email]));
-  const listed = new Set<string>();
-  for (const email of new Set(emails.values())) {
-    if (await isListed(email)) {
-      listed.add(email);
-    }
-  }
-  return parsed.flatMap((row) => {
-    const owner = emails.get(row.referenceId);
-    return owner !== undefined && listed.has(owner) ? [infoOf(row, owner)] : [];
-  });
+  const owned = await withOwners(context, isListed, parsed, (row) => row.referenceId);
+  return owned.map(({ row, owner }) => infoOf(row, owner));
 }
 
 /** Membership ended or restarted. Close every browser and CLI session and count the deleted API keys. */
@@ -154,7 +127,7 @@ export function tokenStore<Options extends BetterAuthOptions>(
 ): TokenStore {
   return {
     create: async (owner: string, name: string, days: TokenDays) => {
-      const userId = await userIdOf(await auth.$context, owner);
+      const userId = await accountId(await auth.$context, owner);
       if (userId === undefined) {
         // An operator's CLI can name someone who never has.
         throw new CommandError(
@@ -173,12 +146,12 @@ export function tokenStore<Options extends BetterAuthOptions>(
       if (owner === undefined) {
         return listTokens(context, isListed);
       }
-      const userId = await userIdOf(context, owner);
+      const userId = await accountId(context, owner);
       return userId === undefined ? [] : listTokens(context, isListed, userId);
     },
     revoke: async (id: string, owner?: string) => {
       const context = await auth.$context;
-      const userId = owner === undefined ? undefined : await userIdOf(context, owner);
+      const userId = owner === undefined ? undefined : await accountId(context, owner);
       if (owner !== undefined && userId === undefined) {
         return false;
       }

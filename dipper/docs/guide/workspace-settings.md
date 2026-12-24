@@ -1,29 +1,31 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
-own name, appearance, personal API tokens and sign-ins to outside services, and
+own name, appearance, personal API tokens, connected apps and sign-ins to outside services, and
 **Workspace**, where admins manage people, groups, scopes, AI models, API keys, alerts, MCP servers
 and monthly AI
 spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
-manage **Profile**, **Appearance**, **Tokens** and **MCP sign-ins**. The **Workspace** pages
-(**People**, **Groups and scopes**, **AI and API keys**, **All tokens**,
-**All alerts** and **Usage**) are for admins. Developers and admins can also open
-**MCP servers** and **Stack**.
+manage **Profile**, **Appearance**, **Tokens**, **Apps and devices** and **MCP sign-ins**. The
+**Workspace** pages (**People**, **Groups and scopes**, **AI and API keys**, **All tokens**,
+**All apps and devices**, **All alerts** and **Usage**) are for admins. Developers and admins can
+also open **MCP servers** and **Stack**.
 
 ## Your account settings
 
 Open your account menu in the top right corner and choose **Settings**:
 
 - **Profile:** Add or update your display name, check your sign-in email and see
-  your role, groups and workspace admins.
+  your role, groups and workspace admins. You can also ask Dipper in chat about
+  your role or to change your name. If chat masks email addresses, look in Profile
+  or run `dipper whoami` to see them.
 - **Appearance:** Switch between **Light**, **Dark** and **System** mode, and
   pick an accent color (**Coral**, **Tangerine**, **Forest**, **Ocean**,
   **Grape** or **Graphite**). Appearance applies to your current browser only.
@@ -31,6 +33,9 @@ Open your account menu in the top right corner and choose **Settings**:
   for local tools like Claude Code and [the `dipper` command in CI](terminal.md), or revoke tokens you no longer need. Each
   token is shown only once when you choose **Make token**, and can only read
   data you already have access to.
+- **Apps and devices:** See the apps you let act as you, such as Claude, and the
+  browsers and command lines you're signed in on. Choose **Disconnect** or
+  **Sign out** to end one at once, for example after losing a laptop.
 - **MCP sign-ins:** Sign in as yourself to the outside services your workspace
   added, such as Gorgias or Gmail, and choose what Dipper may do there for you.
   See [Use other services in chat](mcp-servers.md).
@@ -163,6 +168,8 @@ conversations:
   in chat to list everyone’s routines, or to pause or remove one. As with
   alerts, you see owners, schedules and spend, never private prompts or chat
   history.
+- **All apps and devices:** Review everyone's connected apps and sign-ins, and
+  end any of them.
 - **All tokens:** Review every active personal API token across the workspace
   and **Revoke** any that shouldn’t stay active.
 - **Usage:** Check this month’s spend against the **Workspace limit**, any

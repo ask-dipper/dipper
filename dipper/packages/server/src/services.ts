@@ -21,7 +21,7 @@ export interface ServiceParts {
   /** The MCP servers, which hold the sign-ins in progress. */
   readonly mcp: McpServers;
   /** Unset where nobody signs in. */
-  readonly signIn?: Pick<SignIn, "tokens" | "invites"> | undefined;
+  readonly signIn?: Pick<SignIn, "tokens" | "accounts" | "invites"> | undefined;
   /** What the in-app agent offers, read on each call: it opens with these services itself. */
   readonly agent: AgentPorts;
   /** Draws pages for view.screenshot. Unset, a headless browser does. */
@@ -56,6 +56,7 @@ export function servicesFor(
     capture,
     code: codeTools,
     tokens: signIn?.tokens,
+    accounts: signIn?.accounts,
     invites: signIn?.invites,
   });
 }

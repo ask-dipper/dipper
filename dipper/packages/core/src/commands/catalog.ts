@@ -94,7 +94,12 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     dagster: "List Dagster jobs, sensors, and assets.",
   }),
   ...cliTask("access", {
+    whoami: "Say who you are to Dipper and what you may do.",
     access: "Read people, roles, and groups.",
+    person: "Change your own name.",
+    token: "Make, list, and revoke personal API tokens.",
+    connection: "List and disconnect the apps that act as you, such as Claude.",
+    session: "List where you are signed in, and sign a browser or CLI out.",
     ai: "Read and choose the AI models the workspace uses, and manage their providers.",
     usage: "Read this month's AI model spend, and set where it stops.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
@@ -105,7 +110,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     command: "List command groups, a group's commands, and one command's details.",
   }),
   ...cliTask(undefined, {
-    token: "Make, list, and revoke personal API tokens.",
     code: "Run Python scripts over Dipper commands inside an offline sandbox.",
   }),
 ];

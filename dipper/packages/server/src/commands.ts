@@ -25,12 +25,15 @@ import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
 import type { Services } from "./services.ts";
+import type { SignIn } from "./sign-in.ts";
 
 /** What the server keeps between requests and hands to commands. */
 export interface Kept {
   /** Whether people sign in here, so a refusal can say to. */
   readonly signsIn: boolean;
   readonly services: Services;
+  /** Reads which sign-in a request came from. Unset where nobody signs in. */
+  readonly sessionIdOf?: SignIn["sessionIdOf"] | undefined;
 }
 
 /**
@@ -64,10 +67,14 @@ export async function contextOf(
   config: Config,
   person: RequestPerson,
   request: Request,
-  { signsIn, services }: Kept,
+  { signsIn, services, sessionIdOf }: Kept,
 ): Promise<Context> {
   const cli = request.headers["x-dipper-client"] === "cli";
-  return contextFor(config, person.email, surfaceOf(person, { cli, signsIn }), await services());
+  const surface = surfaceOf(person, { cli, signsIn });
+  return contextFor(config, person.email, surface, {
+    ...(await services()),
+    currentSession: async () => sessionIdOf?.(request.headers),
+  });
 }
 
 type PersonHandler = (

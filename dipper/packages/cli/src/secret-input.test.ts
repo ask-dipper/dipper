@@ -121,14 +121,20 @@ test("reads a JSON key from its file", async () => {
   expect(host.got.at(-1)?.body).toMatchObject({ values: { account: '{"private_key":"k"}' } });
 });
 
-test("a script gives the whole input, and a key on the command line gets a warning", async () => {
+test("a script gives the whole input, and a key on the command line is refused without quoting it", async () => {
   const { host, run } = await shop();
   const partial = await run(["source.key.set", '{"source":"shopify"}']);
   expect(partial.err).toContain("in a terminal to type the key");
   const input = { source: "shopify", confirmed: { file: "shopify.json", hosts: [] }, values: {} };
   const inline = await run(["source.key.set", JSON.stringify(input)]);
-  expect(inline.code).toBe(0);
-  expect(inline.err).toContain("your shell's history has it");
+  expect(inline.code).toBe(1);
+  expect(inline.err).toContain("--input-file");
+  for (const name of ["source.key.set", "ai.key.set", "mcp.secret.set"]) {
+    const bad = await run([name, "not-json-made-up-secret"]);
+    expect(bad.code).toBe(1);
+    expect(bad.err + bad.out).not.toContain("made-up");
+  }
+  expect(host.got).toHaveLength(0);
   const file = join(await mkdtemp(join(tmpdir(), "dipper-key-")), "input.json");
   await writeFile(file, JSON.stringify(input));
   expect((await run(["source.key.set", "--input-file", file])).err).toBe("");

@@ -1,6 +1,7 @@
 // A command's input: JSON on the command line, in a file, or on stdin.
 import { readFileSync } from "node:fs";
 import { isRecord } from "@dipper/core";
+import { takesSecret } from "./secret-input.ts";
 import type { Arguments } from "./arguments.ts";
 import { CallError, messageOf } from "./io.ts";
 
@@ -36,10 +37,10 @@ export function inputOf(args: Arguments): unknown {
 }
 
 function readInput({ values, positionals }: Arguments): unknown {
-  const [, text] = positionals;
+  const [name = "", text] = positionals;
   const file = values["input-file"];
   if (file === undefined) {
-    return parseInput(text, values.json === true);
+    return parseInput(text, values.json === true || takesSecret(name));
   }
   let read;
   try {

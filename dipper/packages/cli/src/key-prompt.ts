@@ -1,7 +1,7 @@
 // source.key.set at a terminal: asks for the key's fields one by one, hidden, then says where the
 // key goes, as the form in the app does (concept/connectors.md#the-key).
 import { readFileSync } from "node:fs";
-import { KeyForm, publicHostField } from "@dipper/core/browser";
+import { KeyForm, displayedHosts } from "@dipper/core/browser";
 import { readOf, type Caller, type Fields } from "./caller.ts";
 import { CallError } from "./io.ts";
 import { ask, confirmSave, type Terminal } from "./prompt.ts";
@@ -44,16 +44,6 @@ async function valueOf(field: Field, terminal: Terminal): Promise<string | undef
   }
 }
 
-/** The hosts as the person confirms them, with what they typed in place of "the store you enter". */
-function hostsFor(form: KeyForm, values: Readonly<Record<string, string>>): string[] {
-  return form.hosts.map((host) => {
-    const match = /^the (\w[\w ]*) you enter((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
-    const field = publicHostField(form.fields, match?.[1]?.replaceAll(" ", "_"));
-    const typed = field === undefined ? undefined : values[field.name];
-    return typed === undefined ? host : typed + (match?.[2] ?? "");
-  });
-}
-
 /** The whole input of source.key.set, with what the person types. */
 export async function askSourceKey(
   { source, connection }: Fields,
@@ -69,7 +59,7 @@ export async function askSourceKey(
       values[field.name] = value;
     }
   }
-  const hosts = hostsFor(form, values);
+  const hosts = displayedHosts(form, values);
   await confirmSave(
     terminal,
     `This writes ${form.file}, which ${form.sources.join(", ")} read${form.sources.length === 1 ? "s" : ""}. The key goes to ${hosts.join(", ")}.`,

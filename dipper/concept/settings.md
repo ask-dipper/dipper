@@ -7,6 +7,7 @@ Settings is one area with two halves, opened from the avatar menu. Everyone sees
 - **Profile.** Name, email, and avatar. The name can be changed here. The picture is the Google account's, and without one the avatar shows initials. The email comes from sign-in and can't be changed here. Role and groups are shown read-only, with the admin who can change them.
 - **Appearance.** Light, Dark, or System, and an accent color from tested presets. Both apply to this browser only. Chart palettes are the workspace's, set by admins.
 - **Tokens.** Personal API tokens ([external MCP](external-mcp.md)): create with a lifetime of 7, 30, or 90 days, see each once, see when each was last used, and revoke.
+- **Apps and devices.** The apps the person lets act as them, each with its website, what it may do, and a Disconnect button, and the browsers and CLIs they are signed in on, each with Sign out ([access](access.md#sign-ins-and-connected-apps)).
 - **MCP sign-ins.** The outside [MCP servers](mcp-servers.md) the workspace added. A person signs in to each as themselves, signs out, and tightens what its tools may do for them. A choice looser than the workspace's limit isn't possible.
 
 ## Workspace
@@ -26,5 +27,6 @@ Admins only, but for MCP servers and Stack. Each change commits to the client re
 - **Usage.** The month's AI model use against its fair-use amount and limit, and any overage. By person, it shows answers, cost, and the limit that holds for them, which an admin edits in the row ([models and usage](models-and-usage.md#caps)).
 - **All alerts.** Every person's [alerts](alerts.md#access) with owner, schedule, state, and last run, with Pause and Remove. Results stay with the owner.
 - **All tokens.** Every person's API tokens, with Revoke.
+- **All apps and devices.** Every person's connected apps and sign-ins, with Disconnect and Sign out.
 - **MCP servers.** The outside [MCP servers](mcp-servers.md) the chat can use: add one Dipper knows or any other by its address, change or remove it, and save its shared key or client secret, which nobody can read again. For each server, one setting covers the tools that only read and one covers the rest, and a single tool can have its own ([what may run](mcp-servers.md#what-may-run)). It shows the redirect address to register with a provider. Open to admins and developers.
 - **Stack.** The Dipper release and, when the workspace uses Pipelines, the pinned Pipelines version with update status and newer release notes (or unreleased changes for a nightly pin). Open to admins, developers, and Dipper's support account.

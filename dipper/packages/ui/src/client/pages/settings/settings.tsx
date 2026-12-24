@@ -6,6 +6,7 @@ import {
   CircleUserIcon,
   GaugeIcon,
   KeyRoundIcon,
+  MonitorSmartphoneIcon,
   LogInIcon,
   PaletteIcon,
   PlugIcon,
@@ -20,6 +21,7 @@ import { api as serverApi, type Session } from "../../api.ts";
 import { Rail } from "../../components/rail.tsx";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
+import { AccountAccessSection, type AccountAccessApi } from "./account-access.tsx";
 import { AllAlertsSection } from "./alerts.tsx";
 import { ApiSettingsSection } from "./api/page.tsx";
 import type { ApiSettingsApi } from "./api/page-state.ts";
@@ -37,6 +39,7 @@ import { UsageSection, type UsageApi } from "./usage.tsx";
 
 type SettingsApi = ProfileApi &
   TokenApi &
+  AccountAccessApi &
   UsageApi &
   AlertApi &
   PeopleApi &
@@ -59,7 +62,7 @@ interface SettingsSection {
   readonly Panel: (props: PanelProps) => ReactNode;
 }
 
-// Tokens belong to the signed-in person, not someone picked in development.
+// Tokens, connected apps, and sign-ins belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
 const manager = (session: Session): boolean => session.admin || session.role === "developer";
@@ -89,6 +92,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "account",
     offered: own,
     Panel: ({ api, session }) => <TokensSection api={api} admin={session.admin} />,
+  },
+  {
+    id: "devices",
+    label: "Apps and devices",
+    icon: MonitorSmartphoneIcon,
+    half: "account",
+    offered: own,
+    Panel: ({ api, session }) => <AccountAccessSection api={api} admin={session.admin} />,
   },
   {
     id: "mcp",
@@ -129,6 +140,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: (session) => admin(session) && own(session),
     Panel: AllTokensSection,
+  },
+  {
+    id: "all-devices",
+    label: "All apps and devices",
+    icon: MonitorSmartphoneIcon,
+    half: "workspace",
+    offered: (session) => admin(session) && own(session),
+    Panel: ({ api }) => <AccountAccessSection api={api} admin everyone />,
   },
   {
     id: "all-alerts",

@@ -1,5 +1,5 @@
 {
-  "access.edit": "21b863a7",
+  "access.edit": "f25736ed",
   "access.get": "18d95f8a",
   "access.list": "154d7868",
   "access.person.invite": "8d95857c",
@@ -72,6 +72,8 @@
   "code.run": "873424e2",
   "command.describe": "bf53a5b3",
   "command.list": "06ef50f3",
+  "connection.list": "18b96b91",
+  "connection.revoke": "9832a22e",
   "context.get": "28eaff29",
   "context.publish": "087a4800",
   "conversation.answer": "50191d10",
@@ -203,6 +205,7 @@
   "metric.list": "1fcffc66",
   "metric.set_wording": "a5e69902",
   "model.rename": "e0528579",
+  "person.name.set": "b3e35dd8",
   "pin.add": "f841b0ca",
   "pin.list": "fd95b4f6",
   "pin.remove": "f841b0ca",
@@ -225,6 +228,8 @@
   "run.logs": "56c16dbe",
   "run.wait": "c3a128ce",
   "segment.draft": "13a0fa35",
+  "session.list": "9a51a3af",
+  "session.revoke": "9832a22e",
   "skill.copy": "5a5dd403",
   "skill.create": "5ffa3050",
   "skill.delete": "bad2c22b",
@@ -290,5 +295,6 @@
   "warehouse.catalog": "997111a0",
   "warehouse.get": "ec23b897",
   "warehouse.query": "1f541989",
-  "web.read": "289d4da1"
+  "web.read": "289d4da1",
+  "whoami": "5b54dcf2"
 }

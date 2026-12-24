@@ -435,10 +435,6 @@ export const api = {
   signOut: async (): Promise<void> => {
     parsed(Type.Object({ success: Type.Literal(true) }), await auth("sign-out", {}));
   },
-  /** Renames the person who signed in. */
-  updateName: async (name: string): Promise<void> => {
-    await auth("update-user", { name });
-  },
   /**
    * Carries on an app's sign-in, from its signed request, once the person has signed in. Returns
    * where to send the browser: the consent page, or back to the app.

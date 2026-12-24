@@ -11,7 +11,7 @@ import {
   TYPESAFE_ORIGIN,
 } from "@dipper/core/browser";
 import { readOf, type Caller, type Fields } from "./caller.ts";
-import { CallError, complain, type Output } from "./io.ts";
+import { CallError, type Output } from "./io.ts";
 import { askSourceKey } from "./key-prompt.ts";
 import { askSecret, confirmSave, isTerminal, type Terminal } from "./prompt.ts";
 
@@ -85,6 +85,8 @@ const SECRETS = new Map<string, SecretCommand>([
   ["mcp.secret.set", { names: "server", holds: "secret", ask: askMcpSecret }],
 ]);
 
+export const takesSecret = (name: string): boolean => SECRETS.has(name);
+
 /** Where the secret is asked for. A script has no terminal to type it at. */
 function terminalOf(name: string, { streams, prompt, err }: Output): Terminal {
   const input = streams?.input;
@@ -111,9 +113,9 @@ export async function withSecret(
   const { names, holds, ask } = command;
   if (holds in input) {
     if (inArgument) {
-      complain(
-        io,
-        `the key is in this command line, so your shell's history has it. Leave out ${holds} to type it hidden, or use --input-file.`,
+      throw new CallError(
+        "invalid_input",
+        `Don't put a key in your shell's history. Leave out ${holds} to type it hidden, or use --input-file.`,
       );
     }
     return input;

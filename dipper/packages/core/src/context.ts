@@ -39,8 +39,7 @@ import { SkillsSettings } from "./skills/switch.ts";
 import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
-import type { Invites } from "./access/invites.ts";
-import type { TokenStore } from "./access/tokens.ts";
+import type { SignInServices } from "./access/accounts.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
 import { pipelineJobs } from "./sources/library.ts";
@@ -235,15 +234,13 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
 }
 
 /** What a surface hands contextFor beside the person: where to report bad drafts, stores, and services. */
-export interface ContextOptions {
+export interface ContextOptions extends SignInServices {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
   readonly stores?: CommandStores | undefined;
-  /** Personal API tokens, which sign-in keeps. */
-  readonly tokens?: TokenStore | undefined;
-  /** Invite emails and sign-ins, which sign-in keeps. */
-  readonly invites?: Invites | undefined;
+  /** Reads the ID of the sign-in the call came from. */
+  readonly currentSession?: Context["currentSession"];
   /** Pre-created web reader; defaults from config.outboundProxyUrl when unset. */
   readonly web?: WebReader | undefined;
   /** The process's MCP servers, which hold the sign-ins in progress. */
@@ -297,12 +294,20 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
   };
 }
 
+type SignInPorts = keyof SignInServices | "currentSession";
+
+/** Whether people sign in here, and what sign-in keeps, where the web server hands it over. */
+function signInOf(
+  { auth }: Config,
+  { tokens, accounts, invites, currentSession }: Pick<ContextOptions, SignInPorts>,
+): Pick<Context, "signsIn" | SignInPorts> {
+  return { signsIn: auth !== undefined, tokens, accounts, invites, currentSession };
+}
+
 function servicesOf(
   config: Config,
   {
     stores,
-    tokens,
-    invites,
     web,
     mcp,
     routineRunner,
@@ -311,12 +316,13 @@ function servicesOf(
     feedback,
     summaryWriter,
     served,
+    ...signIn
   }: ContextOptions,
 ): Pick<
   Context,
   | keyof CommandStores
-  | "tokens"
-  | "invites"
+  | "signsIn"
+  | SignInPorts
   | "web"
   | "mcp"
   | "routineRunner"
@@ -331,8 +337,7 @@ function servicesOf(
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    tokens,
-    invites,
+    ...signInOf(config, signIn),
     web: reader,
     mcp,
     routineRunner,
@@ -404,6 +409,7 @@ export async function contextFor(
     now,
     ...draftsOf(config.dataDir, options.report),
     ...servicesOf(config, options),
+    pickerEnabled: pickerIsOn(config),
     ...issuesOf(config),
     ...dagsterOf(config),
     sources: config.sources,

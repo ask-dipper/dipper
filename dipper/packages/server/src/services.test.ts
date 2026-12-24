@@ -30,6 +30,20 @@ afterEach(async () => {
   closeSignIns();
 });
 
+it("never lets chat on a picker stack rename the picked account", async () => {
+  const config = testConfig();
+  const { signIn } = await start();
+  const stores = memoryStores(() => undefined);
+  const { contextOf } = chatAgentOptions(config, stores, async () =>
+    Promise.resolve({ accounts: signIn.accounts }),
+  );
+  const context = await contextOf("sam@acme.com");
+  expect(await runCommand("person.name.set", { name: "Someone else" }, context)).toMatchObject({
+    ok: false,
+    error: { code: "forbidden" },
+  });
+});
+
 const ORIGIN = "https://acme.askdipper.com";
 /** An admin and a developer, so every surface offers the commands below. */
 const ADMIN = "dev@acme.com";

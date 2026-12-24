@@ -152,7 +152,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     }),
   );
   app.use(heldAnswerRoutes(whoIs));
-  const kept = { signsIn: signIn !== undefined, services };
+  const kept = { signsIn: signIn !== undefined, services, sessionIdOf: signIn?.sessionIdOf };
   app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({

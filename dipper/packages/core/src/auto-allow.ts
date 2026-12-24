@@ -97,6 +97,9 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Who gets in, and with what.
   "access.edit": NEVER,
   "access.person.invite": NEVER,
+  "person.name.set": JUDGE,
+  "connection.revoke": NEVER,
+  "session.revoke": NEVER,
   "token.create": NEVER,
   "token.revoke": NEVER,
   "source.key.set": NEVER,

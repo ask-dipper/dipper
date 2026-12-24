@@ -93,7 +93,10 @@ function DeveloperDisclosure(): ReactNode {
             Turn sources on or off, manage their tables, history loads, schedules and lake moves,
             and cancel runs.
           </li>
-          <li>Manage people, groups, scopes, routines, skills, Home settings and chart colors.</li>
+          <li>
+            Change your name, and manage people, groups, scopes, routines, skills, Home settings and
+            chart colors.
+          </li>
           <li>If you’re an admin, choose the workspace’s AI models and set its spending limits.</li>
         </ul>
       </div>

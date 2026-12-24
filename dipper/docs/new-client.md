@@ -290,6 +290,10 @@ the settings directory and its parent under trusted ownership. Only the owner ma
 without symbolic links or hard links to other files. Dipper refuses to save or remove credentials
 inside the client checkout.
 
+A developer can also enter a key at a terminal. `pnpm dipper --as dev@acme.com source.key.set '{"source":"shopify"}'`
+asks for each field, hides what is secret, and asks for a yes to the hosts. Use `--input-file` in a
+script. Never put a key in the command itself: the CLI refuses it, since shells keep their history.
+
 Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper` directory
 inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
 Pipelines doesn't need those notes. Check permissions on existing files without opening them.

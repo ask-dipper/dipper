@@ -217,13 +217,13 @@ describe("a CLI's credential", () => {
     expect(JSON.parse((await send("get-session")).body)).toBeNull();
     const { user } = await codesFor(site);
     expect((await send("device/approve", { userCode: user })).status).toBe(401);
-    expect((await send("update-user", { name: "Someone" })).status).toBe(401);
-    expect((await send("update-session", { cliScope: "write" })).status).toBe(401);
+    expect((await send("update-user", { name: "Someone" })).status).toBe(404);
+    expect((await send("update-session", { cliScope: "write" })).status).toBe(404);
     expect((await send("oauth2/consent", { accept: true })).status).toBeGreaterThanOrEqual(400);
-    expect((await send("revoke-sessions", {})).status).toBe(401);
+    expect((await send("revoke-sessions", {})).status).toBe(404);
     expect((await send("list-sessions")).status).toBe(404);
     expect((await send("api-key/create", { name: "x" })).status).toBe(404);
-    expect(await site.signIn.profileOf(bearer(token))).toBeUndefined();
+    expect(await site.signIn.emailOf(bearer(token))).toBeUndefined();
     expect(await site.signIn.cliPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
   });
 
@@ -237,7 +237,7 @@ describe("a CLI's credential", () => {
       { cliScope: "write" },
       { cookie },
     );
-    expect(raised.status).toBe(400);
+    expect(raised.status).toBe(404);
     expect(await site.signIn.cliPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
   });
 

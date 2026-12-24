@@ -131,6 +131,7 @@ export function devicePlugins(
 const Kept = Type.Object({
   user: Type.Object({ email: Type.String() }),
   session: Type.Object({
+    id: Type.String(),
     cliScope: Type.Union([Type.Literal("read"), Type.Literal("write")]),
     expiresAt: Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date),
   }),
@@ -174,5 +175,17 @@ export function cliSignInReader<Options extends BetterAuthOptions>(
       await context.internalAdapter.updateSession(token, { expiresAt: new Date(until) });
     }
     return { email, scope: found.session.cliScope };
+  };
+}
+
+/** Reads the ID of the sign-in in a CLI's Authorization header, which signs nobody in. */
+export function cliSessionIdReader<Options extends BetterAuthOptions>(auth: {
+  readonly $context: Promise<AuthContext<Options>>;
+}): (authorization: string | undefined) => Promise<string | undefined> {
+  return async (authorization) => {
+    const token = sessionTokenIn(authorization);
+    return token === undefined
+      ? undefined
+      : (await cliSessionOf(await auth.$context, token))?.session.id;
   };
 }

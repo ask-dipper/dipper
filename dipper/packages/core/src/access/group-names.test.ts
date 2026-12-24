@@ -67,7 +67,7 @@ describe("removeGroupIn", () => {
   it("refuses a policy line that names the group among others", () => {
     expect(removeGroupIn("model", CUBES, "brand", "model/cubes/m.yml")).toEqual({
       refused:
-        "The open cube in model/cubes/m.yml names brand among other groups in one access policy line. Change that line by hand first.",
+        "The open cube in model/cubes/m.yml names brand among other groups in one access policy line. Take brand out of that line first, with cube.edit.",
     });
   });
 

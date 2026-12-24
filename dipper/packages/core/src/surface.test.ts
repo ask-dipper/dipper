@@ -168,10 +168,12 @@ describe("the token store", () => {
         forbidden(NOT_SIGNED_IN),
       );
     }
-    expect(await runCommand("token.list", {}, contextAs("sam@acme.com", SESSION))).toEqual({
-      ok: true,
-      result: [],
-    });
+    for (const surface of [SESSION, CLI]) {
+      expect(await runCommand("token.list", {}, contextAs("sam@acme.com", surface))).toEqual({
+        ok: true,
+        result: [],
+      });
+    }
   });
 });
 

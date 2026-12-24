@@ -91,8 +91,8 @@ function feedsModel(surface: Surface): boolean {
 }
 
 /**
- * Whether the caller proved who they are well enough to reach tokens and source keys: signed in to
- * the web app, or on a CLI that may write. A personal token and `dipper login --read-only` only
+ * Whether the caller proved who they are well enough to reach tokens, sign-ins, connected apps, and source keys:
+ * signed in to the web app, or on a CLI that may write. A personal token and `dipper login --read-only` only
  * read, and the web app's picker is for looking at Dipper as someone else.
  */
 export function signedIn(surface: Surface): boolean {

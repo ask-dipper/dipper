@@ -28,6 +28,7 @@ import { CommandError, type ErrorCode } from "./errors.ts";
 import { describeErrors, describeKeys } from "./schema/describe.ts";
 import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
+import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
 import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
@@ -142,11 +143,19 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly pagesUrl?: string | undefined;
   /** The current instant. Tests pass a fixed one. */
   readonly now: () => Date;
+  /** Whether people sign in to this Dipper, even where sign-in's stores below aren't at hand. */
+  readonly signsIn?: boolean;
+  /** On this stack an agent's person may come from the local picker, not a sign-in. */
+  readonly pickerEnabled?: boolean;
   /**
    * Personal API tokens, which sign-in keeps. Unset where nobody signs in, and outside the web
    * server. The token commands also check the surface (signedIn in surface.ts).
    */
   readonly tokens?: TokenStore | undefined;
+  /** Names, connected apps, and sign-ins, which sign-in keeps. Unset where `tokens` is. */
+  readonly accounts?: AccountStore | undefined;
+  /** The ID of the sign-in this call came from, for session.list. Never its token. */
+  readonly currentSession?: (() => Promise<string | undefined>) | undefined;
   /**
    * Invite emails, and who has signed in, which sign-in keeps. Unset where nobody signs in, and
    * outside the web server.
