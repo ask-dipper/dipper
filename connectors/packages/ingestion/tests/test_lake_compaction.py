@@ -245,7 +245,6 @@ def test_compaction_job_tags_and_schedule_timing() -> None:
 
     assert job.tags.items() >= WORK_LANE.items()
     assert "analytics/startable" not in job.tags
-    assert job.tags.get("dagster/retry_on_asset_or_op_failure") == "false"
     assert schedule.job_name == JOB_NAME
     assert schedule.default_status == dg.DefaultScheduleStatus.RUNNING
     assert schedule.execution_timezone == "America/Denver"

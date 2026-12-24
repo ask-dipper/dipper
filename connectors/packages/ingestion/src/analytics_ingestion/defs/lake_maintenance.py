@@ -130,7 +130,12 @@ job = dg.JobDefinition(
         "Never runs beside a dbt build."
     ),
     executor_def=dg.in_process_executor,
-    tags={**WORK_LANE, **DBT_PROJECT, "dagster/max_runtime": str(MAX_SECONDS)},
+    tags={
+        **WORK_LANE,
+        **DBT_PROJECT,
+        "dagster/max_retries": "0",
+        "dagster/max_runtime": str(MAX_SECONDS),
+    },
 )
 
 

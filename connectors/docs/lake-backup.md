@@ -56,7 +56,7 @@ scripts/platform development compose exec -T ingestion python -m analytics_inges
 scripts/platform development compose exec -T ingestion python -m analytics_ingestion.backup freshness
 ```
 
-A crashed backup can leave the writer fenced. Identify the terminated
+A crashed backup can leave the writer fenced, and is not retried. Identify the terminated
 backup's Dagster run ID, or the hold owner printed by the CLI. Confirm its
 process has stopped. Restore access with the matching ID.
 

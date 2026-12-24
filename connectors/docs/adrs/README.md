@@ -112,6 +112,7 @@ rules for implementing those choices.
 | 0099 | [Finish interrupted dlt normalization](0099-finish-interrupted-dlt-normalization.md) | Accepted |
 | 0100 | [Keep audit starts on custom calendars](0100-keep-audit-starts-on-custom-calendars.md) | Accepted |
 | 0101 | [Keep a role tag and a raw-data tag on every load](0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md) | Accepted |
+| 0102 | [Retry a run only where its job opts in](0102-retry-a-run-only-where-its-job-opts-in.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 
 ## Convention

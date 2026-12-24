@@ -21,7 +21,25 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane() -> None:
     assert lanes.pop("dbt_history_trim_check") == "rules"
     assert lanes.pop("dbt_staging_owners") == "rules"
     assert lanes
-    assert set(lanes.values()) == {"work"}
+    elsewhere = {name for name, lane in lanes.items() if lane != "work"}
+    assert not elsewhere, (
+        f"{sorted(elsewhere)}: give each job WORK_LANE, or give it CHECK_LANE or "
+        "RULES_LANE (analytics_client_config.run_tags) and name it above"
+    )
+
+
+def test_only_the_docs_job_is_ever_run_again() -> None:
+    # The instance relaunches no run, unless its job says so (ADR 0102). The
+    # jobs that delete say no themselves, whatever the instance.
+    retries = {
+        job.name: {k: v for k, v in (job.tags or {}).items() if "retr" in k}
+        for job in defs().jobs or []
+    }
+    assert {name: tags for name, tags in retries.items() if tags} == {
+        "dbt_docs": {"dagster/max_retries": "2"},
+        "dbt_check_drop": {"dagster/max_retries": "0"},
+        "dbt_model_drop": {"dagster/max_retries": "0"},
+    }
 
 
 def test_the_build_and_the_docs_job_never_overlap() -> None:
