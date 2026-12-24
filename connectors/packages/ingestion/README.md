@@ -195,7 +195,8 @@ If a cutoff is saved but the deletion is not verified, loads pause for that
 source. Once its apply run ends, review the saved cutoff again before retrying.
 A committed warehouse receipt prevents a later configuration from lowering or
 removing the cutoff, until `source_drop` deletes the source. Keep a Dipper
-Connectors version that understands `retain_from` after the setting is saved; older versions can refuse to load the configuration.
+Connectors version that understands `retain_from` after the setting is saved;
+older versions can refuse to load the configuration.
 
 ## Deleting a source turned off
 

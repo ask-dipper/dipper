@@ -6,10 +6,10 @@ tool such as Dipper, starts ``source_drop`` with the ``source``'s name: a
 source of the toolkit's (``klaviyo``), a named SQL connection
 (``bigquery.<name>`` or ``snowflake.<name>``), or a client pipe the client
 repository has or once had. The job deletes the raw dataset, the toolkit's
-staging views of it, dlt's state, the source's coverage records and its assets'
-materializations;
-for a pipe also its check scratch ``check_<name>``; on the local target the
-source's DuckDB file (``source_data``). It refuses a name it doesn't know, a
+staging views of it, dlt's state, the source's coverage records and history
+trim receipts, and its assets' materializations; for a pipe also its
+check scratch ``check_<name>``; on the local target the source's DuckDB file
+(``source_data``). It refuses a name it doesn't know, a
 source client.yaml turns on, and a source a run of whose jobs is queued or
 running. Run again, it finds nothing and says so.
 """
@@ -174,11 +174,11 @@ job = dg.JobDefinition(
     graph_def=dg.GraphDefinition(name=JOB_NAME, node_defs=[drop_source]),
     description=(
         "Delete what a source turned off left: its raw dataset, the "
-        "toolkit's staging views of it, dlt's state, its coverage records and "
-        "its assets' materializations; for a client pipe also its check "
-        "scratch. Refuses a name the toolkit doesn't know, a source client.yaml "
-        "turns on, and a source with a run queued or running. Run again, it "
-        "finds nothing to drop and says so."
+        "toolkit's staging views of it, dlt's state, its coverage records, "
+        "its history trim receipts and its assets' materializations; for a client "
+        "pipe also its check scratch. Refuses a name the toolkit doesn't "
+        "know, a source client.yaml turns on, and a source with a run queued or "
+        "running. Run again, it finds nothing to drop and says so."
     ),
     executor_def=dg.in_process_executor,
     tags={
