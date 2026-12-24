@@ -20,8 +20,6 @@ export function settingsForSourceAdd(preset: Preset): readonly string[] {
 export interface Turning {
   /** How often its schedule runs, for a preset with one. */
   readonly cadence?: string | undefined;
-  /** Where its schedule's runs start, for a preset whose schedule takes a start. */
-  readonly start?: string | undefined;
   /** Where its history starts, for a preset that takes one. */
   readonly historyStart?: string | undefined;
   /** Its other settings, such as Loop Returns' shop_id or a BigQuery connection's tables. */
@@ -49,7 +47,7 @@ function otherSettings(preset: Preset, settings: Readonly<Record<string, unknown
     if (OWN.has(name)) {
       throw new CommandError(
         "invalid_input",
-        `Give ${name === "schedule" ? "the schedule as cadence and start" : "history_start as historyStart"}, not in settings.`,
+        `Give ${name === "schedule" ? "the schedule as cadence" : "history_start as historyStart"}, not in settings.`,
       );
     }
     if (!preset.settings.includes(name)) {
@@ -82,39 +80,17 @@ function cadenceFor(preset: Preset, asked: string | undefined): string | undefin
   return chosen;
 }
 
+/** A first schedule, as client.yaml holds it. */
 export interface ScheduleBlock {
-  readonly start?: string;
   readonly refresh: string;
 }
 
-/** The first schedule follows the preset's shape. Default the start to the current whole second. */
-export function scheduleBlock(
-  preset: Preset,
-  cadence: string,
-  start: string | undefined,
-  now: () => Date,
-): ScheduleBlock {
-  const first =
-    start ??
-    now()
-      .toISOString()
-      .replace(/\.\d{3}Z$/u, "Z");
-  return {
-    ...(preset.schedule.includes("start") ? { start: first } : {}),
-    refresh: cadence,
-  };
-}
-
 /** The source's block in client.yaml: its settings, schedule, and history start, or null for none. */
-export function blockOf(
-  preset: Preset,
-  turning: Turning,
-  now: () => Date,
-): Record<string, unknown> | null {
+export function blockOf(preset: Preset, turning: Turning): Record<string, unknown> | null {
   const cadence = cadenceFor(preset, turning.cadence);
   const block: Record<string, unknown> = { ...otherSettings(preset, turning.settings) };
   if (preset.settings.includes("schedule") && cadence !== undefined) {
-    block["schedule"] = scheduleBlock(preset, cadence, turning.start, now);
+    block["schedule"] = { refresh: cadence } satisfies ScheduleBlock;
   }
   if (turning.historyStart !== undefined) {
     if (!preset.settings.includes("history_start")) {

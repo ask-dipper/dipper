@@ -37,8 +37,8 @@ sources:
       billing_project: acme-old # moves in May
       location: US
       tables:
-        orders: { mode: snapshot }
-        refunds: { mode: snapshot }
+        orders: { keep_history: false }
+        refunds: { keep_history: false }
   loop_returns:
     shop_id: gid://shopify/Shop/1
     history_start: "2025-01-01T00:00:00Z"
@@ -208,14 +208,14 @@ test("A change waits for a run, and is put back when Dagster refuses it.", async
 
 test("source.table.set changes one table, and guards how its rows are kept.", async () => {
   const { context, clientYaml } = await setup();
-  const input = { ...VENDOR, table: "orders", settings: { mode: "scd2" } };
+  const input = { ...VENDOR, table: "orders", settings: { keep_history: true } };
   holds("orders");
   expect(await runCommand("source.table.set", input, context)).toMatchObject(
-    refusal("mode says which data orders of bigquery.vendor holds", "conflict"),
+    refusal("keep_history says which data orders of bigquery.vendor holds", "conflict"),
   );
   holds("refunds");
   expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
-  expect(await clientYaml()).toBe(YAML.replace("mode: snapshot", "mode: scd2"));
+  expect(await clientYaml()).toBe(YAML.replace("keep_history: false", "keep_history: true"));
   for (const [key, message] of [
     ["schedule.refresh", "load.cadence.set"],
     ["header_aliases.Name", "Give the whole of header_aliases"],
