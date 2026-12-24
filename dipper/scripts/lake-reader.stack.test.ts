@@ -27,7 +27,7 @@ const MODEL = `cubes:
   - name: orders
     sql_table: lake.marts.fct_orders
     measures: [{ name: count, type: count }]
-    dimensions: [{ name: order_id, sql: order_id, type: string, primary_key: true, public: true }]
+    dimensions: [{ name: order_name, sql: order_name, type: string, primary_key: true, public: true }]
 `;
 
 /** An offset whose Cube port is free, high enough to stay clear of stacks people run. */
@@ -97,7 +97,7 @@ it("switches to checked files, holds back from ones that fail, and runs again", 
       `DIPPER_PORT_OFFSET=${String(await freeOffset())}`,
       `DIPPER_LAKE_VOLUME=${first}`,
       `DIPPER_LAKE_NETWORK=${name}`,
-      'DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"limit":1}',
+      'DIPPER_READY_QUERY={"dimensions":["orders.order_name"],"limit":1}',
     ].join("\n")}\n`,
     { mode: 0o600 },
   );
