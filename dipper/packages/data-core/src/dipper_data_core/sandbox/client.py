@@ -24,8 +24,26 @@ class CommandFailedError(Exception):
         self.code = code
 
 
+class Index(Protocol):
+    """The labels of a frame's rows, such as the groups of a groupby."""
+
+    @property
+    def names(self) -> Sequence[object]:
+        """A name per level, or None for a level without one."""
+        ...
+
+    def to_frame(self, *, index: Literal[False]) -> Frame:
+        """The labels as a frame of their own, one column per level."""
+        ...
+
+
 class Frame(Protocol):
     """A table such as a pandas DataFrame, which gives its rows as records."""
+
+    @property
+    def index(self) -> Index:
+        """The labels of its rows, which its records leave out."""
+        ...
 
     def to_dict(self, *, orient: Literal["records"]) -> Sequence[Mapping[str, object]]:
         """One mapping per row, keyed by column name."""
@@ -127,8 +145,17 @@ def _column(name: str, values: list[object]) -> Column:
     return Column(name=name, title=name, type=kind)
 
 
+def _records(frame: Frame) -> Sequence[Mapping[str, object]]:
+    """The frame's rows, with the labels of a named index first. A column of the same name wins."""
+    rows = frame.to_dict(orient="records")
+    if all(name is None for name in frame.index.names):
+        return rows
+    labels = frame.index.to_frame(index=False).to_dict(orient="records")
+    return [{**label, **row} for label, row in zip(labels, rows, strict=True)]
+
+
 def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
-    found = table if isinstance(table, Sequence) else table.to_dict(orient="records")
+    found = table if isinstance(table, Sequence) else _records(table)
     records = [{str(name): _plain(value) for name, value in row.items()} for row in found]
     names = list(dict.fromkeys(name for record in records for name in record))
     columns = [_column(name, [record.get(name) for record in records]) for name in names]

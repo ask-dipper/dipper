@@ -108,6 +108,46 @@ dipper.answer(table=frame)
     ]
 
 
+@pytest.mark.parametrize(
+    ("table", "rows"),
+    [
+        (
+            "frame.groupby('channel')[['sales']].sum()",
+            [{"channel": "pos", "sales": 4}, {"channel": "web", "sales": 3}],
+        ),
+        (
+            "frame.groupby(['channel', 'day'])[['sales']].sum().head(2)",
+            [{"channel": "pos", "day": 2, "sales": 4}, {"channel": "web", "day": 1, "sales": 1}],
+        ),
+        (
+            "frame.set_index('channel').head(1).set_axis(pd.CategoricalIndex(['a', 'b']), axis=1)",
+            [{"channel": "web", "a": 1, "b": 1}],
+        ),
+        (
+            "frame.set_index('channel', drop=False).head(1)",
+            [{"channel": "web", "day": 1, "sales": 1}],
+        ),
+        ("frame.head(1)", [{"channel": "web", "day": 1, "sales": 1}]),
+    ],
+    ids=["group", "two levels", "categorical columns", "index kept as a column", "unnamed"],
+)
+def test_a_table_keeps_the_labels_in_a_named_index(
+    table: str, rows: list[dict[str, JsonValue]], tmp_path: Path
+) -> None:
+    code = f"""
+import pandas as pd
+import dipper
+
+frame = pd.DataFrame({{"channel": ["web", "web", "pos"], "day": [1, 2, 2], "sales": [1, 2, 4]}})
+dipper.answer(table={table})
+"""
+    _calls, end = _run(code, [], tmp_path)
+    assert end.error is None
+    assert end.table is not None
+    assert end.table.rows == rows
+    assert [column.name for column in end.table.columns] == list(rows[0])
+
+
 def test_a_failed_call_raises_and_the_traceback_ends_the_run(tmp_path: Path) -> None:
     code = """
 import dipper
