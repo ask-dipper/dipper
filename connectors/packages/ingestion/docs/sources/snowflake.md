@@ -72,6 +72,9 @@ can ship in parts, `[order_id, line_id]` can collapse distinct shipments;
 include `shipment_id` when it identifies each shipment of that line. A row
 number can change on replay, and taking the latest row can lose a shipment.
 
+In the Heap share, `shopify_events_placed_order` can record an order under
+two sessions. Use `[session_id, event_id]`, not `event_id` alone.
+
 Table names are lowercase, as `client.yaml` requires; Snowflake stores
 unquoted names uppercase, and the driver matches either. A table created with
 a quoted mixed-case name cannot be listed. `database`, `schema` and

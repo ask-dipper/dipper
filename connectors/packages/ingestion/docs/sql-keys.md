@@ -22,6 +22,17 @@ have that property. A line can ship in two boxes.
    snapshot preserves repeated rows. A generated row number can change on
    replay; choosing the newest row can discard a legitimate shipment.
 
+For example, check the proposed shipment key at the source. This query
+returns repeated keys and keys with a missing component, even on a single row:
+
+```sql
+select order_id, line_id, shipment_id, count(*) as row_count
+from shipments
+group by order_id, line_id, shipment_id
+having count(*) > 1
+    or order_id is null or line_id is null or shipment_id is null;
+```
+
 ## Reproduction
 
 In the ingestion check image run
