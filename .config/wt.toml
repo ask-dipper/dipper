@@ -7,4 +7,5 @@ dependencies = "cd dipper && pnpm install --frozen-lockfile"
 connectors = "sh connectors/scripts/worktree-setup.sh {{ primary_worktree_path }}"
 
 [pre-merge]
-checks = "cd dipper && pnpm check"
+# The quick checks only. CI runs the test suites after the merge.
+checks = "cd dipper && pnpm check-fast && pnpm check:lint && pnpm check:types"
