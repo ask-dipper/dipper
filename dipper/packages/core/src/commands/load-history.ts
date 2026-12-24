@@ -15,7 +15,7 @@ import {
   type HistoryDays,
   type HistorySpan,
 } from "../loads/history.ts";
-import { historyPlan } from "../loads/history-plan.ts";
+import { firstHistorySpan, historyPlan } from "../loads/history-plan.ts";
 import { actor, historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
@@ -171,6 +171,7 @@ export const loadHistoryPreview = defineCommand({
       result: {
         load,
         ...span,
+        suggested: firstHistorySpan(days),
         days: plan.days,
         runs: plan.runs,
         perRun: days.perRun,

@@ -18,7 +18,7 @@ Expected usage: client staff open Dipper on a laptop or desktop for regular dash
 Principles:
 
 - Text-native and portable by default. Clients own their published work as human-readable files in Git. Prefer the format the underlying tool already reads, such as Cube YAML or dbt SQL, over a Dipper-only copy. When files alone aren't enough to reuse the work, document what else it needs, including [access rules and runtime settings](concept/metrics.md#portability).
-- Agentic from the start. Every action is a typed command callable from the CLI.
+- Agentic from the start. Everything Dipper does is a typed command the CLI runs, on this machine or against a hosted Dipper. The web app, chat, and external MCP are surfaces on top of those commands, and `pnpm check:cli` fails when something is reachable only from one of them ([command registry](concept/commands.md#the-cli)).
 - Commands are the only way to change a workspace. Code the agent writes runs in a [sandbox](concept/sandbox.md) and calls the same commands.
 - [Three equally valid setups](concept/data-stack.md#who-runs-the-stack): the client runs its data stack, shares the work with Dipper, or manages the whole stack through Dipper. A client can keep any of the three indefinitely.
 - Aim to make every data operation available in Dipper, without requiring clients to hand over control. Dipper changes the warehouse only by starting a named job the connected stack exposes, saying what to do and never how. What can't be undone requires the developer role, the person's confirmation, and a refusal while something still uses it ([data stack](concept/data-stack.md)).

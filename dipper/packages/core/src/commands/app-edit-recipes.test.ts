@@ -96,6 +96,15 @@ describe("document.metric.insert", () => {
         insert,
       ]),
     );
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "review",
+      draft: true,
+      detail: true,
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: { inlineDatasets: ["metric_orders_count"] },
+    });
     expect(result).toMatchObject({
       app: {
         datasets: { metric_orders_count: { measures: ["orders.count"] } },

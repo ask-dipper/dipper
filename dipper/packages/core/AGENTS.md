@@ -62,6 +62,9 @@ rules apply here too.
 
 - Write it with `defineCommand` in `src/commands/`, give it a role and a TypeBox input, and add it
   to `commands` in `src/registry.ts`. The CLI, web, chat, and MCP pick it up from there.
+- Every command runs from the CLI, and anything a page shows that it worked out comes from a command
+  too. A refusal names the command that helps, never a file to edit or the web app. `pnpm check:cli`
+  enforces this ([command conventions](../../docs/command-conventions.md#everything-is-a-command)).
 - Name it `<group>.<verb>`. A group the agent's command sets don't name is listed in every chat
   prompt, so add new groups to a set in `packages/agent/src/sections/sets.ts`.
 - `dipper --help` prints its description, and the agent's command list shows the first sentence.

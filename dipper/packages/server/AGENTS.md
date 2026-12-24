@@ -33,6 +33,9 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 
 - A new thing a page needs from the server is a command in `packages/core`, called through the
   client's `api.ts`, not a new server route. *(advice)*
+- `src/routes.ts` lists every address the server answers with the commands it carries, or why it has
+  none. A route parses, calls `runCommand`, and sends the reply, and never changes a store itself.
+  *(check: `scripts/checks/cli.ts`)*
 - Import nothing from `packages/ui`. A test that checks client code belongs in `packages/ui`.
   *(check: `dependency-cruiser.config.js`)*
 - Only `src/sign-in.ts` opens Postgres itself; every other store comes from `@dipper/core`.

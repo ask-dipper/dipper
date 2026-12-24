@@ -102,6 +102,11 @@ export const HistoryPreview = Type.Object(
   {
     load: Type.String({ description: "The load's name." }),
     ...Span.properties,
+    suggested: {
+      ...Span,
+      description:
+        "The range the form suggests, from the first gap (or first day) through the last day. The plan above uses the requested range.",
+    },
     days: Type.Integer({ description: "How many days it would load." }),
     runs: Type.Integer({ description: "How many runs Dagster would make." }),
     perRun: Type.Integer({ description: "The most days one run loads." }),

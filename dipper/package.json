@@ -58,6 +58,7 @@
     "check:clones": "node scripts/checks/clones.ts",
     "check:imports": "depcruise --config dependency-cruiser.config.js packages scripts",
     "check:boundary": "node scripts/checks/boundary.ts",
+    "check:cli": "node scripts/checks/cli.ts",
     "check:suppressions": "node scripts/checks/suppressions.ts",
     "check:vendor": "node scripts/checks/vendor.ts",
     "check:test-files": "node scripts/checks/test-files.ts",
@@ -69,7 +70,7 @@
     "check:links": "remark . --frail --quiet --no-config --use remark-validate-links=repository:false ../README.md ../AGENTS.md ../.github && node scripts/checks/agents-md.ts ..",
     "check:shell": "git ls-files -z -co --exclude-standard -- '*.sh' '.githooks/*' ':/.githooks/*' ':!:prototypes/**' | xargs -0 shellcheck",
     "check:secrets": "gitleaks git --redact --no-banner ..",
-    "fix": "prettier --write --config .prettierrc.json . ../.github && oxlint --fix && uv run --locked ruff format && uv run --locked ruff check --fix && node scripts/checks/suppressions.ts --tighten && node scripts/checks/boundary.ts --tighten && node scripts/checks/vendor.ts --tighten"
+    "fix": "prettier --write --config .prettierrc.json . ../.github && oxlint --fix && uv run --locked ruff format && uv run --locked ruff check --fix && node scripts/checks/suppressions.ts --tighten && node scripts/checks/boundary.ts --tighten && node scripts/checks/vendor.ts --tighten && node scripts/checks/cli.ts --tighten"
   },
   "devDependencies": {
     "@dipper/agent": "workspace:*",

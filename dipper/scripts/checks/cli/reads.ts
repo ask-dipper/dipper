@@ -1,0 +1,50 @@
+// The members of stores and of a command's ports (packages/core/src/command.ts) that only read.
+// Every other member counts as a change, so a new one does until it is listed here.
+
+const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
+  // Kept in the database.
+  AlertStore: ["get", "list", "runs"],
+  CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
+  FeedbackStore: ["rated", "review"],
+  HomeMetricStore: ["all", "get", "getRange"],
+  HomeMirror: ["close", "get", "refreshedAt"],
+  HomeOfferStore: ["list"],
+  McpChoiceStore: ["list"],
+  McpVault: ["get"],
+  PinStore: ["list"],
+  RoutineStore: ["get", "list", "runs", "waiting"],
+  TokenStore: ["list"],
+  UsageLedger: ["conversation", "hostSpend", "spend"],
+  UsageLog: ["opened"],
+  // Kept in files.
+  AiKeys: ["hasServerKey", "open", "openFrom", "status"],
+  AttachedFiles: ["read"],
+  HeldLimit: ["read"],
+  Runs: ["active", "get", "history", "logs", "peek"],
+  Store: ["get", "list"],
+  // Answered by another service.
+  AiCatalog: ["find", "known"],
+  CheckJob: ["latest"],
+  Conversations: ["seesImages", "thinking"],
+  DagsterReads: ["assets", "jobs"],
+  HistoryTrims: ["finishedTrimApplies", "latestTrim", "trimRevisions"],
+  Invites: ["signedIn"],
+  LoadHistories: ["get", "read"],
+  LoadRunner: ["list", "locations"],
+  Lookups: ["read"],
+  McpServers: ["icon", "provider", "secret", "status", "tools"],
+  PipeChecks: ["latest"],
+  RoutineRunner: ["hasConversation"],
+  WebReader: ["read"],
+  // Functions of the process itself.
+  Context: [
+    ...["bundleCustomApp", "capture", "chartResult", "checkCode", "drawCheck"],
+    ...["now", "onCodeAsks"],
+  ],
+  OpenStores: ["close", "settled"],
+};
+
+/** Each member that only reads, such as PinStore.list. */
+export const READS: ReadonlySet<string> = new Set(
+  Object.entries(BY_OWNER).flatMap(([owner, names]) => names.map((name) => `${owner}.${name}`)),
+);

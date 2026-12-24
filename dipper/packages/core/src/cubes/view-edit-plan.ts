@@ -40,7 +40,7 @@ type Seen = ReadonlyMap<string, Kind>;
 type SeenBy = ReadonlyMap<string, Seen>;
 
 const NO_COMMAND =
-  "A view written in JavaScript, or in a file with Jinja, is changed in the client repo: Dipper has no command for that yet.";
+  "cube.view.edit supports plain YAML views only. It can't edit JavaScript views or files with Jinja.";
 
 /** The views a model file's text holds, by name, and the rest of the file. */
 function sideOf(file: string, text: string): { views: Map<string, Fields>; rest: Fields } {

@@ -513,9 +513,9 @@ export const api = {
       { app, component, ...from(draft), ...(reads === undefined ? {} : { reads }) },
       ComponentBundleResult,
     );
-    const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}`;
+    const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}/frame`;
     const query = `v=${encodeURIComponent(hash)}${draft === true ? "&draft=1" : ""}`;
-    return { hash, options, frameUrl: `${path}/frame?${query}` };
+    return { hash, options, frameUrl: `${path}?${query}` };
   },
   runCustomDataset: async (
     app: string,
