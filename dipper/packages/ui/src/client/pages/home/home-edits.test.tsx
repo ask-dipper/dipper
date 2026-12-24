@@ -153,3 +153,25 @@ it("keeps the newest text when two saves of a note fail together", async () => {
   await screen.findByText("Couldn’t reach Dipper.");
   expect(screen.getByDisplayValue("First and second")).toBeDefined();
 });
+
+it("moves a shortcut past a larger widget with the keyboard, and saves nothing at the edge", async () => {
+  const layout: HomeLayout = {
+    ...sampleLayout(),
+    items: [
+      { id: "pin", kind: "app", target: "weekly-sales", x: 3, y: 0, w: 1, h: 1 },
+      { id: "memo", kind: "note", text: "", x: 4, y: 0, w: 2, h: 2 },
+    ],
+  };
+  const { api, sent, mend } = broken(layout);
+  mend();
+  show(api);
+  const shortcut = await screen.findByRole("button", { name: "Weekly sales app" });
+  fireEvent.keyDown(shortcut, { key: "ArrowUp", altKey: true });
+  expect(sent).toEqual([]);
+  fireEvent.keyDown(shortcut, { key: "ArrowRight", altKey: true });
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  expect(placeOf(shortcut)).toContain("left: 50%");
+  expect(placeOf(shortcut)).toContain("top: 0%");
+});

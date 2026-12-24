@@ -57,6 +57,10 @@ function failed({ toast, refreshPins, refreshNumbers, reload }: Writes, error: u
   reload();
 }
 
+/** What `arrange` says about a change it can't make. */
+export const wontFit = (error: unknown): string =>
+  error instanceof Error ? error.message : "That change won’t fit.";
+
 interface Pending {
   readonly request: Promise<HomeDesktop>;
   readonly layout: HomeLayout;
@@ -101,7 +105,7 @@ export function useEdits(writes: Writes): Edits {
         change((before) => ({ ...before, layout: arranged }));
       }
     } catch (error) {
-      toast(error instanceof Error ? error.message : "That change won’t fit.");
+      toast(wontFit(error));
       return false;
     }
     const request = (previous?.request ?? Promise.resolve(confirmed.current)).then(async (base) =>

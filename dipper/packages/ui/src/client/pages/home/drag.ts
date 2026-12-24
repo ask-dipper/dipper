@@ -18,6 +18,7 @@ import {
   type RefObject,
 } from "react";
 import type { Desk } from "./desk.ts";
+import { wontFit } from "./edits.ts";
 import { inPanel } from "./surfaces.ts";
 
 interface Point {
@@ -121,7 +122,7 @@ function aim(layout: HomeLayout, origin: Origin, at: Point): Aim {
     return {
       changes: [],
       items: layout.items,
-      problem: error instanceof Error ? error.message : "There isn’t room here.",
+      problem: wontFit(error),
     };
   }
 }
