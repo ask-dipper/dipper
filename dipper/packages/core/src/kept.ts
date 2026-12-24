@@ -6,7 +6,10 @@ import { CommandError, required } from "./errors.ts";
  * sentence: "Pins are", "AI model use is".
  */
 export function kept<Store>(store: Store | undefined, what: string): Store {
-  return required(store, `${what} kept in the stack's database, and this Dipper has none set.`);
+  return required(
+    store,
+    `${what} kept in the stack's database, and this Dipper has none open. A developer can check that one is set up with stack.config, and make or update its tables with stack.migrate.`,
+  );
 }
 
 /**

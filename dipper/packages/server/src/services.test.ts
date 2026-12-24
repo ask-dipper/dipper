@@ -24,6 +24,7 @@ import {
 import { chatAgentOptions } from "./chat-agent.ts";
 import { servicesFor } from "./services.ts";
 import { listedIn } from "./sign-in.ts";
+import { openPasses } from "./timers.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -80,11 +81,13 @@ async function serve() {
   };
   const running: { agent?: { routineRunner: typeof routineRunner } } = {};
   const stores = memoryStores(() => undefined);
+  const agent = async () => Promise.resolve(running.agent ?? {});
   const services = servicesFor(config, {
     stores,
     mcp: openMcpServers(config, stores.mcpVault),
     signIn,
-    agent: async () => Promise.resolve(running.agent ?? {}),
+    agent,
+    schedule: openPasses(config, stores, agent),
   });
   const { contextOf } = chatAgentOptions(config, stores, services);
   // As in main.ts, the agent opens after the services it is opened with.
@@ -98,7 +101,8 @@ async function serve() {
   const http = async (name: string, input: object, headers: Record<string, string>) =>
     (await call(port, `/api/commands/${name}`, input, headers)).body;
   const mcp = async (name: string, input: object) => {
-    const tool = name === "access.list" ? "run_read_command" : "run_write_command";
+    const reads = ["access.list", "schedule.status"].includes(name);
+    const tool = reads ? "run_read_command" : "run_write_command";
     const params = { name: tool, arguments: { command: name, input } };
     const body = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
     const accept = "application/json, text/event-stream";
@@ -147,5 +151,14 @@ describe.each(SURFACES)("from %s", (from) => {
     const id = /"id":"([^"]+)"/u.exec(made)?.[1];
     await run(from, "routine.run", { id });
     expect(startRoutine).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes a scheduled pass with the server's agent, and says when it ran", async () => {
+    const { run } = await serve();
+    // This process has the agent routines need, which a CLI on its own doesn't.
+    expect(await run(from, "schedule.run", { pass: "routines" })).toContain('"pass":"routines"');
+    const status = await run(from, "schedule.status", {});
+    expect(status).toMatch(/"pass":"routines"[^}]*"lastEndedAt":"2/u);
+    expect(status).toMatch(/"aiModel":true/u);
   });
 });

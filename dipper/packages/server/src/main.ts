@@ -2,7 +2,7 @@
 // With --dev, Vite serves the browser code and reloads it on change, and the server moves to the
 // next free port when another one, such as a second worktree's, holds its own. Sign-in starts when its
 // settings are set (.env.example), and usage events and pins then live in its database. This
-// process runs their nightly rollup. Errors, logs, and warnings go to the container's output
+// process makes Dipper's scheduled passes (timers.ts). Errors, logs, and warnings go to the container's output
 // (telemetry/log.ts). The chat's agent always starts, and answers once an AI model is named: with
 // --model, in Settings, or in dipper.config.yaml, with no restart.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
@@ -19,20 +19,17 @@ import {
   type Stores,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { startAlerts } from "./alerts.ts";
-import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
-import { openHomeMirror, startHomeMirror } from "./home-mirror.ts";
-import { startRoutines } from "./routines.ts";
+import { openHomeMirror } from "./home-mirror.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
-import { startSummaries } from "./summaries.ts";
 import { portsOf } from "./agent-ports.ts";
 import { servicesFor, type Services } from "./services.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
 import { watchModelStreams } from "./telemetry/model-streams.ts";
-import { openStores, startNightly } from "./usage.ts";
+import { openPasses, startTimers } from "./timers.ts";
+import { openStores } from "./usage.ts";
 
 const { values } = parseArgs({
   options: {
@@ -107,12 +104,9 @@ await runUntilShutdown(async (resources, shutdown) => {
     resources.defer(signIn.close);
   }
   const running: { agent?: Agent } = {};
-  const services = servicesFor(config, {
-    stores,
-    mcp,
-    signIn,
-    agent: async () => portsOf(running.agent)(),
-  });
+  const ports = async () => portsOf(running.agent)();
+  const schedule = openPasses(config, stores, ports);
+  const services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule });
   const agent = await openChat(config, stores, services, resources);
   running.agent = agent;
   resources.defer(async () => agent.close());
@@ -138,15 +132,7 @@ await runUntilShutdown(async (resources, shutdown) => {
       throw new AggregateError(failures, "Could not stop the web server or its schedules.");
     }
   });
-  stops.push(startNightly(stores.rollUp), startAlerts(config, stores));
-  const stopTrimBuilds = startHistoryTrimBuilds(config, stores);
-  if (stopTrimBuilds !== undefined) {
-    stops.push(stopTrimBuilds);
-  }
-  stops.push(startRoutines(config, stores, agent), startSummaries(config, stores, agent));
-  if (homeMirror !== undefined) {
-    stops.push(startHomeMirror(config, stores, homeMirror));
-  }
+  stops.push(...startTimers(schedule, config.client));
   if (config.webUrl !== undefined) {
     // Where the CLI on this machine sends its commands, whichever port this server took.
     resources.defer(await writeServerAddress(config, config.webUrl));

@@ -295,6 +295,11 @@ flowchart LR
   web preview and Dagster adapter count backfill runs by the same policy.
 - `routines/lifecycle.ts` owns routine changes. `routines/manual.ts` and `routines/scheduler.ts`
   start the runner on demand and on schedule, respectively, and share the outcome recording.
+- `schedule/open.ts` makes every scheduled pass over ports for email, the agent, and the Home
+  mirror, and `schedule/work.ts` says what each does. The web server's timers and the schedule
+  commands call the same functions. Two effects stay outside commands on purpose, as bookkeeping
+  of one another caused: recording how a routine's turn ended, and pausing a routine whose
+  conversation its owner deleted.
 - `model/reads.ts` resolves marts and lookups for Cube, dbt, and lineage. `model/member-plan.ts`
   lays out the YAML and access policy shared by drafts of metrics, segments, and dimensions.
   `model/open-drafts.ts` reads those drafts for lineage and the checks before renaming or

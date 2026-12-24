@@ -6,7 +6,9 @@ import { followedThrough, type Followed, type FollowedNow } from "./following.ts
 
 /** Reads how the run stands, as the person, through the registry. */
 export async function followedNow(followed: Followed, context: Context): Promise<FollowedNow> {
+  // Dipper polls on its own, not because the person made another call.
+  const { usage: _usage, ...unrecorded } = context;
   return followedThrough(followed, async (name, input) =>
-    resultOf(await runCommand(name, input, context)),
+    resultOf(await runCommand(name, input, unrecorded)),
   );
 }

@@ -41,6 +41,9 @@ rules apply here too.
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are
   due (`dueSince`). Whether a run ended is `runEnded` in `loads/waiting.ts`, and whether a history
   load is still going is `historyGoing` in `loads/history.ts`.
+- Work Dipper starts by itself is a pass in `schedule/work.ts`, named in `schedule/passes.ts`.
+  `schedule/open.ts` runs each under a lease and records it, for the web server's timers and for
+  `schedule.run` alike.
 - `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only
   schemas, types, and pure functions that reach no Node module.
 - App file and edit schemas come from `@dipper/contracts`. `apps/` owns their execution,

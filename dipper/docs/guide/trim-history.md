@@ -43,7 +43,8 @@ the removed period.
    asks you to confirm as a separate step.
 5. Afterwards, reopen **History**. There are two things to check: the receipt
    for the deletion, and the reporting build that follows it. Don’t rely on the
-   reports until both show as finished.
+   reports until both show as finished. Dipper starts the build within a minute of the deletion
+   finishing, while its web app is running.
 
 ## What a trim keeps and removes
 

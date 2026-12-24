@@ -44,6 +44,13 @@ const answers = async (value: unknown, status = 200) =>
 const FORWARDED = { ok: true, result: { from: "the web server" } };
 
 describe("--as", () => {
+  test("stack.migrate reaches the configured database even when stores cannot open", async () => {
+    const { run } = await stack(SIGN_IN);
+    const reply = await run(["--as", "dev@acme.com", "--local", "stack.migrate"]);
+    expect(printed(reply)).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(reply.err).not.toContain("usage and pins are off");
+  });
+
   test("runs on the stack's web server, signed as this machine's operator", async () => {
     const host = await answers(FORWARDED);
     const { run, dataDir } = await stack(SIGN_IN);

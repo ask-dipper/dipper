@@ -85,7 +85,9 @@ async function openedWith(
     aiKeys: aiKeysOf(host?.onHost === true ? { aiServerKeys: ["openai"] } : {}),
   });
   return {
+    context,
     ledger,
+    repoDir,
     show: async (
       email: string,
       mode: "saved" | "open" | "refresh",
@@ -98,6 +100,7 @@ async function openedWith(
         weekStart: "monday",
         contextOf: async (email) =>
           Promise.resolve(ledger.runs().length < writes ? context(email) : undefined),
+        now: context(LI).now,
         report: (error) => errors.push(error),
       });
       expect(errors).toEqual([]);
@@ -184,6 +187,28 @@ it("writes no more of an app's summaries once chat goes off", async () => {
   expect(ledger.runs()).toHaveLength(1);
   expect(await pass()).toBe(2);
   expect(ledger.runs()).toHaveLength(2);
+});
+
+it("goes on to the next summary when it can't read whom to write one as", async () => {
+  const due = APP.replace(", refresh: { kind: manual }", "");
+  const two = `${due}  - { id: second, type: dynamic_summary, at: { x: 0, y: 16, w: 12, h: 8 }, prompt: Lead with costs., context: [orders] }\n`;
+  const { context, ledger, repoDir } = await openedWith({ people: {} }, two);
+  const away = new Error("the database is away");
+  const errors: unknown[] = [];
+  let asked = 0;
+  const written = await runDueSummaries({
+    repoDir,
+    weekStart: "monday",
+    contextOf: async (email) => {
+      asked += 1;
+      return asked === 1 ? Promise.reject(away) : Promise.resolve(context(email));
+    },
+    now: context(LI).now,
+    report: (error) => errors.push(error),
+  });
+  expect(written).toBe(1);
+  expect(errors).toEqual([away]);
+  expect(ledger.runs()).toHaveLength(1);
 });
 
 it("keeps the last text on Refresh where the web server has no AI model, and names the server elsewhere", async () => {

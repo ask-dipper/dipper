@@ -152,6 +152,16 @@ export const AlertRun = Type.Object({
 });
 export type AlertRun = Static<typeof AlertRun>;
 
+/** What running an alert now did, before the command says who may read it. */
+export interface AlertRunNow {
+  /** The run as it is kept, or undefined when the alert was paused instead of run. */
+  readonly run: AlertRun | undefined;
+  /** Why Dipper paused the alert instead, such as an owner who can no longer see its data. */
+  readonly stopped: string | undefined;
+  /** Whether the run had a message to send. `run.sent` says whether it went out. */
+  readonly message: boolean;
+}
+
 /** The column of the check's row that only says whether the condition is met. */
 export const TRIGGERED = "triggered";
 

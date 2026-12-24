@@ -8,6 +8,7 @@ import { aiKeysOf } from "./ai/keys.ts";
 import {
   aiProvidersOf,
   AiProvidersFile,
+  chatOffReason,
   modelsOf,
   ModelsFile,
   type AiProvidersSettings,
@@ -16,6 +17,7 @@ import {
 import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
+import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { Caps, Context, Surface } from "./command.ts";
@@ -263,6 +265,10 @@ export interface ContextOptions extends SignInServices {
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** The scheduled passes this process opened (schedule/open.ts). */
+  readonly schedule?: Context["schedule"];
+  /** Updates the stack's database for stack.migrate (storeMigration). */
+  readonly migrateStores?: Context["migrateStores"];
   /** Writes dynamic summaries, with the agent's fast AI model. */
   readonly summaryWriter?: Context["summaryWriter"];
   /** True when the web server builds the context. */
@@ -419,6 +425,11 @@ export async function contextFor(
     sources: config.sources,
     warehouse: config.warehouse,
     toolkitNotes: config.pipelinesChangelog,
+    schedule: options.schedule,
+    migrateStores: options.migrateStores,
+    features: featuresOf(config, {
+      chat: chatOffReason(clientConfig.models, options.aiCatalog?.pinnedModel) === undefined,
+    }),
   };
 }
 

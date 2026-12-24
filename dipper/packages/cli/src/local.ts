@@ -4,6 +4,8 @@
 import {
   contextFor,
   downloadDataset,
+  openSchedule,
+  storeMigration,
   postgresStores,
   readConfig,
   readServerAddress,
@@ -12,6 +14,7 @@ import {
   CommandError,
   type Config,
   type Context,
+  type ContextOptions,
   type OpenStores,
 } from "@dipper/core";
 import type { Caller, Download } from "./caller.ts";
@@ -38,10 +41,14 @@ export async function localConfig(io: Io): Promise<{
 
 /**
  * The stack's usage events and pins, when its database is set. They open without changing its
- * tables, which only the web server does as it starts. A database that can't be reached, or is
+ * tables, which the web server updates on start, or stack.migrate updates on request. A database that can't be reached, or is
  * behind the code, is a warning: the command still runs, unrecorded.
  */
-export async function openStores(config: Config, io: Io): Promise<OpenStores | undefined> {
+export async function openStores(
+  config: Config,
+  io: Io,
+  command?: string,
+): Promise<OpenStores | undefined> {
   if (config.auth === undefined) {
     return undefined;
   }
@@ -50,9 +57,28 @@ export async function openStores(config: Config, io: Io): Promise<OpenStores | u
       complain(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
     });
   } catch (error) {
-    complain(io, `usage and pins are off, without the database: ${messageOf(error)}`);
+    if (command !== "stack.migrate") {
+      complain(io, `usage and pins are off, without the database: ${messageOf(error)}`);
+    }
     return undefined;
   }
+}
+
+/** Scheduled passes and database setup work even before the server has started. */
+export function operationsOf(
+  config: Config,
+  stores: OpenStores | undefined,
+  report: (error: unknown) => void,
+): Pick<ContextOptions, "schedule" | "migrateStores"> {
+  const schedule =
+    stores === undefined
+      ? undefined
+      : openSchedule(config, stores, {
+          report: (_pass, error) => {
+            report(error);
+          },
+        });
+  return { schedule, migrateStores: storeMigration(config, report) };
 }
 
 /** A caller that holds something open until the command is done. */
@@ -62,8 +88,8 @@ type OpenCaller = Caller & { readonly close: () => Promise<void> };
 function processCaller(config: Config, email: string, io: Output): OpenCaller {
   let stores: OpenStores | undefined;
   let opened: Promise<Context> | undefined;
-  const open = async (): Promise<Context> => {
-    stores = await openStores(config, io);
+  const open = async (command?: string): Promise<Context> => {
+    stores = await openStores(config, io, command);
     const report = (error: unknown) => {
       complain(io, error);
     };
@@ -71,11 +97,11 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
       config,
       email,
       { name: "cli", via: "process", scope: "write" },
-      { report, stores },
+      { report, stores, ...operationsOf(config, stores, report) },
     );
   };
-  const context = async (): Promise<Context> => {
-    opened ??= open();
+  const context = async (command?: string): Promise<Context> => {
+    opened ??= open(command);
     try {
       return await opened;
     } catch (error) {
@@ -84,7 +110,7 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
     }
   };
   return {
-    call: async (name, input) => runCommand(name, input, await context()),
+    call: async (name, input) => runCommand(name, input, await context(name)),
     download: async (input) => {
       const answer = await downloadDataset(input, await context());
       return answer.ok ? { ok: true, ...answer.download } : answer;

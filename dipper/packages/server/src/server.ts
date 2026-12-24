@@ -7,7 +7,7 @@ import {
   type Capture,
   type Config,
   type McpServers,
-  type Stores,
+  type OpenStores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
@@ -28,6 +28,7 @@ import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import { servicesFor, type Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
+import { openPasses } from "./timers.ts";
 import { memoryOnly } from "./usage.ts";
 import { log } from "./telemetry/log.ts";
 import { requestId } from "./telemetry/request-id.ts";
@@ -49,7 +50,7 @@ export interface ServerOptions {
    * Where usage events and pins are kept, which main.ts opens in the stack's Postgres. Without
    * it, they are kept in memory while the server runs.
    */
-  readonly stores?: Stores;
+  readonly stores?: OpenStores;
   /** The MCP servers the chat uses, which main.ts opens. Without them, the server opens its own. */
   readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
@@ -129,8 +130,10 @@ function mountMcp(
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.mcpVault) } = options;
+  const ports = portsOf(agent);
+  const schedule = openPasses(config, stores, ports);
   const {
-    services = servicesFor(config, { stores, mcp, signIn, agent: portsOf(agent), capture }),
+    services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule, capture }),
   } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);

@@ -3,7 +3,7 @@
 // CLI's --as, whoever runs the process says who it acts as, and access.yaml decides what they may
 // run. Nothing but JSON-RPC goes to the output, so failures go to logError.
 import type { Readable, Writable } from "node:stream";
-import type { Config, McpProfile, Stores } from "@dipper/core";
+import type { Config, ContextOptions, McpProfile, Stores } from "@dipper/core";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { serverForStdio } from "./server.ts";
 import type { McpPerson } from "./tools.ts";
@@ -23,6 +23,8 @@ interface LocalOptions {
   readonly output: Writable;
   /** Where each command call is recorded as a usage event. */
   readonly stores?: Stores | undefined;
+  /** The scheduled passes and the database update, for the commands that run the stack itself. */
+  readonly operations?: Pick<ContextOptions, "schedule" | "migrateStores"> | undefined;
   /** Hears about draft files the draft list skipped. */
   readonly report: (error: unknown) => void;
   /** Hears about the server's own failures and messages it couldn't read. */
@@ -44,7 +46,7 @@ interface LocalMcp {
 export function localMcp(
   config: Config,
   { email, scope, profile }: LocalConnection,
-  { input, output, stores, report, logError }: LocalOptions,
+  { input, output, stores, operations, report, logError }: LocalOptions,
 ): LocalMcp {
   const person: McpPerson = { email, scope, via: "local", profile };
   const transport = new StdioServerTransport(input, output);
@@ -54,7 +56,7 @@ export function localMcp(
   };
   input.once("end", end);
   input.once("close", end);
-  const options = async () => Promise.resolve({ stores, report });
+  const options = async () => Promise.resolve({ ...operations, stores, report });
   const handle = serveStdio(serverForStdio({ config, person, options }), {
     transport,
     onerror: logError,

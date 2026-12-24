@@ -15,15 +15,17 @@ The app server writes all three to the container's output through one structured
 ### Uptime and missed schedules
 
 - Each stack answers `/healthz` at its web app and `/mcp/healthz` at its MCP address, to anyone and with nothing but that it is up, so any uptime checker can call them. Its web app also answers `/version` to anyone, with the Dipper release it runs, so whoever looks after a client can tell when it is behind.
+- `schedule.status` says when each [pass](hosting.md#work-that-starts-by-itself) last ran and failed, and whether it is late, from any surface.
 - The alert and routine schedulers each log a line every ten minutes that they are running, with the client's name, so one that stops shows as that line going missing ([alerts](alerts.md#schedule), [routines](routines.md#schedule-and-guardrails)).
 
 ## Usage events
 
 Each stack records how Dipper is used in its own Postgres, next to the usage ledger. Nothing records clicks or screens.
 
-- **One row per command call:** the command, the person, the surface (web, CLI, chat, MCP, or a code run in the sandbox), the app or hub it touched, how long it took, and whether it worked. Commands are the only way to act in Dipper ([commands](commands.md)), so this covers every surface without a separate list of events. The queries that draw an app's components count once, as the app being opened.
+- **One row per command call:** the command, the person, the surface (web, CLI, chat, MCP, a code run in the sandbox, or the schedule), the app or hub it touched, how long it took, and whether it worked. Commands are the only way to act in Dipper ([commands](commands.md)), so this covers every surface without a separate list of events. The queries that draw an app's components count once, as the app being opened.
+- **Dipper's own work is its own.** A [scheduled pass](hosting.md#work-that-starts-by-itself) that did something adds one row, as `schedule.run` on the `schedule` surface with `dipper` as the person. One that found nothing due adds none, and neither do the checks and reads inside it or the polls that follow a run, so nobody seems to have used Dipper while they were away.
 - **Never content:** no command arguments, results, or question text.
-- **90 days with names.** A nightly job then rolls older rows into daily totals by command, surface, and app, with the count of distinct people but no names. The totals are kept for the contract term.
+- **90 days with names.** A nightly job then rolls older rows into daily totals by command, surface, and app, with the count of distinct people but no names. The totals are kept for the contract term. `usage.totals` shows them to developers and admins.
 
 ## Reading conversations
 

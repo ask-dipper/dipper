@@ -20,7 +20,7 @@ import { REVIEW, type Arguments } from "./arguments.ts";
 import { runCall } from "./execute.ts";
 import { help } from "./help.ts";
 import { argumentError, CallError, complain, reportFailure, type Io, type Output } from "./io.ts";
-import { localCaller, localConfig, openStores } from "./local.ts";
+import { localCaller, localConfig, openStores, operationsOf } from "./local.ts";
 import { runShared } from "./shared-main.ts";
 
 async function showHelp(
@@ -88,7 +88,13 @@ async function runMcp(args: Arguments, io: Io): Promise<number> {
     await contextFor(config, email, { name: "mcp", scope, profile });
     stores = await openStores(config, io);
     const { localMcp } = await import("@dipper/mcp-server");
-    const mcp = localMcp(config, connection, { ...io.streams, stores, report: say, logError: say });
+    const mcp = localMcp(config, connection, {
+      ...io.streams,
+      stores,
+      operations: operationsOf(config, stores, say),
+      report: say,
+      logError: say,
+    });
     io.err(`dipper: MCP is serving ${email} on the ${profile} profile over stdio.`);
     await mcp.closed;
     await mcp.close();

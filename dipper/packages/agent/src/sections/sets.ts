@@ -23,7 +23,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
     groups: ["metric", "segment", "dimension", "cube", "model", "mart", "dbt", "draft", "lineage"],
   },
   { name: "apps", groups: ["app", "hub", "input", "theme", "pin"] },
-  { name: "alerts", groups: ["alert"] },
+  { name: "alerts", groups: ["alert", "schedule"] },
   { name: "routines", groups: ["routine"] },
   { name: "brand", groups: ["term", "event", "context"] },
   { name: "skills", groups: ["skill"] },

@@ -48,7 +48,7 @@ Reads and draft edits already require no approval in Dipper ([commands](commands
 ## Schedule and guardrails
 
 - **Schedule:** recurring routines reuse the five-field cron parser and lookback rules of [alerts](alerts.md#schedule): one minute number so a routine runs at most once an hour, read in the client's time zone, with 7-day downtime catch-up and the same clock-change handling. One-off routines fire once at or after `run_at` (within the 7-day lookback).
-- **Minute pass:** the app server makes one pass each minute alongside alerts and logs a ten-minute liveness line ([logs and measurement](measurement.md#uptime-and-missed-schedules)).
+- **Minute pass:** the app server makes one [pass](hosting.md#work-that-starts-by-itself) each minute alongside alerts and logs a ten-minute liveness line ([logs and measurement](measurement.md#uptime-and-missed-schedules)).
 - **Skip while busy or waiting:** if a recurring routine's conversation has an active turn, an open confirmation card, or an in-flight [followed run](chat.md#a-followed-run), a due trigger is skipped and recorded as `skipped` so runs never pile up.
 - **No `ask` interruptions:** unattended runs take the likely reading and state their assumptions rather than calling `ask`, reserving pauses for unapproved actions and followed runs.
 - **Spending limits:** before starting a run, Dipper checks the client's monthly AI limit, the host's when the run would use a host key, and the owner's ([AI models and usage](models-and-usage.md#caps)). At or over any, the run is skipped without calling the AI model, recorded as `skipped`, and adds a Dipper note to the conversation. Routine spend is recorded in the usage ledger under the owner like any chat run.

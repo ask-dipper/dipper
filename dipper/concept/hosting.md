@@ -30,6 +30,28 @@ Everything Dipper does is a [command](commands.md), and the CLI runs all of them
 - **Where it works.** For commands, downloads, custom apps, and [`/mcp`](external-mcp.md), where a developer gets the developer profile. Never for the sign-in pages' own requests, so it can't allow another CLI or connect an app, and not for the chat's page.
 - **How long.** Until 7 days pass without using it, or `dipper logout`. Taking the person off `access.yaml` ends it at once, along with a sign-in they allowed that the CLI hasn't collected.
 
+## Work that starts by itself
+
+Nothing outside Dipper wakes it, so the app server makes a pass over each kind of scheduled work on a timer. A pass does only what is due.
+
+| Pass | How often | What it does |
+|---|---|---|
+| `alerts` | Each minute | Runs the [alerts](alerts.md#schedule) that are due |
+| `routines` | Each minute | Starts the [routines](routines.md#schedule-and-guardrails) that are due |
+| `summaries` | Each minute | Writes the dynamic summaries that are due |
+| `home_mirror` | Each minute | Reads [Home's tiles](interface.md#home-mirror) again when `home.refresh` says to |
+| `trim_builds` | Each minute | Starts the reporting build a finished [history trim](privacy-and-retention.md#trimmed-source-history) needs |
+| `usage_rollup` | Hourly, with work once a UTC day | Totals the day's [usage](measurement.md#usage-events) and deletes named events past 90 days |
+| `retention` | Each minute | Deletes alert and routine runs past their [time](privacy-and-retention.md#retention), with or without an AI model |
+
+- **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.
+- **Never twice at once.** A pass, and one alert's run, holds a lease in the stack's Postgres, which every process respects. A process that dies loses its lease within two minutes.
+- **Without the app server,** the CLI makes the passes that need nothing only it has: `routines` and `summaries` need its agent, and `home_mirror` the mirror file it opens. The commands say so. Alerts email from any process, since each has the stack's email settings.
+- **While chat is [off](models-and-usage.md#turning-chat-off),** `routines` and `summaries` start nothing and record nothing, `schedule.run` refuses them, and `schedule.status` says why instead of calling them late. The other passes go on.
+- **Nobody's call.** A pass acts as each alert's, routine's, or app's owner, and is [recorded](measurement.md#usage-events) as Dipper's own work.
+
+The same goes for setting the stack up. `stack.migrate` makes or updates the tables Dipper keeps in Postgres, before any app server has started or after an upgrade. The app server does it too as it starts, and also makes the sign-in tables, which stay with it. `stack.config` lists the optional features with whether each is set up and which settings do it, never a value.
+
 ## Repos
 
 Dipper's own code lives in one repo, a pnpm and uv workspace. A change to a command's schema then reaches the TypeScript, the Python, and client zero's data in one commit. Acme's folder, `fixtures/client`, holds its dbt models and Cube model like any client repo ([starter kit](client-zero.md#starter-kit)). Client repos stay separate.

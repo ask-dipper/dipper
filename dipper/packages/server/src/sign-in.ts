@@ -7,6 +7,8 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   pagesUrlOf,
   accessLists,
+  postmarkMail,
+  type Mail,
   type AccountStore,
   type AuthConfig,
   type Config,
@@ -30,7 +32,7 @@ import {
 } from "./device-sign-in.ts";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
-import { postmark, postmarkMail, type Mail } from "./email.ts";
+import { postmark } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
 import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";

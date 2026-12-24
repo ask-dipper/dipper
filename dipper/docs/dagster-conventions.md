@@ -100,7 +100,7 @@ Each run Dipper starts carries two tags, so Dagster's run history shows who star
 | Tag | Value |
 | --- | --- |
 | `dipper/started-by` | The person's email |
-| `dipper/surface` | `web`, `chat`, `mcp`, or `cli` |
+| `dipper/surface` | `web`, `chat`, `mcp`, `cli`, or `schedule` for a build Dipper starts by itself |
 
 The run waits its turn in Dagster's queue like any other.
 

@@ -20,6 +20,7 @@ const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
   web: (name) => `The web API has no command named ${name}.`,
   mcp: (name) => `The MCP server has no command named ${name}.`,
   chat: (name) => `There is no command named ${name}. command.list lists them.`,
+  schedule: (name) => `There is no command named ${name}.`,
   sandbox: (name) => `A code run has no command named ${name}.`,
 };
 
@@ -69,12 +70,18 @@ export function offers(surface: Surface, command: Command): boolean {
       return command.agent !== false;
     case "sandbox":
       return inSandbox(surface, command);
+    case "schedule":
+      return true;
     case "cli":
       return true;
     case "web":
-      return command.chatOnly !== true && command.agentsOnly !== true;
+      return forPeople(command);
   }
 }
+
+/** Whether a person runs the command themselves. */
+const forPeople = ({ chatOnly, agentsOnly }: Command): boolean =>
+  chatOnly !== true && agentsOnly !== true;
 
 /**
  * The connection a call answers for: for a script's call, the one that started the script. What
@@ -152,7 +159,7 @@ function readOnlyFor(surface: Surface): string {
   if (surface.name === "sandbox" && !credentialAllowsWrite(surface)) {
     return READING_SCRIPT;
   }
-  return READ_ONLY[surface.name === "chat" ? "web" : surface.name];
+  return READ_ONLY[surface.name === "chat" || surface.name === "schedule" ? "web" : surface.name];
 }
 
 /**

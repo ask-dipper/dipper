@@ -28,14 +28,3 @@ export function portsOf(agent: Agent | undefined): AgentPorts {
     };
   };
 }
-
-/** The pass while chat is on. Until an admin chooses a model or turns chat on, it does nothing. */
-export function whileOn<A extends readonly unknown[]>(
-  agent: Pick<Agent, "refresh" | "available">,
-  pass: (...args: A) => Promise<number>,
-): (...args: A) => Promise<number> {
-  return async (...args) => {
-    await agent.refresh();
-    return agent.available() ? pass(...args) : 0;
-  };
-}

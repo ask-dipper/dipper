@@ -53,11 +53,11 @@ async function tilesInUse(parts: MirrorParts, dated: ReadonlySet<string>): Promi
  */
 export async function refreshHomeMirror(parts: MirrorParts): Promise<Refreshed> {
   const access = modelAccess(await readAccessFile(parts.repoDir));
-  // Dipper reads for the whole model. No person or client surface is making the request.
+  // Dipper reads for the whole model. No person is making the request.
   const context: Context = {
     ...parts,
     person: { email: "dipper", role: "viewer", admin: false, support: false, ...access },
-    surface: { name: "cli", via: "process", scope: "write" },
+    surface: { name: "schedule" },
   };
   const started = parts.now().toISOString();
   const { today } = dayOf(context);

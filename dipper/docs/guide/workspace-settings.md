@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -177,7 +177,8 @@ conversations:
   limit, never what anyone asked). Above **Fair use**, chat keeps running and
   tracks overage. At a [limit](#set-spending-limits), new in-app chat runs pause
   until next month while apps and
-  [Claude or ChatGPT connections](external-chat.md) keep working.
+  [Claude or ChatGPT connections](external-chat.md) keep working. To see which parts of Dipper are
+  used and how often, ask Dipper for the usage totals: they count people and name nobody.
 - **MCP servers:** Admins and developers add the outside services chat can use,
   save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
   for everyone.
