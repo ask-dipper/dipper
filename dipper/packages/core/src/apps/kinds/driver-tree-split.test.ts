@@ -103,8 +103,43 @@ describe("applyDriverSplits", () => {
     expect(children.map(({ node, current, prior }) => [node.label, current, prior])).toEqual([
       ["South", 0, 45],
       ["West", 35, 0],
-      ["(blank)", 15, 0],
+      ["(empty)", 10, 0],
       ["East", 20, 15],
+      ["(blank)", 5, 0],
+    ]);
+  });
+
+  it("keeps rows with no value and with empty text apart, each with its own filter", () => {
+    const dimension = "sales.region";
+    const split: DriverNodeSplitState = {
+      status: "ready",
+      spec: { dimension, dimensionTitle: "Region" },
+      result: splitResult(
+        AOV,
+        dimension,
+        [
+          ["", 60],
+          [null, 50],
+          ["East", 30],
+          ["East", 20],
+        ],
+        { aggType: "avg" },
+      ),
+    };
+    const root: DriverNode = { id: "aov", label: "AOV", dataset: "aov_ds", field: AOV };
+    const applied = applyDriverSplits(root, new Map(), new Map([["aov", split]]));
+    const { children } = resolveDriverTree(applied.root, applied.datasetStates, new Set(["aov"]));
+    expect(
+      children.map(({ id, node, current }) => [
+        node.label,
+        current,
+        applied.origins.get(id)?.slice[0]?.value,
+      ]),
+    ).toEqual([
+      ["(empty)", 60, ""],
+      ["(blank)", 50, null],
+      // Two averages of one slice can't be added up.
+      ["East", null, "East"],
     ]);
   });
 

@@ -64,11 +64,19 @@ function dimensionDisplay(
   raw: FormatCell | undefined,
   dimCol: Column | undefined,
 ): { readonly key: string | null; readonly label: string } {
-  if (raw === null || raw === undefined || raw === "") {
+  if (raw === null || raw === undefined) {
     return { key: null, label: "(blank)" };
+  }
+  // Empty text is a slice of its own, since the filter for one finds no rows of the other.
+  if (raw === "") {
+    return { key: "", label: "(empty)" };
   }
   const key = String(raw);
   return { key, label: dimCol === undefined ? key : formatCell(raw, dimCol) };
+}
+
+function sumOf(a: number | null, b: number | null): number | null {
+  return a === null || b === null ? (a ?? b) : a + b;
 }
 
 /** Visit current rows first so equally ranked slices keep their order in the result. */
@@ -88,7 +96,7 @@ function pairSlices(
       const previous = pair[period];
       let value = finiteNumber(row[field]);
       if (previous !== undefined) {
-        value = value === null ? previous.value : (previous.value ?? 0) + value;
+        value = additive ? sumOf(previous.value, value) : null;
       }
       pair[period] = { label, value };
       pairs.set(key, pair);
