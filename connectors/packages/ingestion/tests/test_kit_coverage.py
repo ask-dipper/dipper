@@ -8,6 +8,7 @@ from pathlib import Path
 
 import dlt
 import pytest
+from dlt.destinations.impl.duckdb.sql_client import DuckDbSqlClient
 from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 from dlt.pipeline.pipeline import Pipeline
 
@@ -125,6 +126,27 @@ def test_each_publish_appends_a_record_and_updates_none(
             "select count(*) from pipelines.coverage_records"
         )
     assert [tuple(row) for row in records or []] == [(2,)]
+    assert coverage(pipeline) == {"klaviyo": NOON}
+
+
+def test_a_first_publish_cut_short_is_finished_by_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pipeline = loaded(duckdb(tmp_path))
+    execute = DuckDbSqlClient.execute_sql
+
+    def stopped(self: DuckDbSqlClient, sql: str, *args: object) -> object:
+        if str(sql).startswith("create view"):
+            raise ConnectionError("stopped")
+        return execute(self, sql, *args)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(DuckDbSqlClient, "execute_sql", stopped)
+        with pytest.raises(ConnectionError):
+            publish(pipeline, "klaviyo", NOON)
+
+    publish(pipeline, "klaviyo", NOON)
+
     assert coverage(pipeline) == {"klaviyo": NOON}
 
 
