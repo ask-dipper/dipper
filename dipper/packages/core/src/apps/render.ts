@@ -166,13 +166,14 @@ export interface TestPage {
 
 /**
  * Opens one document of a custom app's small tests (custom/unit-tests.ts). The browser loads that
- * document and nothing else, so untrusted test code reaches no data, page or host.
+ * document and nothing else, so untrusted test code reaches no data, page or host. It takes its
+ * turn for a browser like every other read.
  */
 export async function runTestPage(target: RenderTarget, timeout: number): Promise<TestPage> {
-  return browsers.run(target.owner, target.signal, async () => testsInBrowser(target, timeout));
+  return browsers.run(target.owner, target.signal, async () => testInBrowser(target, timeout));
 }
 
-async function testsInBrowser(target: RenderTarget, timeout: number): Promise<TestPage> {
+async function testInBrowser(target: RenderTarget, timeout: number): Promise<TestPage> {
   const { errors } = await import("playwright");
   const { origin } = new URL(target.url);
   const renderToken = target.renderToken?.();

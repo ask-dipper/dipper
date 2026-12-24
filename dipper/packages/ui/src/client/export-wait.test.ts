@@ -1,5 +1,5 @@
-// How long the page waits for a picture or PDF, which the server draws in a browser that one
-// person's files take turns for.
+// How long the page waits for a picture, PDF or saved checks, which the server runs in a browser
+// that one person's work takes turns for.
 import { afterEach, expect, it, vi } from "bun:test";
 import { RENDER_LIMIT_MS } from "@dipper/core/browser";
 import { api } from "./api.ts";
@@ -43,4 +43,12 @@ it("waits for a file as long as the server may take, in line and then drawing it
   for (const wait of waits) {
     expect(wait).toBeGreaterThan(RENDER_LIMIT_MS);
   }
+});
+
+it("waits as long for a custom app's saved checks, which take turns for a browser too", async () => {
+  const { asked, waits } = fileServer();
+  // The answer isn't a draft, so reading it again fails once the checks have run.
+  await api.testDraft("sales", 1).catch(() => undefined);
+  expect(asked[0]).toBe("/api/commands/app.custom.test");
+  expect(waits[0]).toBeGreaterThan(RENDER_LIMIT_MS);
 });

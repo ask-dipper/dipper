@@ -17,6 +17,8 @@ import { isInteraction, savedPaths } from "./saved-checks.ts";
 import type { CustomPackageView } from "./schema.ts";
 import { unitTestProblems } from "./unit-tests.ts";
 
+/** Each check waits its turn for a browser of its own, so only a few line up at once. */
+const AT_ONCE = 3;
 const MISSING = "Saved checks need Dipper's web server (DIPPER_WEB_URL).";
 
 /** The package as it is now, refused when it isn't the draft version the caller read. */
@@ -63,7 +65,11 @@ function testTarget(context: Context, app: App, test: string): RenderTarget {
   const target = pageTarget(app, new URLSearchParams({ draft: "1", test }), context, MISSING);
   const url = new URL(target.url);
   url.pathname = `/api/custom-apps/${app.id}/frame`;
-  return { ...target, url: url.href };
+  return { ...target, url: url.href, ...stopsWith(context) };
+}
+
+function stopsWith({ signal }: Context): Pick<RenderTarget, "signal"> {
+  return signal === undefined ? {} : { signal };
 }
 
 /** Who is viewing is fixed for the run. Anything else the app reads can change on its own. */
@@ -80,7 +86,7 @@ async function replay(
     return { path, status: "failed", live: false, problems: [parsed.problem] };
   }
   const target = pageTarget(app, new URLSearchParams({ customCapture: "draft" }), context, MISSING);
-  const report = await interact(target, parsed.steps);
+  const report = await interact({ ...target, ...stopsWith(context) }, parsed.steps);
   const live = readLiveData(report);
   if (report.status !== "failed") {
     return { path, status: "passed", live, problems: [] };
@@ -114,17 +120,20 @@ async function runOne(
   }
 }
 
-/** One after another: a person gets one browser at a time (render.ts). */
 async function runAll(
   context: Context,
   pkg: CustomPackageView,
   paths: readonly string[],
 ): Promise<CustomSavedCheck[]> {
-  const checks: CustomSavedCheck[] = [];
-  for (const path of paths) {
-    checks.push(await runOne(context, pkg, path));
-  }
-  return checks;
+  const done = new Map<string, CustomSavedCheck>();
+  const waiting = [...paths];
+  const worker = async (): Promise<void> => {
+    for (let path = waiting.shift(); path !== undefined; path = waiting.shift()) {
+      done.set(path, await runOne(context, pkg, path));
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  return paths.flatMap((path) => done.get(path) ?? []);
 }
 
 /** Runs the draft's saved checks as the caller and keeps the result, replacing the last run's. */
