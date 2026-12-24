@@ -18,6 +18,8 @@ import {
   type RefObject,
 } from "react";
 import type { Desk } from "./desk.ts";
+import { wontFit } from "./edits.ts";
+import { inPanel } from "./surfaces.ts";
 
 interface Point {
   x: number;
@@ -97,7 +99,7 @@ function beyond(grid: DOMRect, at: Point): boolean {
 }
 function aim(layout: HomeLayout, origin: Origin, at: Point): Aim {
   const { grid, mode } = origin;
-  if (mode !== "resize" && beyond(grid, at)) {
+  if (mode !== "resize" && (beyond(grid, at) || inPanel(document.elementFromPoint(at.x, at.y)))) {
     return { changes: [], items: layout.items };
   }
   const into = aimedAt(layout.items, origin, {
@@ -120,7 +122,7 @@ function aim(layout: HomeLayout, origin: Origin, at: Point): Aim {
     return {
       changes: [],
       items: layout.items,
-      problem: error instanceof Error ? error.message : "There isn’t room here.",
+      problem: wontFit(error),
     };
   }
 }
@@ -149,6 +151,8 @@ export function follow(event: Press<HTMLElement>, watch: Watch): AbortController
   const controller = new AbortController();
   const options = { signal: controller.signal, capture: true };
   const { pointerId, clientX, clientY } = event;
+  // Without this, a widget's frame takes the moves and the release over it.
+  event.currentTarget.setPointerCapture(pointerId);
   let moved = false;
   const cancel = (): void => {
     controller.abort();
@@ -220,8 +224,8 @@ export function useDragging(desk: Omit<Desk, "dragging">): Dragging {
       return;
     }
     event.stopPropagation();
-    const { layout } = desk.desktop;
-    const item = layout.items.find((each) => each.id === addition.id) ?? homeTileAt(addition);
+    const item =
+      desk.current().items.find((each) => each.id === addition.id) ?? homeTileAt(addition);
     const origin = {
       item,
       mode,
@@ -233,14 +237,14 @@ export function useDragging(desk: Omit<Desk, "dragging">): Dragging {
     action.current?.abort();
     action.current = follow(event, {
       moved: (at) => {
-        setDrag({ ...at, ...aim(layout, origin, at), item, resizing: mode === "resize" });
+        setDrag({ ...at, ...aim(desk.current(), origin, at), item, resizing: mode === "resize" });
       },
       end: (at) => {
         setDrag(undefined);
         if (!at) {
           return;
         }
-        const { changes, problem } = aim(layout, origin, at);
+        const { changes, problem } = aim(desk.current(), origin, at);
         if (problem !== undefined) {
           desk.toast(problem);
         }

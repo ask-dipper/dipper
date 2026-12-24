@@ -86,8 +86,11 @@ function useNumbers({ api, reload }: PageProps) {
     report,
     onNumbers,
     revision,
+    /** The day may have changed since Home opened, so read the period and chart dates too. */
     refresh: () => {
       refresh((v) => v + 1);
+      refreshList((v) => v + 1);
+      reload();
     },
     refreshNumbers: () => {
       refreshList((v) => v + 1);
@@ -108,7 +111,7 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow">
   const hubs = useLoad(api.listHubs);
   const chat = usePageChat();
   const skills = useLoad(chat === undefined ? undefined : api.listSkills);
-  const surfaces = useSurfaces(chat, listOf(skills), toast);
+  const surfaces = useSurfaces(chat, listOf(skills), toast, edits.current);
   const read = useCallback(async () => (await api.listMetrics()).metrics, [api]);
   const wantsMetrics =
     surfaces.open?.kind === "add" ||

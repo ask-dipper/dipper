@@ -27,7 +27,7 @@ import type { Destination } from "./surfaces.ts";
 interface WindowProps {
   readonly source: Destination;
   readonly initial: Inputs;
-  readonly report: (url: string) => void;
+  readonly report: (url: string | undefined) => void;
 }
 interface WindowPage extends CalendarResult {
   readonly api: Api;
@@ -79,6 +79,9 @@ function useView({ app, page: { weekStart, report }, selection, values, apply }:
       : pathOf({ page: "app", app: app.id, search: url });
   useEffect(() => {
     report(path);
+    return () => {
+      report(undefined);
+    };
   }, [path, report]);
   const state = useMemo<InputState>(
     () => ({

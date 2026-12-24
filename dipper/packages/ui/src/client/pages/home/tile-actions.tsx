@@ -1,4 +1,13 @@
-import { homeSizes, type HomeShortcut, type HomeTile } from "@dipper/core/browser";
+import {
+  arrange,
+  DESK_COLUMNS,
+  DESK_ROWS,
+  homeSizes,
+  homeTileAt,
+  type HomeEdit,
+  type HomeShortcut,
+  type HomeTile,
+} from "@dipper/core/browser";
 import {
   ArrowUpRightIcon,
   FolderInputIcon,
@@ -13,6 +22,7 @@ import { DropdownMenuItem } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { MoreMenu, MENU_ITEM } from "../../components/more-menu.tsx";
 import { useDesk, type Desk } from "./desk.ts";
+import { wontFit } from "./edits.ts";
 import { MenuItem, RightClick } from "./menus.tsx";
 
 type Item = HomeShortcut | HomeTile;
@@ -150,6 +160,36 @@ export function sizable(item: HomeTile): boolean {
   return min[0] !== max[0] || min[1] !== max[1];
 }
 
+function resized(item: HomeTile, side: "w" | "h", by: number): HomeEdit | undefined {
+  const { id, x, y, w, h } = item;
+  const next = homeTileAt(item, { x, y, w, h, [side]: item[side] + by });
+  return next[side] === item[side]
+    ? undefined
+    : { op: "move", id, x: next.x, y: next.y, w: next.w, h: next.h };
+}
+
+/** One cell over, or the first spot past a larger widget the item would only step back from. */
+function stepped(desk: Desk, item: HomeTile, along: "x" | "y", by: number): HomeEdit | undefined {
+  const { id, x, y } = item;
+  let problem: string | undefined;
+  const last = along === "x" ? DESK_COLUMNS - item.w : DESK_ROWS - item.h;
+  for (let at = item[along] + by; at >= 0 && at <= last; at += by) {
+    const change = { op: "move", id, x, y, [along]: at } as const;
+    try {
+      const moved = arrange(desk.current(), change).items.find((each) => each.id === id);
+      if (moved !== undefined && Math.sign(moved[along] - item[along]) === by) {
+        return change;
+      }
+    } catch (error) {
+      problem = wontFit(error);
+    }
+  }
+  if (problem !== undefined) {
+    desk.toast(problem);
+  }
+  return undefined;
+}
+
 export function keyMove(event: KeyboardEvent, desk: Desk, item: HomeTile): void {
   if (!desk.desktop.canSave || event.target !== event.currentTarget) {
     return;
@@ -164,13 +204,9 @@ export function keyMove(event: KeyboardEvent, desk: Desk, item: HomeTile): void 
     return;
   }
   event.preventDefault();
-  const field = event.shiftKey ? key[1] : key[0];
-  const { x, y, w, h } = item;
-  const next = { x, y, w, h, [field]: item[field] + key[2] };
-  const sized = homeSizes(item);
-  next.w = Math.min(sized.max[0], Math.max(sized.min[0], next.w));
-  next.h = Math.min(sized.max[1], Math.max(sized.min[1], next.h));
-  next.x = Math.min(12 - next.w, Math.max(0, next.x));
-  next.y = Math.min(6 - next.h, Math.max(0, next.y));
-  desk.edit({ op: "move", id: item.id, ...next });
+  const [along, size, by] = key;
+  const edit = event.shiftKey ? resized(item, size, by) : stepped(desk, item, along, by);
+  if (edit !== undefined) {
+    desk.edit(edit);
+  }
 }

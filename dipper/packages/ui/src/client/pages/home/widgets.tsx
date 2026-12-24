@@ -1,7 +1,7 @@
 import type { HomeTile } from "@dipper/core/browser";
 import type { ConversationSummary } from "@dipper/agent/browser";
 import { HourglassIcon, PlusIcon } from "lucide-react";
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { AskBox } from "../../chat/ask-box-lazy.tsx";
 import { ChatCatalogProvider, placesOf, useChatCatalog } from "../../chat/chat-catalog.ts";
@@ -188,11 +188,18 @@ function Recents(): ReactNode {
 }
 
 function Note({ item }: { readonly item: Extract<HomeTile, { kind: "note" }> }): ReactNode {
-  const { desktop, edit } = useDesk();
+  const { desktop, save } = useDesk();
   const [text, setText] = useState<string>();
-  const save = (): void => {
+  const sent = useRef<string>(undefined);
+  const keep = (): void => {
     if (text !== undefined && text !== item.text) {
-      edit({ op: "write", id: item.id, text });
+      sent.current = text;
+      // Typed words can't be made again, so a failed save puts them back to try again.
+      void save({ op: "write", id: item.id, text }).then((ok) => {
+        if (!ok && sent.current === text) {
+          setText((typed) => typed ?? text);
+        }
+      });
     }
     setText(undefined);
   };
@@ -207,7 +214,7 @@ function Note({ item }: { readonly item: Extract<HomeTile, { kind: "note" }> }):
       onChange={(event) => {
         setText(event.target.value);
       }}
-      onBlur={save}
+      onBlur={keep}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           setText(undefined);

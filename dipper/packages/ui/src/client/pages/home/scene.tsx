@@ -114,13 +114,16 @@ interface WallpaperProps {
   /** The time of day the picture shows. Left out, it has no sun. */
   readonly sky?: Sky | undefined;
   readonly className?: string | undefined;
+  /** Marks the page itself, apart from the small pictures in its settings. */
+  readonly "data-home-root"?: "";
   readonly children?: ReactNode;
 }
 
 /** A page-wide picture with the desk on it. */
-export function Wallpaper({ scene, sky, className, children }: WallpaperProps): ReactNode {
+export function Wallpaper({ scene, sky, className, children, ...root }: WallpaperProps): ReactNode {
   return (
     <div
+      {...root}
       data-desk-scene={scene}
       data-sky={sky}
       className={cn("relative isolate flex flex-col select-none", className)}
