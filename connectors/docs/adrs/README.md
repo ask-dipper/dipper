@@ -110,6 +110,7 @@ rules for implementing those choices.
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
 | 0099 | [Finish interrupted dlt normalization](0099-finish-interrupted-dlt-normalization.md) | Accepted |
+| 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 
 ## Convention
 
