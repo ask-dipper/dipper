@@ -26,10 +26,9 @@ first whether an upgrade needs any step.
   (`schedule_tags.role_values`), and the metadata labels that a run of
   `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
 
-- The guides now name the host tools `scripts/platform` already needed: Python
-  3.12 or newer (they said 3.10, where `check` fails), and `uv` or `pipx` for
-  `check`. Upgrade step: none if `./scripts/platform local check` runs on your
-  machine; otherwise install them.
+- Fix: the guides name the host tools that `scripts/platform` already needed.
+  Contributors who run `check` need Python 3.12 or newer (the guides said
+  3.10, where `check` fails) and `uv` or `pipx`. Upgrade step: none.
 
 ## 8.2.0
 
