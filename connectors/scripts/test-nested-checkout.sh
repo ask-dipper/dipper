@@ -42,12 +42,11 @@ git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - |
     tar -xf - -C "$nested_root"
 # Compose through a stub: it records each call, with the number of files in
 # the folders that git archive filled.
-cat > "$nested_root/scripts/run_context.py" <<'PYTHON'
-"""A stand-in for Compose that records its arguments and folders."""
-
+# Replace only the entry point: the nested check validates the generated
+# LAUNCHER_ENV in this file against the Dagster template.
+sed '/^if __name__ == "__main__":/,$d' scripts/run_context.py > "$nested_root/scripts/run_context.py"
+cat >> "$nested_root/scripts/run_context.py" <<'PYTHON'
 import os
-import sys
-from pathlib import Path
 
 
 def files(folder: str) -> int:
@@ -64,6 +63,7 @@ with Path(os.environ["NESTED_TRACE"]).open("a") as trace:
 if "--images" in arguments:
     print("stub-image")
 PYTHON
+python3 scripts/dagster_instances.py "$nested_root" || nested_fail "the Compose stub broke generated files"
 cat > "$nested_work/bin/docker" <<'DOCKER'
 #!/bin/sh
 echo "docker $*" >> "$NESTED_TRACE"
