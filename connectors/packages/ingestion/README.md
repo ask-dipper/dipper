@@ -14,10 +14,8 @@ strict typing, formatting, dependency compatibility, and blocked sibling imports
 The `scaffold_check` job verifies non-root execution in an isolated run directory
 without a Docker socket.
 
-For every dlt upgrade, verify the recovery assumptions in
-[ADR 0099](../../docs/adrs/0099-finish-interrupted-dlt-normalization.md) and
-rerun [the interruption tests](tests/test_load_interruptions.py) before
-changing the pin.
+Before changing the dlt pin, verify the recovery assumptions and rerun
+all tests listed in [ADR 0099](../../docs/adrs/0099-finish-interrupted-dlt-normalization.md).
 
 The runtime and check images set `DLT_USE_JSON=simplejson` before importing
 dlt. Its dependency on orjson remains in the lockfile. The setting keeps

@@ -33,57 +33,36 @@ uninterrupted load, job files are gone and coverage has not advanced.
 
 ## Decision
 
-Only [kit.writes](../../packages/ingestion/src/analytics_ingestion/kit/writes.py)
-may finish this cleanup in dlt's private working directory. The caller must
-hold the pipeline exclusively. Before accepting new writes, `open_writes`
-cleans up as follows, then calls dlt's `normalize()` and `load()` for
-pending work. Sources still keep no progress of their own. Paths below are
-relative to `pipeline.working_dir`; the expected load id is `[0-9]+\.[0-9]+`.
+Only `kit.writes.open_writes`, with exclusive access to the pipeline, may
+finish this cleanup in `pipeline.working_dir`. It then calls dlt's
+`normalize()` and `load()` for pending work. Sources keep no progress.
 
-- **Unpublished extracts.** `ExtractStorage` stages packages under
-  `normalize/<uniq_id(8)>/<id>` (16 lowercase hex digits for the scratch
-  name) before moving them to `normalize/extracted/<id>`. Retire only
-  recognized scratch directories. They can also hold one 16-hex temporary
-  schema file, not enough evidence on its own. Leave unrecognized scratch
-  alone.
-- **First extract without a default schema.** A first run can publish an
-  extract before dlt saves the pipeline's default schema. Then `normalize()`
-  and `load()` both return `None` on every retry. Require `first_run`, a
-  single intact extract with `schema.json` and `.restore/state.json`, no
-  normalized or completed packages and no matching `load/new/<id>`. The
-  parsed snapshot must equal the pipeline's `state.json` and there must
-  be no `.restore/schemas`. Otherwise stop. dlt saves the schema before
-  state, so first clear that interrupted save: `schemas/` must be empty
-  or contain only one regular file, either a temporary file named with
-  16 lowercase hex digits or `<name>.schema.json` matching the extract's
-  `schema.json` in name and parsed content. Refuse anything else. Rather
-  than use dlt's `abort_packages()`, which deletes in place, rename to
-  `normalize/.retired-first-<id>` before deleting it and reading again.
-  `test_pipe_replays_after_interrupted_cleanup` kills the writer on either
-  side of that rename and mid-deletion; the next open finishes cleanup.
-- **Duplicate extract.** Require one extract or retired copy for the same
-  load id as a published package. Check that dlt reports
-  `normalized` at `load/normalized/<id>` with new jobs, both
-  `load_package_state.json` and `schema_updates.json` present and the five
-  directories below empty. Keep that output. For both scratch and duplicate
-  cleanup, rename the input to `normalize/.retired-<name>` before recursive
-  deletion. A retry can finish deleting a partial retired tree.
-- **Empty merge.** dlt deletes a jobless merge directly, without publishing
-  output. Leave readable extracts to dlt. If `schema.json` or `new_jobs` is
-  missing, finish deleting only a recognized remnant with no jobs and no
-  matching `load/new` or `load/loaded` package. If `load_package_state.json`
-  survives, it must have exactly the initial keys `_state_version`,
-  `_state_engine_version`, `_version_hash` and `created_at`. Even without
-  jobs, a truncate command is pending work.
+- **Unpublished extracts.** Retire recognized `ExtractStorage` scratch
+  directories under `normalize/<uniq_id(8)>`. Leave unknown scratch alone.
+- **First extract without a default schema.** If dlt publishes an extract
+  before saving the default schema, `normalize()` and `load()` both return
+  `None` on retry. Require one intact first-run extract, no normalized or
+  completed packages and no matching `load/new` package. Its pre-read
+  `.restore/state.json` must match the pipeline's `state.json`, with no
+  schemas to restore. Clear only a lone temporary or matching first schema
+  in `schemas/`, then retire the extract to `normalize/.retired-first-<id>`
+  for deletion and read again. This relies on the source returning those
+  rows again.
+- **Duplicate extract.** Keep `load/normalized/<id>`. Retire the extract
+  only if dlt confirms the same id and path with new jobs, the required
+  package state and schema updates, and no signs of loading. For both
+  scratch and duplicate cleanup, rename to `normalize/.retired-<name>`
+  before recursive deletion so a retry can finish it.
+- **Empty merge.** dlt deletes a jobless merge without publishing output.
+  Leave readable extracts to dlt. Finish deleting a remnant only with no
+  jobs, no matching `load/new` or `load/loaded` package and at most initial
+  metadata in `load_package_state.json`. A truncate is pending work.
 
-An intact extract requires `load_package_state.json`, `new_jobs`
-and five empty directories: `started_jobs`, `completed_jobs`, `failed_jobs`,
-`.exceptions` and `.pending_transitions`. The only other allowed entries
-are `schema.json` and `.restore` containing only `state.json` and/or
-`schemas/*.schema.json`. Job filenames must match
-`[^.]+\.[0-9a-f]{10}\.0\.(typed-jsonl|parquet|model)(\.gz)?`.
-Interrupted deletions may leave subsets. Reject links in these trees. If a
-duplicate or empty remnant cannot be verified, stop and retain the files.
+[The writer](../../packages/ingestion/src/analytics_ingestion/kit/writes.py)
+checks the exact paths, job names, directory contents and state keys. It
+rejects links in extract trees and allows partial layouts for interrupted
+deletions. If it cannot verify a pending package for cleanup, it stops and
+retains it.
 
 ## Consequences
 
@@ -93,7 +72,10 @@ This covers interrupted cleanup, not every interruption:
   `FileStorage.rename_tree` can move files one by one, children first.
   A kill partway through publication can leave jobs split between `load/new`
   and `load/normalized`, without the required metadata in the latter.
-  Recovery then refuses the duplicate. Stop writers, preserve the working
+  Recovery then refuses the duplicate. A split between `normalize/<scratch>`
+  and `normalize/extracted` can reopen normally before jobs move but stop
+  with `Cannot verify empty dlt package; extract retained` once jobs move
+  without their schema. Stop writers, preserve the working
   directory, correct the file limit and inspect both sides and the extract
   for that id before deciding what can be replayed. Do not blindly discard
   either side.
@@ -101,7 +83,8 @@ This covers interrupted cleanup, not every interruption:
   completion in `PackageStorage.save_pending_transition`. A kill in that
   gap can repeat an append on retry, as reproduced on DuckDB. This cleanup
   cannot guarantee exactly-once writes. Built-in sources merge or replace;
-  a client pipe that appends must account for possible duplicate rows.
+  an append pipe without a cursor adds a full copy on every read, so a
+  retry can add two: the pending read and the new one.
 
 Recovery depends on dlt's publication order and private layout, not just its
 API. **On every dlt upgrade**, before changing the pin, verify those
