@@ -112,14 +112,13 @@ function SearchButton({ onClick, prompt }: { onClick: () => void; prompt: string
     <button
       type="button"
       onClick={onClick}
-      aria-label={prompt}
       aria-keyshortcuts="Meta+K Control+K"
       title={`${prompt} (${searchKeys()})`}
       className="flex size-8 items-center justify-center gap-2.5 rounded-full bg-sunken text-left text-[13px] text-fg-3 transition-colors hover:bg-hover lg:w-full lg:justify-start lg:px-3.5"
     >
       <SearchIcon className="size-4 shrink-0" />
-      <span className="hidden flex-1 truncate lg:block">{prompt}</span>
-      <span className="hidden lg:contents">
+      <span className="sr-only lg:not-sr-only lg:block lg:flex-1 lg:truncate">{prompt}</span>
+      <span aria-hidden="true" className="hidden lg:contents">
         <Kbd>{searchKeys()}</Kbd>
       </span>
     </button>

@@ -11,6 +11,7 @@ import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { readExpression } from "./jinja.ts";
 import { readSql, statementsOf, stripComments } from "./sql.ts";
+import { WRITING_MACRO } from "./writing-macros.ts";
 
 /** The one draft every file of the project shares, which its check and scratch build go by. */
 export const PROJECT_DRAFT = "dbt_project_files";
@@ -49,7 +50,7 @@ export type ProjectDraftBody = Static<typeof ProjectDraftBody>;
 
 /** Jinja that reaches past SQL text: secrets, dbt's internals, and SQL run as the project loads. */
 const REACHES =
-  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end)|submit_python_job|call_dcl_statements|apply_grants|get_single_value|get_query_results_as_dict)\b|\|\s*attr\b|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run|write)_\w+\s*\(/u;
+  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end))\b|\|\s*attr\b|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run|write)_\w+\s*\(/u;
 
 /** dbt's own macros taken as a value, by which a name that isn't written out could be called. */
 const DBT_AS_VALUE = /[=(,[~:|]\s*dbt\b(?!\s*\.)|\bdbt\s*[[|]/u;
@@ -78,7 +79,9 @@ const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
   const plain = stripComments(text, problems);
-  const reaches = (REACHES.exec(plain) ?? DBT_AS_VALUE.exec(plain))?.[0];
+  const reaches = [WRITING_MACRO, REACHES, DBT_AS_VALUE]
+    .map((pattern) => pattern.exec(plain)?.[0])
+    .find((found) => found !== undefined);
   if (reaches !== undefined) {
     problems.push(
       `It uses ${reaches.trim()}. A macro drafted in Dipper returns SQL text only: it can't run SQL of its own, read an environment variable, or use dbt's internals, since a check would run it with the warehouse's write login.`,

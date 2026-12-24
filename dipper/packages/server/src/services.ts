@@ -42,7 +42,7 @@ function reportDraft(error: unknown): void {
 
 /** The services of this server, for the web app, the CLI, the chat, and /mcp alike. */
 export function servicesFor(
-  config: Pick<Config, "outboundProxyUrl" | "auth">,
+  config: Pick<Config, "outboundProxyUrl" | "auth"> & Partial<Pick<Config, "repoDir">>,
   { stores, mcp, signIn, agent, schedule, capture }: ServiceParts,
 ): Services {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
@@ -53,6 +53,9 @@ export function servicesFor(
   return async () => ({
     ...(await agent()),
     served: true,
+    // A standalone person picker has only temporary stores. A service with its own sign-in
+    // provider can also supply the stores directly, including a hosted test server.
+    readOnlyHome: config.auth === undefined && signIn === undefined,
     report: reportDraft,
     stores,
     heldAnswers,

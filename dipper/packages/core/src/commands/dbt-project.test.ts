@@ -177,6 +177,11 @@ test("A file that could reach past a check's scratch build is refused, with the 
     [macro("{{ dbt | attr('run' ~ '_query') }}"), "attr"],
     [macro("{{ dbt_utils.get_single_value('drop table x') }}"), "get_single_value"],
     [macro("{% do dbt.call_dcl_statements(['drop table x']) %}"), "call_dcl_statements"],
+    [macro("{% set f = drop_schema %}{{ f(this) }}"), "drop_schema"],
+    [macro("{{ [dbt.truncate_relation][0](this) }}"), "truncate_relation"],
+    [macro("{{ dbt.default__drop_schema(this) }}"), "default__drop_schema"],
+    [macro("{{ function_execute_build_sql('drop table x', none, none) }}"), "execute_build_sql"],
+    [macro("{{ dbt_utils.default__get_single_value('drop table x') }}"), "get_single_value"],
     [macro("select {{ '1; drop table x' }}"), "no semicolon"],
     // dbt reads properties, hooks included, from any .yml in these folders.
     [patch("macros", 'pre_hook: "drop table x"'), "pre_hook"],

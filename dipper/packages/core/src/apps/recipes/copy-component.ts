@@ -41,7 +41,7 @@ const NOT_COPYABLE: ReadonlySet<Component["type"]> = new Set([
 export const isCopyableComponent = (component: Component): component is CopyableComponent =>
   !NOT_COPYABLE.has(component.type) && !placeholder.is(component);
 
-function rootDatasetsOf(component: Component): string[] {
+export function rootDatasetsOf(component: Component): string[] {
   if (!readsDataset(component)) {
     return [];
   }

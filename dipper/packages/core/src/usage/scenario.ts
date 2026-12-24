@@ -35,6 +35,7 @@ const EVENTS: readonly UsageEvent[] = [
   // Run for a dataset of an app, which isn't opening it.
   event("2026-11-17T13:00:00.000Z", { command: "export.dataset", app: "margins" }),
   event("2026-11-18T07:00:00.000Z", { person: MAYA }),
+  event("2026-11-18T07:30:00.000Z", { command: "hub.get", app: "operations" }),
 ];
 
 /** Events written after the first night's rollup, up to the catch-up run's day, 2026-11-20. */
@@ -72,6 +73,7 @@ interface ScenarioAnswers extends TotalAnswers {
   readonly openedAtEnd: RecentApp[];
   readonly openedLately: RecentApp[];
   readonly openedByMaya: RecentApp[];
+  readonly hubs: RecentApp[];
 }
 
 const total = (
@@ -112,6 +114,7 @@ export const SCENARIO_TOTALS = {
     total("2026-11-17", ["query.run", "cli", ""], [2, 0, 2]),
     total("2026-11-17", ["query.run", "web", ""], [1, 1, 1]),
     total("2026-11-18", ["app.get", "web", "weekly-sales"], [2, 0, 2]),
+    total("2026-11-18", ["hub.get", "web", "operations"], [1, 0, 1]),
     total("2026-11-19", ["app.get", "mcp", "margins"], [1, 0, 1]),
   ],
   totalsOfOneDay: NOV_16,
@@ -146,6 +149,7 @@ export async function playScenario(
     caughtUp: await totals?.(...ALL_DAYS),
     openedAtEnd: await usage.opened(SAM, "2026-08-01T00:00:00.000Z"),
     openedLately: await usage.opened(SAM, "2026-11-17T00:00:00.000Z"),
+    hubs: await usage.opened(SAM, "2026-08-01T00:00:00.000Z", "hub.get"),
     openedByMaya: await usage.opened(MAYA, "2026-08-01T00:00:00.000Z"),
     totalsOfOneDay: await totals?.("2026-11-16", "2026-11-17"),
   };

@@ -3,6 +3,8 @@
 // SQL hooks, and dbt/package/client macros with literal or relation arguments. Unsafe dbt and
 // Jinja builtins that can execute arbitrary SQL or read environment secrets are refused.
 
+import { WRITING_MACRO } from "./writing-macros.ts";
+
 /** What one {{ ... }} expression means when it is allowed, or the problem that refuses it. */
 export type JinjaExpr =
   | {
@@ -380,6 +382,9 @@ export function readExpression(expr: string): JinjaExpr {
   const call = readCallName(parser);
   if (call === undefined || isForbiddenCall(call)) {
     return refused(expr);
+  }
+  if (WRITING_MACRO.test(call.name)) {
+    return refused(expr, `${call.name} writes to the warehouse by itself, even in a check.`);
   }
   const builtin = call.pkg === undefined ? readBuiltinCall(parser, call.name, expr) : undefined;
   return builtin ?? relationResult(parser, expr, parser.parseMacroArgs());

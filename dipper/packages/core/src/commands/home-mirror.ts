@@ -16,7 +16,7 @@ export const mayRefreshHome = (context: Pick<Context, "person">): boolean =>
 export const homeMirrorRefresh = defineCommand({
   name: "home.mirror.refresh",
   description:
-    "Refreshes the Home mirror now, for admins and developers: reads from Cube every number tile some person's home page shows, which is the client's metrics for Home and each person's own over the days each chose, and keeps the answers so that opening Home reads no warehouse. It otherwise runs on the schedule home.refresh names in dipper.config.yaml, so run it when the person asks to refresh or update the numbers on Home, as after a late load. Returns how many tiles it read and how many Cube couldn't answer.",
+    "Refreshes the team's starting numbers and the numbers on personal desktops over their saved dates. The mirror keeps those readings for Home. Charts and app widgets still read live data. An admin or developer can run this after a late load or when someone asks for fresh numbers. Otherwise it runs on the home.refresh schedule in dipper.config.yaml. Returns how many tiles it read and how many Cube couldn't answer.",
   input: NOTHING,
   output: Type.Object({
     tiles: Type.Integer({ description: "The tiles read and kept." }),

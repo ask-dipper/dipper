@@ -25,7 +25,7 @@ const INSERT = `INSERT INTO usage_event (at, command, person, surface, app, ms, 
 
 const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt"
   FROM usage_event
-  WHERE person = $1 AND at >= $2 AND command = '${OPEN_COMMAND}' AND ok AND app IS NOT NULL
+  WHERE person = $1 AND at >= $2 AND command = $3 AND ok AND app IS NOT NULL
   GROUP BY app
   ORDER BY max(at) DESC, app COLLATE "C"`;
 
@@ -90,8 +90,8 @@ export function sqlUsage(sql: Sql): UsageStore {
       ];
       await sql.query(INSERT, columns, { timeoutMs: INSERT_MS });
     },
-    opened: async (person, since) =>
-      rowsOf(RecentApp, (await sql.query(OPENED, [person, since])).rows),
+    opened: async (person, since, command = OPEN_COMMAND) =>
+      rowsOf(RecentApp, (await sql.query(OPENED, [person, since, command])).rows),
     totals: async (from, before) => readTotals(sql, from, before),
     rollUp: async (today) => {
       const [newest] = rowsOf(Newest, (await sql.query(NEWEST)).rows);

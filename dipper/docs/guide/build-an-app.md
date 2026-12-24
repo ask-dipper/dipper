@@ -74,6 +74,22 @@ screenshots to the workspace’s fast AI model. Generation counts toward the
 monthly AI limit. Don’t put private values in the prompt: anyone who can open
 the app can read its settings.
 
+## Show work waiting on Home
+
+A published dashboard can report one count on [Home](home.md). For example,
+an inventory dashboard might show how many products need restocking.
+
+1. Choose a number that returns one whole count of zero or more at the app’s
+   default filters. Each person sees the count their access allows.
+2. In **Edit**, open that number’s options. Under **Display**, enter a short
+   **Home badge** label such as “SKUs running low”.
+3. Publish the draft. Home shows a positive count on the app’s shortcut and
+   in the list behind the bell. A count of zero clears the badge. If the
+   app can’t supply a count, Home says it couldn’t check the app.
+
+The count uses the app’s defaults even when someone changes filters on
+Home. Clear the badge label and publish again to stop reporting it.
+
 ## How drafts and publishing work
 
 ![Editors work together in a shared draft while viewers see the published app. Review checks every change before Publish makes it live, and restoring an older version from History loads back into the draft.](diagram:draft-lifecycle)

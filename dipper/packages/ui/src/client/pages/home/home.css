@@ -1,0 +1,145 @@
+/* Colors come from the --theme-desk tokens in tokens.css. */
+
+.desk-tile {
+  transition:
+    left 240ms cubic-bezier(0.32, 0.72, 0, 1),
+    top 240ms cubic-bezier(0.32, 0.72, 0, 1),
+    width 240ms cubic-bezier(0.32, 0.72, 0, 1),
+    height 240ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.desk-in-hand {
+  transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.desk-going-in {
+  transform: scale(0.62);
+}
+
+/* On a short screen a cell has room for one line of name. */
+.desk-face {
+  container-type: size;
+}
+@container (height < 106px) {
+  .desk-label {
+    height: 1rem;
+    -webkit-line-clamp: 1;
+  }
+}
+
+.desk-face [data-face] > :first-child {
+  --face-size: min(4rem, 100cqh - 2rem, 100cqw - 0.25rem);
+  width: var(--face-size);
+  height: var(--face-size);
+}
+
+/* Keep the title, value and comparison visible even in a single row on a short screen. */
+.desk-cell {
+  container: desk-cell / size;
+}
+@container desk-cell (height < 100px) {
+  .desk-content {
+    gap: 0.125rem;
+    padding: 0.25rem 0.625rem;
+  }
+  .desk-number [data-slot="kpi-figures"] {
+    gap: 0.125rem;
+  }
+  .desk-number [data-slot="kpi-figures"] > p {
+    font-size: clamp(1.125rem, 100cqh - 3.25rem, 1.625rem);
+  }
+  .desk-number [data-slot="change"],
+  .desk-number [data-slot="change"] > span {
+    height: 1.125rem;
+    font-size: 0.75rem;
+  }
+  .desk-number [data-slot="change"]:empty {
+    display: none;
+  }
+  .desk-tip-about {
+    -webkit-line-clamp: 1;
+  }
+}
+@container desk-cell (width < 185px) {
+  .desk-trend,
+  .desk-own {
+    display: none;
+  }
+}
+@container desk-cell (width < 250px) {
+  .desk-progress > svg {
+    display: block;
+  }
+  .desk-progress > span {
+    display: none;
+  }
+}
+@container desk-cell (width < 310px) {
+  .desk-tip-icon {
+    display: none;
+  }
+}
+@container desk-cell (width < 375px) {
+  .desk-tip-intro {
+    display: none;
+  }
+  .desk-tip-progress {
+    display: block;
+  }
+}
+
+/* Its icons alone say which apps they are when there is no room for names. */
+.desk-recent {
+  container-type: size;
+}
+@container (height < 62px) {
+  .desk-recent-name {
+    display: none;
+  }
+}
+
+/* A window or a folder opens from where it was pressed. */
+.desk-open {
+  animation: desk-open 240ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes desk-open {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.desk-ripple {
+  animation: desk-ripple 6s linear infinite;
+}
+@keyframes desk-ripple {
+  to {
+    transform: translateX(-100px);
+  }
+}
+
+.desk-sun {
+  transition: transform 1200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* A badge pops in when its number changes from none. */
+.desk-badge {
+  animation: desk-open 240ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-sun {
+    transition: none;
+  }
+  .desk-badge {
+    animation: none;
+  }
+  .desk-tile,
+  .desk-in-hand {
+    transition: none;
+  }
+  .desk-in-hand {
+    transform: none;
+  }
+  .desk-open,
+  .desk-ripple {
+    animation: none;
+  }
+}

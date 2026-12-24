@@ -5,7 +5,7 @@ import { pathOf, type LiveHub } from "@dipper/core/browser";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import type { ReactNode } from "react";
 import type { Api } from "../../api.ts";
-import { pinnedHubs, usePins, type PinsApi } from "../../data/pins.ts";
+import { menuPins, usePins, type PinsApi } from "../../data/pins.ts";
 import { Link } from "../../navigation/router.tsx";
 import { TopBarTitle } from "../../shell/slot.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -40,7 +40,7 @@ export function OpenedHub({ hub, app, page }: OpenedHubProps): ReactNode {
     <>
       <HubMenuItems
         hub={hub}
-        pinned={pinnedHubs(pins).includes(hub.id)}
+        pinned={menuPins(pins)?.hubs.has(hub.id)}
         current
         onPinned={pins.setPinned}
         notify={notify}

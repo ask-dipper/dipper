@@ -77,6 +77,15 @@ const schema = Type.Object(
         "The column shown large: a number, or a date, a time, or text from the first row, such as the latest order's time or the top product's name. Order the dataset so the row wanted comes first. A date and time shows with its clock. A value that isn't a number shows no change, so leave compare and sparkline off.",
     },
     compare: Type.Optional(Compare),
+    homeBadge: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 60,
+        pattern: "^\\S([^\\n\\r]*\\S)?$",
+        description:
+          "Use one KPI per app to report work waiting on Home. Name the queue in plain words, such as Orders to review. Its dataset must give one row with a whole count at the app's default filters. Every viewer sees their own result.",
+      }),
+    ),
     dates: Type.Optional(
       Type.Boolean({
         description:

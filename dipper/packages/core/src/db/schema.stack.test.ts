@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { testDatabases } from "../test/databases.ts";
 import { CHANGES } from "./changes.ts";
-import { checkSchema, updateSchema } from "./tables.ts";
+import { applyChanges, checkSchema, updateSchema } from "./tables.ts";
 
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const { connect } = testDatabases(...STARTS);
@@ -44,9 +44,7 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
   expect(await updateSchema(connect(older))).toEqual({ from: 1, to: CHANGES.length });
   // A database made before changes were numbered: every table as it was, with no version.
   const before = connect(unnumbered);
-  for (const statement of CHANGES.flat()) {
-    await before.query(statement);
-  }
+  await before.transaction(async (tx) => applyChanges(tx, CHANGES));
   await updateSchema(before);
 
   const shape = await shapeOf(empty);

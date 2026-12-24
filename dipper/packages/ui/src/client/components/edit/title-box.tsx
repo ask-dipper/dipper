@@ -23,6 +23,7 @@ interface TitleBoxProps {
   /** What an empty box shows. */
   readonly placeholder?: string | undefined;
   readonly label: string;
+  readonly maxLength?: number;
   readonly className: string;
   /** Saves a new title, or null to remove it. */
   readonly onRename: (title: string | null) => Promise<void>;
@@ -57,7 +58,7 @@ export function TitleBox(props: TitleBoxProps): ReactNode {
       aria-label={label}
       className={className}
       placeholder={placeholder}
-      maxLength={LONGEST_TITLE}
+      maxLength={props.maxLength ?? LONGEST_TITLE}
       {...box}
     />
   );
