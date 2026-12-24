@@ -13,15 +13,13 @@ import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
 const INSTANT = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:\\d{2})$";
-const SCHEDULE = {
+const scheduleOf = (...refresh: string[]) => ({
   type: "object",
   additionalProperties: false,
-  required: ["start", "refresh"],
-  properties: {
-    start: { type: "string", pattern: INSTANT },
-    refresh: { enum: ["daily", "weekly"] },
-  },
-};
+  required: ["refresh"],
+  properties: { refresh: { enum: refresh } },
+});
+const SCHEDULE = scheduleOf("daily", "weekly");
 
 // A slice of the block shapes Dipper Connectors publishes, as JSON Schema.
 const BLOCKS = {
@@ -59,12 +57,31 @@ const BLOCKS = {
         minProperties: 1,
         description: "Each table to load.",
         additionalProperties: {
-          type: "object",
+          type: ["object", "null"],
           additionalProperties: false,
-          required: ["mode"],
-          properties: { mode: { enum: ["snapshot", "scd2"] } },
+          properties: {
+            window_column: { type: "string", description: "The column a load's window filters." },
+            primary_key: {
+              type: "array",
+              minItems: 1,
+              items: { type: "string" },
+              description: "The columns that name a row.",
+            },
+            prune_deletes: { type: "boolean", description: "Remove rows deleted at the source." },
+            keep_history: { type: "boolean", description: "Keep every read of a snapshot." },
+            schedule: SCHEDULE,
+          },
         },
       },
+    },
+  },
+  "sources.shopify_orders": {
+    type: "object",
+    additionalProperties: false,
+    required: ["history_start"],
+    properties: {
+      history_start: { type: "string", pattern: INSTANT },
+      schedule: scheduleOf("every_5_minutes", "every_15_minutes", "hourly", "daily", "weekly"),
     },
   },
 };
@@ -86,8 +103,6 @@ export const NO_SOURCES = {
     host_command: "lake-cutover",
   },
   client_yaml: {
-    cadences: ["daily"],
-    lanes: {},
     connectors: {},
     settings: { sources: [] },
     blocks: {},
@@ -125,13 +140,6 @@ const CONTRACT = {
     },
   },
   client_yaml: {
-    cadences: ["every_5_minutes", "every_15_minutes", "hourly", "daily", "weekly"],
-    lanes: {
-      klaviyo: "daily",
-      shopify_orders: "sub_hourly",
-      bigquery: "daily",
-      loop_returns: "quarter_hourly",
-    },
     connectors: {
       bigquery: "bigquery",
       impact_radius: "impact_radius",
@@ -149,13 +157,13 @@ const CONTRACT = {
         "schedule",
         "tables",
       ],
-      "sources.bigquery.<connection>.schedule": ["start", "refresh"],
+      "sources.bigquery.<connection>.schedule": ["refresh"],
       "sources.klaviyo": ["schedule"],
-      "sources.klaviyo.schedule": ["start", "refresh"],
+      "sources.klaviyo.schedule": ["refresh"],
       "sources.loop_returns": ["shop_id", "history_start", "max_removed_rows"],
       "sources.impact_radius": [],
-      "sources.shopify_orders": ["schedule", "refresh_workers", "history_start", "lookback"],
-      "sources.shopify_orders.schedule": ["start", "refresh"],
+      "sources.shopify_orders": ["schedule", "history_start"],
+      "sources.shopify_orders.schedule": ["refresh"],
     },
     blocks: BLOCKS,
   },
@@ -258,8 +266,8 @@ client: acme
 # Sources the brand loads.
 sources:
   shopify_orders:
+    history_start: "2026-01-01T00:00:00Z"
     schedule:
-      start: "2026-01-01T00:00:00Z"
       refresh: hourly
 `;
 
@@ -336,9 +344,15 @@ const SHEETS_BLOCK = {
         additionalProperties: false,
         required: ["spreadsheet_id", "tab_id"],
         properties: {
-          spreadsheet_id: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
-          tab_id: { type: "integer", minimum: 0 },
-          daily_snapshots: { type: "boolean" },
+          spreadsheet_id: {
+            type: "string",
+            pattern: "^[A-Za-z0-9_-]+$",
+            description: "The ID in the spreadsheet's URL.",
+          },
+          tab_id: { type: "integer", minimum: 0, description: "The number after gid= in its URL." },
+          // Toolkits up to 8.2.0 don't describe it.
+          header_row: { type: "integer", minimum: 1 },
+          daily_snapshots: { type: "boolean", description: "Keep one copy of the tab per day." },
           schedule: SHEET_SCHEDULE,
         },
       },
@@ -358,7 +372,6 @@ export async function contractWithSheets(): Promise<string> {
     client_yaml: {
       ...clientYaml,
       connectors: { ...clientYaml.connectors, google_sheets: "google_sheets" },
-      lanes: { ...clientYaml.lanes, google_sheets: "sub_hourly" },
       settings: {
         ...clientYaml.settings,
         sources: [...clientYaml.settings.sources, "google_sheets"],

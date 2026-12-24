@@ -147,13 +147,30 @@ def _tab_schema(rules: Rules) -> Schema:
                 "type": "object",
                 "propertyNames": {"pattern": r"\S"},
                 "additionalProperties": {"type": "string", "pattern": r"\S"},
+                "description": "The name to load a column under, by its exact "
+                "header in the tab.",
             },
-            "header_row": {"type": "integer", "minimum": 1},
-            "data_start_row": {"type": "integer", "minimum": 2},
-            "column_range": {"type": "string", "pattern": f"^{_RANGE}$"},
+            "header_row": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The row that holds the headers (default 1, the "
+                "first row).",
+            },
+            "data_start_row": {
+                "type": "integer",
+                "minimum": 2,
+                "description": "The first row of data, below the header row "
+                "(default the row after it).",
+            },
+            "column_range": text_schema(
+                f"^{_RANGE}$",
+                "The columns to read, in uppercase, such as B:F. Unset, all of them.",
+            ),
             "exclude_columns": {
                 "type": "array",
                 "items": {"type": "string", "pattern": r"\S"},
+                "description": "The columns to leave out, by their exact headers "
+                "in the tab. A header the tab lacks stops the load.",
             },
             "daily_snapshots": {
                 "type": "boolean",

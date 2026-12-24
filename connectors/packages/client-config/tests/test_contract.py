@@ -73,6 +73,23 @@ def test_a_table_accepts_the_settings_of_a_windowed_table() -> None:
     ]
 
 
+def test_every_setting_of_a_source_and_its_tables_has_a_description() -> None:
+    """The contract tells whoever sets a source up what each setting is.
+    ``schedule`` holds settings of its own."""
+    missing: list[str] = []
+    for path, block in DEFAULT_REGISTRY.blocks.items():
+        source = cast(dict[str, Schema], block["properties"])
+        tables = cast(Schema, source.get("tables", {}).get("additionalProperties", {}))
+        listed = cast(dict[str, Schema], tables.get("properties", {}))
+        for where, settings in ((path, source), (f"{path}.tables.<table>", listed)):
+            missing += [
+                f"{where}.{name}"
+                for name, setting in settings.items()
+                if name != "schedule" and not setting.get("description")
+            ]
+    assert missing == []
+
+
 def test_the_contract_record_matches_the_code() -> None:
     record = {
         "version": VERSION,

@@ -91,20 +91,19 @@ describe("overlapping per-tab job names", () => {
   });
   it("leaves a first schedule installed between validation and the write untouched", async () => {
     const { context, path, repoDir, loads } = await setup("other", "prices");
-    loads.list.mockResolvedValue([load("google_sheets_catalog_other_load", "catalog")]);
     const head = await git(repoDir, ["rev-parse", "HEAD"]);
     const concurrent = JSON.stringify({
       sources: {
         google_sheets: { catalog: { tables: { other: TAB }, schedule: { refresh: "weekly" } } },
       },
     });
-    const now = () => {
+    loads.list.mockImplementation(async () => {
       writeFileSync(path, concurrent);
-      return new Date();
-    };
-    expect(
-      await sourceScheduleAdd.execute({ ...TARGET, cadence: "daily" }, { ...context, now }),
-    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+      return Promise.resolve([load("google_sheets_catalog_other_load", "catalog")]);
+    });
+    expect(await sourceScheduleAdd.execute({ ...TARGET, cadence: "daily" }, context)).toMatchObject(
+      { ok: false, error: { code: "conflict" } },
+    );
     expect(await readFile(path, "utf8")).toBe(concurrent);
     expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
     expect(loads.reload).not.toHaveBeenCalled();

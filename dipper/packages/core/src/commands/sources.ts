@@ -32,21 +32,38 @@ export const NamedSource = Type.Object(
   { additionalProperties: false },
 );
 
-/** Each setting source.add takes in settings, with its description from Dipper Connectors' contract. */
-function takenSettings(preset: Preset): Record<string, string> {
-  const properties: unknown = preset.block?.["properties"];
-  const all = Value.Check(Type.Record(Type.String(), Type.Unknown()), properties) ? properties : {};
-  const described = Type.Object({ description: Type.String() });
-  const taken = settingsForSourceAdd(preset);
+const Properties = Type.Record(Type.String(), Type.Unknown());
+
+/** Each named setting, with its description from Dipper Connectors' contract. */
+function described(names: readonly string[], properties: unknown): Record<string, string> {
+  const all = Value.Check(Properties, properties) ? properties : {};
+  const Described = Type.Object({ description: Type.String() });
   return Object.fromEntries(
-    taken.map((name) => {
+    names.map((name) => {
       const property = all[name];
       return [
         name,
-        Value.Check(described, property) ? property.description : "See Dipper Connectors' docs.",
+        Value.Check(Described, property) ? property.description : "See Dipper Connectors' docs.",
       ];
     }),
   );
+}
+
+/** The part of a source's block that says what one of its tables takes. */
+const ListsTables = Type.Object({
+  properties: Type.Object({
+    tables: Type.Object({ additionalProperties: Type.Object({ properties: Properties }) }),
+  }),
+});
+
+/** Each setting one of the source's tables takes. Undefined for a source that lists none. */
+function tableSettings({ block }: Preset): Record<string, string> | undefined {
+  if (!Value.Check(ListsTables, block)) {
+    return undefined;
+  }
+  const { properties } = block.properties.tables.additionalProperties;
+  const names = Object.keys(properties).filter((name) => name !== "schedule");
+  return described(names, properties);
 }
 
 /** A named source's connections in client.yaml, each with its key. */
@@ -62,13 +79,15 @@ async function connectionsOf(preset: Preset, settingsDir: string, blocks: Client
 
 /** The preset with the facts source.list shows. */
 async function entryOf(preset: Preset, settingsDir: string, blocks: ClientBlocks) {
+  const tableTakes = tableSettings(preset);
   const common = {
     source: preset.source,
     file: preset.file,
     form: preset.form !== undefined,
     cadences: [...preset.cadences],
     needs: neededSettings(preset),
-    takes: takenSettings(preset),
+    takes: described(settingsForSourceAdd(preset), preset.block?.["properties"]),
+    ...(tableTakes === undefined ? {} : { tableTakes }),
   };
   if (preset.connections) {
     const connections = await connectionsOf(preset, settingsDir, blocks);
@@ -160,7 +179,7 @@ export const sourceAdd = defineCommand({
       settings: Type.Optional(
         Type.Record(Type.String(), Type.Unknown(), {
           description:
-            "Its other client.yaml settings, by name, as source.list's takes describes them, such as { shop_id: 'gid://shopify/Shop/123' } for Loop Returns, or for BigQuery { project, dataset, billing_project, location, tables: { orders: { mode: 'scd2' } } }.",
+            "Its other client.yaml settings, by name, as source.list's takes describes them, and each table's as its tableTakes does, such as { shop_id: 'gid://shopify/Shop/123' } for Loop Returns, or for BigQuery { project, dataset, billing_project, location, tables: { orders: { window_column: 'updated_at', primary_key: ['id'] } } }.",
         }),
       ),
       cadence: Type.Optional(
@@ -168,15 +187,10 @@ export const sourceAdd = defineCommand({
           description: "How often its schedule runs: one of its cadences. Defaults to daily.",
         }),
       ),
-      start: Type.Optional(
-        Type.String({
-          description:
-            "Where its schedule starts, as an ISO instant, for a source whose schedule takes one. Ads sources load history from it. Defaults to now.",
-        }),
-      ),
       historyStart: Type.Optional(
         Type.String({
-          description: "Where its history starts, for a source that takes history_start.",
+          description:
+            "Where its history starts, for a source that takes history_start. Ads and reports load from it.",
         }),
       ),
     },
@@ -204,12 +218,6 @@ export const sourceScheduleAdd = defineCommand({
       cadence: Type.String({
         description: "How often it should run: one of the source's cadences, such as daily.",
       }),
-      start: Type.Optional(
-        Type.String({
-          description:
-            "Where its schedule starts, as an ISO instant, for a source whose schedule takes one. Defaults to now.",
-        }),
-      ),
     },
     { additionalProperties: false },
   ),
