@@ -597,7 +597,8 @@ time, is rebuilt only then or when its definition changes. The step's
 The `dbt_build_after_loads` sensor starts that job when loads change raw data
 ([ADR 0044](../../docs/adrs/0044-build-a-clients-dbt-project-after-its-loads.md)).
 Every minute it looks for successful runs in the `ingestion` code location.
-Named load jobs carry `analytics/loads-raw: "true"`. Dagster's implicit asset
+Named load jobs carry `analytics/loads-raw: "true"`
+([ADR 0101](../../docs/adrs/0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md)). Dagster's implicit asset
 job also counts there because it only materializes raw data, including
 when someone starts a backfill from the asset. Diagnostics and maintenance
 jobs do not trigger builds. This includes `source_drop` and
