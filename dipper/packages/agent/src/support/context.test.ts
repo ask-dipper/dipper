@@ -39,3 +39,15 @@ it.each([
     expect(names.includes("stats.trend")).toBe(lists);
   },
 );
+
+it("learns from the workspace that a publish shows data to more people", async () => {
+  const backend = workspaceBackend({
+    check: async () => Promise.resolve(),
+    post: async (path) =>
+      Promise.resolve(
+        path === "__shown" ? { summary: "Changes it.", widens: true } : profileWith(),
+      ),
+  });
+  const context = await backend.contextOf("dev@acme.com");
+  expect(await context.preview("draft.publish", {})).toMatchObject({ widens: true });
+});

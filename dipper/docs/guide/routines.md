@@ -53,7 +53,8 @@ unread. Expand the line whenever you want to read the summary anyway.
 
 A routine that tries to do more than read — such as publishing a draft — pauses
 and asks you first. If you choose **Allow always for this routine**, it keeps
-that standing permission for that specific target on later runs. Open
+that standing permission for that specific target on later runs. It still asks
+before showing a metric, segment or dimension you already have to more groups. Open
 **Permissions** at the top of the conversation to review or revoke those grants
 at any time.
 

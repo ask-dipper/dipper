@@ -265,7 +265,8 @@ const BatchKind = Type.Enum(["metric", "segment", "dimension"], {
   description: "A model member draft kind that can be published together in one commit.",
 });
 
-const BatchPublishItem = Type.Object(
+/** One draft of a metric, segment, or dimension as draft.publish names it. */
+export const BatchPublishItem = Type.Object(
   { kind: BatchKind, name: Name, version: ReadVersion },
   { additionalProperties: false },
 );

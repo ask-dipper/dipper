@@ -9,7 +9,7 @@ import { FOR_AUTHORS } from "./roles.ts";
 const cubeRemove: Command = defineCommand({
   name: "cube.remove",
   description:
-    "Removes a whole cube from the model, with every metric, dimension, and segment it holds, whether Dipper added it or a person wrote it, and commits the change as the person. Developers and Dipper's support account only. Only while nothing uses it: it is refused, naming what uses it, when an app, a hub, a skill, an alert, a draft, someone's Home, or another cube's metric or join reads anything of the cube, or a draft would add to it. A file left with no cube goes too. The dbt mart it read stays. Cube must run the rest of the model without it first; if it can't, nothing is removed. Nothing brings a removed cube back but adding it again, so run it only when the person asked for this cube to go.",
+    "Removes a whole cube from the model, with every metric, dimension, and segment it holds, whether Dipper added it or a person wrote it, and commits the change as the person. Developers and Dipper's support account only. Only while nothing uses it: it is refused, naming what uses it, when an app, a hub, a skill, an alert, a draft, someone's Home, or another cube's metric or join reads anything of the cube, or a draft would add to it. A file left with no cube or view goes too. The dbt mart it read stays. Cube must run the rest of the model without it first; if it can't, nothing is removed. Nothing brings a removed cube back but adding it again, so run it only when the person asked for this cube to go.",
   input: Type.Object(
     {
       cube: Type.String({

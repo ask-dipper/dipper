@@ -186,21 +186,24 @@ function originOf(reading: Reading, name: string): { mart: string; column: strin
   return { mart: reading.mart, column: name };
 }
 
-/** The name a cube reads a mart's column by. A cube on the mart reads it by its own name. */
-function nameIn(cube: ModelCube, mart: string, column: string): string | undefined {
+/**
+ * The names a cube reads a mart's column by: its own name where the cube is on the mart, and each
+ * name a lookup of the mart takes it under. A cube may look one mart up twice, or its own.
+ */
+function namesIn(cube: ModelCube, mart: string, column: string): string[] {
   const reads = lookupsIn(cube);
-  if (reads === undefined || reads.mart === mart) {
-    return column;
+  if (reads === undefined) {
+    return [column];
   }
   const picked = reads.lookups
-    .find((lookup) => lookup.mart === mart)
-    ?.columns.find((each) => each.column === column);
-  return picked && nameOfPicked(picked);
+    .filter((lookup) => lookup.mart === mart)
+    .flatMap(({ columns }) => columns.filter((each) => each.column === column).map(nameOfPicked));
+  return reads.mart === mart ? [column, ...picked] : picked;
 }
 
 /**
- * The other cubes on any mart the cube reads, each with the name it reads each of the cube's
- * columns by, where it reads that column at all.
+ * The other cubes on any mart the cube reads, each with the names it reads each of the cube's
+ * columns by.
  */
 export function peersOf(model: readonly Located[], reading: Reading): Peer[] {
   const marts = [reading.mart, ...reading.lookups.map(({ mart }) => mart)];
@@ -210,11 +213,11 @@ export function peersOf(model: readonly Located[], reading: Reading): Peer[] {
     .filter(([name]) => name !== reading.name)
     .map(([name, cube]) => ({
       cube,
-      nameOf: (column: string): string | undefined => {
+      namesOf: (column: string): readonly string[] => {
         const from = originOf(reading, column);
         return on.get(from.mart)?.some((peer) => peer.name === name) === true
-          ? nameIn(cube, from.mart, from.column)
-          : undefined;
+          ? namesIn(cube, from.mart, from.column)
+          : [];
       },
     }));
 }

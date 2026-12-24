@@ -8,7 +8,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { groupFiles, type GroupFile } from "../access/group-files.ts";
 import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile, type Edited } from "../change-repo.ts";
+import { moveSharedGroup } from "../skills/group-moves.ts";
 import { moveOp, type AccessOp, type Move } from "./access-change.ts";
 
 /** The name after the move, and each file it rewrote, access.yaml first. */
@@ -64,32 +65,51 @@ function parsed(access: string): void {
   }
 }
 
-/** Renames or removes the name in every file that names it, and commits them as one change. */
+/** The change to access.yaml, and to every other file that names it. */
+async function movedFiles(
+  context: Context,
+  move: Move,
+  before: string | undefined,
+): Promise<Edited<Moved>> {
+  const { kind, name, to } = move;
+  if (before === undefined) {
+    throw new CommandError("invalid_file", "The client repo has no access.yaml.");
+  }
+  checkMovable(before, move);
+  const files = (await groupFiles(context.repoDir)).filter(
+    ({ file, kind: fileKind, text }) => file !== "access.yaml" && namesGroup(fileKind, text, name),
+  );
+  const accessKind = kind === "scope" ? "scopes" : "access";
+  const access = moved({ file: "access.yaml", kind: accessKind, text: before }, move) ?? before;
+  const also = files.flatMap((each) => {
+    const text = moved(each, move);
+    return text === undefined || text === each.text ? [] : [{ file: each.file, text }];
+  });
+  parsed(access);
+  return {
+    text: access,
+    message: to === undefined ? `Remove ${kind} ${name}` : `Rename ${kind} ${name} to ${to}`,
+    also,
+    result: { name: to ?? name, files: ["access.yaml", ...also.map(({ file }) => file)] },
+  };
+}
+
+/**
+ * Renames or removes the name in every file that names it, and commits them as one change. A
+ * group's shares, kept outside the repo, follow it once that is done.
+ */
 export async function moveName(context: Context, move: Move): Promise<Moved> {
   const { kind, name, to } = move;
-  return changeRepoFile(context, "access.yaml", async (before) => {
-    if (before === undefined) {
-      throw new CommandError("invalid_file", "The client repo has no access.yaml.");
-    }
-    checkMovable(before, move);
-    const files = (await groupFiles(context.repoDir)).filter(
-      ({ file, kind: fileKind, text }) =>
-        file !== "access.yaml" && namesGroup(fileKind, text, name),
-    );
-    const accessKind = kind === "scope" ? "scopes" : "access";
-    const access = moved({ file: "access.yaml", kind: accessKind, text: before }, move) ?? before;
-    const also = files.flatMap((each) => {
-      const text = moved(each, move);
-      return text === undefined || text === each.text ? [] : [{ file: each.file, text }];
-    });
-    parsed(access);
-    return {
-      text: access,
-      message: to === undefined ? `Remove ${kind} ${name}` : `Rename ${kind} ${name} to ${to}`,
-      also,
-      result: { name: to ?? name, files: ["access.yaml", ...also.map(({ file }) => file)] },
-    };
-  });
+  return changeRepoFile(
+    context,
+    "access.yaml",
+    async (before) => movedFiles(context, move, before),
+    () => {
+      if (kind === "group") {
+        moveSharedGroup(context, name, to);
+      }
+    },
+  );
 }
 
 /** What sets a group's rename and remove ops apart from a scope's. */

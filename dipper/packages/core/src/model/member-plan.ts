@@ -3,6 +3,7 @@
 import { CommandError } from "../errors.ts";
 import { editMember } from "./member-edit.ts";
 import { cubesIn, findCube, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
+import { sees } from "./policy.ts";
 import { keptAudience, policyFor, visibleTo, withoutMember, type Asked } from "./visibility.ts";
 import { addMember, type Measure, type MemberList, type MemberRef } from "./write.ts";
 
@@ -24,6 +25,15 @@ interface Placing extends Omit<Asked, "home"> {
   readonly changes: boolean;
 }
 
+export interface PlannedMember {
+  /** The cube file's text once changed. */
+  readonly text: string;
+  /** The groups that can see the member. */
+  readonly visibleTo: string[];
+  /** Whether it shows a member the model has to a group that doesn't see it now. */
+  readonly widens: boolean;
+}
+
 /** The new cube YAML and the groups that can see the member it adds or changes. */
 export function planMember({
   home,
@@ -31,7 +41,7 @@ export function planMember({
   member,
   changes,
   ...audience
-}: Placing): { text: string; visibleTo: string[] } {
+}: Placing): PlannedMember {
   // The old definition must not decide who can read the new definition's sources.
   const before = changes ? withoutMember(home.cube, list, short) : home.cube;
   const asked = { ...audience, home: before };
@@ -42,7 +52,8 @@ export function planMember({
     ? editMember(home.text, ref, member, rewritten(home, before, policy))
     : addMember(home.text, ref.place, member, policy);
   mustHold(home.file, text, ref);
-  return { text, visibleTo: groups };
+  const widens = changes && groups.some((group) => !sees(home.cube, group, short));
+  return { text, visibleTo: groups, widens };
 }
 
 /** The policy to write on an edit, unless the original cube's policy already says the same. */

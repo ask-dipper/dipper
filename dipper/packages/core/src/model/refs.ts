@@ -48,6 +48,24 @@ export function granularitiesOf(member: ModelMember | undefined): readonly strin
 }
 
 /**
+ * The cube and each one it takes from through `extends`, nearest first. Undefined when one isn't in
+ * `model`.
+ */
+export function cubesExtended(model: readonly Located[], cube: ModelCube): ModelCube[] | undefined {
+  const byName = new Map(model.map((each) => [each.cube.name, each.cube]));
+  const chain = new Set<ModelCube>();
+  let current: ModelCube | undefined = cube;
+  while (current !== undefined && !chain.has(current)) {
+    chain.add(current);
+    if (current.extends === undefined) {
+      return [...chain];
+    }
+    current = byName.get(current.extends);
+  }
+  return undefined;
+}
+
+/**
  * Every member of a cube, including any inherited through `extends`. Returns `undefined` when an
  * `extends` parent isn't in `model`, so callers fall back to prefix matching.
  */
@@ -55,23 +73,13 @@ export function allMembersOf(
   model: readonly Located[],
   cube: ModelCube,
 ): ModelMember[] | undefined {
-  const byName = new Map(model.map((each) => [each.cube.name, each.cube]));
-  const seen = new Set<string>();
-  const members = new Map<string, ModelMember>();
-  let current: ModelCube | undefined = cube;
-  while (current !== undefined && !seen.has(current.name)) {
-    seen.add(current.name);
-    for (const member of membersOf(current)) {
-      if (!members.has(member.name)) {
-        members.set(member.name, member);
-      }
-    }
-    if (current.extends === undefined) {
-      return [...members.values()];
-    }
-    current = byName.get(current.extends);
-  }
-  return undefined;
+  const chain = cubesExtended(model, cube);
+  // The nearest cube comes last, so its own member of a name wins.
+  const named = chain
+    ?.toReversed()
+    .flatMap(membersOf)
+    .map((member) => [member.name, member] as const);
+  return named && [...new Map(named).values()];
 }
 
 function granularitySuffix(granularities: readonly string[]): string {

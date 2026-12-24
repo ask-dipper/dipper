@@ -190,3 +190,10 @@ export function runnableMemberOf(cube: ModelCube): CubeQuery | undefined {
   const [dimension] = runnableMembersOf(cube, "dimensions");
   return dimension === undefined ? undefined : { dimensions: [dimension], limit: 1 };
 }
+
+/** A one-row check of the first of these cubes that people can query and that has a runnable member. */
+export const runnableIn = (cubes: readonly ModelCube[]): CubeQuery | undefined =>
+  cubes
+    .filter((cube) => cube.public !== false)
+    .map(runnableMemberOf)
+    .find((query) => query !== undefined);

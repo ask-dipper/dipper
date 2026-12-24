@@ -112,6 +112,7 @@ export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts"
 export {
   draftPublishApproval,
   draftsIn,
+  publishWidens,
   removeSummary,
   unreadVersion,
 } from "./commands/approvals.ts";

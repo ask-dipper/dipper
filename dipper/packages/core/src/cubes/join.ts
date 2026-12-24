@@ -13,6 +13,7 @@ import {
   cubesIn,
   findCube,
   readModel,
+  runnableIn,
   runnableMembersOf,
   type Located,
   type ModelCube,
@@ -681,13 +682,11 @@ async function planUnjoin(context: Context, name: string, to: string): Promise<U
     throw new CommandError("conflict", calendarJoinIsDippers(name));
   }
   await refuseUsedJoin(context, model, name, to);
-  const [measure] = home.cube.measures ?? [];
-  const text = dropJoin(home.text, name, to);
-  return {
-    file: home.file,
-    text: isGeography(to) ? await removeMatching(context, model, home, text, to) : text,
-    check: measure === undefined ? undefined : { measures: [`${name}.${measure.name}`], limit: 1 },
-  };
+  const dropped = dropJoin(home.text, name, to);
+  const text = isGeography(to) ? await removeMatching(context, model, home, dropped, to) : dropped;
+  const { cube } = findCube(cubesIn(home.file, text), name);
+  // A cube nobody can query is checked with another's member: Cube compiles the whole model for it.
+  return { file: home.file, text, check: runnableIn([cube, ...model.map((each) => each.cube)]) };
 }
 
 /** Takes the join out of the cube's file and commits it as the person, once Cube has run it. */

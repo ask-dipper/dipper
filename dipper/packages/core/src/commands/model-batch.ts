@@ -43,7 +43,6 @@ export interface LoadedDraft {
   readonly check: (plan: Plan) => CubeQuery;
   /** Throws when the stored draft is no longer the version read. */
   readonly verify: () => Promise<void>;
-  readonly clear: (held: Held) => Promise<boolean>;
 }
 
 /** What one kind of member draft brings to a publish, alone or with others. */
@@ -84,7 +83,6 @@ function member<D extends { readonly cube: string; readonly title: string }>(
             throw stale(name);
           }
         },
-        clear: async (held) => clearPublished(drafts, context, kept, held),
       };
     },
     planOpen: async (context, name, options) => {
@@ -120,6 +118,20 @@ export const MEMBERS = {
     dimensions: [name],
     limit: 1,
   })),
+};
+
+type Clear = (context: Context, kept: LoadedDraft["kept"], held: Held) => Promise<boolean>;
+
+const clears =
+  <D extends { readonly cube: string; readonly title: string }>(drafts: Drafts<D>): Clear =>
+  async (context, kept, held) =>
+    clearPublished(drafts, context, kept, held);
+
+/** Removes a published draft, by kind. Apart from MEMBERS, so code that only plans can't write. */
+const CLEARS: Readonly<Record<BatchDraftKind, Clear>> = {
+  metric: clears(METRIC_DRAFTS),
+  segment: clears(SEGMENT_DRAFTS),
+  dimension: clears(DIMENSION_DRAFTS),
 };
 
 /** Resolves a missing member name against open metric and dimension drafts in this workspace. */
@@ -300,7 +312,7 @@ async function commitBatch(
       };
     });
     for (const item of ordered) {
-      await item.clear(held);
+      await CLEARS[item.kind](context, item.kept, held);
     }
     return result;
   });

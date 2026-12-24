@@ -32,6 +32,8 @@ export interface Plan {
   readonly definition: string;
   /** The groups that will see the metric. `everyone` alone when everyone will. */
   readonly visibleTo: string[];
+  /** Whether it shows a member the model has to a group that doesn't see it now. */
+  readonly widens: boolean;
   readonly warnings: string[];
   /** The terms that go by one of the metric's names, which publishing removes. */
   readonly retires: Term[];

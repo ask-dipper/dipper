@@ -2,11 +2,14 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { draftSummary } from "../apps/drafts/draft.ts";
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { fieldsOf } from "../json.ts";
-import { KINDS } from "./draft.ts";
+import { CommandError } from "../errors.ts";
+import { BatchPublishItem, KINDS } from "./draft.ts";
+import { loadItem, planOptionsWithDrafts, type BatchDraftItem } from "./model-batch.ts";
 
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
@@ -124,4 +127,38 @@ function unreadDiscard(name: string, input: unknown): string | undefined {
  */
 export function unreadVersion(name: string, input: unknown): string | undefined {
   return unreadPublish(name, input) ?? unreadDiscard(name, input);
+}
+
+/** Whether publishing the draft shows a member the model has to a group that doesn't see it now. */
+async function draftWidens(context: Context, item: BatchDraftItem): Promise<boolean> {
+  try {
+    const { plan } = await loadItem(context, item);
+    return (await plan(planOptionsWithDrafts(context))).widens;
+  } catch (error) {
+    if (error instanceof CommandError) {
+      // Dipper can't tell who would see it, so the person is asked.
+      return true;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Whether a publish shows a metric, segment, or dimension the model already has to more groups.
+ * The call names only the draft, so who would see it is read from the draft itself. The chat
+ * always asks the person about such a publish (concept/commands.md).
+ */
+export async function publishWidens(
+  context: Context,
+  name: string,
+  input: unknown,
+): Promise<boolean> {
+  if (name !== "draft.publish") {
+    return false;
+  }
+  const drafts = (draftsIn(name, input) ?? [input]).filter((draft) =>
+    Value.Check(BatchPublishItem, draft),
+  );
+  const widens = await Promise.all(drafts.map(async (draft) => draftWidens(context, draft)));
+  return widens.includes(true);
 }

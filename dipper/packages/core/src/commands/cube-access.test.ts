@@ -136,6 +136,48 @@ describe("cube.access.draft", () => {
     );
   });
 
+  it.each([
+    ["a ratio", 'type: number\n        sql: "{total} / NULLIF({count}, 0)"'],
+    ["its cube's name", 'type: number\n        sql: "{costs.total} / 2"'],
+    ["a filter", 'type: count\n        filters: [{ sql: "{total} > 5" }]'],
+  ])(
+    "hides a metric that reads a hidden column through %s, and what is built from it",
+    async (_how, reads) => {
+      const { repoDir, who } = await omar();
+      const built = COSTS.replace(
+        "    access_policy:",
+        `      - name: per_order\n        ${reads}\n      - name: doubled\n        type: number\n        sql: "{per_order} * 2"\n    access_policy:`,
+      );
+      await writeFile(join(repoDir, "model", "cubes", "costs.yml"), built);
+      const drafted = await runCommand(
+        "cube.access.draft",
+        { cube: "costs", groups: ["finance", "marketing"] },
+        who,
+      );
+      expect(text(drafted)).toContain("excludes: [total, per_order, doubled]");
+      expect(text(drafted)).toContain(
+        "costs.doubled stays hidden from marketing, since it is built from total, and the orders cube hides cost from it.",
+      );
+    },
+  );
+
+  it("shows a ratio every group sees now, though a metric it is built from is only some groups'", async () => {
+    const { repoDir, who } = await omar();
+    const built = COSTS.replace("sql: cost", "sql: weight").replace(
+      '    access_policy:\n      - group: finance\n        member_level: { includes: "*" }\n',
+      '      - name: per_order\n        type: number\n        sql: "{total} / NULLIF({count}, 0)"\n    access_policy:\n      - group: finance\n        member_level: { includes: "*" }\n      - group: lake\n        member_level: { includes: [count, per_order] }\n',
+    );
+    await writeFile(join(repoDir, "model", "cubes", "costs.yml"), built);
+    const drafted = await runCommand(
+      "cube.access.draft",
+      { cube: "costs", groups: ["finance", "lake", "pii"] },
+      who,
+    );
+    expect(text(drafted)).toContain(
+      'group: pii\\n  member_level: { includes: \\"*\\", excludes: [total] }',
+    );
+  });
+
   it("refuses a group everyone already covers, the groups the cube has, and a group nobody has", async () => {
     const { who } = await omar();
     const draft = async (groups: string[]): Promise<string> =>

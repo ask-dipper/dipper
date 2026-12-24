@@ -1,11 +1,11 @@
 // Removing a cube (concept/metrics.md#removing-a-cube): only while nothing uses it. The file loses
-// the cube, or goes with it when it holds no other, Cube runs the model without it first, and the
+// the cube, or goes with it when it holds nothing else, Cube runs the model without it first, and the
 // change is committed as the person.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { findCube, readModel, type Located } from "../model/model.ts";
+import { findCube, readModel, runnableIn, type Located } from "../model/model.ts";
 import { draftedOn } from "../model/open-drafts.ts";
 import { writeChecked } from "../model/publish.ts";
 import { usesOfCube } from "../model-uses.ts";
@@ -27,17 +27,6 @@ function builtOn(model: readonly Located[], name: string): string[] {
       : []),
     ...(cube.extends === name ? [`the cube ${cube.name}, which extends it`] : []),
   ]);
-}
-
-/** A query of something another cube has, for Cube to run, when the model has any. */
-function checkOf(model: readonly Located[], name: string): CubeQuery | undefined {
-  for (const { cube } of model) {
-    const [measure] = cube.measures ?? [];
-    if (cube.name !== name && measure !== undefined) {
-      return { measures: [`${cube.name}.${measure.name}`], limit: 1 };
-    }
-  }
-  return undefined;
 }
 
 /** A removal worked out and not yet made. */
@@ -66,7 +55,7 @@ async function planRemoval(context: Context, name: string): Promise<Removal> {
     title: home.cube.title ?? name,
     file: home.file,
     text: dropCube(home.text, name),
-    check: checkOf(model, name),
+    check: runnableIn(model.map(({ cube }) => cube).filter((cube) => cube.name !== name)),
   };
 }
 

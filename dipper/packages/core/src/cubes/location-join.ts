@@ -38,10 +38,9 @@ function postalInput(mart: Mart, zip: string) {
 }
 
 function privateInput(model: readonly Located[], cube: ModelCube, column: string) {
-  const peers = [{ cube, nameOf: (name: string) => name }, ...peersAround(model, cube)];
+  const peers = [{ cube, namesOf: (name: string) => [name] }, ...peersAround(model, cube)];
   for (const peer of peers) {
-    const name = peer.nameOf(column);
-    if (name !== undefined && readersOf(peer.cube, name).length > 0) {
+    if (peer.namesOf(column).some((name) => readersOf(peer.cube, name).length > 0)) {
       throw new CommandError(
         "forbidden",
         "This location column is already used by a model member. Use a private source column, not a member with its own access rules.",

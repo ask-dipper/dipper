@@ -60,7 +60,7 @@ const REFUSED: Readonly<Record<string, string>> = {
 /**
  * Reads one SQL expression, such as `quantity * unit_price` or `{order_value} / NULLIF({count}, 0)`.
  * `what` names it in errors, such as "sql". Throws invalid_input for SQL that isn't one expression,
- * that holds a subquery or a window function, or that names another table's column.
+ * that holds a backslash, a subquery, or a window function, or that names another table's column.
  */
 export async function readExpression(
   sql: string,
@@ -72,6 +72,14 @@ export async function readExpression(
   // Cube pastes the text inside its own SQL, where a comment would swallow what follows it.
   if (/--|\/\*/.test(sql)) {
     throw refused(what, "can't hold a comment");
+  }
+  // Cube reads a backslash as an escape and DuckDB as a plain character, so Dipper would check
+  // one text and Cube run another: '\d+' runs as 'd+', and \x27 closes a string.
+  if (sql.includes("\\")) {
+    throw refused(
+      what,
+      "can't hold a backslash, which Cube drops or reads as an escape. Write it without one, such as [0-9] for a digit or [.] for a dot",
+    );
   }
   const refs: string[] = [];
   const plain = sql.replace(CUBE, "").replace(BRACES, (_, inner: string) => {
