@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from typing import cast
 
+from dagster_instances import TEMPLATE, launcher_env
 from run_context import add_run_contexts, mapping, string
 
 
@@ -188,13 +189,15 @@ class RunContextTests(unittest.TestCase):
 
     def test_resolved_settings_and_mounts_reach_runs(self) -> None:
         config = fixture()
-        add_run_contexts(config)
         service = mapping(mapping(config["services"])["location"])
+        env = mapping(service["environment"])
+        # Exercise every template entry, even if the generated set is stale.
+        template = (Path(__file__).resolve().parents[1] / TEMPLATE).read_text()
+        env.update(dict.fromkeys(launcher_env(template), "launcher-only"))
+        add_run_contexts(config)
         context = cast(
             object,
-            json.loads(
-                string(mapping(service["environment"])["DAGSTER_CONTAINER_CONTEXT"])
-            ),
+            json.loads(string(env["DAGSTER_CONTAINER_CONTEXT"])),
         )
         self.assertEqual(
             context,

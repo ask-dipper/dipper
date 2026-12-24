@@ -5,10 +5,11 @@ how many runs may open the warehouse at once. ``INSTANCES`` holds that number;
 everything else is written once, in the template. Each instance also admits
 one rules check beside those runs, which opens no warehouse.
 
-``python3 scripts/dagster_instances.py`` fails when an instance file differs
-from the template; ``--write`` rewrites them.
+``python3 scripts/dagster_instances.py`` checks the instance files and the launcher
+environment list against the template; ``--write`` rewrites them.
 """
 
+import re
 import sys
 from pathlib import Path
 from string import Template
@@ -26,14 +27,45 @@ INSTANCES = {
 }
 
 
+def launcher_env(template: str) -> list[str]:
+    """Read only the template's bare-name block list. Reject unfamiliar syntax."""
+    _, _, launcher = template.partition("\nrun_launcher:\n")
+    _, _, block = launcher.partition("\n    env_vars:\n")
+    names: list[str] = []
+    for line in block.splitlines():
+        entry = line.partition("#")[0].rstrip()
+        if not entry:
+            continue
+        if entry == "    container_kwargs:" and names:
+            return names
+        item = re.fullmatch(r"      - ([A-Za-z_][A-Za-z0-9_]*)", entry)
+        if not item:
+            break
+        names.append(item[1])
+    raise ValueError(f"{TEMPLATE}: expected a launcher env_vars list of bare names")
+
+
 def build(root: Path) -> dict[str, str]:
     template = Template((root / TEMPLATE).read_text())
-    return {
+    files = {
         f"deploy/dagster/instances/{name}/dagster.yaml": template.substitute(
             target=target, warehouse_runs=warehouse_runs, runs=warehouse_runs + 1
         )
         for name, (target, warehouse_runs) in INSTANCES.items()
     }
+    # Clients receive run_context.py without the Dagster template (ADR 0097).
+    script = "scripts/run_context.py"
+    names = [*launcher_env(template.template), "DAGSTER_CURRENT_IMAGE"]
+    entries = "".join(f'    "{name}",\n' for name in names)
+    files[script], count = re.subn(
+        r"^LAUNCHER_ENV = \{\n[^}]*^\}",
+        "LAUNCHER_ENV = {\n" + entries + "}",
+        (root / script).read_text(),
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError(f"{script}: expected one generated LAUNCHER_ENV set")
+    return files
 
 
 if __name__ == "__main__":
