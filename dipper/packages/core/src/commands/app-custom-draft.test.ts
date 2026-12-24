@@ -226,4 +226,32 @@ describe("shared tables", () => {
     expect(restored.problems).toEqual([]);
     expect(await run("app.publish")).toMatchObject({ ok: true });
   });
+
+  it.each([
+    ["enum: [new, won], default: outreach", "Column stage must be one of: new, won."],
+    ["default: 3", "Column stage must be a valid text."],
+    ["required: true, default: null", "Column stage is required."],
+  ])("refuse a default the column wouldn't take: %s", async (stage, reason) => {
+    await run("app.custom.create", { title: "CRM", ...table(stage) });
+    expect((await view()).problems).toEqual([
+      `tables/notes.yaml: the default doesn't fit. ${reason}`,
+    ]);
+    expect(await run("app.publish")).toMatchObject({ ok: false });
+  });
+
+  it("still open where one was published with such a default", async () => {
+    await run("app.custom.create", { title: "CRM", ...table("enum: [new, won]") });
+    await run("app.publish");
+    const files = table("enum: [new, won], default: outreach").files;
+    const file = join(repo.repoDir, "apps/crm/tables/notes.yaml");
+    await Bun.write(file, files["tables/notes.yaml"]);
+    const found = await runCommand(
+      "app.table.find",
+      { app: "crm", table: "notes" },
+      { ...repo.as(OMAR), customState: memoryCustomState() },
+    );
+    expect(found).toMatchObject({ ok: true, result: { records: [] } });
+    const checked = await run("app.custom.check");
+    expect(checked).toMatchObject({ ok: true, result: { problems: [] } });
+  });
 });

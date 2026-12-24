@@ -33,7 +33,7 @@ import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
-import { parseTablesIn, reviewCustomApp } from "./check.ts";
+import { defaultProblems, parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CreateCustomInput, CustomFilePatch, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
@@ -303,7 +303,8 @@ function evaluateDraft(
     publishedApp,
     publishedFiles: opened.publishedFiles,
   });
-  return { ...merged, app, ...reviewed, problems: [...gone, ...reviewed.problems] };
+  const defaults = defaultProblems(reviewed.review.tables);
+  return { ...merged, app, ...reviewed, problems: [...gone, ...reviewed.problems, ...defaults] };
 }
 
 /** How the draft's saved checks went on this version, when it has any. */
