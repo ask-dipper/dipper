@@ -75,7 +75,8 @@ const settled = async () =>
 
 /** Moves the clock that reads are timed by, until the test ends. */
 function laterClock(): (ms: number) => void {
-  const start = performance.now();
+  // Whole, so that adding to it is exact: a fraction can round 5000 ms later to just under 5000.
+  const start = Math.round(performance.now());
   let later = 0;
   vi.spyOn(performance, "now").mockImplementation(() => start + later);
   return (ms) => {
