@@ -222,7 +222,7 @@ type Mark = (id: string, state: "done" | "hidden") => void;
 function act(desk: Desk, words: Words): void {
   const { press } = words;
   if ("add" in press) {
-    desk.show({ kind: "add", tab: "Charts" });
+    desk.show({ kind: "add", first: "Charts" });
   } else if ("goes" in press) {
     navigate(press.goes);
   } else {

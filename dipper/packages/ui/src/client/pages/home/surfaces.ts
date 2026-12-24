@@ -14,10 +14,10 @@ import type { ShowToast } from "../../components/toast.tsx";
 export type Target = Pick<HomeShortcut, "kind" | "target"> &
   Partial<Pick<HomeShortcut, "name" | "id">>;
 export type Destination = Pick<HomeWindow, "kind" | "target">;
-export type GalleryTab =
-  "Widgets" | "Apps" | "Numbers" | "Conversations" | "Skills" | "Links" | "Charts";
+/** The kinds Add lists, each under its own heading. */
+export type AddSection = "Widgets" | "Apps" | "Metrics" | "Charts" | "Skills";
 export type Surface =
-  | { kind: "add"; tab?: GalleryTab }
+  | { kind: "add"; first?: AddSection }
   | { kind: "folder"; id: string }
   | { kind: "file" | "rename" | "remove" | "inputs"; id: string }
   | { kind: "app"; source: Destination; inputs?: Inputs | undefined; face?: string | undefined }

@@ -44,9 +44,9 @@ describe("browser navigation and access boundaries", () => {
     await browser.goto("/");
     await page.getByRole("button", { name: "Add", exact: true }).click();
     const gallery = page.getByRole("dialog", { name: "Add to Home" });
-    await gallery.getByRole("button", { name: "Apps", exact: true }).click();
+    await gallery.getByRole("combobox").fill("inventory health");
     const saved = page.waitForResponse("**/api/commands/home.layout.edit");
-    await gallery.getByRole("button", { name: "Add Inventory health App" }).click();
+    await gallery.getByRole("option", { name: "Add Inventory health App" }).click();
     expect((await saved).ok()).toBe(true);
 
     await page.reload();
