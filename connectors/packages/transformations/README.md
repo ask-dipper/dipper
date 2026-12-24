@@ -120,9 +120,9 @@ instead of `source()`. The macro selects each enabled connection's table with
 its name as a leading `connection` column, then the table's declared columns
 by name, so two connections whose loader ordered the columns differently
 still line up. A connection that has not created a table yet is left out of
-that table. Only when no connection has a table is it not loaded yet: the
-build after loads leaves out the models built on it, and any other run reads
-the first connection's table and fails as for any missing source table.
+that table. Only when no connection has a table is it not loaded yet:
+`dbt_build` and `dbt_check` leave out the models built on it, and a direct dbt
+run reads the first connection's table and fails as for any missing source table.
 Joins and
 keys include `connection`, since each system numbers its records on its own.
 The source's declared `schema` names the first enabled connection's dataset,
@@ -598,7 +598,8 @@ time, is rebuilt only then or when its definition changes. The step's
 The `dbt_build_after_loads` sensor starts that job when loads change raw data
 ([ADR 0044](../../docs/adrs/0044-build-a-clients-dbt-project-after-its-loads.md)).
 Every minute it looks for successful runs in the `ingestion` code location.
-Named load jobs carry `analytics/loads-raw: "true"`. Dagster's implicit asset
+Named load jobs carry `analytics/loads-raw: "true"`
+([ADR 0101](../../docs/adrs/0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md)). Dagster's implicit asset
 job also counts there because it only materializes raw data, including
 when someone starts a backfill from the asset. Diagnostics and maintenance
 jobs do not trigger builds. This includes `source_drop` and

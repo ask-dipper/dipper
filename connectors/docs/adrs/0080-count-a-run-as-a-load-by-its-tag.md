@@ -7,7 +7,9 @@ Date: 2026-12-06
 Accepted by the owner on 2026-12-06. Records the rule the build after loads
 has followed since 2026-12-05. Amends
 [0044](0044-build-a-clients-dbt-project-after-its-loads.md), whose sensor
-counted every successful run in the ingestion code location.
+counted every successful run in the ingestion code location. Amended by
+[0101](0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md),
+which keeps this tag beside the `load` role and holds the two together.
 
 ## Context
 

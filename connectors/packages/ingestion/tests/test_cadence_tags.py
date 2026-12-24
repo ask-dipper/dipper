@@ -18,7 +18,7 @@ from analytics_client_config.run_tags import (
 
 from analytics_ingestion.registry import default_registry
 from tests.test_contract import CONNECTIONS
-from tests.test_source_contract import load
+from tests.test_definitions import load_all_definitions
 
 VALID_ROLES = frozenset({REFRESH_ROLE, DAILY_AUDIT_ROLE, WEEKLY_AUDIT_ROLE})
 
@@ -95,12 +95,12 @@ def _check_audit_schedules(
     assert weekly_sources == WEEKLY_AUDIT_SOURCES
 
 
-def test_every_schedule_carries_role_description_and_valid_setting_tags(
+def test_every_schedule_has_a_description_and_sources_have_valid_tags(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    loaded = load(monkeypatch, tmp_path)
+    loaded = load_all_definitions(monkeypatch, tmp_path)
     schedules = list(loaded.schedules or [])
-    assert schedules
+    lake_jobs: set[str] = set()
     refreshes: list[dg.ScheduleDefinition] = []
     audits: list[dg.ScheduleDefinition] = []
     for schedule in schedules:
@@ -108,11 +108,20 @@ def test_every_schedule_carries_role_description_and_valid_setting_tags(
         assert (schedule.description or "").strip(), schedule.name
         tags = schedule.tags or {}
         role = tags.get(SCHEDULE_ROLE)
+        if role is None:
+            lake_jobs.add(schedule.job_name)
+            continue
         assert role in VALID_ROLES, schedule.name
         if role == REFRESH_ROLE:
             refreshes.append(schedule)
         else:
             audits.append(schedule)
 
+    assert lake_jobs == {
+        "lake_backup",
+        "lake_backup_freshness",
+        "lake_compaction",
+        "lake_maintenance",
+    }
     _check_refresh_schedules(refreshes)
     _check_audit_schedules(loaded, refreshes, audits)
