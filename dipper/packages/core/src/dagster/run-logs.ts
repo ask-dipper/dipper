@@ -1,6 +1,6 @@
 // Reads a run's log from Dagster's GraphQL API (runs.ts): the events Dagster's own run page lists,
 // with what the run's code logged and the error a failed step raised. Dagster pages a log forward
-// from its start, so this reads to the end and keeps the last lines.
+// from its start, so this reads up to MAX_PAGES, keeps the last lines, and says when there are more.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { redacted } from "../privacy/redact.ts";
@@ -110,7 +110,8 @@ export async function runLog(
   let kept: Static<typeof Event>[] = [];
   let seen = 0;
   let after: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  let more = true;
+  for (let page = 0; more && page < MAX_PAGES; page += 1) {
     const variables = { id, after, limit: PAGE };
     const { logsForRun: logs } = await ask({ query: LOGS, variables, signal }, Logs);
     if (logs.__typename === "RunNotFoundError") {
@@ -125,11 +126,13 @@ export async function runLog(
     seen += logs.events.length;
     kept = [...kept, ...logs.events].slice(-limit);
     after = logs.cursor;
-    if (logs.hasMore !== true) {
-      break;
-    }
+    more = logs.hasMore === true;
   }
-  return { events: kept.map(lineOf), earlier: seen > kept.length };
+  return {
+    events: kept.map(lineOf),
+    earlier: seen > kept.length,
+    ...(more ? { later: true } : {}),
+  };
 }
 
 /**

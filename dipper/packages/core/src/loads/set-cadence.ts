@@ -5,23 +5,25 @@
 import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { Load, LoadSchedule } from "./runner.ts";
+import type { LoadSchedule } from "./runner.ts";
 import type { CadenceChange, CadenceInput, CadenceSet } from "./cadence.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   notSet,
+  scheduleSettings,
   type ScheduleSettings,
   withCadence,
+  withOwnSchedule,
   withoutAuditSlot,
   withoutTime,
+  withScheduleValue,
   withTime,
 } from "./client-yaml.ts";
 import { hasCustomTiming } from "./calendar.ts";
 import { readCalendar } from "./calendar-file.ts";
-import { changeSchedule } from "./change-schedule.ts";
+import { changeSchedule, savedSchedule } from "./change-schedule.ts";
 import { loadShown } from "./shown.ts";
-import { runsAt } from "../sources/schedule-observation.ts";
-import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
+import { namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
 
 /** The schedule, by name among the load's, when client.yaml sets its cadence. */
@@ -86,6 +88,14 @@ function droppedTime(
   };
 }
 
+/** The file with a schedule to change. A tab's copy leaves out its connection's time of day. */
+function owned(text: string, setting: string): string {
+  const own = withOwnSchedule(text, setting);
+  return own === text
+    ? text
+    : withScheduleValue(own, setting.replace(/refresh$/u, "at"), undefined);
+}
+
 /** What the change would be, refused before anything is written when it can't be made. */
 async function planned(context: Context, input: CadenceInput) {
   const { found, named, cadence, current } = await timedSchedule(context, input);
@@ -97,7 +107,7 @@ async function planned(context: Context, input: CadenceInput) {
     );
   }
   const from = current.cadence(setting);
-  if (from === undefined) {
+  if (from === undefined || current.text === undefined) {
     throw notSet(setting);
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
@@ -116,12 +126,15 @@ async function planned(context: Context, input: CadenceInput) {
         }
       : {}),
   };
+  // The cadence it already has writes nothing.
+  const text = input.cadence === from ? current.text : owned(current.text, setting);
   return {
     found,
     named,
     before: current.text,
+    text,
     change,
-    dropped: droppedTime(current, cadence, input.cadence, context.now()),
+    dropped: droppedTime(scheduleSettings(text), cadence, input.cadence, context.now()),
   };
 }
 
@@ -132,52 +145,21 @@ export async function previewCadence(
   return (await planned(context, input)).change;
 }
 
-/** A previous write may have committed the setting but lost the reload. */
-async function retryReload(context: Context, found: Load, schedule: string, cadence: string) {
-  const runner = loadsOf(context);
-  const outcome = await runner.reload(
-    {
-      location: found.location,
-      only: found.name,
-      settled: (loads) =>
-        loads
-          .find((load) => load.name === found.name)
-          ?.schedules.some(
-            (each) =>
-              each.name === schedule &&
-              !hasCustomTiming(each.calendar?.value, context.now().getTime()) &&
-              runsAt(cadence, each.cron),
-          ) === true,
-    },
-    context.signal,
-  );
-  if (!outcome.ok) {
-    throw new CommandError(
-      "upstream",
-      `Dagster couldn't load ${found.name} at ${cadence}. ${outcome.reason}`,
-    );
-  }
-  return outcome.load ?? (await findLoad(context, found.name)) ?? found;
-}
-
 export async function setCadence(
   context: Context,
   input: CadenceInput,
 ): Promise<Static<typeof CadenceSet>> {
   const plan = await planned(context, input);
-  const { found, named, change, dropped } = plan;
+  const { text, change, dropped } = plan;
   if (change.from === change.to) {
-    const active = runsAt(change.to, named.cron)
-      ? found
-      : await retryReload(context, found, named.name, change.to);
+    const active = await savedSchedule(context, plan, { kind: "cadence" });
     return { change, load: await loadShown(context, active) };
   }
   const { setting, from, to } = change;
   const listed = await changeSchedule(context, plan, {
     kind: "cadence",
     cadenceSetting: setting,
-    write: (before, hasOwn) =>
-      withCadence(dropped !== undefined && hasOwn ? dropped.remove(before) : before, setting, to),
+    write: () => withCadence(dropped === undefined ? text : dropped.remove(text), setting, to),
     undo: (now) => {
       const cadence = withCadence(now, setting, from);
       return dropped?.at === undefined ? cadence : withTime(cadence, dropped.settings, dropped.at);

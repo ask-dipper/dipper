@@ -248,14 +248,10 @@ export async function turnOff(
         undo: (now) => withSource(now, path, block),
         message: `Put ${label} back: Dagster couldn't load the client without it`,
         reload: async (runner) =>
-          reloadEach(
-            runner,
-            {
-              locations: await runner.locations(context.signal),
-              settled: (now) => restoredLoads(now) !== undefined,
-            },
-            context.signal,
-          ),
+          reloadEach(runner, {
+            locations: await runner.locations(),
+            settled: (now) => restoredLoads(now) !== undefined,
+          }),
         restored,
         also: files.map(({ file, text }) => ({ file, text })),
       },

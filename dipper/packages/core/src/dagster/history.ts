@@ -221,7 +221,8 @@ const STATUSES: Readonly<Record<string, HistoryLoad["status"]>> = {
   COMPLETED_SUCCESS: "succeeded",
   COMPLETED_FAILED: "failed",
   FAILED: "failed",
-  FAILING: "failed",
+  // Dagster hit an error and is still stopping the runs it launched. FAILED follows.
+  FAILING: "canceling",
 };
 
 /** The days a run of the history load loads, of the history load's days. */

@@ -121,7 +121,7 @@ async function observe(
     reload: async (runner: LoadRunner, applied: boolean) =>
       runner.reload(
         { location: own?.location ?? "", settled: (now) => matches(now, applied) },
-        context.signal,
+        applied ? context.signal : undefined,
       ),
   };
 }

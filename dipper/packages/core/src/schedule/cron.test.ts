@@ -5,6 +5,7 @@ import {
   isIntraday,
   lastDue,
   LOOKBACK_MS,
+  nextRun,
   oneOffDue,
   parseCron,
   parseInstant,
@@ -196,4 +197,59 @@ describe("what a scheduler asks of a schedule", () => {
     const earlier = { at: "2026-11-09T06:00:00.000Z" };
     expect(dueSince({ updatedAt: changed, lastRun: earlier }).toISOString()).toBe(changed);
   });
+});
+
+describe("nextRun", () => {
+  /** The schedule's next three runs in New York after the instant. */
+  function upcoming(schedule: string, after: string): string[] {
+    const cron = parseCron(schedule);
+    const runs: string[] = [];
+    let at: Date | undefined = new Date(after);
+    while (runs.length < 3) {
+      at = nextRun(cron, { timezone: NY }, at);
+      if (at === undefined) {
+        break;
+      }
+      runs.push(at.toISOString());
+    }
+    return runs;
+  }
+
+  it.each([
+    ["30 2 * * *", ["2026-03-07T07:30", "2026-03-09T06:30", "2026-03-10T06:30"]],
+    ["0 2 * * *", ["2026-03-07T07:00", "2026-03-09T06:00", "2026-03-10T06:00"]],
+    ["30 2 * * 0", ["2026-03-15T06:30", "2026-03-22T06:30", "2026-03-29T06:30"]],
+  ])("leaves out the time of %s that clocks going forward skip", (schedule, runs) => {
+    expect(upcoming(schedule, "2026-03-07T05:00:00Z")).toEqual(runs.map((at) => `${at}:00.000Z`));
+  });
+
+  it("lists a time twice when clocks going back repeat it", () => {
+    expect(upcoming("30 1 * * *", "2026-11-01T04:00:00Z")).toEqual([
+      "2026-11-01T05:30:00.000Z",
+      "2026-11-01T06:30:00.000Z",
+      "2026-11-02T06:30:00.000Z",
+    ]);
+  });
+
+  it.each(["30 1 * * *", "30 2 * * *", "0 2 * * *", "15 * * * *", "30 1,2,3 * * *"])(
+    "lists exactly the times %s is due around both clock changes",
+    (schedule) => {
+      for (const start of ["2026-03-07T12:00:00Z", "2026-10-31T12:00:00Z"]) {
+        const first = Date.parse(start);
+        // Every quarter of an hour, which each of these schedules runs on.
+        const quarters = Array.from({ length: 30 * 4 }, (_, quarter) => first + quarter * 900_000);
+        const ran = quarters.filter(
+          (at) =>
+            due(schedule, new Date(at).toISOString(), new Date(at - 1).toISOString()) !== undefined,
+        );
+        const listed: number[] = [];
+        let at = nextRun(parseCron(schedule), { timezone: NY }, new Date(first - 1));
+        while (at !== undefined && at.getTime() <= (quarters.at(-1) ?? 0)) {
+          listed.push(at.getTime());
+          at = nextRun(parseCron(schedule), { timezone: NY }, at);
+        }
+        expect(listed).toEqual(ran);
+      }
+    },
+  );
 });

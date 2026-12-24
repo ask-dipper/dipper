@@ -7,6 +7,7 @@ import { CLIENT_YAML } from "./client-yaml.ts";
 interface Recovery {
   readonly undo: (before: string | undefined) => string | undefined;
   readonly message: string;
+  /** Runs without the caller's signal, as `restoring` says. */
   readonly reload: (runner: LoadRunner) => Promise<Reloaded>;
   readonly restored: string;
   /** Other files the change wrote, each with the text to put back, or undefined to remove it. */
@@ -14,6 +15,20 @@ interface Recovery {
 }
 
 type ConfigurationEdit = Edited<Recovery | undefined>;
+
+/** The context to restore a file with: it goes back even if the caller has stopped waiting. */
+export function restoring(context: Context): Context {
+  const { signal: _signal, ...kept } = context;
+  return kept;
+}
+
+/** What stopped a reload that threw, such as a timeout. Anything but a CommandError is a bug. */
+function reasonFor(error: unknown): string {
+  if (error instanceof CommandError) {
+    return error.message;
+  }
+  throw error;
+}
 
 /** Check prerequisites under the write lock, commit the edit and recover if Dagster refuses it. */
 export async function changeLoadConfiguration<T>(
@@ -44,16 +59,16 @@ export async function changeLoadConfiguration<T>(
   if (runner === undefined) {
     return undefined;
   }
-  const outcome = await observe(runner);
+  const outcome = await observe(runner).catch((error: unknown) => ({ stopped: reasonFor(error) }));
   if ("result" in outcome) {
     return outcome.result;
   }
-  const failure = `${refused}. Dagster reported ${outcome.reason}`;
+  const reason = "stopped" in outcome ? outcome.stopped : `Dagster reported ${outcome.reason}`;
   const recovered =
     recovery === undefined
       ? "Dipper left client.yaml as it was."
       : await recoverConfiguration(context, runner, recovery);
-  throw new CommandError("upstream", `${failure}\n${recovered}`);
+  throw new CommandError("upstream", `${refused}. ${reason}\n${recovered}`);
 }
 
 async function recoverConfiguration(
@@ -62,24 +77,19 @@ async function recoverConfiguration(
   { undo, message, reload, restored, also }: Recovery,
 ): Promise<string> {
   try {
-    await changeRepoFile(context, CLIENT_YAML, (before) => ({
+    await changeRepoFile(restoring(context), CLIENT_YAML, (before) => ({
       text: undo(before),
       message,
       result: undefined,
       ...(also === undefined ? {} : { also }),
     }));
   } catch (error) {
-    if (error instanceof CommandError) {
-      return `Dipper couldn't restore client.yaml. ${error.message} The recovery reload was skipped.`;
-    }
-    throw error;
+    return `Dipper couldn't restore client.yaml. ${reasonFor(error)} The recovery reload was skipped.`;
   }
-  const recovery = await reload(runner).catch((error: unknown): Reloaded => {
-    if (error instanceof CommandError) {
-      return { ok: false, reason: error.message };
-    }
-    throw error;
-  });
+  const recovery = await reload(runner).catch((error: unknown): Reloaded => ({
+    ok: false,
+    reason: reasonFor(error),
+  }));
   const status = recovery.ok
     ? "Dagster reloaded the restored configuration."
     : `Recovery reload failed. ${recovery.reason}`;

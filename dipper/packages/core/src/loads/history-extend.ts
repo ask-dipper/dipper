@@ -1,7 +1,7 @@
 // Moves a configured source's first day earlier without changing its schedules or starting a run.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { changeLoadConfiguration } from "./configuration.ts";
+import { changeLoadConfiguration, restoring } from "./configuration.ts";
 import { historiesOf, namedLoad } from "./guard.ts";
 import { historyGoing, type LoadHistory } from "./history.ts";
 import {
@@ -22,6 +22,7 @@ interface Extension extends HistorySetting {
 async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
   const { source, first, from } = edit;
   const { verify } = historyReload(context, edit.load);
+  const restore = historyReload(restoring(context), edit.load);
   const changed = await changeLoadConfiguration(
     context,
     (text) => ({
@@ -30,7 +31,7 @@ async function extend(context: Context, edit: Extension): Promise<LoadHistory> {
       result: {
         undo: (now) => withHistoryStart(now, source, from, first),
         message: `Put back ${source.label} history start at ${first}`,
-        reload: async (runner) => verify(runner, first),
+        reload: async (runner) => restore.verify(runner, first),
         restored: `Dipper put back ${first} in client.yaml.`,
       },
     }),
