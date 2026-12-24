@@ -16,9 +16,11 @@ interface Writes {
   readonly toast: ShowToast;
 }
 
-type Write = (changes: HomeEdit[] | "publish") => void;
+type Write = (changes: HomeEdit[] | "publish") => Promise<boolean>;
 export interface Edits {
   readonly edit: (change: HomeEdit | HomeEdit[]) => void;
+  /** Like `edit`, and answers whether the change was saved. */
+  readonly save: (change: HomeEdit) => Promise<boolean>;
   /** The layout with every change so far, even for a drag that began before the last one. */
   readonly current: () => HomeLayout;
   readonly publish: () => void;
@@ -83,9 +85,9 @@ export function useEdits(writes: Writes): Edits {
   const confirmed = useRef(desktop);
   const { latest, accept } = useLatest(writes);
   const current = (): HomeLayout => tail.current?.layout ?? latest.current.layout;
-  const write: Write = (ops) => {
+  const write: Write = async (ops) => {
     if (!desktop.canSave) {
-      return;
+      return false;
     }
     const previous = tail.current;
     if (!previous) {
@@ -100,13 +102,13 @@ export function useEdits(writes: Writes): Edits {
       }
     } catch (error) {
       toast(error instanceof Error ? error.message : "That change won’t fit.");
-      return;
+      return false;
     }
     const request = (previous?.request ?? Promise.resolve(confirmed.current)).then(async (base) =>
       ops === "publish" ? api.setHomeStarter(base) : api.editHomeLayout(base, ops),
     );
     tail.current = { request, layout };
-    void request.then(
+    return request.then(
       (next) => {
         confirmed.current = next;
         if (tail.current?.request === request) {
@@ -114,6 +116,7 @@ export function useEdits(writes: Writes): Edits {
           accept(next);
         }
         saved(writes, ops);
+        return true;
       },
       (error: unknown) => {
         if (tail.current?.request === request) {
@@ -121,16 +124,18 @@ export function useEdits(writes: Writes): Edits {
           accept(confirmed.current);
           failed(writes, error);
         }
+        return false;
       },
     );
   };
   return {
     edit: (op) => {
-      write(Array.isArray(op) ? op : [op]);
+      void write(Array.isArray(op) ? op : [op]);
     },
+    save: async (op) => write([op]),
     current,
     publish: () => {
-      write("publish");
+      void write("publish");
     },
   };
 }

@@ -1,11 +1,14 @@
 // Editing Home by drag, by keyboard and in a note, while saves are slow or fail.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { arrange, type HomeEdit, type HomeLayout } from "@dipper/core/browser";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { DESK_NOW, desktopApi } from "../../../../stories/sample-desktop.ts";
-import type { Api } from "../../api.ts";
+import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
+import { ApiError, type Api } from "../../api.ts";
 import { HomePage } from "./home.tsx";
 
 const show = (api: Api) => render(<HomePage api={api} now={DESK_NOW} name="Maya" />);
+const layoutWith = (...edits: Exclude<HomeEdit, { op: "reset" }>[]): HomeLayout =>
+  edits.reduce(arrange, sampleLayout());
 const placeOf = (element: HTMLElement) =>
   element.closest("[data-tile]")?.getAttribute("style") ?? "";
 
@@ -46,6 +49,33 @@ function slow() {
   return { api, versions, release };
 }
 
+/** Every save fails until `mend`. */
+function broken(layout: HomeLayout) {
+  const base = desktopApi({ layout });
+  const sent: HomeEdit[][] = [];
+  let down = true;
+  const api = desktopApi(
+    {},
+    {
+      getHomeLayout: base.getHomeLayout,
+      editHomeLayout: async (previous, changes) => {
+        sent.push(changes);
+        if (down) {
+          throw new ApiError("Couldn’t reach Dipper.");
+        }
+        return base.editHomeLayout(previous, changes);
+      },
+    },
+  );
+  return {
+    api,
+    sent,
+    mend: () => {
+      down = false;
+    },
+  };
+}
+
 it("saves a drag that started before the last save finished", async () => {
   const { api, versions, release } = slow();
   show(api);
@@ -66,4 +96,36 @@ it("keeps the pointer for the pressed item, so a widget’s frame can’t take i
   const shortcut = await screen.findByRole("button", { name: "Weekly sales app" });
   press(shortcut, 50, 50);
   expect(shortcut.hasPointerCapture(1)).toBe(true);
+});
+
+it("shows a note’s text again when its save fails, and saves it on the next try", async () => {
+  const { api, sent, mend } = broken(
+    layoutWith({ op: "add", item: { kind: "note", text: "", id: "memo" } }),
+  );
+  show(api);
+  const note = await screen.findByRole("textbox", { name: "Note on Home" });
+  fireEvent.change(note, { target: { value: "A long thought" } });
+  fireEvent.blur(note);
+  await screen.findByText("Couldn’t reach Dipper.");
+  expect(screen.getByDisplayValue("A long thought")).toBeDefined();
+  mend();
+  fireEvent.blur(note);
+  await waitFor(async () => {
+    expect((await api.getHomeLayout()).layout.items.find(({ id }) => id === "memo")).toMatchObject({
+      text: "A long thought",
+    });
+  });
+  expect(sent).toHaveLength(2);
+});
+
+it("keeps the newest text when two saves of a note fail together", async () => {
+  const { api } = broken(layoutWith({ op: "add", item: { kind: "note", text: "", id: "memo" } }));
+  show(api);
+  const note = await screen.findByRole("textbox", { name: "Note on Home" });
+  for (const value of ["First", "First and second"]) {
+    fireEvent.change(note, { target: { value } });
+    fireEvent.blur(note);
+  }
+  await screen.findByText("Couldn’t reach Dipper.");
+  expect(screen.getByDisplayValue("First and second")).toBeDefined();
 });
