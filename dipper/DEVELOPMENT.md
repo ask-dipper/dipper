@@ -245,7 +245,8 @@ The setup runs `pnpm install --frozen-lockfile` in the background. If setup fail
 `wt hook post-start --foreground project:dependencies` from the new worktree to retry and see the
 output. This setup does not copy `.env` files or start the shared stack.
 
-`wt merge` runs `pnpm check` before merging. The normal Git commit hook still runs on commits.
+`wt merge` runs `pnpm check-fast`, `pnpm check:lint` and `pnpm check:types` before merging, and leaves
+the test suites to CI. The normal Git commit hook still runs on commits.
 
 ## Check it
 
