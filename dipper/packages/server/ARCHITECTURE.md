@@ -70,8 +70,8 @@ for each pass, and `schedule.status` reads what both did.
 [startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
 is still running.
 
-- Alerts check each minute, right after old alert and routine runs are deleted. Routines and
-  summaries do the same when the chat agent is running.
+- Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
+  Routines and summaries check each minute when the chat agent is running.
 - History trims check Dagster each minute when configured.
   [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.

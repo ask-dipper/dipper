@@ -34,8 +34,9 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   retention: { failed: "retention_failed" },
 };
 
-/** The passes with a timer of their own. Retention goes before each pass over the alerts. */
+/** Every pass, each with a timer of its own, so a slow one holds up no other. */
 const TIMED = [
+  "retention",
   "alerts",
   "routines",
   "summaries",
@@ -76,9 +77,8 @@ async function withLimit(stopping: Promise<void>): Promise<void> {
 /**
  * Makes each pass this process has what it needs for as the server starts, then each minute, or
  * each hour for the usage rollup, which does its work once a day. A pass that fails is logged and
- * the next still runs. Old runs are deleted before each pass over the alerts. `client`, where it
- * is set, is in the lines that say a timer is running. Returns a function for each timer that
- * stops it and waits for its current pass.
+ * the next still runs. `client`, where it is set, is in the lines that say a timer is running.
+ * Returns a function for each timer that stops it and waits for its current pass.
  */
 export function startTimers(
   schedule: Pick<OpenSchedule, "onTimer" | "canMake">,
@@ -88,21 +88,9 @@ export function startTimers(
   const make = async (pass: PassName): Promise<void> => {
     await schedule.onTimer(pass, { now: () => new Date(), signal: shutdown.signal });
   };
-  const forget = async (): Promise<void> => {
-    try {
-      await make("retention");
-    } catch (error) {
-      reportError(EVENTS.retention.failed, error);
-    }
-  };
   const start = (pass: PassName): (() => Promise<void>) => {
     const { failed, alive } = EVENTS[pass];
-    const run = async (): Promise<void> => {
-      if (pass === "alerts") {
-        await forget();
-      }
-      await make(pass);
-    };
+    const run = async (): Promise<void> => make(pass);
     if (alive !== undefined) {
       return startMinuteSchedule(run, { failed, alive }, client);
     }

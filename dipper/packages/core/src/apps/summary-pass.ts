@@ -18,21 +18,6 @@ interface SummaryPass {
 const writtenSince = ({ updatedAt }: DynamicSummaryResult, start: Date): boolean =>
   updatedAt !== null && Date.parse(updatedAt) >= start.getTime();
 
-/** Reads one summary, which writes it if it is due, and says whether it was written. */
-async function warm(
-  context: Context,
-  at: { readonly app: string; readonly component: string },
-  start: Date,
-  report: SummaryPass["report"],
-): Promise<boolean> {
-  try {
-    return writtenSince(await dynamicResult(context, at, "open"), start);
-  } catch (error) {
-    report(error);
-    return false;
-  }
-}
-
 /**
  * The owner to write as. None while they are at their own limit: a refusal of theirs isn't saved
  * for the others who read the summary, so each pass would read its data again for nothing.
@@ -45,6 +30,30 @@ async function writerOf(pass: SummaryPass, owner: string): Promise<Context | und
       ? undefined
       : await atLimit(ctx, ledger, writer.model);
   return reached === "person" ? undefined : ctx;
+}
+
+/**
+ * Reads one summary as the app's owner, which writes it if it is due, and says whether it was
+ * written. "stopped" when nothing may be written as them now. A failure is reported, so the pass
+ * goes on.
+ */
+async function warm(
+  pass: SummaryPass,
+  owner: string,
+  at: { readonly app: string; readonly component: string },
+  start: Date,
+): Promise<"written" | "unchanged" | "stopped"> {
+  try {
+    const context = await writerOf(pass, owner);
+    if (context === undefined) {
+      return "stopped";
+    }
+    const result = await dynamicResult(context, at, "open");
+    return writtenSince(result, start) ? "written" : "unchanged";
+  } catch (error) {
+    pass.report(error);
+    return "unchanged";
+  }
 }
 
 /** Warm published defaults as the owner. A different audience or filter combination is
@@ -67,11 +76,12 @@ export async function runDueSummaries(pass: SummaryPass): Promise<number> {
     }
     for (const card of cards) {
       // Asked for each card: writing one takes a while, and an admin may turn chat off meanwhile.
-      const ctx = await writerOf(pass, read.app.owner);
-      if (!ctx) {
+      const at = { app: id, component: card.id };
+      const outcome = await warm(pass, read.app.owner, at, start);
+      if (outcome === "stopped") {
         break;
       }
-      written += (await warm(ctx, { app: id, component: card.id }, start, pass.report)) ? 1 : 0;
+      written += outcome === "written" ? 1 : 0;
     }
   }
   return written;

@@ -63,8 +63,8 @@ export interface Pass {
   readonly off?: () => Promise<string | undefined>;
   /** Does what is due, and resolves with how many things that was. */
   readonly run: (turn: PassTurn) => Promise<number>;
-  /** When it next has work, for one that keeps its own time. */
-  readonly next?: (now: Date) => Promise<Date | undefined>;
+  /** When it next has work, for one that keeps its own time, or that it has some at its next turn. */
+  readonly next?: (now: Date, last: PassRecord) => Promise<Date | "next turn" | undefined>;
 }
 
 export interface Setting {
@@ -238,6 +238,10 @@ function trimBuildsPass({ config, stores }: Setting): Pass {
   };
 }
 
+/** Whether the day's usage rollup worked. */
+const rolledUp = (last: PassRecord | undefined, today: string): boolean =>
+  last !== undefined && last.succeededAt !== null && dayOf(last.succeededAt) === today;
+
 /** Rolls up once for each UTC day. A turn that fails is tried again the next hour. */
 function rollupPass({ stores }: Setting): Pass {
   return {
@@ -246,13 +250,18 @@ function rollupPass({ stores }: Setting): Pass {
     everyMinutes: 60,
     run: async ({ now, last }) => {
       const today = dayOf(now());
-      if (last !== undefined && last.succeededAt !== null && dayOf(last.succeededAt) === today) {
+      if (rolledUp(last, today)) {
         return 0;
       }
       await stores.rollUp(today);
       return 1;
     },
-    next: async (now) => Promise.resolve(new Date(startOf(addDays(dayOf(now), 1)))),
+    next: async (now, last) => {
+      const today = dayOf(now);
+      return Promise.resolve(
+        rolledUp(last, today) ? new Date(startOf(addDays(today, 1))) : "next turn",
+      );
+    },
   };
 }
 

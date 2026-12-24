@@ -65,8 +65,8 @@ const leaseOf = (pass: PassName): string => `pass:${pass}`;
 /** When the pass is next made or has work, where it has run before and this process can make it. */
 async function nextOf(pass: Pass, last: PassRecord, now: Date): Promise<string | null> {
   const made = new Date(new Date(last.startedAt).getTime() + pass.everyMinutes * MINUTE_MS);
-  const next = pass.next === undefined ? made : await pass.next(now);
-  return next?.toISOString() ?? null;
+  const next = pass.next === undefined ? made : await pass.next(now, last);
+  return (next === "next turn" ? made : next)?.toISOString() ?? null;
 }
 
 const isLate = (pass: Pass, last: PassRecord, now: Date): boolean =>
