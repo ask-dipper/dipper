@@ -2,6 +2,7 @@
 // see, pause, and remove everyone's without reading their results. Nothing here runs on a
 // schedule: a check runs when its owner asks.
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import Type, { type Static } from "typebox";
 import { runCheck } from "../alerts/check.ts";
 import { alertName, checkSql, cronLine } from "../alerts/settings.ts";
@@ -61,7 +62,10 @@ async function checkRoom(context: Context): Promise<void> {
 }
 
 /** The alert as a person reads it: with its schedule in words, and when it next runs. */
-function viewOf(context: Context, alert: Alert): AlertView {
+function viewOf(
+  context: Context,
+  { checkedSince: _checkedSince, toldAt: _toldAt, ...alert }: Alert,
+): AlertView {
   const settings = { timezone: context.timezone, quiet: context.alertSettings?.quiet };
   // An alert kept with a schedule Dipper can't read has no next run, and the scheduler pauses it.
   const cron = alert.state === "active" ? readableCron(alert.schedule) : undefined;
@@ -80,20 +84,17 @@ const changedAlert = (): CommandError =>
   );
 
 /** Writes the alert with its new settings, unless it changed since it was read. */
-async function write(context: Context, alert: StoredAlert): Promise<AlertView> {
+async function write(context: Context, alert: Alert): Promise<AlertView> {
   const store = alertsOf(context);
   const written = { ...alert, updatedAt: nextRevision(alert.updatedAt, context.now()) };
   if (!(await store.update(written, alert.updatedAt))) {
     throw changedAlert();
   }
-  return viewOf(context, (await store.get(alert.id)) ?? { ...written, lastRun: null });
+  return viewOf(context, (await store.get(alert.id)) ?? written);
 }
 
 /** The alert with the settings a person gave, each written out as alert.create writes it. */
-function withChanges(
-  alert: StoredAlert,
-  { preset, sql, name, schedule, ...rest }: AlertChanges,
-): StoredAlert {
+function withChanges(alert: Alert, { preset, sql, name, schedule, ...rest }: AlertChanges): Alert {
   const changed = { ...alert, ...rest };
   return {
     ...changed,
@@ -102,6 +103,12 @@ function withChanges(
     schedule: schedule === undefined ? alert.schedule : cronLine(schedule),
   };
 }
+
+/** The alert as if just made: it sends if its check is already true, and starts a new week of failures. */
+const watchedAnew = (context: Context, alert: Alert): Alert => ({
+  ...alert,
+  checkedSince: context.now().toISOString(),
+});
 
 export const alertList = defineCommand({
   name: "alert.list",
@@ -182,9 +189,10 @@ export const alertCreate = defineCommand({
       pausedReason: null,
       createdAt: at,
       updatedAt: at,
+      checkedSince: at,
     };
     await store.create(alert);
-    return { result: viewOf(context, { ...alert, lastRun: null }) };
+    return { result: viewOf(context, { ...alert, toldAt: null, lastRun: null }) };
   },
 });
 
@@ -200,13 +208,14 @@ export const alertUpdate = defineCommand({
   effects: "write",
   role: "viewer",
   run: async ({ id, ...changes }, context) => {
-    const { lastRun: _lastRun, ...alert } = await owned(context, id, "change it");
+    const alert = await owned(context, id, "change it");
     const changed = withChanges(alert, changes);
     parseCron(changed.schedule);
-    if (changed.sql !== alert.sql || changes.query !== undefined) {
-      await runCheck(context, changed);
+    if (changed.sql === alert.sql && isDeepStrictEqual(changed.query, alert.query)) {
+      return { result: await write(context, changed) };
     }
-    return { result: await write(context, changed) };
+    await runCheck(context, changed);
+    return { result: await write(context, watchedAnew(context, changed)) };
   },
 });
 
@@ -240,11 +249,13 @@ export const alertResume = defineCommand({
   effects: "write",
   role: "viewer",
   run: async ({ id }, context) => {
-    const { lastRun: _lastRun, ...alert } = await owned(context, id, "turn it back on");
-    if (alert.state !== "active") {
-      await checkRoom(context);
+    const alert = await owned(context, id, "turn it back on");
+    if (alert.state === "active") {
+      return { result: viewOf(context, alert) };
     }
-    return { result: await write(context, { ...alert, state: "active", pausedReason: null }) };
+    await checkRoom(context);
+    const on = { ...alert, state: "active", pausedReason: null } as const;
+    return { result: await write(context, watchedAnew(context, on)) };
   },
 });
 

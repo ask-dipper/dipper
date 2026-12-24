@@ -134,6 +134,10 @@ export const Alert = Type.Object({
   /** ISO 8601 instants. */
   createdAt: Type.String(),
   updatedAt: Type.String(),
+  /** Since when it has watched for what it checks now: made, turned back on, or given a new check. */
+  checkedSince: Type.String(),
+  /** When its owner was last told the check is true. Null once it is false, or watched anew. */
+  toldAt: Type.Union([Type.String(), Type.Null()]),
   /** Its newest run, without the check's row, or null before the first. */
   lastRun: Type.Union([Type.Object({ at: Type.String(), outcome: RunOutcome }), Type.Null()]),
 });
@@ -141,7 +145,7 @@ export type Alert = Static<typeof Alert>;
 
 /** An alert as the commands return it, with its schedule read for a person. */
 export const AlertView = Type.Object({
-  ...Alert.properties,
+  ...Type.Omit(Alert, ["checkedSince", "toldAt"]).properties,
   scheduleInWords: Type.String({
     description: "The schedule in words, in the client's time zone, such as Weekdays at 9:00 AM.",
   }),

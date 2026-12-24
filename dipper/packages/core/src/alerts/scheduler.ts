@@ -218,7 +218,9 @@ async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Pro
   if (context === undefined) {
     return pause(parts, alert, "Its owner is no longer listed in access.yaml.", false);
   }
-  const history = await store.runs(alert.id, HISTORY);
+  // What an earlier check found, or the failures it was paused for, says nothing about this one.
+  const runs = await store.runs(alert.id, HISTORY);
+  const history = runs.filter((run) => run.at >= alert.checkedSince);
   const coverage = await coverageFor(alert, context);
   if (parts.asked !== true && noNewData(coverage, history)) {
     const error = "No new data since the last run.";

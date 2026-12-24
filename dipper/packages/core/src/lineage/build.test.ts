@@ -409,6 +409,7 @@ groups: { finance: Finance, marketing: Marketing }
       pausedReason: null,
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",
+      checkedSince: "2026-11-01T00:00:00.000Z",
     });
     await alerts.create({
       id: "private-alert",
@@ -425,6 +426,7 @@ groups: { finance: Finance, marketing: Marketing }
       pausedReason: null,
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",
+      checkedSince: "2026-11-01T00:00:00.000Z",
     });
 
     const loads = fakeLoads([
