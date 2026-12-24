@@ -13,7 +13,7 @@ test("a change to TypeScript, docs, or the client's apps leaves the Python tests
 });
 
 test.each([
-  "packages/data-core/src/dipper_data_core/statistics/anomaly.py",
+  "packages/data-core/src/dipper_data_core/functions/stats/anomaly.py",
   "fixtures/client/transform/models/marts/shopify_sales/fct_sales.sql",
   "fixtures/client/transform/dbt_project.yml",
   "fixtures/client/generator/staging-contract.json",

@@ -273,7 +273,8 @@ staging tables, so every test and the local stack run with no Dipper Connectors 
 
 Some work needs more than one command at a time, such as a forecast or twelve tiles at once. The
 agent writes Python, and Dipper runs it in a container that can do nothing but call commands back.
-The statistics commands run their fixed methods the same way.
+Saved functions, the ones Dipper ships and the ones a brand writes, run the same way
+([concept/functions.md](concept/functions.md)).
 
 ```mermaid
 flowchart LR

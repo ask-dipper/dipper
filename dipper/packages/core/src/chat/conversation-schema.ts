@@ -7,11 +7,11 @@ import { ChatOffReason } from "../ai/schemas.ts";
 import { Answer as CoreAnswer } from "../apps/answer.ts";
 import { CubePreviewResult } from "../cubes/preview-result.ts";
 import { SEED_FILE_CAP } from "../dbt/seed-csv.ts";
+import { FunctionResult } from "../functions/schema.ts";
 import { DraftPreview } from "../metrics/segment-preview-result.ts";
 import { McpServerId, McpToolName } from "../mcp/schema.ts";
 import { CodeResult } from "../sandbox/protocol.ts";
 import { KeyForm } from "../sources/schemas.ts";
-import { AnalysisResult } from "../stats/schema.ts";
 import { BarSelection } from "./bar-selection.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
@@ -146,9 +146,9 @@ export type CustomAppPreview = Static<typeof CustomAppPreview>;
 
 /** The parts of a tool result that chat can display or use to check its numbers. */
 export const ToolDisplay = Type.Object({
-  analysis: Type.Optional(AnalysisResult),
-  /** The Analysis results of the statistics a code run's script ran, at most 10. */
-  analyses: Type.Optional(Type.Array(AnalysisResult)),
+  analysis: Type.Optional(FunctionResult),
+  /** The results of the functions a code run's script ran, at most 10. */
+  analyses: Type.Optional(Type.Array(FunctionResult)),
   /** How many more of them were left out. */
   analysesLeftOut: Type.Optional(Type.Integer({ minimum: 1 })),
   script: Type.Optional(Script),

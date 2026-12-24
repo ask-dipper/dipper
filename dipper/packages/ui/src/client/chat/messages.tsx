@@ -5,7 +5,7 @@ import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
 import type { Message } from "../page-chat.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
-import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
+import { MENTION_TAGS, type FunctionResult } from "@dipper/core/browser";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
@@ -335,15 +335,15 @@ export function DipperLine({ text }: { readonly text: string }): ReactNode {
 /** The commands a finished answer ran, folded into one line that opens to list them. */
 interface ActivityProps {
   readonly steps: readonly Step[];
-  /** What the statistics commands among the steps found. */
-  readonly analyses?: readonly AnalysisResult[];
+  /** What the functions among the steps found. */
+  readonly analyses?: readonly FunctionResult[];
   /** How many more a script found, whose cards were left out. */
   readonly analysesLeftOut?: number;
   /** The code runs among the steps, with their scripts. */
   readonly scripts?: readonly Script[];
 }
 
-/** What the steps found, each on a card: statistics commands' results, then code runs'. */
+/** What the steps found, each on a card: functions' results, then code runs'. */
 function ActivityCards({
   analyses,
   analysesLeftOut,
@@ -353,7 +353,7 @@ function ActivityCards({
     <>
       {analyses.map((analysis, index) => (
         <Suspense
-          key={`${String(index)} ${analysis.method.name}: ${analysis.verdict}`}
+          key={`${String(index)} ${analysis.function} ${String(analysis.ms)}`}
           fallback={null}
         >
           <AnalysisCard result={analysis} />

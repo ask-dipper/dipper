@@ -1,0 +1,47 @@
+# Functions
+
+A function is saved Python that takes data, works something out, and returns data in a known shape. Dipper ships nine for the questions people ask about change and difference ([statistics](statistics.md)). A brand saves its own beside them, and functions call each other, so a pipeline is a function too.
+
+## Where a function lives
+
+| Name | Who can use it | Who writes it |
+|---|---|---|
+| `builtins.stats.trend` | Everyone, in every workspace | Ships with Dipper. Read-only, and its source is there to read and copy as a model of a good one. |
+| `workspace.ltv` | Everyone in the workspace | Any editor drafts one. A developer or an admin publishes it to `functions/ltv.py` in the client repo. |
+| `apps.<app>.<name>` | One [custom app](custom-apps.md#on-demand-python-functions) | The app's editors, in the app's own `functions/` folder. |
+
+An app's function may use the workspace's and the built-in ones. What everyone shares never rests on one app's own code, so a workspace function can't use an app's.
+
+## The file
+
+One Python file. Its docstring says what it answers, the first line as a summary. `run(...)` does the work, with a type on every argument: a DataFrame for a table, plain types for the rest. A column is named by an argument, never written in, so one function works on any data. `run` returns a DataFrame, or a dictionary of a summary, warnings, any values, and any DataFrames by name. `RETURNS`, when the file has one, lists the columns each table must have, and a run that leaves one out fails.
+
+`dipper.function("workspace.ltv")` returns another function to call. The name is written out, since Dipper reads the names from the source to send each function along. Functions that use each other in a circle are refused.
+
+## A run
+
+- `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
+- A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
+- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person. Any other can call nothing. None can change anything.
+- A script in the sandbox calls functions the same way, on DataFrames it already has.
+- `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
+
+## Time series
+
+The one check every table gets. Unfinished periods are left out, by the client's calendar and by how far the data is known to be complete, since a half-finished week looks like a drop. A series with a missing period is refused, with the periods named, instead of a gap being read as zero. In a table split by groups, a group may start late or stop early, so the function decides what a gap means. `includeIncomplete` turns the check off, and the result says so.
+
+## Result
+
+Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Analysis, never governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
+
+## Who writes them
+
+- Any editor drafts a workspace function with `function.draft`, which loads the file in the sandbox before it saves. An editor sees and changes only their own drafts. Developers and admins see them all.
+- `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses.
+- A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
+- `function.remove` refuses while another function or an app uses it.
+
+## Later
+
+- An app dataset that is a function's result, refreshed like any other.
+- A function's result written to the warehouse on a schedule.

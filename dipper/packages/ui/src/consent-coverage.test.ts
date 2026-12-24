@@ -15,6 +15,7 @@ const DEVELOPER_DESCRIBED = new Set([
   "dbt",
   "dimension",
   "draft",
+  "function",
   "home",
   "lake",
   "metric",

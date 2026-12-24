@@ -199,7 +199,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   /** Compiles the code of a custom app or component into an isolated browser bundle. */
   readonly bundleCustomApp?: CustomBundler | undefined;
   /**
-   * Starts code runs for code.run, code.read and the stats.* commands. Unset where there is no sandbox, and
+   * Starts code runs for code.run, code.read, and function.run. Unset where there is no sandbox, and
    * they say so.
    */
   readonly sandbox?: Sandbox | undefined;

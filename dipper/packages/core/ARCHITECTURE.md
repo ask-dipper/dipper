@@ -40,7 +40,7 @@ flowchart TB
     show["Show<br/>apps, hubs, home<br/>12,900 lines"]
     load["Load<br/>sources, pipes, loads, Dagster<br/>9,400 lines"]
     govern["Govern<br/>alerts, routines, usage, skills<br/>5,600 lines"]
-    code["Code<br/>sandbox and statistics<br/>1,200 lines"]
+    code["Code<br/>sandbox and functions<br/>1,300 lines"]
   end
 
   found["Foundations<br/>repo, drafts, cube, access, db, dates, ...<br/>7,700 lines"]
@@ -126,7 +126,7 @@ flowchart TB
   subgraph code["Code"]
     direction LR
     sandbox["sandbox 0.4k<br/>one container per run"]
-    stats["stats 0.9k<br/>fixed methods in Python"]
+    functions["functions 0.9k<br/>saved Python functions"]
   end
 
   subgraph found["Foundations: used by nearly everything"]
@@ -145,7 +145,7 @@ flowchart TB
   class apps,hubs,home,derived,theme work
   class sources,pipes,loads,dagster,toolkit work
   class alerts,routines,usage,skills,feedback,chat,small work
-  class sandbox,stats work
+  class sandbox,functions work
   class repo,drafts,cubeq,access,db,leaf base
 ```
 

@@ -1,4 +1,4 @@
-# Customer-level traits for statistics; no raw Shopify customer ID or personal data is exposed.
+# Customer-level traits for grouping customers; no raw Shopify customer ID or personal data is exposed.
 cubes:
   - name: customers
     description: >-

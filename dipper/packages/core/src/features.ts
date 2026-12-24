@@ -78,7 +78,7 @@ const FEATURES: readonly Known[] = [
   },
   {
     name: "code_runs",
-    about: "Agents run Python and statistics in a sandbox.",
+    about: "Dipper runs Python functions and agents' scripts in a sandbox.",
     settings: ["DIPPER_SANDBOX_IMAGE", "DIPPER_SANDBOX_RUNTIME"],
     isSet: ({ sandbox }) => sandbox !== undefined,
   },

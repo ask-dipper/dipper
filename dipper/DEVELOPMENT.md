@@ -39,7 +39,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |
 | `packages/cli`        | The `dipper` command                                                                  | [AGENTS.md](packages/cli/AGENTS.md)                      |
 | `packages/mcp-server` | External MCP, so Claude or ChatGPT can use Dipper                                     | [AGENTS.md](packages/mcp-server/AGENTS.md)               |
-| `packages/data-core`  | Python: the statistics methods and the sandbox code runs in                           | [AGENTS.md](packages/data-core/AGENTS.md)                |
+| `packages/data-core`  | Python: the functions Dipper ships, and the sandbox code runs in                      | [AGENTS.md](packages/data-core/AGENTS.md)                |
 | `fixtures/`           | Acme, the made-up client every test and the local stack use, and the agent evals      | [AGENTS.md](fixtures/AGENTS.md)                          |
 | `stack/`              | Scripts and Compose files for the local stack and the end-to-end check                | [AGENTS.md](stack/AGENTS.md) |
 | `scripts/`            | Repo checks, evals, the end-to-end check, and helpers such as `client:new`            | [AGENTS.md](scripts/AGENTS.md) |
@@ -95,9 +95,6 @@ or CLI, then restart the server. It gets the optional Rust library in `packages/
 `--prebuilt` never uses Cargo, and `--build` always does. `pnpm demo` and `pnpm client:restart`
 run this for you. Neither `pnpm install` nor a running server ever downloads the library.
 
-The statistics library in `packages/data-core/native` builds separately inside the sandbox
-image. Rebuild that image after changing its Rust sources.
-
 ### Try Acme’s promotion plan
 
 Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real model too.
@@ -106,7 +103,7 @@ The demo adds a shared spreadsheet to local Acme, not to client stacks.
 Run it again to finish a plan that is missing without resetting one that is ready.
 Use `pnpm demo --reset` only to replace Acme’s local repo, load its data again and
 discard the Promotion plan draft. It keeps other drafts.
-The demo opens before the image for code runs and statistics is built. That goes on in the
+The demo opens before the image for code runs and functions is built. That goes on in the
 background, and its log is `~/.dipper/acme/sandbox-build.log`.
 
 1. As **Maya**, open **Weekly sales**. Select **web** and the last complete week, the plan's baseline.
@@ -228,7 +225,7 @@ Developer chat uses the same tools, commands, skills and permission cards as Ask
 The server checks your current access on every call and records commands as chat activity.
 You can open an app, change your theme, use charts, make drafts and approve changes in Ask.
 Features that need another service still need it on the workspace. For example, code and
-statistics need an isolated sandbox. Background work never runs on your Pi subscription.
+functions need an isolated sandbox. Background work never runs on your Pi subscription.
 
 Use it only when the workspace permits sending this data to your personal provider.
 OpenAI receives your messages, attached images, conversation, workspace context, visible

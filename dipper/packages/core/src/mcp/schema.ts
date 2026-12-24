@@ -18,7 +18,7 @@ export type McpToolKind = Static<typeof McpToolKind>;
 
 export const McpServerId = Type.String({
   pattern: "^[a-z][a-z0-9-]{0,39}$",
-  description: "The server's ID in mcp.yaml, such as gorgias.",
+  description: "The server's ID in mcp.yaml, such as helpdesk.",
 });
 
 /**

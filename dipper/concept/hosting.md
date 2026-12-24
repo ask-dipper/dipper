@@ -1,6 +1,6 @@
 # Clients and hosting
 
-- **One isolated stack per client:** app server (UI, API, external MCP, Pi Durable with SQLite), Cube, Postgres for sign-ins, and Smokescreen, the outbound proxy that `web.read` and calls to outside [MCP servers](mcp-servers.md) send every request through. [Code runs](sandbox.md) and [statistics](statistics.md#runtime) each start a container of their own from one image, and end it when they finish.
+- **One isolated stack per client:** app server (UI, API, external MCP, Pi Durable with SQLite), Cube, Postgres for sign-ins, and Smokescreen, the outbound proxy that `web.read` and calls to outside [MCP servers](mcp-servers.md) send every request through. [Code runs](sandbox.md) and [functions](functions.md#a-run) each start a container of their own from one image, and end it when they finish.
 - **Publish before hosting.** Until a stack is hosted, Publish commits in the local client repo as the person and doesn't push ([edit lifecycle](edit-lifecycle.md)).
 - **Auth:** Google and email magic links from day one, through Better Auth. Only people listed in `access.yaml` can sign in, and a stranger who asks for a link gets the same reply as anyone, so the page never shows who is listed. A link works once, for 5 minutes, and a person gets at most 5 an hour.
   - Its OAuth 2.1 provider plugin, with the `@better-auth/mcp` and `@better-auth/cimd` packages, makes Dipper the sign-in server for [external MCP](external-mcp.md) under the 2026-07-28 MCP spec. The UI, Claude, and ChatGPT share one identity and one set of roles and groups ([access](access.md)).
@@ -62,7 +62,7 @@ dipper/          this repo
   packages/cli         TS: the dipper command
   packages/ui, packages/server, packages/mcp-server
                        TS: the surfaces
-  packages/data-core   Python: the statistics methods and the sandbox
+  packages/data-core   Python: the functions Dipper ships and the sandbox
   fixtures/client      Acme, the made-up client, laid out like a client repo
 acme-dipper/     one repo per client
   dipper.config.yaml

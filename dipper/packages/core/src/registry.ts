@@ -162,7 +162,7 @@ import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
 import { homeOfferList, homeOfferMark } from "./commands/home-offers.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
-import { statisticsCommands } from "./commands/stats.ts";
+import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
@@ -269,7 +269,7 @@ export const commands: readonly Command[] = [
   answerExport,
   answerChart,
   appAddAnswer,
-  ...statisticsCommands,
+  ...functionCommands({ run: async (...input) => runCommand(...input) }),
   metricList,
   ...draftKeptCommands,
   metricDraft,

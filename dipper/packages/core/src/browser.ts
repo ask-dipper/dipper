@@ -350,7 +350,7 @@ export {
   type MentionKind,
 } from "./chat/mentions.ts";
 
-export { AnalysisResult } from "./stats/schema.ts";
+export { FunctionResult } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";

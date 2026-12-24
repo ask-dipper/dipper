@@ -115,3 +115,20 @@ export async function removeById<T extends { id: string; title: string }>(
     };
   });
 }
+
+/** Removes one file and commits it. `gone` is the refusal when it isn't there, and `check` may refuse. */
+export async function removeRepoFile(
+  context: Context,
+  file: string,
+  message: string,
+  gone: () => CommandError,
+  check?: () => Promise<void>,
+): Promise<{ file: string }> {
+  return changeRepoFile(context, file, async (before) => {
+    if (before === undefined) {
+      throw gone();
+    }
+    await check?.();
+    return { text: undefined, message, result: { file } };
+  });
+}

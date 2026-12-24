@@ -1,5 +1,5 @@
-// SQL can pass whole columns to DuckDB. Customer statistics keeps selected traits,
-// and interactive queries turn columns back into named rows for filling buckets.
+// SQL can pass whole columns to DuckDB. Interactive queries turn columns back into named rows for
+// filling buckets.
 import Type from "typebox";
 import { Compile } from "typebox/compile";
 import {
@@ -23,20 +23,6 @@ export interface SqlPage {
   readonly columns: Columns;
   readonly rows: QueryResult["rows"] | ColumnBatch;
   readonly truncated: boolean;
-}
-
-type CountedPage = SqlPage & Pick<QueryResult, "total">;
-
-/** Customer statistics needs the total to report when it sampled a larger group. */
-export function countedColumns(): FirstPageReader<CountedPage> | undefined {
-  // Let fetch decode JSON directly when there is no native reader for the bytes.
-  if (nativeReader([]) === undefined) {
-    return undefined;
-  }
-  return {
-    header: readHeader,
-    prepare: (columns, total) => columnReader(columns, total)?.read,
-  };
 }
 
 const table = Compile(
@@ -85,10 +71,7 @@ function batchOf(columns: Columns, count: number, raw: unknown[]): SqlPage["rows
   return needsCast ? unpack([], batch) : batch;
 }
 
-export function columnReader(
-  columns: Columns | undefined,
-  total?: number,
-): DirectPage<CountedPage> | undefined {
+export function columnReader(columns: Columns | undefined): DirectPage<SqlPage> | undefined {
   if (columns === undefined || columns.length === 0) {
     return undefined;
   }
@@ -122,11 +105,10 @@ export function columnReader(
         return undefined;
       }
       const annotation: unknown = JSON.parse(result.annotation);
-      const count = total === undefined ? {} : { total };
       return {
         annotation,
         usedRollup: result.usedRollup,
-        page: { columns, rows, truncated: false, ...count },
+        page: { columns, rows, truncated: false },
       };
     },
   };

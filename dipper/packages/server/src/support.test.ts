@@ -44,7 +44,7 @@ async function remoteScript(steps: readonly ScriptStep[], options: Options = {})
   await using data = await mkdtempDisposable(join(tmpdir(), "support-"));
   const { error, answer = (reply) => reply } = options;
   const config = { repoDir: await fixtureRepo(), cube: cube.cube, dataDir: data.path };
-  const statistic = { ...analysisFixture(), verdict: "Most orders came from sam@example.com." };
+  const statistic = { ...analysisFixture(), summary: "Most orders came from sam@example.com." };
   const app = express();
   app.use(express.json());
   app.use(
@@ -53,7 +53,10 @@ async function remoteScript(steps: readonly ScriptStep[], options: Options = {})
       whoIs: async () => Promise.resolve({ via: "session", email: DEV }),
       contextOf: async (email) => ({
         ...(await contextFor(config, email, { name: "chat" })),
-        sandbox: chatSandbox(steps, { statistic, ...(error === undefined ? {} : { error }) }),
+        sandbox: chatSandbox(steps, {
+          result: statistic,
+          ...(error === undefined ? {} : { error }),
+        }),
       }),
     }),
   );

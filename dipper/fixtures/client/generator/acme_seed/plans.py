@@ -75,9 +75,9 @@ SHIPPING = Decimal("7.95")
 PREMIUM_FIRST, PREMIUM_END = 700_000, 700_060
 BUDGET_FIRST, BUDGET_END = 800_000, 800_060
 # Premium customers buy four times as often as budget ones. Bought equally often, the two are one
-# group of frequent buyers to stats.cluster, which then can't tell premium from budget. The groups
-# buy every other day, so their fixed baskets make about a quarter of sales, not half. Any less
-# often, and stats.cluster mixes premium customers with ordinary frequent buyers.
+# group of frequent buyers to the cluster function, which then can't tell premium from budget. The
+# groups buy every other day, so their fixed baskets make about a quarter of sales, not half. Any
+# less often, and it mixes premium customers with ordinary frequent buyers.
 PLANTED_DAILY = 5
 PREMIUM_DAILY = 4
 PLANTED_EVERY = 2
