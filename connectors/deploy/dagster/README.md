@@ -79,6 +79,9 @@ checks. `sh scripts/pin.sh <name> <version>` changes a pin in every project
 that declares it and relocks them. SQLAlchemy is pinned to 2.0.54 because Dagster 1.13.25's storage failed
 under 2.1 during actual run submission.
 
+Before changing the dlt pin, verify its private package layout and rerun
+[the interruption tests required by ADR 0099](../../docs/adrs/0099-finish-interrupted-dlt-normalization.md).
+
 Before a Dagster upgrade that migrates metadata storage, back up the PostgreSQL
 volume and drain queued and running jobs.
 

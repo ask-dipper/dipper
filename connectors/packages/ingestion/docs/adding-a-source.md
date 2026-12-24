@@ -185,12 +185,17 @@ and then through the `Writes.run` it returns, never through dlt's
   while a package is pending.
   A package the destination will never accept, such as one whose schema
   change the warehouse refuses, fails every later run before the source is
-  read. Discard it by hand with dlt's
+  read. Only if the data can be read again, discard that rejected package with
   `dlt pipeline --pipelines-dir <state root>/<source>/<environment> <name> abort-packages`
   (`--list-pipelines` names the pipeline), then run again. The next run
-  reads the source again, so nothing is lost.
+  reads the source again.
 - Payload files. A loaded package keeps no job files, because several sources
   hold personal data. Failed and pending packages keep theirs for recovery.
-  Reopening with the writer lock also clears recognized, unpublished dlt
-  extraction scratch and finishes an interrupted handoff to a verified
-  normalized package. Unknown layouts stay in place for inspection.
+
+With exclusive access to the pipeline, `open_writes` also clears recognized
+unpublished extracts, retires a duplicate extract only after verifying its
+normalized package, and finishes deleting an interrupted empty merge. It
+leaves unknown scratch alone and stops on uncertain pending work. This
+exception for dlt's private folders belongs only to the shared writer
+([ADR 0099](../../../docs/adrs/0099-finish-interrupted-dlt-normalization.md)).
+Do not abort pending packages just because normalization was interrupted.
