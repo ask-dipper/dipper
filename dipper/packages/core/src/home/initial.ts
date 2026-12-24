@@ -49,10 +49,7 @@ function defaults(context: Context): Saved {
 
 /** Make a personal snapshot from the exact starting layout read with the version. */
 export async function startingHome(context: Context, current: CurrentHome): Promise<Saved> {
-  const { starting, starterVersion } = current;
-  if (starterVersion === 0) {
-    return starting;
-  }
+  const { starting } = current;
   const layout = await startingLayoutFor(context, starting.layout);
   return {
     ...starting,
@@ -63,7 +60,7 @@ export async function startingHome(context: Context, current: CurrentHome): Prom
 
 export async function homeToEdit(context: Context): Promise<CurrentHome> {
   const current = await currentHome(context);
-  if (current.source !== "team") {
+  if (current.source === "personal") {
     return current;
   }
   const data = await startingHome(context, current);

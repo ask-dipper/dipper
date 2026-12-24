@@ -164,6 +164,19 @@ it("leaves a restricted starter icon’s space and id free on a new desk and on 
   expect(JSON.stringify(await as(ana).homeDesks?.get(ana))).not.toContain("sales");
 });
 
+it("leaves a configured number the person can't query out of their first copy and of a reset", async () => {
+  const context = { ...as(ana), homeMetrics: ["orders.cogs", "orders.count"] };
+  const change = async (version: number, changes: unknown[]) =>
+    runCommand("home.layout.edit", { version, changes }, context);
+  const saved = async () => (await context.homeDesks?.metrics.get(ana))?.metrics;
+  expect(await change(0, [{ op: "tidy" }])).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+  expect(await change(1, [{ op: "reset" }])).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+  expect(await runCommand("home.set", { metrics: null }, context)).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+});
+
 it("offers Use default when the team changes numbers after a person arranged Home", async () => {
   await edit([{ op: "wallpaper", scene: "sky", sky: "dusk" }]);
   expect(await runCommand("home.set", { metrics: ["orders.cogs"] }, as(maya))).toMatchObject({
