@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from typing import cast
 
-from dagster_instances import INSTANCES, build
+from dagster_instances import INSTANCES, TEMPLATE, build, launcher_env
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 
@@ -15,6 +15,21 @@ class InstanceTests(unittest.TestCase):
     def test_the_committed_instances_match_the_template(self) -> None:
         for name, expected in build(REPOSITORY).items():
             self.assertEqual((REPOSITORY / name).read_text(), expected, name)
+
+    def test_ambiguous_launcher_environment_is_rejected(self) -> None:
+        template = (REPOSITORY / TEMPLATE).read_text()
+        for case, invalid in {
+            "hash in name": template.replace("- DAGSTER_HOME", "- DAGSTER_HOME#note"),
+            "duplicate list": template.replace(
+                "auto_remove: true", "auto_remove: true\n    env_vars:\n      - OTHER"
+            ),
+            "wrong parent": template.replace("    network:", "  other:\n    network:"),
+        }.items():
+            with (
+                self.subTest(case=case),
+                self.assertRaisesRegex(ValueError, "env_vars"),
+            ):
+                launcher_env(invalid)
 
     def test_every_instance_folder_is_built(self) -> None:
         folders = (REPOSITORY / "deploy/dagster/instances").iterdir()

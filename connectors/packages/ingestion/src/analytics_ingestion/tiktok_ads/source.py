@@ -48,7 +48,7 @@ from dlt.sources.helpers.rest_client.client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import PageNumberPaginator
 from dlt.sources.helpers.rest_client.typing import Hooks
 
-from analytics_ingestion.kit.redaction import redact_request
+from analytics_ingestion.kit.redaction import redact_request, redacted_http_error
 from analytics_ingestion.kit.schema import text_columns, with_table
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
@@ -73,12 +73,13 @@ class TikTokError(RuntimeError):
 
 def check(response: requests.Response, *_: object, **__: object) -> None:
     """Raise on TikTok's in-body errors; messages never include the token."""
+    problem = None
     try:
         response.raise_for_status()
     except requests.HTTPError as exc:
-        raise requests.HTTPError(
-            redact_request(str(exc), response.request), response=response
-        ) from None
+        problem = redacted_http_error(exc, str(exc))
+    if problem is not None:
+        raise problem
     body = cast(object, response.json())
     values = cast(dict[str, object], body) if isinstance(body, dict) else {}
     code = values.get("code")

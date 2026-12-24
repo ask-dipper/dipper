@@ -55,8 +55,8 @@ the reads behind it. Any caller loads it with `kit.windowed.load(source, env,
   days before today.
 - **Errors.** dlt's default session retries rate limits (429) and server
   errors and gives each request a timeout. Other errors fail the load with
-  Google's message, never the credential. Rows are checked against the
-  requested headers, and counts must be integers.
+  Google's message or HTTP reason, masking any echoed bearer token. Rows
+  are checked against the requested headers, and counts must be integers.
 - **Limits.** One property per client. Realtime and funnel reports, the
   BigQuery event export, and OAuth user sign-in are out of scope.
 

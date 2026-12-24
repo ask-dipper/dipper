@@ -4,7 +4,7 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. Amended on 2026-12-23: the platform scripts need Python on the host.
 
 ## Context
 
@@ -20,9 +20,14 @@ host interpreters, paths, and installed tools.
 
 Use Docker-built OCI images as the supported execution contract for platform
 services, pipeline runs, and development checks from the initial scaffold.
-Starting the local stack and running its standard checks must require only
-Docker with Compose and a checkout; Python and Node installations on the host
-must be optional.
+Starting the local stack must require only Docker with Compose, Python 3.12 or
+newer and a Git checkout. The standard checks also need `uv` or `pipx`, which
+runs the pinned Ruff. Node on the host must be optional.
+*(Amended 2026-12-23: host Python was to be optional too, but
+`scripts/platform` runs it for every target, and the checks run Ruff on the
+host. The scripts that run there use only the standard library, so moving them
+into a container would add work for little gain. Some checks parse the
+packages' Python 3.12 source, which sets the version.)*
 
 Build images around deployable runtime boundaries. Install each runtime's
 declared dependencies inside its image. Keep application code and dependencies
@@ -44,7 +49,8 @@ different container runtime later, subject to integration testing.
 - Developers can use native editors and optional host tools while containers
   remain the reproducible path for execution.
 - Image builds and source-mount development workflows need attention to keep
-  iteration fast. Docker availability and disk usage become prerequisites.
+  iteration fast. Docker availability and disk usage become prerequisites,
+  beside the host tools named above.
 - Containerization does not emulate Snowflake or guarantee data correctness.
   Database compatibility and ingestion behavior require their own tests.
 - State must survive container replacement. Backups, recovery, and service

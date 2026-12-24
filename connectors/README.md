@@ -64,7 +64,7 @@ directly in `connectors/` ([ADR 0098](docs/adrs/0098-name-the-standard-library-d
 
 ## Quickstart
 
-Install Python 3.10 or newer and Docker with Compose. Then clone the
+Install Docker with Compose, Python 3.12 or newer, and `uv` or `pipx`. Then clone the
 [repository](https://github.com/ask-dipper/dipper) and work in its `connectors/` folder:
 
 ```sh

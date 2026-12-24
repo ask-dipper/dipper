@@ -1,7 +1,8 @@
 # Docker Compose deployment
 
 Owns container builds, service wiring, and explicit environment selection.
-The platform dispatcher requires host Python 3.10 or newer (standard library only).
+Supported host Python: 3.12 or newer, standard library only. `check` sets that version, since
+it parses the packages' source; it also needs `uv` or `pipx` to run the pinned Ruff.
 Use the `scripts/platform` dispatcher from `connectors/`; `help` lists commands.
 
 | Target | Files | Backend |
@@ -55,8 +56,11 @@ Run containers receive the same explicit environment values and volume targets,
 including read-only mounts and environment-specific named volumes. JSON values
 and literal dollar signs survive serialization. Do not maintain embedded
 `DAGSTER_CONTAINER_CONTEXT` JSON or add source settings to the control plane.
-The launcher's shared environment values remain launcher-owned; its metadata
-password is never copied into the generated context.
+The launcher alone passes the shared variables in `run_launcher.config.env_vars`
+from [the instance template](../dagster/instance.yaml). After changing that list,
+run `python3 scripts/dagster_instances.py --write` to regenerate both instances
+and `LAUNCHER_ENV` in `scripts/run_context.py`. The host keeps launcher
+values, including the metadata password, out of the generated context.
 
 Nonempty `*_PATH` and `*_ROOT` settings must point inside a declared mount.
 Missing mounts, unsupported mount options and manually supplied contexts fail
