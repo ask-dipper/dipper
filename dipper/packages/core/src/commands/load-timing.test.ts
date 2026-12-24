@@ -186,6 +186,23 @@ it("keeps a table's inherited audits when it gets its own cadence, but not the t
   expect(await saved()).toContain("schedule: # For every table.\n        refresh: daily\n");
 });
 
+it("answers for a cadence a table with no settings of its own already has", async () => {
+  const yaml = AUDITED.replace("        orders:\n          primary_key: id\n", "        orders:\n");
+  const { context, reloads, saved } = await setUp({
+    yaml,
+    load: TABLE,
+    schedule: REFRESH,
+    reload: unexpected,
+  });
+  const input = { load: TABLE, schedule: "refresh", cadence: "daily" };
+  expect(await runCommand("load.cadence.set", input, context)).toMatchObject({
+    ok: true,
+    result: { change: { from: "daily", to: "daily" } },
+  });
+  expect(reloads).toEqual([]);
+  expect(await saved()).toBe(yaml);
+});
+
 it("drops an inherited daily audit a daily cadence can't have, unless its timing is custom", async () => {
   const daily = (audit: string) =>
     INHERITS(`        refresh: hourly\n        audits:\n          daily: ${audit}\n`);

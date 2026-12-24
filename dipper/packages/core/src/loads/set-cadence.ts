@@ -126,7 +126,8 @@ async function planned(context: Context, input: CadenceInput) {
         }
       : {}),
   };
-  const text = owned(current.text, setting);
+  // The cadence it already has writes nothing.
+  const text = input.cadence === from ? current.text : owned(current.text, setting);
   return {
     found,
     named,
