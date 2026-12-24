@@ -7,7 +7,7 @@ import { scheduleInWords } from "../schedule/words.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { notSet, withoutTime, withTime } from "./client-yaml.ts";
-import { changeSchedule } from "./change-schedule.ts";
+import { changeSchedule, savedSchedule } from "./change-schedule.ts";
 import { namedSchedule } from "./guard.ts";
 import { loadShown } from "./shown.ts";
 import type { TimeInput, TimeSet } from "./time.ts";
@@ -82,9 +82,10 @@ async function planned(context: Context, input: TimeInput) {
 
 export async function setTime(context: Context, input: TimeInput): Promise<Static<typeof TimeSet>> {
   const plan = await planned(context, input);
-  const { found, settings, cron, change } = plan;
+  const { settings, cron, change } = plan;
   if (change.from === change.to) {
-    return { change, load: await loadShown(context, found) };
+    const active = await savedSchedule(context, plan, { kind: "time", cron });
+    return { change, load: await loadShown(context, active) };
   }
   const updated = await changeSchedule(context, plan, {
     kind: "time",

@@ -120,3 +120,33 @@ it("puts client.yaml back when the caller stops waiting for the reload", async (
   expect(await saved()).toBe(orders("06:00"));
   expect(reloads).toEqual([caller.signal, undefined]);
 });
+
+it("reloads for a time client.yaml holds but Dagster doesn't run yet", async () => {
+  const { context, reloads } = await setUp({
+    ...ORDERS,
+    yaml: orders("07:00"),
+    reload: (schedule) => {
+      schedule.cron = "0 7 * * *";
+    },
+  });
+  for (let call = 0; call < 2; call += 1) {
+    expect(await runCommand("load.time.set", AT_SEVEN, context)).toMatchObject({
+      ok: true,
+      result: { load: { schedules: [{ cron: "0 7 * * *" }] } },
+    });
+  }
+  expect(reloads).toHaveLength(1);
+});
+
+it("fails when Dagster still runs the old time after that reload", async () => {
+  const { context, saved } = await setUp({
+    ...ORDERS,
+    yaml: orders("07:00"),
+    reload: () => undefined,
+  });
+  expect(await runCommand("load.time.set", AT_SEVEN, context)).toMatchObject({
+    ok: false,
+    error: { code: "upstream", message: matching(/orders_load at 07:00/u) },
+  });
+  expect(await saved()).toBe(orders("07:00"));
+});
