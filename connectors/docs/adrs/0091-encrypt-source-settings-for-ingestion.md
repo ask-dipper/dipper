@@ -6,6 +6,8 @@ Date: 2026-12-12
 
 Accepted. Extends [0032](0032-read-secrets-from-environment-files.md) and
 [0047](0047-describe-each-settings-file-a-person-fills-in.md).
+Extended by [0092](0092-restrict-system-calls-in-python-pipe-processes.md),
+which restricts the system calls of pipe processes.
 
 ## Context
 

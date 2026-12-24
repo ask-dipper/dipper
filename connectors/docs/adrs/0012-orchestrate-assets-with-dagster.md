@@ -9,6 +9,8 @@ Accepted. Loaded data is modeled as assets, but dbt models are not today;
 record to match.
 [0039](0039-focus-the-toolkit-on-source-pipelines.md)
 removed its Cube parts.
+Extended by [0102](0102-retry-a-run-only-where-its-job-opts-in.md), which sets
+when a run is launched again.
 
 ## Context
 

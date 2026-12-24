@@ -7,6 +7,8 @@ Date: 2026-11-04
 Accepted by the owner on 2026-11-04.
 Supersedes [0018](0018-manage-environment-secrets-with-1password.md) and the
 developer-credentials rule in [0029](0029-load-every-source-into-local-duckdb.md).
+Extended by [0091](0091-encrypt-source-settings-for-ingestion.md), which lets
+ingestion read encrypted settings files.
 
 ## Context
 
