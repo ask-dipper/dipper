@@ -1,9 +1,12 @@
 // The backstop for results that reach a model for someone without the pii scope
 // (concept/privacy-and-retention.md#what-reaches-a-model): any string that looks like an email
 // address or a phone number is masked, even in a column no flag caught.
+import { replaceEmails } from "./emails.ts";
 
-const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
-const DOMAIN = /@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+const ADDRESS = {
+  local: /[A-Za-z0-9._%+-]/,
+  domain: /@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
+};
 
 /**
  * A number with a leading +, or a 3-3-4 number with separators, such as (555) 123-4567. Dates,
@@ -27,28 +30,10 @@ type Kept = ReadonlySet<string>;
 
 const NONE: Kept = new Set();
 
-/**
- * Search from each @. Starting a greedy address match at every character of a long
- * identifier made a failed search quadratic. Don't reuse text from an earlier address,
- * even if it was one of the workspace emails we kept.
- */
 function maskEmails(text: string, keep: Kept): string {
-  let end = 0;
-  let masked = "";
-  for (const match of text.matchAll(DOMAIN)) {
-    let start = match.index;
-    while (start > end && LOCAL_CHAR.test(text.charAt(start - 1))) {
-      start -= 1;
-    }
-    if (start === match.index) {
-      continue;
-    }
-    masked += text.slice(end, start);
-    end = match.index + match[0].length;
-    const email = text.slice(start, end);
-    masked += keep.size > 0 && keep.has(email.toLowerCase()) ? email : EMAIL_MASK;
-  }
-  return end === 0 ? text : masked + text.slice(end);
+  return replaceEmails(text, ADDRESS, (email) =>
+    keep.size > 0 && keep.has(email.toLowerCase()) ? email : EMAIL_MASK,
+  );
 }
 
 /** Keep a detached snapshot of the result. A later change to the original must
