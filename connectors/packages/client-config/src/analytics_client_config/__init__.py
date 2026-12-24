@@ -90,11 +90,9 @@ _SLUG = re.compile(r"[a-z][a-z0-9-]{0,39}")
 
 SOURCE_NAMES = DEFAULT_REGISTRY.source_names
 CONNECTORS = DEFAULT_REGISTRY.connectors
-CONNECTION_CONNECTORS = DEFAULT_REGISTRY.connection_connectors
 CONNECTION_SOURCES = DEFAULT_REGISTRY.connection_sources
 LANES = DEFAULT_REGISTRY.lanes
 HISTORY_TRIM_SOURCES = DEFAULT_REGISTRY.history_trim_sources
-WEEKLY_AUDIT_SOURCES = DEFAULT_REGISTRY.weekly_audit_sources
 SAMPLE_SOURCES = DEFAULT_REGISTRY.samples
 
 
@@ -250,7 +248,6 @@ __all__ = [
     "AUDIT_SLOTS",
     "CADENCES",
     "CONFIG_VARIABLE",
-    "CONNECTION_CONNECTORS",
     "CONNECTION_SOURCES",
     "CONNECTORS",
     "DEFAULT_PATH",
@@ -265,7 +262,6 @@ __all__ = [
     "SOURCE_NAMES",
     "TIMED",
     "WAREHOUSES",
-    "WEEKLY_AUDIT_SOURCES",
     "Alerts",
     "Audit",
     "AuditSlot",

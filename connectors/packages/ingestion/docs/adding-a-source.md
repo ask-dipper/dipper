@@ -110,8 +110,8 @@ Every source also needs:
   ([ADR 0040](../../../docs/adrs/0040-schedule-sources-by-lane.md)), its schema,
   and whether its connector takes named connections
   ([ADR 0069](../../../docs/adrs/0069-give-named-connections-to-connectors.md));
-  `SOURCE_NAMES`, `CONNECTORS`, `CONNECTION_CONNECTORS`, and `Sources.enabled`
-  follow from the discovered declarations. A declaration whose block needs
+  `SOURCE_NAMES`, `CONNECTORS` and `Sources.enabled` follow from the
+  discovered declarations. A declaration whose block needs
   more than a first day defines its settings type and parser in the same
   module, beside the schema, and also gives a `sample` block. A weekly
   audit or a history trim is a flag on the declaration (`weekly_audit`,

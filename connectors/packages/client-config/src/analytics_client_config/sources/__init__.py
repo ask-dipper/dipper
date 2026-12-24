@@ -150,7 +150,6 @@ class SourceRegistry:
     connection_sources: tuple[str, ...]
     lanes: Mapping[str, Lane]
     history_trim_sources: frozenset[str]
-    weekly_audit_sources: frozenset[str]
     blocks: dict[str, Schema]
 
     @property
@@ -201,14 +200,11 @@ class SourceRegistry:
             connectors={item.name: item.connector for item in ordered},
             connection_connectors=connection_connectors,
             connection_sources=tuple(
-                item.name for item in ordered if item.connector in connection_connectors
+                item.name for item in ordered if item.takes_connections
             ),
             lanes={item.name: item.lane for item in ordered},
             history_trim_sources=frozenset(
                 item.name for item in ordered if item.history_trim
-            ),
-            weekly_audit_sources=frozenset(
-                item.name for item in ordered if item.weekly_audit
             ),
             blocks=blocks,
         )
