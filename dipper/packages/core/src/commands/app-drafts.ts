@@ -235,7 +235,7 @@ export const appCreate = defineCommand({
 export const appCopy = defineCommand({
   name: "app.copy",
   description:
-    "Copies a published app's components, layout, inputs, datasets, description, and look into a new private draft owned by the caller. The original app stays as it is. Choose a new id and title, then review or edit the draft before publishing it.",
+    "Copies a published app's components, layout, inputs, datasets, description, look, and folder into a new private draft owned by the caller. The original app stays as it is. Choose a new id and title, then review or edit the draft before publishing it.",
   guidance:
     "Use when an editor asks for a copy of an existing app. Read the original with app.get. Open the returned draft for review, and publish only when the person asks.",
   input: Type.Object({ from: AppId, app: AppId, title: AppTitle }, strict),

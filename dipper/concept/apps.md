@@ -14,6 +14,7 @@ id: weekly-sales
 title: Weekly sales
 icon: shopping-cart      # optional: the icon on the Apps page
 color: sky               # optional: the icon's color
+folder: Weekly reports   # optional: the folder it is in on the Apps page
 owner: sam@acme.com
 locked: true             # optional: only the owner and admins edit and publish
 inputs:
@@ -52,6 +53,17 @@ An app or a hub can wear an icon and a color, so a long list is easy to scan. It
 - `icon` is one of about 60 Lucide icon names Dipper lists, such as `shopping-cart` or `percent`. Without it, an app wears the plain app icon and a hub the plain hub icon.
 - `color` is one of eight names for the interface's series colors: `sky`, `honey`, `sage`, `lavender`, `teal`, `plum`, `slate`, and `olive`. Without it, the icon is gray. The file never holds a color value.
 - Editors pick an app's from its settings menu, or ask the agent (`app.set` with `icon` and `color`, or `hub.save` for a hub). Like a rename, the change commits to the client repo.
+
+### Folders
+
+A folder keeps apps that belong together in one place on the Apps page, such as a monthly business review with a copy for each month.
+
+- **Only a name.** `folder` on the app is all there is. Apps with the same name, in any case, are in one folder. An app is in one folder or none, folders don't nest, and hubs aren't in them. Naming a new folder makes it, and a folder with no apps left is gone.
+- **Everyone has the same folders.** They aren't personal.
+- **No permissions.** A folder never changes who can see an app. A person sees the folder with the apps in it that they can see, and its count covers only those. With none, they don't see the folder.
+- **Moving an app.** Any editor who can edit the app picks its folder in its settings menu, or asks the agent (`app.set` with `folder`). Like a rename, the change commits to the client repo.
+- **Renaming a folder.** Any editor who sees the folder renames it in one step, from its menu on the Apps page or by asking the agent (`app.folder.rename`). Every app in it moves to the new name in one commit: archived ones, never-published ones, locked ones, and ones the editor can't see too, so a rename never splits a folder. The answer names only the apps the editor sees. A name another folder they see has is refused.
+- **A copy stays in the folder** of the app it was copied from. Restoring an earlier version of an app leaves its folder as it is.
 
 ## Card filters
 
@@ -126,7 +138,7 @@ A Sankey shows observed transitions between two to six named stages in a fixed o
   - **Another dataset's number:** `compare: { dataset: goals, field: goal, label: goal }`, with a `field` or a `row` when they differ from the KPI's own field and row 1.
   - **A fixed number:** `compare: { value: 250000, label: target }`.
 
-  A KPI with `compare` uses it in place of the date filter's comparison, even when its dataset fetches one, and its sparkline still dashes the earlier period. This is how a card compares days that include today: the date filter's comparison stops at yesterday ([comparisons](datasets.md)), so a derived dataset works out today so far and the value to hold it against, and the KPI compares the two columns. When the value is 0, the card writes it in the line with no pill, and when its row has no number, the card says there is no data for it. A `compare` with nothing to read, with a fixed number beside a field, dataset, or row, with a dataset the app doesn't declare, or that reads the KPI's own number fails the check.
+  A KPI with `compare` uses it in place of the date filter's comparison, even when its dataset fetches one, and its sparkline still dashes the earlier period. This is how a card compares days that include today: the date filter's comparison stops at yesterday, or with `includeToday` holds part of today against a whole day ([comparisons](datasets.md)), so a derived dataset works out today so far and the value to hold it against, and the KPI compares the two columns. When the value is 0, the card writes it in the line with no pill, and when its row has no number, the card says there is no data for it. A `compare` with nothing to read, with a fixed number beside a field, dataset, or row, with a dataset the app doesn't declare, or that reads the KPI's own number fails the check.
 - A KPI can show one value that isn't a number: a date, a time, or text from the first row of its dataset, such as the latest order's time or the top product's name. `field` names the column, and the dataset's `order` decides which row is first. The card shows the value large as it is, with no change, sparkline, or number format. A date and time shows with its clock, such as "Nov 22, 2026, 10:29 AM", on the client's clock, and a day alone as the day. With `ago: true` a time also says how long ago it was beneath, such as "12 minutes ago", which keeps itself current while the page is open. Long text wraps to two lines and then cuts off, with the whole value on hover. The value comes from the dataset like any other, so the model's [access rules](access.md) decide whether the person sees it: a member their groups can't see fails the dataset, and the card says so.
 - A KPI with `sparkline` draws a small line of its metric under the number, over the dates the number covers, as Home's number tiles do ([interface](interface.md#home)). The line is solid for the current period and dashed beneath for the comparison, when its dataset fetches one. It has no axes, labels, or tooltip, and it follows the card's date filter and other inputs, since it reads the same ones. The number never comes from the line's points: it is the metric over the whole period as the model defines it, so a rate or an average weighs every row, not each point alike. `sparkline: true` splits the KPI's own dataset by date: by day for a month or less, by week for up to half a year, and by month for anything longer or open-ended. That needs a Cube dataset with a `timeDimension` and no other grouping. A derived dataset's SQL can't be split by date, so a KPI on one names a dataset for its line instead, such as `sparkline: revenue_daily`, which has the KPI's field in rows by date. A Cube dataset named this way needs a `granularity` and the same `dateRange` as the KPI's own. A new KPI with a sparkline is 11 rows high so the line fits, and a change that gives an existing KPI one grows it to 11 when it is shorter, and in a shorter card the line shrinks to the space left.
 - Every component has a stable `id` and declares the feeds it `requires`.

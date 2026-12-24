@@ -12,7 +12,15 @@ export const Compare = Type.Enum(
 );
 export type Compare = Static<typeof Compare>;
 
-const compare = Type.Optional(Compare);
+const comparison = {
+  compare: Type.Optional(Compare),
+  includeToday: Type.Optional(
+    Type.Boolean({
+      description:
+        "Keep today in a compared range that reaches it, though today's data is partial. Without it, both sides of a comparison stop at yesterday. A range with no comparison already includes today.",
+    }),
+  ),
+};
 const Count = Type.Integer({ minimum: 1, maximum: 1000 });
 
 export const DateRangeValue = Type.Union([
@@ -24,12 +32,12 @@ export const DateRangeValue = Type.Union([
       completed: Type.Optional(
         Type.Boolean({ description: "Whole periods only, leaving out the current one." }),
       ),
-      compare,
+      ...comparison,
     },
     strict,
   ),
   Type.Object(
-    { operator: Type.Enum(["in_current", "not_in_current"]), unit: Unit, compare },
+    { operator: Type.Enum(["in_current", "not_in_current"]), unit: Unit, ...comparison },
     strict,
   ),
   Type.Object(
@@ -41,7 +49,7 @@ export const DateRangeValue = Type.Union([
         maxItems: 1000,
         description: "The first day of each period.",
       }),
-      compare,
+      ...comparison,
     },
     strict,
   ),
@@ -49,12 +57,12 @@ export const DateRangeValue = Type.Union([
     {
       operator: Type.Enum(["on", "before", "on_or_before", "after", "on_or_after"]),
       date: Day,
-      compare,
+      ...comparison,
     },
     strict,
   ),
-  Type.Object({ operator: Type.Literal("between"), start: Day, end: Day, compare }, strict),
-  Type.Object({ operator: Type.Enum(["is_null", "is_not_null"]), compare }, strict),
+  Type.Object({ operator: Type.Literal("between"), start: Day, end: Day, ...comparison }, strict),
+  Type.Object({ operator: Type.Enum(["is_null", "is_not_null"]), ...comparison }, strict),
 ]);
 export type DateRangeValue = Static<typeof DateRangeValue>;
 

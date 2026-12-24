@@ -6,7 +6,7 @@ import { Member } from "../cube/schema.ts";
 import { CubeDataset } from "./dataset.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { Component } from "./kinds/index.ts";
-import { Name } from "./kinds/parts.ts";
+import { Name, Title } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
 import { AppDocument } from "./document.ts";
@@ -211,6 +211,13 @@ const Owner = Type.String({
   description: "The email of the person who created the app. They always see it.",
 });
 
+/** The folder it is listed in on the Apps page (concept/apps.md#folders). A folder is only this name. */
+const Folder = Type.String({
+  ...Title,
+  description:
+    "The folder it is listed in on the Apps page. A folder is only this name: apps with the same one are listed together, and it decides nothing about who sees them.",
+});
+
 const Archived = Type.Object(
   {
     by: Type.String({ minLength: 3, description: "The email of the person who archived it." }),
@@ -242,6 +249,7 @@ export const App = Type.Object(
   {
     id: AppId,
     ...Settings,
+    folder: Type.Optional(Folder),
     access: Type.Optional(
       Type.Object(
         {
@@ -331,6 +339,7 @@ export const AppSummary = Type.Object(
     customRuntime: Type.Optional(CustomApp.properties.runtime),
     icon: Type.Optional(Icon),
     color: Type.Optional(Color),
+    folder: Type.Optional(Folder),
     visibility: Visibility,
     groups: Type.Array(Type.String(), { description: "The groups that see a restricted app." }),
     owner: Type.Optional(Owner),

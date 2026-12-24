@@ -20,7 +20,8 @@ to be an editor, and you can’t break anything by exploring.
 
 1. Open **Apps** from the top bar. Search by name, or choose **Recently opened**
    to jump back into one you used before. If you open a hub, pick the tab you
-   want along the top.
+   want along the top. Click a **folder** to show the apps in it, and again to
+   close it. You only see folders that hold an app you can open.
 2. Set the dates and filters above the charts — for example, last month and a
    single sales channel. Every chart on the page updates, and the URL updates
    along with it. If a number shows a percentage change, check which dates it’s

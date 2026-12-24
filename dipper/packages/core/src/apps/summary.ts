@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
 import { keptSpans, type Spans } from "../repo/spans.ts";
-import { lookOf, type App, type AppSummary } from "@dipper/contracts";
+import { folderOf, lookOf, type App, type AppSummary } from "@dipper/contracts";
 import { appCan } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
 
@@ -38,6 +38,7 @@ function settingsOf(app: App) {
     title,
     ...(description === undefined ? {} : { description }),
     ...lookOf(app),
+    ...folderOf(app),
     visibility: access?.visibility ?? "restricted",
     groups: access?.groups ?? [],
     ...(owner === undefined ? {} : { owner }),

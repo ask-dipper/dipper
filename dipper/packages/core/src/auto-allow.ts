@@ -36,6 +36,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "function.remove": JUDGE,
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
+  "app.folder.rename": JUDGE,
   "app.workbook.create": JUDGE,
   "app.workbook.edit": JUDGE,
   "app.workbook.refresh": NEVER,

@@ -95,6 +95,7 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Putting an earlier version into an app's draft",
   ],
   "app.set": ["Changed an app's settings", "Changing an app's settings"],
+  "app.folder.rename": ["Renamed a folder", "Renaming a folder"],
   "hub.list": ["Listed the hubs", "Listing the hubs"],
   "hub.get": ["Read a hub", "Reading a hub"],
   "hub.save": ["Saved a hub", "Saving a hub"],
