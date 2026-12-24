@@ -159,6 +159,7 @@ Dipper turns sources from Dipper's standard library on and off (`source.list`, `
 
 - **What Dipper reads.** Each `## MAJOR.MINOR.PATCH` heading is a release, and the text under it is that release's notes, passed on as written. Dipper Connectors' release command refuses a version without that heading. Any other section is left out, and `## Unreleased` is read only for a nightly pin.
 - **Breaking.** A release is breaking when one of its notes starts with `- Breaking:` (Dipper Connectors' `engineering-standards.md`).
+- **Needs steps.** A release needs steps when a note is breaking, names an upgrade step, or lacks one. Only `Upgrade step: none` asks for nothing.
 - **Which file.** The file must hold versions newer than the pin, so it is the changelog of Dipper Connectors' latest release or its main branch, never the one from the pinned version's commit. For a nightly pin, `pnpm client:restart` names the changelog at the nightly commit instead, so its `## Unreleased` notes are what the stack runs.
 
 ## Recovery after a refused reload
@@ -172,4 +173,5 @@ Dipper lists every run Dagster has in flight, of any job, and says why a queued 
 - **Use the queued run coordinator.** Dipper reads the queue's limits from Dagster's API: `max_concurrent_runs` and `tag_concurrency_limits`. It works out the order as the coordinator does, by the `dagster/priority` tag, then oldest first. With another coordinator, runs don't queue in Dagster and Dipper has nothing to explain.
 - **Tags say what a run is for.** Dipper reads `dagster/partition`, `dagster/backfill`, `dagster/schedule_name`, and `dagster/sensor_name`, which Dagster sets, and the `dipper/…` tags it puts on runs it starts.
 - **Log what a person would ask about.** `run.logs` shows developers a run's events: step starts and ends, what the code logged through Dagster's logger, and a failed step's error. A step that logs nothing while it works reads as silent, so log progress, such as rows loaded so far, where a step runs long. Never log a secret: Dipper masks what looks like one, as a second guard, not the first.
+- **Report the rows a load wrote.** Lineage shows an integer in a materialization's metadata as rows loaded: `dagster/row_count` for a source's table, or `rows` for a pipe's whole load. Report what the run wrote, not the table's size.
 - **Waits are guesses.** How long a job takes is how long its last run that succeeded took. A job that has never succeeded has no guess.

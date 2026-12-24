@@ -67,7 +67,7 @@ Dipper reads each member's `title`, `description`, and `format` as Cube reports 
 cubes:
   - name: sales
     sql_table: marts.fct_sales
-    meta: { sources: [shopify.orders], date: happened_at }
+    meta: { sources: [shopify_orders], date: happened_at }
     measures:
       - name: net_revenue
         title: Net revenue
@@ -423,7 +423,7 @@ cubes:
         member_level: { includes: "*" }
 ```
 
-- **One row per source.** `source` matches the names cubes list in `meta.sources`, such as `shopify.orders`.
+- **One row per source.** `source` matches the names cubes list in `meta.sources`, such as `shopify_orders`, or `veracore.<connection>` for a source with named connections.
 - **`complete_until`** is an ISO instant in UTC, as a string in one format, such as `2026-11-16T14:00:00Z`. Every change before it is in the warehouse. It is not the newest row's time or the time a run finished.
 - **Dipper writes it for a client on Dipper Connectors.** `pnpm client:new` puts this file in a new client's repo. For a client with a `client.yaml` and no coverage cube, `draft.publish` of a cube and `cube.change` add it beside the first cube that names its sources. On Snowflake the time reads `to_char(convert_timezone('UTC', complete_until), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`. Write it by hand only for a client without Dipper Connectors, or to read another relation.
 - **A relation that isn't there yet is fine.** Dipper Connectors makes `pipelines.coverage` on a source's first publish. Until then Cube can't run the coverage cube, and Dipper shows no freshness and still answers.

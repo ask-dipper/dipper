@@ -43,8 +43,8 @@ COLUMNS = {
     "source": (
         "varchar",
         (
-            "The source the row describes, such as shopify.orders: the system, "
-            "then what is loaded from it when the system has several sources."
+            "The source the row describes, such as shopify_orders, or "
+            "veracore.<connection> for a named connection."
         ),
     ),
     "complete_until": (
