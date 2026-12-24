@@ -1,7 +1,8 @@
 # packages/server
 
 The web server: one Node process that serves the web app's client, runs commands, hosts chat,
-serves external MCP, and runs the timers. The repo's [AGENTS.md](../../AGENTS.md) rules apply here
+serves external MCP, and runs the timers. It can answer most reads on worker threads, which are off
+by default. The repo's [AGENTS.md](../../AGENTS.md) rules apply here
 too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client is
 [packages/ui](../ui/AGENTS.md).
 
@@ -13,6 +14,9 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 - `src/commands.ts` is the one JSON endpoint that runs a command as the signed-in person.
   `src/chat.ts` is the chat API over `@dipper/agent`, and `src/agent-ports.ts` is what commands and
   timers may ask of the agent, on only while chat is. `/mcp` mounts `@dipper/mcp-server`.
+  *(advice)*
+- `src/read-pool.ts` and `src/read-threads.ts` run the worker threads that answer reads, and
+  `src/read-worker.ts` is what runs on one ([how](ARCHITECTURE.md#reads-on-worker-threads)).
   *(advice)*
 - `src/person.ts` decides who is asking: a sign-in, a token, or `?as=` on this machine.
   `src/sign-in.ts` and `src/oauth.ts` hold Better Auth, invites, and email. *(advice)*
@@ -32,11 +36,15 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
   *(check: `dependency-cruiser.config.js`)*
 - Only `src/sign-in.ts` opens Postgres itself; every other store comes from `@dipper/core`.
   *(check: `dependency-cruiser.config.js`)*
+- Mark a command `thread: true` only when it reads and everything it reaches is safe on a worker
+  thread. Something only the main thread may use, such as state kept in memory, calls
+  `needsMainThread`, or gets a stand-in in `src/main-only.ts`. *(advice; `read-worker.stack.test.ts` runs each such command both ways)*
 
 ## Tests
 
 - `test/server-harness.ts` starts a server on Acme, `test/sign-in-harness.ts` signs people in,
   `test/http-harness.ts` calls it, and `test/clock-harness.ts` fakes the timers' clock.
+  `test/node-server.ts` starts `main.ts` in a Node process of its own, for read workers.
   *(advice)*
 - Run one file with `pnpm test packages/server/src/commands.test.ts`. A test directly in
   `src/` runs on every change to this package, so keep each one fast. *(advice)*
