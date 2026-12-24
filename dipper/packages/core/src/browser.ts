@@ -254,7 +254,6 @@ export {
   KeyForm,
   KeySet,
   KeyStatus,
-  publicHostField,
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";

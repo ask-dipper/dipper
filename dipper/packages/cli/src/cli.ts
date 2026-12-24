@@ -41,9 +41,9 @@ export interface Io {
   readonly err: (text: string) => void;
   /** How --wait waits between reads of a run. Left out, it waits that long. */
   readonly pause?: (ms: number) => Promise<void>;
-  /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
   /** Asks the person at a terminal. Unset without one, as when an agent or a script runs the CLI. */
   readonly prompt?: Prompter | undefined;
+  /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
   readonly streams?: { readonly input: Readable; readonly output: Writable };
 }
 

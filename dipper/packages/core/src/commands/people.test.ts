@@ -72,6 +72,16 @@ describe("person.name.set", () => {
     expect(await accounts.profile("maya@acme.com")).toEqual({ name: "Maya" });
   });
 
+  it("never renames the person the local picker shows", async () => {
+    const accounts = memoryAccounts();
+    const picked = signedIn("sam@acme.com", accounts, { surface: { name: "web", via: "picker" } });
+    expect(await runCommand("person.name.set", { name: "Eve" }, picked)).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await accounts.profile("sam@acme.com")).toEqual({ name: "Sam" });
+  });
+
   it("refuses a blank or long name, someone with no account, and a place with no accounts", async () => {
     const sam = signedIn("sam@acme.com", memoryAccounts());
     for (const name of ["  ", "x".repeat(81)]) {

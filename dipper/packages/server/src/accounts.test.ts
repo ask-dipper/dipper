@@ -129,6 +129,20 @@ describe("connected apps", () => {
     expect(next(again).pathname).toBe("/connect/allow");
   });
 
+  it("end every approval of the app, even two made at the same moment", async () => {
+    const started = await startWithApp();
+    const { token } = await connect(started);
+    const { accounts, mcpPersonOf } = started.signIn;
+    const [app] = await accounts.connections(SAM);
+    started.database.exec(
+      `INSERT INTO "oauthConsent" ("id", "clientId", "userId", "scopes", "createdAt", "updatedAt")
+       SELECT 'twin', "clientId", "userId", "scopes", "createdAt", "updatedAt" FROM "oauthConsent"`,
+    );
+    expect(await accounts.disconnect(app?.id ?? "", SAM)).toBe(true);
+    expect(await accounts.connections(SAM)).toEqual([]);
+    expect(await mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  });
+
   it("stop a token with no refresh grant too, even after the app is allowed again", async () => {
     setSystemTime(Date.now());
     const started = await startWithApp();

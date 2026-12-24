@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -23,7 +23,8 @@ also open **MCP servers** and **Stack**.
 Open your account menu in the top right corner and choose **Settings**:
 
 - **Profile:** Add or update your display name, check your sign-in email and see
-  your role, groups and workspace admins.
+  your role, groups and workspace admins. You can also ask Dipper in chat who you
+  are here, or to change your name.
 - **Appearance:** Switch between **Light**, **Dark** and **System** mode, and
   pick an accent color (**Coral**, **Tangerine**, **Forest**, **Ocean**,
   **Grape** or **Graphite**). Appearance applies to your current browser only.

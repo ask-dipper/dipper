@@ -180,7 +180,7 @@ export async function currentAccount<Options extends BetterAuthOptions>(
  */
 export async function revokeAppConnection<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
-  consent: { readonly id: string; readonly userId: string; readonly clientId: string },
+  consent: { readonly userId: string; readonly clientId: string },
 ): Promise<void> {
   const where = [
     { field: "userId", value: consent.userId },
@@ -192,10 +192,7 @@ export async function revokeAppConnection<Options extends BetterAuthOptions>(
     }
   };
   await deleteTokens();
-  await context.adapter.deleteMany({
-    model: "oauthConsent",
-    where: [{ field: "id", value: consent.id }],
-  });
+  await context.adapter.deleteMany({ model: "oauthConsent", where });
   await deleteTokens();
 }
 

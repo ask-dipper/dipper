@@ -69,7 +69,13 @@ export const personNameSet = defineCommand({
   mcp: "developer",
   example: { name: "Sam Rivera" },
   run: async ({ name: typed }, context) => {
-    const { accounts, person } = context;
+    const { accounts, person, surface } = context;
+    if (surface.name === "web" && surface.via === "picker") {
+      throw new CommandError(
+        "forbidden",
+        "The picker shows Dipper as someone else, whose name isn't yours to change.",
+      );
+    }
     if (accounts === undefined) {
       throw needsSignIn(context, "Changing your name", "names");
     }
