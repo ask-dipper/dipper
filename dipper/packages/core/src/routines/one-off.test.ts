@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { ACCESS } from "../commands/client-repo.ts";
 import { testContext } from "../test/context.ts";
-import type { RoutineRunner, RoutineRunResult } from "./runner.ts";
+import type { RoutineRunner, RoutineTurnResult } from "./runner.ts";
 import { updateRoutine } from "./lifecycle.ts";
 import { runDueRoutines } from "./scheduler.ts";
 import type { Routine } from "./schema.ts";
@@ -14,10 +14,11 @@ const RUN_AT = "2026-11-18T14:00:00.000Z";
 const LATER = "2026-11-18T18:00:00.000Z";
 const ENDED = { conversation: "c1", costUsd: 0.1, summary: "Up.", error: null };
 
-const RAN: RoutineRunResult = { outcome: "ran", ...ENDED };
-const WAITING: RoutineRunResult = {
+const RAN: RoutineTurnResult = { outcome: "ran", ...ENDED };
+const WAITING: RoutineTurnResult = {
   outcome: "waiting",
   ...ENDED,
+  summary: null,
   continuation: { beforeCost: 0, timezone: "UTC", delivery: "always", updatedAt: MADE },
 };
 
@@ -27,6 +28,8 @@ async function oneOff(during: () => Promise<unknown>, result = RAN) {
   let clock = new Date("2026-11-18T14:00:05.000Z");
   const context = testContext({
     person: findPerson(ACCESS, "maya@acme.com"),
+    cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
+    repoDir: "/nowhere",
     routines: store,
     now: () => clock,
   });
