@@ -186,7 +186,11 @@ and then through the `Writes.run` it returns, never through dlt's
   pending and retryable instead of counted as loaded.
 - Pending packages. dlt's `run` loads a pending package and skips the data it
   was given. A load finishes the package first. `Writes.run` refuses to write
-  while a package is pending.
+  while a package is pending. If dlt published only the first extract but
+  hadn't saved the default schema yet, it cannot normalize that extract.
+  The loader checks that the saved state still matches the pre-read snapshot,
+  removes the interrupted local schema save, moves that extract out of the
+  queue in one rename and reads again.
   A package the destination will never accept, such as one whose schema
   change the warehouse refuses, fails every later run before the source is
   read. Discard it by hand with dlt's

@@ -14,6 +14,21 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Published pipe loads recover pending packages before reading fresh data,
+  count only the new read and remove completed job files. An append pipe
+  without a cursor can now add two full copies on retry: the pending read
+  and the new one. Each read appends a copy. Previously the retry skipped
+  the new read and could report stale data as fresh. As before, any append
+  can repeat rows after a crash between a warehouse commit and dlt marking
+  the job complete. See [pipe recovery](packages/ingestion/docs/pipes.md).
+  Upgrade step: remove `LOAD__RAISE_ON_FAILED_JOBS=false` and
+  `LOAD__AUTO_ABORT_ON_TERMINAL_ERROR=true` if you set them.
+
+- Fix: Built-in sources no longer fail on every retry if the first extract
+  was interrupted before dlt saved its default schema. Like published pipes,
+  they read again, so the source must be able to replay those rows.
+  Upgrade step: none.
+
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 
