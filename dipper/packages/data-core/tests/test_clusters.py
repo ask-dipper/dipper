@@ -68,3 +68,18 @@ def test_no_distances_for_customers_with_identical_traits() -> None:
     assert result.verdict == "These traits don't split customers into separate groups."
     assert result.strength.value is None
     assert not result.table.rows
+
+
+def test_skip_a_group_count_whose_sample_holds_one_group() -> None:
+    # Two groups put the three largest buyers alone, and the scored sample misses all three.
+    spend = np.random.default_rng(1).gamma(2, 50, 20_000)
+    spend[:3] = 500_000
+    request = Request(
+        method="cluster", rows=[{"spend": float(value)} for value in spend], traits=["spend"]
+    )
+    result = analyze(request)
+    assert result.strength.value is not None
+    assert result.verdict.startswith("Customers fall into ")
+    counts = [row["customers"] for row in result.table.rows]
+    assert len(counts) > 2
+    assert 3 in counts

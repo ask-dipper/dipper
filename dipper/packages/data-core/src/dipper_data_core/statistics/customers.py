@@ -76,6 +76,9 @@ def _grouping(standardized: Vector) -> tuple[float, NDArray[np.int32] | None]:
     best_score, best_labels = -1.0, None
     for k in range(MIN_GROUPS, maximum + 1):
         labels = KMeans(n_clusters=k, random_state=SEED, n_init=10).fit_predict(standardized)
+        if len(np.unique(labels[sample])) < MIN_GROUPS:
+            # The sample missed every customer of a tiny group, which leaves nothing to score.
+            continue
         score = silhouette_score(distances, labels[sample], metric="precomputed")
         if score > best_score:
             best_score, best_labels = score, labels
