@@ -170,7 +170,7 @@ def _tab_schema(rules: Rules) -> Schema:
                 "type": "array",
                 "items": {"type": "string", "pattern": r"\S"},
                 "description": "The columns to leave out, by their exact headers "
-                "in the tab. A header the tab lacks stops the load.",
+                "in the tab. One missing from the columns read stops the load.",
             },
             "daily_snapshots": {
                 "type": "boolean",

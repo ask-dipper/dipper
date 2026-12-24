@@ -5288,7 +5288,7 @@
                     "type": "string",
                     "pattern": "\\S"
                   },
-                  "description": "The columns to leave out, by their exact headers in the tab. A header the tab lacks stops the load."
+                  "description": "The columns to leave out, by their exact headers in the tab. One missing from the columns read stops the load."
                 },
                 "daily_snapshots": {
                   "type": "boolean",

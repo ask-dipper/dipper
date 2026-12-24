@@ -26,9 +26,9 @@ first whether an upgrade needs any step.
   Raw `docker compose` and manual deployments bypass preflight. Avoid moving
   a live `nightly` image tag before checking the candidate.
 
-- `contract.json` now describes every setting of a Google Sheets tab, adding
+- `contract.json` now describes every setting of a Google Sheets tab. Before,
   `header_aliases`, `header_row`, `data_start_row`, `column_range` and
-  `exclude_columns`. The settings themselves are unchanged.
+  `exclude_columns` had no description. The settings themselves are unchanged.
   Upgrade step: none.
 
 - Fix: Dagster now describes the DuckLake backup and backup freshness schedules.

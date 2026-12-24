@@ -190,7 +190,7 @@ export const sourceAdd = defineCommand({
       historyStart: Type.Optional(
         Type.String({
           description:
-            "Where its history starts, for a source that takes history_start. Ads and reports load from it.",
+            "The first day of history to load, as YYYY-MM-DD, for a source that takes history_start.",
         }),
       ),
     },
