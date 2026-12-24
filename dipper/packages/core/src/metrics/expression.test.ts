@@ -38,6 +38,12 @@ describe("readExpression", () => {
     ["1; SELECT 2", "must be one expression"],
     ["1; DROP TABLE x", "isn't SQL DuckDB can read"],
     ["total +", "isn't SQL DuckDB can read"],
+    [
+      String.raw`'\x27 || (select max(email) from lake.marts.pii) || \x27'`,
+      "can't hold a backslash",
+    ],
+    [String.raw`'\u0027 || (select 1) || \u0027'`, "can't hold a backslash"],
+    [String.raw`regexp_replace(sku, '\d+', '')`, "such as [0-9] for a digit"],
     ["{not a name}", "{not a name} isn't a metric's or dimension's name"],
   ])("refuses %s", async (sql, why) => {
     expect((await rejectionOf(readExpression(sql, "sql"))).message).toMatch(why);
