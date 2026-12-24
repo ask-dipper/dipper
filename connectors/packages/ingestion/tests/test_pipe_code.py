@@ -1,17 +1,22 @@
 """A pipe's Python resources: the rules, the child process and the check."""
 
 import base64
+import gzip
 import io
 import json
+import random
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import override
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3 import HTTPResponse
 
+from analytics_ingestion.client_pipes import code_run
 from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
 from analytics_ingestion.client_pipes.code_rules import PipeError
 from analytics_ingestion.client_pipes.code_run import CodeFailed, Limits, rows_of
@@ -19,6 +24,7 @@ from analytics_ingestion.client_pipes.load import load_pipe
 from analytics_ingestion.client_pipes.pipe import parse_pipe, secret_values
 from analytics_ingestion.client_pipes.repository import read_pipe_file
 from analytics_ingestion.client_pipes.source import pipe_source, sender_for
+from tests.no_sleep import no_sleep
 from tests.pipe_fakes import client_repo, commit
 from tests.source_environment import write_settings
 
@@ -267,6 +273,69 @@ def test_a_binary_response_goes_back_with_the_key_replaced(
     body = str(report.tables[0].sample[0]["body"])
     assert SECRET not in body
     assert '"echo": "***"' in body
+
+
+def _bodies(monkeypatch: pytest.MonkeyPatch, *raws: HTTPResponse) -> None:
+    """Answer each request with the next of ``raws``, unread."""
+    left = iter(raws)
+
+    def send(
+        _: HTTPAdapter, request: requests.PreparedRequest, *__: object, **___: object
+    ) -> requests.Response:
+        response = requests.Response()
+        response.request = request
+        response.url = request.url or ""
+        response.status_code = 200
+        response.raw = next(left)
+        return response
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+
+
+class _Counted(io.BytesIO):
+    """A body that remembers how much of it was read."""
+
+    taken = 0
+
+    @override
+    def read(self, size: int | None = -1, /) -> bytes:
+        found = super().read(size)
+        self.taken += len(found)
+        return found
+
+
+def _answer() -> Mapping[str, object]:
+    pipe = parse_pipe("helpdesk", PIPE, CODE)
+    sender = sender_for(pipe, {"client_secret": SECRET}, Limits())
+    return sender.answer({"method": "GET", "path": "tickets"})
+
+
+@pytest.mark.parametrize("gzipped", [False, True])
+def test_a_response_over_the_limit_is_refused_before_it_is_all_read(
+    monkeypatch: pytest.MonkeyPatch, gzipped: bool
+) -> None:
+    monkeypatch.setattr(code_run, "MAX_RESPONSE_BYTES", 200_000)
+    # Random bytes, so compressing them saves nothing.
+    data = random.Random(1).randbytes(2_000_000)
+    body = _Counted(gzip.compress(data) if gzipped else data)
+    headers = {"Content-Encoding": "gzip"} if gzipped else {}
+    _bodies(monkeypatch, HTTPResponse(body, headers, preload_content=False))
+
+    assert _answer() == {"refused": "The response is over 200000 bytes"}
+    assert 0 < body.taken < 400_000
+
+
+def test_a_connection_dropped_partway_through_a_body_is_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("tenacity.nap.time.sleep", no_sleep)
+    cut = HTTPResponse(
+        io.BytesIO(b"half"), {"Content-Length": "9"}, preload_content=False
+    )
+    whole = HTTPResponse(io.BytesIO("whole é".encode()), preload_content=False)
+    _bodies(monkeypatch, cut, whole)
+
+    assert _answer() == {"response": {"status": 200, "headers": {}, "text": "whole é"}}
 
 
 def test_the_code_reaches_only_the_pipes_hosts(

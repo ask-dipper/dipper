@@ -16,6 +16,7 @@ this function counts. The code never runs in this process.
 """
 
 import base64
+import io
 import json
 import subprocess
 import sys
@@ -41,6 +42,7 @@ from analytics_ingestion.kit.redaction import redact, redact_bytes
 CHILD = Path(code_child.__file__)
 MAX_LINE_BYTES = 64 * 1024 * 1024
 MAX_RESPONSE_BYTES = 20 * 1024 * 1024
+CHUNK_BYTES = 64 * 1024
 REQUEST_SECONDS = 60
 OPTIONS = frozenset({"params", "headers", "json", "data"})
 
@@ -55,6 +57,33 @@ class Limits:
 
     seconds: float = 600
     requests: int = 5000
+
+
+class _Body:
+    """Reads a response's body, decompressed, and stops once it is over the
+    limit, so a large answer never fills the worker's memory."""
+
+    content: bytes = b""
+
+    def read(self, response: Response, **_: object) -> None:
+        """A response hook: it runs inside the session's send, so a connection
+        that drops partway through the body is retried."""
+        found = bytearray()
+        try:
+            for chunk in response.iter_content(CHUNK_BYTES):
+                found += chunk
+                if len(found) > MAX_RESPONSE_BYTES:
+                    raise Refused(f"The response is over {MAX_RESPONSE_BYTES} bytes")
+        finally:
+            response.close()
+        self.content = bytes(found)
+
+    def text(self, encoding: str | None) -> str:
+        """The body decoded as requests does, which guesses a missing encoding."""
+        read = Response()
+        read.raw = io.BytesIO(self.content)
+        read.encoding = encoding
+        return read.text
 
 
 @dataclass(frozen=True)
@@ -98,7 +127,7 @@ class Sender:
             return [self.filled(item) for item in cast(list[object], value)]
         return value
 
-    def send(self, asked: Mapping[str, object]) -> Response:
+    def send(self, asked: Mapping[str, object]) -> tuple[Response, _Body]:
         path, method = asked.get("path"), asked.get("method")
         if not isinstance(path, str) or not isinstance(method, str):
             raise Refused("A request needs a method and a path")
@@ -110,8 +139,9 @@ class Sender:
         if "json" in options:
             data = json.dumps(options["json"])
             headers = {"Content-Type": "application/json", **headers}
+        body = _Body()
         try:
-            return self.session.request(
+            response = self.session.request(
                 method,
                 path if path.startswith("https://") else join_url(self.base_url, path),
                 headers={**self.headers, **headers},
@@ -119,19 +149,19 @@ class Sender:
                 timeout=REQUEST_SECONDS,
                 params=cast(Mapping[str, str] | None, options.get("params")),
                 data=data,
+                stream=True,
+                hooks={"response": body.read},
             )
         except RequestException as error:
             raise Refused(str(error)) from None
+        return response, body
 
     def answer(self, asked: Mapping[str, object]) -> Mapping[str, object]:
         """What goes back to the code for one request it asked for."""
         try:
-            response = self.send(asked)
+            response, body = self.send(asked)
         except Refused as error:
             return {"refused": self.clean(str(error))}
-        body = response.content
-        if len(body) > MAX_RESPONSE_BYTES:
-            return {"refused": f"The response is over {MAX_RESPONSE_BYTES} bytes"}
         found: dict[str, object] = {
             "status": response.status_code,
             "headers": {
@@ -140,10 +170,10 @@ class Sender:
         }
         if asked.get("binary") is True:
             found["base64"] = base64.b64encode(
-                redact_bytes(body, self._hidden)
+                redact_bytes(body.content, self._hidden)
             ).decode()
         else:
-            found["text"] = self.clean(response.text)
+            found["text"] = self.clean(body.text(response.encoding))
         return {"response": found}
 
     def clean(self, text: str) -> str:
