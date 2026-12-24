@@ -35,14 +35,14 @@ class TickDays:
     def daily_audit_range(
         self, instance: dg.DagsterInstance, windowed: Iterable[dg.AssetKey]
     ) -> tuple[str, str]:
-        """One bounded reread. Older gaps are the refresh's responsibility."""
+        """The usual reread through today, from an incomplete day before it
+        when one bounded run fits both. The refresh reads any other gap."""
         first = self._first(self.plan.rerun_days)
         recovery = _lookback_start(instance, self, windowed)
-        if recovery is not None:
-            first = min(first, recovery)
         before = max(self.plan.days_per_run, self.plan.rerun_days)
-        start = self.keys.index(first)
-        return first, self.keys[min(len(self.keys) - 1, start + before)]
+        if recovery is not None and recovery >= self._first(before):
+            first = min(first, recovery)
+        return first, self.keys[-1]
 
     def refresh_ranges(
         self,

@@ -44,9 +44,9 @@ a source knows this module exists.
   several ticks, and coverage moves on with it. A look-back day read only in
   part goes first, since no later tick would find it: the usual run reads
   from it when it fits, else the other run does (``kit.recovery``). The
-  daily audit reads the look-back's incomplete days, ``rerun_days`` and
-  today. A plain run starts at the earliest needed day too, and refuses,
-  naming it, when the span is too long for one run.
+  daily audit reads ``rerun_days`` and today, from an incomplete look-back
+  day when one run fits both. A plain run starts at the earliest needed day
+  too, and refuses, naming it, when the span is too long for one run.
 * **Incremental refresh.** With ``incremental``, for a source whose windowed
   tables are filtered on a change time, each sub-daily refresh reads from
   ``OVERLAP`` before the end of that day's last read (``READ_FROM``) when a

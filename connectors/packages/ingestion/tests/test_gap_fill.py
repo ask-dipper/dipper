@@ -152,6 +152,28 @@ def test_a_weekly_refresh_reads_its_week_beside_the_gap(
 
 
 @pytest.mark.usefixtures("env")
+@pytest.mark.parametrize(
+    ("days_per_run", "first"), [(1, "2026-07-14"), (4, "2026-07-14"), (5, "2026-07-10")]
+)
+def test_the_daily_audit_reads_today_and_a_recent_gap_that_fits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, days_per_run: int, first: str
+) -> None:
+    # Midnight in New York, so July 14 is read in full.
+    _freeze(monkeypatch, [datetime(2026, 7, 15, 4, tzinfo=UTC)])
+    recorder = Recorder()
+    recorder.days_per_run = days_per_run
+    defs = definitions(monkeypatch, tmp_path, recorder, Refresh("hourly"))
+    audit = _schedule(defs, "fake_daily_audit_schedule")
+
+    with dg.instance_for_test() as instance:
+        assert run(defs, instance, ("2026-07-01", "2026-07-09")).success
+        assert run(defs, instance, ("2026-07-11", "2026-07-14")).success
+        [request] = _ticks(audit, instance, datetime(2026, 7, 15, 15, tzinfo=UTC))
+
+    assert _span(request) == (first, "2026-07-15")
+
+
+@pytest.mark.usefixtures("env")
 def test_the_daily_audit_leaves_an_old_gap_to_the_refresh(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
