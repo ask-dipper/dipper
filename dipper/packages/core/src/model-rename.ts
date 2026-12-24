@@ -6,10 +6,11 @@ import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from
 import Type, { type Static } from "typebox";
 import type { Context } from "./command.ts";
 import type { CubeQuery } from "./cube/schema.ts";
-import { modelFiles, VIEWS_DIR } from "./model/model.ts";
+import { CommandError } from "./errors.ts";
+import { modelFiles, readModel } from "./model/model.ts";
 import { writeChecked } from "./model/publish.ts";
 import type { SqlContext } from "./model/refs.ts";
-import { filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
+import { filesNaming, renameInStores, usesOf, type Rewritten } from "./model-uses.ts";
 import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
@@ -59,12 +60,26 @@ export const Renamed = Type.Object({
 });
 export type Renamed = Static<typeof Renamed>;
 
-function pathsOf(text: string): YAMLMap[] {
+/** A view of a model file, with each of its paths to a cube. */
+interface ViewPaths {
+  readonly name: string;
+  readonly paths: readonly YAMLMap[];
+}
+
+function viewsIn(text: string): ViewPaths[] {
+  if (!text.includes("views")) {
+    return [];
+  }
   const views = parseDocument(text).get("views", true);
-  return (isSeq(views) ? views.items : []).flatMap((view) => {
-    const paths = isMap(view) ? view.get("cubes", true) : undefined;
-    return isSeq(paths) ? paths.items.filter((path) => isMap(path)) : [];
-  });
+  return (isSeq(views) ? views.items : [])
+    .filter((view) => isMap(view))
+    .map((view) => {
+      const paths = view.get("cubes", true);
+      return {
+        name: String(view.get("name")),
+        paths: isSeq(paths) ? paths.items.filter((path) => isMap(path)) : [],
+      };
+    });
 }
 
 // These identifier-shaped words are not strings when written bare in YAML.
@@ -140,15 +155,74 @@ function renameInPath(
 }
 
 /**
- * The view files that must change in the source rename's commit, keeping each view's public names.
+ * The files whose views must change in the source rename's commit, keeping each view's public
+ * names. A view may sit beside cubes, in a file the rename already rewrote: `planned` has its text.
  */
-async function renameViewSources(repoDir: string, rename: ViewSourceRename): Promise<Rewritten[]> {
+async function renameViewSources(
+  repoDir: string,
+  rename: ViewSourceRename,
+  planned: ReadonlyMap<string, string>,
+): Promise<Rewritten[]> {
   const rest = rename.rest ?? ((text: string) => text);
-  return (await modelFiles(repoDir, VIEWS_DIR)).flatMap(({ file, text: before }) => {
-    const splices = pathsOf(before).flatMap((path) => renameInPath(before, path, rename));
-    const text = rest(applySplices(before, splices));
-    return text === before ? [] : [{ file, before, text }];
+  return (await modelFiles(repoDir, "model")).flatMap(({ file, text: before }) => {
+    const start = planned.get(file) ?? before;
+    const views = viewsIn(start);
+    if (views.length === 0) {
+      return [];
+    }
+    const splices = views
+      .flatMap(({ paths }) => paths)
+      .flatMap((path) => renameInPath(start, path, rename));
+    const text = rest(applySplices(start, splices));
+    return text === start ? [] : [{ file, before, text }];
   });
+}
+
+/** The name a path gives the member, when it shows every field of the cube and not this one apart. */
+function wildcardName(path: YAMLMap, cube: string, member: string): string | undefined {
+  const joinPath = path.get("join_path");
+  const excludes: unknown = path.get("excludes", true);
+  const shows =
+    path.get("includes") === "*" &&
+    typeof joinPath === "string" &&
+    joinPath.split(".").at(-1) === cube &&
+    !(isSeq(excludes) && excludes.items.some((item) => isScalar(item) && item.value === member));
+  if (!shows) {
+    return undefined;
+  }
+  const alias = path.get("alias");
+  const prefix = typeof alias === "string" ? alias : cube;
+  return path.get("prefix") === true ? `${prefix}_${member}` : member;
+}
+
+/**
+ * Throws while something uses the member through a view that shows every field of its cube. Such a
+ * view lists no member an alias could keep the old name of, so the rename would break that use.
+ */
+async function refuseWildcardUses(
+  context: Context,
+  { cube, member }: ViewSourceRename,
+): Promise<void> {
+  if (member === undefined) {
+    return;
+  }
+  const fields = (await modelFiles(context.repoDir, "model"))
+    .flatMap(({ text }) => viewsIn(text))
+    .flatMap(({ name, paths }) =>
+      paths.flatMap((path) => {
+        const field = wildcardName(path, cube, member);
+        return field === undefined ? [] : [{ view: name, field: `${name}.${field}` }];
+      }),
+    );
+  for (const { view, field } of fields) {
+    const uses = await usesOf(context, await readModel(context.repoDir), field);
+    if (uses.length > 0) {
+      throw new CommandError(
+        "conflict",
+        `Renaming ${cube}.${member} would also rename ${field}, which is used by ${uses.join(", ")}. The view ${view} shows every field of ${cube}, so it can't keep the old name. Take ${field} out of those first, or list the view's fields by name with cube.view.edit.`,
+      );
+    }
+  }
 }
 
 async function resolveFiles(
@@ -156,13 +230,21 @@ async function resolveFiles(
   planned: RenamePlan,
 ): Promise<readonly [Rewritten, ...Rewritten[]]> {
   const [own, ...otherModel] = planned.modelFiles;
-  const views = await renameViewSources(repoDir, planned.view);
+  const texts = new Map(planned.modelFiles.map(({ file, text }) => [file, text]));
+  const views = await renameViewSources(repoDir, planned.view, texts);
+  const withViews = (each: Rewritten): Rewritten =>
+    views.find(({ file }) => file === each.file) ?? each;
   const others = (await filesNaming(repoDir, planned.matches)).map(({ file, text }) => ({
     file,
     before: text,
     text: planned.swap(text),
   }));
-  return [own, ...otherModel, ...views, ...others];
+  return [
+    withViews(own),
+    ...otherModel.map(withViews),
+    ...views.filter(({ file }) => !texts.has(file)),
+    ...others,
+  ];
 }
 
 /** Checks the rewrite in a private Cube draft, then commits only if the files still match. */
@@ -174,6 +256,7 @@ export async function applyRename(
     done: "renamed",
     plan: async () => {
       const rename = await plan();
+      await refuseWildcardUses(context, rename.view);
       const files = await resolveFiles(context.repoDir, rename);
       const [own, ...also] = files;
       return { ...own, also, rename, files, checkedInputs: JSON.stringify(files) };

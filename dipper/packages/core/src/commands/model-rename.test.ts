@@ -7,7 +7,7 @@ import { resultOf } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import { authorIn, ORDERS, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { commitAll } from "./client-repo.ts";
 
 const fake = fakeCube(resetCube);
@@ -70,4 +70,57 @@ it("moves a metric the cube inherits on people's Home", async () => {
   const renamed = await runCommand("model.rename", rename, { ...who, homeChoices });
   expect(resultOf(renamed)).toMatchObject({ also: ["people's Home"] });
   expect(await homeChoices.get("sam@acme.com")).toEqual(["kid2.count", "kid2.extra"]);
+});
+
+/** A view that shows every field of orders. */
+const everyField = (path: string) => `views:
+  - name: v
+    cubes:
+      - join_path: orders
+        includes: "*"
+${path}`;
+const COST = { kind: "metric", name: "orders.cogs", to: "cost" };
+
+it.each([
+  ["its own name", "", "v.cogs"],
+  ["a prefix", "        prefix: true\n", "v.orders_cogs"],
+  ["a prefix with an alias", "        prefix: true\n        alias: o\n", "v.o_cogs"],
+])(
+  "refuses to rename a metric used through a view of every field, under %s",
+  async (_how, path, field) => {
+    const { who, read } = await omar(
+      { "model/views/v.yml": everyField(path), "skills/margins/SKILL.md": `Use ${field}.` },
+      ["orders.cost"],
+    );
+    const refused = await runCommand("model.rename", COST, who);
+    expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(refused)).toContain(`${field}, which is used by the skill margins`);
+    expect(await read("model/cubes/orders.yml")).toContain("name: cogs");
+  },
+);
+
+it.each([
+  ["nothing uses its field there", "", "Use orders.cogs."],
+  ["the view leaves it out", "        excludes: [cogs]\n", "Use v.cogs."],
+])("renames a metric in a view of every field when %s", async (_when, path, skill) => {
+  const { who, read } = await omar(
+    { "model/views/v.yml": everyField(path), "skills/margins/SKILL.md": skill },
+    ["orders.cost"],
+  );
+  resultOf(await runCommand("model.rename", COST, who));
+  expect(await read("model/cubes/orders.yml")).toContain("name: cost");
+});
+
+it("renames a cube in the views beside cubes, in its own file and others", async () => {
+  const view = (cube: string) => everyField("").replace("join_path: orders", `join_path: ${cube}`);
+  const own = `${ORDERS}${view("orders")}`;
+  const other = view("orders").replace("name: v", "name: w");
+  const { who, read } = await omar({ "model/cubes/orders.yml": own, "model/cubes/zz.yml": other }, [
+    "purchases.count",
+  ]);
+  resultOf(await runCommand("model.rename", PURCHASES, who));
+  const renamed = await read("model/cubes/orders.yml");
+  expect(renamed).toContain("- name: purchases\n");
+  expect(renamed).toContain("join_path: purchases\n");
+  expect(await read("model/cubes/zz.yml")).toContain("join_path: purchases\n");
 });
