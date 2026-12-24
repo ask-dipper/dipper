@@ -27,9 +27,9 @@ first whether an upgrade needs any step.
   the temporary one that sets it up. Upgrade step: none.
 
 - Fix: on Linux, `scripts/platform local browse` deletes its copies of the raw
-  databases when it closes. Upgrade step: none. Copies from earlier runs may
-  remain: delete any `analytics-browse.*` folders in `/tmp`, or in `$TMPDIR` if
-  you set it.
+  databases when it closes. Upgrade step: none, unless you ran it on Linux
+  before: delete any leftover `analytics-browse.*` folders in `/tmp`, or in
+  `$TMPDIR` if you set it.
 
 - Breaking: a pipe file that signs in on a resource's endpoint or in
   `resource_defaults`, with `auth` or an `Authorization` or `Cookie` header, is
@@ -83,8 +83,8 @@ first whether an upgrade needs any step.
   was refused with "Cannot lower or remove the already applied cutoff" once the
   source was turned on again without its cutoff or with an earlier one. A source
   turned on again with `retain_from` now waits for a new trim. Upgrade step:
-  none. For a source already dropped and stuck this way, turn it off, run
-  `source_drop` again, then turn it on.
+  none, unless a source is already dropped and stuck this way: after the
+  restart, turn it off, run `source_drop` again, then turn it on.
 
 - A Slack alert for a failed run is tried up to three times, within about ten
   seconds, when Slack is busy, down or unreachable for a moment. Before, one
