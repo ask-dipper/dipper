@@ -55,4 +55,5 @@ source starts the dbt build, as it does after any other prune.
 - After an apply, reports keep the rows until the next load and build succeed.
 - The second read proves nothing if a source answers an error as an empty list.
   So a listing that prunes fails when a page lacks its list, or is empty but not
-  the last.
+  the last. Postscript's ordinary listing accepts a page with its paging fields
+  but no list, since no empty page has been seen live. Applying does not.

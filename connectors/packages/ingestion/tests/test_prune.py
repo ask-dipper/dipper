@@ -29,7 +29,7 @@ from snowflake.connector.vendored.requests.models import (
 from analytics_ingestion.client import client_config
 from analytics_ingestion.defs.sources import configured_source
 from analytics_ingestion.kit import prune
-from analytics_ingestion.kit.windowed import Table, WindowedSource, load
+from analytics_ingestion.kit.windowed import CONFIRM_EMPTY, Table, WindowedSource, load
 from analytics_ingestion.registry import default_registry
 from analytics_ingestion.shopify.client import (
     API_VERSION,
@@ -123,6 +123,8 @@ def test_no_listing_reads_an_unexpected_answer_as_an_empty_table(
         service_account.Credentials, "from_service_account_info", anonymous
     )
     env = write_environment(monkeypatch, tmp_path)
+    # As source_table_empty reads it. Postscript's own load allows a little more.
+    confirming = {**env, CONFIRM_EMPTY: "1"}
     sources = {source.name: source for source in pruning_sources(env)}
     assert {name.partition(".")[0] for name in sources} == {
         "bigquery",
@@ -134,18 +136,14 @@ def test_no_listing_reads_an_unexpected_answer_as_an_empty_table(
         "shopify_orders",
         "snowflake",
     }
-    read: list[str] = []
-    for name, source in sources.items():
-        for listing in [table for table in source.tables if table.prunes]:
+    for source in sources.values():
+        for listing in filter(lambda table: table.prunes, source.tables):
             asked.clear()
             alone = replace(source, tables=(replace(listing, prunes=None),))
-            try:
-                _ = load(alone, env, WINDOW, [listing.name])
-            except Exception as error:  # noqa: BLE001  # Each raises its own kind.
-                assert asked, f"{name} failed before it asked: {error}"
-            else:
-                read.append(f"{name}.{listing.name}")
-    assert read == []
+            # Each source raises its own kind.
+            with pytest.raises(Exception, match=r"\S"):
+                _ = load(alone, confirming, WINDOW, [listing.name])
+            assert asked, f"{source.name} failed before it asked for {listing.name}"
 
 
 ITEMS = Table(

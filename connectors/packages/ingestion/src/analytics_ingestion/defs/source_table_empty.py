@@ -57,6 +57,15 @@ JOB_NAME = CONFIRM_JOB
 OP_NAME = "confirm_empty_table"
 METADATA = ("source", "table", "mode", "rows")
 # What a load this job can confirm reports when it fails, for the contract.
+# A source's own failures, such as a missing settings file, are RuntimeErrors
+# whose messages name no secret.
+FAILURES = (
+    ValueError,
+    OSError,
+    RuntimeError,
+    DestinationException,
+    PipelineStepFailed,
+)
 REFUSED_LOAD = {
     "refusal_kind": EMPTIED,
     "failure_metadata": ["refusal_kind", "source", "table"],
@@ -139,7 +148,14 @@ def _operate(
         return preview_emptied(pipeline, found.keys, began)
     # Write what the source lists now, without the prune an ordinary load runs.
     alone = replace(source, tables=(replace(snapshot, prunes=None),))
-    _ = windowed.load(alone, env, (found.start, began), [snapshot.name])
+    strict = {**env, windowed.CONFIRM_EMPTY: "1"}
+    try:
+        _ = windowed.load(alone, strict, (found.start, began), [snapshot.name])
+    except FAILURES as error:
+        raise ValueError(
+            f"{source.name} did not prove that {found.keys.table.name} is empty. "
+            f"Nothing was deleted. {error}"
+        ) from error
     pipeline = windowed.pipeline(source.name, env)
     return delete_emptied(pipeline, found.keys, began, reviewed)
 
@@ -150,15 +166,7 @@ def confirm_empty_table(
 ) -> dg.Output[None]:
     try:
         counts = _operate(context, os.environ, config)
-    # A source's own failures, such as a missing settings file, are
-    # RuntimeErrors whose messages name no secret.
-    except (
-        ValueError,
-        OSError,
-        RuntimeError,
-        DestinationException,
-        PipelineStepFailed,
-    ) as error:
+    except FAILURES as error:
         raise dg.Failure(str(error), allow_retries=False) from None
     return dg.Output(
         None,

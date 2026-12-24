@@ -27,10 +27,13 @@ first whether an upgrade needs any step.
   DuckLake when a declared nested table does not exist yet. A failure partway
   could remove nested rows and keep their parents. Upgrade step: none.
 
-- Fix: a Fairing or Postscript answer without its list, such as an error sent
-  with status 200, now fails the load. It was read as an empty list. An empty
-  Shopify order or Postscript subscriber page that says more follow now fails
-  too. Upgrade step: none.
+- Fix: the listings that delete missing rows, Fairing's `response_ids` and
+  Postscript's `subscriber_ids`, now fail on an answer without its list, such as
+  an error sent with status 200. It was read as an empty list. A Postscript page
+  that has its paging fields but no list still counts as an empty day, except
+  while confirming an emptied table. The ordinary `responses` and `subscribers`
+  reads are unchanged by this. An empty page of Shopify order IDs or Postscript
+  subscribers that says more follow now fails too. Upgrade step: none.
 
 - Breaking: a source audit with `calendar.rules: []` or every window disabled
   now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.

@@ -42,6 +42,7 @@ Postscript's times carry no offset; they are UTC.
 """
 
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
@@ -57,7 +58,7 @@ from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import TableSpec, resource
 from analytics_ingestion.kit.schema import Fields
 from analytics_ingestion.kit.settings_file import text_value
-from analytics_ingestion.kit.windowed import WindowedSource, utc_text
+from analytics_ingestion.kit.windowed import CONFIRM_EMPTY, WindowedSource, utc_text
 from analytics_ingestion.postscript.source_declaration import SETTINGS
 
 SOURCE = "postscript"
@@ -102,6 +103,14 @@ KEYWORD_FIELDS: Fields = {
     "updated_at": ("timestamp", "When the keyword last changed."),
 }
 
+
+def _is_page(body: Mapping[str, object]) -> bool:
+    """Whether ``body`` has the paging fields of a Postscript list. No empty
+    page has been seen live, so one may leave its list out."""
+    info = json_object(body.get("page_info")) or {}
+    return all(isinstance(info.get(name), int) for name in ("page", "total_pages"))
+
+
 SUBSCRIBER_SPEC = TableSpec(
     SUBSCRIBERS,
     "subscribers",
@@ -121,6 +130,7 @@ SUBSCRIBER_ID_SPEC = TableSpec(
     "Every subscriber Postscript has now; subscribers it no longer lists are deleted.",
     selector="subscribers",
     prunes=SUBSCRIBERS,
+    listless=_is_page,
     parallelized=True,
 )
 KEYWORD_SPEC = TableSpec(
@@ -140,6 +150,9 @@ TABLES = tuple(spec.manifest for spec in SPECS)
 def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     """Subscribers changed in ``[start, end)``, and every subscriber id and
     keyword. Settings fail before any request."""
+    listed = SUBSCRIBER_ID_SPEC
+    if CONFIRM_EMPTY in env:
+        listed = replace(listed, listless=None)
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
@@ -153,7 +166,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
             _slices("updates", start, end, UPDATE_SLICE),
             _slices("joins", FIRST_JOIN, _tomorrow(), JOIN_SLICE),
             _subscribers(SUBSCRIBER_SPEC, "updates", "updated_at"),
-            _subscribers(SUBSCRIBER_ID_SPEC, "joins", "created_at"),
+            _subscribers(listed, "joins", "created_at"),
             resource(KEYWORD_SPEC, {}),
         ],
     }

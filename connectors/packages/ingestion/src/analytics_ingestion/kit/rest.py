@@ -56,6 +56,9 @@ class TableSpec:
     required: tuple[str, ...] = ()
     # The windowed table whose every key this snapshot lists (``kit.prune``).
     prunes: str | None = None
+    # Whether an answer without its list is still a page of it, one with no
+    # records. Unset where an empty page is known to hold an empty list.
+    listless: Callable[[Mapping[str, object]], bool] | None = None
     # How the list pages when the client's own paginator does not fit. A
     # paginator object keeps its place, so a source makes one for each read
     # (``dataclasses.replace``); a name such as ``single_page`` can be declared.
@@ -173,8 +176,10 @@ def _listing_only(spec: TableSpec) -> Callable[..., None]:
     def check(response: Response, *_args: object, **_kwargs: object) -> None:
         if not response.ok:
             return
-        body = json_object(cast(object, response.json()))
-        if body is None or not isinstance(body.get(spec.selector), list):
+        body = json_object(cast(object, response.json())) or {}
+        if spec.selector not in body and spec.listless and spec.listless(body):
+            return
+        if not isinstance(body.get(spec.selector), list):
             raise ValueError(f"{spec.path} answered without a list of {spec.selector}")
 
     return check

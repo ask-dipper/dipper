@@ -89,6 +89,11 @@ class WindowRead:
     coverage_end: datetime | None
 
 
+# Set in a read's environment while a person confirms that a table is empty
+# (ADR 0103): every page must then hold its list, even an empty one.
+CONFIRM_EMPTY = "ANALYTICS_CONFIRM_EMPTY"
+
+
 @dataclass(frozen=True)
 class WindowedSource:
     """A source's manifest and the function behind ``load``: ``read`` returns
