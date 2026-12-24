@@ -1,123 +1,22 @@
-// Home for Acme, the made-up client, in each state a person meets it: with pins and recent apps,
-// as a new person with none, while it loads, and with no database behind the server.
-import type { AppSummary, MetricList, PinnedApp, RecentApp } from "@dipper/core/browser";
+// Exercise the shipped page, including the same Add menu, windows and placement rules.
+import {
+  arrange,
+  homeTileAt,
+  initialLayout,
+  type HomeLayout,
+  type HomeTile,
+} from "@dipper/core/browser";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import type { Api } from "../../api.ts";
-import { PageChatProvider, type PageChat } from "../../page-chat.ts";
-import { appSummary, failing, never } from "../../../../test/client/fake-api.ts";
-import { sampleApi } from "../../../../stories/sample.ts";
-import { ACME_METRICS } from "../../../../stories/sample-metrics.ts";
+import {
+  DESK_CHAT,
+  DESK_NOW,
+  desktopApi,
+  sampleLayout,
+} from "../../../../stories/sample-desktop.ts";
 import { SAMPLE_HOME_METRICS, sampleHomeMetric } from "../../../../stories/sample-home-metrics.ts";
+import { appSummary, failing, never } from "../../../../test/client/fake-api.ts";
+import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { HomePage } from "./home.tsx";
-
-/** Friday afternoon in New York, so the stories never read the real clock. */
-const NOW = new Date("2026-11-06T19:20:00.000Z");
-
-const APPS: AppSummary[] = [
-  appSummary("weekly-sales", "Weekly sales", {
-    description: "Net revenue and orders, week by week",
-  }),
-  appSummary("daily-pulse", "Daily pulse", { description: "Yesterday at a glance" }),
-  appSummary("returns", "Returns", { description: "What comes back, and why" }),
-  appSummary("contribution-margin", "Contribution margin", {
-    visibility: "restricted",
-    groups: ["finance"],
-  }),
-  appSummary("wholesale", "Wholesale accounts"),
-  appSummary("inventory", "Inventory cover", { description: "Weeks of stock left by product" }),
-];
-
-const pinned = (...ids: string[]): PinnedApp[] =>
-  ids.map((id) => ({ id, pinnedAt: "2026-10-20T15:00:00.000Z" }));
-
-/** Opened this many minutes before NOW. */
-const opened = (id: string, minutes: number): RecentApp => ({
-  id,
-  openedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
-});
-
-const RECENT: RecentApp[] = [
-  opened("daily-pulse", 0),
-  opened("returns", 2),
-  opened("weekly-sales", 95),
-  opened("contribution-margin", 60 * 26),
-  opened("inventory", 60 * 24 * 9),
-];
-
-const UPSTREAM =
-  "Pins are kept in the stack's database, and this Dipper has none open. A developer can check that one is set up with stack.config, and make or update its tables with stack.migrate.";
-
-/** An Api for Home. Each story gets its own, so their pins don't mix. */
-function homeApi(commands: Partial<Api> = {}): Api {
-  return sampleApi({
-    listApps: async () => Promise.resolve(APPS),
-    listPins: async () => Promise.resolve(pinned("weekly-sales", "daily-pulse", "returns")),
-    recentApps: async () => Promise.resolve(RECENT),
-    unpinApp: async (app) =>
-      Promise.resolve(
-        pinned(...["weekly-sales", "daily-pulse", "returns"].filter((id) => id !== app)),
-      ),
-    ...commands,
-  });
-}
-
-const meta = {
-  title: "Pages/Home",
-  component: HomePage,
-  parameters: { layout: "fullscreen" },
-  args: { api: homeApi(), now: NOW },
-} satisfies Meta<typeof HomePage>;
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
-/** Pinned apps, then the apps opened lately. Hover a card to unpin it. */
-export const PinsAndRecent: Story = {};
-
-/** Once sessions carry names, the greeting uses the first one. */
-export const WithName: Story = { args: { api: homeApi(), name: "Sam Rivera" } };
-
-/** Someone new: no pins and nothing opened yet, so how to pin, and a link to the Apps page. */
-export const NewPerson: Story = {
-  args: {
-    api: homeApi({
-      listPins: async () => Promise.resolve([]),
-      recentApps: async () => Promise.resolve([]),
-    }),
-  },
-};
-
-/** Nothing pinned, but some apps opened. */
-export const OnlyRecent: Story = {
-  args: { api: homeApi({ listPins: async () => Promise.resolve([]) }) },
-};
-
-/** Pinned apps, and nothing opened in the last 90 days. */
-export const OnlyPins: Story = {
-  args: { api: homeApi({ recentApps: async () => Promise.resolve([]) }) },
-};
-
-const none = (): void => undefined;
-
-/** Changed this many minutes before NOW. */
-const talk = (id: string, title: string, minutes: number) => ({
-  id,
-  title,
-  createdAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
-  updatedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
-  unread: false,
-});
-
-const CHAT: PageChat = {
-  conversations: [
-    { ...talk("c0", "Load the shop's orders", 4), waiting: true },
-    talk("c1", "Which products are driving returns?", 16),
-    talk("c2", "How did last week compare?", 18),
-    talk("c3", "Wholesale margin by account, Q3", 60 * 27),
-  ],
-  ask: none,
-  open: none,
-};
 
 const withChat =
   (chat: PageChat): Decorator =>
@@ -126,152 +25,208 @@ const withChat =
       <Story />
     </PageChatProvider>
   );
+const chat = withChat(DESK_CHAT);
+const empty = withChat({ ...DESK_CHAT, conversations: [] });
 
-const START_THINGS = [
-  { id: "ask", tier: "start", done: true, hidden: false },
-  { id: "pin", tier: "start", done: true, hidden: false },
-  { id: "skill", tier: "start", done: false, hidden: false },
-  { id: "alert", tier: "start", done: false, hidden: false },
-  { id: "build", tier: "start", done: false, hidden: false },
-] as const;
+function chartDesk(): HomeLayout {
+  const page = sampleLayout();
+  const arranged = arrange(page, { op: "file", id: "pin-4", into: "pin-2" });
+  const labeled = arrange(arranged, { op: "rename", id: "folder-1", name: "Sales" });
+  const item = {
+    kind: "component",
+    app: "weekly-sales",
+    component: "rev_trend",
+    id: "trend",
+  } as const;
+  return arrange(labeled, { op: "add", item, x: 4, y: 4, w: 4, h: 2 });
+}
+function full(): HomeLayout {
+  const layout = chartDesk();
+  const items: HomeTile[] = [...layout.items];
+  for (let slot = 0; slot < 72; slot += 1) {
+    const x = slot % 12;
+    const y = Math.floor(slot / 12);
+    if (
+      items.some((tile) => x >= tile.x && y >= tile.y && x < tile.x + tile.w && y < tile.y + tile.h)
+    ) {
+      continue;
+    }
+    const target =
+      ["weekly-sales", "returns", "daily-pulse", "wholesale", "inventory-cover"][slot % 5] ??
+      "returns";
+    items.push(homeTileAt({ kind: "app", target, id: `extra-${String(slot)}` }, { x, y }));
+  }
+  return { ...layout, items };
+}
+const meta = {
+  title: "Pages/Home",
+  component: HomePage,
+  parameters: { layout: "fullscreen" },
+  args: { api: desktopApi(), now: DESK_NOW, name: "Sam Rivera" },
+} satisfies Meta<typeof HomePage>;
+export default meta;
+type Story = StoryObj<typeof meta>;
 
-/** A person's first weeks: the things to start with, and what they have done checked off. */
-export const GetToKnowDipper: Story = {
+export const HillsDesktop: Story = {
+  decorators: [chat],
+  args: { api: desktopApi({ layout: chartDesk(), welcome: true }) },
+};
+const fresh = { welcome: true, gettingStarted: true } as const;
+const quiet = async () => Promise.resolve({ items: [], unavailable: [], total: 0 });
+export const FirstVisitTeam: Story = {
+  decorators: [empty],
   args: {
-    api: homeApi({
-      listHomeOffers: async () =>
-        Promise.resolve({ things: [...START_THINGS], startHidden: false, canMark: true }),
+    api: desktopApi(
+      { ...fresh, source: "team" },
+      { homeAttention: quiet, getHomeGreeting: async () => Promise.resolve({ unavailable: 0 }) },
+    ),
+  },
+};
+export const FirstVisitEmpty: Story = {
+  decorators: [empty],
+  args: {
+    api: desktopApi(
+      { ...fresh, source: "default", layout: initialLayout([], []) },
+      { homeAttention: quiet },
+    ),
+  },
+};
+export const SlowMorning: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      { layout: chartDesk() },
+      {
+        runDataset: never,
+        runHomeMetric: async (name) => (name === "orders.count" ? never() : sampleHomeMetric(name)),
+      },
+    ),
+  },
+};
+export const FailedAndLate: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      { layout: chartDesk() },
+      {
+        runDataset: failing("Couldn’t reach the warehouse."),
+        runHomeMetric: async (name) =>
+          name === "orders.count"
+            ? failing("Couldn’t read orders.")()
+            : { ...(await sampleHomeMetric(name)), asOf: "2026-11-05T09:00:00Z" },
+        homeAttention: async () =>
+          Promise.resolve({
+            items: [],
+            total: 0,
+            unavailable: [{ app: "returns", title: "Returns" }],
+          }),
+      },
+    ),
+  },
+};
+export const GoneThings: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      { layout: chartDesk() },
+      {
+        getHomeWidget: failing("This app no longer has that chart.", "not_found"),
+        getApp: failing("This app isn’t available to you.", "restricted"),
+        runHomeMetric: async (name) =>
+          name === "orders.count"
+            ? failing("You can’t see orders anymore.", "restricted")()
+            : sampleHomeMetric(name),
+      },
+    ),
+  },
+};
+export const FullDesk: Story = {
+  decorators: [chat],
+  args: { api: desktopApi({ layout: full(), welcome: true }) },
+};
+export const AllCaughtUp: Story = {
+  decorators: [empty],
+  args: {
+    api: desktopApi(
+      {},
+      {
+        homeAttention: quiet,
+        listHomeOffers: async () =>
+          Promise.resolve({ things: [], startHidden: true, canMark: true }),
+      },
+    ),
+  },
+};
+export const WithRecentApps: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi({
+      layout: arrange(sampleLayout(), { op: "add", item: { kind: "recents", id: "recent" } }),
     }),
   },
-  decorators: [withChat(CHAT)],
 };
-
-/** Later: a few things the person hasn't done, each of which they can hide. */
-export const NewThingsToDo: Story = {
+export const WithoutChat: Story = {};
+export const WithoutDatabase: Story = {
+  decorators: [empty],
   args: {
-    api: homeApi({
-      listHomeOffers: async () =>
-        Promise.resolve({
-          things: [
-            ...START_THINGS.map((thing) => ({ ...thing, done: true })),
-            { id: "repeat", tier: "more", done: false, hidden: false, added: "2026-11-01" },
-          ],
-          startHidden: false,
-          canMark: true,
-        }),
-    }),
+    api: desktopApi(
+      { canSave: false, layout: initialLayout([], ["orders.count"]) },
+      {
+        listPins: failing("This workspace has no database.", "not_set_up"),
+        homeAttention: quiet,
+      },
+    ),
   },
-  decorators: [withChat(CHAT)],
+};
+export const LongNames: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      {},
+      {
+        listApps: async () =>
+          Promise.resolve([
+            appSummary("weekly-sales", "Weekly sales, including taxes, shipping and refunds"),
+          ]),
+        listHomeMetrics: async () =>
+          Promise.resolve({
+            ...SAMPLE_HOME_METRICS,
+            metrics: SAMPLE_HOME_METRICS.metrics.map((each) => ({
+              ...each,
+              title: `${each.title} including taxes, shipping and refunds`,
+            })),
+          }),
+      },
+    ),
+  },
+};
+export const Loading: Story = { args: { api: desktopApi({}, { getHomeLayout: never }) } };
+export const ServerUnavailable: Story = {
+  args: { api: desktopApi({}, { getHomeLayout: failing("Couldn’t reach the server.") }) },
 };
 
-/** With the chat set up: a box to ask a question, and the conversations to pick back up. */
-export const WithChat: Story = { decorators: [withChat(CHAT)] };
-
-/** These hours are local to the viewer. Use Storybook's Mode switch for the night sky. */
-function skyAt(hour: number): Story {
+function scene(sky: HomeLayout["sky"], wallpaper: HomeLayout["scene"]): Story {
   return {
-    args: { now: new Date(2026, 10, 6, hour), name: "Sam Rivera" },
-    decorators: [withChat(CHAT)],
+    decorators: [chat],
+    args: { api: desktopApi({ layout: { ...sampleLayout(), sky, scene: wallpaper } }) },
   };
 }
-export const MorningSky: Story = skyAt(8);
-export const MiddaySky: Story = skyAt(12);
-export const DuskSky: Story = skyAt(18);
-export const OvernightSky: Story = skyAt(22);
+export const MorningSky = scene("morning", "sky");
+export const MiddayPond = scene("noon", "pond");
+export const DuskSky = scene("dusk", "hills");
 
-/** With the chat set up, before the person has asked anything. */
-export const WithChatNoConversations: Story = {
-  decorators: [withChat({ ...CHAT, conversations: [] })],
+const atWidth =
+  (width: number): Decorator =>
+  (Story) => (
+    <div style={{ width }}>
+      <Story />
+    </div>
+  );
+export const NarrowWindow: Story = {
+  decorators: [chat, atWidth(820)],
+  args: { api: desktopApi({ layout: chartDesk() }) },
 };
-
-export const Loading: Story = {
-  args: { api: homeApi({ listApps: never, calendar: never, listPins: never, recentApps: never }) },
-};
-
-const LONG = appSummary(
-  "q4-wholesale",
-  "Q4 wholesale and marketplace contribution margin by account, channel, and region",
-  {
-    description:
-      "Every wholesale and marketplace account, with returns, fees, and freight taken out before margin",
-  },
-);
-
-const LONG_HOME_METRICS = {
-  ...SAMPLE_HOME_METRICS,
-  metrics: SAMPLE_HOME_METRICS.metrics.map((metric, index) =>
-    index % 2 === 0
-      ? {
-          ...metric,
-          title: `${metric.title} after discounts, refunds, returns, shipping, and marketplace fees`,
-        }
-      : metric,
-  ),
-};
-
-const LONG_METRICS: MetricList = {
-  ...ACME_METRICS,
-  metrics: ACME_METRICS.metrics.map((metric, index) =>
-    index % 2 === 0
-      ? {
-          ...metric,
-          title: `${metric.title} after discounts, refunds, returns, shipping, and marketplace fees`,
-        }
-      : metric,
-  ),
-};
-
-/** Long app names, and long metric titles, which wrap to two lines on the tiles and in the picker. */
-export const LongNames: Story = {
-  args: {
-    api: homeApi({
-      listApps: async () => Promise.resolve([LONG, ...APPS]),
-      listPins: async () => Promise.resolve(pinned("q4-wholesale", "weekly-sales", "returns")),
-      recentApps: async () => Promise.resolve([opened("q4-wholesale", 5), ...RECENT]),
-      listMetrics: async () => Promise.resolve(LONG_METRICS),
-      listHomeMetrics: async () => Promise.resolve(LONG_HOME_METRICS),
-    }),
-  },
-};
-
-/** No database behind the server: no pins or recent apps, so every app the person can open. */
-export const PinsUnavailable: Story = {
-  args: {
-    api: homeApi({
-      listPins: failing(UPSTREAM, "not_set_up"),
-      recentApps: failing(UPSTREAM, "not_set_up"),
-    }),
-  },
-};
-
-/** Each tile waits for its own number. */
-export const MetricsLoading: Story = { args: { api: homeApi({ runHomeMetric: never }) } };
-
-/** One metric the person's groups can't query, and one whose number didn't come. */
-export const MetricsRestrictedAndFailed: Story = {
-  args: {
-    api: homeApi({
-      runHomeMetric: async (metric) => {
-        if (metric === "customers.new_customers") {
-          return failing("You can't query customers.new_customers.", "restricted")();
-        }
-        return metric === "sales.returns"
-          ? failing("Cube didn't answer within 2 minutes.")()
-          : sampleHomeMetric(metric);
-      },
-    }),
-  },
-};
-
-/** A workspace that names no metrics for Home. */
-export const NoMetrics: Story = {
-  args: {
-    api: homeApi({
-      listHomeMetrics: async () => Promise.resolve({ ...SAMPLE_HOME_METRICS, metrics: [] }),
-    }),
-  },
-};
-
-export const AppsFailed: Story = {
-  args: { api: homeApi({ listApps: failing("Can't reach Dipper's server.") }) },
+export const LargeMonitor: Story = {
+  decorators: [chat, atWidth(2560)],
+  args: { api: desktopApi({ layout: chartDesk() }) },
 };

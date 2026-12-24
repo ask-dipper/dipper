@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { AxisBounds } from "./axis-bounds.tsx";
 import { FieldDetail } from "./field-detail.tsx";
+import { HomeBadge } from "./kpi-options.tsx";
 import { NoteText } from "./note-text.tsx";
 import { OwnTitle } from "./title-box.tsx";
 
@@ -24,6 +25,20 @@ interface Case {
 }
 
 const CASES: readonly Case[] = [
+  {
+    box: "Home badge",
+    draw: (edit) => <HomeBadge id="c" label="Orders to review" edit={edit} />,
+    old: "Orders to review",
+    next: "   Unfilled orders ",
+    sent: { homeBadge: "Unfilled orders" },
+  },
+  {
+    box: "Home badge",
+    draw: (edit) => <HomeBadge id="c" label="Unfilled orders" edit={edit} />,
+    old: "Unfilled orders",
+    next: "",
+    sent: { homeBadge: null },
+  },
   {
     box: "Title",
     draw: (edit) => <OwnTitle id="c" title="Old" without="Orders" className="" edit={edit} />,

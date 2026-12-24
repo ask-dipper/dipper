@@ -19,6 +19,7 @@ import {
   useState,
   type DragEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { ChatSelection, Mentionable, Message } from "../page-chat.ts";
@@ -47,11 +48,14 @@ import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts"
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
 import { useAttachments } from "./use-attachments.ts";
 import { ThinkingPicker } from "./thinking-picker.tsx";
+import { FloatingSuggestions } from "./floating-suggestions.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import type { ModelControl, ThinkingControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
+  /** Let the editor's menus escape a scrolling widget. */
+  readonly floatMenus?: boolean;
   readonly placeholder: string;
   /** Live workbook context is separate from the editable message. */
   readonly context?: ReactNode;
@@ -202,15 +206,27 @@ function useAbout(editor: Editor, about: About | undefined) {
   const last = useRef<About>(undefined);
   useEffect(() => {
     if (about === undefined || about === last.current) {
-      return;
+      return undefined;
+    }
+    if ("component" in about) {
+      // The chip's editor view mounts a React root synchronously. Let the current commit finish
+      // first, and skip it if the box or the requested component has changed meanwhile.
+      let active = true;
+      queueMicrotask(() => {
+        if (active && !editor.isDestroyed) {
+          last.current = about;
+          editor.chain().focus("end").insertContent(componentChip(about.component)).run();
+          about.taken();
+        }
+      });
+      return () => {
+        active = false;
+      };
     }
     last.current = about;
-    if ("component" in about) {
-      editor.chain().focus("end").insertContent(componentChip(about.component)).run();
-    } else {
-      suggestion.replace(about);
-    }
+    suggestion.replace(about);
     about.taken();
+    return undefined;
   }, [editor, about, suggestion]);
   const clearSelection = (): void => {
     suggestion.retract();
@@ -305,14 +321,18 @@ function useNames(editor: Editor, read: ReturnType<typeof useReading>, off: bool
 }
 
 interface MenusProps {
+  readonly anchor: RefObject<HTMLDivElement | null> | undefined;
   readonly skills: ReturnType<typeof useSlashMenu>;
   readonly mentions: ReturnType<typeof useMentions>;
   readonly names: ReturnType<typeof useNames>;
 }
 
 /** The menus over the box, each drawn while it is open. */
-function Menus({ skills, mentions, names }: MenusProps): ReactNode {
-  return (
+function Menus({ anchor, skills, mentions, names }: MenusProps): ReactNode {
+  if (!skills.menu.open && !mentions.menu.open && !names.menu.open) {
+    return null;
+  }
+  const menus = (
     <>
       {skills.menu.open ? (
         <SlashMenu options={skills.options} active={skills.menu.active} onPick={skills.pick} />
@@ -330,6 +350,7 @@ function Menus({ skills, mentions, names }: MenusProps): ReactNode {
       ) : null}
     </>
   );
+  return anchor ? <FloatingSuggestions anchor={anchor}>{menus}</FloatingSuggestions> : menus;
 }
 
 /** The images and CSV files waiting in the box, and the newest way to add pasted ones. */
@@ -496,7 +517,29 @@ function AskInputRow({
   );
 }
 
+function SelectionChips({
+  selection,
+}: {
+  readonly selection: ReturnType<typeof useAbout>;
+}): ReactNode {
+  return (
+    <>
+      {selection.bar === undefined ? null : (
+        <div className="min-w-0 pt-1.5 pb-1">
+          <BarChip bar={selection.bar} onRemove={selection.clearSelection} />
+        </div>
+      )}
+      {selection.node === undefined ? null : (
+        <div className="min-w-0 pt-1.5 pb-1">
+          <NodeChip node={selection.node} onRemove={selection.clearSelection} />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function AskBox(props: AskBoxProps): ReactNode {
+  const anchor = useRef<HTMLDivElement>(null);
   const { placeholder, onStop, said = NO_QUESTIONS, about, focusOn, onEscape } = props;
   const words = useReading(placeholder, said);
   const { reading } = words;
@@ -524,23 +567,18 @@ export function AskBox(props: AskBoxProps): ReactNode {
   });
   return (
     <div
+      ref={anchor}
       data-dipper-composer=""
       {...dropOn(attached.add)}
       className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
     >
-      <Menus skills={skills} mentions={mentions} names={names} />
+      <Menus
+        anchor={props.floatMenus === true ? anchor : undefined}
+        {...{ skills, mentions, names }}
+      />
       {props.context}
       <AttachmentStrip attached={attached} />
-      {selection.bar === undefined ? null : (
-        <div className="min-w-0 pt-1.5 pb-1">
-          <BarChip bar={selection.bar} onRemove={selection.clearSelection} />
-        </div>
-      )}
-      {selection.node === undefined ? null : (
-        <div className="min-w-0 pt-1.5 pb-1">
-          <NodeChip node={selection.node} onRemove={selection.clearSelection} />
-        </div>
-      )}
+      <SelectionChips selection={selection} />
       <AskInputRow
         editor={editor}
         addFile={attached.add}

@@ -1,7 +1,6 @@
 // Home's number tiles (concept/interface.md#home): which metrics a person's Home shows, and each
-// one's number over the last 7 completed days against the 7 before. Until a person chooses their
-// own, the metrics are the client's, from `home.metrics` in dipper.config.yaml, and a person who
-// goes back to the default gets them again. A person can also choose weeks or months in place of
+// one's number over the last 7 completed days against the 7 before. Use the team's starting layout before
+// the fallback in dipper.config.yaml. A person can also choose weeks or months in place of
 // the 7 days (home/range.ts). A metric is counted
 // by the date its cube names (concept/metrics.md), so one whose cube names none has no tile.
 // Where the web server keeps a Home mirror, a tile is read from it, and from Cube only when the
@@ -11,8 +10,18 @@ import { changeOf, comparedValue } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
-import type { HomeMetricStore } from "../home/metrics.ts";
+import { STARTER } from "../home/desk-store.ts";
 import { kept } from "../kept.ts";
+import { HomeVersions } from "../home/layout.ts";
+import {
+  homeToEdit,
+  stale,
+  saveHome,
+  startingHome,
+  replaceNumbers,
+  withRange,
+} from "../home/initial.ts";
+import { numbers } from "../home/references.ts";
 import { homePeriods } from "../home/range.ts";
 import { datedMetrics, dayOf, readTile } from "../home/tile.ts";
 import {
@@ -31,7 +40,7 @@ import { personOf } from "../access/person.ts";
 export const homeMetricList = defineCommand({
   name: "home.metric.list",
   description:
-    "Lists the metrics on the person's home page, in order, and the days their number tiles cover and are compared with: the last 7 completed days and the 7 before them, or the weeks or months the person chose with home.set. They are the metrics the person chose, or else the client's metrics for Home from dipper.config.yaml, without the ones the person's groups can't query. It runs no query; home.metric.run reads one metric's number.",
+    "Lists the metrics on the person's home page, in order, and the days their number tiles cover and are compared with: the last 7 completed days and the 7 before them, or the weeks or months the person chose with home.set. They are the metrics the person chose, or else the team's starting numbers, which come from dipper.config.yaml until an admin sets a layout, without the ones the person's groups can't query. It runs no query; home.metric.run reads one metric's number.",
   input: NOTHING,
   output: HomeMetrics,
   effects: "read",
@@ -43,9 +52,10 @@ export const homeMetricList = defineCommand({
 
 export const homeSet = defineCommand({
   name: "home.set",
-  description: `Changes the metrics and the days on the person's own home page. metrics chooses one to ${String(HOME_METRICS)} metrics their groups can query, in this order, each on a cube that names its date and none a target. range chooses the days the number tiles cover, in place of the last 7 completed days: a number of completed weeks or months, and whether to add the current one so far, through yesterday; the tiles compare them with the same length of time before, and a current week or month with the same part of the earlier one. Null puts that choice back to the default: the client's metrics for Home, or the last 7 completed days. A choice left out stays as it is. It changes nobody else's home page, and returns the home page's metrics and days as home.metric.list does.`,
+  description: `Changes the metrics and the days on the person's own home page. metrics chooses one to ${String(HOME_METRICS)} metrics their groups can query, in this order, each on a cube that names its date and none a target. range chooses the days the number tiles cover, in place of the last 7 completed days: a number of completed weeks or months, and whether to add the current one so far, through yesterday; the tiles compare them with the same length of time before, and a current week or month with the same part of the earlier one. Null puts that choice back to the default: the team's starting numbers, or the last 7 completed days. A choice left out stays as it is. It changes nobody else's home page, and returns the home page's metrics and days as home.metric.list does.`,
   input: Type.Object(
     {
+      expected: Type.Optional(HomeVersions),
       metrics: Type.Optional(
         Type.Union(
           [
@@ -56,7 +66,7 @@ export const homeSet = defineCommand({
             }),
             Type.Null(),
           ],
-          { description: "The metrics, in order, or null for the client's metrics for Home." },
+          { description: "The metrics, in order, or null for the team's starting numbers." },
         ),
       ),
       range: Type.Optional(
@@ -74,22 +84,39 @@ export const homeSet = defineCommand({
   // own agent changes it when the person asks, as it pins an app.
   mcp: false,
   example: { metrics: ["sales.net_revenue", "orders.count"], range: null },
-  run: async ({ metrics, range }, context) => {
-    const choices = choicesOf(context);
-    const person = personOf(context);
-    const at = context.now().toISOString();
+  run: async ({ metrics, range, expected }, context) => {
+    if (metrics === undefined && range === undefined) {
+      throw new CommandError("invalid_input", "Choose numbers or days to change.");
+    }
+    kept(context.homeDesks, "Each person's choices for Home are");
     if (metrics !== undefined && metrics !== null) {
       await refuseUnplaced(context, metrics);
     }
-    if (metrics !== undefined) {
-      await (metrics === null ? choices.clear(person) : choices.set(person, metrics, at));
-    }
-    if (range !== undefined) {
-      await (range === null ? choices.clearRange(person) : choices.setRange(person, range, at));
-    }
+    await saveChoices(context, metrics, range, expected);
     return { result: await homeOf(context) };
   },
 });
+
+async function saveChoices(
+  context: Context,
+  metrics: string[] | null | undefined,
+  range: HomeRange | null | undefined,
+  expected: HomeVersions | undefined,
+): Promise<void> {
+  const current = await homeToEdit(context);
+  if (
+    expected !== undefined &&
+    (current.version !== expected.version || current.starterVersion !== expected.starterVersion)
+  ) {
+    stale();
+  }
+  let data = current.data;
+  if (metrics !== undefined) {
+    const names = metrics ?? numbers((await startingHome(context, current)).layout.items);
+    data = { ...data, layout: replaceNumbers(data.layout, names), chosen: metrics !== null };
+  }
+  await saveHome(context, current.version, range === undefined ? data : withRange(data, range));
+}
 
 /** Refuses metrics that can't be on the person's Home, before anything changes. */
 async function refuseUnplaced(context: Context, metrics: readonly string[]): Promise<void> {
@@ -104,23 +131,29 @@ async function refuseUnplaced(context: Context, metrics: readonly string[]): Pro
   }
 }
 
-/** The store of choices, or the reason there is none. */
-function choicesOf(context: Context): HomeMetricStore {
-  return kept(context.homeChoices, "Each person's choices for Home are");
+async function numbersOn(context: Context) {
+  const [mine, team] = await Promise.all([
+    context.homeDesks?.metrics.get(personOf(context)),
+    context.homeDesks?.metrics.get(STARTER),
+  ]);
+  const defaults = team?.metrics ?? context.homeMetrics ?? [];
+  return {
+    defaults,
+    names: mine?.metrics ?? defaults,
+    range: mine?.range,
+    chosen: mine?.chosen === true,
+  };
 }
 
-/**
- * The metrics on the person's Home: the ones they chose, or else the client's, without any their
- * groups can't query now. A choice that names one stays as it is, as a pin to a hidden app does.
- */
-async function homeOf(context: Context): Promise<HomeMetrics> {
-  const [meta, chosen, range] = await Promise.all([
+/** Only show visible numbers. Keep a hidden number on the desktop in case access returns. */
+export async function homeOf(context: Context): Promise<HomeMetrics> {
+  const [meta, { names, defaults, range, chosen }] = await Promise.all([
     visibleMeta(context),
-    context.homeChoices?.get(personOf(context)),
-    context.homeChoices?.getRange(personOf(context)),
+    numbersOn(context),
   ]);
-  const names = chosen ?? context.homeMetrics ?? [];
-  const dated = new Map(datedMetrics(meta, names).map((metric) => [metric.name, metric]));
+  const dated = new Map(
+    datedMetrics(meta, [...names, ...defaults]).map((metric) => [metric.name, metric]),
+  );
   const metrics = names.flatMap((name) => {
     const metric = dated.get(name);
     return metric === undefined ? [] : [tileOf(metric)];
@@ -129,8 +162,11 @@ async function homeOf(context: Context): Promise<HomeMetrics> {
     metrics: metrics.slice(0, HOME_METRICS),
     ...homePeriods(range, dayOf(context)),
     ...(range === undefined ? {} : { range }),
-    chosen: chosen !== undefined,
-    canChoose: context.homeChoices !== undefined,
+    chosen:
+      chosen ||
+      JSON.stringify(names.filter((name) => dated.has(name))) !==
+        JSON.stringify(defaults.filter((name) => dated.has(name))),
+    canChoose: context.homeDesks !== undefined,
     canRefresh: context.homeMirror !== undefined && mayRefreshHome(context),
   };
 }
@@ -150,19 +186,27 @@ export const homeMetricRun = defineCommand({
   // The agent answers about a metric with a query of its own.
   agent: false,
   run: async ({ metric }, context) => {
-    const range = await context.homeChoices?.getRange(personOf(context));
-    const key = { metric, range, today: dayOf(context).today };
-    const mirrored = await context.homeMirror?.get(key);
-    if (mirrored !== undefined && (await canRead(context, metric, mirrored.date))) {
-      return { result: withChange(metric, mirrored.result), asOf: mirrored.asOf };
-    }
-    // Not mirrored, or not for this person to read from the mirror: Cube answers as the person,
-    // and refuses a metric their groups can't query.
-    const tile = await readTile(context, metric, range);
-    await context.homeMirror?.put(key, tile, context.now().toISOString());
-    return { result: withChange(metric, tile.result), asOf: tile.asOf };
+    const range = await context.homeDesks?.metrics.getRange(personOf(context));
+    return readNumber(context, metric, range);
   },
 });
+
+export async function readNumber(
+  context: Context,
+  metric: string,
+  range: HomeRange | undefined,
+): Promise<{ result: HomeMetricReading; asOf: string | null }> {
+  const key = { metric, range, today: dayOf(context).today };
+  const mirrored = await context.homeMirror?.get(key);
+  if (mirrored !== undefined && (await canRead(context, metric, mirrored.date))) {
+    return { result: withChange(metric, mirrored.result), asOf: mirrored.asOf };
+  }
+  // Not mirrored, or not for this person to read from the mirror: Cube answers as the person,
+  // and refuses a metric their groups can't query.
+  const tile = await readTile(context, metric, range);
+  await context.homeMirror?.put(key, tile, context.now().toISOString());
+  return { result: withChange(metric, tile.result), asOf: tile.asOf };
+}
 
 /** The tile with its change, which is worked out as it is read, so the mirror keeps no copy. */
 function withChange(metric: string, result: HomeMetricResult): HomeMetricReading {

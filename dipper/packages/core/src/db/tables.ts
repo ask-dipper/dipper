@@ -3,6 +3,7 @@
 // isn't behind the code.
 import Type, { type Static } from "typebox";
 import { CHANGES } from "./changes.ts";
+import type { HomeDefaults } from "./home-upgrade.ts";
 import { rowsOf, type Queries, type Sql } from "./sql.ts";
 
 /** Any fixed number: it names the lock that has two processes updating at once take turns. */
@@ -39,10 +40,32 @@ export const SchemaUpdate = Type.Object({
 });
 export type SchemaUpdate = Static<typeof SchemaUpdate>;
 
+function missingDefaults(): never {
+  throw new Error(
+    "Home needs the workspace to read its starting metrics. Run stack.migrate there.",
+  );
+}
+
+/** The same transaction covers both data transfers and the surrounding schema changes. */
+export async function applyChanges(
+  tx: Queries,
+  changes: typeof CHANGES,
+  defaults: HomeDefaults = missingDefaults,
+): Promise<void> {
+  for (const step of changes.flat()) {
+    if (typeof step === "string") {
+      await tx.query(step);
+    } else {
+      await step(tx, defaults);
+    }
+  }
+}
+
 /** Applies the changes the database lacks, in one transaction, and records the last one. */
 export async function updateSchema(
   sql: Sql,
-  changes: readonly (readonly string[])[] = CHANGES,
+  changes: typeof CHANGES = CHANGES,
+  defaults: HomeDefaults = missingDefaults,
 ): Promise<SchemaUpdate> {
   return sql.transaction(async (tx) => {
     await tx.query(`SELECT pg_advisory_xact_lock(${String(LOCK)})`);
@@ -51,9 +74,7 @@ export async function updateSchema(
     if (version >= changes.length) {
       return { from: version, to: version };
     }
-    for (const statement of changes.slice(version).flat()) {
-      await tx.query(statement);
-    }
+    await applyChanges(tx, changes.slice(version), defaults);
     await tx.query(SAVE, [changes.length]);
     return { from: version, to: changes.length };
   });

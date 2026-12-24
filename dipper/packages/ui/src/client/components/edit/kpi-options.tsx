@@ -1,10 +1,15 @@
-import { unbucketable, type Component, type DatasetResult } from "@dipper/core/browser";
+import {
+  placedComponents,
+  unbucketable,
+  type Component,
+  type DatasetResult,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { usePage } from "../../page.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
-import { MENU_BOX } from "./title-box.tsx";
+import { TitleBox, MENU_BOX } from "./title-box.tsx";
 import { Problem } from "../../states/problem.tsx";
 
 type Kpi = Extract<Component, { type: "kpi" }>;
@@ -127,6 +132,55 @@ function DisplayToggles({
     </div>
   );
 }
+interface BadgeProps {
+  readonly id: string;
+  readonly label: string | undefined;
+  readonly edit: SendOp;
+}
+export function HomeBadge({ id, label, edit }: BadgeProps): ReactNode {
+  return (
+    <div className="grid gap-1">
+      <label className={ROW}>
+        Home badge
+        <TitleBox
+          label="Home badge"
+          title={label}
+          placeholder="Orders to review"
+          maxLength={60}
+          clearable
+          className={MENU_BOX}
+          onRename={async (homeBadge) => edit(update(id, { homeBadge }))}
+        />
+      </label>
+      <p className="text-xs text-fg-2">
+        Enter a label to show work waiting on Home after you publish. Use a single whole count at
+        the app’s default filters. Clear the label to turn it off.
+      </p>
+    </div>
+  );
+}
+
+function BadgeOption({ component, edit, result }: Props): ReactNode {
+  const { app } = usePage();
+  const { id, homeBadge, field } = component;
+  if (homeBadge === undefined) {
+    if (
+      result?.columns.some((column) => column.name === field && column.type === "number") !== true
+    ) {
+      return null;
+    }
+    const taken = placedComponents(app).some(
+      ({ component: other }) => "homeBadge" in other && other.id !== id,
+    );
+    if (taken) {
+      return (
+        <p className="text-xs text-fg-2">Another number already supplies this app’s Home badge.</p>
+      );
+    }
+  }
+  return <HomeBadge id={id} label={homeBadge} edit={edit} />;
+}
+
 export function KpiOptions({ component, edit, result }: Props): ReactNode {
   const { id, field, better } = component;
 
@@ -159,6 +213,7 @@ export function KpiOptions({ component, edit, result }: Props): ReactNode {
           />
         </>
       ) : null}
+      <BadgeOption component={component} result={result} edit={edit} />
     </section>
   );
 }

@@ -9,7 +9,7 @@ import type { Api } from "../../api.ts";
 import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 
-export type HomeRefreshApi = Pick<Api, "refreshHome">;
+type HomeRefreshApi = Pick<Api, "refreshHome">;
 
 interface HomeRefreshProps {
   readonly api: HomeRefreshApi;

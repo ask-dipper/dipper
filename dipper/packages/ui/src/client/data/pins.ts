@@ -153,3 +153,12 @@ export function pinIds(pins: PinsState): {
 export function pinnedHubs(pins: PinsState): readonly string[] {
   return listOf(pins.pinned).flatMap(({ id, kind }) => (kind === "hub" ? [id] : []));
 }
+
+/** Menus need a confirmed pin list. An unavailable list cannot safely offer either action. */
+export function menuPins(
+  pins: PinsState,
+): { apps: ReadonlySet<string>; hubs: ReadonlySet<string> } | undefined {
+  return pins.pinned.state === "loaded"
+    ? { apps: new Set(pinIds(pins).pinned), hubs: new Set(pinnedHubs(pins)) }
+    : undefined;
+}

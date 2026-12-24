@@ -1,7 +1,6 @@
-// Refreshes the Home mirror (concept/interface.md#home-mirror): reads from Cube every tile some
-// person's Home shows today, which is the client's metrics and each person's own, over the days
-// each person chose. It reads as every group together, so the mirror holds each tile whoever may
-// see it, and home.metric.run checks the reader.
+// Refresh the team's starting numbers and each personal layout over its saved dates.
+// Read as every group together. home.metric.run checks each reader before returning a tile.
+import { STARTER } from "../desk-store.ts";
 import { modelAccess } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
 import { parseCron, lastDue } from "../../schedule/cron.ts";
@@ -15,7 +14,7 @@ import { daysKey, type HomeMirror } from "./store.ts";
 /** What a refresh needs of a context: the client, its Cube, and where choices and tiles live. */
 export type MirrorParts = Pick<
   Context,
-  "cube" | "repoDir" | "timezone" | "weekStart" | "now" | "homeMetrics" | "homeChoices" | "signal"
+  "cube" | "repoDir" | "timezone" | "weekStart" | "now" | "homeMetrics" | "homeDesks" | "signal"
 > & { readonly homeMirror: HomeMirror };
 
 /** How a refresh went. */
@@ -31,15 +30,14 @@ interface Tile {
   readonly range: HomeRange | undefined;
 }
 
-/**
- * Every tile some Home shows: the client's metrics over the last 7 completed days, as on the Home
- * of anyone who never chose, and each person's metrics, or else the client's, over their days.
- */
+/** The team layout replaces the configured numbers. Arranged desktops keep their own choices. */
 async function tilesInUse(parts: MirrorParts, dated: ReadonlySet<string>): Promise<Tile[]> {
-  const defaults = parts.homeMetrics ?? [];
-  const choices = [{}, ...((await parts.homeChoices?.all()) ?? [])];
+  const saved = (await parts.homeDesks?.metrics.all()) ?? [];
+  const choices = saved.some(({ person }) => person === STARTER)
+    ? saved
+    : [...saved, { metrics: parts.homeMetrics ?? [], range: undefined }];
   const tiles = new Map<string, Tile>();
-  for (const { metrics = defaults, range } of choices) {
+  for (const { metrics, range } of choices) {
     for (const metric of metrics.filter((name) => dated.has(name))) {
       tiles.set(`${metric} ${daysKey(range)}`, { metric, range });
     }
