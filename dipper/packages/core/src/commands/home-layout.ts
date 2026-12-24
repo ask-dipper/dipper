@@ -172,7 +172,14 @@ export const homeStarterSet = defineCommand({
       stale();
     }
     const mine = current.data.layout;
-    const layout = sharedLayout(mine, await audience(context, mine));
+    const access = await audience(context, mine);
+    if (access.catalogUnavailable) {
+      throw new CommandError(
+        "upstream",
+        "Cube can't say which of your numbers you can see, so the team's starting layout stays as it was. Try home.starter.set again once Cube answers.",
+      );
+    }
+    const layout = sharedLayout(mine, access);
     const pins = pinTimes(layout.items, [], context.now().toISOString());
     if (!(await store.save(STARTER, starterVersion, { layout, pins, chosen: false }))) {
       stale();

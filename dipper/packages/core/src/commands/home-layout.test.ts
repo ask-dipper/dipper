@@ -121,6 +121,20 @@ it("uses only an admin's visible starting layout for new and reset people", asyn
   expect(resultOf(await runCommand("pin.list", {}, as(sam)))).toMatchObject([{ id: "sales" }]);
 });
 
+it("keeps the team's starting layout when Cube can't say which numbers the admin sees", async () => {
+  await runCommand("home.set", { metrics: ["orders.count", "orders.cogs"] }, as(maya));
+  await runCommand("home.starter.set", { version: 1, starterVersion: 0 }, as(maya));
+  const before = await as(maya).homeDesks?.get("");
+  const outage = { ...as(maya), cube: { apiUrl: "http://127.0.0.1:1", secret: "test" } };
+  const input = { version: 1, starterVersion: 1 };
+  expect(await runCommand("home.starter.set", input, outage)).toMatchObject({
+    ok: false,
+    error: { code: "upstream" },
+  });
+  expect(await as(maya).homeDesks?.get("")).toEqual(before);
+  expect(await runCommand("home.starter.set", input, as(maya))).toMatchObject({ ok: true });
+});
+
 it("leaves a restricted starter icon’s space and id free on a new desk and on reset", async () => {
   await edit(
     [
