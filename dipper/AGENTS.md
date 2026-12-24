@@ -30,7 +30,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - When a check fails, fix the code. Never loosen a rule, raise a limit, or skip a test to make it
   pass. If a rule seems wrong, ask the user. *(advice)*
 - Ask the user before you edit check configs, these instructions, or the spec. *(advice)*
-- If you changed files, run `pnpm check-fast`, or `pnpm check`, which adds lint, types, and the tests your change can affect. Only CI runs every test. *(advice)*
+- If you changed files, run `pnpm check-fast`, `pnpm check:lint` and `pnpm check:types`. Leave the test suites, and `pnpm check`, which runs them, to CI after the merge. *(advice)*
 - `pnpm fix` formats code and applies safe lint fixes. *(advice)*
 - A change people would notice adds an entry, a file of its own in [changes/](changes/README.md), never a line in `CHANGELOG.md`; releases follow [docs/release-policy.md](docs/release-policy.md). *(check: `scripts/checks/changelog.ts`)*
 
