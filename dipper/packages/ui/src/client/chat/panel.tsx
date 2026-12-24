@@ -228,7 +228,7 @@ function LineView({
     case "progress":
       return <ProgressLine text={row.text} />;
     case "dipper":
-      return <DipperLine text={row.text} />;
+      return <DipperLine text={row.text} inbox={row.inbox} />;
     case "waiting":
       // Last in the chat, it takes the newest answer's bird.
       return <WaitingLine runs={row.runs} api={api} onEnded={onRunsEnded} />;

@@ -1,18 +1,9 @@
-import type { QueryInput } from "../cube/schema.ts";
+import { cubeGranularity } from "../apps/weeks.ts";
+import type { Weekday } from "../dates/calendar.ts";
+import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import type { InboxAttachment } from "./content.ts";
-
-function safeLink(url: string): boolean {
-  const parsed = URL.parse(url);
-  if (!parsed) {
-    return url.startsWith("/") && !/^\/[\\/]/.test(url) && !/\s/.test(url);
-  }
-  return (
-    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-    !parsed.username &&
-    !parsed.password
-  );
-}
+import { safeLink } from "./links.ts";
 
 export function checkAttachment(attachment: InboxAttachment): void {
   if (attachment.kind === "file" && Buffer.byteLength(attachment.text) > 100000) {
@@ -41,13 +32,19 @@ function validDay(day: string): boolean {
 }
 
 /** No snapshot, SQL, saved dataset or sender credentials travel with a chart. */
-export function chartQuery(attachment: InboxAttachment | undefined): QueryInput {
+export function chartQuery(attachment: InboxAttachment | undefined, weekStart: Weekday): CubeQuery {
   if (attachment?.kind !== "chart") {
     throw new CommandError("not_found", "There is no chart there.");
   }
   const { measure, date, from, to, granularity } = attachment;
   return {
     measures: [measure],
-    timeDimensions: [{ dimension: date, granularity, dateRange: [from, to] }],
+    timeDimensions: [
+      {
+        dimension: date,
+        granularity: cubeGranularity(granularity, weekStart),
+        dateRange: [from, to],
+      },
+    ],
   };
 }

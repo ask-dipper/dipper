@@ -168,3 +168,121 @@ it("adding or retitling a restricted app never gives a new reader the generated 
   expect(JSON.stringify(restricted)).not.toContain("Revised sales");
   expect(restricted.messages.at(-1)?.request).toBeUndefined();
 });
+
+function chartCatalog() {
+  cube.members.set("everyone", [
+    { name: "orders.count", kind: "measure", title: "Orders" },
+    { name: "orders.placed", kind: "dimension", type: "time" },
+  ]);
+  cube.cubeMeta.set("orders", { date: "placed" });
+}
+const graph = {
+  kind: "chart",
+  measure: "orders.count",
+  from: "2026-11-01",
+  to: "2026-11-30",
+  granularity: "day",
+} as const;
+it("a chart from Dipper checks every participant, stores no rows, and requires current access to reopen", async () => {
+  chartCatalog();
+  plan = graph;
+  cube.replies.push(...[8415, 8415, 8415, 8415].map(table));
+  const item = await send("@Dipper could you draw a chart of November orders?");
+  const message = item.messages.at(-1);
+  expect(message?.attachments).toEqual([{ ...graph, date: "orders.placed", title: "Orders" }]);
+  expect(JSON.stringify(message)).not.toContain("8415");
+  expect(message?.query).toBeUndefined();
+  expect(cube.queries).toHaveLength(4);
+  const lookup = { id: item.id, message: message?.id, attachment: 0 };
+  cube.replies.push(table(52));
+  expect(await runCommand("inbox.chart", lookup, ana)).toMatchObject({ ok: true });
+  expect(cube.queries.at(-1)).toMatchObject({
+    measures: ["orders.count"],
+    timeDimensions: [
+      { dimension: "orders.placed", dateRange: [graph.from, graph.to], granularity: "day" },
+    ],
+  });
+  cube.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+  expect((await runCommand("inbox.chart", lookup, ana)).ok).toBe(false);
+  const hidden = answer(InboxItem, await runCommand("inbox.get", { id: item.id }, ana));
+  expect(hidden.messages.at(-1)?.text).toContain("Access changed");
+  expect(hidden.messages.at(-1)?.attachments).toBeUndefined();
+});
+
+it("no chart for incompatible access, invalid dates, model-supplied labels or differing results", async () => {
+  chartCatalog();
+  for (const bad of [
+    { measure: "orders.cogs" },
+    { from: "2026-02-30" },
+    { title: "My own title" },
+    { from: "2026-12-01" },
+  ]) {
+    plan = { ...graph, ...bad };
+    expect((await send("@Dipper give me a chart")).messages.at(-1)?.attachments).toBeUndefined();
+  }
+  expect(cube.queries).toHaveLength(0);
+  plan = graph;
+  cube.replies.push(table(42), table(135));
+  expect((await send("@Dipper orders as a chart")).messages.at(-1)?.attachments).toBeUndefined();
+});
+
+it("a direct chart request works without a model, and adding someone rechecks the complete series", async () => {
+  chartCatalog();
+  maya = { ...maya, inboxWriter: undefined };
+  cube.replies.push(...[52, 52, 52].map(table));
+  const item = await send("@Dipper chart orders for the last 7 days", ["@sam"]);
+  expect(item.messages.at(-1)?.attachments).toMatchObject([
+    { kind: "chart", title: "Orders", measure: "orders.count", date: "orders.placed" },
+  ]);
+  expect(seen).toEqual([]);
+  cube.replies.push(...[52, 52, 52, 53].map(table));
+  expect((await add(item, ["@ana"])).ok).toBe(false);
+  cube.replies.push(...[52, 52, 52, 52].map(table));
+  expect((await add(item, ["@ana"])).ok).toBe(true);
+  const view = answer(InboxItem, await runCommand("inbox.get", { id: item.id }, ana));
+  expect(view.messages[1]?.attachments?.[0]?.kind).toBe("chart");
+});
+
+it("uses the workspace week start and a unique alias in the chart command, share checks and reader query", async () => {
+  chartCatalog();
+  cube.members.set("everyone", [
+    {
+      name: "orders.count",
+      kind: "measure",
+      title: "Orders Orders",
+      shortTitle: "Orders",
+      meta: { aliases: ["Order count"] },
+    },
+    { name: "orders.placed", kind: "dimension", type: "time", granularities: ["week_sunday"] },
+  ]);
+  maya = {
+    ...maya,
+    inboxWriter: undefined,
+    weekStart: "sunday",
+    now: () => new Date("2026-12-24T14:00:00Z"),
+  };
+  const result = cubeReply([{ "orders.count": "52" }], {
+    measures: { "orders.count": "Orders Orders" },
+  });
+  cube.replies.push(result, result, result, result);
+  const item = await send("@Dipper chart order count by week for the last 14 days", ["@sam"]);
+  const message = item.messages.at(-1);
+  expect(message?.attachments).toMatchObject([
+    { title: "Orders", granularity: "week", from: "2026-12-11", to: "2026-12-24" },
+  ]);
+  expect(
+    (
+      await runCommand(
+        "inbox.chart",
+        { id: item.id, message: message?.id, attachment: 0 },
+        { ...sam, weekStart: "sunday" },
+      )
+    ).ok,
+  ).toBe(true);
+  expect(cube.queries).toHaveLength(4);
+  for (const request of cube.queries) {
+    expect(request).toMatchObject({ timeDimensions: [{ granularity: "week_sunday" }] });
+  }
+  const clarification = await send("@Dipper chart an unknown metric");
+  expect(clarification.messages.at(-1)?.text).toContain("metric");
+});

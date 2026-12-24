@@ -7,6 +7,7 @@ import { cubeForRequest, visibleMeta } from "../cube/request.ts";
 import { QueryResult, type CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
+import { metricDescriptions } from "../metrics/list.ts";
 import { maskContacts } from "../privacy/mask.ts";
 import { availableChat } from "./store.ts";
 import { canReadTargets } from "./requests.ts";
@@ -46,8 +47,8 @@ async function permittedQueries(context: Context, item: InboxItem, access: Acces
   // and the live catalog before showing a stored answer, even inside the same request.
   try {
     const people = audience(access, item.participants);
-    const names = await catalog({ ...context, cube: cubeForRequest(context.cube) }, people);
-    return { key: stamp(people), names };
+    const visible = await catalog({ ...context, cube: cubeForRequest(context.cube) }, people);
+    return { key: stamp(people), ...visible };
   } catch {
     return undefined;
   }
@@ -63,16 +64,28 @@ function unavailable(message: InboxMessage): InboxMessage {
   };
 }
 
+function stillVisible(stored: InboxMessage, allowed: Awaited<ReturnType<typeof permittedQueries>>) {
+  if (!allowed || allowed.key !== stored.proof || !stored.query) {
+    return false;
+  }
+  if (membersOf(stored.query).some((name) => !allowed.names.has(name))) {
+    return false;
+  }
+  const attachment = stored.attachments?.[0];
+  if (attachment?.kind !== "chart") {
+    return true;
+  }
+  const current = allowed.charts.get(attachment.measure);
+  return current?.date === attachment.date && current.title === attachment.title;
+}
+
 async function visibleMessage(
   context: Context,
   stored: InboxMessage,
   allowed: Awaited<ReturnType<typeof permittedQueries>>,
 ): Promise<InboxMessage> {
   const { proof, query, request, ...message } = stored;
-  if (
-    proof !== undefined &&
-    (allowed?.key !== proof || !query || membersOf(query).some((name) => !allowed.names.has(name)))
-  ) {
+  if (proof !== undefined && !stillVisible(stored, allowed)) {
     return unavailable(message);
   }
   if (!request) {
@@ -116,23 +129,51 @@ async function rendered(context: Context, item: InboxItem): Promise<InboxItem> {
   return { ...item, messages };
 }
 
-async function namesFor(context: Context, person: Person) {
-  const { cubes } = await visibleMeta({ ...context, person });
-  return new Set(
-    cubes.flatMap(({ measures, dimensions, segments }) =>
+interface ChartMetric {
+  readonly name: string;
+  readonly date: string;
+  readonly title: string;
+  readonly aliases: string[];
+}
+interface Catalog {
+  readonly names: Set<string>;
+  readonly charts: Map<string, ChartMetric>;
+}
+
+async function catalogFor(context: Context, person: Person): Promise<Catalog> {
+  const meta = await visibleMeta({ ...context, person });
+  const names = new Set(
+    meta.cubes.flatMap(({ measures, dimensions, segments }) =>
       [...measures, ...dimensions, ...(segments ?? [])].map(({ name }) => name),
     ),
   );
+  const charts = new Map<string, ChartMetric>();
+  for (const { name, title, aliases, date, unlisted } of metricDescriptions(meta)) {
+    if (unlisted !== true && date !== undefined) {
+      charts.set(name, {
+        name,
+        date,
+        title: maskContacts(title).slice(0, 160),
+        aliases: aliases.map((alias) => maskContacts(alias)),
+      });
+    }
+  }
+  return { names, charts };
 }
 
-/** Even the catalog may only name members visible independently to everyone. */
-export async function catalog(context: Context, people: Person[]): Promise<Set<string>> {
-  const common = await namesFor(context, commonViewer(people));
+/** Names and chart descriptions must be visible independently to everyone. */
+export async function catalog(context: Context, people: Person[]): Promise<Catalog> {
+  const common = await catalogFor(context, commonViewer(people));
   for (const person of people) {
-    const visible = await namesFor(context, person);
-    for (const name of common) {
-      if (!visible.has(name)) {
-        common.delete(name);
+    const visible = await catalogFor(context, person);
+    for (const name of common.names) {
+      if (!visible.names.has(name)) {
+        common.names.delete(name);
+      }
+    }
+    for (const [name, metric] of common.charts) {
+      if (!Value.Equal(metric, visible.charts.get(name))) {
+        common.charts.delete(name);
       }
     }
   }
@@ -158,12 +199,16 @@ export async function dataReply(
   commands: Commands,
   people: Person[],
   query: CubeQuery,
+  chart = false,
 ): Promise<string | undefined> {
   const visible = await catalog(context, people);
-  if ((query.measures?.length ?? 0) === 0 || membersOf(query).some((name) => !visible.has(name))) {
+  if (
+    (query.measures?.length ?? 0) === 0 ||
+    membersOf(query).some((name) => !visible.names.has(name))
+  ) {
     return undefined;
   }
-  const input = { ...query, limit: Math.min(query.limit ?? 25, 25) };
+  const input = chart ? query : { ...query, limit: Math.min(query.limit ?? 25, 25) };
   const result = await sharedRead(people, async (person) => {
     const reply = await commands.run("query.run", input, {
       ...context,
@@ -172,7 +217,17 @@ export async function dataReply(
     });
     return reply.ok && Value.Check(QueryResult, reply.result) ? reply.result : undefined;
   });
-  return result && display(result);
+  return result && (chart ? chartTitle(result, query, visible) : display(result));
+}
+
+// Check the complete series, but keep only the common catalog’s label and definition.
+function chartTitle(result: QueryResult, query: CubeQuery, visible: Catalog) {
+  const name = query.measures?.[0];
+  const metric = name === undefined ? undefined : visible.charts.get(name);
+  if (!metric || metric.date !== query.timeDimensions?.[0]?.dimension || result.truncated) {
+    return undefined;
+  }
+  return result.columns.some((column) => column.name === name) ? metric.title : undefined;
 }
 
 /** A newly added person will see all history. Re-run every governed answer before granting access. */
@@ -200,7 +255,13 @@ export async function expandedHistory(
     }
     if (
       !message.query ||
-      (await dataReply(context, commands, people, message.query)) !== message.text
+      (await dataReply(
+        context,
+        commands,
+        people,
+        message.query,
+        message.attachments?.[0]?.kind === "chart",
+      )) !== message.text
     ) {
       throw new CommandError(
         "forbidden",

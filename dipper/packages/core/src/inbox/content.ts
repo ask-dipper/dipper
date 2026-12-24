@@ -86,7 +86,15 @@ export const InboxRequest = Type.Object({
   ...Proposal.properties,
   description: Type.String(),
   target: Type.String(),
-  state: Type.Enum(["pending", "changed", "declined", "uncertain", "failed", "succeeded"]),
+  state: Type.Enum([
+    "pending",
+    "changed",
+    "accepted",
+    "declined",
+    "uncertain",
+    "failed",
+    "succeeded",
+  ]),
   result: Type.Optional(Type.String()),
   answeredAt: Type.Optional(Type.String()),
   investigationConversation: Type.Optional(Type.String()),
@@ -98,7 +106,10 @@ export const InboxAnswer = Type.Object(
     id: Type.String(),
     message: Type.String(),
     version: Type.Integer({ minimum: 1 }),
-    decision: Type.Enum(["allow", "decline"]),
+    decision: Type.Enum(["allow", "decline", "accept"], {
+      description:
+        "Accept takes responsibility for a question personally. Allow starts a private investigation or runs the exact commands shown.",
+    }),
   },
   strict,
 );

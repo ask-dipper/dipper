@@ -4,7 +4,7 @@
 // screenshot the agent took, by reference.
 import type { Message } from "@earendil-works/pi-ai";
 import type { EntryRecord } from "@earendil-works/pi-durable";
-import { NOTICE } from "../conversations/notice.ts";
+import { NOTICE, ThreadNotice } from "../conversations/notice.ts";
 import { readTranscript, type Transcript } from "../content/transcript.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
@@ -239,8 +239,18 @@ function readModelEntry(entry: EntryRecord, reading: Reading): void {
 
 /** Adds what one transcript entry shows to the history. */
 function readEntry(entry: EntryRecord, reading: Reading): void {
-  if (entry.kind === NOTICE && typeof entry.data === "string") {
-    reading.items.push({ type: "dipper", text: entry.data });
+  if (entry.kind === NOTICE) {
+    if (typeof entry.data === "string") {
+      reading.items.push({ type: "dipper", text: entry.data });
+    } else if (Value.Check(ThreadNotice, entry.data)) {
+      const { text, inbox, message } = entry.data;
+      reading.items.push({
+        type: "dipper",
+        text,
+        inbox,
+        ...(message !== undefined ? { message } : {}),
+      });
+    }
     return;
   }
   const followed = followedOf(entry);

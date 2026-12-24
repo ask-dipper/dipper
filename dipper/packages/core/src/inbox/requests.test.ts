@@ -331,3 +331,30 @@ test("the text attachment limit counts UTF-8 bytes", async () => {
     ok: false,
   });
 });
+
+test("a coworker can take an investigation themselves without authorizing a command or starting a chat", async () => {
+  const text = "@dev can you look into this?";
+  const item = answer(
+    InboxItem,
+    await runCommand(
+      "inbox.send",
+      { to: [recipient], text, request: { to: recipient, investigation: text } },
+      maya,
+    ),
+  );
+  const take = async ({ id, version, messages }: InboxItem, person: Context) =>
+    runCommand(
+      "inbox.answer",
+      { id, version, message: messages[0]?.id, decision: "accept" },
+      person,
+    );
+  expect((await take(item, maya)).ok).toBe(false);
+  const accepted = answer(InboxItem, await take(item, dev));
+  expect(accepted.needsAnswer).toBe(false);
+  expect((await get(item.id, maya)).messages[0]?.request?.state).toBe("accepted");
+  expect((await allow(accepted)).ok).toBe(false);
+  const exact = await send();
+  expect((await take(exact, dev)).ok).toBe(false);
+  expect((await get(exact.id, dev)).needsAnswer).toBe(true);
+  expect(calls).toEqual([]);
+});

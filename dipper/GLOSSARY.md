@@ -250,7 +250,7 @@ Where a person receives routine reports and questions, alerts and messages from 
 A message and its replies, shared with the people named in it. A private chat stays with its owner.
 
 **Request**
-An exact set of commands or an investigation one named person can allow or decline in a thread.
+A question or exact action for one person in a thread. They can take a question themselves or ask Dipper privately. A command needs their explicit approval. They can decline either kind of request.
 
 **Permission to send**
 A person's choice to let Dipper message particular coworkers without asking in their chats or in one routine.

@@ -173,6 +173,8 @@ it("an approved investigation keeps the coworker's words separate, links only it
   expect(detail?.questions).toHaveLength(1);
   expect(detail?.history.find((entry) => entry.type === "dipper")).toMatchObject({
     text: investigation,
+    inbox: original.id,
+    message: decision.message,
   });
   expect(JSON.stringify(detail?.history.filter((entry) => entry.type === "person"))).not.toContain(
     investigation,

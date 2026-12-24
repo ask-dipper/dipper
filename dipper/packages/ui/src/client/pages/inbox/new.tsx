@@ -77,7 +77,7 @@ export function NewMessage({
         />
         <p className="-mt-3 text-[13px] wrap-anywhere text-fg-2">
           {!to.length
-            ? "Leave everyone unchecked to send a note to yourself."
+            ? "Choose people here or mention them below. With no recipients, the note goes only to you."
             : `Sharing with ${listed(to)}`}
         </p>
         <Subject {...{ subject, setSubject }} />
@@ -85,17 +85,14 @@ export function NewMessage({
           reader={reader}
           to={to}
           subject={subject}
-          onInclude={(people) => {
-            setTo([...new Set([...to, ...people])]);
-          }}
           onSent={(item) => {
             reportInboxChanged();
             onOpen(item.id);
           }}
         />
         <p className="text-[12.5px] text-fg-2">
-          Mention @Dipper for a reply everyone here can see. Only requests that need an answer also
-          send email.
+          Paste a link, type @ for a chart or ask @Dipper. Mention one person with “can you look
+          into this?” to request a reply.
         </p>
       </div>
     </div>

@@ -12,7 +12,8 @@ export {
   Proposal as InboxProposal,
   proposalText,
 } from "./inbox/content.ts";
-export { HANDLES, outsideThread } from "./inbox/mentions.ts";
+export { messageParts } from "./inbox/links.ts";
+export { HANDLES, mentions, outsideThread } from "./inbox/mentions.ts";
 export {
   InboxAdd,
   InboxList,

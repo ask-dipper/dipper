@@ -1,6 +1,7 @@
 // The pieces of a conversation as the chat draws them (prototypes/look-and-feel/src/chat): the
 // person's bubbles, the agent's answers in Markdown, one line for the commands it runs, and a line
 // for what went wrong.
+import { Link } from "../navigation/router.tsx";
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
 import type { Message } from "../page-chat.ts";
@@ -328,11 +329,24 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
  * ended (concept/chat.md#a-followed-run). It is Dipper's, never the person's, so it sits on the
  * agent's side, small and still.
  */
-export function DipperLine({ text }: { readonly text: string }): ReactNode {
+export function DipperLine({
+  text,
+  inbox,
+}: {
+  readonly text: string;
+  readonly inbox?: string | undefined;
+}): ReactNode {
   return (
     <div className="flex min-w-0 items-start gap-2.5 text-[13px] text-fg-2">
       <Bird size={24} title="Dipper" />
-      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{text}</p>
+      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
+        {text}
+        {inbox !== undefined ? (
+          <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
+            View in Inbox
+          </Link>
+        ) : null}
+      </p>
     </div>
   );
 }

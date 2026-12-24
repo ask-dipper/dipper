@@ -4,11 +4,13 @@ import { Value } from "typebox/value";
 import type { Access, Person } from "../access/access.ts";
 import type { Commands, Context } from "../command.ts";
 import { CubeQuery } from "../cube/schema.ts";
+import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { maskContacts } from "../privacy/mask.ts";
 import { strict } from "../strict.ts";
 import { advance, directory, inboxOf, mine, recipient, workspace } from "./access.ts";
 import { Proposal } from "./content.ts";
+import { ChartPlan, directChart, groupChart } from "./group-chart.ts";
 import { mentions } from "./mentions.ts";
 import { notifyRecipient } from "./notify.ts";
 import { eligible, review } from "./requests.ts";
@@ -27,6 +29,7 @@ const Change = Type.Object(
 type Change = Static<typeof Change>;
 const Plan = Type.Union([
   Change,
+  ChartPlan,
   Type.Object({ kind: Type.Literal("query"), query: CubeQuery }, strict),
   Type.Object(
     { kind: Type.Literal("answer"), text: Type.String({ pattern: "\\S", maxLength: 6000 }) },
@@ -41,7 +44,7 @@ interface Discussion {
   readonly access: Access;
   readonly people: Person[];
 }
-type Reply = Pick<InboxMessage, "text" | "request" | "proof" | "query">;
+type Reply = Pick<InboxMessage, "text" | "request" | "proof" | "query" | "attachments">;
 const hidden = {
   text: "I can only share data everyone in this thread can see. Try a different question.",
 };
@@ -85,9 +88,9 @@ async function briefing({ access, context, item, people }: Discussion) {
       from: handles.find(({ email }) => email === author)?.handle,
       text: maskContacts(text).slice(0, 4000),
     }));
-  const names = await catalog(context, people).catch((error: unknown) => {
+  const choices = await catalog(context, people).catch((error: unknown) => {
     if (error instanceof CommandError) {
-      return new Set<string>();
+      return undefined;
     }
     throw error;
   });
@@ -95,18 +98,29 @@ async function briefing({ access, context, item, people }: Discussion) {
     participants: handles.map(({ handle }) => handle),
     subject: maskContacts(item.subject),
     messages,
-    catalog: [...names].slice(0, 1500),
-    today: context.now().toISOString().slice(0, 10),
+    catalog: choices ? [...choices.names].slice(0, 1500) : [],
+    charts: choices ? [...choices.charts.values()].slice(0, 250) : [],
+    today: todayIn(context.timezone, context.now()),
+    weekStart: context.weekStart,
     timezone: context.timezone,
   });
+}
+
+async function withoutModel(discussion: Discussion): Promise<Reply> {
+  const { context, commands, people } = discussion;
+  const chart = directChart(context, discussion.item.messages.at(-1)?.text ?? "");
+  if (chart) {
+    return (await groupChart(context, commands, people, chart, true)) ?? hidden;
+  }
+  return {
+    text: "Chat is off. Your message was delivered. You can ask @Dipper again when chat is on.",
+  };
 }
 
 async function compose(discussion: Discussion): Promise<Reply> {
   const { context, commands, people } = discussion;
   if (!context.inboxWriter) {
-    return {
-      text: "Chat is off. Your message was delivered. You can ask @Dipper again when chat is on.",
-    };
+    return withoutModel(discussion);
   }
   const raw = await groupPlan(context, await briefing(discussion));
   if (raw === undefined) {
@@ -120,6 +134,9 @@ async function compose(discussion: Discussion): Promise<Reply> {
   );
   if (!Value.Check(Plan, plan)) {
     return unavailable;
+  }
+  if (plan.kind === "chart") {
+    return (await groupChart(context, commands, people, plan)) ?? hidden;
   }
   if (plan.kind === "request") {
     return propose(discussion, plan);

@@ -113,7 +113,7 @@ test("the small-screen composer keeps navigation and Send reachable with a long 
   await browser.goto("/inbox/new");
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
-  await button("Attach text file").waitFor();
+  await button("Attach file").waitFor();
   const apps = await page
     .getByRole("link", { name: "Apps", exact: true, includeHidden: true })
     .first()
@@ -123,8 +123,11 @@ test("the small-screen composer keeps navigation and Send reachable with a long 
     throw new Error("Missing navigation");
   }
   expect(search.x).toBeGreaterThanOrEqual(apps.x + apps.width);
-  await button("Attach text file").click();
-  await page.locator('input[type="file"]').setInputFiles({
+  const picking = page.waitForEvent("filechooser");
+  await button("Attach file").click();
+  await (
+    await picking
+  ).setFiles({
     name: "Orders-2026-Q3-2026-08-31-household-goods-bestsellers-report.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Sample"),
@@ -148,7 +151,17 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
     stores: memoryStores((error) => {
       throw error;
     }),
-    replies: [plan("margins.cost_of_goods_sold"), plan("sales.net_revenue")],
+    replies: [
+      plan("margins.cost_of_goods_sold"),
+      plan("sales.net_revenue"),
+      JSON.stringify({
+        kind: "chart",
+        measure: "sales.net_revenue",
+        from: "2026-12-12",
+        to: "2026-12-20",
+        granularity: "day",
+      }),
+    ],
   });
   const { page, errors } = browser;
   await browser.goto("/inbox/new");
@@ -167,6 +180,16 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
   const publicAnswer = page.getByText(/Revenue:.*[0-9]/i).first();
   await publicAnswer.waitFor();
   const revenue = await publicAnswer.innerText();
+  await page
+    .getByRole("textbox", { name: "Reply" })
+    .fill("@Dipper chart net revenue in December from the 12th through the 20th.");
+  await send.click();
+  const chart = page.locator("article figure");
+  await chart
+    .locator("figcaption")
+    .getByText(/revenue/i)
+    .first()
+    .waitFor();
   await readAs(browser, "sam@acme.com");
   await page
     .getByRole("button", { name: /Monthly sales/ })
@@ -174,6 +197,7 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
     .click();
   await withheld.waitFor();
   expect(await publicAnswer.innerText()).toBe(revenue);
+  await chart.getByText(/With your access/).waitFor();
   expect(await page.locator("body").innerText()).not.toContain("margins.cost_of_goods_sold");
   expect(errors).toEqual([]);
 }, 120_000);
@@ -201,7 +225,6 @@ test("a reply stays with the original thread and refreshes before sharing a draf
   const reply = page.getByRole("textbox", { name: "Reply" });
   const draft = "Please read the attached figures.";
   await reply.fill(draft);
-  await page.getByRole("button", { name: "Attach text file" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "figures.csv",
     mimeType: "text/csv",
@@ -400,5 +423,99 @@ test("only the chosen sender starts a run, which links back and asks even for a 
   await chat.locator(`a[href="/inbox/${source.id}#${message.id}"]`).first().click();
   await page.locator(`article[id="${message.id}"]`).waitFor();
   expect(await page.getByRole("textbox", { name: "Reply" }).count()).toBe(1);
+  expect(errors).toEqual([]);
+}, 120_000);
+
+test("typing @dev, pasting links and choosing a chart sends one request that Dev can take personally", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const browser = await openBrowser({ email: maya, stores });
+  const { page, errors } = browser;
+  await browser.goto("/inbox/new");
+  await page.getByRole("checkbox", { name: /@dev/ }).check();
+  await page.getByLabel("Subject").fill("Check sales");
+  const field = page.getByRole("textbox", { name: "Message", exact: true });
+  await field.fill("@net rev");
+  await page
+    .getByRole("option", { name: /Net revenue/i })
+    .first()
+    .waitFor();
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Edit Net revenue chart" }).click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await field.fill("See https://example.test/@sam and /apps/weekly-sales. @de");
+  await page.getByRole("option", { name: /@dev/ }).waitFor();
+  await field.press("Tab");
+  await field.pressSequentially("can you look into this?");
+  await page.getByText("Request for @dev").waitFor();
+  expect(await stores.inbox.list(dev)).toHaveLength(0);
+  await field.press("Enter");
+  await page.getByRole("link", { name: "https://example.test/@sam" }).waitFor();
+  expect(await page.getByRole("link", { name: "/apps/weekly-sales" }).getAttribute("href")).toBe(
+    "/apps/weekly-sales",
+  );
+  await page.locator("article figure").waitFor();
+  const [row] = await stores.inbox.list(dev);
+  expect(row?.needsAnswer).toBe(true);
+  expect(await stores.inbox.list("sam@acme.com")).toHaveLength(0);
+  await readAs(browser, dev);
+  await page
+    .getByRole("button", { name: /Check sales/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "I’ll take it" }).click();
+  await page.getByText("Taken by @dev").waitFor();
+  expect((await stores.inbox.list(dev))[0]?.needsAnswer).toBe(false);
+  await readAs(browser, maya);
+  await page
+    .getByRole("button", { name: /Check sales/ })
+    .first()
+    .click();
+  await page.getByText("Taken by @dev").waitFor();
+  expect(errors).toEqual([]);
+}, 120_000);
+
+test("choosing Dipper opens the recipient’s private investigation at the original request", async () => {
+  const secretReply = "Only Dev sees this answer.";
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const browser = await openBrowser({ email: maya, stores, replies: [secretReply] });
+  const text = "@dev can you look into this?";
+  await command(browser, "inbox.send", {
+    to: [dev],
+    subject: "Follow up",
+    text,
+    request: { to: dev, investigation: text },
+  });
+  const [row] = await stores.inbox.list(dev);
+  if (!row) {
+    throw new Error("Missing request");
+  }
+  const first = (await stores.inbox.get(dev, row.id))?.messages[0];
+  if (!first) {
+    throw new Error("Missing first message");
+  }
+  await readAs(browser, dev);
+  const { page, errors } = browser;
+  await page
+    .getByRole("button", { name: /Follow up/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Ask Dipper privately" }).click();
+  const panel = page.getByRole("complementary", { name: "Ask Dipper" });
+  await panel.getByText(secretReply).waitFor();
+  expect(await panel.getByRole("link", { name: "View in Inbox" }).getAttribute("href")).toBe(
+    `/inbox/${row.id}#${first.id}`,
+  );
+  await readAs(browser, maya);
+  await page
+    .getByRole("button", { name: /Follow up/ })
+    .first()
+    .click();
+  await page.getByText(/A private investigation has started/).waitFor();
+  expect(await page.getByText(secretReply).count()).toBe(0);
+  expect(await page.getByRole("button", { name: "Open private investigation" }).count()).toBe(0);
   expect(errors).toEqual([]);
 }, 120_000);

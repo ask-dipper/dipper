@@ -1,10 +1,16 @@
+import { messageParts } from "./links.ts";
 import type { InboxPeople } from "./content.ts";
 
 /** A handle is a whole word. The @ inside an email address is never a mention. */
 export const HANDLES = /(?<![\p{L}\p{N}_.+@-])(@[a-z0-9_-]+)(?![\p{L}\p{N}_-])/giu;
 
 export function mentions(text: string): string[] {
-  return Array.from(new Set(Array.from(text.matchAll(HANDLES), ([word]) => word.toLowerCase())));
+  const words = messageParts(text).flatMap((part) =>
+    part.address === true
+      ? []
+      : Array.from(part.text.matchAll(HANDLES), ([word]) => word.toLowerCase()),
+  );
+  return [...new Set(words)];
 }
 
 export function outsideThread(

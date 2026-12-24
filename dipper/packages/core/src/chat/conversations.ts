@@ -69,6 +69,7 @@ export interface Conversations {
       readonly investigation?: true;
       /** A private reference to read on demand, without copying coworkers' words into chat. */
       readonly thread?: string;
+      readonly message?: string;
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */

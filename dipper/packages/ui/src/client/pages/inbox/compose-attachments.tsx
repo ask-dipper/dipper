@@ -1,61 +1,22 @@
 import type { ReactNode } from "react";
 import { todayIn, type InboxAttachment } from "@dipper/core/browser";
+import { ChartLineIcon, FileTextIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "../../../vendor/shadcn/dialog.tsx";
+import { formatDay } from "../../data/format.ts";
 import { DayPopover } from "../../inputs/day-picker.tsx";
 import { localDateOf } from "../../inputs/date-range.ts";
-import { useCallback, useId, useState } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Input } from "../../../vendor/shadcn/input.tsx";
-import { DialogTitle, DialogDescription } from "../../../vendor/shadcn/dialog.tsx";
-import { useLoad } from "../../data/load.ts";
-import { Loaded } from "../../states/loaded.tsx";
+import { Choice } from "../../inputs/fields.tsx";
 import type { Reader } from "./model.ts";
 
-import { Choice } from "../../inputs/fields.tsx";
-
 export const FIELD = "grid min-w-0 gap-1.5 text-[13px] font-medium";
-
-type Attach = (attachment: InboxAttachment) => void;
-type Chart = Extract<InboxAttachment, { kind: "chart" }>;
-
-export function AttachLink({ add }: { readonly add: Attach }): ReactNode {
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  return (
-    <>
-      <DialogTitle>Attach a link</DialogTitle>
-      <DialogDescription>Use a Dipper page or an HTTP or HTTPS link.</DialogDescription>
-      <label className={FIELD}>
-        Address
-        <Input
-          value={url}
-          placeholder="/apps/weekly-sales"
-          onChange={(e) => {
-            setUrl(e.target.value);
-          }}
-        />
-      </label>
-      <label className={FIELD}>
-        Label
-        <Input
-          value={title}
-          maxLength={160}
-          placeholder="Weekly sales"
-          onChange={(e) => {
-            setTitle(e.target.value);
-          }}
-        />
-      </label>
-      <Button
-        disabled={!url.trim()}
-        onClick={() => {
-          add({ kind: "link", url: url.trim(), title: title.trim() || url.trim().slice(0, 160) });
-        }}
-      >
-        Attach link
-      </Button>
-    </>
-  );
-}
+export type Chart = Extract<InboxAttachment, { kind: "chart" }>;
 
 export function Dates({
   today,
@@ -128,117 +89,200 @@ function Granularity({
   );
 }
 
-function ChooseMetric({
-  metrics,
-  measure,
-  setMeasure,
-}: {
-  readonly metrics: readonly { readonly title: string; readonly name: string }[];
-  readonly measure: string;
-  readonly setMeasure: (name: string) => void;
-}) {
-  return (
-    <label className={FIELD}>
-      Metric
-      <Choice
-        label="Metric"
-        value={measure}
-        placeholder="Choose a metric"
-        disabled={metrics.length === 0}
-        options={metrics.map(({ name, title }) => ({ value: name, label: title }))}
-        onChange={setMeasure}
-      />
-      {metrics.length === 0 ? (
-        <span className="text-fg-2">There are no metrics with dates.</span>
-      ) : null}
-    </label>
-  );
-}
-
-export function AttachChart({
+function ChartDates({
+  chart,
   reader,
-  add,
+  apply,
 }: {
+  readonly chart: Chart;
   readonly reader: Reader;
-  readonly add: Attach;
-}): ReactNode {
-  const { api, clock } = reader;
-  const load = useLoad(useCallback(async () => api.listMetrics(), [api]));
-  const [measure, setMeasure] = useState("");
-  const [granularity, setGranularity] = useState<Chart["granularity"]>("day");
-  const today = todayIn(clock.timezone, clock.now);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState(today);
-  const metrics =
-    load.state === "loaded"
-      ? load.value.metrics.filter((m) => m.date !== undefined && m.date.length > 0)
-      : [];
-  const selected = metrics.find((m) => m.name === measure);
-  const attach = () => {
-    if (selected?.date !== undefined) {
-      add({
-        kind: "chart",
-        title: selected.title,
-        measure,
-        date: selected.date,
-        from,
-        to,
-        granularity,
-      });
-    }
-  };
+  readonly apply: (chart: Chart) => void;
+}) {
+  const [from, setFrom] = useState(chart.from);
+  const [to, setTo] = useState(chart.to);
+  const [granularity, setGranularity] = useState(chart.granularity);
   return (
     <>
-      <DialogTitle>Attach a chart</DialogTitle>
+      <DialogTitle>{chart.title}</DialogTitle>
       <DialogDescription>
-        Dates stay fixed. Each person sees results using their own access.
+        Dates stay fixed. Each person sees the chart with their own access.
       </DialogDescription>
-      <Loaded load={load}>{() => <ChooseMetric {...{ metrics, measure, setMeasure }} />}</Loaded>
-      <Dates today={today} from={from} to={to} onFrom={setFrom} onTo={setTo} />
+      <Dates
+        today={todayIn(reader.clock.timezone, reader.clock.now)}
+        from={from}
+        to={to}
+        onFrom={setFrom}
+        onTo={setTo}
+      />
       <Granularity {...{ granularity, setGranularity }} />
-      <Button disabled={!selected || !from || !to || from > to} onClick={attach}>
-        Attach chart
+      <Button
+        disabled={!from || !to || from > to}
+        onClick={() => {
+          apply({ ...chart, from, to, granularity });
+        }}
+      >
+        Apply
       </Button>
     </>
   );
 }
 
-export function AttachFile({ add }: { readonly add: Attach }): ReactNode {
-  const [problem, setProblem] = useState("");
-  const load = async (file: File) => {
-    if (file.size > 100_000) {
-      setProblem("Choose a file up to 100 KB.");
-      return;
-    }
-    try {
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      if (text.includes("\0")) {
-        setProblem("Choose a plain text file.");
-        return;
-      }
-      add({ kind: "file", name: file.name, text });
-    } catch {
-      setProblem("Choose a readable UTF-8 text file.");
-    }
-  };
+function AttachmentLabel({
+  file,
+  index,
+  disabled,
+  setEditing,
+}: {
+  readonly file: InboxAttachment;
+  readonly index: number;
+  readonly disabled: boolean;
+  readonly setEditing: (index: number) => void;
+}) {
   return (
     <>
-      <DialogTitle>Attach a text file</DialogTitle>
-      <DialogDescription>
-        Share plain text, Markdown or CSV up to 100 KB. Everyone here can read the whole file.
-      </DialogDescription>
-      <Input
-        type="file"
-        aria-label="Choose a text file"
-        accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv"
-        onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
-          if (file) {
-            void load(file);
+      {" "}
+      {file.kind === "chart" ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="min-w-0 shrink px-0.5"
+          disabled={disabled}
+          aria-label={`Edit ${file.title} chart`}
+          title="Change dates or grouping"
+          onClick={() => {
+            setEditing(index);
+          }}
+        >
+          <ChartLineIcon className="text-fg-2" />
+          <span className="truncate">{file.title}</span>
+          <span className="hidden text-xs font-normal text-fg-2 sm:inline">
+            {formatDay(file.from)} – {formatDay(file.to)} · {file.granularity}
+          </span>
+        </Button>
+      ) : (
+        <>
+          <FileTextIcon className="size-4 shrink-0 text-fg-2" />
+          <span className="truncate py-1.5">{file.kind === "file" ? file.name : file.title}</span>
+        </>
+      )}
+    </>
+  );
+}
+
+export function Attachments({
+  attachments,
+  reader,
+  change,
+  disabled,
+}: {
+  readonly attachments: InboxAttachment[];
+  readonly reader: Reader;
+  readonly change: (items: InboxAttachment[]) => void;
+  readonly disabled: boolean;
+}): ReactNode {
+  const [editing, setEditing] = useState<number>();
+  const chart = editing === undefined ? undefined : attachments[editing];
+  return (
+    <div className="flex max-h-[max(2.75rem,13dvh)] min-w-0 flex-wrap gap-1.5 overflow-y-auto overscroll-contain px-1 pt-1 empty:hidden">
+      {attachments.map((file, index) => (
+        <div
+          key={String(index)}
+          className="flex min-w-0 max-w-full items-center gap-1 rounded-control border bg-background pl-2.5 pr-1 text-[13px]"
+        >
+          <AttachmentLabel {...{ file, index, disabled, setEditing }} />
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={disabled}
+            aria-label="Remove attachment"
+            onClick={() => {
+              change(attachments.filter((_, i) => i !== index));
+            }}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      ))}
+      <Dialog
+        open={chart?.kind === "chart"}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditing(undefined);
           }
         }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          {chart?.kind === "chart" ? (
+            <ChartDates
+              reader={reader}
+              chart={chart}
+              apply={(next) => {
+                change(attachments.map((item, i) => (i === editing ? next : item)));
+                setEditing(undefined);
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export async function readFile(file: File): Promise<InboxAttachment> {
+  if (file.size > 100_000) {
+    throw new Error("Choose a file up to 100 KB.");
+  }
+  if (file.name.length > 180) {
+    throw new Error("Choose a shorter file name.");
+  }
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+  } catch {
+    throw new Error("Choose a readable UTF-8 text file.");
+  }
+  if (text.includes("\0")) {
+    throw new Error("Choose a plain text file.");
+  }
+  return { kind: "file", name: file.name, text };
+}
+
+export function Paperclip({
+  disabled,
+  attach,
+}: {
+  readonly disabled: boolean;
+  readonly attach: (files: File[]) => void;
+}): ReactNode {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        hidden
+        type="file"
+        multiple
+        aria-label="Choose files"
+        accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv"
+        disabled={disabled}
+        onChange={(e) => {
+          attach(Array.from(e.currentTarget.files ?? []));
+          e.currentTarget.value = "";
+        }}
       />
-      {problem ? <p className="text-sm text-destructive">{problem}</p> : null}
+      <Button
+        size="icon"
+        variant="ghost"
+        className="rounded-full text-fg-2"
+        aria-label="Attach file"
+        title="Attach text, Markdown or CSV up to 100 KB each"
+        disabled={disabled}
+        onClick={() => {
+          input.current?.click();
+        }}
+      >
+        <PaperclipIcon className="size-[18px]" />
+      </Button>
     </>
   );
 }

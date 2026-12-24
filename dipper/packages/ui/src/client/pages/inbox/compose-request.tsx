@@ -1,16 +1,24 @@
 import type { ReactNode } from "react";
-import { todayIn, type InboxCall, type InboxProposal } from "@dipper/core/browser";
+import { mentions, todayIn, type InboxCall, type InboxProposal } from "@dipper/core/browser";
 import { useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DialogTitle, DialogDescription } from "../../../vendor/shadcn/dialog.tsx";
-import { Input } from "../../../vendor/shadcn/input.tsx";
 import { useLoad } from "../../data/load.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Choice } from "../../inputs/fields.tsx";
 import { FIELD, Dates } from "./compose-attachments.tsx";
 import type { Mailbox, Reader } from "./model.ts";
 
+export const ACTIONS = {
+  pin: "Pin an app on Home",
+  load: "Start a load",
+  reload: "Reload specific days",
+} as const;
+export type Action = keyof typeof ACTIONS;
+
 interface Props {
+  readonly action: Action;
+  readonly text: string;
   readonly to: string[];
   readonly reader: Reader;
   readonly add: (request: InboxProposal) => void;
@@ -45,7 +53,7 @@ function PinTarget({ api, send }: TargetProps) {
               send({ command: "pin.add", input: { app } });
             }}
           >
-            Attach request
+            Add request
           </Button>
         </>
       )}
@@ -64,6 +72,13 @@ function LoadTarget({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState(today);
   const allowed = load.length > 0 && (!history || (from.length > 0 && to.length > 0 && from <= to));
+  if (data.state === "failed" && data.code === "not_set_up") {
+    return (
+      <p className="text-sm text-fg-2">
+        This workspace doesn’t have data loads set up. You can still ask a coworker to take a look.
+      </p>
+    );
+  }
   return (
     <Loaded load={data}>
       {({ loads }) => (
@@ -93,37 +108,11 @@ function LoadTarget({
               );
             }}
           >
-            Attach request
+            Add request
           </Button>
         </>
       )}
     </Loaded>
-  );
-}
-
-function Investigate({ attach }: { readonly attach: (text: string) => void }) {
-  const [topic, setTopic] = useState("");
-  return (
-    <>
-      <label className={FIELD}>
-        What should Dipper investigate?
-        <Input
-          value={topic}
-          maxLength={2000}
-          onChange={(e) => {
-            setTopic(e.target.value);
-          }}
-        />
-      </label>
-      <Button
-        disabled={!topic.trim()}
-        onClick={() => {
-          attach(topic.trim());
-        }}
-      >
-        Attach request
-      </Button>
-    </>
   );
 }
 
@@ -149,47 +138,43 @@ function Approver({
   );
 }
 
-export function AttachRequest({ reader: { api, clock }, to, add }: Props): ReactNode {
-  const [person, setPerson] = useState(to[0] ?? "");
-  const [choice, setChoice] = useState("investigate");
+function selectedPerson({ reader, to, text }: Props) {
+  const named = mentions(text);
+  const people = reader.directory.people.filter(
+    (p) => to.includes(p.email) && named.includes(p.handle),
+  );
+  return people.length === 1 ? people[0]?.email : to[0];
+}
+
+export function AttachRequest(props: Props): ReactNode {
+  const {
+    reader: { api, clock },
+    to,
+    add,
+    action,
+  } = props;
+  const [person, setPerson] = useState(selectedPerson(props) ?? "");
   const send = (call: InboxCall) => {
     add({ to: person, commands: [call] });
   };
   return (
     <>
-      <DialogTitle>Ask for approval</DialogTitle>
+      <DialogTitle>{ACTIONS[action]}</DialogTitle>
       <DialogDescription>
-        One person answers. They can review the exact request before allowing it with their own
-        access.
+        The recipient reviews the exact change before it runs with their access.
       </DialogDescription>
-      <Approver {...{ to, person, setPerson }} />
-      <label className={FIELD}>
-        Request
-        <Choice
-          label="Request"
-          value={choice}
-          onChange={setChoice}
-          options={[
-            { value: "investigate", label: "Investigate privately" },
-            { value: "pin", label: "Pin an app on Home" },
-            { value: "start", label: "Start a load" },
-            { value: "history", label: "Reload specific days" },
-          ]}
-        />
-      </label>
-      {choice === "investigate" ? (
-        <Investigate
-          attach={(investigation) => {
-            add({ to: person, investigation });
-          }}
-        />
-      ) : choice === "pin" ? (
+      {to.length > 1 ? (
+        <Approver {...{ to, person, setPerson }} />
+      ) : (
+        <span className="text-sm text-fg-2">Request for {person}</span>
+      )}
+      {action === "pin" ? (
         <PinTarget {...{ api, send }} />
       ) : (
         <LoadTarget
           today={todayIn(clock.timezone, clock.now)}
           {...{ api, send }}
-          history={choice === "history"}
+          history={action === "reload"}
         />
       )}
     </>

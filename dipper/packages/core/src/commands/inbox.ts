@@ -1,4 +1,5 @@
 import Type from "typebox";
+import { renameWeekColumn } from "../apps/weeks.ts";
 import { personOf } from "../access/person.ts";
 import { defineCommand, resultOf, type Command, type Commands } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -194,15 +195,19 @@ function chart(commands: Commands) {
     ),
     output: QueryResult,
     run: async ({ id, message, attachment }, context) => {
-      const item = await mine(context, id);
+      const item = await publicItem(context, await mine(context, id));
       const query = chartQuery(
         item.messages.find((m) => m.id === message)?.attachments?.[attachment],
+        context.weekStart,
       );
       const result = resultOf(await commands.run("query.run", query, context));
       if (!Value.Check(QueryResult, result)) {
         throw new Error("The chart query did not return a table.");
       }
-      return { result };
+      const date = query.timeDimensions?.[0]?.dimension;
+      return {
+        result: date === undefined ? result : renameWeekColumn(result, date, context.weekStart),
+      };
     },
   });
 }
@@ -226,7 +231,7 @@ export function inboxCommands(commands: Commands): Command[] {
     ...PERSONAL,
     name: "inbox.answer",
     description:
-      "Allows or declines a request addressed to you. Review the exact commands first with inbox.get. A changed target needs another review.",
+      "Accept a question personally, allow Dipper to investigate or run the exact commands, or decline. Review the request first with inbox.get. A changed target needs another review.",
     effects: "write",
     input: InboxAnswer,
     output: InboxItem,

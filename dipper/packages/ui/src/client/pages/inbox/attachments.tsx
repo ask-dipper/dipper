@@ -61,7 +61,8 @@ function Chart({
       <figcaption>
         <p className="text-sm font-semibold">{attachment.title}</p>
         <p className="text-xs text-fg-2">
-          {formatDay(attachment.from)} – {formatDay(attachment.to)} · With your access
+          {formatDay(attachment.from)} – {formatDay(attachment.to)} · By {attachment.granularity} ·
+          With your access
         </p>
       </figcaption>
       <Loaded load={load}>

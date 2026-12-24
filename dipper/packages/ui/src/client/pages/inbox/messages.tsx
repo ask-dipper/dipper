@@ -1,15 +1,46 @@
 import type { ReactNode } from "react";
-import { listed, type InboxMessage } from "@dipper/core/browser";
+import { listed, messageParts, type InboxMessage } from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import { useFollowReplies } from "../../components/use-follow-replies.ts";
 import { When } from "../../components/as-of-time.tsx";
 import { Handles } from "../../components/handles.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { useHash } from "../../navigation/router.tsx";
+import { Link, useHash } from "../../navigation/router.tsx";
 import { Attachment } from "./attachments.tsx";
 import { COLUMN, who, type Reader } from "./model.ts";
 import { Reply } from "./reply.tsx";
 import { Receipt, Answer, type SharedProps } from "./requests.tsx";
+
+function MessageText({ message }: { readonly message: InboxMessage }) {
+  const { text, attachments, author } = message;
+  if (author === "Dipper" && attachments?.[0]?.kind === "chart") {
+    return null;
+  }
+  return (
+    <p className="text-[14.5px] leading-[1.6] wrap-anywhere whitespace-pre-wrap">
+      <InlineText text={text} />
+    </p>
+  );
+}
+
+function InlineText({ text }: { readonly text: string }) {
+  return messageParts(text).map(({ text: part, href, address }, index) => {
+    if (href === undefined) {
+      return address === true ? part : <Handles key={String(index)} text={part} />;
+    }
+    return (
+      <Link
+        key={String(index)}
+        href={href}
+        target={href.startsWith("/") ? "_self" : "_blank"}
+        rel="noopener noreferrer"
+        className="text-brand-strong underline underline-offset-2 hover:no-underline"
+      >
+        {part}
+      </Link>
+    );
+  });
+}
 
 function Message({
   message,
@@ -49,13 +80,11 @@ function Message({
             <When at={at} clock={clock} />
           </span>
         </header>
-        <p className="text-[14.5px] leading-[1.6] wrap-anywhere whitespace-pre-wrap">
-          <Handles text={text} />
-        </p>
+        <MessageText message={message} />
         {attachments?.map((attachment, index) => (
           <Attachment key={String(index)} {...{ attachment, index, thread, api }} message={id} />
         ))}
-        {request ? <Receipt request={request} /> : null}
+        {request ? <Receipt request={request} text={text} reader={reader} /> : null}
         {message.email === "failed" ? (
           <p className="text-xs text-warning">Delivered in Inbox. The email couldn’t be sent.</p>
         ) : null}

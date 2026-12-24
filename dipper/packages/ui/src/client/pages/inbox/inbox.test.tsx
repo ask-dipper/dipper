@@ -88,7 +88,7 @@ it("a reply names everyone, an outside mention needs an explicit history confirm
     expect(sent).toMatchObject([{ id: "one", to: [sam], text: "Thanks @sam" }]);
   });
   await waitFor(() => {
-    expect(screen.getByDisplayValue("")).toBeDefined();
+    expect(field).toHaveProperty("value", "");
   });
   fireEvent.change(field, { target: { value: "Please check @dev" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -192,5 +192,68 @@ it("a stale reply keeps the draft and requires confirmation before including a n
   fireEvent.click(send);
   await waitFor(() => {
     expect(attempts[1]).toMatchObject({ id: "one", to: [sam, dev], text: draft });
+  });
+});
+
+it("shows a paperclip and Send, recognises a direct ask, and lets the sender opt out", async () => {
+  const { sent } = setup();
+  const field = await screen.findByRole("textbox", { name: "Reply" });
+  const text = "@sam can you look into this?";
+  expect(screen.getByRole("button", { name: "Attach file" })).toBeDefined();
+  expect(
+    screen.queryByRole("button", { name: /Attach chart|Attach link|Request approval/ }),
+  ).toBeNull();
+  fireEvent.change(field, { target: { value: text } });
+  expect(screen.getByText("Request for @sam")).toBeDefined();
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Send as a regular message" }));
+  fireEvent.change(field, { target: { value: `${text} Thanks!` } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => {
+    expect(sent).toEqual([{ id: "one", to: [sam], text: `${text} Thanks!` }]);
+  });
+  await waitFor(() => {
+    expect(field).toHaveProperty("value", "");
+  });
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+  await waitFor(() => {
+    expect(sent.at(-1)).toEqual({
+      id: "one",
+      to: [sam],
+      text,
+      request: { to: sam, investigation: text },
+    });
+  });
+});
+
+it("re-evaluates a draft before sending, and a request never skips history confirmation", async () => {
+  const { sent } = setup();
+  const field = await screen.findByRole("textbox", { name: "Reply" });
+  fireEvent.change(field, { target: { value: "@sam can you look into this?" } });
+  fireEvent.change(field, { target: { value: "@sam thanks for your help" } });
+  expect(screen.queryByText("Request for @sam")).toBeNull();
+  fireEvent.change(field, { target: { value: "@dev can you look into this?" } });
+  expect(screen.getByText("Request for @dev")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText(/everything already said/i)).toBeDefined();
+  expect(sent).toEqual([]);
+});
+
+it("a new message can start with @dev and one recipient confirmation, without choosing a checkbox", async () => {
+  const { sent } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "New message" }));
+  const field = await screen.findByRole("textbox", { name: "Message" });
+  const text = "@dev can you look into this?";
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(sent).toEqual([]);
+  expect(await screen.findByText("Send to dev@acme.com?")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(field).toHaveProperty("value", text);
+  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
+  await waitFor(() => {
+    expect(sent).toEqual([{ to: [dev], text, request: { to: dev, investigation: text } }]);
   });
 });
