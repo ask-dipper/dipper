@@ -28,8 +28,8 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
   let events: UsageEvent[] = [];
   return {
     events: () => events,
-    insert: async (event) => {
-      events.push({ ...event, at: isoInstant(event.at) });
+    insert: async (added) => {
+      events.push(...added.map((event) => ({ ...event, at: isoInstant(event.at) })));
       return Promise.resolve();
     },
     opened: async (person, since) => {

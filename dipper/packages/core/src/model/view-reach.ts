@@ -1,9 +1,10 @@
 // Directed join reachability across cubes and views (both managed and hand-written).
 import Type, { type Static } from "typebox";
 import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
-import { ifRefused } from "../errors.ts";
-import { checkYaml } from "../parse.ts";
-import { modelFiles, readModel, type Located, type ModelCube, type ModelEdits } from "./model.ts";
+import { CommandError } from "../errors.ts";
+import { checkRead } from "../parse.ts";
+import { perFile, perFiles, type LiveFile } from "../repo/live-files.ts";
+import { cubesInFiles, modelFiles, modelYaml, type ModelCube, type ModelEdits } from "./model.ts";
 import { relationshipOf } from "./relationship.ts";
 
 const LooseInclude = Type.Union([
@@ -39,6 +40,12 @@ interface ViewDimension {
 export interface ModelReach extends JoinReach {
   readonly cubes: ReadonlyMap<string, ModelCube>;
 }
+
+/** The views one model file defines. None for a file that can't be read as views. */
+const viewsIn = perFile((entry): LooseView[] => {
+  const checked = checkRead(LooseViewFile, modelYaml(entry), {});
+  return "problems" in checked ? [] : (checked.value.views ?? []);
+});
 
 export const EMPTY_REACH: ModelReach = buildModelReach([], []);
 
@@ -252,22 +259,13 @@ function buildViewReach(
 }
 
 /** Computes directed join reachability and view field origins from parsed cubes and view YAML files. */
-function buildModelReach(
-  cubes: readonly ModelCube[],
-  viewFiles: readonly { readonly text: string }[],
-): ModelReach {
+function buildModelReach(cubes: readonly ModelCube[], viewFiles: readonly LiveFile[]): ModelReach {
   const cubesByName = new Map(cubes.map((cube) => [cube.name, cube]));
   const graph = buildGraph(cubes);
   const canReach = (fact: string, target: string): boolean => hasPath(graph, fact, target);
   const views = new Map<string, ViewReach>();
-  for (const { text } of viewFiles) {
-    const checked = checkYaml(LooseViewFile, text, {});
-    if ("problems" in checked) {
-      continue;
-    }
-    for (const view of checked.value.views ?? []) {
-      views.set(view.name, buildViewReach(view, cubesByName, canReach));
-    }
+  for (const view of viewFiles.flatMap(viewsIn)) {
+    views.set(view.name, buildViewReach(view, cubesByName, canReach));
   }
   return {
     cubes: cubesByName,
@@ -286,12 +284,24 @@ function buildModelReach(
   };
 }
 
-/** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
-export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
-  const located = await readModel(repoDir, edits).catch(ifRefused<Located[]>([], "invalid_file"));
-  const files = await modelFiles(repoDir, "model", edits);
-  return buildModelReach(
-    located.map(({ cube }) => cube),
+const reachOf = (files: readonly LiveFile[]): ModelReach =>
+  buildModelReach(
+    cubesInFiles(files).map(({ cube }) => cube),
     files,
   );
+
+const publishedReach = perFiles(reachOf);
+
+/** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
+export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
+  const files = await modelFiles(repoDir, "model", edits);
+  try {
+    // A draft's reach never takes the place of the live model's.
+    return edits === undefined ? publishedReach(files) : reachOf(files);
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "invalid_file") {
+      return buildModelReach([], files);
+    }
+    throw error;
+  }
 }

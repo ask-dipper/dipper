@@ -15,7 +15,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   RoutineStore: ["get", "list", "runs", "waiting"],
   TokenStore: ["list"],
   UsageLedger: ["conversation", "hostSpend", "spend"],
-  UsageLog: ["opened"],
+  UsageLog: ["opened", "totals"],
   // Kept in files.
   AiKeys: ["hasServerKey", "open", "openFrom", "status"],
   AttachedFiles: ["read"],

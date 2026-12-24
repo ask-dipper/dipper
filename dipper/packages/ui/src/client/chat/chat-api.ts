@@ -1,7 +1,7 @@
 // The chat's calls to Dipper's server (packages/server/src/chat.ts): JSON routes through api.ts,
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
+import type { ExportedFile } from "@dipper/core/browser";
 import {
-  ExportedFile,
   parsedJson,
   Rated,
   type AnswerParts,
@@ -10,7 +10,7 @@ import {
   type SkillSummary,
 } from "@dipper/core/browser";
 import Type from "typebox";
-import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
+import { api, callRoute, parsed, renderedFile, watchRoute, type AddTo, type Api } from "../api.ts";
 import { reportChatRefused } from "../data/change-signal.ts";
 import { hasCode } from "../data/load.ts";
 import type { Message } from "../page-chat.ts";
@@ -158,12 +158,12 @@ export function forgetStatus(): void {
 }
 
 /**
- * Calls one of the chat's routes. When the answer is that chat went off since the page asked, the
- * shell asks for its status again, so an open panel and Ask say why.
+ * Runs a call to one of the chat's routes. When the answer is that chat went off since the page
+ * asked, the shell asks for its status again, so an open panel and Ask say why.
  */
-async function callChat(...call: Parameters<typeof callRoute>): Promise<unknown> {
+async function noticingOff<T>(call: () => Promise<T>): Promise<T> {
   try {
-    return await callRoute(...call);
+    return await call();
   } catch (error) {
     if (hasCode(error, "not_set_up") && reading !== undefined) {
       forgetStatus();
@@ -172,6 +172,9 @@ async function callChat(...call: Parameters<typeof callRoute>): Promise<unknown>
     throw error;
   }
 }
+
+const callChat = async (...call: Parameters<typeof callRoute>): Promise<unknown> =>
+  noticingOff(async () => callRoute(...call));
 
 const path = (id: string, rest = ""): string =>
   `/api/chat/conversations/${encodeURIComponent(id)}${rest}`;
@@ -249,9 +252,8 @@ export const chatApi: ChatApi = {
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>
-    parsed(
-      ExportedFile,
-      await callChat(path(id, `/answers/${encodeURIComponent(callId)}/png`), "GET"),
+    noticingOff(async () =>
+      renderedFile(path(id, `/answers/${encodeURIComponent(callId)}/png`), { method: "GET" }),
     ),
   editableApps: async () =>
     (await api.listApps()).flatMap(({ id, title, can }) => (can.edit ? [{ id, title }] : [])),

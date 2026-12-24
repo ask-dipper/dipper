@@ -1,7 +1,7 @@
 import { DuckDBInstance } from "@duckdb/node-api";
 import { expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { runSqlOver } from "./run-sql.ts";
+import { runSqlOver } from "../test/sql.ts";
 
 it("closes the database even when opening its connection fails", async () => {
   const close = vi.spyOn(DuckDBInstance.prototype, "closeSync");

@@ -5,6 +5,8 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { interact } from "./custom/interact.ts";
 import { capturePage, withRenderedPage } from "./render.ts";
 
+const SAM = "sam@acme.com";
+
 /** Answers every request with HTML while `use` runs, and gives it the server's origin. */
 async function serving<T>(
   answer: (url: string) => string,
@@ -68,7 +70,7 @@ it("waits through a debounced read longer than the action timeout and keeps the 
       throw new Error("No test server port.");
     }
     const url = `http://127.0.0.1:${String(address.port)}/apps/slow?customCapture=published`;
-    const result = await interact({ url }, [
+    const result = await interact({ url, owner: SAM }, [
       { click: "Start" },
       { click: "Load", expect: { dataset: "orders" } },
     ]);
@@ -93,7 +95,7 @@ it("paints a component's frame far down a long app before reading it", async () 
         </main>`;
   // Chromium runs no animation frames, and paints nothing, in a frame that is off the screen.
   const painting = await serving(long, async (origin) =>
-    withRenderedPage({ url: `${origin}/apps/long` }, async (page) => {
+    withRenderedPage({ url: `${origin}/apps/long`, owner: SAM }, async (page) => {
       const frame = page.frames().find((each) => each !== page.mainFrame());
       return frame?.evaluate(`new Promise((resolve) => setTimeout(() => {
         requestAnimationFrame(() => resolve(true));
@@ -108,7 +110,11 @@ describe("capturePage", () => {
   it("says the web server isn't running when nothing answers", async () => {
     expect(
       await rejectionOf(
-        capturePage({ url: "http://127.0.0.1:1/apps/weekly-sales", format: "png" }),
+        capturePage({
+          url: "http://127.0.0.1:1/apps/weekly-sales",
+          format: "png",
+          owner: SAM,
+        }),
       ),
     ).toMatchObject({
       code: "upstream",
@@ -137,7 +143,7 @@ describe("a custom component's frame", () => {
     const frames = { moving: DRAWING_IN, finished: FINISHED };
     await serving(withComponent(frames), async (origin) => {
       const captureAs = async (name: string, format: "pdf" | "png") =>
-        capturePage({ url: `${origin}/apps/${name}`, format });
+        capturePage({ url: `${origin}/apps/${name}`, format, owner: SAM });
       expect((await captureAs("moving", "png")).equals(await captureAs("finished", "png"))).toBe(
         true,
       );
@@ -153,7 +159,7 @@ describe("a custom component's frame", () => {
       requestAnimationFrame(step);
     </script>`;
     const png = await serving(withComponent({ endless }), async (origin) =>
-      capturePage({ url: `${origin}/apps/endless`, format: "png" }),
+      capturePage({ url: `${origin}/apps/endless`, format: "png", owner: SAM }),
     );
     expect(png.length).toBeGreaterThan(0);
   }, 30_000);
@@ -163,7 +169,7 @@ describe("a custom component's frame", () => {
       <script>setInterval(() => { slot.innerHTML = '<iframe srcdoc="New"></iframe>'; }, 25)</script>`;
     await serving(withComponent({ nested }), async (origin) => {
       const started = Date.now();
-      const pdf = await capturePage({ url: `${origin}/apps/nested`, format: "pdf" });
+      const pdf = await capturePage({ url: `${origin}/apps/nested`, format: "pdf", owner: SAM });
       expect(pdf.length).toBeGreaterThan(0);
       // Waiting for the hidden one to paint takes 20 seconds.
       expect(Date.now() - started).toBeLessThan(18_000);
@@ -177,7 +183,7 @@ describe("a custom component's frame", () => {
     const page = (url: string): string =>
       `${answer(url)}<script>onmessage = () => document.querySelector("iframe").replaceWith("This card failed.");</script>`;
     await serving(page, async (origin) => {
-      const png = await capturePage({ url: `${origin}/apps/leaving`, format: "png" });
+      const png = await capturePage({ url: `${origin}/apps/leaving`, format: "png", owner: SAM });
       expect(png.length).toBeGreaterThan(0);
     });
   }, 30_000);
@@ -188,7 +194,7 @@ describe("a custom component's frame", () => {
   it("can't hold a capture forever", async () => {
     await serving(withComponent({ stuck }), async (origin) => {
       expect(
-        await rejectionOf(capturePage({ url: `${origin}/apps/stuck`, format: "pdf" })),
+        await rejectionOf(capturePage({ url: `${origin}/apps/stuck`, format: "pdf", owner: SAM })),
       ).toMatchObject({
         code: "upstream",
         message:
@@ -201,7 +207,9 @@ describe("a custom component's frame", () => {
     await serving(withComponent({ stuck }), async (origin) => {
       const started = Date.now();
       const signal = AbortSignal.timeout(5000);
-      await rejectionOf(capturePage({ url: `${origin}/apps/stuck`, format: "pdf", signal }));
+      await rejectionOf(
+        capturePage({ url: `${origin}/apps/stuck`, format: "pdf", owner: SAM, signal }),
+      );
       // It rejects only after the browser has closed.
       expect(Date.now() - started).toBeLessThan(20_000);
     });
@@ -209,7 +217,7 @@ describe("a custom component's frame", () => {
 
   it("keeps what WebGL drew", async () => {
     const kept = await serving(withComponent({ webgl: "<canvas></canvas>" }), async (origin) =>
-      withRenderedPage({ url: `${origin}/apps/webgl` }, async (page) =>
+      withRenderedPage({ url: `${origin}/apps/webgl`, owner: SAM }, async (page) =>
         page
           .frames()[1]
           ?.evaluate(
@@ -237,7 +245,7 @@ describe("a custom component's frame", () => {
       return page(url);
     };
     await serving(answer, async (origin) =>
-      withRenderedPage({ url: `${origin}/apps/sizes` }, async (open) => {
+      withRenderedPage({ url: `${origin}/apps/sizes`, owner: SAM }, async (open) => {
         const [, frame] = open.frames();
         await frame?.evaluate("holdSize()");
         const before = heard.length;
@@ -266,7 +274,7 @@ describe("a custom component's frame", () => {
       return page(url);
     };
     await serving(answer, async (origin) =>
-      capturePage({ url: `${origin}/apps/ratios`, format: "pdf" }),
+      capturePage({ url: `${origin}/apps/ratios`, format: "pdf", owner: SAM }),
     );
     // The page can still settle its size before the PDF, and its code may hear of that.
     const printed = heard.indexOf("/heard/print2");
@@ -280,7 +288,7 @@ it("draws a tall app's picture clear of the bars that stay at the top", async ()
     <main data-app data-ready><h1>Orders</h1><p>Total</p><div style="height:3000px"></div><p>End</p></main>`;
   await serving(app, async (origin) => {
     const shot = async (name: string) =>
-      capturePage({ url: `${origin}/apps/${name}`, format: "png" });
+      capturePage({ url: `${origin}/apps/${name}`, format: "png", owner: SAM });
     expect((await shot("sticky")).equals(await shot("static"))).toBe(true);
   });
 }, 30_000);

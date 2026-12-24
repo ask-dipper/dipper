@@ -10,6 +10,13 @@ editing the client's files. If a step works only outside Dipper, flag it as a pr
 
 ## 1. Hosting
 
+### Install what the machine needs
+
+The [tools Dipper itself needs](../DEVELOPMENT.md#run-it) are Node 24.11 or later, pnpm, uv, Git and Docker with
+Compose v2. A client also needs `jq`, `lsof`, `curl`, `python3`, and `flock`
+or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `util-linux`.
+`pnpm client:restart` lists everything missing before it stops or changes anything.
+
 ### Make the client's repo
 
 ```sh

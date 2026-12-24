@@ -28,6 +28,9 @@ export function askTogetherTool(runtime: Runtime): ToolRegistration {
         return failed(problem);
       }
       const question = await togetherQuestion(as, asks);
+      if ("refused" in question) {
+        return failed(question.refused);
+      }
       await keepBatch(runtime, api, { asks, question }, context);
       return said(
         `Dipper asked the person once about these ${String(asks.length)} changes. End your turn now. If they allow it, Dipper makes each itself, one by one, and their answer arrives as their next message with each result. Don't run them yourself.`,

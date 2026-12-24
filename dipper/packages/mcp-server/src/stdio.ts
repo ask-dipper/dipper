@@ -41,7 +41,8 @@ interface LocalMcp {
 /**
  * Serves the MCP tools over stdio as one person until the host closes the input. The person's
  * context is built again for each call, so a change to access.yaml applies to the next one, as on
- * /mcp. The skill prompts are those the person could run when the host connected.
+ * /mcp. The skill prompts listed are those the person could run when the host connected, but
+ * fetching one checks their access again.
  */
 export function localMcp(
   config: Config,

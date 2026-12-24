@@ -26,6 +26,7 @@ export const hubList = defineCommand({
   input: Type.Object({}, strict),
   output: Type.Array(HubSummary),
   effects: "read",
+  thread: true,
   role: "viewer",
   run: async (_input, context) => ({ result: await listSummaries(context) }),
 });
@@ -211,6 +212,7 @@ export const hubHistory = defineCommand({
   input: Type.Object({ hub: HubId }, strict),
   output: Type.Array(PublishedVersion),
   effects: "read",
+  thread: true,
   mcp: "developer",
   role: "editor",
   run: async ({ hub }, context) => ({ result: await hubVersions(context, hub) }),

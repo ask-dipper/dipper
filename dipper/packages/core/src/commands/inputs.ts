@@ -19,6 +19,7 @@ export const inputOptions = defineCommand({
   ),
   output: OptionsResult,
   effects: "read",
+  thread: true,
   role: "viewer",
   run: async (request, context) => {
     const app = await appToRead(context, request.app, request.draft);

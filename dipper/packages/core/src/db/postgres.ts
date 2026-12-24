@@ -7,6 +7,9 @@ const CONNECT_MS = 5000;
 
 type Report = (error: unknown) => void;
 
+/** The most connections a pool opens, unless its process shares the database between threads. */
+const CONNECTIONS = 4;
+
 /**
  * A small pool on the database. pg reports a dropped idle connection, such as when Postgres
  * restarts, as an error on the pool, and with no listener Node would stop the process.
@@ -14,15 +17,22 @@ type Report = (error: unknown) => void;
 export function postgres(
   databaseUrl: string,
   report: Report,
+  connections = CONNECTIONS,
 ): Sql & { readonly close: () => Promise<void> } {
   const pool = new Pool({
     connectionString: databaseUrl,
-    max: 4,
+    max: connections,
     connectionTimeoutMillis: CONNECT_MS,
   });
   pool.on("error", report);
   return {
-    query: async (text, values) => pool.query(text, values === undefined ? [] : [...values]),
+    query: async (text, values = [], { timeoutMs } = {}) =>
+      pool.query({
+        text,
+        values: [...values],
+        // Then the pool closes the connection too, whether or not Postgres ever answers.
+        ...(timeoutMs === undefined ? {} : { query_timeout: timeoutMs }),
+      }),
     transaction: async (work) => inTransaction(await pool.connect(), work, report),
     close: async () => pool.end(),
   };

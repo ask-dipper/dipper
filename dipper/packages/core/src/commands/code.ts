@@ -18,9 +18,10 @@ import {
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
-import { converse, type Finished, type Talk } from "../sandbox/converse.ts";
+import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
+import { scriptTurn } from "../sandbox/turns.ts";
 import { strict } from "../strict.ts";
 import { offers } from "../surface.ts";
 import { Value } from "typebox/value";
@@ -169,7 +170,7 @@ const CodeInput = Type.Object(
 const MODULE =
   "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
 const RUN_LIMITS =
-  "Limits: 60 seconds, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
+  "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 
 async function runScript(
   commands: Commands,
@@ -178,7 +179,7 @@ async function runScript(
   readOnly: boolean,
 ): Promise<CodeResult> {
   const keep: Kept = { asks: [], shown: [] };
-  const finished = await converse(sandboxOf(context), {
+  const finished = await scriptTurn(sandboxOf(context), context.person.email, {
     code,
     signal: context.signal,
     call: caller(commands, context, readOnly, keep),

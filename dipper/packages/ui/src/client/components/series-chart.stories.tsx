@@ -1,4 +1,4 @@
-import { type DatasetResult, type SeriesType, chartData } from "@dipper/core/browser";
+import { type DatasetResult, type Event, type SeriesType, chartData } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { datesLabel } from "../data/periods.ts";
 import {
@@ -79,6 +79,46 @@ export const LineWithEvents: Story = {
 
 export const BarWithEvents: Story = {
   args: { ...chartOf("bar", ALONE), events: SAMPLE_EVENTS, dates: ALONE.current.dates },
+};
+
+const DAY = "sales.happened_at.day";
+const DAYS = Array.from(
+  { length: 91 },
+  (_, i) => `${new Date(Date.UTC(2026, 1, 1 + i)).toISOString().slice(0, 10)}T00:00:00.000`,
+);
+
+/** Ninety days of revenue: a crowded chart, where one day is a few pixels wide. */
+const DAILY: DatasetResult = {
+  ...ALONE,
+  columns: [{ name: DAY, title: "Day", type: "time" }, REVENUE],
+  current: {
+    ...ALONE.current,
+    dates: { match: "in", periods: [{ first: "2026-02-01", last: "2026-05-02" }] },
+    rows: DAYS.map((day, i) => ({
+      [DAY]: day,
+      [REVENUE.name]: 9000 + 2600 * Math.sin(i / 4) + 90 * ((i * 7) % 11),
+    })),
+  },
+};
+const MANY_EVENTS: Event[] = [
+  ...SAMPLE_EVENTS,
+  ...[
+    "Price rise on bundles",
+    "Free shipping weekend",
+    "Loyalty relaunch",
+    "Newsletter feature",
+  ].map((title, i): Event => ({
+    id: `extra-${String(i)}`,
+    type: i === 0 ? "price_change" : "promotion",
+    title,
+    dates: { start: `2026-03-${String(17 + i * 2)}` },
+    added: { by: "maya@acme.com", at: "2026-03-01" },
+  })),
+];
+
+/** Several events a day or two apart, whose markers crowd each other. */
+export const DailyLineWithManyEvents: Story = {
+  args: { ...chartOf("line", DAILY), events: MANY_EVENTS, dates: DAILY.current.dates },
 };
 
 export const BarWithComparison: Story = { args: chartOf("bar", REVENUE_WEEKLY) };

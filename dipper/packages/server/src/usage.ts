@@ -1,15 +1,24 @@
 // Usage events and pins for the web server (concept/measurement.md#usage-events): in the stack's
 // Postgres, the database sign-in uses, or in memory when the server has no database, as with the
 // picker on this machine. The web server also serves /mcp, so MCP calls are recorded here too.
-import { memoryStores, postgresStores, type Config, type OpenStores } from "@dipper/core";
-import { reportError } from "./telemetry/log.ts";
+import {
+  memoryStores,
+  postgresStores,
+  type Config,
+  type LostEvents,
+  type OpenStores,
+} from "@dipper/core";
+import { errorName, log } from "./telemetry/log.ts";
 
 /**
- * A usage write nothing waits on failed, or Postgres dropped an idle connection. Logged by its
- * class, and reported (reportError).
+ * Usage events were lost, or Postgres dropped an idle connection. Logged by the error's class, as
+ * reportError does, with how many events were lost and why.
  */
-export function reportStores(error: unknown): void {
-  reportError("usage_store_failed", error);
+export function reportStores(error: unknown, lost?: LostEvents): void {
+  log("error", "usage_store_failed", {
+    error: errorName(error),
+    ...(lost === undefined ? {} : { lost_events: lost.count, reason: lost.reason }),
+  });
 }
 
 /** Stores that last as long as the server, for one with no database. */

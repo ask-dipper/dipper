@@ -41,3 +41,11 @@ it("uses a mean of mapped metros for raw values and rejects malformed metadata",
   expect(text).toContain("arithmetic mean");
   expect(barFrom(text.replace('"markets":2', '"markets":0'))).toBeUndefined();
 });
+it("carries a bar's value and comparison, which can line up by category instead of date", () => {
+  const { metro: _metro, ...bar } = selected;
+  const shown = { ...bar, displayed: { value: 30, comparison: { value: 20, dates: null } } };
+  const { text } = barBlock(shown);
+  expect(barFrom(text)).toEqual(shown);
+  expect(text).toContain("This is a bar.");
+  expect(text).not.toContain("line point");
+});

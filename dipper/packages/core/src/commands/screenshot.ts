@@ -92,7 +92,6 @@ export const viewScreenshot = defineCommand({
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
       ...target,
-      ...(context.signal === undefined ? {} : { signal: context.signal }),
       format: "jpeg",
       component,
     });

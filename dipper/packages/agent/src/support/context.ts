@@ -144,6 +144,7 @@ export const PreviewReply = Type.Object(
   {
     title: Type.Optional(Type.String()),
     summary: Type.Optional(Type.String()),
+    refusal: Type.Optional(Type.String()),
     sheets: Type.Optional(Type.Array(Type.Tuple([Type.String(), Type.String()]))),
   },
   { additionalProperties: false },
@@ -163,6 +164,7 @@ async function remotePreview(
   return {
     title: value.title,
     summary: detail === "names" ? undefined : value.summary,
+    ...(value.refusal === undefined ? {} : { refusal: value.refusal }),
     ...(value.sheets === undefined ? {} : { sheets: new Map(value.sheets) }),
   };
 }

@@ -5,12 +5,20 @@
 import { addAbortListener } from "node:events";
 import { ConversationNotFound, type Agent } from "@dipper/agent";
 import { Attachment, type ChatStatus, type StreamEvent } from "@dipper/agent/browser";
-import { CommandError, failure, runCommand, type Context, type ErrorCode } from "@dipper/core";
+import {
+  CommandError,
+  commandDefinition,
+  failure,
+  runCommand,
+  type Context,
+  type ErrorCode,
+} from "@dipper/core";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { refuseRenderCommand } from "./commands.ts";
 import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
+import { closing } from "./replies.ts";
 import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
@@ -200,6 +208,13 @@ function refuse(response: Response, { code, message }: { code: ErrorCode; messag
   }
 }
 
+/** A browser that stops waiting for a read gives up its place in line, as for a picture. */
+function stopOnClose(name: string, context: Context, response: Response): Context {
+  return commandDefinition(name)?.effects === "read"
+    ? { ...context, signal: closing(response) }
+    : context;
+}
+
 /**
  * Runs the route's command as the person, and sends its result. The command refuses a personal API
  * token, since the agent can make changes, and a render token reads only the answer it was minted
@@ -222,7 +237,7 @@ function route(options: ChatOptions, call: (request: Request) => Call, reply: Re
     }
     try {
       const context = await options.contextOf(person, request);
-      const answer = await runCommand(name, input, context);
+      const answer = await runCommand(name, input, stopOnClose(name, context, response));
       if (answer.ok) {
         await reply(answer.result, { request, response, context });
       } else {

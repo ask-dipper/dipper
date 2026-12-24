@@ -17,6 +17,7 @@ import type {
   CalendarRequest,
   CalendarTiming,
 } from "./calendar.ts";
+import { mustChangeSchedule } from "./connection-allows.ts";
 import { listedLoads } from "./guard.ts";
 import { canPrecede, isAudit, type Load, type LoadSchedule, startsLoad } from "./runner.ts";
 
@@ -60,6 +61,7 @@ function find(
   if (!load || !schedule) {
     throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
   }
+  mustChangeSchedule(schedule);
   const path = calendarPath(job, schedule, settings);
   if (!schedule.calendar || path === undefined) {
     throw new CommandError(

@@ -173,6 +173,7 @@ describe("a timer's pass", () => {
       creationTime: 1,
       startTime: 1,
       endTime: 2,
+      hasTerminatePermission: true,
       tags: [
         { key: "dipper/started-by", value: "omar@acme.com" },
         { key: "dipper/trim-apply", value: "klaviyo/2026-01-01" },

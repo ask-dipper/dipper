@@ -272,10 +272,11 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
             run={run}
             clock={clock}
             cancel={
-              acts &&
-              (() => {
-                acts.cancel(run.id);
-              })
+              acts === undefined || run.cancelable === false
+                ? undefined
+                : () => {
+                    acts.cancel(run.id);
+                  }
             }
           />
           <CloseRow close={close} />

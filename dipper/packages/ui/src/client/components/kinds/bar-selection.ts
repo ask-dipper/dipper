@@ -98,7 +98,9 @@ export function barSelection(
   if (context.data.buckets?.overlapping.has(context.data.rows[index]?.["label"]) === true) {
     return undefined;
   }
-  return selectionAt(context, index, key);
+  const selected = selectionAt(context, index, key);
+  const displayed = displayedAt(context, index, key);
+  return selected === undefined || displayed === undefined ? undefined : { ...selected, displayed };
 }
 
 /** Which of a dataset's two periods a selection reads, or the date member that sets it. */
@@ -151,13 +153,11 @@ export function pointSelection(
     return undefined;
   }
   const { row, series } = mark;
-  const value = row[key];
-  if (typeof value !== "number") {
+  const point = displayedAt(context, index, key);
+  if (point === undefined) {
     return undefined;
   }
-  const other = key === series.key ? series.comparisonKey : series.key;
-  const comparison = other === undefined ? undefined : pairedPoint(context, index, other);
-  const written = formatNumber(value, series.column.format, series.format);
+  const written = formatNumber(point.value, series.column.format, series.format);
   return {
     ...selected,
     label: [
@@ -168,15 +168,28 @@ export function pointSelection(
     ]
       .filter(Boolean)
       .join(" · "),
-    point: { value, ...(comparison === undefined ? {} : { comparison }) },
+    point,
   };
+}
+
+/** The value the mark shows, with the same mark in the other period when it has one. */
+function displayedAt(context: BarContext, index: number, key: string) {
+  const mark = markOf(context, index, key);
+  const value = mark?.row[key];
+  if (mark === undefined || typeof value !== "number") {
+    return undefined;
+  }
+  const { key: own, comparisonKey } = mark.series;
+  const other = key === own ? comparisonKey : own;
+  const comparison = other === undefined ? undefined : pairedPoint(context, index, other);
+  return { value, ...(comparison === undefined ? {} : { comparison }) };
 }
 
 function pairedPoint(context: BarContext, index: number, key: string) {
   const pair = selectionAt(context, index, key);
   const value = context.data.rows[index]?.[key];
-  return pair?.bucket !== undefined && typeof value === "number"
-    ? { value, bucket: pair.bucket, dates: pair.dates }
+  return pair !== undefined && typeof value === "number"
+    ? { value, dates: pair.dates, ...(pair.bucket === undefined ? {} : { bucket: pair.bucket }) }
     : undefined;
 }
 

@@ -54,6 +54,7 @@ import {
   type QueryInput,
   QueryResult,
   RecentApp,
+  RENDER_LIMIT_MS,
   SkillSummary,
   SplitDimensionsResult,
   StackInfo,
@@ -74,6 +75,8 @@ import { reportSignedOut } from "./states/sign-in-ended.ts";
 const TIMEOUT_MS = 150_000;
 /** A download fails on the server at its own limit. Waiting past it shows that failure. */
 const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
+/** A PDF or PNG may wait for the person's last one to finish, and then takes its own time. */
+const FILE_TIMEOUT_MS = RENDER_LIMIT_MS + 30_000;
 
 export type { McpClient, Session } from "@dipper/core/browser";
 
@@ -153,6 +156,12 @@ export async function callRoute(
   return successful(await readJson(await fetchOrFail(path, init, TIMEOUT_MS, true))).result;
 }
 
+/** A PDF or PNG that the server draws in a browser. */
+export async function renderedFile(path: string, init: RequestInit): Promise<ExportedFile> {
+  const response = await fetchOrFail(path, init, FILE_TIMEOUT_MS, true);
+  return parsed(ExportedFile, successful(await readJson(response)).result);
+}
+
 const jsonBody = (body: object | undefined): RequestInit =>
   body === undefined
     ? {}
@@ -220,9 +229,14 @@ export async function run<T extends TSchema>(
 }
 
 /** A command's envelope. A refusal's status isn't 200, and its envelope still says why. */
-async function post(name: string, input: object, signal?: AbortSignal): Promise<unknown> {
+async function post(
+  name: string,
+  input: object,
+  signal?: AbortSignal,
+  timeoutMs = TIMEOUT_MS,
+): Promise<unknown> {
   const init = { method: "POST", signal: signal ?? null, ...jsonBody(input) };
-  return readJson(await fetchOrFail(`/api/commands/${name}`, init, TIMEOUT_MS, true));
+  return readJson(await fetchOrFail(`/api/commands/${name}`, init, timeoutMs, true));
 }
 
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
@@ -680,7 +694,8 @@ export const api = {
     ),
   /** Runs a custom app's saved checks on the draft version the person sees, then reads it again. */
   testDraft: async (app: string, version: number): Promise<DraftView> => {
-    await run("app.custom.test", { app, version }, Type.Unknown());
+    // The checks run one after another, and may wait for a browser like a file does.
+    successful(await post("app.custom.test", { app, version }, undefined, FILE_TIMEOUT_MS));
     return run("app.draft.get", { app }, DraftView);
   },
   /** Discards the draft at the version the person saw. A draft that changed since is refused. */
@@ -744,7 +759,7 @@ export const api = {
     run("input.options", { app, input, ...from(draft) }, OptionsResult),
   exportDataset: downloadCsv,
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
-    run("export.app", request, ExportedFile),
+    renderedFile("/api/commands/export.app", { method: "POST", ...jsonBody(request) }),
   ...stackCommands(run),
   ...aiCommands(run),
 };

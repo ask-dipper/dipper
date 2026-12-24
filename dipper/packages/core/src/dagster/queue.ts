@@ -58,8 +58,14 @@ function priorityOf(run: FlightRun): number {
   return Number.isFinite(priority) ? priority : 0;
 }
 
-/** What the run's tags say about it: who or what started it, its partition, the draft it checks. */
-export function factsOf({ tags }: Pick<FlightRun, "tags">): RunFacts {
+/**
+ * What the run's tags say about it: who or what started it, its partition, the draft it checks. Also
+ * whether this connection is refused canceling it.
+ */
+export function factsOf({
+  tags,
+  hasTerminatePermission,
+}: Pick<FlightRun, "tags" | "hasTerminatePermission">): RunFacts {
   const tag = (key: string) => tagValue(tags, key);
   const said: [string | undefined, (value: string) => string][] = [
     [tag(TAGS.pipe), (pipe) => `check of pipe ${pipe}`],
@@ -77,6 +83,7 @@ export function factsOf({ tags }: Pick<FlightRun, "tags">): RunFacts {
     schedule: tag(TAGS.schedule),
     sensor: tag(TAGS.sensor),
     backfill: tag(TAGS.backfill) === undefined ? undefined : true,
+    cancelable: hasTerminatePermission ? undefined : (false as const),
   };
   return Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined));
 }

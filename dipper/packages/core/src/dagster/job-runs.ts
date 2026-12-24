@@ -15,11 +15,13 @@ export const Run = Type.Object({
   endTime: Nullable(Type.Number()),
 });
 
-/** A run with its job, when it was asked for, and its tags. */
+/** A run with its job, when it was asked for, its tags, and whether it can be canceled. */
 export const ListedRun = Type.Object({
   ...Run.properties,
   jobName: Type.String(),
   creationTime: Type.Number(),
+  /** Whether this connection may cancel it. */
+  hasTerminatePermission: Type.Boolean(),
   tags: Tags,
 });
 

@@ -7,6 +7,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
 import { useAction } from "../../data/action.ts";
+import { Problem } from "../../states/problem.tsx";
 
 export type HomeRefreshApi = Pick<Api, "refreshHome">;
 
@@ -21,11 +22,7 @@ export function HomeRefresh({ api, onDone }: HomeRefreshProps): ReactNode {
   const label = busy ? "Refreshing the numbers" : "Refresh the numbers";
   return (
     <>
-      {problem === undefined ? null : (
-        <span role="alert" className="text-bad">
-          {problem}
-        </span>
-      )}
+      <Problem inline text={problem} />
       <Button
         type="button"
         variant="ghost"

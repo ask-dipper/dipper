@@ -1,7 +1,8 @@
 // The first and last commits of the files under a folder of the client repo, kept between calls
 // so that listing apps or hubs reads only the commits made since the last list, and none when
 // there are none. Each server keeps its own, which a restart empties.
-import { commitSpans, isAncestor, revParseAtRoot, type CommitSpan } from "./git.ts";
+import { commitSpans, isAncestor, type CommitSpan } from "./git.ts";
+import { headAt } from "./head.ts";
 
 export type Spans = ReadonlyMap<string, CommitSpan>;
 
@@ -20,9 +21,7 @@ const pending = new Map<string, { head: string; walk: Promise<Spans> }>();
  * reading the history only since the last call. None outside a repo root or before its first commit.
  */
 export async function keptSpans(repoDir: string, path: "apps" | "hubs"): Promise<Spans> {
-  // Check the root and HEAD in one process on every call. --revs-only prints no revision
-  // when the repo has no commits yet.
-  const [head] = (await revParseAtRoot(repoDir, ["--revs-only", "HEAD"])) ?? [];
+  const head = await headAt(repoDir);
   if (head === undefined) {
     return new Map();
   }

@@ -1,5 +1,6 @@
 import {
   CommandError,
+  connectionRefusal,
   draftPublishApproval,
   draftsIn,
   findApp,
@@ -138,8 +139,10 @@ export async function writePreview(
   if (name.startsWith("mcp.")) {
     return mcpPreview(as, name, input);
   }
+  const refusal = await connectionRefusal(as, name, Object.fromEntries(fieldsOf(input)));
   return {
     ...(await appNames(as, input)),
+    ...(refusal === undefined ? {} : { refusal }),
     summary: detail === "names" ? undefined : await publishSummary(as, name, input),
   };
 }
