@@ -40,7 +40,7 @@ import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
-import type { RunAsk } from "./sandbox/protocol.ts";
+import type { RunAsk, ScriptCall } from "./sandbox/protocol.ts";
 import type { Sandbox } from "./sandbox/sandbox.ts";
 import type { WebReader } from "./web/reader.ts";
 
@@ -202,6 +202,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly sandboxUnavailable?: "no_image" | "no_runtime" | undefined;
   /** Exact calls from a successful script, for approval before model-facing masking. */
   readonly onCodeAsks?: (asks: readonly RunAsk[]) => void;
+  /**
+   * Told of each call a script made that worked, as it happens, so its effects aren't lost when the
+   * script fails later. The script waits for it.
+   */
+  readonly onScriptCall?: (call: ScriptCall) => Promise<void>;
   /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */
   readonly web?: WebReader | undefined;
   /**

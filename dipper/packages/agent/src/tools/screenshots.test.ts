@@ -66,7 +66,7 @@ async function customWrites(options: { textOnly?: boolean; crash?: boolean } = {
 
 it("preserves the successful edit if the screenshot fails", async () => {
   const { text } = await customWrites({ crash: true });
-  expect(text).toContain("Draft screenshot unavailable");
+  expect(text).toMatch(/Draft screenshot of \S+ unavailable/u);
   expect(text).toContain('"version":2');
 });
 

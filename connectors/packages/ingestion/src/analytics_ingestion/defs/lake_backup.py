@@ -67,13 +67,18 @@ def build_definitions(config: ClientConfig, env: Mapping[str, str]) -> dg.Defini
     schedules = [
         dg.ScheduleDefinition(
             job=job,
+            description=description,
             cron_schedule=cron,
             execution_timezone="UTC",
             default_status=dg.DefaultScheduleStatus.RUNNING,
         )
-        for job, cron in (
-            (lake_backup, env[SCHEDULE]),
-            (lake_backup_freshness, "15 * * * *"),
+        for job, cron, description in (
+            (lake_backup, env[SCHEDULE], "Back up the DuckLake catalog and files."),
+            (
+                lake_backup_freshness,
+                "15 * * * *",
+                "Check that the latest completed DuckLake backup is recent enough.",
+            ),
         )
     ]
     return dg.Definitions(

@@ -2,7 +2,8 @@
 // tests.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { doneLine, fakeSandbox } from "../sandbox/fake.ts";
+import type { FakeCube } from "../cube/fake.ts";
+import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
 import type { AnalysisResult } from "./schema.ts";
 
@@ -42,5 +43,61 @@ export function statisticsSandbox(reply: () => unknown, received: unknown[]): Sa
   return fakeSandbox(async (run) => {
     received.push(requestOf(await run.read()));
     run.write(doneLine({ answer: JSON.stringify(reply()) }));
+  });
+}
+
+/** A call a made-up script makes. */
+export interface ScriptStep {
+  readonly command: string;
+  readonly input: object;
+}
+
+/**
+ * A sandbox for a chat's tests. A run of the code "pass" makes these calls, then answers or fails
+ * with `error`. Any other run is a statistic's, which gets `statistic`.
+ */
+export function chatSandbox(
+  steps: readonly ScriptStep[],
+  { error, statistic = analysisFixture() }: { error?: string; statistic?: AnalysisResult } = {},
+): Sandbox {
+  return fakeSandbox(async (run) => {
+    const start: unknown = JSON.parse((await run.read()) ?? "null");
+    if (!Value.Check(Start, start) || start.code !== "pass") {
+      run.write(doneLine({ answer: JSON.stringify(statistic) }));
+      return;
+    }
+    for (const { command, input } of steps) {
+      run.write(callLine(command, input));
+      await run.read();
+    }
+    run.write(doneLine(error === undefined ? { answer: "Done." } : { error }));
+  });
+}
+
+/** Steps that run a statistic this many times, with the days each reads queued on the fake Cube. */
+export function trendSteps(cube: FakeCube, times = 1): ScriptStep[] {
+  const day = "orders.ordered_at";
+  cube.members.set("everyone", [
+    { name: "orders.count", kind: "measure", type: "number" },
+    { name: day, kind: "dimension", type: "time" },
+  ]);
+  const series = {
+    annotation: {
+      measures: { "orders.count": { type: "number", title: "Orders" } },
+      dimensions: {},
+      timeDimensions: { [`${day}.day`]: { type: "time", title: "Day", granularity: "day" } },
+    },
+    data: Array.from({ length: 9 }, (_, i) => ({
+      "orders.count": i + 1,
+      [`${day}.day`]: `2025-11-0${String(i + 1)}T00:00:00.000`,
+    })),
+  };
+  const query = {
+    measures: ["orders.count"],
+    timeDimensions: [{ dimension: day, granularity: "day" }],
+  };
+  return Array.from({ length: times }, () => {
+    cube.replies.push(series);
+    return { command: "stats.trend", input: { query, value: "orders.count" } };
   });
 }

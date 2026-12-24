@@ -76,6 +76,8 @@ export const AgentEvent = Type.Union([
     ...ToolDisplay.properties,
     /** True when the command changes something, so the page reads again what it shows. */
     wrote: Type.Optional(Type.Literal(true)),
+    /** The commands a code run ran that changed something, even when its script then failed. */
+    changed: Type.Optional(Type.Array(Type.String())),
     callId: Type.String(),
     tool: Type.String(),
     ok: Type.Boolean(),

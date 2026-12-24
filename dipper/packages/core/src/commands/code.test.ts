@@ -5,7 +5,15 @@ import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context, Surface } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import type { RunAsk } from "../sandbox/protocol.ts";
+import type { RunAsk, ScriptCall } from "../sandbox/protocol.ts";
+import { Answer } from "../apps/answer.ts";
+import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
+import { CHAT_STEPS } from "../chat-steps.ts";
+import { Screenshot } from "@dipper/contracts";
+import { AnalysisResult } from "../stats/schema.ts";
+import { KeyForm } from "../sources/schemas.ts";
+import { commandsOn } from "../registry.ts";
+import { ViewOpened, ViewSet } from "../web/view.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -60,6 +68,7 @@ beforeAll(async () => {
 async function script(command: string, surface: Surface, steps: readonly Step[], error?: string) {
   const replies: unknown[] = [];
   const asks: RunAsk[] = [];
+  const worked: ScriptCall[] = [];
   const sandbox = fakeSandbox(async (run) => {
     await run.read();
     for (const { command: name, input = {}, show } of steps) {
@@ -76,8 +85,12 @@ async function script(command: string, surface: Surface, steps: readonly Step[],
     onCodeAsks: (listed) => {
       asks.push(...listed);
     },
+    onScriptCall: async (call) => {
+      worked.push(call);
+      return Promise.resolve();
+    },
   };
-  return { envelope: await runCommand(command, { code: "pass" }, context), replies, asks };
+  return { envelope: await runCommand(command, { code: "pass" }, context), replies, asks, worked };
 }
 
 function refused(code: string, words: string) {
@@ -142,6 +155,68 @@ describe("a script's calls", () => {
       refused("unknown_command", "routine.list"),
       refused("unknown_command", "code.read"),
     ]);
+  });
+});
+
+describe("commands the chat follows with a step of its own", () => {
+  const alone = Object.entries(CHAT_STEPS).flatMap(([name, how]) =>
+    how === "alone" ? [name] : [],
+  );
+
+  it.each(alone)("refuses %s in a chat script, and says to call it by name", async (command) => {
+    const { replies } = await script("code.run", CHAT, [{ command }]);
+    expect(replies).toMatchObject([refused("forbidden", `Run ${command} as a call of its own.`)]);
+  });
+
+  it("still runs them in a script outside the chat", async () => {
+    const open = { command: "view.open", input: { page: "apps" } };
+    const { replies } = await script("code.run", MCP_WRITES, [open]);
+    expect(replies).toMatchObject([{ envelope: { ok: true, result: { title: "Apps" } } }]);
+  });
+
+  it("lists each one, and how a script keeps it", () => {
+    expect(CHAT_STEPS).toEqual({
+      "answer.show": "alone",
+      "draft.preview": "alone",
+      "source.key.form": "alone",
+      "view.open": "alone",
+      "view.screenshot": "alone",
+      "view.set": "alone",
+      "app.copy": "carried",
+      "app.create": "carried",
+      "app.custom.create": "carried",
+      "app.custom.edit": "carried",
+      "app.edit": "carried",
+      "app.workbook.create": "carried",
+      "stats.anomaly": "carried",
+      "stats.cluster": "carried",
+      "stats.compare": "carried",
+      "stats.correlate": "carried",
+      "stats.drivers": "carried",
+      "stats.trend": "carried",
+    });
+  });
+
+  // This finds a new command by its result type, so it catches one that returns a type listed here.
+  // It can't catch a command with a result type of its own that the chat checks for by hand: add
+  // that type here, and the command to CHAT_STEPS.
+  it("covers every command that returns something the chat shows, opens, or takes a picture of", () => {
+    const shows: ReadonlySet<unknown> = new Set([
+      ...[AnalysisResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
+    ]);
+    const chat = commandsOn({ name: "sandbox", within: CHAT });
+    const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);
+    expect(shown).toContain("app.edit");
+    expect(shown).toContain("stats.trend");
+    expect(shown.filter((name) => !Object.hasOwn(CHAT_STEPS, name))).toEqual([]);
+  });
+
+  it("hands on each call that worked, even when the script then fails", async () => {
+    const steps = [EDIT, { command: "app.get", input: { app: "no-such-app" } }];
+    const { envelope, worked } = await script("code.run", CHAT, steps, "Oops.");
+    expect(envelope).toMatchObject({ ok: false });
+    expect(worked).toMatchObject([{ command: "app.edit", input: EDIT.input }]);
+    expect(worked).toHaveProperty("0.result.id", "margins");
   });
 });
 
