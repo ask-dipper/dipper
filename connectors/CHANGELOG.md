@@ -14,6 +14,28 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- A person can now confirm that a source table is really empty. A load whose key
+  listing would delete every row of a table still deletes nothing, and it no
+  longer retries. When the listing is empty, the error names the new
+  `source_table_empty` job, which previews the rows and, once confirmed, reads
+  the source again and deletes them only if it is still empty
+  ([guide](packages/ingestion/docs/confirm-an-empty-table.md)). `contract.json`
+  lists the job under `drop_jobs`. Upgrade step: none. To confirm from Dipper,
+  upgrade Dipper Connectors first, then Dipper.
+
+- Fix: removing rows deleted at the source is now all or nothing on DuckDB and
+  DuckLake when a declared nested table does not exist yet. A failure partway
+  could remove nested rows and keep their parents. Upgrade step: none.
+
+- Fix: the listings that delete missing rows, Fairing's `response_ids` and
+  Postscript's `subscriber_ids`, now fail on an answer without its list, such as
+  an error sent with status 200. It was read as an empty list. A Postscript page
+  that has its paging fields but no list still counts as an empty day, except
+  while confirming an emptied table. The ordinary `responses` and `subscribers`
+  reads are unchanged by this. An empty page of Shopify order IDs that says more
+  follow now fails too, as does one of Postscript subscribers while confirming.
+  Upgrade step: none.
+
 - Breaking: a source audit with `calendar.rules: []` or every window disabled
   now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
   Upgrade step: if you use Dipper, update it first with the previous Connectors

@@ -1,7 +1,7 @@
 ---
 title: Troubleshoot a run
 for: developers
-commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query, schedule.status, schedule.run, stack.config]
+commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query, schedule.status, schedule.run, stack.config, source.table.empty.preview, source.table.empty.apply, source.table.empty.status]
 ---
 
 # Troubleshoot a run
@@ -42,6 +42,27 @@ published settings and run a test load. The test writes to a separate test
 area, so your live data and schedule aren’t touched. If a draft connector’s
 test fails, check that the tool’s address is on the approved list and that the
 key works, then fix the draft and test again.
+
+## A load says it could remove every row
+
+The load found no rows of a table at the source, so it stopped and deleted
+nothing. The wrong account looks the same as an empty table. If the reason says
+it lists keys, none of them loaded, the table isn’t empty and you can’t confirm
+it: check the account.
+
+1. Open the tool itself. Check that it’s the right account and that the table
+   is empty there.
+2. If it really is empty, a developer opens the failed run in **Data health**
+   and chooses **Count the rows to delete**. You can ask in chat instead.
+3. Read the source, the table and the number of rows, then choose **Delete
+   rows**. Dipper checks the tool again first and deletes nothing if a row came
+   back.
+4. Run the load again. Reports keep the old rows until it and the build after
+   it finish.
+
+**Warning:** Dipper can’t restore the rows it deletes. With an older Dipper
+Connectors, the failed run in **Data health** offers no count, and chat says the
+job is missing. Whoever hosts your workspace upgrades Dipper Connectors first.
 
 ## A table check failed
 

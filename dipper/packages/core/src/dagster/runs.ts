@@ -28,6 +28,7 @@ import { instant, ListedRun, runOf, taggedRuns } from "./job-runs.ts";
 import { BACKFILL_TAG, factsOf, queueOf, type QueueLimits, type TagLimit } from "./queue.ts";
 import type { Ask } from "./ask.ts";
 import { ENTRY, EventPage, FIRST_EVENTS, reportPages, type ReportEvent } from "./run-events.ts";
+import { emptiedIn } from "../loads/emptied.ts";
 import { detailsOf } from "./overview.ts";
 import { oneLine, raisedLine, runLog } from "./run-logs.ts";
 import { Nullable, tagValue } from "./reply.ts";
@@ -241,9 +242,11 @@ function reasonOf({ error, failureMetadata: reported }: ReportEvent): string | u
 /** The step that failed and what its job reported about the failure, or undefined for neither. */
 function whereOf({ stepKey, failureMetadata: reported }: ReportEvent): OneRun["failure"] {
   const details = detailsOf(reported?.metadataEntries ?? []);
+  const emptied = emptiedIn(details);
   const where = {
     ...(typeof stepKey === "string" ? { step: stepKey } : {}),
     ...(Object.keys(details).length > 0 ? { details } : {}),
+    ...(emptied === undefined ? {} : { emptied }),
   };
   return Object.keys(where).length > 0 ? where : undefined;
 }

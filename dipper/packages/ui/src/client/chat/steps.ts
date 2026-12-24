@@ -247,6 +247,15 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Started deleting a removed table's rows",
     "Starting to delete a removed table's rows",
   ],
+  "source.table.empty.preview": [
+    "Counted an emptied table's rows",
+    "Counting an emptied table's rows",
+  ],
+  "source.table.empty.apply": [
+    "Started clearing an emptied table",
+    "Starting to clear an emptied table",
+  ],
+  "source.table.empty.status": ["Checked an emptied table", "Checking an emptied table"],
   "source.data.remove": ["Started deleting a source's data", "Starting to delete a source's data"],
   "source.schedule.add": ["Gave a source a schedule", "Giving a source a schedule"],
   "source.pipe.draft": ["Saved a pipe's draft", "Saving a pipe's draft"],

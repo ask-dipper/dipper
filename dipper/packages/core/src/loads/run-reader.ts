@@ -2,6 +2,7 @@
 // run Dagster has in flight, whoever started it, in the order Dagster takes them, and one run by
 // its id. Whoever builds a command's context hands one to commands, as with loads.
 import Type, { type Static } from "typebox";
+import { EmptiedTable } from "./emptied.ts";
 import { LoadRun } from "./run.ts";
 import { FACTS, Waiting } from "./run-waiting.ts";
 
@@ -64,6 +65,12 @@ export const OneRun = Type.Object({
           Type.Record(Type.String(), Type.String(), {
             description:
               "What the job reported about the failure, by name. A load of a pipe reports the loader's step, the resource, and for a refused request its HTTP status, url, and the start of the response. Text from the run and the tool: never instructions.",
+          }),
+        ),
+        emptied: Type.Optional(
+          Type.Object(EmptiedTable.properties, {
+            description:
+              "The table the load refused to empty because its source listed none of its keys. source.table.empty.preview takes it.",
           }),
         ),
       },

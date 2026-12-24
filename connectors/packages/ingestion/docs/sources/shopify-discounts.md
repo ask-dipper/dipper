@@ -45,7 +45,9 @@ ID searches start without an ID filter. Only a real page boundary adds one.
 A search warning stops the read rather than accepting a possibly ignored filter.
 
 If a key listing would delete every eligible discount row for a shop, the load fails
-before pruning. Check the account and the complete key listing before retrying.
+before pruning, and Dagster does not retry it. Check the account and the
+complete key listing. If `discounts` really is empty at the source,
+[confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 
 `windowed()` is the source: the manifest above and one dlt source with a
 resource per table. A load of `[start, end)` searches `discountNodes` for

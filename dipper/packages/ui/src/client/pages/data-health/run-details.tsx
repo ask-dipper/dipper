@@ -12,6 +12,8 @@ import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "../../components/as-of-time.tsx";
+import type { EmptyTableCommands } from "../../stack-api.ts";
+import { EmptyTable } from "./empty-table.tsx";
 import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
 
 /** What the details read and do about one run. */
@@ -19,6 +21,8 @@ export interface RunActions {
   readonly getRun: (run: string) => Promise<OneRun>;
   /** Unset for someone who may not cancel runs. */
   readonly cancelRun?: ((run: string) => Promise<unknown>) | undefined;
+  /** Unset for someone who may not confirm that a table is empty. */
+  readonly emptyTable?: EmptyTableCommands | undefined;
   /** Called once a run was canceled, so the page reads the runs again. */
   readonly changed: () => void;
   readonly sampleRetry?: SampleRetry | undefined;
@@ -89,8 +93,11 @@ function Ran({ run, clock }: { readonly run: PastRun; readonly clock: Clock }): 
 export function Reason({
   id,
   getRun,
+  children,
 }: {
   readonly id: string;
+  /** What a person can do about it, below the reason. */
+  readonly children?: (run: OneRun) => ReactNode;
   readonly getRun: RunActions["getRun"];
 }): ReactNode {
   const one = useLoad(
@@ -112,9 +119,12 @@ export function Reason({
   }
   const reason = one.value.reason;
   return (
-    <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-[12.5px] break-words text-bad">
-      {reason ?? "Dagster gave no reason. Ask Dipper in the chat to read this run’s log."}
-    </p>
+    <>
+      <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-[12.5px] break-words text-bad">
+        {reason ?? "Dagster gave no reason. Ask Dipper in the chat to read this run’s log."}
+      </p>
+      {children?.(one.value)}
+    </>
   );
 }
 
@@ -228,7 +238,16 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
       {run.waiting === undefined ? null : (
         <p className="text-[12.5px] text-fg-2">{run.waiting.why}</p>
       )}
-      {run.status === "failed" ? <Reason id={run.id} getRun={actions.getRun} /> : null}
+      {run.status === "failed" ? (
+        <Reason id={run.id} getRun={actions.getRun}>
+          {(failed) => {
+            const at = failed.failure?.emptied;
+            return at === undefined || actions.emptyTable === undefined ? null : (
+              <EmptyTable at={at} api={actions.emptyTable} changed={actions.changed} />
+            );
+          }}
+        </Reason>
+      ) : null}
       {actions.sampleRetry?.failedRun === run.id ? (
         <RetrySampleRun retry={actions.sampleRetry} />
       ) : null}

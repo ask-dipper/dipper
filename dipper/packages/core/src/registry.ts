@@ -229,6 +229,11 @@ import {
   sourceTableOptions,
   sourceTableRemove,
 } from "./commands/source-table.ts";
+import {
+  sourceTableEmptyApply,
+  sourceTableEmptyPreview,
+  sourceTableEmptyStatus,
+} from "./commands/source-table-empty.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { docsCommands } from "./commands/docs.ts";
@@ -488,6 +493,9 @@ export const commands: readonly Command[] = [
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,
+  sourceTableEmptyPreview,
+  sourceTableEmptyApply,
+  sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
   sourceScheduleAdd,
