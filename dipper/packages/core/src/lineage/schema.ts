@@ -46,7 +46,12 @@ export const LineageDagsterMeta = Type.Object({
     Type.String({ description: "Latest materialization time as an ISO instant." }),
   ),
   lastRunId: Type.Optional(Type.String({ description: "Run ID of the latest materialization." })),
-  rowCount: Type.Optional(Type.Integer({ description: "Row count reported on the latest build." })),
+  rowCount: Type.Optional(
+    Type.Integer({
+      description:
+        "Rows the latest build reported. For a raw table, the rows that load wrote, not the table's size.",
+    }),
+  ),
 });
 export type LineageDagsterMeta = Static<typeof LineageDagsterMeta>;
 

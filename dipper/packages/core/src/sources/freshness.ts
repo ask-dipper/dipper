@@ -4,7 +4,9 @@ import Type, { type Static } from "typebox";
 
 /** One source and how far its data is known to be complete. */
 const SourceFreshness = Type.Object({
-  source: Type.String({ description: "The source's name, such as shopify.orders." }),
+  source: Type.String({
+    description: "The source's name, such as shopify_orders or veracore.<connection>.",
+  }),
   completeUntil: Type.Optional(
     Type.String({
       description:

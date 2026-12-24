@@ -93,7 +93,7 @@ steps above.
 
 The pinned **app** determines the settings names, independently of `TOOLKIT_VERSION`.
 An updated checkout can restart an older app with its existing `pipelines/pipelines.env`
-and `DIPPER_CONNECTORS_*` settings. Leave them in place until you upgrade that workspace’s
+and `DIPPER_PIPELINES_*` settings. Leave them in place until you upgrade that workspace’s
 app. No warehouse objects, source names or numbered connector pins change.
 
 When moving the app to a release that uses Dipper Connectors, update the checkout
@@ -105,8 +105,8 @@ that runs `pnpm client:restart` and keep the previous settings and images for ro
    `pipelines.env` inside it to `connectors.env`. Don't overwrite an existing folder.
    Preserve ownership and permissions. Update paths into the renamed folder, including
    `SOURCE_SETTINGS_HOST_DIR`, `DIPPER_SOURCE_SETTINGS_DIR` and any password file paths.
-3. Rename `DIPPER_CONNECTORS_CONTRACT` to `DIPPER_CONNECTORS_CONTRACT` and, if set,
-   `DIPPER_CONNECTORS_CHANGELOG` to `DIPPER_CONNECTORS_CHANGELOG`. Leave the contract
+3. Rename `DIPPER_PIPELINES_CONTRACT` to `DIPPER_CONNECTORS_CONTRACT` and, if set,
+   `DIPPER_PIPELINES_CHANGELOG` to `DIPPER_CONNECTORS_CHANGELOG`. Leave the contract
    pointed at `toolkit/current/contract.json`. If you set the changelog path by hand,
    use `connectors/CHANGELOG.md` in the updated checkout. Update any scripts reading
    `stack.get` to use `connectors` instead of `pipelines`.
@@ -133,14 +133,14 @@ keeps running it with the images it has, so keep those images. In this order:
    toolkit 2.1 stops at 6.0.0 for `raw_upgrade`, with the Dipper it has now. Then build the images
    and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)).
 3. Run `pnpm client:restart <client>`. It no longer reads the archived checkout or
-   `DIPPER_CONNECTORS_DIR`, and puts the pinned toolkit's contract in the client's data folder.
+   `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
 4. In the client's `.env`, set `DIPPER_CONNECTORS_CONTRACT` to the full path of
    `toolkit/current/contract.json` in that folder
    ([Fill in the client's `.env`](#fill-in-the-clients-env)). `pnpm dipper` and `pnpm web` run by
    hand read this setting, which may still name a file in the old checkout.
 5. Move any settings or secret files out of the old checkout, and change every path in `.env` and
    `connectors.env` that names it. If you changed `connectors.env`, restart again.
-6. Remove the old checkout and `DIPPER_CONNECTORS_DIR`.
+6. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
 
 To move to a newer toolkit later, build its images from this repo, change the pin, and restart.
 
