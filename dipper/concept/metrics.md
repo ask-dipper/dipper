@@ -263,7 +263,7 @@ dipper draft.publish '{"kind":"dimension","name":"orders.ordered_at","version":1
 A developer or the support account changes a cube's own title, description, icon, date, sources, and [lookups](#lookups), the mart and table it reads, and its key, for a cube added from Dipper or written by hand.
 
 ```sh
-dipper cube.change '{"cube":"orders","title":"Orders","date":"ordered_at","sources":["shopify.orders"]}'
+dipper cube.change '{"cube":"orders","title":"Orders","date":"ordered_at","sources":["shopify_orders"]}'
 dipper cube.change '{"cube":"orders","icon":"shopping-cart"}'
 ```
 

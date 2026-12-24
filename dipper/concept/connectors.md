@@ -59,7 +59,7 @@ Asked to remove a source and everything made on it, "remove the Item Master shee
 
 - **From the contract, never the warehouse.** Dipper Connectors' `contract.json` lists the staging tables it builds for each source, the tables a client's dbt models read. Dipper reads that list, so it says what a source's loads build, not what has arrived: `load.list` says when a load last ran.
 - **By source, by word, or all.** With no input it names every source's tables. With a source it gives each table's columns. With a word it gives the tables and columns whose name holds it, across sources. Each source says whether `client.yaml` turns it on.
-- **Names and types only.** No row, description, or personal-data mark: the contract carries none yet. A client's own pipes aren't listed: their tables are in the dbt sources file their publish wrote. Nor are the tables a person names, such as Google Sheets tabs: `source.declare` declares those ([below](#declaring-raw-tables)). What a load really wrote is a look at its raw tables ([below](#looking-at-raw-tables)).
+- **Names, types and personal-data marks only.** No row or description. The mark is the one Dipper Connectors reviewed, and a toolkit from before it published marks shows none. A client's own pipes aren't listed: their tables are in the dbt sources file their publish wrote. Nor are the tables a person names, such as Google Sheets tabs: `source.declare` declares those ([below](#declaring-raw-tables)). What a load really wrote is a look at its raw tables ([below](#looking-at-raw-tables)).
 - **One shape for a page.** A page that lists each connector's tables reads the same answer.
 
 ### Looking at raw tables

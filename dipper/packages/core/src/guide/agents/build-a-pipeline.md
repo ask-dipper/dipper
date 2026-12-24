@@ -67,9 +67,9 @@ How to work:
    saved work, explain the failure, and don't publish or declare it again to restart.
 6. Ask in one set for only the business choices not already answered. For example: what one
    row represents, what an ID identifies, how amounts or dates are defined, which fields hold
-   personal data, which numbers are wanted, and who should see them. Ask who owns a new model
-   only if the project doesn't already name an owner. Do not guess or ask again at the next
-   layer. If a later check reveals a new decision, ask then.
+   personal data (unless `source.tables` marks them with `pii`), which numbers are wanted, and
+   who should see them. Ask who owns a new model only if the project doesn't already name an
+   owner. Do not guess or ask again at the next layer. If a later check reveals a new decision, ask then.
    A raw table that no library tool cleans, such as a Google Sheets tab, needs a declared
    source and a staging model before the mart. If needed, `source.declare` returns the exact
    expression, staging name, and folder. Use that expression in staging, not in the mart.

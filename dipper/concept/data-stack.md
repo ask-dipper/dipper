@@ -159,7 +159,7 @@ When `client.yaml` turns on automatic builds, Dipper Connectors queues one `dbt 
 
 ## Changing dbt models
 
-Built: `dbt.draft`, `dbt.get`, `dbt.edit`, the dbt kind of `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`, and `draft.discard`, and `dbt.remove`. Not built yet: a cube drafted on a scratch build, and keeping a flag on a column read from a staging column flagged as personal data, which Dipper can't yet trace.
+Built: `dbt.draft`, `dbt.get`, `dbt.edit`, the dbt kind of `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`, and `draft.discard`, and `dbt.remove`. Not built yet: a cube drafted on a scratch build, and, in a model, keeping a flag on a column read from a staging column flagged as personal data, which Dipper can't yet trace. A [snapshot](#snapshots) of a staging table keeps the flags Dipper Connectors publishes.
 
 Dipper will create, change, and remove the client's own dbt models, so a number with no mart yet can get one from the chat. It writes the files and Dipper Connectors' Dagster runs them, so Dipper still never runs dbt or holds the warehouse's write login, and reads a mart's rows only through Cube.
 

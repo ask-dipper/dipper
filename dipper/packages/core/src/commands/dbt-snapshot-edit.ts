@@ -78,7 +78,7 @@ export const dbtSnapshotEdit = defineCommand({
       checkCols: columns,
       description: `Compare ${columns.join(", ")} in ${snapshot}.`,
     };
-    const { files } = await snapshotFilesOf(context.repoDir, draft);
+    const { files } = await snapshotFilesOf(context, draft);
     const saved = await saveRuled(context, SNAPSHOT_DRAFTS, {
       name: snapshot,
       files,

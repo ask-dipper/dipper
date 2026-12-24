@@ -129,7 +129,7 @@ interface ColumnsTableProps {
 
 /**
  * The columns, one to a row. What each holds and what dbt checks have a column of their own only
- * where something says so: Dipper Connectors publishes a cleaned table's names and types and no more.
+ * where something says so: Dipper Connectors publishes a cleaned table's names, types and personal data and no more.
  */
 export function ColumnsTable({ columns, marks = {} }: ColumnsTableProps): ReactNode {
   const described = columns.some(({ description }) => description !== undefined);

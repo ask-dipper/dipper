@@ -42,14 +42,22 @@ const Column = Type.Object(
   {
     name: ColumnName,
     description: Type.String({ minLength: 1, description: "What the column holds." }),
-    pii: Type.Boolean({
-      description:
-        "Whether the column holds personal data, such as a name or an email. Every column needs the decision.",
-    }),
+    pii: Type.Optional(
+      Type.Boolean({
+        description:
+          "Whether the column holds personal data, such as a name or an email. Every column needs the decision, from here, the watched table's YAML, or the mark source.tables gives a cleaned table's column. A column that mark says is personal stays personal: leave pii out, or give true. True is allowed on any column.",
+      }),
+    ),
   },
   { additionalProperties: false },
 );
-export type SnapshotColumn = Static<typeof Column>;
+
+/** A column as the snapshot's YAML describes it, with its pii decision made. */
+export interface SnapshotColumn {
+  readonly name: string;
+  readonly description: string;
+  readonly pii: boolean;
+}
 
 export const SnapshotDraft = Type.Object(
   {
@@ -78,7 +86,7 @@ export const SnapshotDraft = Type.Object(
       Type.Array(Column, {
         maxItems: 300,
         description:
-          "Columns of the watched table its YAML doesn't describe, or describes without a pii decision, each with its description and pii. One by the name of a described column replaces it.",
+          "Columns of the watched table its YAML doesn't describe, or describes without a pii decision, each with its description and pii. The columns source.tables marks as personal in a cleaned table must all be here, each with its description. One by the name of a described column replaces it.",
       }),
     ),
   },
