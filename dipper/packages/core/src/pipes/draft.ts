@@ -88,7 +88,8 @@ const hasKey = (resource: Record<string, unknown>, field: string): boolean => {
 
 /**
  * A merge with no key to match rows on, which appends them all again at every load. dlt's scd2
- * strategy compares whole rows, so it needs none.
+ * strategy compares whole rows, so it needs none. A key given only as a hint under `columns` would
+ * merge, but Dipper Connectors refuses it.
  */
 function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): string | undefined {
   const keyless = resources.find((resource) => {
@@ -105,7 +106,7 @@ function mergeProblem({ resources, resource_defaults: defaults }: PipeDraft): st
   });
   return keyless === undefined
     ? undefined
-    : `${keyless.name} merges, so it needs a primary_key to match rows on.`;
+    : `${keyless.name} merges, so it needs a primary_key to match rows on. If its key is under columns, move it to the resource under the same name.`;
 }
 
 /** What breaks Dipper Connectors' rules for a pipe, in words, or none. */

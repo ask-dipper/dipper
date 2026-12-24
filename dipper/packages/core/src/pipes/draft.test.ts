@@ -38,12 +38,16 @@ describe("a sign-in outside client.auth", () => {
 });
 
 describe("a merge", () => {
-  const refused = ["tickets merges, so it needs a primary_key to match rows on."];
+  const refused = [
+    "tickets merges, so it needs a primary_key to match rows on. If its key is under columns, move it to the resource under the same name.",
+  ];
   const merge = { name: "tickets", endpoint: "tickets", write_disposition: "merge" };
 
   test("needs a key, its own or the defaults'", () => {
     expect(pipeProblems(draft({ resources: [merge] }))).toEqual(refused);
     expect(pipeProblems(draft({ resources: [{ ...merge, primary_key: [] }] }))).toEqual(refused);
+    const hinted = { ...merge, columns: { id: { primary_key: true } } };
+    expect(pipeProblems(draft({ resources: [hinted] }))).toEqual(refused);
     expect(pipeProblems(draft({ resources: [{ ...merge, primary_key: "id" }] }))).toEqual([]);
     expect(
       pipeProblems(draft({ resources: [merge], resource_defaults: { primary_key: "id" } })),

@@ -67,53 +67,24 @@ class TickDays:
         return _spans(self.keys, first, repair, before)
 
 
-def _resume_window_start(
-    instance: dg.DagsterInstance,
-    window: tuple[str | None, Sequence[str]],
-    key: dg.AssetKey,
-) -> str | None:
-    """Earliest day in ``window[1][:-1]`` where recovery for ``key`` starts:
-    ``window[1][0]`` when ``window[0]`` materialized, or when ``key`` has
-    started loading (materialized in ``window[1]``, including today) and either
-    ``window[0] is None`` (``history_start``) or an earlier partition
-    materialized; else its earliest materialized day in ``window[1][:-1]``. Any
-    materialized predecessor counts as started while ``gap_free()`` still
-    withholds coverage past an incomplete predecessor."""
-    preceding, span = window
-    recent = span[:-1]
-    materialized = instance.get_materialized_partitions(key)
-    if preceding is not None and preceding in materialized:
-        return recent[0]
-    started = [part for part in materialized if span[0] <= part <= span[-1]]
-    if not started:
-        return None
-    if preceding is None or any(part < span[0] for part in materialized):
-        return recent[0]
-    prior = [part for part in started if part <= recent[-1]]
-    return min(prior) if prior else None
-
-
 def _asset_resume_day(
     instance: dg.DagsterInstance,
     daily: dg.DailyPartitionsDefinition,
     window: tuple[str | None, Sequence[str]],
     key: dg.AssetKey,
 ) -> str | None:
-    """Earliest day in ``window[1][:-1]`` that ``key`` still needs once it has
-    started in ``window[1]``, or None when nothing before today needs recovery."""
-    _, span = window
-    recent = span[:-1]
-    if not recent:
+    """The first incomplete day of the look-back before today, from the first
+    day ``key`` loaded, or from the look-back's first day when it starts at
+    ``history_start``. None when ``key`` loaded no day from the one before the
+    look-back through today."""
+    preceding, span = window
+    loaded = instance.get_materialized_partitions(key)
+    if not any((preceding or span[0]) <= day <= span[-1] for day in loaded):
         return None
-    start = _resume_window_start(instance, window, key)
-    if start is None:
-        return None
-    candidates = [day for day in recent if day >= start]
+    start = span[0] if preceding is None else min(loaded)
+    candidates = [day for day in span[:-1] if day >= start]
     complete = complete_days(instance, daily, key, candidates)
-    for day in candidates:
-        if day not in complete:
-            return day
-    return None
+    return next((day for day in candidates if day not in complete), None)
 
 
 def _lookback_start(
