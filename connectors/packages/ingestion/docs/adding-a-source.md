@@ -106,7 +106,9 @@ Every source also needs:
   opens `kit.windowed.pipeline(source.name, env)` and writes through
   `kit.writes.open_writes` (see [Write policy](#write-policy)).
 - A declaration module under `packages/client-config/src/analytics_client_config/sources/`
-  with its lane, schema, and whether its connector takes named connections
+  with its lane and a comment giving the reason for it
+  ([ADR 0040](../../../docs/adrs/0040-schedule-sources-by-lane.md)), its schema,
+  and whether its connector takes named connections
   ([ADR 0069](../../../docs/adrs/0069-give-named-connections-to-connectors.md));
   `SOURCE_NAMES`, `CONNECTORS`, `CONNECTION_CONNECTORS`, and `Sources.enabled`
   follow from the discovered declarations. A declaration whose block needs

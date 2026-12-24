@@ -13,6 +13,8 @@ the named jobs of [0061](0061-delete-data-through-named-jobs.md).
 [0071](0071-list-and-drop-a-connections-tables-one-way.md) replaces the
 `sheets` list with `tables` and `google_sheets_tab_drop` with
 `source_table_drop`.
+[0081](0081-give-each-google-sheets-tab-its-own-job.md) gives each tab its own
+job, so a tab that is gone fails only its own load, not the connection's.
 
 ## Context
 

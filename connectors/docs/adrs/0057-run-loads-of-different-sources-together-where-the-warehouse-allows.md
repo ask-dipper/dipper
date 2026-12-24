@@ -8,6 +8,8 @@ Amended by [0059](0059-run-ducklake-loads-together.md), which gives a DuckLake
 target four runs at once too, and by
 [0060](0060-check-a-drafts-rules-beside-any-run.md), which adds a rules lane
 and gives each kind of warehouse its own instance file.
+Amended by [0106](0106-make-loads-that-share-an-api-budget-take-turns.md):
+loads that share an upstream API budget also take turns.
 Accepted on 2026-11-22 by the owner, after an hourly load of one source waited
 behind a five-minute load of another on a Snowflake client. Supersedes
 [0054](0054-run-a-check-beside-a-load-where-the-warehouse-allows.md), whose

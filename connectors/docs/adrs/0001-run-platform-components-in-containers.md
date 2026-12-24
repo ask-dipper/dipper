@@ -5,6 +5,8 @@ Date: 2026-10-07
 ## Status
 
 Accepted. Amended on 2026-12-23: the platform scripts need Python on the host.
+[0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 

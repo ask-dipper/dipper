@@ -7,6 +7,8 @@ Date: 2026-10-07
 Accepted. Extended by
 [0097](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md), which moves
 the platform into a folder of the Dipper repository.
+[0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 

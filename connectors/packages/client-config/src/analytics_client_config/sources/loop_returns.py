@@ -55,6 +55,8 @@ def _schema(rules: Rules) -> Schema:
 SOURCE = SourceDeclaration(
     name="loop_returns",
     connector="loop_returns",
+    # An hourly refresh reads only what changed since the last one, but a page
+    # of Loop's list can take over a minute.
     lane="hourly",
     parse=_parse,
     schema=_schema,

@@ -7,6 +7,8 @@ Date: 2026-11-21
 Accepted on 2026-11-21, as part of the design for adding a source from Dipper
 that the owner approved.
 Amended by [0048](0048-publish-the-shape-of-each-source-block.md), which also describes the source block in `client.yaml`.
+Extended by [0091](0091-encrypt-source-settings-for-ingestion.md), which lets
+ingestion read encrypted settings files.
 
 ## Context
 

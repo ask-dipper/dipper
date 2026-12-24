@@ -8,6 +8,15 @@ Accepted by the owner on 2026-11-12.
 Deprecates [0014](0014-govern-metrics-with-cube-core.md) and
 [0034](0034-serve-dashboards-with-metabase-through-cube.md) until a later
 record brings a metrics or dashboard layer back.
+Also removes the Cube parts of [0001](0001-run-platform-components-in-containers.md),
+[0002](0002-operate-services-with-docker-compose.md),
+[0007](0007-use-a-monorepo.md),
+[0009](0009-use-python-for-data-pipelines.md),
+[0011](0011-organize-data-in-medallion-layers.md),
+[0012](0012-orchestrate-assets-with-dagster.md),
+[0013](0013-transform-data-with-dbt-core.md),
+[0022](0022-publish-marts-through-forward-only-transformation-layers.md) and
+[0028](0028-develop-locally-before-shared-snowflake-release.md).
 Narrowed by [0049](0049-run-a-clients-own-pipes-from-its-repository.md): clients may bring their own pipes.
 
 ## Context

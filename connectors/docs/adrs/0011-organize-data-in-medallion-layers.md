@@ -4,7 +4,11 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. Extended by
+[0022](0022-publish-marts-through-forward-only-transformation-layers.md), which
+sets the layers a mart is built through.
+[0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 

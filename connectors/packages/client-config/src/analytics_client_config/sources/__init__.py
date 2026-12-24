@@ -37,6 +37,7 @@ class SourceDeclaration[T]:
 
     name: str
     connector: str
+    # Each connector's module gives the reason in a comment (ADR 0040).
     lane: Lane
     parse: Callable[[Reader, Rules], T]
     schema: Callable[[Rules], Schema]

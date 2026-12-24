@@ -9,7 +9,9 @@ Google Sheets has had since 2026-12-02, instead of returning to one job per
 connection. Amends [0058](0058-sources-are-orchestrator-agnostic.md),
 [0067](0067-let-any-source-have-named-connections.md) and
 [0069](0069-give-named-connections-to-connectors.md) for a source that
-declares a job per table.
+declares a job per table. Amends
+[0068](0068-name-a-google-sheets-tab-by-its-id.md): one missing tab no longer
+fails the connection's other tabs.
 
 ## Context
 

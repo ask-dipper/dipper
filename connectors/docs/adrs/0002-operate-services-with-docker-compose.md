@@ -4,7 +4,8 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. [0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 

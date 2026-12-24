@@ -78,6 +78,8 @@ def _schema(rules: Rules) -> Schema:
 SOURCE = SourceDeclaration(
     name="extensiv",
     connector="extensiv",
+    # Every refresh rereads yesterday's and today's orders, their billing and
+    # receipts, and all of the customer's stock.
     lane="daily",
     parse=_parse,
     schema=_schema,

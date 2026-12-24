@@ -66,11 +66,19 @@ the dbt project's relations and generated docs. A build cannot replace a
 staging relation between the ownership check and deletion, or commit while
 old snapshots expire.
 
+Loads that draw on one upstream quota declare the `analytics/api-budget` run
+tag with the same value, from `api_budget` in their source declarations. The
+coordinator admits one run per value at a time, even when the runs write
+different datasets. The ShopifyQL reports share `shopifyql` and the Meta Ads
+sources share `meta-ads`
+([ADR 0106](../../docs/adrs/0106-make-loads-that-share-an-api-budget-take-turns.md)).
+
 Declare these tags in the owning package; instance configuration stays
 source-agnostic. Queue priorities determine which waiting run goes next,
 but do not preempt running work. Long snapshots can still delay other runs.
 
-In this stack the queued coordinator serializes competing Shopify loads.
+In this stack the exclusive-resource and API-budget tags serialize competing
+Shopify loads: two loads of one dataset, or two ShopifyQL reports.
 The source itself takes a window and tables and holds no Dagster lock; an
 independent caller must serialize its own writes
 ([ADR 0058](../../docs/adrs/0058-sources-are-orchestrator-agnostic.md)).

@@ -77,6 +77,8 @@ def _schema(rules: Rules) -> Schema:
 SOURCE = SourceDeclaration(
     name="snowflake",
     connector="snowflake",
+    # One query per table on the connection's warehouse, which bills while it
+    # runs; vendor shares such as Heap's update a few times a day at most.
     lane="daily",
     parse=_parse,
     schema=_schema,
