@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from dipper_data_core.statistics import INVALID, analyze, answer
+from dipper_data_core.statistics import analyze
 from dipper_data_core.statistics.ranks import mann_whitney
 from dipper_data_core.statistics.schema import Request
 from scipy import signal, stats
@@ -25,17 +25,39 @@ def test_mann_whitney_matches_scipy(left: int, right: int) -> None:
         np.testing.assert_array_equal(values, before)
 
 
-def test_constant_numeric_columns_keep_the_generic_error() -> None:
-    comparison = Request(method="compare", rows=[{"n": 4}] * 9, baseline=[{"n": 4}] * 12, value="n")
-    drivers = Request(
-        method="drivers",
-        rows=[{"group": n < 30, "orders": 4} for n in range(60)],
-        group="group",
-        group_value=True,
-        traits=["orders"],
+@pytest.mark.parametrize(("now", "before"), [(9, 12), (8, 8), (8, 40)])
+def test_equal_constants_compare_as_no_difference(now: int, before: int) -> None:
+    request = Request(
+        method="compare",
+        rows=[{"n": 49.9}] * now,
+        baseline=[{"n": 49.9}] * before,
+        value="n",
+        value_title="Order value",
     )
-    for request in (comparison, drivers):
-        assert answer(request.model_dump_json()) == INVALID
+    result = analyze(request)
+    assert result.verdict == (
+        "Order value averaged the same in both, because every value is the same."
+    )
+    assert result.confidence.label == "No difference"
+    assert result.confidence.p_value == 1
+    assert result.strength.value == 0
+    row = result.table.rows[0]
+    assert (row["difference"], row["lower"], row["upper"]) == (0, 0, 0)
+
+
+def test_a_constant_numeric_trait_sets_no_group_apart() -> None:
+    result = analyze(
+        Request(
+            method="drivers",
+            rows=[{"group": n < 30, "orders": 4, "spend": n} for n in range(60)],
+            group="group",
+            group_value=True,
+            traits=["orders", "spend"],
+        )
+    )
+    assert [row["trait"] for row in result.table.rows] == ["spend", "orders"]
+    assert result.table.rows[1]["effect"] == 0
+    assert result.table.rows[1]["p_value"] == 1
 
 
 @pytest.mark.parametrize("lag", [-3, 0, 5])

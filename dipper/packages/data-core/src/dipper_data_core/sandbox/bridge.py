@@ -5,62 +5,62 @@ An error in the script ends the run with its traceback, which Dipper hands back 
 """
 
 import io
-import logging
 import runpy
 import sys
 import tempfile
 import traceback
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, override
+from typing import IO, TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
     from types import TracebackType
 
 from dipper_data_core.sandbox import client
-from dipper_data_core.sandbox.pipe import Done, End, Pipe
-
-type ExcInfo = (
-    tuple[type[BaseException], BaseException, TracebackType | None] | tuple[None, None, None]
-)
+from dipper_data_core.sandbox.pipe import Done, End, Pipe, sendable
 
 # The most of what a script printed that goes back, so a loop of prints can't fill the reply.
 PRINTED_LIMIT = 100_000
 
-logger = logging.getLogger("dipper.sandbox")
 
-
-def _clipped(text: str) -> str:
+def _clipped(raw: str) -> str:
+    text = sendable(raw)
     if len(text) <= PRINTED_LIMIT:
         return text
     return text[:PRINTED_LIMIT] + f"\n[Printed {len(text):,} characters; the rest is cut.]"
 
 
-class _ScriptTraceback(logging.Formatter):
-    """A traceback from the script's own first frame, without the bridge's and runpy's."""
+class _Ending:
+    """Puts what stopped the script into words, so the run still writes its last line."""
 
     def __init__(self, script: Path) -> None:
-        super().__init__("%(message)s")
+        self.error: str | None = None
         self._script = str(script)
 
-    @override
-    def formatException(self, ei: ExcInfo) -> str:
-        _kind, error, _trace = ei
-        if error is None:
-            return super().formatException(ei)
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        _kind: type[BaseException] | None,
+        error: BaseException | None,
+        _trace: TracebackType | None,
+    ) -> bool:
+        if isinstance(error, SystemExit):
+            if error.code is not None and error.code != 0:
+                self.error = f"The script exited with {error.code}.\n"
+            return True
+        if isinstance(error, Exception):
+            self.error = f"The script stopped with an error.\n{self._traceback(error)}"
+            return True
+        return False
+
+    def _traceback(self, error: Exception) -> str:
+        """The traceback from the script's own first frame, without the bridge's and runpy's."""
         trace = traceback.TracebackException.from_exception(error)
-        frames = trace.stack
-        while frames and frames[0].filename != self._script:
-            frames.pop(0)
-        return "".join(trace.format()).rstrip("\n")
-
-
-def _errors_to(buffer: IO[str], script: Path) -> logging.Handler:
-    handler = logging.StreamHandler(buffer)
-    handler.setFormatter(_ScriptTraceback(script))
-    logger.handlers = [handler]
-    logger.propagate = False
-    return handler
+        while trace.stack and trace.stack[0].filename != self._script:
+            trace.stack.pop(0)
+        return "".join(trace.format())
 
 
 def run(reader: IO[str], writer: IO[str], scratch: Path) -> None:
@@ -70,28 +70,20 @@ def run(reader: IO[str], writer: IO[str], scratch: Path) -> None:
     script.write_text(pipe.start().code)
     client.connect(pipe)
     sys.modules["dipper"] = client
-    printed, errors = io.StringIO(), io.StringIO()
-    _errors_to(errors, script)
-    exit_code: object = None
+    printed = io.StringIO()
+    ending = _Ending(script)
     try:
-        with redirect_stdout(printed), redirect_stderr(printed):
+        with ending, redirect_stdout(printed), redirect_stderr(printed):
             runpy.run_path(str(script), run_name="__main__")
-    except SystemExit as stop:
-        exit_code = stop.code
-    except Exception:
-        logger.exception("The script stopped with an error.")
     finally:
         text, table = client.answered()
-        error = errors.getvalue()
-        if exit_code not in {None, 0}:
-            error += f"The script exited with {exit_code}.\n"
         done = Done(
             printed=_clipped(printed.getvalue()),
             answer=text,
             table=table,
-            error=_clipped(error) if error else None,
+            error=None if ending.error is None else _clipped(ending.error),
         )
-        pipe.send(End(done=done))
+        pipe.end(End(done=done))
 
 
 def main() -> None:

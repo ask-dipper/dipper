@@ -14,7 +14,7 @@ import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { eventsBetween } from "../events/file.ts";
 import { within } from "../upstream.ts";
 import { calculate, type StatisticsCaller } from "./client.ts";
-import { customerRows } from "./customers.ts";
+import { checkTraits, customerRows } from "./customers.ts";
 import { axisOf, candidateSeasons, checkSpacing, checkValues, completeRows } from "./periods.ts";
 import type {
   AnalysisResult,
@@ -122,6 +122,12 @@ async function prepareCustomers(
 ): Promise<PreparedStatistics> {
   const read = afterCoverage(context, asOf);
   const loaded = await customerRows(input.query, { key: input.key, fields }, read.context);
+  // Drivers leaves the trait that defines the group out of the ranking.
+  const defining = input.method === "drivers" ? input.group : undefined;
+  checkTraits(
+    loaded.rows,
+    input.traits.filter((trait) => trait !== defining),
+  );
   const common = { rows: loaded.rows, traits: input.traits };
   const body: StatisticsRequest =
     input.method === "drivers"

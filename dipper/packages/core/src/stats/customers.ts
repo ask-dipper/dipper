@@ -66,6 +66,34 @@ export async function customerRows(
   return { rows, warnings };
 }
 
+/** The most different texts a trait may hold: MAX_CATEGORIES in the statistics Python. */
+const MAX_CATEGORIES = 50;
+
+/** Name a trait the calculation can't use, which it would only refuse, and never a value in it. */
+export function checkTraits(rows: QueryResult["rows"], traits: readonly string[]): void {
+  for (const trait of traits) {
+    const problem = problemWith(rows.map((row) => row[trait] ?? null));
+    if (problem !== undefined) {
+      throw new CommandError("invalid_input", `${trait} ${problem}`);
+    }
+  }
+}
+
+function problemWith(values: readonly Row[string][]): string | undefined {
+  const empty = values.filter((value) => value === null).length;
+  if (empty > 0) {
+    const customers = `${empty.toLocaleString("en-US")} ${empty === 1 ? "customer" : "customers"}`;
+    return `is empty for ${customers}, and Statistics doesn't fill it in. Leave this trait out, or filter the query to customers who have a value.`;
+  }
+  if (values.some((value) => typeof value === "boolean")) {
+    return "is true or false, and a trait must be a number or text. Leave this trait out.";
+  }
+  if (new Set(values.filter((value) => typeof value === "string")).size > MAX_CATEGORIES) {
+    return `has more than ${String(MAX_CATEGORIES)} different values. Leave this trait out, or use one with fewer values.`;
+  }
+  return undefined;
+}
+
 function checkQuery(query: CubeQuery, key: string): void {
   if (
     query.limit !== undefined ||

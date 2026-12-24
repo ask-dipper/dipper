@@ -21,21 +21,20 @@ from dipper_data_core.statistics.common import (
     table,
 )
 from dipper_data_core.statistics.ranks import spearman
-from dipper_data_core.statistics.seasons import detrend
+from dipper_data_core.statistics.seasons import detrend, is_flat
 from dipper_data_core.statistics.slope import seasonal_score, sen_slope
 
 if TYPE_CHECKING:
     from dipper_data_core.statistics.schema import Request, Result
 
 
-CONSTANT_TOLERANCE = 1e-10
 STRONG, MODERATE = 0.7, 0.3
 EXACT_LIMIT = 33
 
 
 def correlate(request: Request) -> Result:
     """Correlate aligned residuals after removing a linear trend from each series."""
-    a, b = numbers(request.rows, request.value), numbers(request.rows, request.other)
+    first, second = numbers(request.rows, request.value), numbers(request.rows, request.other)
     answer = result(request, "Detrended Spearman rank correlation", NOT_ENOUGH)
     answer.warnings.append(CAUSATION)
     answer.method.notes.append(
@@ -43,15 +42,15 @@ def correlate(request: Request) -> Result:
         "don't look linked."
     )
     answer.method.settings = {"lag": request.lag, "detrend": "linear", "minimum": MIN_POINTS}
-    if len(a) - abs(request.lag) < MIN_POINTS:
+    if len(first) - abs(request.lag) < MIN_POINTS:
         return answer
-    a, b = detrend(a), detrend(b)
+    a, b = detrend(first), detrend(second)
     if request.lag > 0:
         a, b = a[: -request.lag], b[request.lag :]
     elif request.lag < 0:
         a, b = a[-request.lag :], b[: request.lag]
     answer.method.points = len(a)
-    if np.ptp(a) < CONSTANT_TOLERANCE or np.ptp(b) < CONSTANT_TOLERANCE:
+    if is_flat(a, first) or is_flat(b, second):
         answer.verdict = "One of these doesn't change over the period, so there is no link to find."
         return answer
     rho, p = spearman(a, b)

@@ -5,7 +5,8 @@ import math
 import numpy as np
 import pytest
 from dipper_data_core.statistics import analyze
-from dipper_data_core.statistics.schema import Request, Row
+from dipper_data_core.statistics.schema import Request, Result, Row
+from dipper_data_core.statistics.seasons import with_seasons
 
 
 def test_trend_reports_sens_slope_and_refuses_short_series() -> None:
@@ -249,3 +250,61 @@ def test_verdicts_are_plain_sentences_with_the_method_kept_apart() -> None:
     )
     assert clear.confidence.label == "Clear difference"
     assert clear.verdict.startswith("The average was 1,200 higher, and the difference is unlikely")
+
+
+def test_compare_says_so_when_the_average_and_the_rank_test_disagree() -> None:
+    noise = np.random.default_rng(32).normal(0, 5, 80)
+    current = [80 + float(n) for n in noise[:40]]
+    baseline = [100 + float(n) for n in noise[40:]]
+
+    def compared(now: list[float], before: list[float]) -> Result:
+        return analyze(
+            Request(
+                method="compare",
+                rows=_weeks(now),
+                baseline=_weeks(before),
+                value="value",
+                value_title="Net revenue",
+            )
+        )
+
+    for now, before, words in (
+        ([*current, 9000.0], baseline, ("higher", "lower")),
+        (baseline, [*current, 9000.0], ("lower", "higher")),
+    ):
+        result = compared(now, before)
+        assert result.confidence.p_value is not None
+        assert result.confidence.p_value < 0.05
+        assert result.confidence.label == "Measures disagree"
+        assert "unlikely to be chance" not in result.verdict
+        average, typical = words
+        assert f" {average}, but its values tended to be {typical}, " in result.verdict
+        assert "the two measures disagree" in result.verdict
+    agreed = compared(current, baseline)
+    assert agreed.confidence.label == "Clear difference"
+    assert "and the difference is unlikely to be chance." in agreed.verdict
+
+
+@pytest.mark.parametrize("count", [30, 52, 365])
+def test_large_flat_or_straight_series_have_no_link_or_season(count: int) -> None:
+    pairs = (
+        ([1e6] * count, [2e6] * count),
+        ([3e8] * count, [1e9] * count),
+        ([1e6 + 1000.0 * n for n in range(count)], [5e6 + 300.0 * n for n in range(count)]),
+    )
+    for left, right in pairs:
+        rows: list[Row] = [{"a": a, "b": b} for a, b in zip(left, right, strict=True)]
+        result = analyze(Request(method="correlate", rows=rows, value="a", other="b"))
+        assert result.strength.value is None
+        assert "no link to find" in result.verdict
+        for value in ("a", "b"):
+            trend = Request(method="trend", rows=rows, value=value, candidate_seasons=[7])
+            assert with_seasons(trend).seasons == []
+
+
+def test_small_real_changes_on_a_large_level_are_still_tested() -> None:
+    rows: list[Row] = [{"a": 1e9 + n % 7, "b": 2e9 + 2.0 * (n % 7)} for n in range(84)]
+    result = analyze(Request(method="correlate", rows=rows, value="a", other="b"))
+    assert result.confidence.label == "Strong link"
+    trend = Request(method="trend", rows=rows, value="a", candidate_seasons=[7])
+    assert with_seasons(trend).seasons == [7]

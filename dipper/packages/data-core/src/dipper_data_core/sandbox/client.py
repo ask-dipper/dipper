@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
+from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table, sendable
 
 
 class CommandFailedError(Exception):
@@ -24,8 +24,30 @@ class CommandFailedError(Exception):
         self.code = code
 
 
+class Index(Protocol):
+    """The labels of a frame's rows, such as the groups of a groupby."""
+
+    @property
+    def names(self) -> Sequence[object]:
+        """A name per level, or None for a level without one."""
+        ...
+
+    def set_names(self, names: Sequence[object]) -> Index:
+        """The same labels under other names, one per level."""
+        ...
+
+    def to_frame(self, *, index: Literal[False]) -> Frame:
+        """The labels as a frame of their own, one column per level."""
+        ...
+
+
 class Frame(Protocol):
     """A table such as a pandas DataFrame, which gives its rows as records."""
+
+    @property
+    def index(self) -> Index:
+        """The labels of its rows, which its records leave out."""
+        ...
 
     def to_dict(self, *, orient: Literal["records"]) -> Sequence[Mapping[str, object]]:
         """One mapping per row, keyed by column name."""
@@ -69,8 +91,7 @@ def _send(message: Call) -> JsonValue:
     if _run.pipe is None:
         msg = "dipper.call works only inside a code run."
         raise RuntimeError(msg)
-    _run.pipe.send(message)
-    envelope = _run.pipe.reply()
+    envelope = _run.pipe.ask(message)
     if envelope.error is not None:
         raise CommandFailedError(message.call, envelope.error.code, envelope.error.message)
     return envelope.result
@@ -92,19 +113,25 @@ def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[di
     return _Rows.model_validate(_send(message)).rows
 
 
+def _plain(value: object) -> object:
+    """A NumPy number as Python's own, and a missing value (NaN, or pandas' NaT and NA) as None."""
+    item = getattr(value, "item", None)
+    found: object = item() if callable(item) else value
+    # The names stand in for the types, since a script may never import pandas.
+    missing = type(found).__name__ in {"NaTType", "NAType"}
+    return None if missing or (isinstance(found, float) and math.isnan(found)) else found
+
+
 def _cell(value: object) -> Cell:
-    """A value a table cell can hold: times as ISO text, numbers that aren't finite as null."""
-    if value is None or isinstance(value, bool | int | str):
+    """A plain value a table cell can hold: times as ISO text, infinite numbers as null."""
+    if value is None or isinstance(value, bool | int):
         return value
+    if isinstance(value, str):
+        return sendable(value)
     if isinstance(value, float):
         return value if math.isfinite(value) else None
-    item = getattr(value, "item", None)
-    if callable(item):
-        return _cell(item())
     isoformat = getattr(value, "isoformat", None)
-    if callable(isoformat):
-        return str(isoformat())
-    return str(value)
+    return str(isoformat()) if callable(isoformat) else sendable(str(value))
 
 
 type Kind = Literal["number", "string", "time", "boolean"]
@@ -115,10 +142,7 @@ def _kind(value: object) -> Kind:
         return "boolean"
     if isinstance(value, int | float):
         return "number"
-    if callable(getattr(value, "isoformat", None)):
-        return "time"
-    item = getattr(value, "item", None)
-    return _kind(item()) if callable(item) else "string"
+    return "time" if callable(getattr(value, "isoformat", None)) else "string"
 
 
 def _column(name: str, values: list[object]) -> Column:
@@ -127,17 +151,48 @@ def _column(name: str, values: list[object]) -> Column:
     return Column(name=name, title=name, type=kind)
 
 
+def _level_names(names: Sequence[object]) -> dict[str, str]:
+    """The named levels of an index by position. A name used twice gets its position added."""
+    found: dict[str, str] = {}
+    for level, name in enumerate(names):
+        if name is not None:
+            text = str(name)
+            found[str(level)] = f"{text} {level + 1}" if text in found.values() else text
+    return found
+
+
+def _records(frame: Frame) -> Sequence[Mapping[str, object]]:
+    """The frame's rows, with the labels of a named index first. A column of the same name wins."""
+    rows = frame.to_dict(orient="records")
+    names = _level_names(frame.index.names)
+    if not names:
+        return rows
+    # A groupby by year and month of one date names both levels alike, which to_frame refuses.
+    positions = [str(level) for level in range(len(frame.index.names))]
+    labels = frame.index.set_names(positions).to_frame(index=False).to_dict(orient="records")
+    return [
+        {name: label[level] for level, name in names.items()}
+        | {str(name): value for name, value in row.items()}
+        for label, row in zip(labels, rows, strict=True)
+    ]
+
+
 def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
-    records = table if isinstance(table, Sequence) else table.to_dict(orient="records")
-    names = list(dict.fromkeys(str(name) for record in records for name in record))
+    found = table if isinstance(table, Sequence) else _records(table)
+    records = [{sendable(str(name)): _plain(value) for name, value in row.items()} for row in found]
+    names = list(dict.fromkeys(name for record in records for name in record))
     columns = [_column(name, [record.get(name) for record in records]) for name in names]
-    rows = [{str(name): _cell(value) for name, value in record.items()} for record in records]
+    rows = [{name: _cell(value) for name, value in record.items()} for record in records]
     return Table(columns=columns, rows=rows)
 
 
 def answer(
-    text: str | None = None, table: Frame | Sequence[Mapping[str, object]] | None = None
+    text: object = None, table: Frame | Sequence[Mapping[str, object]] | None = None
 ) -> None:
     """Set the run's answer: text, and at most one table. A later call replaces both."""
-    _run.text = text
+    # Scripts aren't type checked. A wrong type fails here, at the script's own line.
+    if text is not None and not isinstance(text, str):
+        msg = f"dipper.answer takes text, not {type(text).__name__}."
+        raise TypeError(msg)
+    _run.text = None if text is None else sendable(text)
     _run.table = None if table is None else _table(table)

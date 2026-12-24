@@ -11,7 +11,9 @@ if TYPE_CHECKING:
     from dipper_data_core.statistics.common import Vector
     from dipper_data_core.statistics.schema import Request
 
-CONSTANT_TOLERANCE = 1e-8
+# Rounding leaves a straight line's residuals at a few 1e-15 of its largest value.
+FLAT_SHARE = 1e-12
+FLAT_FLOOR = 1e-10
 MIN_SEASONS = 3
 MIN_CORRELATION = 0.5
 
@@ -27,6 +29,12 @@ def detrend(values: Vector) -> Vector:
     return values - (design @ coefficients)[:, 0]
 
 
+def is_flat(residual: Vector, values: Vector) -> bool:
+    """Whether what is left of the values without their trend is only rounding error."""
+    largest = float(np.max(np.abs(values)))
+    return float(np.ptp(residual)) < max(FLAT_FLOOR, FLAT_SHARE * largest)
+
+
 def with_seasons(request: Request) -> Request:
     """Honor explicit seasons; otherwise require three repetitions and strong lag correlation."""
     if request.seasons or request.method not in {"trend", "anomaly"}:
@@ -36,8 +44,9 @@ def with_seasons(request: Request) -> Request:
     ]
     if not candidates:
         return request
-    residual = detrend(numbers(request.rows, request.value))
-    if float(np.ptp(residual)) < CONSTANT_TOLERANCE:
+    values = numbers(request.rows, request.value)
+    residual = detrend(values)
+    if is_flat(residual, values):
         return request
     seasons: list[int] = []
     for period in candidates:
