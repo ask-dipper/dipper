@@ -12,6 +12,11 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 type Cell = str | int | float | bool | None
 
 
+def sendable(text: str) -> str:
+    """The text with half an emoji, which JSON's UTF-8 can't hold, as a question mark."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 class _Message(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

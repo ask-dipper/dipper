@@ -185,6 +185,36 @@ sys.exit(0)
     assert end == Done(printed="", error="The script exited with 3.\n")
 
 
+@pytest.mark.parametrize(
+    ("last", "error"),
+    [
+        ("dipper.answer(5)", "TypeError: dipper.answer takes text, not int.\n"),
+        ("dipper.answer({'a': 1})", "TypeError: dipper.answer takes text, not dict.\n"),
+        ("raise ValueError('\\ud83d')", "ValueError: ?\n"),
+        ("raise SystemExit([1])", "The script exited with [1].\n"),
+    ],
+)
+def test_an_odd_end_keeps_what_the_script_printed(last: str, error: str, tmp_path: Path) -> None:
+    _calls, end = _run(f"import dipper\nprint('work')\n{last}\n", [], tmp_path)
+    assert end.printed == "work\n"
+    assert end.answer is None
+    assert (end.error or "").endswith(error)
+
+
+def test_half_an_emoji_becomes_a_question_mark(tmp_path: Path) -> None:
+    code = r"""
+import dipper
+print("\ud83d")
+dipper.answer("a\ud83d", table=[{"b\ud83d": "c\ud83d"}])
+"""
+    _calls, end = _run(code, [], tmp_path)
+    assert end.printed == "?\n"
+    assert end.answer == "a?"
+    assert end.table is not None
+    assert end.table.rows == [{"b?": "c?"}]
+    assert end.error is None
+
+
 def test_the_traceback_starts_at_the_script(tmp_path: Path) -> None:
     _calls, end = _run("def f():\n    return 1 / 0\n\nf()\n", [], tmp_path)
     assert end.error is not None

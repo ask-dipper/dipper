@@ -17,13 +17,14 @@ if TYPE_CHECKING:
     from types import TracebackType
 
 from dipper_data_core.sandbox import client
-from dipper_data_core.sandbox.pipe import Done, End, Pipe
+from dipper_data_core.sandbox.pipe import Done, End, Pipe, sendable
 
 # The most of what a script printed that goes back, so a loop of prints can't fill the reply.
 PRINTED_LIMIT = 100_000
 
 
-def _clipped(text: str) -> str:
+def _clipped(raw: str) -> str:
+    text = sendable(raw)
     if len(text) <= PRINTED_LIMIT:
         return text
     return text[:PRINTED_LIMIT] + f"\n[Printed {len(text):,} characters; the rest is cut.]"
@@ -46,7 +47,7 @@ class _Ending:
         _trace: TracebackType | None,
     ) -> bool:
         if isinstance(error, SystemExit):
-            if error.code not in {None, 0}:
+            if error.code is not None and error.code != 0:
                 self.error = f"The script exited with {error.code}.\n"
             return True
         if isinstance(error, Exception):

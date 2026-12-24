@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
+from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table, sendable
 
 
 class CommandFailedError(Exception):
@@ -120,12 +120,12 @@ def _plain(value: object) -> object:
 
 def _cell(value: object) -> Cell:
     """A plain value a table cell can hold: times as ISO text, infinite numbers as null."""
-    if value is None or isinstance(value, bool | int | str):
+    if value is None or isinstance(value, bool | int):
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     isoformat = getattr(value, "isoformat", None)
-    return str(isoformat()) if callable(isoformat) else str(value)
+    return str(isoformat()) if callable(isoformat) else sendable(str(value))
 
 
 type Kind = Literal["number", "string", "time", "boolean"]
@@ -156,7 +156,7 @@ def _records(frame: Frame) -> Sequence[Mapping[str, object]]:
 
 def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
     found = table if isinstance(table, Sequence) else _records(table)
-    records = [{str(name): _plain(value) for name, value in row.items()} for row in found]
+    records = [{sendable(str(name)): _plain(value) for name, value in row.items()} for row in found]
     names = list(dict.fromkeys(name for record in records for name in record))
     columns = [_column(name, [record.get(name) for record in records]) for name in names]
     rows = [{name: _cell(value) for name, value in record.items()} for record in records]
@@ -164,8 +164,12 @@ def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
 
 
 def answer(
-    text: str | None = None, table: Frame | Sequence[Mapping[str, object]] | None = None
+    text: object = None, table: Frame | Sequence[Mapping[str, object]] | None = None
 ) -> None:
     """Set the run's answer: text, and at most one table. A later call replaces both."""
-    _run.text = text
+    # Scripts aren't type checked. A wrong type fails here, at the script's own line.
+    if text is not None and not isinstance(text, str):
+        msg = f"dipper.answer takes text, not {type(text).__name__}."
+        raise TypeError(msg)
+    _run.text = None if text is None else sendable(text)
     _run.table = None if table is None else _table(table)
