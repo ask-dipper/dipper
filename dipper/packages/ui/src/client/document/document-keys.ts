@@ -265,17 +265,18 @@ export const DocumentKeys = Extension.create<{ readonly words: MetricWords }>({
     const enter = (): boolean =>
       editor.isActive("aside") ? editor.commands.blur() : run(splitLine)();
     // With nothing left to delete in a commentary, the caret stays there.
-    const stay = ({ state } = editor): boolean =>
-      state.selection.$from.parent.type.name === "aside" &&
-      state.selection.$from.parent.childCount === 0;
+    const stay = (): boolean => {
+      const { parent } = editor.state.selection.$from;
+      return parent.type.name === "aside" && parent.childCount === 0;
+    };
     return {
       Enter: enter,
       ArrowUp: () => selectChart(editor, "up"),
       ArrowDown: () => selectChart(editor, "down"),
       ArrowLeft: () => selectChart(editor, "left"),
       ArrowRight: () => selectChart(editor, "right"),
-      Delete: () => stay(),
-      "Mod-Delete": () => stay(),
+      Delete: stay,
+      "Mod-Delete": stay,
       "Shift-Enter": enter,
       "Mod-Enter": enter,
       Backspace: run(unwrapLine),
