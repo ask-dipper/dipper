@@ -21,10 +21,10 @@ const SCALES: Readonly<Record<string, number>> = {
 
 /**
  * A number in words: its sign, digits, decimals, and what it is scaled by, such as K or %. A scale
- * is a whole word, so the b of "8 bundles" isn't billions.
+ * is a whole word, so the b of "8 bundles" or "8 B2B orders" isn't billions.
  */
 const NUMBER =
-  /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*((?:thousand|million|billion|mil|bn|mm|mn|[kmb])(?=s?(?![a-z]))|%)?/i;
+  /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*((?:thousand|million|billion|mil|bn|mm|mn|[kmb])(?=s?(?![\p{L}\d]))|%)?/iu;
 
 /**
  * Whether the words say the stored value, as it rounds to the digits shown: $41.2K says 41,200
