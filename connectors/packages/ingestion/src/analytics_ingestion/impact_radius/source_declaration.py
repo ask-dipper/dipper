@@ -9,6 +9,7 @@ from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import (
     DIGITS_PATTERN,
+    Declared,
     SourceDeclaration,
 )
 
@@ -35,6 +36,12 @@ SETTINGS = SettingsFile(
 )
 
 
+def _declared() -> Declared:
+    from analytics_ingestion.impact_radius.source import ACTIONS_TABLE, COLUMNS
+
+    return {ACTIONS_TABLE: COLUMNS}
+
+
 def _loader(
     _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
@@ -48,7 +55,7 @@ SOURCE = SourceDeclaration(
     connector="impact_radius",
     settings=SETTINGS,
     loader=_loader,
-    declared_columns=None,
+    declared_columns=_declared,
     incremental=True,
     reads=(Reads(frozenset({"actions"}), weekly_days=30),),
     rows="Impact actions",

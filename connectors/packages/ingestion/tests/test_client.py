@@ -45,12 +45,13 @@ def test_only_listed_sources_register(
 def test_a_source_with_nothing_to_upgrade_registers_no_upgrade_job(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    impact = """\
+    sheets = """\
         sources:
-          impact_radius:
-            history_start: 2026-01-01
+          google_sheets:
+            catalog:
+              tables: {items: {spreadsheet_id: s, tab_id: 0}}
         """
-    _ = write_client(monkeypatch, tmp_path, impact)
+    _ = write_client(monkeypatch, tmp_path, sheets)
     for name, value in write_settings(tmp_path).items():
         monkeypatch.setenv(name, value)
     loaded = defs()

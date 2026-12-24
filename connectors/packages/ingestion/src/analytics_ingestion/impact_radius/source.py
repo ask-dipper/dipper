@@ -35,7 +35,7 @@ from dlt.sources.helpers.rest_client.paginators import PageNumberPaginator
 from analytics_ingestion.impact_radius.source_declaration import (
     SETTINGS as IMPACT_RADIUS,
 )
-from analytics_ingestion.kit.parse import json_object
+from analytics_ingestion.kit.parse import declared, json_object
 from analytics_ingestion.kit.schema import DECLARED_ONLY, text_columns
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, utc_text
@@ -49,35 +49,36 @@ PAGE_SIZE = 20000
 # The dates a window reads actions by: when they happened, and when they
 # locked, after which Impact changes them no more.
 FILTERS = ("ActionDate", "LockingDate")
+# Impact's fields, named as the loaded table names them: ``CampaignId`` is
+# ``campaign_id``.
 FIELDS: dict[str, str] = {
-    "Id": "Impact action identity; merge key.",
-    "CampaignId": "Impact program (campaign) identity.",
-    "CampaignName": "Program name at extraction.",
-    "AdId": "Ad identity credited with the action.",
-    "MediaPartnerId": "Media partner identity credited with the action.",
-    "MediaPartnerName": "Media partner name at extraction.",
-    "ActionTrackerId": "Event type (action tracker) identity.",
-    "ActionTrackerName": "Event type name at extraction.",
-    "EventDate": "Action date: source event time text with its UTC offset.",
-    "LockingDate": "Time after which the action can no longer be modified.",
-    "Currency": "Currency of the amount and payout fields.",
-    "ClientCost": "Total cost to the advertiser, as source text.",
-    "Amount": "Sale amount, as source text.",
-    "Payout": "Partner payout, as source text.",
-    "DeltaAmount": "Change to the sale amount after modification, as source text.",
-    "DeltaPayout": "Change to the payout after modification, as source text.",
-    "Oid": "Advertiser order identity sent with the conversion.",
-    "State": "Action state, such as PENDING, APPROVED or REVERSED.",
-    "PromoCode": "Promotion code sent with the conversion.",
-    "ReferringDomain": "Referring domain recorded by Impact.",
-    "ReferringType": "Referral type recorded by Impact.",
-    "CustomerStatus": "New or returning customer, as sent by the advertiser.",
-    "CustomerCountry": "Customer country recorded by Impact.",
-    "CustomerRegion": "Customer region recorded by Impact.",
+    "id": "Impact action identity; merge key.",
+    "campaign_id": "Impact program (campaign) identity.",
+    "campaign_name": "Program name at extraction.",
+    "ad_id": "Ad identity credited with the action.",
+    "media_partner_id": "Media partner identity credited with the action.",
+    "media_partner_name": "Media partner name at extraction.",
+    "action_tracker_id": "Event type (action tracker) identity.",
+    "action_tracker_name": "Event type name at extraction.",
+    "event_date": "Action date: source event time text with its UTC offset.",
+    "locking_date": "Time after which the action can no longer be modified.",
+    "currency": "Currency of the amount and payout fields.",
+    "client_cost": "Total cost to the advertiser, as source text.",
+    "amount": "Sale amount, as source text.",
+    "payout": "Partner payout, as source text.",
+    "delta_amount": "Change to the sale amount after modification, as source text.",
+    "delta_payout": "Change to the payout after modification, as source text.",
+    "oid": "Advertiser order identity sent with the conversion.",
+    "state": "Action state, such as PENDING, APPROVED or REVERSED.",
+    "promo_code": "Promotion code sent with the conversion.",
+    "referring_domain": "Referring domain recorded by Impact.",
+    "referring_type": "Referral type recorded by Impact.",
+    "customer_status": "New or returning customer, as sent by the advertiser.",
+    "customer_country": "Customer country recorded by Impact.",
+    "customer_region": "Customer region recorded by Impact.",
 }
-COLUMNS = text_columns(FIELDS, ("Id",))
-# The manifest: what this source can load, for any orchestrator. Names are
-# the loaded table's, which dlt writes in snake case.
+COLUMNS = text_columns(FIELDS, ("id",))
+# The manifest: what this source can load, for any orchestrator.
 TABLES = (
     Table(
         ACTIONS_TABLE,
@@ -131,7 +132,7 @@ def impact_radius(
     return dlt.resource(
         actions,
         name=ACTIONS_TABLE,
-        primary_key="Id",
+        primary_key="id",
         write_disposition="merge",
         columns=COLUMNS,
         schema_contract=DECLARED_ONLY,
@@ -146,4 +147,4 @@ def keep(row: object) -> dict[str, object]:
         raise ValueError("Impact returned an action that is not an object")
     if action.get("Id") is None:
         raise ValueError("Impact returned an action without Id")
-    return {name: action.get(name) for name in FIELDS}
+    return declared(action, FIELDS)

@@ -32,8 +32,13 @@ from tests.test_source_contract import load
 
 ORDERS = "sources:\n  shopify_orders:\n    history_start: 2026-01-01\n"
 TWO = ORDERS + "  klaviyo:\n    history_start: 2026-01-01\n"
-_IMPACT = "  impact_radius:\n    history_start: 2026-01-01\n"
-IMPACT_RADIUS = "sources:\n" + _IMPACT
+IMPACT_RADIUS = "sources:\n  impact_radius:\n    history_start: 2026-01-01\n"
+# A tab's columns are its header's, so this source declares none.
+_SHEETS = (
+    "  google_sheets:\n    catalog:\n"
+    "      tables: {items: {spreadsheet_id: s, tab_id: 0}}\n"
+)
+SHEETS = "sources:\n" + _SHEETS
 VERACORE_A = "sources:\n  veracore:\n    a:\n      history_start: 2026-01-01\n"
 SUCCESS = dg.DagsterRunStatus.SUCCESS
 FAILURE = dg.DagsterRunStatus.FAILURE
@@ -199,17 +204,34 @@ def test_a_connection_gets_its_source_s_declared_columns(
     assert request.tags[FINGERPRINT_TAG].startswith("veracore.a:")
 
 
+def test_an_older_impact_radius_table_gets_the_declared_columns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env = _environment(tmp_path, monkeypatch, IMPACT_RADIUS)
+    hints = DECLARED["impact_radius"]["actions"]
+    where = target(env, "impact_radius")
+    rows = dlt.resource([{"id": "1"}], name="actions", columns={"id": hints["id"]})
+    _ = open_writes(where.pipeline(where.source, "raw_impact_radius")).run(rows)
+
+    result = _execute("impact_radius", _resource(env, "impact_radius"))
+
+    assert result.success
+    assert set(_added(result)["actions"]) == set(hints) - {"id"}
+    assert "campaign_id" in hints
+
+
 def test_run_refuses_unlisted_and_stepless_sources(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    env = _environment(tmp_path, monkeypatch, ORDERS + _IMPACT)
+    env = _environment(tmp_path, monkeypatch, ORDERS + _SHEETS)
     database = _older_orders(env, "shopify_orders_raw")
 
     assert "client.yaml doesn't turn klaviyo on" in _failure(
         _execute("klaviyo", {EXCLUSIVE_RESOURCE: "klaviyo"})
     )
-    assert "impact_radius declares no raw schema migration and no columns" in _failure(
-        _execute("impact_radius", _resource(env, "impact_radius"))
+    sheets = "google_sheets.catalog"
+    assert f"{sheets} declares no raw schema migration and no columns" in _failure(
+        _execute(sheets, _resource(env, sheets))
     )
     assert "shopify_orders_raw" in _schemata(database)
     assert _orders_columns(database, "shopify_orders_raw") == OLDER | {
@@ -456,7 +478,7 @@ def test_a_successful_run_stops_the_sensor_asking(
 def test_definitions_omit_job_and_sensor_without_a_step(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _ = _environment(tmp_path, monkeypatch, IMPACT_RADIUS)
+    _ = _environment(tmp_path, monkeypatch, SHEETS)
     loaded = module.defs()
 
     assert list(loaded.jobs or []) == []
