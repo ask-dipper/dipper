@@ -17,6 +17,10 @@ first whether an upgrade needs any step.
 - Fix: Dagster uses the same sub-hourly intervals as calendar validation and
   rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
 
+- Fix: GA4 and Northbeam mask credentials repeated in provider errors.
+  Northbeam, Klaviyo and TikTok Ads no longer retain unmasked HTTP errors
+  in exception chains. Upgrade step: none.
+
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.
 

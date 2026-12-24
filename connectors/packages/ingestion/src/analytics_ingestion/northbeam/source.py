@@ -44,7 +44,7 @@ import time
 from collections.abc import Iterator, Mapping
 from datetime import date
 from typing import cast
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import dlt
 import requests
@@ -57,6 +57,7 @@ from dlt.sources.helpers.rest_client.auth import APIKeyAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
 
 from analytics_ingestion.kit.parse import json_object
+from analytics_ingestion.kit.redaction import redact, redact_request, redact_response
 from analytics_ingestion.kit.schema import DECLARED_ONLY, Fields, columns
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
@@ -192,11 +193,12 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
     """The sales rows of the days ``between``, both included. Settings are
     checked before any request."""
     settings = SETTINGS.read(env)
+    key = text_value(settings, "api_key")
     api = RESTClient(
         base_url=BASE_URL,
         auth=APIKeyAuth(
             name="Authorization",
-            api_key=text_value(settings, "api_key"),
+            api_key=key,
             location="header",
         ),
         headers={
@@ -211,7 +213,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
         body = export_body(between, list(models.values()))
         body["breakdowns"] = _breakdowns(api)
         for link in _export(api, body):
-            yield from _rows(link, between, models)
+            yield from _rows(link, between, models, key)
 
     return northbeam(
         [
@@ -272,18 +274,36 @@ def _export(api: RESTClient, body: dict[str, object]) -> list[str]:
         raise ValueError("Northbeam created an export without an id")
     deadline = time.monotonic() + EXPORT_TIMEOUT_SECONDS
     while True:
-        found = _answer(api.get(f"data-export/result/{export_id}"), "export result")
+        response = _poll(api, export_id)
+        found = _answer(response, "export result")
         status = (found or {}).get("status")
         if status == "SUCCESS":
             return _links((found or {}).get("result"))
+        label = f"Northbeam export result HTTP {response.status_code}: {export_id}"
         if status != "PENDING":
-            raise RuntimeError(f"Northbeam export {export_id} ended {status}")
+            detail = (
+                f"{label} ended {status}"
+                if isinstance(status, str)
+                else f"{label} returned an invalid status"
+            )
+            raise RuntimeError(redact_request(detail, response.request))
         if time.monotonic() > deadline:
             raise TimeoutError(
-                f"Northbeam export {export_id} was not ready after "
+                f"{redact_request(label, response.request)} was not ready after "
                 f"{EXPORT_TIMEOUT_SECONDS:.0f} seconds"
             )
         time.sleep(POLL_SECONDS)
+
+
+def _poll(api: RESTClient, export_id: str) -> requests.Response:
+    try:
+        return api.get(f"data-export/result/{export_id}")
+    except requests.RequestException as error:
+        status = (
+            "" if error.response is None else f" with HTTP {error.response.status_code}"
+        )
+    # The poll URL contains an untrusted export ID.
+    raise RuntimeError(f"Northbeam export result poll failed{status}")
 
 
 def _answer(response: requests.Response, what: str) -> dict[str, object] | None:
@@ -292,7 +312,7 @@ def _answer(response: requests.Response, what: str) -> dict[str, object] | None:
     if not response.ok:
         raise RuntimeError(
             f"Northbeam refused the {what} with HTTP {response.status_code}: "
-            f"{response.text[:1000]}"
+            f"{redact_response(response)[:1000]}"
         )
     return json_object(cast(object, response.json()))
 
@@ -348,13 +368,23 @@ def _breakdowns(api: RESTClient) -> list[dict[str, object]]:
     return [{"key": key, "values": by_key[key]} for key in CONTRACT_BREAKDOWNS]
 
 
+def _location(link: str, key: str) -> str:
+    """Keep the file path but not credentials, even if repeated in the path."""
+    try:
+        url = urlsplit(link)
+    except ValueError:
+        return "(invalid URL)"
+    host = url.netloc.rsplit("@", 1)[-1]
+    hidden = [key, *(value for _, value in parse_qsl(url.query))]
+    return redact(f"{url.scheme}://{host}{url.path}", hidden)
+
+
 def _rows(
-    link: str, between: tuple[date, date], models: Mapping[str, str]
+    link: str, between: tuple[date, date], models: Mapping[str, str], key: str
 ) -> Iterator[Row]:
     """The rows of one export file, read as it downloads, each with its
     model's id. Errors name the file's path, never its signed query."""
-    url = urlsplit(link)
-    where = f"{url.scheme}://{url.netloc}{url.path}"
+    where = _location(link, key)
     first, last = between
     try:
         with Client().session.get(link, stream=True) as response:
@@ -363,30 +393,44 @@ def _rows(
             reader = csv.reader(cast(Iterator[str], lines))
             header = next(reader, list[str]())
             if len(header) != len(CSV_FIELDS) or set(header) != set(CSV_FIELDS):
+                missing = sorted(set(CSV_FIELDS) - set(header))
                 raise ValueError(
-                    f"Northbeam export {where} has columns {header}, "
-                    f"expected {list(CSV_FIELDS)}"
+                    f"Northbeam export {where} has columns that do not match "
+                    f"the expected CSV header (HTTP {response.status_code}); "
+                    f"missing: {', '.join(missing) or 'none'}"
                 )
             for values in reader:
                 row: Row = dict(zip(header, values, strict=True))
-                day = date.fromisoformat(str(row["date"]))
+                day = _export_day(str(row["date"]), where)
                 if not first <= day <= last:
                     raise ValueError(
-                        f"Northbeam export {where} has {day}, outside {first} to {last}"
+                        f"Northbeam export {where} has a date outside {first} to {last}"
                     )
                 model = models.get(str(row["attribution_model"]))
                 if model is None:
                     raise ValueError(
-                        f"Northbeam export {where} names attribution model "
-                        f"{row['attribution_model']!r}, which it does not list"
+                        f"Northbeam export {where} expected a listed attribution model"
                     )
                 row["date"] = day
                 row["attribution_model_id"] = model
                 if row["attribution_window"] == "infinity":
                     row["attribution_window"] = "lifetime"
                 yield row
-    except requests.HTTPError as error:
-        status = None if error.response is None else error.response.status_code
-        raise RuntimeError(
-            f"Northbeam export file {where} returned HTTP {status}"
-        ) from None
+    except requests.RequestException as error:
+        detail = (
+            "download failed"
+            if error.response is None
+            else f"returned HTTP {error.response.status_code}"
+        )
+    else:
+        return
+    # The transport exception includes the signed URL, even in __context__.
+    raise RuntimeError(f"Northbeam export file {where} {detail}")
+
+
+def _export_day(value: str, where: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        pass
+    raise ValueError(f"Northbeam export {where} expected an ISO date")

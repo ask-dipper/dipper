@@ -124,7 +124,11 @@ Every source also needs:
   source's own behavior: API requests and authentication, pagination, window
   filtering, nested resources, row parsing and normalization, repeat-run merge
   or idempotency, empty-account table creation (when staging reads possibly empty
-  tables), and error/retry handling. Do not add per-source `test_*_dagster.py`
+  tables), and error/retry handling. If an error includes provider text, mask
+  echoed credentials with `kit.redaction` before truncating the message and
+  add an echo case to `tests/test_source_diagnostics.py`. Otherwise list the
+  connector under `without_diagnostics` there.
+  Do not add per-source `test_*_dagster.py`
   files (checked by `tests/test_source_architecture.py`), generic `SettingsFile`
   field validation, per-source raw description checks
   (`tests/test_raw_documentation.py` covers every declared source), or

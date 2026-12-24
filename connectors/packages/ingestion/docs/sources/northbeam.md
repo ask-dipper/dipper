@@ -53,7 +53,10 @@ in `rev` and `revFt` (`revenue`, `revenue_first_time`), accrual rows in
 and staging takes whichever the row has. Returning customers follow the same
 rule with `revRtn` and `revAttributedRtn`; `txnsRtn` counts repeat orders. Orders (`txns`, `txnsFt`) are
 filled in both modes. A refused export fails with Northbeam's own reason,
-such as a 422 listing the windows it accepts.
+such as a 422 listing the windows it accepts. The source masks any echoed
+API key before keeping the first 1,000 characters of the error, decoding
+JSON escapes first. Polling errors omit the URL and mask the key in any
+export ID or status they display.
 
 The table merges with dlt's delete-insert on `date`: every row of each day
 in the load replaces every older row of that day. An export's
@@ -62,7 +65,8 @@ skips the deduplicating window function, which a long reread of these
 wide rows may not fit in memory for. Any caller loads it with
 `kit.windowed.load(windowed(zone), env, (start, end), tables)`; it imports no
 orchestrator and keeps no cursor. Errors name a file's path, never its
-signed query.
+signed query. If a file has an unexpected header, date or attribution model,
+the error says what the source expected without quoting the file contents.
 
 ## Restatements and deletes
 
