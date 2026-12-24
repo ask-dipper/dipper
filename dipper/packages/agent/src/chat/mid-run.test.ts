@@ -56,11 +56,11 @@ async function open(options: Pick<TestAgentOptions, "models"> = {}) {
     routines: stores.routines,
     captureContext: async (email) => ({
       ...(await contextFor({ repoDir, cube: cube.cube }, email, { name: "chat" }, { stores })),
-      pins: {
-        ...stores.pins,
-        pin: async (...pin) => {
+      homeDesks: {
+        ...stores.homeDesks,
+        save: async (...desk) => {
           await writing.before?.();
-          await stores.pins.pin(...pin);
+          return stores.homeDesks.save(...desk);
         },
       },
     }),
@@ -214,7 +214,7 @@ it("tells the agent of an allowed write when the person writes instead of answer
   await t.settled();
   const write = (await t.cards()).find(({ kind }) => kind === "write");
   await t.answer(write?.id ?? "", "Allow");
-  expect(await t.stores.pins.list(MAYA)).toHaveLength(1);
+  expect(await t.stores.homeDesks.pins.list(MAYA)).toHaveLength(1);
   await t.send("What else?");
   await t.settled();
   const last = t.lastRead().at(-1) ?? "";
@@ -239,7 +239,7 @@ it("starts no run in a conversation deleted while an allowed write ran", async (
   };
   const answer = t.answer(write?.id ?? "", "Allow").catch((error: unknown) => error);
   expect(await answer).toBeInstanceOf(ConversationNotFound);
-  expect(await t.stores.pins.list(MAYA)).toHaveLength(1);
+  expect(await t.stores.homeDesks.pins.list(MAYA)).toHaveLength(1);
   expect(t.events.filter(({ type }) => type === "run_start")).toHaveLength(1);
 });
 

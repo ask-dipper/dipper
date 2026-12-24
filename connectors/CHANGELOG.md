@@ -14,6 +14,107 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a queued `check` or `verify` that runs out of time is stopped at once,
+  together with what it is waiting for. One that is stopped, by hand or for
+  time, gets a minute to take its containers down instead of five seconds.
+  Upgrade step: none.
+
+- Fix: release notes count an entry that says "none, unless ..." or "none beyond
+  ..." as an upgrade step, so a release with such an entry is no longer
+  announced as restart only. Upgrade step: none.
+
+- Fix: on a new Postgres volume, services wait for the real database rather than
+  the temporary one that sets it up. Upgrade step: none.
+
+- Fix: on Linux, `scripts/platform local browse` deletes its copies of the raw
+  databases when it closes. Upgrade step: none. Copies from earlier runs may
+  remain: delete any `analytics-browse.*` folders in `/tmp`, or in `$TMPDIR` if
+  you set it.
+
+- Breaking: a pipe file that signs in on a resource's endpoint or in
+  `resource_defaults`, with `auth` or an `Authorization` or `Cookie` header, is
+  refused. Upgrade step: move the sign-in to `client.auth` with a setting, and
+  replace any key that was committed.
+
+- Breaking: a pipe resource that merges without a `primary_key` or `merge_key`
+  is refused, since each load added every row again. dlt's `scd2` strategy still
+  needs no key, and a resource that names a Python function needs a
+  `primary_key`. Upgrade step: add a `primary_key` to each such resource; if its
+  table already has duplicate rows, reload the pipe's data.
+
+- Fix: Fairing, Gorgias, Loop Returns, Okendo, Postscript, Rivo, Roster and
+  Extensiv loads now fail when the API answers with status 200 but without the
+  list asked for, such as an error message. Before, that was read as an empty
+  list, which could empty a table or pass days off as read. Upgrade step: none.
+
+- Fix: the daily audit always rereads its usual days through today. Before, an
+  incomplete earlier day could make it skip yesterday and today. It still starts
+  from that day when one run can hold both; otherwise the refresh repairs it.
+  Upgrade step: none.
+
+- Fix: a Google Sheets column with a header and no values yet is created in the
+  raw table, as nulls. Before, it was missing until someone filled in a cell.
+  Upgrade step: none.
+
+- Fix: a Northbeam campaign, ad set or ad name with an unusual character, such
+  as a Unicode line separator, no longer fails the export, and a line break
+  inside a name is kept. Upgrade step: none.
+
+- Fix: a Shopify read that was throttled and then meets a server or network
+  fault is retried, up to six attempts in all. Before, one fault after two
+  throttles failed the read. Upgrade step: none.
+
+- Fix: each Python function in a pipe gets its own ten minutes, not counting the
+  pipe's other resources, and one that runs out says it ran too long, even in
+  the middle of a request. A response to a pipe's Python code is refused as soon
+  as it passes 20 MB, rather than after all of it is in memory. Upgrade step:
+  none.
+
+- Fix: an Okendo review approved or rejected while a load is reading is no
+  longer missing until the next load, and `stg_okendo__reviews` keeps one row
+  for it. A review moved back to an earlier status during the read can still be
+  missing until the next load. Upgrade step: none.
+
+- `raw_upgrade` now adds missing columns to Impact Radius's table, as it does
+  for other sources with fixed columns. Upgrade step: none.
+
+- A source whose history was trimmed can start over after `source_drop`. The job
+  now also deletes the source's trim receipts. Before, on DuckLake, every load
+  was refused with "Cannot lower or remove the already applied cutoff" once the
+  source was turned on again without its cutoff or with an earlier one. A source
+  turned on again with `retain_from` now waits for a new trim. Upgrade step:
+  none. For a source already dropped and stuck this way, turn it off, run
+  `source_drop` again, then turn it on.
+
+- A Slack alert for a failed run is tried up to three times, within about ten
+  seconds, when Slack is busy, down or unreachable for a moment. Before, one
+  failed post lost the alert. An alert can now arrive more than once if Slack
+  took it without answering in time. Upgrade step: none.
+
+- When three `raw_upgrade` runs have failed for a source, the
+  `raw_upgrade_after_release` sensor now says it has stopped and what to do: fix
+  the cause, then re-execute the last failed run in Dagster. The errors of a
+  load or dbt build that waits for the upgrade say the same. Upgrade step: none.
+
+- `analytics-check-client` now builds 13 Shopify order timestamps, such as a
+  fulfillment's `delivered_at`, and VeraCore's order product `price` and
+  `weight` with the types a real warehouse holds. Before, it refused a mart that
+  declared such a timestamp correctly and passed one that declared it wrongly.
+  Upgrade step: none, unless a mart declares one of these staging timestamps as
+  `timestamp with time zone` to pass the check; declare it as `timestamp`.
+
+- The dbt docs job no longer fails when a model that isn't built, or is
+  ephemeral, has a column with no `data_type`. The lineage page shows that
+  column's type as unknown. Upgrade step: none.
+
+- `raw_look` lists only the tables and columns of the environment's own
+  database. On MotherDuck it could mix in those of another database in the same
+  account. Upgrade step: none.
+
+- If a warehouse's first coverage record was interrupted before the
+  `pipelines.coverage` view was made, the next load now makes the view. Before,
+  it stayed missing while loads succeeded. Upgrade step: none.
+
 ## 9.0.0
 
 - `contract.json` now gives each staging column its reviewed personal-data mark,
