@@ -206,3 +206,24 @@ describe("publishing code", () => {
     expect(result.note).not.toContain("compile");
   });
 });
+
+describe("shared tables", () => {
+  const table = (stage: string) => ({
+    capabilities: { tables: ["notes"] },
+    files: {
+      ...page("notes"),
+      "tables/notes.yaml": `name: notes\ncolumns:\n  - { name: stage, type: text, ${stage} }\n`,
+    },
+  });
+
+  it("publish again after restoring a version from before a column allowed more values", async () => {
+    await run("app.custom.create", { title: "CRM", ...table("enum: [new, won]") });
+    await run("app.publish");
+    const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
+    await run("app.custom.edit", table("enum: [new, won, lost]"));
+    await run("app.publish");
+    const restored = answer(DraftView, await run("app.restore_version", { commit }));
+    expect(restored.problems).toEqual([]);
+    expect(await run("app.publish")).toMatchObject({ ok: true });
+  });
+});

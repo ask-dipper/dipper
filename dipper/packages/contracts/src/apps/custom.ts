@@ -499,12 +499,12 @@ function mergeColumns(
       `Cannot restore table ${table}: primaryKey ${target.primaryKey ?? "id"} conflicts with live ${live.primaryKey ?? "id"}.`,
     );
   }
-  const targetByName = new Map(target.columns.map((col) => [col.name, col]));
-  const merged = [...target.columns];
+  // Records may use whatever the live column allows, so its definition stays. The target gives the order.
+  const merged = new Map(target.columns.map((col) => [col.name, col]));
   for (const liveCol of live.columns) {
-    const older = targetByName.get(liveCol.name);
+    const older = merged.get(liveCol.name);
+    merged.set(liveCol.name, liveCol);
     if (older === undefined) {
-      merged.push(liveCol);
       preservedColumns.push(`${table}.${liveCol.name}`);
     } else if (older.type !== liveCol.type) {
       problems.push(
@@ -512,7 +512,7 @@ function mergeColumns(
       );
     }
   }
-  return { ...target, columns: merged };
+  return { ...target, columns: [...merged.values()] };
 }
 
 /**
