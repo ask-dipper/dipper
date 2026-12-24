@@ -6,9 +6,16 @@
 /** What one {{ ... }} expression means when it is allowed, or the problem that refuses it. */
 export type JinjaExpr =
   | {
-      readonly kind: "relation" | "config";
+      readonly kind: "relation";
       readonly refs: readonly string[];
       readonly sources: readonly string[];
+    }
+  | {
+      readonly kind: "config";
+      readonly refs: readonly string[];
+      readonly sources: readonly string[];
+      /** Each key config() sets, with its value's tokens as JSON. */
+      readonly settings: readonly { readonly key: string; readonly value: string }[];
     }
   | { readonly problem: string };
 
@@ -136,6 +143,7 @@ function tokenize(src: string): Token[] | undefined {
 class Parser {
   readonly refs: string[] = [];
   readonly sources: string[] = [];
+  readonly settings: { key: string; value: string }[] = [];
   private readonly tokens: readonly Token[];
   private pos = 0;
 
@@ -280,7 +288,15 @@ class Parser {
     if (FORBIDDEN_CONFIG_KEYS.has(key.value.toLowerCase())) {
       return `config(${key.value}=...) isn't allowed in a drafted dbt model.`;
     }
-    return this.parseValue(false) ? undefined : `config(${key.value}=...) must use literal values.`;
+    const start = this.pos;
+    if (!this.parseValue(false)) {
+      return `config(${key.value}=...) must use literal values.`;
+    }
+    this.settings.push({
+      key: key.value,
+      value: JSON.stringify(this.tokens.slice(start, this.pos)),
+    });
+    return undefined;
   }
 
   parseConfigArgs(): string | undefined {
@@ -357,7 +373,7 @@ function readBuiltinCall(parser: Parser, name: string, expr: string): JinjaExpr 
   if (name === "config") {
     const problem = parser.parseConfigArgs();
     return problem === undefined && parser.done()
-      ? { kind: "config", refs: [], sources: [] }
+      ? { kind: "config", refs: [], sources: [], settings: parser.settings }
       : refused(expr, problem);
   }
   return undefined;
