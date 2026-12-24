@@ -146,7 +146,7 @@ export const discover = defineCommand({
         nameOf: ({ name }: SearchedSkill) => name,
       },
     };
-    const { find, onlyNear } = finder(search, words, [
+    const { find, matches, onlyNear } = finder(search, words, [
       ...textsOf(catalogs.definitions),
       ...textsOf(catalogs.terms),
       ...textsOf(catalogs.apps),
@@ -156,7 +156,7 @@ export const discover = defineCommand({
     const found = {
       definitions: find(catalogs.definitions),
       terms: find(catalogs.terms),
-      apps: find(catalogs.apps).map((app) => foundApp(app, words)),
+      apps: find(catalogs.apps).map((app) => foundApp(app, matches)),
       hubs: find(catalogs.hubs),
       skills: find(catalogs.skills).map(({ name, does }) => ({ name, description: does })),
     };
@@ -176,9 +176,9 @@ function searchedApp(app: App): SearchedApp[] {
   return archived === undefined ? [{ id, title, ...about, shows }] : [];
 }
 
-/** The app with only the component titles that have one of the words. */
-function foundApp({ shows, ...app }: SearchedApp, words: readonly string[]) {
-  const named = shows.filter((title) => keysOf(title).some((word) => words.includes(word)));
+/** The app with only the component titles that match. */
+function foundApp({ shows, ...app }: SearchedApp, matches: (title: string) => boolean) {
+  const named = shows.filter(matches);
   return named.length === 0 ? app : { ...app, shows: [...new Set(named)].slice(0, MOST_SHOWN) };
 }
 

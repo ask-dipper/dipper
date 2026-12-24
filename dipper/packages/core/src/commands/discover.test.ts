@@ -86,6 +86,13 @@ describe("discover match status", () => {
     });
   });
 
+  it("finds an app by a component's misspelled title, and names the component", async () => {
+    expect(await call("plse")).toMatchObject({
+      ok: true,
+      result: { match: "close", apps: [{ id: "sales", shows: ["Order pulse"] }] },
+    });
+  });
+
   it("gives the dates of the metrics it finds on every surface", async () => {
     fake.members.set("everyone", [
       { name: "orders.count", kind: "measure", shortTitle: "Orders" },

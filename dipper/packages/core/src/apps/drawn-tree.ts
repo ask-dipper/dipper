@@ -20,6 +20,7 @@ import {
 } from "./kinds/driver-tree-math.ts";
 import {
   applyDriverSplits,
+  MAX_SPLIT_DEPTH,
   type DriverNodeOrigin,
   type DriverNodeSplitState,
 } from "./kinds/driver-tree-split.ts";
@@ -70,15 +71,25 @@ async function statesOf(
   return new Map(entries);
 }
 
-/** The node's place to split, refused where the page has no Split by: a missing node or an Other. */
+/**
+ * The node's place to split, refused where the page has no Split by: a missing node, an Other, or
+ * one too deep.
+ */
 function splittable(tree: Tree, component: string, node: string): DriverNodeOrigin {
   const shown = nodesOf(tree.root).filter(({ id }) => tree.origins.has(id));
-  const origin = shown.some(({ id }) => id === node) ? tree.origins.get(node) : undefined;
+  const found = shown.find(({ id }) => id === node);
+  const origin = found === undefined ? undefined : tree.origins.get(node);
   if (origin === undefined || origin.isRolledUpOther) {
     const ids = shown.filter(({ id }) => tree.origins.get(id)?.isRolledUpOther !== true);
     throw new CommandError(
       "invalid_input",
       `${component} shows no node ${node} to split. Its nodes are: ${ids.map(({ id }) => id).join(", ")}. Set expand to open collapsed branches.`,
+    );
+  }
+  if (found !== undefined && found.depth >= MAX_SPLIT_DEPTH) {
+    throw new CommandError(
+      "invalid_input",
+      `Node ${node} is too deep to split: only the root and the ${String(MAX_SPLIT_DEPTH - 1)} levels under it can be.`,
     );
   }
   return origin;

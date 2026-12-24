@@ -12,10 +12,19 @@ import { runCommand } from "../registry.ts";
 const fake = salesCube();
 let repo: DraftsRepo;
 
+/** The app takes a channel the hub's own filter doesn't offer. */
+const APP = DRIVER_APP.replace(
+  "inputs:\n",
+  "inputs:\n  channel: { type: select, options: [Web, Store, Phone] }\n",
+).replace(
+  "dimensions: [orders.channel] }",
+  "dimensions: [orders.channel], filters: [{ member: orders.channel, operator: equals, values: [$channel] }] }",
+);
 const HUB = `id: trade
 title: Trade
-apps: [{ app: sales, inputs: { period: range } }]
+apps: [{ app: sales, inputs: { period: range, shop: channel } }]
 filters:
+  shop: { type: select, options: [Web, Store], default: all }
   period:
     type: date_range
     label: Period
@@ -33,7 +42,7 @@ beforeEach(async () => {
     { name: "orders.channel", kind: "dimension", type: "string" },
     { name: "orders.ordered_at", kind: "dimension", type: "time" },
   ]);
-  repo = await draftsRepo(fake.cube, DRIVER_APP);
+  repo = await draftsRepo(fake.cube, APP);
   await mkdir(join(repo.repoDir, "hubs"), { recursive: true });
   await writeFile(join(repo.repoDir, "hubs", "trade.yaml"), HUB);
 });
@@ -67,6 +76,11 @@ it("refuses a name the hub replaces, one it has not, a wrong value, and a draft"
   expect(await refusal({ nope: 1 })).toContain("no filter or input named nope");
   expect(await refusal({ period: "never" })).not.toBe("");
   expect(await refusal({}, { draft: true })).toContain("published app");
+});
+
+it("refuses a value the hub's filter doesn't offer, though the app's input does", async () => {
+  expect(await values({ shop: "Store" })).toMatchObject({ channel: "Store" });
+  expect(await refusal({ shop: "Phone" })).toContain("Phone isn't one of Web, Store");
 });
 
 it("gives dataset.run and app.check the hub's filters", async () => {
