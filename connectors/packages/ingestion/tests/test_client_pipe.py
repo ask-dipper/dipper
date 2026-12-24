@@ -79,6 +79,7 @@ def test_redact_hides_a_secrets_url_encoded_spellings() -> None:
         "?k=***&j=*** ***"
     )
     assert redact("k=ab%2Bcd%2Fef%3D%3D", [secret]) == "k=***"
+    assert redact_bytes(b"k=ab%2bcd%2Fef%3d%3D", [secret]) == b"k=***"
 
 
 def test_redaction_covers_json_strings_before_they_reach_code_or_errors() -> None:
