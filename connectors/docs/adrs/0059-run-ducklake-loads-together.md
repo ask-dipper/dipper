@@ -10,6 +10,8 @@ the runs at once in a per-warehouse instance file instead of
 [0064](0064-retry-ducklake-commits-and-build-once-per-history-load.md), which
 has every DuckLake writer retry a commit that lost the race for the next
 snapshot for up to about 4.4 minutes.
+Amended by [0106](0106-make-loads-that-share-an-api-budget-take-turns.md):
+loads that share an upstream API budget also take turns.
 Accepted on 2026-11-25 by the owner, after every source of a DuckLake client
 queued behind one another for one day's loads. Amends
 [0057](0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md),
