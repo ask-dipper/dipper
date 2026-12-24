@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import type { App, CubeDataset } from "@dipper/contracts";
 import { clientRepo } from "../commands/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { runDataset } from "./run.ts";
+import { runDataset, runSparkline, runSplit } from "./run.ts";
 
 const cube = fakeCube((fake) => {
   fake.members.set("everyone", [
@@ -78,6 +78,42 @@ describe("rows that tie in a dataset's order", () => {
       order: [],
     };
     expect(await orderAsked(dataset)).toEqual([]);
+  });
+});
+
+describe("a one-number dataset with a limit and an order", () => {
+  const app: App = {
+    id: "ads",
+    title: "Ads",
+    datasets: {
+      spend: {
+        measures: ["ads.spend"],
+        timeDimension: {
+          dimension: "ads.day",
+          dateRange: { operator: "between", start: "2026-11-01", end: "2026-11-10" },
+        },
+        order: [["ads.spend", "asc"]],
+        limit: 1,
+      },
+    },
+    layout: [],
+  };
+  const request = { app, dataset: "spend", inputs: {} };
+
+  it("draws every bucket of its sparkline, in date order", async () => {
+    await runSparkline(cube.as("sam@acme.com", repoDir), request);
+    const [query] = cube.queries;
+    expect(query).toMatchObject({ timeDimensions: [{ granularity: "day" }] });
+    expect(query).not.toHaveProperty("limit", 1);
+    expect(query).not.toHaveProperty("order");
+  });
+
+  it("splits into every slice, largest first", async () => {
+    await runSplit(cube.as("sam@acme.com", repoDir), request, "ads.platform");
+    const [query] = cube.queries;
+    expect(query).toMatchObject({ dimensions: ["ads.platform"] });
+    expect(query).toHaveProperty("order.0", ["ads.spend", "desc"]);
+    expect(query).not.toHaveProperty("limit", 1);
   });
 });
 

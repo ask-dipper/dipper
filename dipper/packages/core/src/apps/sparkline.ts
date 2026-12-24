@@ -51,12 +51,16 @@ function lengthOf(dates: Resolved): number | null {
   return first === undefined || last === undefined ? null : daysBetween(first, last);
 }
 
-/** The dataset split into buckets of that unit over its dates. */
+/**
+ * The dataset split into buckets of that unit over its dates, in date order. Its limit and order
+ * were for its one row.
+ */
 export function bucketed(dataset: CubeDataset, unit: Unit): CubeDataset {
-  const { timeDimension } = dataset;
+  const { limit: _limit, order: _order, ...rest } = dataset;
+  const { timeDimension } = rest;
   return timeDimension === undefined
-    ? dataset
-    : { ...dataset, timeDimension: { ...timeDimension, granularity: unit } };
+    ? rest
+    : { ...rest, timeDimension: { ...timeDimension, granularity: unit } };
 }
 
 /** Why a dataset can't be split into buckets for `sparkline: true`, or undefined when it can. */
