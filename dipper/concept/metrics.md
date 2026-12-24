@@ -290,7 +290,7 @@ dipper draft.publish '{"kind":"cube.review","name":"orders","version":1}'
 - **A column nobody has reviewed is refused.** A metric, a segment, a dimension, or a join to a geography that reads one is refused, and the refusal names the column and `cube.review`. Only the columns the change reads count, and one read through a member in braces follows that member's own flag. What is published keeps working. `cube.edit`, which can change anything, [warns instead](#changing-the-model).
 - **Every refusal leads somewhere.** An error about something Dipper doesn't know of a column names the command that records it, never a file.
 - **Drafts** are shared and have versions, and are read, listed, previewed, published, and discarded with the `draft.*` commands and the kind `cube.review`. Publish asks every time, in Dipper's own words: which columns are personal data and which aren't, those called unique, and the draft's warnings, such as a member that already shows a column now marked personal. A review that takes a personal mark off says so first.
-- **Where.** The chat and the CLI. Not from external MCP. A draft is also seen, published, and discarded in the app ([interface](interface.md#drafts-in-the-app)). The agent asks whether a column holds personal details and never decides that from its name.
+- **Where.** The chat and the CLI. Not on the analyst profile. A draft is also seen, published, and discarded in the app ([interface](interface.md#drafts-in-the-app)). The agent asks whether a column holds personal details and never decides that from its name.
 
 ## Changing who sees a cube
 
