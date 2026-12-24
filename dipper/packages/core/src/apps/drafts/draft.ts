@@ -105,6 +105,8 @@ export interface PublishedApp {
   readonly app: App;
   readonly message: string;
   readonly warning?: string;
+  /** What else the person should know, such as that nothing here could compile the code. */
+  readonly note?: string;
 }
 
 /** The input that asks a read command for the app's draft. */

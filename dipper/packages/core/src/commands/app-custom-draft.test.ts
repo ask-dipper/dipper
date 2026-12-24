@@ -5,7 +5,9 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
-import { DraftView, type AppDraftStore } from "../apps/drafts/schema.ts";
+import { DraftView, Published, type AppDraftStore } from "../apps/drafts/schema.ts";
+import type { CustomBundler } from "../apps/custom/bundler.ts";
+import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { commitFiles, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -170,5 +172,37 @@ layout: []
     await commit();
     await refusedFor("The published app's file was removed, so the draft can't be published.");
     expect(await Bun.file(join(repo.repoDir, "apps/crm/app.yaml")).exists()).toBe(false);
+  });
+});
+
+describe("publishing code", () => {
+  const publishWith = async (bundleCustomApp?: CustomBundler) =>
+    runCommand("app.publish", { app: "crm" }, { ...repo.as(OMAR), bundleCustomApp });
+
+  it("refuses code that doesn't compile, and commits nothing", async () => {
+    await create();
+    const head = await git(repo.repoDir, ["rev-parse", "HEAD"]);
+    const broken: CustomBundler = async () =>
+      Promise.reject(new CommandError("invalid_input", "src/App.tsx:1 syntax error"));
+    expect(await publishWith(broken)).toEqual(
+      failed("invalid_input", "The draft can't be published: src/App.tsx:1 syntax error"),
+    );
+    expect(await git(repo.repoDir, ["rev-parse", "HEAD"])).toBe(head);
+  });
+
+  it("says when nothing here could compile it, beside who can see the app", async () => {
+    await create();
+    const result = answer(Published, await publishWith());
+    expect(result.note).toContain("Only the owner and admins can see this app.");
+    expect(result.note).toContain("wasn't compiled");
+  });
+
+  it("says nothing of compiling once it compiled", async () => {
+    await create();
+    const result = answer(
+      Published,
+      await publishWith(async () => Promise.resolve({ code: "", hash: "x" })),
+    );
+    expect(result.note).not.toContain("compile");
   });
 });

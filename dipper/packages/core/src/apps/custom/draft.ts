@@ -812,20 +812,31 @@ interface PublishCustomOptions {
   readonly acknowledged?: readonly string[] | undefined;
 }
 
-/** The app the draft publishes. Throws while a check blocks it or waits for the person's word. */
+const unpublishable = (problems: readonly string[]): CommandError =>
+  new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+
+/**
+ * The app the draft publishes, and whether its code compiled. Throws while a check blocks it or
+ * waits for the person's word.
+ */
 async function publishableApp(
   context: Context,
   evaluated: EvaluatedDraft & Pick<CustomDraft, "files">,
   acknowledged: readonly string[],
-): Promise<App> {
-  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
+): Promise<{ readonly app: App; readonly compiled: boolean }> {
+  const { app, files } = evaluated;
+  if (app === undefined) {
+    throw unpublishable(evaluated.problems);
+  }
+  const found = [...evaluated.problems, ...(await appCubeProblems(context, app))];
+  const { compiled, errors } = await compile(context, { id: app.id, app, files }, found);
   const saved = await savedIn(context, evaluated);
-  const problems = withSavedProblems([...evaluated.problems, ...cube], saved);
-  if (evaluated.app === undefined || problems.length > 0) {
-    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+  const problems = withSavedProblems([...found, ...errors], saved);
+  if (problems.length > 0) {
+    throw unpublishable(problems);
   }
   mustAcknowledge(saved, acknowledged);
-  return evaluated.app;
+  return { app, compiled };
 }
 
 /** Publishes a custom app draft atomically as one git commit after running all checks. */
@@ -844,13 +855,17 @@ export async function publishCustomDraft(
       `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
     );
   }
-  const app = await publishableApp(context, { ...evaluated, files: custom.files }, acknowledged);
+  const { app, compiled } = await publishableApp(
+    context,
+    { ...evaluated, files: custom.files },
+    acknowledged,
+  );
   const message = customPublishMessage(
     app.title,
     custom.changes,
     checked.publishedText === undefined,
   );
-  return commitCustomPublish(context, {
+  const published = await commitCustomPublish(context, {
     id,
     app,
     draft,
@@ -859,6 +874,9 @@ export async function publishCustomDraft(
     files: custom.files,
     message,
   });
+  const note =
+    "The code wasn't compiled, because only Dipper's web server can, so an error in it can remain.";
+  return compiled ? published : { ...published, note };
 }
 
 function publishedUnchanged(opened: OpenedCustom, checked: OpenedCustom): boolean {

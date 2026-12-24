@@ -63,21 +63,22 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version, acknowledge }, context) => {
-    const { app, ...published } = (await isCustomApp(context, id))
+    const { app, note, ...published } = (await isCustomApp(context, id))
       ? await publishCustomDraft(context, id, { expected: version, acknowledged: acknowledge })
       : (await isWorkbookApp(context, id))
         ? await publishWorkbook(context, id, version)
         : await publishAppDraft(context, id, version);
     const summary = await summarize(context, app);
-    const note =
+    const onlyOwner =
       summary.visibility === "restricted" && summary.groups.length === 0
         ? "Only the owner and admins can see this app. Share it with app.set."
         : undefined;
+    const notes = [onlyOwner, note].filter((each) => each !== undefined);
     return {
       result: {
         app: summary,
         ...published,
-        ...(note === undefined ? {} : { note }),
+        ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
       },
     };
   },
