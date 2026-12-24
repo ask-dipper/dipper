@@ -3,7 +3,7 @@
 // unified 'dbt' draft kind. Kept free of Node built-ins so browser code can import KeptModelDraft.
 import Type, { type Static } from "typebox";
 import { Replacement } from "../drafts/replacement.ts";
-import { ReadVersion } from "../drafts/schemas.ts";
+import { EditVersion } from "../drafts/schemas.ts";
 import { MODEL_NAME } from "../model/names.ts";
 
 /** What dbt.edit takes: the model and exact-match replacements for its SQL and/or YAML files. */
@@ -28,7 +28,7 @@ export const DbtEdit = Type.Object(
         description: "Exact-match replacements to apply to the model's YAML file, in order.",
       }),
     ),
-    version: ReadVersion,
+    version: EditVersion,
   },
   { additionalProperties: false },
 );
