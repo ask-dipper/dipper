@@ -35,23 +35,23 @@ function setOfCommand(command: string, input: unknown): string | undefined {
 
 /** The sets a call touched: its command's, and those of the commands a script called. */
 function setsTouched(call: Call, result: ToolExecutionResult): (string | undefined)[] {
-  const set = setOfCommand(aboutOf(call), inputOf(call));
+  const sets = aboutOf(call).map((command) => setOfCommand(command, inputOf(call)));
   if (sourceOf(call) !== CODE_RUN) {
-    return [set];
+    return sets;
   }
   const texts = (result.output ?? []).flatMap((item) => (item.type === "text" ? [item.text] : []));
   const called = resultIn(texts, fits(CodeResult))?.result.calls ?? [];
-  return [set, ...called.map(({ command }) => setOf(command))];
+  return [...sets, ...called.map(({ command }) => setOf(command))];
 }
 
-/** The command a call is about: the one it describes, or the one it runs. */
-function aboutOf(call: Call): string {
+/** The commands a call is about: the ones it describes, or the one it runs. */
+function aboutOf(call: Call): string[] {
   const command = sourceOf(call);
   if (command !== DESCRIBE) {
-    return command;
+    return [command];
   }
-  const name = fieldsOf(inputOf(call)).get("name");
-  return typeof name === "string" ? name : command;
+  const input = fieldsOf(inputOf(call));
+  return [input.get("name"), input.get("names")].flat().filter((name) => typeof name === "string");
 }
 
 interface Delivery {
