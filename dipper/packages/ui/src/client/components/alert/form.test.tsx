@@ -7,9 +7,13 @@ it("previews again after a failure, and locks both buttons while it runs", async
   const check = { triggered: true, columns: [], row: { triggered: true, value: 60 } };
   const answers = [Promise.withResolvers<typeof check>(), Promise.withResolvers<typeof check>()];
   let asked = 0;
+  let channel: string | undefined;
   const api = {
     previewAlert: async () => (answers[asked++] ?? Promise.withResolvers<typeof check>()).promise,
-    createAlert: async () => Promise.reject(new ApiError("You have 25 alerts.")),
+    createAlert: async (input: { channel?: string }) => {
+      channel = input.channel;
+      return Promise.reject(new ApiError("You have 25 alerts."));
+    },
   };
   const start = {
     query: { measures: ["orders.count"] },
@@ -30,7 +34,10 @@ it("previews again after a failure, and locks both buttons while it runs", async
   answers[1]?.resolve(check);
   expect(await screen.findByText(/^This would send now: .*60/)).toBeTruthy();
 
+  expect(screen.getByRole("radio", { name: "Both" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(screen.getByRole("radio", { name: "Inbox" }));
   fireEvent.click(button("Make alert"));
   expect((await screen.findByRole("alert")).textContent).toBe("You have 25 alerts.");
+  expect(channel).toBe("inbox");
   expect(button("Make alert").disabled).toBe(false);
 });

@@ -92,10 +92,11 @@ export type Row =
   /** The runs Dipper waits on while the agent isn't working (concept/chat.md#a-followed-run). */
   | { readonly kind: "waiting"; readonly runs: readonly FollowedRun[] }
   /** Dipper's own line, such as when a run the agent started ended (concept/chat.md#a-followed-run). */
-  | { readonly kind: "dipper"; readonly text: string }
+  | { readonly kind: "dipper"; readonly text: string; readonly inbox?: string | undefined }
   /** Scheduled routine run start divider (concept/routines.md#runs-and-memory). */
   | {
       readonly kind: "divider";
+      readonly inbox?: string | undefined;
       readonly text: string;
       readonly at: string;
       readonly quiet?: true;
@@ -250,10 +251,15 @@ const startsReply = (row: Row): boolean =>
   isSaid(row) || row.kind === "answers" || row.kind === "dipper" || row.kind === "divider";
 
 function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row {
+  const source =
+    item.inbox !== undefined
+      ? { inbox: item.inbox + (item.message !== undefined ? `#${item.message}` : "") }
+      : {};
   return item.at === undefined
-    ? { kind: "dipper", text: item.text }
+    ? { kind: "dipper", text: item.text, ...source }
     : {
         kind: "divider",
+        ...source,
         text: item.text,
         at: item.at,
         ...(item.quiet === true ? { quiet: true } : {}),

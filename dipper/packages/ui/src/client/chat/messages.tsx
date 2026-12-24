@@ -1,6 +1,7 @@
 // The pieces of a conversation as the chat draws them (prototypes/look-and-feel/src/chat): the
 // person's bubbles, the agent's answers in Markdown, one line for the commands it runs, and a line
 // for what went wrong.
+import { Link } from "../navigation/router.tsx";
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
 import type { Message } from "../page-chat.ts";
@@ -17,6 +18,7 @@ import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import { onDemand } from "../states/on-demand.ts";
 import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import { Handles } from "../components/handles.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
 import { AltText } from "../components/alt-text.tsx";
@@ -193,7 +195,11 @@ function PersonText({ children }: { readonly children: string }): ReactNode {
       {parts.map((part, index) => {
         const key = `${String(index)} ${part}`;
         if (index % 4 === 0) {
-          return <Fragment key={key}>{part}</Fragment>;
+          return (
+            <Fragment key={key}>
+              <Handles text={part} />
+            </Fragment>
+          );
         }
         return index % 4 === 1 ? (
           <MentionTag
@@ -323,11 +329,24 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
  * ended (concept/chat.md#a-followed-run). It is Dipper's, never the person's, so it sits on the
  * agent's side, small and still.
  */
-export function DipperLine({ text }: { readonly text: string }): ReactNode {
+export function DipperLine({
+  text,
+  inbox,
+}: {
+  readonly text: string;
+  readonly inbox?: string | undefined;
+}): ReactNode {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 text-[13px] text-fg-2">
+    <div className="flex min-w-0 items-start gap-2.5 text-[13px] text-fg-2">
       <Bird size={24} title="Dipper" />
-      <p className="min-w-0 flex-1 wrap-anywhere">{text}</p>
+      <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
+        {text}
+        {inbox !== undefined ? (
+          <Link className="ml-2 text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
+            View in Inbox
+          </Link>
+        ) : null}
+      </p>
     </div>
   );
 }

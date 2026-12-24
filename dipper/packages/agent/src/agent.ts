@@ -31,6 +31,7 @@ import {
   type ModelRef,
   type Storage,
 } from "@earendil-works/pi-durable";
+import { notices } from "./conversations/notice.ts";
 import { droppedOnClose, onceIdle } from "./conversations/after-run.ts";
 import {
   deleteConversation,
@@ -123,6 +124,7 @@ export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversa
   /** Why chat is off, or undefined while it is on. */
   offReason(): ChatOffReason | undefined;
   /** Writes app summaries on the fast model. Undefined while that model can't answer. */
+  readonly inboxWriter: Context["inboxWriter"];
   readonly summaryWriter: SummaryWriter | undefined;
   /** What Dipper knows of AI models. Left out by a chat with models of its own. */
   readonly aiCatalog?: AiCatalog;
@@ -782,6 +784,9 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     refresh: live.refresh,
     available: () => live.now().off === undefined,
     offReason: () => live.now().off,
+    get inboxWriter() {
+      return current().inboxWriter;
+    },
     get summaryWriter() {
       return current().summaryWriter;
     },
@@ -794,6 +799,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     get: async (email, id) =>
       detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
     remove: removeFor(store, accounts),
+    notice: notices(store),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),

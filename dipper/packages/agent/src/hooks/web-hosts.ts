@@ -50,7 +50,8 @@ export async function checkHost(
   if (doc?.hosts.includes(host) === true) {
     return undefined;
   }
-  const routine = await recurringRoutineFor(as, api.conversationId);
+  const routine =
+    as.origin?.fromMessage === true ? undefined : await recurringRoutineFor(as, api.conversationId);
   if (routine !== undefined && routine.grants.some((g) => grantMatches(g, "web.read", { url }))) {
     return undefined;
   }

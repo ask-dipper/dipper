@@ -22,7 +22,7 @@ function Ask(): ReactNode {
   const { apps, hubs, chat } = useDesk();
   const catalog = useChatCatalog();
   const value = useMemo(
-    () => ({ ...catalog, places: placesOf(listOf(apps), listOf(hubs)) }),
+    () => ({ ...catalog, places: { ...catalog.places, ...placesOf(listOf(apps), listOf(hubs)) } }),
     [catalog, apps, hubs],
   );
   return chat ? (

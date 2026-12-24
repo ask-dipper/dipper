@@ -56,7 +56,6 @@ async function ran(
   }
   const as = {
     ...owner,
-    origin: { conversation: String(conversationId) },
     // mcp.call sends nothing when the server isn't what the person saw any more.
     ...(call.server === undefined ? {} : { confirmed: call.server }),
   };

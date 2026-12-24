@@ -101,7 +101,7 @@ export async function openProviderSession(
 export async function createConversation(
   store: Store,
   email: string,
-  options: CreateConversationOptions = {},
+  options: CreateConversationOptions & { readonly investigation?: true } = {},
 ): Promise<ConversationSummary> {
   const title = options.title ?? "";
   const speed = options.speed ?? "standard";
@@ -123,6 +123,9 @@ export async function createConversation(
           thinkingPinned: options.thinking !== undefined,
         });
         // Saved now, before the first turn, so a later change of settings can't change it.
+        if (options.investigation) {
+          info.investigation = true;
+        }
         if (approval !== undefined) {
           info.approval = approval;
         }

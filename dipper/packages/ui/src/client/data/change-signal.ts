@@ -31,6 +31,9 @@ export const { report: reportDraftChanged, useChanges: useDraftChanges } = chang
 /** A command ran that may have changed a hub or its draft. */
 export const { report: reportHubChanged, useChanges: useHubChanges } = changeSignal();
 
+/** An inbox item changed, including the badge in the top bar. */
+export const { report: reportInboxChanged, useChanges: useInboxChanges } = changeSignal();
+
 /** A routine was created, updated, paused, resumed, removed, or changed grants. */
 export const { report: reportRoutinesChanged, useChanges: useRoutinesChanges } = changeSignal();
 

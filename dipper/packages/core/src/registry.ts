@@ -250,6 +250,7 @@ import {
 } from "./commands/source-table-empty.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
+import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
@@ -523,6 +524,7 @@ export const commands: readonly Command[] = [
   sourceRemove,
   sourceDataRemove,
   sourceScheduleAdd,
+  ...inboxCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...docsCommands(commandsFor),
   guideList,
   guideGet,

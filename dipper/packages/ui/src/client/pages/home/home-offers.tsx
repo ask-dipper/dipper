@@ -15,6 +15,7 @@ import {
 } from "@dipper/core/browser";
 import {
   BellIcon,
+  InboxIcon,
   CalendarClockIcon,
   ChevronRightIcon,
   LayoutGridIcon,
@@ -85,6 +86,14 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
       sends:
         "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
     },
+    doneOnPress: true,
+  },
+  inbox: {
+    title: "Share a finding",
+    about: "Send a coworker a message with a chart, a link or a request they can answer.",
+    icon: InboxIcon,
+    action: "Open Inbox",
+    press: { goes: "/inbox" },
     doneOnPress: true,
   },
   "ai-settings": {

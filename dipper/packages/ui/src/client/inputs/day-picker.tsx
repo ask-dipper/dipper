@@ -84,7 +84,11 @@ export function DayPopover({
         {trigger}
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-2">
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto overscroll-contain p-2"
+      >
         <Calendar
           mode="single"
           captionLayout="dropdown"

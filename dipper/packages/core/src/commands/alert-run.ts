@@ -16,16 +16,23 @@ async function runnable(context: Context, id: string): Promise<Alert> {
 }
 
 /** Why a message that was due didn't go out, or null. */
-async function unsent(context: Context, { run, message }: AlertRunNow): Promise<string | null> {
+async function unsent(
+  context: Context,
+  channel: Alert["channel"],
+  { run, message }: AlertRunNow,
+): Promise<string | null> {
   if (!message || run?.sent === true) {
     return null;
+  }
+  // Only a true check is told again: a message that it cleared or failed goes out once or never.
+  const again = run?.outcome === "true" ? " The alert tries again the next time it is true." : "";
+  if (channel !== "email") {
+    return `The alert couldn't be delivered.${again}`;
   }
   const { email } = await scheduleOf(context).status();
   if (!email) {
     return "This Dipper has no email set up, so nothing was sent. stack.config names the settings.";
   }
-  // Only a true check is told again: a message that it cleared or failed goes out once or never.
-  const again = run?.outcome === "true" ? " The alert tries again the next time it is true." : "";
   return `The email couldn't be sent.${again}`;
 }
 
@@ -37,13 +44,13 @@ async function shownTo(context: Context, alert: Alert, ran: AlertRunNow) {
     return { ran: null, problem: why ?? "The alert can't run as its owner. They can see why." };
   }
   const seen = mine ? ran.run : { ...ran.run, row: null, error: null };
-  return { ran: seen, problem: await unsent(context, ran) };
+  return { ran: seen, problem: await unsent(context, alert.channel, ran) };
 }
 
 export const alertRun = defineCommand({
   name: "alert.run",
   description:
-    "Runs one alert now, for its owner or a developer: checks current data as its owner, keeps the run, and emails the owner if the check is true, even if they were already told. It works on a paused alert too, and leaves it paused. To see what a check finds without keeping or sending anything, use alert.preview.",
+    "Runs one alert now, for its owner or a developer: checks current data as its owner, keeps the run, and tells the owner on the chosen channels if the check is true, even if they were already told. It works on a paused alert too, and leaves it paused. To see what a check finds without keeping or sending anything, use alert.preview.",
   example: { id: "5f0c1c1e-8f0b-4f5e-9a53-0d3c1a0f7b11" },
   input: Type.Object({ id: Type.String() }, { additionalProperties: false }),
   output: Type.Object({

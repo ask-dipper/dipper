@@ -1,6 +1,7 @@
 // Shared validation, view formatting, and run-outcome transitions for routines.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { routineNotice } from "../inbox/deliver.ts";
 import { needsWebServer } from "../kept.ts";
 import { isIntraday, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
@@ -24,7 +25,7 @@ import type { RoutineStore } from "./store.ts";
 type ScheduleChoice =
   | {
       readonly kind: "recurring";
-      readonly schedule: string;
+      readonly schedule: string | null;
       readonly runAt: null;
       readonly delivery: RoutineDelivery;
     }
@@ -40,10 +41,17 @@ export function validateTiming(
   {
     schedule,
     runAt,
+    senders,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "delivery">,
   now: Date,
 ): ScheduleChoice {
+  if (senders !== undefined) {
+    if (schedule !== undefined || runAt !== undefined) {
+      throw new CommandError("invalid_input", "Give only one of senders, schedule or runAt.");
+    }
+    return { kind: "recurring", schedule: null, runAt: null, delivery };
+  }
   if (schedule !== undefined && runAt === undefined) {
     return { kind: "recurring", schedule: parseCron(schedule).source, runAt: null, delivery };
   }
@@ -245,15 +253,25 @@ function nextRunFor(routine: Routine, context: Context): string | null {
   return next?.toISOString() ?? null;
 }
 
+function recurringSchedule(routine: Routine, isOwner: boolean): string {
+  if (!routine.senders) {
+    return scheduleInWords(routine.schedule ?? "");
+  }
+  return isOwner
+    ? `On messages from ${routine.senders.join(", ")}`
+    : "On messages from selected senders";
+}
+
 /** Formats a routine for the caller, omitting owner-only fields for non-owner admins. */
 export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
   const isOwner = routine.owner === personKey(context.person.email);
   const scheduleInWordsText =
     routine.kind === "recurring"
-      ? scheduleInWords(routine.schedule ?? "")
+      ? recurringSchedule(routine, isOwner)
       : runAtInWords(routine.runAt ?? "", context.timezone);
   const ownerFields = isOwner
     ? {
+        ...(routine.senders ? { senders: routine.senders } : {}),
         prompt: routine.prompt,
         skill: routine.skill,
         skillInputs: routine.skillInputs,
@@ -363,15 +381,9 @@ async function finishRecurring(
   await runner.postNote(target, { at, requestId: `${requestId}:paused`, reason: pause.reason });
 }
 
-/** Records a finished run and applies one-off completion or recurring pause guardrails. */
-export async function recordRoutineOutcome(
-  store: RoutineStore,
-  routine: Routine,
-  finished: FinishedRoutineRun,
-): Promise<void> {
-  const { result } = finished;
-  const run: RoutineRun = {
-    at: finished.at.toISOString(),
+function completedRun({ at, result }: FinishedRoutineRun): RoutineRun {
+  return {
+    at: at.toISOString(),
     outcome: result.outcome,
     summary: "summary" in result ? result.summary : null,
     error:
@@ -379,18 +391,42 @@ export async function recordRoutineOutcome(
     conversation: result.conversation,
     costUsd: "costUsd" in result ? result.costUsd : null,
   };
+}
+
+/** Records a finished run and applies one-off completion or recurring pause guardrails. */
+export async function recordRoutineOutcome(
+  store: RoutineStore,
+  routine: Routine,
+  finished: FinishedRoutineRun,
+): Promise<void> {
+  const { result } = finished;
+  const run = completedRun(finished);
   const history =
     routine.kind === "recurring"
       ? await store.runs(routine.id, { limit: PAUSE_HISTORY_LIMIT })
       : [];
-  const continuation = result.outcome === "waiting" ? result.continuation : undefined;
+  const continuation =
+    result.outcome === "waiting"
+      ? {
+          ...result.continuation,
+          ...(result.questionId !== undefined ? { questionId: result.questionId } : {}),
+        }
+      : undefined;
   const recorded = await store.addRun(routine.id, run, finished.requestId, continuation);
-  if (!recorded || result.outcome === "waiting") {
+  if (!recorded) {
     return;
   }
-  if (routine.kind === "one_off") {
-    await finishOneOff(store, routine, run);
-    return;
+  try {
+    if (result.outcome !== "waiting") {
+      if (routine.kind === "one_off") {
+        await finishOneOff(store, routine, run);
+      } else {
+        await finishRecurring(store, routine, finished, run, history);
+      }
+    }
+  } finally {
+    if (store.inbox) {
+      await routineNotice(store.inbox, routine, run, finished.requestId, continuation?.questionId);
+    }
   }
-  await finishRecurring(store, routine, finished, run, history);
 }

@@ -22,6 +22,7 @@ import type { AlertCheck, AlertCommands } from "../../stack-api.ts";
 import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
+import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
@@ -57,6 +58,7 @@ const comparisonOf = (value: string): Comparison =>
 
 /** What the person chose, and what they typed over it under Advanced. */
 interface Draft {
+  readonly channel: Channel;
   readonly measure: string;
   readonly comparison: Comparison;
   readonly threshold: string;
@@ -102,10 +104,46 @@ function previewWords({ triggered, row }: CheckResult): string {
 
 const FIRST: Omit<Draft, "measure"> = {
   comparison: "above",
+  channel: "both",
   threshold: "",
   timing: DEFAULT_TIMING,
   note: "",
 };
+
+function WhenAndWhere({
+  draft,
+  settings,
+  change,
+}: {
+  readonly draft: Draft;
+  readonly settings: ReturnType<typeof settingsOf>;
+  readonly change: (patch: Partial<Draft>) => void;
+}) {
+  return (
+    <>
+      <div className={LABEL}>
+        Check it
+        <ScheduleChoices
+          timing={draft.timing}
+          onChange={(timing) => {
+            change({ timing, schedule: undefined });
+          }}
+        />
+        <span className="text-[12.5px] font-normal text-fg-3">
+          <Suspense fallback={null}>
+            <ScheduleWords schedule={settings.schedule} />
+          </Suspense>
+        </span>
+      </div>
+      <Delivery
+        value={draft.channel}
+        onChange={(channel) => {
+          change({ channel });
+        }}
+      />
+    </>
+  );
+}
 
 export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
@@ -120,7 +158,14 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
   const make = async () => {
     const { name, asked } = settings;
     const note = draft.note.trim();
-    const alert = { name, query: start.query, ...asked.check, schedule: asked.schedule, app };
+    const alert = {
+      name,
+      channel: draft.channel,
+      query: start.query,
+      ...asked.check,
+      schedule: asked.schedule,
+      app,
+    };
     setMade(await api.createAlert(note === "" ? alert : { ...alert, note }));
   };
   const check = async () => {
@@ -138,20 +183,7 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
       }}
     >
       <Condition draft={draft} start={start} change={change} />
-      <div className={LABEL}>
-        Check it
-        <ScheduleChoices
-          timing={draft.timing}
-          onChange={(timing) => {
-            change({ timing, schedule: undefined });
-          }}
-        />
-        <span className="text-[12.5px] font-normal text-fg-3">
-          <Suspense fallback={null}>
-            <ScheduleWords schedule={settings.schedule} />
-          </Suspense>
-        </span>
-      </div>
+      <WhenAndWhere {...{ draft, settings, change }} />
       <Words draft={draft} name={settings.name} change={change} />
       <Advanced sql={settings.sql} schedule={settings.schedule} change={change} />
       <Footer
@@ -319,7 +351,8 @@ function Made({ alert }: { readonly alert: AlertView }): ReactNode {
     <div role="status" className="flex flex-col gap-2 text-[13.5px]">
       <p className="font-medium text-foreground">Alert made: {alert.name}</p>
       <p className="text-fg-2">
-        {alert.scheduleInWords}. Dipper emails you when its check turns true.
+        {alert.scheduleInWords}. Dipper sends a message to {delivery(alert.channel)} when the check
+        turns true.
       </p>
       <Link
         href={pathOf({ page: "alerts", alert: alert.id })}

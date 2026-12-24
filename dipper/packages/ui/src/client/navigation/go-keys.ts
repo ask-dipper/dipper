@@ -49,6 +49,7 @@ export type GoTo = ToPage | ToAction;
 
 /** Every key after G, in the order the G hint and the list of shortcuts show them. */
 const GO_KEYS: readonly GoTo[] = [
+  { key: "i", name: "Inbox", to: pathOf({ page: "inbox" }) },
   { key: "h", name: "Home", to: pathOf({ page: "home" }) },
   { key: "a", name: "Apps", to: pathOf({ page: "apps" }) },
   { key: "m", name: "Metrics", to: pathOf({ page: "metrics" }) },

@@ -4,6 +4,7 @@ import Type from "typebox";
 
 /** The web app's top-level pages: each page's view.open name, title, and base address. */
 export const TOP_PAGES = [
+  { id: "inbox", title: "Inbox", path: "/inbox" },
   { id: "home", title: "Home", path: "/" },
   { id: "apps", title: "Apps", path: "/apps" },
   { id: "metrics", title: "Metrics", path: "/metrics" },
@@ -75,6 +76,7 @@ export function pathOf(to: Destination): string {
       return `/metrics${after("#", to.metric)}`;
     case "alerts":
       return `/alerts${after("/", to.alert)}`;
+    case "inbox":
     case "home":
     case "settings":
     case "data-health":

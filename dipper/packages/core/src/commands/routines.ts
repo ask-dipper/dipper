@@ -83,7 +83,7 @@ export const routineGet = defineCommand({
 export const routineCreate = defineCommand({
   name: "routine.create",
   description:
-    "Creates a scheduled recurring or one-off routine for you from a prompt, a skill, or both.",
+    "Creates a routine from a prompt, a skill, or both. Use senders for incoming messages, schedule for a recurring time, or runAt for a one-off.",
   input: RoutineCreateInput,
   output: RoutineView,
   effects: "write",
