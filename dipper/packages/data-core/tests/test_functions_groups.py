@@ -140,6 +140,23 @@ def test_a_trait_that_says_nothing_is_not_clear() -> None:
     assert result.summary == "No trait clearly sets a group apart."
 
 
+def test_a_few_huge_values_do_not_turn_the_answer_around() -> None:
+    rng = np.random.default_rng(7)
+    small = rng.normal([1] * 95 + [2] * 100, 0.1)
+    frame = pd.DataFrame(
+        {
+            "channel": ["web"] * 100 + ["pos"] * 100,
+            "spend": np.concatenate([[1000.0] * 5, small]),
+        }
+    )
+    result = stats("explain_difference", frame, group="channel", traits=["spend"], only="web")
+    traits = result.table("traits")
+    assert num(traits, "in_group", trait="spend") > num(traits, "others", trait="spend")
+    assert result.summary == (
+        "web: most different by spend, where it is usually lower, though its average is higher."
+    )
+
+
 def orders() -> pd.DataFrame:
     """AOV went from $160 to $148: more orders for cheap mugs, and tents got a little cheaper."""
     return pd.DataFrame(

@@ -116,6 +116,14 @@ def run(
     return {"summary": _summary(table), "warnings": warnings, "traits": table}
 
 
+def _way(*, higher: bool, gap: float) -> str:
+    """Which way a number differs. A few huge values can pull its average the other way."""
+    usual, other = ("higher", "lower") if higher else ("lower", "higher")
+    if gap != 0 and (gap > 0) != higher:
+        return f"it is usually {usual}, though its average is {other}"
+    return f"it is {usual}"
+
+
 def _summary(table: pd.DataFrame) -> str:
     clear = table[table["clear"].astype(bool)]
     if clear.empty:
@@ -124,10 +132,9 @@ def _summary(table: pd.DataFrame) -> str:
     for name, rows in clear.groupby("group", sort=False):
         trait, _, label = str(rows["trait"].iloc[0]).partition(" = ")
         higher = float(rows["effect"].astype(float).iloc[0]) > 0
-        way = (
-            f"{label} is {'more' if higher else 'less'} common"
-            if label
-            else ("it is higher" if higher else "it is lower")
-        )
+        if label:
+            way = f"{label} is {'more' if higher else 'less'} common"
+        else:
+            way = _way(higher=higher, gap=float(rows["in_group"].iloc[0] - rows["others"].iloc[0]))
         lines.append(f"{name}: most different by {words(trait)}, where {way}.")
     return " ".join(lines)
