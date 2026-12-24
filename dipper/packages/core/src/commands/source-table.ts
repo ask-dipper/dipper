@@ -77,7 +77,7 @@ export const sourceTableOptions = defineCommand({
     if (lookup === undefined) {
       throw new CommandError(
         "not_found",
-        `Dipper Connectors has no lookup for ${source}. Ask the person for each table's name and settings: source.list says what a table of ${source} takes.`,
+        `Dipper Connectors has no lookup for ${source}. Ask the person for each table's name and settings: source.list's tableTakes says what a table of ${source} takes.`,
       );
     }
     const asked = lookup.asking(connection, from);
@@ -108,14 +108,14 @@ export const sourceTableAdd = defineCommand({
   description:
     "Adds one table to a source that is on and lists its tables in client.yaml, for developers: a BigQuery or Snowflake connection's table, or a Google Sheets connection's tab. Writes the table with its settings to the source's tables in client.yaml, checked against the shape Dipper Connectors publishes, commits as you, and has Dagster read client.yaml again. Where Dipper Connectors has a lookup for the source, it first checks the settings name something the lookup finds, such as a tab the spreadsheet has. Refused when the source isn't on, when it lists the table already, when its raw dataset still holds a table of that name from an earlier listing, and for settings the source doesn't take. If Dagster can't load the change, Dipper takes the table back out. Returns what it wrote.",
   guidance:
-    "Use when a developer asks to load another table of a source that is on, once they confirm. Ask which connection and which table. Give the table's own settings as source.list's takes describes them: never guess one. For a source with a lookup, such as Google Sheets, run source.table.options first and pass the settings it returns, adding any choice the person made, such as daily_snapshots. For the first tables of a source that isn't on, use source.add. When the dataset still holds the table from an earlier listing, offer source.table.data.remove only when the person asks to delete those rows. Afterwards offer load.start, then source.declare where the load's tables need declaring.",
+    "Use when a developer asks to load another table of a source that is on, once they confirm. Ask which connection and which table. Give the table's own settings as source.list's tableTakes describes them: never guess one. For a source with a lookup, such as Google Sheets, run source.table.options first and pass the settings it returns, adding any choice the person made, such as daily_snapshots. For the first tables of a source that isn't on, use source.add. When the dataset still holds the table from an earlier listing, offer source.table.data.remove only when the person asks to delete those rows. Afterwards offer load.start, then source.declare where the load's tables need declaring.",
   input: Type.Object(
     {
       ...place,
       settings: Type.Optional(
         Type.Record(Type.String(), Type.Unknown(), {
           description:
-            "The table's own client.yaml settings, by name, as source.list's takes describes them, such as { spreadsheet_id, tab_id, daily_snapshots } for a Google Sheets tab or { window_column, primary_key } for a BigQuery table. Left out for a table that takes none.",
+            "The table's own client.yaml settings, by name, as source.list's tableTakes describes them, such as { spreadsheet_id, tab_id, daily_snapshots } for a Google Sheets tab or { window_column, primary_key } for a BigQuery table. Left out for a table that takes none.",
         }),
       ),
     },

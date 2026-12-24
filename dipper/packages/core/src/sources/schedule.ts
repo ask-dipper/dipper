@@ -19,7 +19,6 @@ import {
   type ClientBlocks,
   parseClientYaml,
   quoted,
-  scheduleBlock,
   type ScheduleBlock,
   sourceBlock,
 } from "./client-yaml.ts";
@@ -28,7 +27,6 @@ import type { AddedSchedule } from "./schemas.ts";
 
 interface FirstSchedule {
   readonly cadence: string;
-  readonly start?: string | undefined;
 }
 
 /** Check the whole resulting block against the contract before asking Dagster about loads. */
@@ -60,7 +58,7 @@ async function prepareSchedule(context: Context, placement: Placement, input: Fi
       `${label} has a schedule already: load.cadence.set changes how often it runs.`,
     );
   }
-  const schedule = scheduleBlock(preset, input.cadence, input.start, context.now);
+  const schedule: ScheduleBlock = { refresh: input.cadence };
   checkBlock(placement, { ...before, schedule });
   return { checked, doc, schedule };
 }

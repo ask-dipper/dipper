@@ -221,6 +221,12 @@ async function missingParts(setup: SourceSetup): Promise<string[]> {
   const read: readonly (readonly [string, boolean])[] = [
     ["any source", presets.length > 0],
     ["a load for every source", presets.every(({ loads }) => loads.length > 0)],
+    [
+      "a cadence for every source with a schedule",
+      presets.every(
+        ({ settings, cadences }) => !settings.includes("schedule") || cadences.length > 0,
+      ),
+    ],
     ["the lake move jobs", await canMoveLake(setup)],
     [
       "the trim of Shopify's orders",
