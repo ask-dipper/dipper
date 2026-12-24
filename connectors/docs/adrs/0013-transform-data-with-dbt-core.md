@@ -4,7 +4,9 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. Dagster does not expose dbt models as assets today;
+[0105](0105-run-dbt-as-whole-project-op-jobs.md), proposed, would amend this
+record to match.
 
 ## Context
 

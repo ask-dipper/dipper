@@ -4,7 +4,9 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. dbt models are not Dagster assets today, so no asset dependency
+crosses the two code locations; [0105](0105-run-dbt-as-whole-project-op-jobs.md),
+proposed, would amend this record to match.
 
 ## Context
 

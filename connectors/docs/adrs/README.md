@@ -13,7 +13,7 @@ rules for implementing those choices.
 | --- | --- | --- |
 | 0001 | [Run platform components in containers](0001-run-platform-components-in-containers.md) | Accepted; amended in place for host Python (2026-12-23) |
 | 0002 | [Operate services with Docker Compose](0002-operate-services-with-docker-compose.md) | Accepted |
-| 0003 | [Isolate Dagster code locations](0003-isolate-dagster-code-locations.md) | Accepted |
+| 0003 | [Isolate Dagster code locations](0003-isolate-dagster-code-locations.md) | Accepted; 0105 proposes to drop dbt model assets |
 | 0004 | [Launch Dagster runs in isolated containers](0004-launch-dagster-runs-in-isolated-containers.md) | Accepted |
 | 0005 | [Promote immutable release images](0005-promote-immutable-release-images.md) | Accepted; extended by 0036 |
 | 0006 | [Isolate development and production environments](0006-isolate-development-and-production-environments.md) | Local serving equivalence superseded by 0025; targets superseded by 0031, now 0038 |
@@ -22,8 +22,8 @@ rules for implementing those choices.
 | 0009 | [Use Python for data pipelines](0009-use-python-for-data-pipelines.md) | Accepted |
 | 0010 | [Use Snowflake as the warehouse](0010-use-snowflake-as-the-warehouse.md) | Superseded by 0031, now 0038 |
 | 0011 | [Organize data in medallion layers](0011-organize-data-in-medallion-layers.md) | Accepted |
-| 0012 | [Orchestrate assets with Dagster](0012-orchestrate-assets-with-dagster.md) | Accepted |
-| 0013 | [Transform data with dbt Core](0013-transform-data-with-dbt-core.md) | Accepted |
+| 0012 | [Orchestrate assets with Dagster](0012-orchestrate-assets-with-dagster.md) | Accepted; 0105 proposes to drop dbt model assets |
+| 0013 | [Transform data with dbt Core](0013-transform-data-with-dbt-core.md) | Accepted; 0105 proposes to drop dbt model assets |
 | 0014 | [Govern metrics with Cube Core](0014-govern-metrics-with-cube-core.md) | Deprecated by 0039 |
 | 0015 | [Support DuckDB and Snowflake](0015-support-duckdb-and-snowflake.md) | Superseded by 0025 |
 | 0016 | [Parse data at trust boundaries](0016-parse-data-at-trust-boundaries.md) | Accepted |
@@ -115,6 +115,7 @@ rules for implementing those choices.
 | 0102 | [Retry a run only where its job opts in](0102-retry-a-run-only-where-its-job-opts-in.md) | Accepted |
 | 0103 | [Confirm an emptied source table through a reviewed job](0103-confirm-an-emptied-source-table-through-a-reviewed-job.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
+| 0105 | [Run dbt as whole-project op jobs](0105-run-dbt-as-whole-project-op-jobs.md) | Proposed |
 
 ## Convention
 
