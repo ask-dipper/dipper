@@ -1,10 +1,11 @@
 """Remove known credentials from messages that leave ingestion."""
 
 import json
+import re
 from collections.abc import Sequence
 from urllib.parse import quote, quote_plus
 
-from requests import HTTPError, PreparedRequest, Request
+from requests import HTTPError, PreparedRequest, Request, Response
 
 
 def _spellings(secrets: Sequence[str]) -> list[str]:
@@ -26,10 +27,18 @@ def _spellings(secrets: Sequence[str]) -> list[str]:
     return sorted(found, key=len, reverse=True)
 
 
+def _pattern(spelling: str) -> str:
+    """Only the hex digits in a URL escape are case-insensitive."""
+    return re.sub(r"%[a-fA-F0-9]{2}", r"(?i:\g<0>)", re.escape(spelling))
+
+
 def redact(text: str, secrets: Sequence[str]) -> str:
     """``text`` with every secret replaced, also where a URL quotes it."""
     for spelling in _spellings(secrets):
-        text = text.replace(spelling, "***")
+        if "%" in spelling:
+            text = re.sub(_pattern(spelling), "***", text)
+        else:
+            text = text.replace(spelling, "***")
     return text
 
 
@@ -37,7 +46,10 @@ def redact_bytes(body: bytes, secrets: Sequence[str]) -> bytes:
     """``body`` with every secret's UTF-8 spellings replaced, for a response
     read as bytes."""
     for spelling in _spellings(secrets):
-        body = body.replace(spelling.encode(), b"***")
+        if "%" in spelling:
+            body = re.sub(_pattern(spelling).encode(), b"***", body)
+        else:
+            body = body.replace(spelling.encode(), b"***")
     return body
 
 
@@ -60,3 +72,12 @@ def redacted_http_error(error: HTTPError, message: str) -> HTTPError:
     """Raise the result *after* the except block: even ``from None`` keeps
     the unmasked original as ``__context__``. Retain the response for retries."""
     return HTTPError(redact_request(message, error.request), response=error.response)
+
+
+def redact_response(response: Response) -> str:
+    """Normalize JSON escapes before masking a provider's error body."""
+    try:
+        body = json.dumps(json.loads(response.text))
+    except ValueError:
+        body = response.text
+    return redact_request(body, response.request)

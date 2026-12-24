@@ -155,19 +155,21 @@ def test_ga4_masks_a_bearer_token() -> None:
     _safe(caught.value)
 
 
+@pytest.mark.parametrize("errors", [[], "nope", ["nope"]])
 def test_klaviyo_hides_the_key_in_the_http_reason(
     monkeypatch: pytest.MonkeyPatch,
+    errors: object,
 ) -> None:
     def send(
         _: HTTPAdapter, request: requests.PreparedRequest, **__: object
     ) -> requests.Response:
-        response = _reply({}, 403)
+        response = _reply({"errors": errors}, 403)
         response.request = request
         response.reason = ECHO
         return response
 
     monkeypatch.setattr(HTTPAdapter, "send", send)
-    with pytest.raises(requests.HTTPError, match="403") as caught:
+    with pytest.raises(requests.HTTPError, match="403.*api/rows") as caught:
         _ = list(klaviyo.documents(klaviyo.rest_client(VALUE), "events"))
     _safe(caught.value)
 
@@ -189,11 +191,41 @@ def test_northbeam_masks_its_api_key(
     _safe(_northbeam_failure(tmp_path, "HTTP 401"))
 
 
+@pytest.mark.parametrize(
+    "encoded",
+    [
+        r"made\u002Bup/for-tests==",
+        r"made+up\u002ffor-tests==",
+        "made%2bup%2Ffor-tests%3d%3D",
+    ],
+)
+def test_northbeam_masks_alternate_encodings(
+    throttled_adapter: ThrottledAdapter, tmp_path: Path, encoded: str
+) -> None:
+    _ = throttled_adapter(
+        "api.northbeam.io", '{"detail":"Denied ' + encoded + '"}', [401]
+    )
+    problem = _northbeam_failure(tmp_path, "HTTP 401")
+    _safe(problem)
+    assert encoded not in str(problem)
+
+
 def test_northbeam_masks_the_key_in_a_failed_poll(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _ = FakeNorthbeam([[]], status={"error": ECHO}, pending=0).install(monkeypatch)
-    _safe(_northbeam_failure(tmp_path, "export-1 ended"))
+    error = _northbeam_failure(tmp_path, "export-1")
+    _safe_chain(error)
+    assert "Denied" not in str(error)
+
+
+def test_northbeam_hides_the_poll_url_on_transport_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ = FakeNorthbeam([[]], export_id=quote_plus(VALUE), poll_error=True).install(
+        monkeypatch
+    )
+    _safe_chain(_northbeam_failure(tmp_path, "poll"))
 
 
 def test_northbeam_masks_the_export_id_on_timeout(
@@ -223,6 +255,16 @@ def test_northbeam_never_echoes_invalid_file_data(
     row = sale("2026-01-01")
     row[field] = ECHO
     _ = FakeNorthbeam([[row]], signature=quote_plus(VALUE), pending=0).install(
+        monkeypatch
+    )
+    _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
+
+
+@pytest.mark.parametrize("folder", [VALUE, quote_plus(VALUE)])
+def test_northbeam_masks_a_key_in_the_file_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, folder: str
+) -> None:
+    _ = FakeNorthbeam([[]], folder=folder, header=["oops"], pending=0).install(
         monkeypatch
     )
     _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))

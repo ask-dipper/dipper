@@ -153,11 +153,12 @@ def _explained(error: HTTPError) -> str:
         return str(error)
     try:
         document = resource_object(cast(object, error.response.json()))
+        details = [
+            str(resource_object(item).get("detail"))
+            for item in records(document, "errors")
+        ]
     except ValueError:
         return str(error)
-    details = [
-        str(resource_object(item).get("detail")) for item in records(document, "errors")
-    ]
     return "; ".join([str(error), *details])
 
 

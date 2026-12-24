@@ -69,6 +69,8 @@ class FakeNorthbeam:
     status: object = "SUCCESS"
     file_status: int = 200
     transport_error: bool = False
+    poll_error: bool = False
+    folder: str = "private"
     signature: str = "secret"
     export_id: str = "export-1"
     pending: int = 1
@@ -84,6 +86,8 @@ class FakeNorthbeam:
             _: HTTPAdapter, request: requests.PreparedRequest, **__: object
         ) -> requests.Response:
             self.asked.append(request)
+            if self.poll_error and "/data-export/result/" in (request.url or ""):
+                raise requests.RequestException(f"Failed poll: {request.url}")
             response = requests.Response()
             response.status_code = 200
             if urlsplit(request.url or "").hostname == FILES:
@@ -124,7 +128,7 @@ class FakeNorthbeam:
             self.pending -= 1
             return json.dumps({"status": "PENDING", "result": []})
         links = [
-            f"https://{FILES}/private/sales-{n}.csv?X-Goog-Signature={self.signature}"
+            f"https://{FILES}/{self.folder}/sales-{n}.csv?X-Goog-Signature={self.signature}"
             for n in range(len(self.files))
         ]
         return json.dumps({"status": self.status, "result": links})
@@ -330,6 +334,7 @@ def test_a_changed_header_fails_the_load_without_the_signed_query(
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
 
     assert "X-Goog-Signature" not in str(failed.value)
+    assert "missing: revenue" in str(failed.value)
 
 
 def test_a_row_outside_the_window_fails_the_load(tmp_path: Path, fake: Fake) -> None:
