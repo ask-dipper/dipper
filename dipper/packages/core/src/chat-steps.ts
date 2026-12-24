@@ -17,6 +17,12 @@ export const CHAT_STEPS = {
   "view.open": "alone",
   "view.screenshot": "alone",
   "view.set": "alone",
+  "stats.anomaly": "carried",
+  "stats.cluster": "carried",
+  "stats.compare": "carried",
+  "stats.correlate": "carried",
+  "stats.drivers": "carried",
+  "stats.trend": "carried",
   "app.copy": "carried",
   "app.create": "carried",
   "app.custom.create": "carried",
@@ -37,3 +43,7 @@ export const runsAlone = (name: string): boolean => steps.get(name) === "alone";
 /** Whether the chat reads the command's result after a script, to show it or follow its run. */
 export const carriesResult = ({ name, starts }: Pick<Command, "name" | "starts">): boolean =>
   starts === "run" || steps.get(name) === "carried";
+
+/** Whether the chat does something after the command beyond giving the agent its result. */
+export const hasChatStep = ({ name, starts }: Pick<Command, "name" | "starts">): boolean =>
+  starts === "run" || steps.has(name);

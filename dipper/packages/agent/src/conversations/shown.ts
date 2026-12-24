@@ -30,12 +30,14 @@ import { fits, resultIn } from "../content/blocks.ts";
 import {
   Plan,
   type CustomAppPreview,
+  type ImageRef,
   type McpToolUsed,
   type SavedQuery,
   type Script,
   type ShownAnswer,
   type ToolDisplay,
 } from "../browser.ts";
+import { cardsIn } from "./script-cards.ts";
 import { customPreviewIn, scriptSteps } from "./script-steps.ts";
 
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
@@ -192,7 +194,7 @@ function scriptPreviewsOf(
   return customPreviews === undefined ? {} : { customPreviews };
 }
 
-type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image">;
+type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">;
 
 /** The commands whose own result the chat draws. A script refuses each or carries it. */
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
@@ -219,7 +221,10 @@ function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
  * result with the queries it showed, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
  * source's key form, or the agent's plan.
  */
-export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDisplay, "image"> {
+export function shownOf(
+  called: Called,
+  blocks: readonly string[],
+): Omit<ToolDisplay, "image" | "images"> {
   const { tool } = called;
   return {
     ...analysisOf(tool, blocks),
@@ -232,10 +237,29 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
   };
 }
 
+/** A call's result as its conversation keeps it. */
+export interface Ended {
+  readonly ok: boolean;
+  readonly blocks: readonly string[];
+  /** What the result keeps for the chat alone. */
+  readonly details?: unknown;
+  readonly images: readonly ImageRef[];
+}
+
+function picturesOf({ ok, images }: Ended): Pick<ToolDisplay, "image" | "images"> {
+  const [image, ...rest] = ok ? images : [];
+  if (image === undefined) {
+    return {};
+  }
+  return rest.length === 0 ? { image } : { images: [image, ...rest] };
+}
+
 /** What the chat shows after a call ended. Of a failed one, only what a script did before it failed. */
-export const shownAfter = (
-  called: Called,
-  ok: boolean,
-  blocks: readonly string[],
-): Omit<ToolDisplay, "image"> =>
-  ok ? shownOf(called, blocks) : scriptPreviewsOf(called.tool, blocks);
+export function shownAfter(called: Called, ended: Ended): ToolDisplay {
+  const { ok, blocks, details } = ended;
+  return {
+    ...(ok ? shownOf(called, blocks) : scriptPreviewsOf(called.tool, blocks)),
+    ...cardsIn(called.tool, details),
+    ...picturesOf(ended),
+  };
+}

@@ -3,7 +3,8 @@ import { runAs } from "./run-as.ts";
 import { failure, replyForModel, type Envelope, type RunAsk, type ScriptCall } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { failed, said, withText } from "../content/blocks.ts";
-import { scriptBlock } from "../conversations/script-steps.ts";
+import { withScriptCards } from "../conversations/script-cards.ts";
+import { lostSteps, scriptBlock } from "../conversations/script-steps.ts";
 import { keepStarted, type Ran } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
@@ -70,8 +71,8 @@ export async function ranCommand(
   runtime.onCommand?.({ command: name, input, envelope });
   const check = await checkAfter(name, envelope, as, input);
   const checked = toolResult(replyForModel(name, envelope), check);
-  const steps = scriptBlock(scripted);
-  const told = steps === undefined ? checked : withText(checked, steps);
+  const steps = [scriptBlock(scripted), lostSteps(scripted)].filter((text) => text !== undefined);
+  const told = withScriptCards(scripted, withText(checked, ...steps));
   // A failed result can hold no image. Its script runs again, and the next result has the picture.
   const result =
     runtime.seesImages && envelope.ok

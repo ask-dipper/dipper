@@ -18,10 +18,9 @@ import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { fits, resultIn, textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
-import { shownAfter, shownOf, type Called } from "../conversations/shown.ts";
+import { shownAfter, shownOf, type Called, type Ended } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
-import type { ImageRef } from "../browser.ts";
 import type { AgentEvent } from "../types.ts";
 import { CODE_RUN } from "../command-runtime/command-names.ts";
 
@@ -38,21 +37,17 @@ type Listener = (event: AgentEvent) => void;
  * Whether a tool result entry is a success, and its text blocks: the command's result as JSON,
  * between the blocks of the label every result gets (command-runtime/result-label.ts).
  */
-function resultOf(entry: EntryRecord | undefined): {
-  ok: boolean;
-  blocks: string[];
-  image?: ImageRef;
-} {
+function resultOf(entry: EntryRecord | undefined): Ended {
   const message = entry?.model?.[0];
   if (entry === undefined || message?.role !== "toolResult") {
-    return { ok: false, blocks: [] };
+    return { ok: false, blocks: [], images: [] };
   }
-  // The result is the entry's first message, so its screenshot is the entry's first image.
-  const [image] = imageRefs(String(entry.id), message, 0);
+  // The result is the entry's first message, so its pictures are the entry's first images.
   return {
     ok: !message.isError,
     blocks: textBlocks(message.content),
-    ...(image === undefined || message.isError ? {} : { image }),
+    details: message.details,
+    images: imageRefs(String(entry.id), message, 0),
   };
 }
 
@@ -102,7 +97,8 @@ type ToolEnd = Extract<PiEvent, { type: "tool_execution_end" }>;
 
 /** A call's end, then what it asks the client to do. */
 function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
-  const { ok, blocks, image } = resultOf(event.entry);
+  const ended = resultOf(event.entry);
+  const { ok, blocks } = ended;
   const called = sources.get(event.toolCallId) ?? { tool: event.toolName };
   const { tool } = called;
   const ran = tool === CODE_RUN ? scriptSteps(blocks) : undefined;
@@ -113,8 +109,7 @@ function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
     ok,
     ...(WRITES.has(tool) ? { wrote: true } : {}),
     ...(ran === undefined ? {} : { changed: ran.changed }),
-    ...shownAfter(called, ok, blocks),
-    ...(image === undefined ? {} : { image }),
+    ...shownAfter(called, ended),
   };
   sources.delete(event.toolCallId);
   if (ran?.opened !== undefined) {

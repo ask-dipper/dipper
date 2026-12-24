@@ -13,7 +13,7 @@ import {
   fieldsOf,
 } from "@dipper/core";
 import { CommandEnvelope } from "@dipper/core/browser";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
 export interface CommandOptions {
@@ -55,6 +55,25 @@ function refused(code: string, message: string): Envelope {
 /** What an older workspace leaves out: the calls its script made that worked. */
 const Scripted = Type.Object({ scriptCalls: Type.Array(ScriptCall) });
 
+/** How a failed script's error lists the calls that worked (core's commands/code.ts). */
+const WORKED = /^Calls that worked before that: (.+)\.$/mu;
+
+/** The calls that worked in an older workspace's script, by name alone: it sends no results. */
+function namedCalls(answered: Static<typeof CommandEnvelope>): ScriptCall[] {
+  const named = answered.ok
+    ? Value.Check(CodeResult, answered.result)
+      ? answered.result.calls.flatMap(({ command, ok }) => (ok ? [command] : []))
+      : []
+    : (WORKED.exec(answered.error.message)?.[1]?.split(", ") ?? []);
+  // A change that waits for the person is among them, though it hasn't run.
+  return named.flatMap((command) => {
+    const definition = byName.get(command);
+    return definition === undefined || asksFirst(definition, {})
+      ? []
+      : [{ command, input: null, result: null }];
+  });
+}
+
 type Keep = Pick<Context, "onCodeAsks" | "onScriptCall">;
 
 const Approval = Type.Object({ codeAsks: Type.Array(CodeResult.properties.asks.items) });
@@ -77,15 +96,21 @@ function collectAsks(reply: unknown, result: unknown, keep: Context["onCodeAsks"
   return true;
 }
 
+/** Hands on what a script's calls returned, with contact details masked. */
+async function handOn(answered: Static<typeof CommandEnvelope>, keep: Keep): Promise<void> {
+  const calls = Value.Check(Scripted, answered) ? answered.scriptCalls : namedCalls(answered);
+  for (const call of calls) {
+    await keep.onScriptCall?.({ ...call, result: maskContacts(call.result) });
+  }
+}
+
 /** Keep the Mac’s extra contact masking, even for a developer with access to contact details. */
 async function answer(name: string, value: unknown, keep: Keep): Promise<Envelope> {
   if (!Value.Check(CommandEnvelope, value)) {
     return failure("upstream", "The workspace returned an unreadable answer.");
   }
-  if (Value.Check(Scripted, value)) {
-    for (const call of value.scriptCalls) {
-      await keep.onScriptCall?.({ ...call, result: maskContacts(call.result) });
-    }
+  if (name === "code.run") {
+    await handOn(value, keep);
   }
   if (!value.ok) {
     return refused(value.error.code, maskContacts(value.error.message));

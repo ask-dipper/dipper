@@ -4,18 +4,21 @@ import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  callLine,
+  analysisFixture,
+  chatSandbox,
   contextFor,
-  doneLine,
-  fakeSandbox,
   fixtureRepo,
+  runCommand,
   startFakeCube,
+  trendSteps,
   type Context,
+  type ScriptStep,
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, expect, it } from "bun:test";
 import { failed, messageText, said, withText } from "../content/blocks.ts";
+import { cardsIn, withScriptCards } from "../conversations/script-cards.ts";
 import { scriptBlock } from "../conversations/script-steps.ts";
 import { withCubeBatch } from "../hooks/cube-batch.ts";
 import { testAgent } from "../test/fixtures.ts";
@@ -26,36 +29,36 @@ afterAll(() => {
   cube.close();
 });
 
-interface Step {
-  readonly command: string;
-  readonly input: object;
-}
-
 interface Options {
   readonly email?: string;
   readonly error?: string;
   readonly repoDir?: string;
+  /** The SQLite file to keep the conversation in. */
+  readonly file?: string;
   readonly extra?: Partial<Context>;
 }
 
+/** What the AI model read of the script's result. */
+function toldIn(messages: readonly Message[]) {
+  const result = messages.findLast((message) => message.role === "toolResult");
+  return {
+    text: result === undefined ? "" : messageText(result.content),
+    images: result?.content.filter(({ type }) => type === "image") ?? [],
+  };
+}
+
 /** Has the agent run one script that makes these calls, and returns what the chat then showed. */
-async function chatScript(steps: readonly Step[], options: Options = {}) {
+async function chatScript(steps: readonly ScriptStep[], options: Options = {}) {
   await using data = await mkdtempDisposable(join(tmpdir(), "script-steps-"));
   const { email = "maya@acme.com", error, extra = {} } = options;
   const repoDir = options.repoDir ?? (await fixtureRepo());
   const seen: Message[][] = [];
-  const sandbox = fakeSandbox(async (run) => {
-    await run.read();
-    for (const { command, input } of steps) {
-      run.write(callLine(command, input));
-      await run.read();
-    }
-    run.write(doneLine(error === undefined ? { answer: "Done." } : { error }));
-  });
+  const sandbox = chatSandbox(steps, error === undefined ? {} : { error });
   const config = { repoDir, cube: cube.cube, dataDir: data.path };
   const { agent } = await testAgent({
     repoDir,
     apiUrl: cube.cube.apiUrl,
+    file: options.file,
     captureContext: async (who) => ({
       ...(await contextFor(config, who, { name: "chat" })),
       webUrl: "http://127.0.0.1:5173",
@@ -86,12 +89,11 @@ async function chatScript(steps: readonly Step[], options: Options = {}) {
   const detail = await agent.get(email, id);
   await stop();
   await agent.close();
-  const result = (seen.at(-1) ?? []).findLast((message) => message.role === "toolResult");
   return {
+    id,
     detail,
     events,
-    text: result === undefined ? "" : messageText(result.content),
-    images: result?.content.filter(({ type }) => type === "image") ?? [],
+    ...toldIn(seen.at(-1) ?? []),
     end: events.findLast((event) => event.type === "tool_end"),
     opened: events.filter((event) => event.type === "open"),
     saved: detail?.history.findLast((item) => item.type === "tool_result"),
@@ -125,11 +127,14 @@ it("does the same when the script fails after its commands worked", async () => 
 });
 
 it("previews each custom app a script wrote, live and saved, with a picture for the agent", async () => {
-  const { end, saved, images } = await chatScript([custom("lab-one"), custom("lab-two")]);
+  const { end, saved, images, text } = await chatScript([custom("lab-one"), custom("lab-two")]);
   const customPreviews = [{ app: "lab-one" }, { app: "lab-two" }];
   expect(end).toMatchObject({ customPreviews });
   expect(saved).toMatchObject({ customPreviews });
   expect(images).toHaveLength(2);
+  expect(text).toContain("The next picture is of lab-one's draft.");
+  expect(saved).toHaveProperty("images.length", 2);
+  expect(end).toHaveProperty("images.length", 2);
 });
 
 it("doesn't let what a script says pose as something the chat should open", async () => {
@@ -201,4 +206,62 @@ it("offers to publish drafts together after a script drafts one, even when it th
     control: { addTools: ["publish_cube_drafts"] },
   });
   expect(withCubeBatch(call, failed("invalid_input: Oops."))).not.toHaveProperty("control");
+});
+
+it.each([undefined, "Oops."])(
+  "shows the card of a statistic a script ran, live and after a restart: error %p",
+  async (error) => {
+    await using folder = await mkdtempDisposable(join(tmpdir(), "script-cards-"));
+    const file = join(folder.path, "chat.sqlite");
+    const ran = await chatScript(trendSteps(cube), {
+      file,
+      ...(error === undefined ? {} : { error }),
+    });
+    const verdict = "Orders grew by about 3 per week.";
+    const analyses = [{ label: "Analysis", verdict, table: { rows: [{ value: 3 }] } }];
+    expect(ran.end).toMatchObject({ ok: error === undefined, analyses });
+    // Only the chat reads the card.
+    expect(ran.text).not.toContain(verdict);
+
+    const repoDir = await fixtureRepo();
+    const { agent } = await testAgent({ repoDir, apiUrl: cube.cube.apiUrl, file });
+    const reloaded = await agent.get("maya@acme.com", ran.id);
+    expect(reloaded?.history).toEqual(ran.detail?.history);
+    expect(ran.saved).toMatchObject({ analyses });
+    const read = async (email: string) => {
+      const as = await contextFor({ repoDir, cube: cube.cube }, email, { name: "chat" });
+      const context = { ...as, surface: { name: "web" as const, via: "picker" as const } };
+      const conversations = agent;
+      return runCommand(
+        "conversation.get",
+        { conversation: ran.id },
+        { ...context, conversations },
+      );
+    };
+    const mine = await read("maya@acme.com");
+    expect(mine).toMatchObject({ ok: true });
+    expect(JSON.stringify(mine)).toContain(verdict);
+    // Another person's.
+    expect(await read("sam@acme.com")).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await agent.close();
+  },
+);
+
+it("shows the last 10 cards of a script, and tells the agent and the person of the rest", async () => {
+  const { end, saved, text } = await chatScript(trendSteps(cube, 12));
+  expect(end).toMatchObject({ analysesLeftOut: 2 });
+  expect(saved).toMatchObject({ analysesLeftOut: 2 });
+  expect(saved).toHaveProperty("analyses.length", 10);
+  expect(text).toContain("the last 10 of the 12 statistics");
+});
+
+it("keeps the unusual periods of a long series, which the card lists", () => {
+  const fixture = analysisFixture();
+  const rows = Array.from({ length: 900 }, (_, value) => ({ value, unusual: value === 899 }));
+  const result = { ...fixture, table: { ...fixture.table, rows } };
+  const kept = withScriptCards([{ command: "stats.anomaly", input: {}, result }], said(""));
+  const [card] = cardsIn("code.run", kept.details).analyses ?? [];
+  expect(card?.table.rows).toHaveLength(500);
+  expect(card?.table).toMatchObject({ truncated: true });
+  expect(card?.table.rows.at(-1)).toEqual({ value: 899, unusual: true });
 });

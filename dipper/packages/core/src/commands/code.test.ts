@@ -7,9 +7,10 @@ import type { Context, Surface } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import type { RunAsk, ScriptCall } from "../sandbox/protocol.ts";
 import { Answer } from "../apps/answer.ts";
-import { CreatedApp } from "../apps/drafts/schema.ts";
+import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
 import { CHAT_STEPS } from "../chat-steps.ts";
 import { Screenshot } from "@dipper/contracts";
+import { AnalysisResult } from "../stats/schema.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { commandsOn } from "../registry.ts";
 import { ViewOpened, ViewSet } from "../web/view.ts";
@@ -173,13 +174,40 @@ describe("commands the chat follows with a step of its own", () => {
     expect(replies).toMatchObject([{ envelope: { ok: true, result: { title: "Apps" } } }]);
   });
 
-  it("covers every command whose result opens a page, draws a card, or is a picture", () => {
+  it("lists each one, and how a script keeps it", () => {
+    expect(CHAT_STEPS).toEqual({
+      "answer.show": "alone",
+      "draft.preview": "alone",
+      "source.key.form": "alone",
+      "view.open": "alone",
+      "view.screenshot": "alone",
+      "view.set": "alone",
+      "app.copy": "carried",
+      "app.create": "carried",
+      "app.custom.create": "carried",
+      "app.custom.edit": "carried",
+      "app.edit": "carried",
+      "app.workbook.create": "carried",
+      "stats.anomaly": "carried",
+      "stats.cluster": "carried",
+      "stats.compare": "carried",
+      "stats.correlate": "carried",
+      "stats.drivers": "carried",
+      "stats.trend": "carried",
+    });
+  });
+
+  // This finds a new command by its result type, so it catches one that returns a type listed here.
+  // It can't catch a command with a result type of its own that the chat checks for by hand: add
+  // that type here, and the command to CHAT_STEPS.
+  it("covers every command that returns something the chat shows, opens, or takes a picture of", () => {
     const shows: ReadonlySet<unknown> = new Set([
-      ...[Answer, CreatedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
+      ...[AnalysisResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
     const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);
-    expect(shown.length).toBeGreaterThan(5);
+    expect(shown).toContain("app.edit");
+    expect(shown).toContain("stats.trend");
     expect(shown.filter((name) => !Object.hasOwn(CHAT_STEPS, name))).toEqual([]);
   });
 

@@ -140,7 +140,7 @@ type Shoot = (shot: Look & { readonly draft: true }) => Promise<Envelope>;
 /**
  * Pictures of what code drew after these calls edited it, or notes of why there are none. Empty
  * when their results say enough. `calls` is one command, or those a script ran. `shoot` runs
- * view.screenshot as the surface runs commands.
+ * view.screenshot as the surface runs commands. Each of several pictures follows a line naming its app.
  */
 export async function draftPictures(
   calls: readonly ScriptCall[],
@@ -150,12 +150,17 @@ export async function draftPictures(
   const looks = looksAfter(calls);
   const left = looks.slice(0, -MAX_PICTURES).map(({ app }) => app);
   const pictures = await Promise.all(
-    looks.slice(-MAX_PICTURES).map(async (look) => pictureOf(look, shoot, signal)),
+    looks.slice(-MAX_PICTURES).map(async (look) => {
+      const picture = await pictureOf(look, shoot, signal);
+      return looks.length === 1 || typeof picture === "string"
+        ? [picture]
+        : [`The next picture is of ${look.app}'s draft.`, picture];
+    }),
   );
   return left.length === 0
-    ? pictures
+    ? pictures.flat()
     : [
-        ...pictures,
+        ...pictures.flat(),
         `No picture was taken of ${listed(left)}. Look at each with view.screenshot and draft: true.`,
       ];
 }
@@ -175,5 +180,5 @@ async function pictureOf(
   if (shot.ok && Value.Check(Screenshot, shot.result)) {
     return shot.result;
   }
-  return `Draft screenshot unavailable: ${shot.ok ? "Invalid image result." : shot.error.message}`;
+  return `Draft screenshot of ${look.app} unavailable: ${shot.ok ? "Invalid image result." : shot.error.message}`;
 }

@@ -147,6 +147,10 @@ export type CustomAppPreview = Static<typeof CustomAppPreview>;
 /** The parts of a tool result that chat can display or use to check its numbers. */
 export const ToolDisplay = Type.Object({
   analysis: Type.Optional(AnalysisResult),
+  /** The Analysis results of the statistics a code run's script ran, at most 10. */
+  analyses: Type.Optional(Type.Array(AnalysisResult)),
+  /** How many more of them were left out. */
+  analysesLeftOut: Type.Optional(Type.Integer({ minimum: 1 })),
   script: Type.Optional(Script),
   answer: Type.Optional(ShownAnswer),
   query: Type.Optional(SavedQuery),
@@ -166,6 +170,8 @@ export const ToolDisplay = Type.Object({
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */
   image: Type.Optional(ImageRef),
+  /** The pictures of a code run that brought back several, in place of image. */
+  images: Type.Optional(Type.Array(ImageRef)),
 });
 export type ToolDisplay = Static<typeof ToolDisplay>;
 

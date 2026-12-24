@@ -80,6 +80,8 @@ export type Row =
       readonly steps: readonly Step[];
       /** What the statistics commands among the steps found. The answer says it in words. */
       readonly analyses?: readonly AnalysisResult[];
+      /** How many more a script found, whose cards were left out. */
+      readonly analysesLeftOut?: number;
       /** The code runs among the steps: each script and what it returned. */
       readonly scripts?: readonly Script[];
     }
@@ -104,7 +106,22 @@ interface Activity {
   kind: "steps";
   steps: Step[];
   analyses?: AnalysisResult[];
+  analysesLeftOut?: number;
   scripts?: Script[];
+}
+
+/** Adds a statistic's card, or those of the statistics a script ran. */
+function addAnalyses(
+  activity: Activity,
+  { analysis, analyses = [], analysesLeftOut }: Readonly<ToolDisplay>,
+): void {
+  const found = analysis === undefined ? analyses : [analysis];
+  if (found.length > 0) {
+    (activity.analyses ??= []).push(...found);
+  }
+  if (analysesLeftOut !== undefined) {
+    activity.analysesLeftOut = (activity.analysesLeftOut ?? 0) + analysesLeftOut;
+  }
 }
 
 class TranscriptRows {
@@ -131,7 +148,7 @@ class TranscriptRows {
     conversation: string,
     ok?: boolean,
   ): void {
-    const { callId, analysis, script } = result;
+    const { callId, script } = result;
     const call = this.calls.get(callId);
     if (call !== undefined) {
       const { activity, index } = call;
@@ -139,9 +156,7 @@ class TranscriptRows {
       if (step !== undefined && ok !== undefined) {
         activity.steps[index] = { ...step, ok };
       }
-      if (analysis !== undefined) {
-        (activity.analyses ??= []).push(analysis);
-      }
+      addAnalyses(activity, result);
       if (script !== undefined) {
         (activity.scripts ??= []).push(script);
       }
@@ -162,7 +177,7 @@ function addShown(
   result: Readonly<ToolDisplay> & { readonly callId: string },
   conversation: string,
 ): void {
-  const { callId, plan, answer, image, preview, cubePreview, keyForm } = result;
+  const { callId, plan, answer, image, images, preview, cubePreview, keyForm } = result;
   if (plan !== undefined) {
     rows.push({ kind: "plan", callId, plan });
   }
@@ -181,8 +196,8 @@ function addShown(
   if (keyForm !== undefined) {
     rows.push({ kind: "keyForm", callId, form: keyForm });
   }
-  if (image !== undefined) {
-    rows.push({ kind: "screenshot", callId, src: imagePath(conversation, image.ref) });
+  for (const { ref } of images ?? (image === undefined ? [] : [image])) {
+    rows.push({ kind: "screenshot", callId, src: imagePath(conversation, ref) });
   }
 }
 
@@ -419,6 +434,9 @@ function mergeActivity(
   mergeSteps(activity.steps, indexes, row.steps);
   if (row.analyses !== undefined) {
     (activity.analyses ??= []).push(...row.analyses);
+  }
+  if (row.analysesLeftOut !== undefined) {
+    activity.analysesLeftOut = (activity.analysesLeftOut ?? 0) + row.analysesLeftOut;
   }
   if (row.scripts !== undefined) {
     (activity.scripts ??= []).push(...row.scripts);

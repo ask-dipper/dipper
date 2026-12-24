@@ -156,7 +156,7 @@ async function runScript(as: Context, input: unknown) {
     },
   });
   const asked = envelope.ok && codeAsks !== undefined ? { codeAsks } : {};
-  return { ...envelope, ...asked, ...(scriptCalls.length === 0 ? {} : { scriptCalls }) };
+  return { ...envelope, ...asked, scriptCalls };
 }
 
 export function supportRoutes(site: Site): Router {

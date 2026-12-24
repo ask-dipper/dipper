@@ -19,11 +19,11 @@ import { messageDataOf, type MessageData } from "../conversations/message-entry.
 import { Value } from "typebox/value";
 import { Unasked, type QuestionsState } from "../conversations/docs.ts";
 
-/** A tool call's result, with what the chat shows of it, and the screenshot it took if any. */
+/** A tool call's result, with what the chat shows of it, and the pictures it took if any. */
 function resultItem(
   message: Extract<Message, { role: "toolResult" }>,
   sources: Map<string, Called>,
-  image: ImageRef | undefined,
+  images: readonly ImageRef[],
 ): HistoryItem {
   const ok = !message.isError;
   const called = sources.get(message.toolCallId) ?? { tool: "" };
@@ -31,8 +31,12 @@ function resultItem(
     type: "tool_result",
     callId: message.toolCallId,
     ok,
-    ...shownAfter(called, ok, textBlocks(message.content)),
-    ...(image === undefined || !ok ? {} : { image }),
+    ...shownAfter(called, {
+      ok,
+      blocks: textBlocks(message.content),
+      details: message.details,
+      images,
+    }),
   };
 }
 
@@ -67,7 +71,7 @@ function historyOf(
       ];
     }
     case "toolResult":
-      return [resultItem(message, sources, images[0])];
+      return [resultItem(message, sources, images)];
     case "system":
       return [];
   }

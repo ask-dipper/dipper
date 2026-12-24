@@ -203,6 +203,13 @@ describe("MCP screenshots", () => {
     expect(isError).toBeUndefined();
     expect(content.filter((item) => item.type === "image")).toHaveLength(2);
     expect(captures).toHaveLength(2);
+    const named = content.slice(-4).map((item) => (item.type === "text" ? item.text : item.type));
+    expect(named).toEqual([
+      "The next picture is of script-one's draft.",
+      "image",
+      "The next picture is of script-two's draft.",
+      "image",
+    ]);
   });
 
   it("attaches at most 4 pictures after a script, and names the apps left out", async () => {
@@ -231,7 +238,8 @@ describe("MCP screenshots", () => {
     expect(created.result.isError).toBeUndefined();
     expect(
       created.result.content.some(
-        (item) => item.type === "text" && item.text.includes("Draft screenshot unavailable:"),
+        (item) =>
+          item.type === "text" && item.text.includes("Draft screenshot of crash-lab unavailable:"),
       ),
     ).toBe(true);
   });
