@@ -18,10 +18,11 @@ from dipper_data_core.statistics.ranks import mann_whitney
 from dipper_data_core.statistics.schema import Evidence
 
 if TYPE_CHECKING:
-    from dipper_data_core.statistics.schema import Request, Result
+    from dipper_data_core.statistics.schema import Request, Result, Table
 
 RESAMPLES = 2000
 HALF = 0.5
+MEASURE = "Difference in averages"
 
 
 def _certainty(difference: float, larger: float, p: float) -> tuple[str, str]:
@@ -39,6 +40,21 @@ def _certainty(difference: float, larger: float, p: float) -> tuple[str, str]:
     )
 
 
+def _averages(current: float, baseline: float, interval: tuple[float, float]) -> Table:
+    lower, upper = interval
+    return table(
+        [
+            {
+                "current_mean": current,
+                "baseline_mean": baseline,
+                "difference": current - baseline,
+                "lower": lower,
+                "upper": upper,
+            }
+        ]
+    )
+
+
 def compare(request: Request) -> Result:
     """Compare means; sampling observations with replacement preserves both group sizes."""
     current = numbers(request.rows, request.value)
@@ -52,6 +68,14 @@ def compare(request: Request) -> Result:
     }
     if min(len(current), len(baseline)) < MIN_POINTS:
         return answer
+    subject = f"{request.value_title} averaged" if request.value_title else "The average was"
+    if np.ptp(np.concatenate((current, baseline))) == 0:
+        answer.strength = Evidence(label=MEASURE, value=0)
+        answer.confidence = Evidence(label="No difference", p_value=1)
+        answer.verdict = f"{subject} the same in both, because every value is the same."
+        same = float(current[0])
+        answer.table = _averages(same, same, (0, 0))
+        return answer
     rng = np.random.default_rng(SEED)
     draws = [
         float(rng.choice(current, len(current)).mean() - rng.choice(baseline, len(baseline)).mean())
@@ -61,9 +85,8 @@ def compare(request: Request) -> Result:
     difference = float(current.mean() - baseline.mean())
     u, p = mann_whitney(current, baseline)
     label, sure = _certainty(difference, u / (len(current) * len(baseline)), p)
-    answer.strength = Evidence(label="Difference in averages", value=difference)
+    answer.strength = Evidence(label=MEASURE, value=difference)
     answer.confidence = Evidence(label=label, p_value=p)
-    subject = f"{request.value_title} averaged" if request.value_title else "The average was"
     answer.verdict = (
         f"{subject} {moved(difference)}, {sure} "
         f"The real difference is likely between {moved(float(lower))} and {moved(float(upper))}."
@@ -72,15 +95,7 @@ def compare(request: Request) -> Result:
         "This treats each row as independent of the others. Values that follow a pattern over "
         "time can make a difference look surer than it is."
     )
-    answer.table = table(
-        [
-            {
-                "current_mean": float(current.mean()),
-                "baseline_mean": float(baseline.mean()),
-                "difference": difference,
-                "lower": float(lower),
-                "upper": float(upper),
-            }
-        ]
+    answer.table = _averages(
+        float(current.mean()), float(baseline.mean()), (float(lower), float(upper))
     )
     return answer

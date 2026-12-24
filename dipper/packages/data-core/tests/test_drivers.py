@@ -46,6 +46,11 @@ def test_categorical_drivers_match_scipy(channels: list[str], selected: int) -> 
         assert row["p_adjusted"] == previous
 
 
-@pytest.mark.parametrize("channels", [["same"] * 60, [str(n) for n in range(60)]])
-def test_invalid_categories_keep_the_generic_error(channels: list[str]) -> None:
-    assert answer(_request(channels, 30).model_dump_json()) == INVALID
+def test_a_single_category_sets_no_group_apart() -> None:
+    result = analyze(_request(["same"] * 60, 30))
+    assert result.verdict == "No trait clearly sets this group apart."
+    assert [(row["effect"], row["p_value"]) for row in result.table.rows] == [(0, 1)]
+
+
+def test_too_many_categories_keep_the_generic_error() -> None:
+    assert answer(_request([str(n) for n in range(60)], 30).model_dump_json()) == INVALID

@@ -106,7 +106,7 @@ const unused = "customers.days_since_last_order";
 const TRAITS = { [key]: "string", [trait]: "number" } as const;
 
 /** Lets everyone read these customer fields. */
-function allow(fields: Record<string, "string" | "number">): void {
+function allow(fields: Record<string, "string" | "number" | "boolean">): void {
   const members = Object.entries(fields);
   cube.members.set(
     "everyone",
@@ -116,7 +116,7 @@ function allow(fields: Record<string, "string" | "number">): void {
 
 /** Cube's reply to a query of these customer fields. */
 function customersReply(
-  fields: Record<string, "string" | "number">,
+  fields: Record<string, "string" | "number" | "boolean">,
   data: Record<string, unknown>[],
   total?: number,
 ) {
@@ -471,4 +471,41 @@ it("rejects duplicate customer identities and a key used as a trait", async () =
     error: { code: "invalid_input" },
   });
   expect(received).toEqual([]);
+});
+
+describe("customer traits that can't be analyzed", () => {
+  const country = "customers.country";
+  const ids = Array.from({ length: 51 }, (_, i) => String(i).padStart(64, "0"));
+  const run = async (type: "string" | "boolean", valueAt: (index: number) => unknown) => {
+    const fields = { [key]: "string", [trait]: "number", [country]: type } as const;
+    allow(fields);
+    const data = ids.map((id, i) => ({ [key]: id, [trait]: i, [country]: valueAt(i) }));
+    cube.replies.push(customersReply(fields, data), customersReply(fields, data));
+    const input = { query: { dimensions: Object.keys(fields) }, key, traits: [trait, country] };
+    const group = { group: trait, groupValue: 1 };
+    return [
+      await runCommand("stats.cluster", input, context),
+      await runCommand("stats.drivers", { ...input, ...group }, context),
+    ];
+  };
+  it.each([
+    ["empty values", "string", (i: number) => (i < 2 ? null : "US"), "is empty for 2 customers"],
+    ["true or false", "boolean", (i: number) => i % 2 === 0, "is true or false"],
+    ["too many values", "string", (i: number) => `Place ${String(i)}`, "more than 50 different"],
+  ] as const)("names the trait with %s", async (_name, type, valueAt, words) => {
+    for (const result of await run(type, valueAt)) {
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      const message = result.ok ? "" : result.error.message;
+      expect(message).toContain(country);
+      expect(message).toContain(words);
+      expect(message).not.toContain(trait);
+      expect(message).not.toContain("Place");
+    }
+    expect(received).toEqual([]);
+  });
+  it("allows 50 different values", async () => {
+    for (const result of await run("string", (i) => `Place ${String(i % 50)}`)) {
+      expect(result).toMatchObject({ ok: true });
+    }
+  });
 });

@@ -54,6 +54,9 @@ def _binary_effect(name: str, inside: int, total: int, sizes: tuple[int, int]) -
     """
     left, right = sizes
     n = left + right
+    if total == n:
+        # Every customer has the one label, so nobody differs.
+        return Effect(name, 0.0, 1.0)
     pairs = left * right
     difference = inside * right - (total - inside) * left
     u = (pairs + difference) / 2

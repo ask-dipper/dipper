@@ -50,10 +50,14 @@ def u_p_value(u: float, sizes: tuple[int, int], ties: float) -> float:
 def mann_whitney(left: Vector, right: Vector) -> tuple[float, float]:
     """Return the first sample's U statistic and the two-sided p-value."""
     sizes = len(left), len(right)
+    both = np.concatenate((left, right))
+    if np.ptp(both) == 0:
+        # Every pair is a tie, which SciPy gives no p-value.
+        return sizes[0] * sizes[1] / 2, 1.0
     if min(sizes) <= EXACT_LIMIT:
         test = scipy.stats.mannwhitneyu(left, right)
         return float(test.statistic), float(test.pvalue)
-    ranks, ties = ranked(np.concatenate((left, right)))
+    ranks, ties = ranked(both)
     u = float(ranks[: len(left)].sum()) - len(left) * (len(left) + 1) / 2
     return u, u_p_value(u, sizes, ties)
 
