@@ -1,12 +1,14 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
 import type { Context, Envelope, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
-import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
+import type { ConversationId, DocumentReader, Harness, HookApi } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
 import type { CsvFile } from "./browser.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { InfoDoc } from "./conversations/docs.ts";
+import { resumeQueued } from "./conversations/queued.ts";
+import { startRunning, stopRunning } from "./conversations/running.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -96,8 +98,8 @@ export interface Runtime {
   readonly experimentInstructions?: string | undefined;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;
-  /** Whether the AI model reads images, which view.screenshot sends it. */
-  readonly seesImages: boolean;
+  /** Whether the conversation's AI model reads images, which view.screenshot sends it. */
+  readonly seesImages: (conversation: string | undefined) => Promise<boolean>;
   /** Where the agent reports what the Cube model lacks. Left out, it has no tool to report with. */
   readonly gaps?: GapReports;
   /** Told of each command the agent ran, with its result, as the evals ask. Left out, nothing is. */
@@ -113,11 +115,15 @@ export interface Runtime {
    */
   readonly keepModel?: (conversationId: ConversationId) => Promise<void>;
   /**
-   * Aborts the conversation's run without waiting, since a hook of the run itself asks: the run
-   * can't end while its hook waits for it.
+   * Stops the run a hook of its own asks to stop, then answers what waits in its queue. It never
+   * rejects. The run can't end while its hook waits for this, so the hook waits for the abort
+   * signal instead.
    */
-  readonly stopRun: (conversationId: ConversationId) => void;
+  readonly stopRun: (run: Stopping) => Promise<void>;
 }
+
+/** The run to stop, by the task that holds it, and whether it stops for a question it asked. */
+type Stopping = Pick<HookApi, "conversationId" | "taskId"> & { readonly asked: boolean };
 
 /** Throws the error on its own, as an uncaught error the host's process handler sees. */
 export function throwLater(error: unknown): void {
@@ -127,19 +133,28 @@ export function throwLater(error: unknown): void {
 }
 
 /**
- * Stops a conversation's run without waiting for it. A failure goes to `report`, which by default
- * throws it on its own (throwLater).
+ * Stops a run by its task alone, which leaves its queue be: aborting the conversation would take
+ * back what the person sent while it worked. A failure goes to `report`, which by default throws
+ * it on its own (throwLater).
  */
 export function runStopper(
   harness: () => Harness,
   report: (error: unknown) => void = throwLater,
-): (conversationId: ConversationId) => void {
-  return (conversationId) => {
-    const stop = async (): Promise<void> => {
-      const conversation = await harness().conversation(conversationId, BACKGROUND_CONTEXT);
-      await conversation?.abort(BACKGROUND_CONTEXT);
-    };
-    stop().catch(report);
+): Runtime["stopRun"] {
+  return async ({ conversationId, taskId, asked }) => {
+    const at = { harness: harness(), conversation: conversationId };
+    const stop = `stop-${String(taskId)}`;
+    // What waits for a reply waits through the stop, so it sees the run that follows.
+    startRunning(at, stop);
+    try {
+      await harness().abortTask(taskId, BACKGROUND_CONTEXT);
+      await harness().waitForTask(taskId, BACKGROUND_CONTEXT);
+      await resumeQueued(harness(), conversationId, asked);
+    } catch (error) {
+      report(error);
+    } finally {
+      stopRunning(at, stop);
+    }
   };
 }
 

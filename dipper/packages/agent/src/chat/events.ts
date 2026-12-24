@@ -209,8 +209,7 @@ function modelFailure(
 
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
 async function runEnd(conversation: Conversation): Promise<AgentEvent> {
-  const { messages } = await conversation.context(context);
-  const cut = stoppedAtLimit(messages);
+  const cut = await stoppedAtLimit(conversation);
   return cut ? { type: "run_end", stopped: "turn_limit" } : { type: "run_end" };
 }
 

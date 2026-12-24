@@ -14,13 +14,20 @@ import {
 import type { Draft } from "@earendil-works/chord";
 import { QuestionsDoc } from "./questions-doc.ts";
 import { interrupted, type RunningIn } from "./running.ts";
-import type { CommandCall, OpenSet, PendingGrant, QuestionsState } from "./docs.ts";
+import {
+  InfoDoc,
+  type CommandCall,
+  type OpenSet,
+  type PendingGrant,
+  type QuestionsState,
+} from "./docs.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import type { AnswerOutcome } from "@dipper/core";
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";
+import { dipperNote } from "../content/notes.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -48,6 +55,10 @@ export async function watchQuestions(
   return harness.watchDoc(QuestionsDoc, id, ctx);
 }
 
+/** The calls a write set asks about: several for a code run's changes, else one. */
+const askedCalls = ({ calls, call }: OpenSet): readonly CommandCall[] =>
+  calls ?? (call === undefined ? [] : [call]);
+
 function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (open.id === next.id) {
     return true;
@@ -55,20 +66,28 @@ function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (next.host !== undefined) {
     return open.host === next.host && open.routineGrant?.target === next.routineGrant?.target;
   }
+  // A write is also open inside a batch that holds it.
+  const asked = askedCalls(open);
+  const calls = askedCalls(next);
   return (
-    next.call !== undefined &&
-    open.call?.command === next.call.command &&
-    open.call.input === next.call.input
+    calls.length > 0 &&
+    calls.every((call) =>
+      asked.some(({ command, input }) => command === call.command && input === call.input),
+    )
   );
 }
 
 export async function openQuestions(tx: Tx, id: ConversationId, set: OpenSet): Promise<void> {
   const doc = await tx.doc(QuestionsDoc, id);
-  if (doc.open.some((open) => alreadyOpen(open, set))) {
-    return;
-  }
   const taskId = (await tx.doc(LiveDoc, id)).run?.taskId;
-  doc.open.push(taskId === undefined ? set : { ...set, taskId });
+  const asking = taskId === undefined ? {} : { taskId };
+  const already = doc.open.find((open) => alreadyOpen(open, set));
+  if (already === undefined) {
+    doc.open.push({ ...set, ...asking });
+  } else {
+    // The run that asks again waits for the answer too, so it stops.
+    Object.assign(already, asking);
+  }
 }
 
 export async function askedInRun(api: HookApi, ctx: Context): Promise<boolean> {
@@ -129,16 +148,35 @@ function settleCutOff(doc: Draft<QuestionsState>, at: RunningIn): string | undef
   return cut?.note;
 }
 
-export async function declineQuestions(tx: Tx, at: RunningIn, by: string): Promise<string> {
-  const doc = await tx.doc(QuestionsDoc, at.conversation);
+function closeOpen(doc: Draft<QuestionsState>, by: string): void {
   for (const open of doc.open) {
     doc.closed[open.id] = by;
   }
   doc.closed = recent(doc.closed);
   doc.open = [];
+}
+
+/** The answers the closed questions held back, for the AI model to read after the new message. */
+function heldBack(pending: readonly string[]): string {
+  return pending.length === 0
+    ? ""
+    : `${dipperNote("The person gave these answers before they wrote this message:")}\n\n${pending.join("\n\n")}`;
+}
+
+/**
+ * Closes the open questions, since a new message is the reply. Returns what the AI model has to
+ * read after it: answers that waited for them, and a note about a write a stopped process cut off.
+ */
+export async function declineQuestions(tx: Tx, at: RunningIn, by: string): Promise<string> {
+  const doc = await tx.doc(QuestionsDoc, at.conversation);
+  closeOpen(doc, by);
+  if ((doc.settled ?? []).length > 0) {
+    // No message carries these answers, so the history keeps them in an entry of their own.
+    await tx.appendEntry(at.conversation, messageEntry({ sets: doc.settled }));
+  }
+  const note = `${heldBack(doc.pending)}${settleCutOff(doc, at) ?? ""}`;
   doc.pending = [];
   doc.settled = [];
-  const note = settleCutOff(doc, at) ?? "";
   doc.running = [];
   return note;
 }
@@ -206,13 +244,9 @@ function settle(
   return settleWrite(doc, startingWriteFor(open, calls, permission, grant), permission);
 }
 
-/**
- * The calls a write set asks about: several for a code run's changes, else one. Copied out of the
- * document, which can't be read once the commit ends.
- */
+/** The set's calls, copied out of the document, which can't be read once the commit ends. */
 function callsOf(open: OpenSet): CommandCall[] {
-  const asking = open.calls ?? (open.call === undefined ? [] : [open.call]);
-  return asking.map((call) => ({ ...call }));
+  return askedCalls(open).map((call) => ({ ...call }));
 }
 
 /**
@@ -254,6 +288,18 @@ function ready(doc: Draft<QuestionsState>, id: string) {
   doc.pending = [];
   doc.settled = [];
   return draft;
+}
+
+/** Closes the questions a run asked after the person's message, and returns answers they held back. */
+export async function closeQuestions(
+  tx: Tx,
+  id: ConversationId,
+  by: string,
+): Promise<ReturnType<typeof ready>> {
+  const doc = await tx.doc(QuestionsDoc, id);
+  const last = doc.open.at(-1)?.id;
+  closeOpen(doc, by);
+  return last === undefined ? undefined : ready(doc, last);
 }
 
 export async function submitAnswers(
@@ -302,6 +348,10 @@ export async function finishWrite(
   ran: readonly Ran[],
 ): Promise<ReturnType<typeof ready>> {
   return conversation.commit(async (tx) => {
+    if ((await tx.doc(InfoDoc, conversation.id)).owner === "") {
+      // Deleted while the write ran: an answer would start a run in it.
+      return undefined;
+    }
     const doc = await tx.doc(QuestionsDoc, conversation.id);
     doc.running = (doc.running ?? []).filter((id) => id !== run.id);
     const ranNow = { ...doc.ran };

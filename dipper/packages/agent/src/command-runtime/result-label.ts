@@ -2,7 +2,7 @@
 // (concept/agent-runtime.md#untrusted-content).
 import { createHash } from "node:crypto";
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
-import { escapeClosingTag, fieldsOf } from "@dipper/core";
+import { escapeAttribute, escapeClosingTag, fieldsOf } from "@dipper/core";
 import { textBlocks } from "../content/blocks.ts";
 import { CODE_RUN, inputOf, QUERY, sourceOf, type Call } from "./command-names.ts";
 
@@ -41,11 +41,6 @@ export function tableKindOf(command: string): TableKind | undefined {
     return "chart";
   }
   return command.startsWith("stats.") ? "analysis" : undefined;
-}
-
-/** An attribute value with its quotes and angle brackets escaped. */
-function attribute(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 }
 
 /**
@@ -100,8 +95,8 @@ export function labeledOutput(
   output: NonNullable<ToolExecutionResult["output"]>,
 ): NonNullable<ToolExecutionResult["output"]> {
   const attrs = [
-    `source="${attribute(source)}"`,
-    ...(url === undefined ? [] : [`url="${attribute(url)}"`]),
+    `source="${escapeAttribute(source)}"`,
+    ...(url === undefined ? [] : [`url="${escapeAttribute(url)}"`]),
     ...(name === undefined ? [] : [`name="${name}"`]),
   ].join(" ");
   return [

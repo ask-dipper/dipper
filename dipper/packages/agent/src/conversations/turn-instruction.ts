@@ -1,7 +1,13 @@
 // Which instruction started a turn (concept/commands.md). Followed runs keep the entry ID.
 // The decision model reads the same instruction, with the preceding words for typed messages.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { ConversationId, EntryId, EntryRecord, Harness } from "@earendil-works/pi-durable";
+import type {
+  Conversation,
+  ConversationId,
+  EntryId,
+  EntryRecord,
+  Harness,
+} from "@earendil-works/pi-durable";
 import { entryById, newestFirst, type Transcript } from "../content/transcript.ts";
 import { followedSaidOf } from "../follow/followed-entry-data.ts";
 import { routineTurnOf } from "../routines/routine-entry-data.ts";
@@ -117,11 +123,17 @@ async function instructionIn(conversation: Transcript): Promise<Instruction | un
 const isConversationId = (value: number): value is ConversationId =>
   Number.isSafeInteger(value) && value > 0;
 
+/** The conversation a command's origin names, if there is one. */
+export async function conversationNamed(
+  harness: Harness,
+  id: string | undefined,
+): Promise<Conversation | undefined> {
+  const number = Number(id);
+  return isConversationId(number) ? harness.conversation(number, BACKGROUND_CONTEXT) : undefined;
+}
+
 /** Which instruction to keep with a run so its follow-up uses the same one. */
 export async function instructionIdFor(harness: Harness, id: string): Promise<number | undefined> {
-  const number = Number(id);
-  const conversation = isConversationId(number)
-    ? await harness.conversation(number, BACKGROUND_CONTEXT)
-    : undefined;
+  const conversation = await conversationNamed(harness, id);
   return conversation === undefined ? undefined : (await instructionIn(conversation))?.id;
 }

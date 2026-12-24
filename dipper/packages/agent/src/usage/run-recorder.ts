@@ -25,6 +25,7 @@ import {
   type Spending,
   type Unbooked,
 } from "./spending.ts";
+import { quiet } from "../conversations/running.ts";
 import { recordAndClear } from "../conversations/usage-marks.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -181,7 +182,7 @@ export function runRecorder(parts: RecorderParts): RunRecorder {
   let closed = false;
   const record = async (run: Omit<Waiting, "done">): Promise<void> => {
     const { conversation } = run;
-    await conversation.waitForIdle(context);
+    await quiet(harness, conversation);
     await recordAndClear(harness, String(conversation.id), async () => {
       const compactions = await compactionsOf(harness, conversation.id);
       await recordNow(parts, run, leftOver);

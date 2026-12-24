@@ -3,10 +3,9 @@
 // caller's time is up.
 import { setTimeout as after } from "node:timers/promises";
 import type { TurnState } from "@dipper/core";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, Harness } from "@earendil-works/pi-durable";
 import { newestFirst } from "../content/transcript.ts";
-import { runningOver } from "../conversations/running.ts";
+import { quiet } from "../conversations/running.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { failureLine } from "./events.ts";
 
@@ -46,20 +45,7 @@ async function problemOf(conversation: Conversation): Promise<string | undefined
     }
     break;
   }
-  const { messages } = await conversation.context(BACKGROUND_CONTEXT);
-  return stoppedAtLimit(messages) ? STOPPED : undefined;
-}
-
-/**
- * Resolves once nothing is going on. While a write the person allowed runs, the AI model is idle,
- * and its reply follows once the write is over.
- */
-async function quiet(harness: Harness, conversation: Conversation): Promise<false> {
-  const at = { harness, conversation: conversation.id };
-  do {
-    await conversation.waitForIdle(BACKGROUND_CONTEXT);
-  } while (await runningOver(at));
-  return false;
+  return (await stoppedAtLimit(conversation)) ? STOPPED : undefined;
 }
 
 /** Waits for the reply, and says how it stands. */
@@ -70,7 +56,7 @@ export async function settledWithin(
 ): Promise<TurnState> {
   const stop = new AbortController();
   const working = await Promise.race([
-    quiet(harness, conversation),
+    quiet(harness, conversation).then(() => false),
     timeUp(limit, stop.signal),
   ]).finally(() => {
     stop.abort();

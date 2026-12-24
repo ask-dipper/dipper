@@ -3,16 +3,18 @@
 // process owns the storage at a time (concept/agent-runtime.md), so a mark this Harness never made
 // was left by a process that stopped mid-write. That write may or may not have taken effect, so it
 // is never run again: the next answer or message settles it, and the AI model is told to check.
-import type { ConversationId, Harness } from "@earendil-works/pi-durable";
+// A run being stopped is marked here too, since what waits in the queue may start another (runtime.ts).
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Conversation, ConversationId, Harness } from "@earendil-works/pi-durable";
 import { dipperNote } from "../content/notes.ts";
 
-/** A write running now, and what resolves once it is over. */
+/** A write running or a run stopping now, and what resolves once it is over. */
 interface Live {
   readonly conversation: ConversationId;
   readonly over: PromiseWithResolvers<undefined>;
 }
 
-/** The sets whose writes each open Harness is running, by conversation and set ID. */
+/** What each open Harness is running or stopping, by conversation and set or stop ID. */
 const live = new WeakMap<Harness, Map<string, Live>>();
 
 /** Where a write runs: the Harness that started it, and its conversation. */
@@ -47,13 +49,23 @@ export function stopRunning(at: RunningIn, setId: string): void {
   running.delete(key);
 }
 
-/** Waits for the conversation's running writes. False when there are none. */
-export async function runningOver({ harness, conversation }: RunningIn): Promise<boolean> {
+/** Waits for the conversation's running writes and stops. False when there are none. */
+async function runningOver({ harness, conversation }: RunningIn): Promise<boolean> {
   const running = [...liveIn(harness).values()].filter(
     (each) => each.conversation === conversation,
   );
   await Promise.all(running.map(async ({ over }) => over.promise));
   return running.length > 0;
+}
+
+/**
+ * Resolves once nothing is going on. The AI model is idle while a write the person allowed runs, or
+ * for a moment as a run stops, and a run may follow either.
+ */
+export async function quiet(harness: Harness, conversation: Conversation): Promise<void> {
+  do {
+    await conversation.waitForIdle(BACKGROUND_CONTEXT);
+  } while (await runningOver({ harness, conversation: conversation.id }));
 }
 
 /** What the AI model is told of a write cut off, after the person's words. */
