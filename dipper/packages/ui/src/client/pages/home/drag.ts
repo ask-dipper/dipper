@@ -149,6 +149,8 @@ export function follow(event: Press<HTMLElement>, watch: Watch): AbortController
   const controller = new AbortController();
   const options = { signal: controller.signal, capture: true };
   const { pointerId, clientX, clientY } = event;
+  // Without this, a widget's frame takes the moves and the release over it.
+  event.currentTarget.setPointerCapture(pointerId);
   let moved = false;
   const cancel = (): void => {
     controller.abort();

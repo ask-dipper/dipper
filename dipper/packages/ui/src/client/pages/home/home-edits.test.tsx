@@ -60,3 +60,10 @@ it("saves a drag that started before the last save finished", async () => {
   expect(placeOf(first)).toContain("left: 8.33");
   expect(placeOf(second)).toContain("left: 25%");
 });
+
+it("keeps the pointer for the pressed item, so a widget’s frame can’t take it", async () => {
+  show(desktopApi());
+  const shortcut = await screen.findByRole("button", { name: "Weekly sales app" });
+  press(shortcut, 50, 50);
+  expect(shortcut.hasPointerCapture(1)).toBe(true);
+});
