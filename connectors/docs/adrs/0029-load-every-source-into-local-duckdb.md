@@ -11,6 +11,8 @@ The developer-credentials rule is superseded on 2026-11-04 by
 [0032](0032-read-secrets-from-environment-files.md); remote destinations follow
 [0031](0031-serve-each-client-from-motherduck-or-snowflake.md).
 For the current remote warehouse choices, see [0038](0038-serve-each-client-from-ducklake-or-snowflake.md).
+Amended 2026-12-23: the missing-file rule says what the dbt jobs leave out and what
+still fails.
 
 ## Context
 
@@ -41,8 +43,15 @@ reads those loads.
 - **Separate raw files.** Each source keeps its own raw DuckDB file and load state
   under the worktree's ingestion state. The local dbt profile attaches existing raw
   files read-only; each dbt source names its attached file only on the local target.
-  A missing raw file fails the dependent build clearly. It is never replaced with an
-  empty file.
+  A missing raw file is never replaced with an empty file. The `dbt_build` and
+  `dbt_check` jobs leave out toolkit staging whose raw tables are missing and log a
+  warning that names it. They fail when a client's model or test needs that staging,
+  or when they build one that reads a missing source of the client's own. A direct
+  dbt run, test or build fails when its selection reads a source whose file is
+  missing. When toolkit staging unions a source's named connections (VeraCore and
+  Extensiv today), a connection whose file is missing is left out while another has
+  loaded; when none has, the source counts as missing
+  ([0067](0067-let-any-source-have-named-connections.md)).
 - **Bounded by default.** Time-windowed sources read a recent window of a few
   days, set per run. Snapshot sources (GoodDay inventory, Item Master) capture
   current state once per run under their existing size, byte and time limits.

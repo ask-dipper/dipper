@@ -1,7 +1,14 @@
 // Screenshots over MCP (concept/external-mcp.md): view.screenshot returns an image content block
 // (never base64 text), respects draft privacy and webUrl gating, and custom app writes attach the
 // draft screenshot automatically without failing when capture throws.
-import { fixtureRepo, startFakeCube, type Capture } from "@dipper/core";
+import {
+  callLine,
+  doneLine,
+  fakeSandbox,
+  fixtureRepo,
+  startFakeCube,
+  type Capture,
+} from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -15,6 +22,18 @@ let noWebPort = 0;
 let failShotPort = 0;
 let cube: Awaited<ReturnType<typeof startFakeCube>> | undefined;
 const captures: Capture[] = [];
+
+let steps: readonly { readonly command: string; readonly input: object }[] = [];
+let scriptError: string | undefined;
+/** Runs `steps` as the script, whatever its code says. */
+const scripts = fakeSandbox(async (run) => {
+  await run.read();
+  for (const { command, input } of steps) {
+    run.write(callLine(command, input));
+    await run.read();
+  }
+  run.write(doneLine(scriptError === undefined ? { answer: "Done." } : { error: scriptError }));
+});
 
 const DEV = "/mcp?as=dev@acme.com&profile=developer";
 
@@ -50,6 +69,7 @@ beforeAll(async () => {
   port = await listen(
     { repoDir: await fixtureRepo(), dataDir: await dataDir(), webUrl: WEB_URL, cube: cube.cube },
     capture,
+    scripts,
   );
   noWebPort = await listen({
     repoDir: await fixtureRepo(),
@@ -164,6 +184,52 @@ describe("MCP screenshots", () => {
     expect(captures.map(({ component }) => component)).toEqual(["ring"]);
   });
 
+  const runSteps = async () =>
+    callTool(port, DEV, "run_write_command", { code: "pass" }).then(({ result }) => result);
+  const create = (app: string) => ({
+    command: "app.custom.create",
+    input: { app, title: "Scripted" },
+  });
+
+  it("attaches one picture of each custom app a script wrote", async () => {
+    captures.length = 0;
+    const patches = [{ path: "src/App.tsx", find: "Ask Dipper", replace: "Updated copy" }];
+    steps = [
+      create("script-one"),
+      { command: "app.custom.edit", input: { app: "script-one", patches } },
+      create("script-two"),
+    ];
+    const { isError, content } = await runSteps();
+    expect(isError).toBeUndefined();
+    expect(content.filter((item) => item.type === "image")).toHaveLength(2);
+    expect(captures).toHaveLength(2);
+    const named = content.slice(-4).map((item) => (item.type === "text" ? item.text : item.type));
+    expect(named).toEqual([
+      "The next picture is of script-one's draft.",
+      "image",
+      "The next picture is of script-two's draft.",
+      "image",
+    ]);
+  });
+
+  it("attaches at most 4 pictures after a script, and names the apps left out", async () => {
+    captures.length = 0;
+    steps = ["a", "b", "c", "d", "e"].map((letter) => create(`many-${letter}`));
+    const { content } = await runSteps();
+    expect(content.filter((item) => item.type === "image")).toHaveLength(4);
+    expect(JSON.stringify(content)).toContain("No picture was taken of many-a.");
+  });
+
+  it("attaches no picture to a script that failed", async () => {
+    captures.length = 0;
+    steps = [create("script-broken")];
+    scriptError = "Oops.";
+    const { isError } = await runSteps();
+    scriptError = undefined;
+    expect(isError).toBe(true);
+    expect(captures).toHaveLength(0);
+  });
+
   it("keeps custom app writes successful with a note when screenshot capture fails", async () => {
     const created = await callTool(failShotPort, DEV, "run_write_command", {
       command: "app.custom.create",
@@ -172,7 +238,8 @@ describe("MCP screenshots", () => {
     expect(created.result.isError).toBeUndefined();
     expect(
       created.result.content.some(
-        (item) => item.type === "text" && item.text.includes("Draft screenshot unavailable:"),
+        (item) =>
+          item.type === "text" && item.text.includes("Draft screenshot of crash-lab unavailable:"),
       ),
     ).toBe(true);
   });

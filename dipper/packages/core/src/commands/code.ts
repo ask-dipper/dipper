@@ -6,6 +6,7 @@
 // What a script works out is Analysis. Rows it shows from a query stay governed.
 import Type from "typebox";
 import { asksFirst } from "../asks.ts";
+import { runsAlone } from "../chat-steps.ts";
 import { unreadVersion } from "./approvals.ts";
 import {
   checkedCall,
@@ -94,6 +95,27 @@ interface Kept {
 }
 
 /**
+ * What a chat script gets in place of running a command: a refusal for one that shows the person
+ * something, which only a call of its own can, and a note for a change kept until they answer.
+ * Nothing for a command that runs now.
+ */
+async function insteadInChat(
+  command: Command,
+  input: unknown,
+  context: Context,
+  asks: RunAsk[],
+): Promise<Envelope | undefined> {
+  const { name } = command;
+  if (runsAlone(name)) {
+    return failure(
+      "forbidden",
+      `A script in the chat can't run ${name}, since the person wouldn't see it. Run ${name} as a call of its own.`,
+    );
+  }
+  return asksFirst(command, input) ? kept(command, input, context, asks) : undefined;
+}
+
+/**
  * Runs one call a script makes: a read or a draft edit now. A change that asks is kept for later in
  * the chat, and refused by the surface's own rules anywhere else.
  */
@@ -112,15 +134,16 @@ function caller(
   return async (name, input, { signal, show }) => {
     const as = { ...context, surface, signal };
     const command = find(name);
-    if (
-      within.name === "chat" &&
-      command !== undefined &&
-      offers(surface, command) &&
-      asksFirst(command, input)
-    ) {
-      return kept(command, input, as, asks);
+    if (within.name === "chat" && command !== undefined && offers(surface, command)) {
+      const instead = await insteadInChat(command, input, as, asks);
+      if (instead !== undefined) {
+        return instead;
+      }
     }
     const envelope = await run(name, input, as);
+    if (envelope.ok) {
+      await context.onScriptCall?.({ command: name, input, result: envelope.result });
+    }
     return show && name === "query.run" ? keepShown(envelope, shown) : envelope;
   };
 }
@@ -192,7 +215,7 @@ export function codeCommands(commands: Commands): Command[] {
   return [
     defineCommand({
       name: "code.run",
-      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for ask_together or the list is refused. Elsewhere the call fails: make that change with a call of its own. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
+      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for ask_together or the list is refused. Elsewhere the call fails: make that change with a call of its own. In the chat, a command that shows the person something, such as draft.preview or view.open, fails too: call it by name. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
       input: CodeInput,
       output: CodeResult,
       // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a

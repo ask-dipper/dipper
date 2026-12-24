@@ -3,7 +3,7 @@
 import {
   commandsOn,
   draft2020,
-  draftPicture,
+  draftPictures,
   failure,
   replyForModel,
   runCommand,
@@ -11,6 +11,7 @@ import {
   type Context,
   type Envelope,
   type McpProfile,
+  type ScriptCall,
 } from "@dipper/core";
 import {
   registerAppResource,
@@ -329,7 +330,14 @@ async function runAs(
   if (wrong !== undefined) {
     return toolResult(failure("invalid_input", wrong));
   }
-  const envelope = await runCommand(name, input, opened.context);
+  const scripted: ScriptCall[] = [];
+  const envelope = await runCommand(name, input, {
+    ...opened.context,
+    onScriptCall: async (call) => {
+      scripted.push(call);
+      return Promise.resolve();
+    },
+  });
   const called = toolResult(replyForModel(name, envelope));
   const { webUrl, signal } = opened.context;
   const shoot = async (shot: object): Promise<Envelope> =>
@@ -339,6 +347,9 @@ async function runAs(
           "Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
         )
       : runCommand("view.screenshot", shot, opened.context);
-  const picture = await draftPicture({ name, input }, envelope, shoot, signal);
-  return picture === undefined ? called : appendPicture(called, picture);
+  const written = envelope.ok
+    ? [...scripted, { command: name, input, result: envelope.result }]
+    : [];
+  const pictures = await draftPictures(written, shoot, signal);
+  return pictures.reduce<CallToolResult>(appendPicture, called);
 }

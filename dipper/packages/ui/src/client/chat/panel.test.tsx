@@ -98,3 +98,39 @@ it.each(["dock", "full page"])(
     await kept();
   },
 );
+
+it("shows what a script found and every picture it brought back, and counts the cards left out", async () => {
+  const history: HistoryItem[] = [
+    { type: "person", text: "Which metrics are growing?" },
+    { type: "tool", callId: "s", tool: "code.run" },
+    {
+      type: "tool_result",
+      callId: "s",
+      ok: true,
+      analyses: ["Orders grew.", "Returns fell."].map((verdict) => ({
+        label: "Analysis" as const,
+        verdict,
+        strength: { label: "Change", value: 3, p_value: null },
+        confidence: { label: "Clear trend", value: null, p_value: 0.001 },
+        method: { name: "Mann-Kendall", points: 8, settings: {}, notes: [] },
+        warnings: [],
+        table: { columns: [], rows: [], truncated: false },
+      })),
+      analysesLeftOut: 2,
+      images: [
+        { ref: "7.0", mimeType: "image/jpeg" },
+        { ref: "7.1", mimeType: "image/jpeg" },
+      ],
+    },
+    { type: "agent", text: "Orders are.", entryId: "8" },
+  ];
+  const chat = { ...CHAT, view: { ...CHAT.view, history } };
+  const { container } = render(
+    <ChatPanel api={fakeChatApi()} chat={chat} onClose={none} sandboxApi={SANDBOX} />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /View activity/u }));
+  expect(await screen.findByText("Orders grew.")).toBeDefined();
+  expect(await screen.findByText("Returns fell.")).toBeDefined();
+  expect(screen.getByText(/2 more results from the script aren’t shown/u)).toBeDefined();
+  expect(container.querySelectorAll('img[src*="7."]')).toHaveLength(2);
+});

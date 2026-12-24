@@ -65,23 +65,39 @@ function tellApp(event: StreamEvent): void {
   }
 }
 
-function reportChanges(tool: string): void {
-  if (tool.startsWith("ai.")) {
+/** The commands a step ran that changed something: its own, or those of its script. */
+function changesOf(event: Extract<StreamEvent, { type: "tool_end" }>): readonly string[] {
+  return event.changed ?? (event.ok && event.wrote === true ? [event.tool] : []);
+}
+
+function reportChanges(tools: readonly string[]): void {
+  const changed = (group: string): boolean => tools.some((tool) => tool.startsWith(group));
+  if (changed("ai.")) {
     // Pages read again as the write is reported, and then the server has to be asked.
     forgetStatus();
   }
   reportWrote();
-  if (tool.startsWith("event.")) {
+  if (changed("event.")) {
     reportEventsChanged();
   }
-  if (tool.startsWith("app.")) {
+  if (changed("app.")) {
     reportDraftChanged();
   }
-  if (tool.startsWith("hub.")) {
+  if (changed("hub.")) {
     reportHubChanged();
   }
-  if (tool.startsWith("routine.")) {
+  if (changed("routine.")) {
     reportRoutinesChanged();
+  }
+}
+
+function tellChanges(tools: readonly string[], store: OpenAppStore): void {
+  if (tools.length === 0) {
+    return;
+  }
+  reportChanges(tools);
+  if (tools.includes("app.workbook.edit") || tools.includes("app.workbook.refresh")) {
+    store.get()?.workbook?.refresh();
   }
 }
 
@@ -119,11 +135,8 @@ function browserChatHost(store: OpenAppStore): ChatHost {
           if (event.type === "questions_closed") {
             reportRoutinesChanged();
           }
-          if (event.type === "tool_end" && event.ok && event.wrote === true) {
-            reportChanges(event.tool);
-            if (event.tool === "app.workbook.edit" || event.tool === "app.workbook.refresh") {
-              store.get()?.workbook?.refresh();
-            }
+          if (event.type === "tool_end") {
+            tellChanges(changesOf(event), store);
           }
         },
         stop: () => {
