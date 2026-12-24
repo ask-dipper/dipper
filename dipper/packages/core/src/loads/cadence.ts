@@ -18,6 +18,14 @@ export function minutesBetween(cadence: string): number | undefined {
   return minutes === undefined ? undefined : Number(minutes);
 }
 
+/** The minutes between runs of the cadences not named for them. */
+const NAMED: Readonly<Record<string, number>> = { hourly: 60, daily: 1440, weekly: 10080 };
+
+/** The minutes between runs of any cadence, or undefined for one Dipper doesn't know. */
+export function intervalOf(cadence: string): number | undefined {
+  return minutesBetween(cadence) ?? NAMED[cadence];
+}
+
 /** What Dipper says of one cadence a standard-library source allows. */
 export type CadenceAdvice = "recommended" | "can_overlap";
 

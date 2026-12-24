@@ -331,7 +331,7 @@ groups: { finance: Finance, marketing: Marketing }
                   runId: "run-1",
                   timestamp: String(new Date("2026-11-18T13:45:00.000Z").getTime()),
                   metadataEntries: [
-                    { __typename: "IntMetadataEntry", label: "rows", intValue: 1200 },
+                    { __typename: "IntMetadataEntry", label: "dagster/row_count", intValue: 1200 },
                   ],
                 },
               ],

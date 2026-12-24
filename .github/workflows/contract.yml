@@ -18,18 +18,26 @@ on:
       - "**/*.md"
       - .github/workflows/contract.yml
       - dipper/packages/core/src/test/contract.ts
+      - dipper/packages/core/src/test/contract-published.ts
+      - dipper/packages/core/src/test/contract-reports.ts
       - dipper/packages/core/src/test/released-contracts.ts
+      - dipper/packages/core/src/cubes/coverage-file.ts
       - dipper/packages/core/src/dagster/checks.ts
       - dipper/packages/core/src/dagster/jobs.ts
+      - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
       - dipper/packages/core/src/dbt/checks.ts
+      - dipper/packages/core/src/loads/cadence.ts
+      - dipper/packages/core/src/loads/calendar.ts
       - dipper/packages/core/src/loads/drop-runner.ts
+      - dipper/packages/core/src/loads/history-trim-report.ts
       - dipper/packages/core/src/loads/connector-jobs.ts
       - dipper/packages/core/src/loads/runner.ts
       - dipper/packages/core/src/pipes/checks.ts
       - dipper/packages/core/src/pipes/turn-on.ts
       - dipper/packages/core/src/sources/encrypt.ts
       - dipper/packages/core/src/sources/library.ts
+      - dipper/packages/core/src/sources/schedule-observation.ts
       - dipper/packages/core/src/sources/schemas.ts
       - dipper/packages/core/src/sources/sheet-tabs.ts
       - dipper/packages/core/src/toolkit/releases.ts

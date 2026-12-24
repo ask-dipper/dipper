@@ -128,6 +128,38 @@ describe("the lookup of a spreadsheet's tabs", () => {
       "google_sheets_tabs requires sheet, which Dipper doesn't give.",
     ]);
   });
+
+  const withItems = (items: string): string =>
+    moved((text) => text.replace('"source":"google_sheets"', `$&,"items":${items}`));
+
+  test("is held to the fields it reports, where source_jobs lists them", async () => {
+    const problem = "Dipper can't read the tabs google_sheets_tabs reports.";
+    expect(await contractProblems(withItems('{"tabs":["tab_id","title"]}'), KNOWN)).toEqual([]);
+    expect(await contractProblems(withItems('{"tabs":["id","title"]}'), KNOWN)).toEqual([problem]);
+    expect(await contractProblems(withItems('{"sheets":["tab_id","title"]}'), KNOWN)).toEqual([
+      problem,
+    ]);
+  });
+});
+
+test("a pipe's check is held to the fields of its tables, where the contract lists them", async () => {
+  const withFields = (fields: string): string => {
+    const path = join(work, "pipe-check-items.json");
+    const text = readFileSync(contractOf(KNOWN), "utf8");
+    const changed = text.replace(
+      '"dataset": "check_<pipe>",',
+      `$& "items": {"tables": ${fields}},`,
+    );
+    expect(changed).not.toBe(text);
+    writeFileSync(path, changed);
+    return path;
+  };
+  expect(
+    await contractProblems(withFields('["name", "rows", "columns", "sample"]'), KNOWN),
+  ).toEqual([]);
+  expect(
+    await contractProblems(withFields('["name", "rows", "columns", "examples"]'), KNOWN),
+  ).toEqual(["Dipper finds no tables in what source_check reports."]);
 });
 
 describe("the names Dipper uses", () => {
@@ -190,6 +222,69 @@ describe("the names Dipper uses", () => {
       '"dbt_jobs": { "metadata": { "dbt_check": ["errors"], "dbt_rules": [] },',
       "Dipper finds no failed in what dbt_check reports.",
     ],
+    [
+      "a renamed dataset in a pipe check's report",
+      '"dataset",',
+      '"new",',
+      "Dipper finds no dataset in what source_check reports.",
+    ],
+    ...["commit", "hosts", "tables"].map(
+      (label) =>
+        [
+          `a renamed ${label} in a pipe check's report`,
+          `"${label}"`,
+          `"new"`,
+          `Dipper finds no ${label} in what source_check reports.`,
+        ] as const,
+    ),
+    ...["cutoff", "reporting_time_zone", "receipt_run", "build_revision"].map(
+      (label) =>
+        [
+          `a renamed ${label} in a trim's report`,
+          `"${label}"`,
+          `"new"`,
+          `source_history_trim doesn't report ${label}.`,
+        ] as const,
+    ),
+    [
+      "a renamed reason for a refused trim",
+      '"refusal_kind"',
+      '"new"',
+      "source_history_trim doesn't report refusal_kind when it fails.",
+    ],
+    [
+      "a renamed step of a trim",
+      '"trim_history": {',
+      '"trim_source": {',
+      "source_history_trim has no step named trim_history.",
+    ],
+    [
+      "a renamed step of a trim's check",
+      '"check_history_trim_project": {',
+      '"check_project": {',
+      "dbt_history_trim_check has no step named check_history_trim_project.",
+    ],
+    [
+      "a renamed coverage relation",
+      '"relation": "coverage"',
+      '"relation": "source_coverage"',
+      "It publishes coverage as pipelines.source_coverage where Dipper reads pipelines.coverage.",
+    ],
+    [
+      "a renamed coverage column",
+      '"complete_until"',
+      '"known_until"',
+      "Its coverage has no column complete_until.",
+    ],
+    ...["fortnightly", "every_7_minutes", "every_90_minutes"].map(
+      (cadence) =>
+        [
+          `the cadence ${cadence}`,
+          '"weekly"',
+          `"${cadence}"`,
+          `Dipper can't time the cadence ${cadence}.`,
+        ] as const,
+    ),
   ])("differ from a contract with %s", async (_, from, to, problem) => {
     const text = readFileSync(contractOf(KNOWN), "utf8");
     expect(text).toContain(from);
@@ -212,7 +307,7 @@ test("a source whose schedule publishes no cadence is a problem", async () => {
 const NAMELESS = ["packages/core/src/errors.ts", "packages/core/src/repo/git.ts"];
 
 test("contract.yml runs for each module the check reads names from", () => {
-  const checkers = ["contract", "released-contracts"].map(
+  const checkers = ["contract", "contract-published", "contract-reports", "released-contracts"].map(
     (name) => `packages/core/src/test/${name}.ts`,
   );
   const modules = checkers

@@ -8,6 +8,7 @@ import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { sharedReads } from "../cube/shared-reads.ts";
+import { COVERAGE_RELATION } from "../cubes/coverage-file.ts";
 import { readModel, type ModelCube } from "../model/model.ts";
 import { CommandError } from "../errors.ts";
 import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
@@ -70,8 +71,11 @@ export async function reportCoverage(
 
 /** Older generated cubes also point straight at this relation. It is evidence
  * for freshness.list, not for any reporting table built from those sources. */
-const RAW_COVERAGE_TABLE = /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu;
-const RAW_COVERAGE_SQL = /\b"?pipelines"?\s*\.\s*"?coverage"?\b/iu;
+const RAW_COVERAGE = COVERAGE_RELATION.split(".")
+  .map((name) => `"?${name}"?`)
+  .join(String.raw`\s*\.\s*`);
+const RAW_COVERAGE_TABLE = new RegExp(String.raw`(?:^|\.)\s*${RAW_COVERAGE}$`, "iu");
+const RAW_COVERAGE_SQL = new RegExp(String.raw`\b${RAW_COVERAGE}\b`, "iu");
 
 /** Whether each cube reads that relation. A cube can hold megabytes of SQL, so read it once. */
 const readsRaw = new WeakMap<ModelCube, boolean>();

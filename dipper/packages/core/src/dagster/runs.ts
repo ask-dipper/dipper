@@ -10,6 +10,7 @@ import {
   TRIM_CHECK_REPORT_STEP,
   TRIM_JOB,
   TRIM_REPORT_STEP,
+  TRIM_REVISION_LABELS,
   TRIM_WARNINGS,
   type FinishedTrimApply,
   type TrimRevisions,
@@ -425,8 +426,10 @@ function trimRevisionsOf(
   warningsDigest: string | undefined,
 ): TrimRevisions | undefined {
   const metadata = event.metadataEntries ?? [];
-  const revision = metadata.find(({ label }) => label === "revision")?.text;
-  const buildRevision = metadata.find(({ label }) => label === "build_revision")?.text;
+  const revision = metadata.find(({ label }) => label === TRIM_REVISION_LABELS.revision)?.text;
+  const buildRevision = metadata.find(
+    ({ label }) => label === TRIM_REVISION_LABELS.buildRevision,
+  )?.text;
   if (!Value.Check(Commit, revision)) {
     return undefined;
   }

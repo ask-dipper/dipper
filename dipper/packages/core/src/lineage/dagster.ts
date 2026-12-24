@@ -34,8 +34,12 @@ function parsePipeTables(details: Readonly<Record<string, string>> | undefined):
   return Value.Check(StringArray, parsed) ? parsed : [];
 }
 
+/**
+ * The rows the latest load wrote: a library source reports dagster/row_count for each table, and a
+ * client's pipe reports rows for the whole load.
+ */
 function parseRowCount(details: Readonly<Record<string, string>> | undefined): number | undefined {
-  const raw = details?.["rows"]?.trim();
+  const raw = (details?.["dagster/row_count"] ?? details?.["rows"])?.trim();
   if (raw === undefined || !/^\d+$/u.test(raw)) {
     return undefined;
   }

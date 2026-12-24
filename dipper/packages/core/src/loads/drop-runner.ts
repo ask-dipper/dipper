@@ -34,6 +34,11 @@ export const TRIM_CHECK_JOB = "dbt_history_trim_check" satisfies NonLoadJob;
 export const TRIM_WARNINGS = "dipper/trim-warnings";
 export const TRIM_REPORT_STEP = "trim_history";
 export const TRIM_CHECK_REPORT_STEP = "check_history_trim_project";
+/** The labels a trim's report gives its commits under. */
+export const TRIM_REVISION_LABELS = {
+  revision: "revision",
+  buildRevision: "build_revision",
+} as const;
 export const AFTER_TRIM = "dipper/after-trim";
 export const TRIM_APPLY = "dipper/trim-apply";
 

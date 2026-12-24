@@ -6,6 +6,10 @@ export const ToolkitRelease = Type.Object({
   breaking: Type.Boolean({
     description: "Whether a note starts with Breaking:, a change to act on before upgrading.",
   }),
+  needsSteps: Type.Boolean({
+    description:
+      "Whether any note asks for more than moving the pin and restarting: a breaking change, a named upgrade step, or a note that names none.",
+  }),
   notes: Type.String({
     description: "The release's notes as Dipper Connectors wrote them, each with its upgrade step.",
   }),

@@ -124,7 +124,7 @@ test("a double-click focuses anything but an app, an alert, or Home", () => {
 test("each kind says what it is and where it opens", () => {
   explore({ initialScope: "all" });
   const says = [
-    [/^Shopify orders, raw$/, "12 minutes ago · 20,163 rows", "Open in Raw tables"],
+    [/^Shopify orders, raw$/, "12 minutes ago · 20,163 rows loaded", "Open in Raw tables"],
     [/^stg_shopify_orders__orders, staging$/, "6 columns", "Open in Staging"],
     [/^int_order_economics, intermediate$/, "18 columns", "Open in Staging"],
     [/^fct_orders, model$/, "14 columns", "Open in Models"],
