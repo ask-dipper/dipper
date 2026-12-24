@@ -304,9 +304,9 @@ describe("an alert over many runs", () => {
     error: "Cube is down",
     sent: false,
   } as const;
-  const pass = async (hours: number) => {
+  const pass = async (hours: number, services: Partial<ScheduleServices> = {}) => {
     setSystemTime(new Date(NOW.getTime() + hours * HOUR));
-    await open().onTimer("alerts", turn);
+    await open(services).onTimer("alerts", turn);
   };
   /** The owner's command, a minute after what came before. */
   const as = async (command: string, input: object) => {
@@ -392,6 +392,30 @@ describe("an alert over many runs", () => {
     await pass(1);
     expect(await lastRun()).toMatchObject({ outcome: "true", sent: false });
     expect(mails).toHaveLength(1);
+  });
+
+  it("tries a message that couldn't be sent again though the data hasn't moved", async () => {
+    await stores.alerts.create(LOW);
+    sourceStands();
+    ordersAre(3);
+    await pass(0, { mail: async () => Promise.reject(new Error("Postmark is down")) });
+    sourceStands();
+    ordersAre(3);
+    await pass(1);
+    expect(mails).toHaveLength(1);
+    sourceStands();
+    await pass(2);
+    expect(await lastRun()).toMatchObject({ outcome: "skipped" });
+  });
+
+  it("doesn't check the same data again where there is no email to send on", async () => {
+    await stores.alerts.create(LOW);
+    sourceStands();
+    ordersAre(3);
+    await pass(0, { mail: undefined });
+    sourceStands();
+    await pass(1, { mail: undefined });
+    expect(await lastRun()).toMatchObject({ outcome: "skipped" });
   });
 
   it("sends again when an expired alert is turned back on and is still true", async () => {

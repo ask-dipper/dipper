@@ -211,6 +211,10 @@ function noNewData(coverage: Coverage, history: readonly AlertRun[]): boolean {
   );
 }
 
+/** Whether the check was true when it last had an answer and its message still hasn't gone out. */
+const unsent = (parts: Parts, alert: Alert, history: readonly AlertRun[]): boolean =>
+  parts.deliver !== undefined && alert.toldAt === null && answered(history)[0]?.outcome === "true";
+
 /** Runs one alert: its check, the run's record, and what follows from it. */
 async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Promise<AlertRunNow> {
   const { store, at } = parts;
@@ -222,7 +226,8 @@ async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Pro
   const runs = await store.runs(alert.id, HISTORY);
   const history = runs.filter((run) => run.at >= alert.checkedSince);
   const coverage = await coverageFor(alert, context);
-  if (parts.asked !== true && noNewData(coverage, history)) {
+  const wanted = parts.asked === true || unsent(parts, alert, history);
+  if (!wanted && noNewData(coverage, history)) {
     const error = "No new data since the last run.";
     const skipped = { outcome: "skipped", row: null, asOf: null, error, sent: false } as const;
     const run = { at: at.toISOString(), ...skipped };

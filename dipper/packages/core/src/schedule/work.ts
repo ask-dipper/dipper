@@ -2,7 +2,7 @@
 import { alertDelivery } from "../alerts/deliver.ts";
 import { chatOffNow } from "../ai/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import { runDueAlerts, type SchedulerParts } from "../alerts/scheduler.ts";
+import { runDueAlerts, type AlertMessage, type SchedulerParts } from "../alerts/scheduler.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
@@ -80,6 +80,10 @@ export const mailFor = ({ config, services }: Setting): SendMail | undefined =>
 /** What a run of an alert needs, for the pass and for alert.run. */
 export function alertParts(setting: Setting, alone: Alone): Omit<SchedulerParts, "now" | "report"> {
   const { config, stores, services } = setting;
+  const mail = mailFor(setting);
+  const sent = (kind: AlertMessage["kind"]) => {
+    services.log?.("alert_message_sent", { kind, channel: "email" });
+  };
   return {
     store: stores.alerts,
     settings: async () => {
@@ -87,9 +91,7 @@ export function alertParts(setting: Setting, alone: Alone): Omit<SchedulerParts,
       return { timezone, ...alertSettings };
     },
     contextOf: async (owner) => ownerContext(config, owner, stores),
-    deliver: alertDelivery(config, mailFor(setting), (kind) => {
-      services.log?.("alert_message_sent", { kind, channel: "email" });
-    }),
+    ...(mail === undefined ? {} : { deliver: alertDelivery(config, mail, sent) }),
     alone,
   };
 }
