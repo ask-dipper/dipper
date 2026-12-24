@@ -1,7 +1,8 @@
 # Docker Compose deployment
 
 Owns container builds, service wiring, and explicit environment selection.
-The platform dispatcher requires host Python 3.10 or newer (standard library only).
+The platform dispatcher requires host Python 3.12 or newer (standard library only);
+`check` also needs `uv` or `pipx` to run the pinned Ruff.
 Use the `scripts/platform` dispatcher from `connectors/`; `help` lists commands.
 
 | Target | Files | Backend |
