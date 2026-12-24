@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { Alert } from "./alerts/schema.ts";
+import { customFilesHash, readCustomFiles } from "./apps/custom/files.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
@@ -373,13 +374,36 @@ export async function refuseUsedJoin(
   }
 }
 
+/** Hashes kept in the stores, each with the one the rename gave the same content. */
+type MovedHashes = ReadonlyMap<string, string>;
+
+/** The hash a custom app's draft keeps of all its published files, for each app rewritten. */
+async function movedPackages(
+  repoDir: string,
+  files: readonly Rewritten[],
+): Promise<[string, string][]> {
+  const ids = new Set(files.flatMap(({ file }) => /^apps\/([^/]+)\//.exec(file)?.[1] ?? []));
+  return Promise.all(
+    [...ids].map(async (id): Promise<[string, string]> => {
+      const now = await readCustomFiles(repoDir, id);
+      const before = { ...now };
+      for (const { file, before: text } of files) {
+        const path = file.slice(`apps/${id}/`.length);
+        if (file.startsWith(`apps/${id}/`) && Object.hasOwn(now, path)) {
+          before[path] = text;
+        }
+      }
+      return [customFilesHash(before), customFilesHash(now)];
+    }),
+  );
+}
+
 /** What a rename does to anything kept: the name swapped, and file hashes moved to the new files. */
 function changerOf(
-  { swap, swapSql, files }: StoreRename,
+  { swap, swapSql }: StoreRename,
+  hashes: MovedHashes,
   sqlContext?: SqlContext,
 ): (value: unknown) => unknown {
-  const hashes = new Map(files.map(({ before, text }) => [hashOf(before), hashOf(text)]));
-  // A draft notes the hash of the published file it began from, which the rename rewrote.
   const changers: StringChangers = {
     text: (text) => hashes.get(text) ?? swap(text),
     sql: (sql) => swapSql(sql, sqlContext),
@@ -388,10 +412,14 @@ function changerOf(
 }
 
 /** Rewrites every alert that holds the name, and says whose. */
-async function renameInAlerts(context: Context, rename: StoreRename): Promise<string[]> {
+async function renameInAlerts(
+  context: Context,
+  rename: StoreRename,
+  hashes: MovedHashes,
+): Promise<string[]> {
   const done: string[] = [];
   for (const alert of (await context.alerts?.list()) ?? []) {
-    const next = changerOf(rename, { source: JSON.stringify(alert.query) })(alert);
+    const next = changerOf(rename, hashes, { source: JSON.stringify(alert.query) })(alert);
     if (JSON.stringify(next) !== JSON.stringify(alert) && Value.Check(Alert, next)) {
       await context.alerts?.update({ ...next, updatedAt: context.now().toISOString() });
       done.push(`${alert.owner}'s alert "${alert.name}"`);
@@ -418,12 +446,17 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
  * that holds it, and returns what it changed, in words a person can check.
  */
 export async function renameInStores(context: Context, rename: StoreRename): Promise<string[]> {
+  // A draft notes the hashes of the published files it began from, which the rename rewrote.
+  const hashes = new Map([
+    ...rename.files.map(({ before, text }) => [hashOf(before), hashOf(text)] as const),
+    ...(await movedPackages(context.repoDir, rename.files)),
+  ]);
   const drafts = await rewriteAppDrafts(context, (draft) =>
-    changerOf(rename, draftSqlContext(draft))(draft),
+    changerOf(rename, hashes, draftSqlContext(draft))(draft),
   );
   return [
     ...drafts.map((id) => `the draft of the app ${id}`),
-    ...(await renameInAlerts(context, rename)),
+    ...(await renameInAlerts(context, rename, hashes)),
     ...(await renameOnHomes(context, rename)),
   ];
 }
