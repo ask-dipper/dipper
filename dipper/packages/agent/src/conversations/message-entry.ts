@@ -10,7 +10,7 @@ import { BarSelection, DriverNodeSelection, FileRef } from "../browser.ts";
 import type { BarSelection as SentBar, DriverNodeSelection as SentNode } from "../browser.ts";
 
 /** The kind of a person's message entry. */
-const MESSAGE_ENTRY = "dipper.message";
+export const MESSAGE_ENTRY = "dipper.message";
 
 const MessageData = Type.Object({
   /** The ID the page sent the message with. */

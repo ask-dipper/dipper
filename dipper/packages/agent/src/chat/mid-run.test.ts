@@ -1,0 +1,190 @@
+// What happens to messages, answers and Dipper's own turns that meet a run which has to stop
+// (concept/chat.md#a-run-in-progress).
+import { contextFor, fixtureRepo, memoryStores, startFakeCube, type Routine } from "@dipper/core";
+import type { JsonObject, Message } from "@earendil-works/pi-ai";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  type FauxResponseStep,
+} from "@earendil-works/pi-ai/providers/faux";
+import { afterAll, expect, it, onTestFinished } from "bun:test";
+import { messageText } from "../content/blocks.ts";
+import { testAgent } from "../test/fixtures.ts";
+import type { AgentEvent } from "../types.ts";
+
+const MAYA = "maya@acme.com";
+const repoDir = await fixtureRepo();
+const cube = await startFakeCube();
+afterAll(() => {
+  cube.close();
+});
+
+const tool = (name: string, args: JsonObject) => fauxToolCall(name, args);
+const calls = (...made: ReturnType<typeof tool>[]) =>
+  fauxAssistantMessage(made, { stopReason: "toolUse" });
+const command = (name: string, input: JsonObject) => tool("run_command", { command: name, input });
+const ASK = tool("ask", {
+  questions: [
+    {
+      question: "Which channel?",
+      header: "Channel",
+      options: [
+        { label: "Online", description: "The online store" },
+        { label: "Wholesale", description: "Stockists" },
+      ],
+      multiSelect: false,
+    },
+  ],
+});
+/** A turn whose result is short, so many of them never fill the context. */
+const LOOK = command("no.such", {});
+
+/** An open conversation, everything it sent the chat, and what the AI model last read. */
+async function open() {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const { agent, faux } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    routines: stores.routines,
+    captureContext: async (email) =>
+      contextFor({ repoDir, cube: cube.cube }, email, { name: "chat" }, { stores }),
+  });
+  onTestFinished(async () => agent.close());
+  const { id } = await agent.create(MAYA);
+  const events: AgentEvent[] = [];
+  await agent.watch(MAYA, id, (event) => events.push(event));
+  const read: Message[][] = [];
+  return {
+    agent,
+    faux,
+    id,
+    events,
+    /** Each reply, after `before` when it is given, keeping what the AI model read for it. */
+    script: (...steps: { reply: ReturnType<typeof calls>; before?: () => Promise<void> }[]) => {
+      faux.setResponses(
+        steps.map(({ reply, before }): FauxResponseStep => async ({ messages }) => {
+          read.push([...messages]);
+          await before?.();
+          return reply;
+        }),
+      );
+    },
+    lastRead: () =>
+      (read.at(-1) ?? []).flatMap((m) => (m.role === "system" ? [] : [messageText(m.content)])),
+    send: async (text: string) => agent.send(MAYA, id, { text, requestId: text }),
+    settled: async () => agent.settled(MAYA, id, { ms: 20_000 }),
+    cards: async () => (await agent.get(MAYA, id))?.questions ?? [],
+    history: async () => (await agent.get(MAYA, id))?.history ?? [],
+    answer: async (card: string, label: string) =>
+      agent.answer(MAYA, id, card, [{ question: 0, picked: [label] }]),
+    /** Starts a turn of Dipper's own, which joins a run under way as a followed run's note does. */
+    remind: async (prompt: string) => {
+      const routine: Routine = {
+        id: "r1",
+        owner: MAYA,
+        name: "Reminder",
+        kind: "one_off",
+        schedule: null,
+        runAt: "2026-11-18T14:00:00.000Z",
+        prompt,
+        skill: null,
+        skillInputs: {},
+        delivery: "always",
+        conversation: id,
+        grants: [],
+        state: "active",
+        pausedReason: null,
+        createdAt: "2026-11-18T13:00:00.000Z",
+        updatedAt: "2026-11-18T13:00:00.000Z",
+        lastRun: null,
+        spendUsd: 0,
+      };
+      const at = new Date("2026-11-18T14:00:00.000Z");
+      const onSettled = async () => Promise.resolve();
+      const run = await agent.routineRunner.start(routine, { requestId: "remind", at, onSettled });
+      expect(run).not.toHaveProperty("outcome");
+    },
+  };
+}
+
+const answered = (reply: string) => fauxAssistantMessage(reply);
+const repeat = <T>(times: number, make: () => T): T[] => Array.from({ length: times }, make);
+
+it("answers a message that arrives in the round that asks a question, and closes the question", async () => {
+  const t = await open();
+  t.script(
+    { reply: calls(ASK), before: async () => t.send("Use wholesale only.") },
+    { reply: answered("Wholesale it is.") },
+  );
+  await t.send("Revenue?");
+  await t.settled();
+  expect(t.faux.state.callCount).toBe(2);
+  expect(t.lastRead().at(-1)).toBe("Use wholesale only.");
+  expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Wholesale it is." });
+  expect(await t.cards()).toEqual([]);
+});
+
+it("answers a message that arrives in the last allowed turn", async () => {
+  const t = await open();
+  t.script(
+    ...repeat(24, () => ({ reply: calls(LOOK) })),
+    { reply: calls(LOOK), before: async () => t.send("And returns?") },
+    { reply: answered("Returns fell.") },
+  );
+  await t.send("Look around.");
+  await t.settled();
+  expect(t.faux.state.callCount).toBe(26);
+  expect(t.events.at(-1)).toEqual({ type: "run_end" });
+  expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Returns fell." });
+});
+
+it("keeps a turn of Dipper's own that meets a question until the person answers", async () => {
+  const t = await open();
+  t.script(
+    { reply: calls(ASK), before: async () => t.remind("Check the returns.") },
+    { reply: answered("Online, and returns fell.") },
+  );
+  await t.send("Revenue?");
+  await t.settled();
+  expect(t.faux.state.callCount).toBe(1);
+  const [card] = await t.cards();
+  await t.answer(card?.id ?? "", "Online");
+  await t.settled();
+  expect(t.faux.state.callCount).toBe(2);
+  const read = t.lastRead().join("\n");
+  expect(read).toContain("Check the returns.");
+  expect(read).toContain("Channel: Online.");
+});
+
+it("goes on with an answer that arrives while a later run asks another question", async () => {
+  const t = await open();
+  const read = Promise.withResolvers<undefined>();
+  t.script(
+    { reply: calls(ASK) },
+    {
+      reply: calls(ASK),
+      before: async () => {
+        const [first] = await t.cards();
+        await t.answer(first?.id ?? "", "Wholesale");
+      },
+    },
+    {
+      reply: answered("Wholesale it is."),
+      before: async () => {
+        read.resolve(undefined);
+        return Promise.resolve();
+      },
+    },
+  );
+  await t.send("Revenue?");
+  await t.settled();
+  await t.remind("Check the returns.");
+  await read.promise;
+  expect(t.lastRead().at(-1)).toBe("Channel: Wholesale.");
+  await t.settled();
+  expect((await t.history()).at(-1)).toMatchObject({ type: "agent", text: "Wholesale it is." });
+  // The later question still waits.
+  expect(await t.cards()).toHaveLength(1);
+});

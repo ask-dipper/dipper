@@ -129,13 +129,17 @@ function settleCutOff(doc: Draft<QuestionsState>, at: RunningIn): string | undef
   return cut?.note;
 }
 
-export async function declineQuestions(tx: Tx, at: RunningIn, by: string): Promise<string> {
-  const doc = await tx.doc(QuestionsDoc, at.conversation);
+function closeOpen(doc: Draft<QuestionsState>, by: string): void {
   for (const open of doc.open) {
     doc.closed[open.id] = by;
   }
   doc.closed = recent(doc.closed);
   doc.open = [];
+}
+
+export async function declineQuestions(tx: Tx, at: RunningIn, by: string): Promise<string> {
+  const doc = await tx.doc(QuestionsDoc, at.conversation);
+  closeOpen(doc, by);
   doc.pending = [];
   doc.settled = [];
   const note = settleCutOff(doc, at) ?? "";
@@ -254,6 +258,18 @@ function ready(doc: Draft<QuestionsState>, id: string) {
   doc.pending = [];
   doc.settled = [];
   return draft;
+}
+
+/** Closes the questions a run asked after the person's message, and returns answers they held back. */
+export async function closeQuestions(
+  tx: Tx,
+  id: ConversationId,
+  by: string,
+): Promise<ReturnType<typeof ready>> {
+  const doc = await tx.doc(QuestionsDoc, id);
+  const last = doc.open.at(-1)?.id;
+  closeOpen(doc, by);
+  return last === undefined ? undefined : ready(doc, last);
 }
 
 export async function submitAnswers(
