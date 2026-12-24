@@ -26,7 +26,7 @@ first whether an upgrade needs any step.
   (`schedule_tags.role_values`), and the metadata labels that a run of
   `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
 
-- The hourly `lake_backup_freshness` job now queues in the `rules` lane and
+- Fix: the hourly `lake_backup_freshness` job now queues in the `rules` lane and
   takes turns with rules checks. Before, it had no lane and could take the place
   kept free for a rules check of a draft. Upgrade step: none.
 
