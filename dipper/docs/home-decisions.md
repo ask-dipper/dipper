@@ -34,9 +34,10 @@ confirmed on December 24.
   personal skills, window positions and filter values stay out of the copy. Readers still need
   access to every resource. Start over takes a fresh copy of the current starting layout.
   Folder and shortcut names are shared. The admin sees this in the confirmation.
-- The first copy of a team layout leaves out inaccessible items and frees their space. A
-  personal layout keeps an item that later becomes inaccessible in case access returns.
-  Each read hides unavailable resources, including shortcuts inside folders.
+- The first copy of a starting layout, including the configured numbers, leaves out
+  inaccessible items and frees their space. A personal layout keeps an item that later becomes
+  inaccessible in case access returns. Each read hides unavailable resources, including
+  shortcuts inside folders.
 - The team's starting numbers take precedence over `home.metrics`. The configuration supplies
   the starting numbers until an admin publishes a layout. Use default restores just the numbers
   and days. Start over replaces the whole desk. Existing pins beyond ten start in More apps.

@@ -1,5 +1,6 @@
 // Home may bind only the inputs a published component really uses. The app still controls
 // which datasets use them, including through a chain of derived datasets.
+import { Value } from "typebox/value";
 import { widgetTitle } from "./widget-title.ts";
 import { cardReads } from "../apps/filter-sources.ts";
 import {
@@ -86,16 +87,19 @@ interface Filters {
   readonly shared: Values;
   readonly names: ReadonlySet<string>;
   readonly dates: unknown;
-  readonly strict: boolean;
+}
+
+function inherited({ inputs }: Source, shared: Values): Values {
+  return Object.fromEntries(Object.entries(shared).filter(([name]) => Object.hasOwn(inputs, name)));
 }
 
 /** One unambiguous date input can follow Home. Explicit per-widget values take priority. */
-function appliedValues({ inputs, tile }: Source, { shared, dates }: Filters): Values {
+function appliedValues(source: Source, { shared, dates }: Filters): Values {
+  const { inputs, tile } = source;
   const dateNames = Object.keys(inputs).filter((name) => inputs[name]?.type === "date_range");
-  const inherited = Object.entries(shared).filter(([name]) => Object.hasOwn(inputs, name));
   const [date] = dateNames;
   const period = dateNames.length === 1 && date !== undefined ? { [date]: dates } : {};
-  return { ...period, ...Object.fromEntries(inherited), ...tile.inputs };
+  return { ...period, ...inherited(source, shared), ...tile.inputs };
 }
 
 function checked(context: Context, source: Source, values: Values): string | undefined {
@@ -114,21 +118,8 @@ function checked(context: Context, source: Source, values: Values): string | und
 
 function binding(context: Context, source: Source, filters: Filters): HomeBinding {
   const { tile, inputs, title } = source;
-  // Even a value hidden by a widget override must work when that override is cleared.
-  if (filters.strict && tile.inputs !== undefined) {
-    const inherited = Object.fromEntries(
-      Object.entries(filters.shared).filter(([name]) => Object.hasOwn(inputs, name)),
-    );
-    const invalid = checked(context, source, inherited);
-    if (invalid !== undefined) {
-      throw new CommandError("invalid_input", invalid);
-    }
-  }
   const values = appliedValues(source, filters);
   const problem = checked(context, source, values);
-  if (problem !== undefined && filters.strict) {
-    throw new CommandError("invalid_input", problem);
-  }
   const own = tile.inputs ?? {};
   const applied = Object.keys(values).filter((name) => !Object.hasOwn(own, name));
   const ignored = Object.keys(filters.shared).filter((name) => !applied.includes(name));
@@ -179,21 +170,52 @@ export function availableFilters(layout: HomeLayout, apps: ReadonlyMap<string, A
   return Object.fromEntries(Object.entries(layout.filters).filter(([name]) => used.has(name)));
 }
 
+function changedValues(before: Values | undefined, after: Values | undefined): Values {
+  return Object.fromEntries(
+    Object.entries(after ?? {}).filter(([name, value]) => !Value.Equal(before?.[name], value)),
+  );
+}
+
+/** Refuse only the values an edit changes. One that stopped fitting its app since it was saved
+ * must not block other edits: its widget reports the problem instead. */
+export function checkFilters(
+  context: Context,
+  before: HomeLayout,
+  after: HomeLayout,
+  apps: ReadonlyMap<string, App>,
+): void {
+  const available = sources(after, apps);
+  const shared = changedValues(before.filters, after.filters);
+  const names = shareable(available);
+  for (const name of Object.keys(shared)) {
+    if (!names.has(name)) {
+      throw new CommandError("invalid_input", `No compatible widgets share the filter ${name}.`);
+    }
+  }
+  const saved = new Map(
+    before.items.flatMap((item) => (item.kind === "component" ? [[item.id, item.inputs]] : [])),
+  );
+  for (const source of available) {
+    const { id, inputs } = source.tile;
+    // Even a value hidden by a widget override must work when that override is cleared.
+    const problem =
+      checked(context, source, inherited(source, shared)) ??
+      checked(context, source, changedValues(saved.get(id), inputs));
+    if (problem !== undefined) {
+      throw new CommandError("invalid_input", problem);
+    }
+  }
+}
+
 export function homeBindings(
   context: Context,
   layout: HomeLayout,
   access: { apps: ReadonlyMap<string, App>; titles: ReadonlyMap<string, string> },
   range: HomeRange | undefined,
-  strict = false,
 ): HomeBinding[] {
   const available = sources(layout, access.apps, access.titles);
   const shared = layout.filters;
   const names = shareable(available);
-  for (const name of Object.keys(shared)) {
-    if (strict && !names.has(name)) {
-      throw new CommandError("invalid_input", `No compatible widgets share the filter ${name}.`);
-    }
-  }
-  const filters = { shared, names, dates: homeDates(range, dayOf(context)), strict };
+  const filters = { shared, names, dates: homeDates(range, dayOf(context)) };
   return available.map((source) => binding(context, source, filters));
 }

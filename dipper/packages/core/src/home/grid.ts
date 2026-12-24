@@ -48,6 +48,8 @@ export function homeTileAt(item: HomeAddition, at: Change = {}): HomeTile {
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const inOrder = (a: Spot, b: Spot) => a.y - b.y || a.x - b.x;
+/** Shortcuts fill the desk a column at a time. */
+const inColumns = (a: Spot, b: Spot) => a.x - b.x || a.y - b.y;
 const area = (item: Rect) => item.w * item.h;
 const small = (item: HomeTile) => "target" in item || item.kind === "folder";
 
@@ -140,7 +142,7 @@ export function moveTile(
 export function tidyDesk(items: HomeTile[]): HomeTile[] {
   const placed: HomeTile[] = items
     .filter(small)
-    .toSorted(inOrder)
+    .toSorted(inColumns)
     .map((item, index) => ({
       ...item,
       x: Math.floor(index / DESK_ROWS),
@@ -163,7 +165,7 @@ export function foldDesk(
 ): { items: HomeTile[]; rows: number } {
   const icons = items
     .filter(small)
-    .toSorted((a, b) => a.x - b.x || a.y - b.y)
+    .toSorted(inColumns)
     .map((item, index) => ({ ...item, x: index % cols, y: Math.floor(index / cols) }));
   const top = Math.ceil(icons.length / cols);
   const placed: HomeTile[] = [];

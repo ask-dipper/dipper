@@ -5,7 +5,7 @@ import Type from "typebox";
 import { defineCommand, mayRun, type Context } from "../command.ts";
 import { START_LIST, type HomeMark } from "../home/offer-store.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { pinsShown } from "./pins.ts";
+import { ownPins } from "./pins.ts";
 import { HOME_THINGS, HomeThingId, HomeOffers, shownOffers } from "../home/offers.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
@@ -41,7 +41,7 @@ async function keptDone(context: Context): Promise<ReadonlySet<HomeThingId>> {
   const person = personOf(context);
   const [conversations, pins, alerts, routines] = await Promise.all([
     context.conversations?.list(context.person.email) ?? [],
-    context.homeDesks === undefined ? [] : pinsShown(context),
+    context.homeDesks === undefined ? [] : ownPins(context),
     context.alerts?.list(person) ?? [],
     context.routines?.list({ owner: person }) ?? [],
   ]);

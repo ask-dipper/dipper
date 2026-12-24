@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { resultOf } from "../command.ts";
+import { resultOf, type Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -131,6 +131,70 @@ datasets:`,
     "layout.filters",
     {},
   );
+});
+
+it("lets an edit through when values saved earlier no longer fit their apps", async () => {
+  const app = (options: string) =>
+    SALES.replace(
+      "datasets:",
+      `inputs:
+  region: { type: select, options: [${options}] }
+  channel: { type: select, options: [Web, Store] }
+datasets:`,
+    ).replace(
+      "totals: { measures: [orders.count, orders.cogs] }",
+      `totals:
+    measures: [orders.count]
+    filters:
+      - { member: orders.region, operator: equals, values: [$region] }
+      - { member: orders.channel, operator: equals, values: [$channel] }`,
+    );
+  const stores = memoryStores((e) => {
+    throw e;
+  });
+  const before = { ...cube.as(sam, await clientRepo(false, app("east, west"))), ...stores };
+  const after = { ...cube.as(sam, await clientRepo(false, app("east, north"))), ...stores };
+  const add = (id: string) => ({
+    op: "add",
+    item: { id, kind: "component", app: "sales", component: "orders" },
+  });
+  const edit = async (version: number, changes: unknown[], context: Context = after) =>
+    runCommand("home.layout.edit", { version, changes }, context);
+  const west = { region: "west" };
+  expect(
+    await edit(
+      0,
+      [
+        add("one"),
+        add("two"),
+        { op: "filter", inputs: west },
+        { op: "filter", id: "one", inputs: west },
+        { op: "filter", id: "two", inputs: west },
+      ],
+      before,
+    ),
+  ).toMatchObject({ ok: true });
+
+  const problem = "Input region: west isn't one of east, north.";
+  expect(await edit(1, [add("three")])).toMatchObject({
+    ok: true,
+    result: { bindings: [{ problem }, { problem }, { problem }] },
+  });
+  const web = { ...west, channel: "Web" };
+  expect(await edit(2, [{ op: "filter", inputs: web }])).toMatchObject({ ok: true });
+  expect(await edit(3, [{ op: "filter", id: "one", inputs: web }])).toMatchObject({ ok: true });
+  expect(await edit(4, [{ op: "filter", id: "one", inputs: {} }])).toMatchObject({ ok: true });
+  expect(await edit(5, [{ op: "filter", inputs: { region: "north" } }])).toMatchObject({
+    ok: true,
+    result: { bindings: [{ values: { region: "north" } }, { problem }, {}] },
+  });
+
+  const refused = { ok: false, error: { code: "invalid_input", message: problem } };
+  expect(await edit(6, [{ op: "filter", id: "one", inputs: west }])).toMatchObject(refused);
+  expect(await edit(6, [{ op: "filter", inputs: west }])).toMatchObject(refused);
+  const four = add("four");
+  const item = { ...four.item, inputs: west };
+  expect(await edit(6, [{ ...four, item }])).toMatchObject(refused);
 });
 
 it("reads defaults without a store and refuses to claim it saved an edit", async () => {

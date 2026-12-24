@@ -131,7 +131,7 @@ export async function audience(
   };
 }
 
-/** Leave both the space and the ids of hidden team items free. During a catalog outage keep
+/** Leave both the space and the ids of hidden starting items free. During a catalog outage keep
  * the original references in storage, still subject to the same checks on every read. */
 export async function startingLayoutFor(context: Context, layout: HomeLayout): Promise<HomeLayout> {
   const access = await audience(context, layout);

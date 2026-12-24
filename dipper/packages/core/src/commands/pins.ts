@@ -11,6 +11,7 @@ import { CommandError } from "../errors.ts";
 import { visibleHubs } from "../hubs/files.ts";
 import { HubId } from "../hubs/schema.ts";
 import { kept } from "../kept.ts";
+import { STARTER } from "../home/desk-store.ts";
 import { pinIcon } from "../home/starter.ts";
 import { homeToEdit, saveHome } from "../home/initial.ts";
 import { arrange, nextId } from "../home/arrange.ts";
@@ -37,8 +38,25 @@ async function listedHubs(context: Context, ids: ReadonlySet<string>): Promise<S
 }
 
 /** The person's pins they can open now, apps and hubs, in the order they pinned them. */
-export async function pinsShown(context: Context): Promise<PinnedApp[]> {
-  const pins = await kept(context.homeDesks, "Pins are").pins.list(personOf(context));
+async function pinsShown(context: Context): Promise<PinnedApp[]> {
+  return visiblePins(
+    context,
+    await kept(context.homeDesks, "Pins are").pins.list(personOf(context)),
+  );
+}
+
+/** Without the pins that came with the team's starting layout, which keep its times when copied. */
+export async function ownPins(context: Context): Promise<PinnedApp[]> {
+  const { pins } = kept(context.homeDesks, "Pins are");
+  const [mine, team] = await Promise.all([pins.list(personOf(context)), pins.list(STARTER)]);
+  const starting = new Map(team.map(({ id, pinnedAt }) => [id, pinnedAt]));
+  return visiblePins(
+    context,
+    mine.filter(({ id, pinnedAt }) => starting.get(id) !== pinnedAt),
+  );
+}
+
+async function visiblePins(context: Context, pins: readonly PinnedApp[]): Promise<PinnedApp[]> {
   const appIds = new Set<string>();
   const hubIds = new Set<string>();
   for (const { id } of pins) {

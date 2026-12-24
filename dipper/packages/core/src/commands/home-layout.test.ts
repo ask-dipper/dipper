@@ -1,6 +1,8 @@
 import { renameInStores, usesOf } from "../model-uses.ts";
 import { playDesks } from "../db/scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
+import { Value } from "typebox/value";
+import { HomeOffers } from "../home/offers.ts";
 import { resultOf, type Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -121,6 +123,20 @@ it("uses only an admin's visible starting layout for new and reset people", asyn
   expect(resultOf(await runCommand("pin.list", {}, as(sam)))).toMatchObject([{ id: "sales" }]);
 });
 
+it("keeps the team's starting layout when Cube can't say which numbers the admin sees", async () => {
+  await runCommand("home.set", { metrics: ["orders.count", "orders.cogs"] }, as(maya));
+  await runCommand("home.starter.set", { version: 1, starterVersion: 0 }, as(maya));
+  const before = await as(maya).homeDesks?.get("");
+  const outage = { ...as(maya), cube: { apiUrl: "http://127.0.0.1:1", secret: "test" } };
+  const input = { version: 1, starterVersion: 1 };
+  expect(await runCommand("home.starter.set", input, outage)).toMatchObject({
+    ok: false,
+    error: { code: "upstream" },
+  });
+  expect(await as(maya).homeDesks?.get("")).toEqual(before);
+  expect(await runCommand("home.starter.set", input, as(maya))).toMatchObject({ ok: true });
+});
+
 it("leaves a restricted starter icon’s space and id free on a new desk and on reset", async () => {
   await edit(
     [
@@ -148,6 +164,42 @@ it("leaves a restricted starter icon’s space and id free on a new desk and on 
   });
   expect(await edit([{ op: "reset" }], 1, ana)).toMatchObject({ ok: true });
   expect(JSON.stringify(await as(ana).homeDesks?.get(ana))).not.toContain("sales");
+});
+
+it("leaves a configured number the person can't query out of their first copy and of a reset", async () => {
+  const context = { ...as(ana), homeMetrics: ["orders.cogs", "orders.count"] };
+  const change = async (version: number, changes: unknown[]) =>
+    runCommand("home.layout.edit", { version, changes }, context);
+  const saved = async () => (await context.homeDesks?.metrics.get(ana))?.metrics;
+  expect(await change(0, [{ op: "tidy" }])).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+  expect(await change(1, [{ op: "reset" }])).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+  expect(await runCommand("home.set", { metrics: null }, context)).toMatchObject({ ok: true });
+  expect(await saved()).toEqual(["orders.count"]);
+});
+
+it("counts only a pin the person added as done, not the team layout's", async () => {
+  const at = (day: string, person: string) => ({
+    ...as(person),
+    now: () => new Date(`${day}T14:00:00.000Z`),
+  });
+  const pinned = async () => {
+    const offers = resultOf(await runCommand("home.offer.list", {}, as(sam)));
+    return Value.Parse(HomeOffers, offers).things.find(({ id }) => id === "pin")?.done;
+  };
+  const publish = async (day: string, starterVersion: number) =>
+    runCommand("home.starter.set", { version: 1, starterVersion }, at(day, maya));
+  await runCommand("pin.add", { app: "sales" }, as(maya));
+  expect(await publish("2026-11-19", 0)).toMatchObject({ ok: true });
+  expect(resultOf(await runCommand("pin.list", {}, as(sam)))).toMatchObject([{ id: "sales" }]);
+  expect(await pinned()).toBe(false);
+  expect(await edit([{ op: "tidy" }])).toMatchObject({ ok: true });
+  expect(await publish("2026-11-20", 1)).toMatchObject({ ok: true });
+  expect(await pinned()).toBe(false);
+  await runCommand("pin.remove", { app: "sales" }, as(sam));
+  await runCommand("pin.add", { app: "sales" }, at("2026-11-21", sam));
+  expect(await pinned()).toBe(true);
 });
 
 it("offers Use default when the team changes numbers after a person arranged Home", async () => {
