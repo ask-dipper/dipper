@@ -193,8 +193,9 @@ async function commitOnce(
   commit: Commit,
 ): Promise<void> {
   const env = commit.index === undefined ? {} : { GIT_INDEX_FILE: commit.index };
-  // A file git has never seen can't be named in a commit until it is in the index.
-  await git(repoDir, ["add", "--intent-to-add", "--", ...files], env);
+  // A file git has never seen can't be named in a commit until it is in the index. A removed file
+  // can, and adding it would stage its removal, which stays staged if the commit is refused.
+  await git(repoDir, ["add", "--intent-to-add", "--ignore-removal", "--", ...files], env);
   await git(
     repoDir,
     [
