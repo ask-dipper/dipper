@@ -699,7 +699,7 @@ sources:
       config:
         meta: {pii: false}
       description: 'The offer''s price.'
-      data_type: decimal
+      data_type: decimal(38, 9)
     - name: price_type
       config:
         meta: {pii: false}
@@ -724,7 +724,7 @@ sources:
       config:
         meta: {pii: false}
       description: 'The product''s weight.'
-      data_type: decimal
+      data_type: decimal(38, 9)
     - name: weight_type
       config:
         meta: {pii: false}
