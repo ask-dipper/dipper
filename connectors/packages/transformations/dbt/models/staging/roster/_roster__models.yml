@@ -395,7 +395,7 @@ models:
           kind: instant
           timezone: UTC
 - name: stg_roster__contacts
-  description: 'Ambassador profiles as last read. A contact Roster no longer returns stays; source_last_seen_at shows when it was last read.'
+  description: 'Ambassador profiles as last read. Each read replaces the table, so a contact Roster no longer returns is gone, though attributions and rewards can still name it.'
   config:
     meta:
       grain: One row per Roster contact
