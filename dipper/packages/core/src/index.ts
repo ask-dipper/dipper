@@ -35,6 +35,8 @@ export {
   pickerIsOn,
   clientsFolder,
   readConfig,
+  readWorkerCount,
+  readWorkerEnv,
   aiNetworkOf,
   decisionSettings,
   jevModel,
@@ -114,6 +116,11 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError, ifRefused } from "./errors.ts";
+export { createGate } from "./gate.ts";
+export { markReadWorker, NeedsMain } from "./main-thread.ts";
+export { onRepoWrite } from "./repo/writes.ts";
+export { newSharedReads } from "./cube/shared-reads.ts";
+export { configureCubeGate, cubeShare } from "./cube/turns.ts";
 export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
@@ -205,6 +212,8 @@ export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
+export type { LostEvents } from "./usage/store.ts";
+export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
 // code run. These helpers import nothing from the test runner.

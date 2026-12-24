@@ -47,12 +47,14 @@ export interface FakeCube {
   close(): void;
 }
 
-interface FakeCubeOptions {
+export interface FakeCubeOptions {
   /**
    * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
    * that holds a query does.
    */
   readonly load?: (query: unknown, response: ServerResponse, cache: unknown) => void;
+  /** What each /meta waits for before it is answered, as a slow Cube makes a caller wait. */
+  readonly beforeMeta?: () => Promise<void>;
 }
 
 function cacheOf(body: unknown): unknown {
@@ -99,7 +101,8 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
         return;
       }
       const listed = drafted && draftMembers.size > 0 ? draftMembers : members;
-      send(response, isMeta ? meta({ ...model, members: listed }, groups) : queued(received(body)));
+      const reply = isMeta ? meta({ ...model, members: listed }, groups) : queued(received(body));
+      void sendAfter(isMeta ? options.beforeMeta : undefined, response, reply);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -118,6 +121,15 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
       server.close();
     },
   };
+}
+
+async function sendAfter(
+  wait: (() => Promise<void>) | undefined,
+  response: ServerResponse,
+  reply: object | undefined,
+): Promise<void> {
+  await wait?.();
+  send(response, reply);
 }
 
 /** Sends the reply as JSON, or a 500 where there is none. */

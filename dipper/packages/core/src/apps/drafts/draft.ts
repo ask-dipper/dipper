@@ -49,12 +49,12 @@ import {
   changedComponents,
   changedFolders,
   changesSentence,
+  checkAdded,
   describeEntry,
   draftState,
   formatted,
   publishMessage,
   replay,
-  replayWith,
   titlesIn,
   type DraftState,
 } from "./replay.ts";
@@ -522,7 +522,7 @@ export function withEntries(
   entries: readonly DraftEntry[],
   code: CodeFiles,
 ): DraftBody {
-  const doc = replayWith(draft.base.text, draft.entries, entries, context.weekStart);
+  const doc = checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
   requireCode(context, doc, code, [...draft.entries, ...entries]);
   return {
     ...draft,

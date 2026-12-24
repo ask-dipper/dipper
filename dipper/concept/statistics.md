@@ -47,5 +47,6 @@ The agent's answer says what a result means in everyday words, with no method na
 
 - The methods run with SciPy, statsmodels, and scikit-learn in the [sandbox](sandbox.md), the same image and container limits as a code run. The command fetches the data from Cube, then starts a fresh run whose fixed script holds that data and calls no command, so the run holds no keys and reads nothing else. A stats call isn't a code run: it runs Dipper's script, never the agent's, and is not listed as one.
 - The methods live in a Python package in `data-core`.
-- Each call stops after 30 seconds, counting the container's start. Starting a container and loading the libraries takes about 2 seconds of that, and each call gets its own container, so calls never wait for one another.
+- Each call has 30 seconds to read its data from Cube, then a separate 30 seconds to calculate, counting the container's start. Starting a container and loading the libraries takes about 2 seconds of that.
+- Each call gets its own container, and calls [take turns](sandbox.md#security) for one. A person runs one calculation at a time, and the server only as many as its processors and memory allow. The time a call waits for its turn doesn't count toward its 30 seconds.
 - Client zero's fixture data plants known cases, such as a spike, a trend, a seasonal pattern, and separable customer groups, so tests check each command against a known answer.

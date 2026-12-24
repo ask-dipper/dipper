@@ -239,8 +239,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly schedule?: Schedule | undefined;
   /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
   readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
-  /** Which of Dipper's optional features are set up, for stack.config. */
-  readonly features?: readonly Feature[];
+  /**
+   * Which of Dipper's optional features are set up, for stack.config. Worked out when asked for,
+   * since it takes settings and services that a read worker leaves on the main thread.
+   */
+  readonly features?: () => readonly Feature[];
 }
 
 /**
@@ -313,6 +316,12 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
    * code.run, whose scripts read and edit drafts (concept/sandbox.md).
    */
   readonly unasked?: true;
+  /**
+   * True for a read the web server may answer on a worker thread (packages/server's read-pool.ts).
+   * It must keep nothing on the main thread, and one that sometimes needs it, such as for SQL in
+   * DuckDB, says so before it asks Cube (main-thread.ts).
+   */
+  readonly thread?: true;
   /**
    * "run" for a command whose result is a run it started in Dagster, such as load.start, which
    * the chat follows and the CLI's --wait waits on (concept/commands.md, following.ts).

@@ -15,6 +15,10 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
   separate, opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)).
 - `demo.sh` (`pnpm demo`) seeds Acme and starts the stack in demo mode; `demo.ts` adds the demo's
   workbook example, which ordinary Acme tests never see.
+- `preflight.sh` lists what a machine is missing before `pnpm install`, `pnpm demo` or
+  `pnpm client:restart` changes anything. It must run on macOS's Bash 3.2.
+- `setup-native.ts` (`pnpm setup:native`) gets the optional Rust library, prebuilt or built here.
+- `acme-data.ts` (`pnpm acme`) fills Acme's lake, and skips that while the lake is current.
 - `client-new.ts` (`pnpm client:new`) makes a new client repo; `acme-repo.ts` makes Acme's copy.
 - `checks/changelog.ts` (`pnpm check:changelog`) checks that `CHANGELOG.md` keeps up with
   command shapes and new client repos.
