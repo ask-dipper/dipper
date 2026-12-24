@@ -122,12 +122,7 @@ export function withoutScheduleBlock(
   text: string | undefined,
   setting: string,
 ): string | undefined {
-  if (text === undefined) {
-    return text;
-  }
-  const doc = parseDocument(text);
-  doc.deleteIn(setting.split(".").slice(0, -1));
-  return doc.toString();
+  return withoutTime(text, scheduleOf(setting));
 }
 
 /**
