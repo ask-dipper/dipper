@@ -164,6 +164,21 @@ dipper.answer(table={table})
     assert [column.name for column in end.table.columns] == list(rows[0])
 
 
+def test_a_text_enum_in_a_table_keeps_its_value(tmp_path: Path) -> None:
+    code = """
+from enum import Enum
+import dipper
+
+class Channel(str, Enum):
+    WEB = "web"
+
+dipper.answer(table=[{"channel": Channel.WEB}])
+"""
+    _calls, end = _run(code, [], tmp_path)
+    assert end.table is not None
+    assert end.table.rows == [{"channel": "web"}]
+
+
 def test_a_failed_call_raises_and_the_traceback_ends_the_run(tmp_path: Path) -> None:
     code = """
 import dipper

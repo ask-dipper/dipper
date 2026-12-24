@@ -126,6 +126,8 @@ def _cell(value: object) -> Cell:
     """A plain value a table cell can hold: times as ISO text, infinite numbers as null."""
     if value is None or isinstance(value, bool | int):
         return value
+    if isinstance(value, str):
+        return sendable(value)
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     isoformat = getattr(value, "isoformat", None)
