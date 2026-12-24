@@ -54,7 +54,8 @@ function jsonOf(value: unknown): Json | undefined {
   return typeof value === "object" ? objectOf(value) : undefined;
 }
 
-function objectOf(value: object): JsonObject {
+/** An object as JSON holds it. */
+export function objectOf(value: object): JsonObject {
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, item]: [string, unknown]) => {
       const json = jsonOf(item);

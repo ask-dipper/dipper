@@ -19,6 +19,7 @@ export const inputOptions = defineCommand({
   ),
   output: OptionsResult,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async (request, context) => {

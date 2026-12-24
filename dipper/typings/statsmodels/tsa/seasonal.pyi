@@ -12,6 +12,5 @@ class MSTL:
         endog: NDArray[np.float64],
         *,
         periods: list[int],
-        stl_kwargs: dict[str, bool],
     ) -> None: ...
     def fit(self) -> DecomposeResult: ...

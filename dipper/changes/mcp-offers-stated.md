@@ -1,0 +1,1 @@
+- Every command now states whether Claude, ChatGPT and other MCP hosts can run it, so a command added later reaches them only when someone decides it should. What they can run today is unchanged. Upgrade step: none.

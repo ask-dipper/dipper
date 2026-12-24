@@ -104,7 +104,7 @@ export DIPPER_CUBE_PORT=$((4000 + offset)) DIPPER_POSTGRES_PORT=$((5432 + offset
 export DIPPER_PROXY_PORT=$((4750 + offset))
 export DIPPER_CUBE_URL=http://localhost:$DIPPER_CUBE_PORT/cubejs-api/v1
 export DIPPER_OUTBOUND_PROXY_URL=http://127.0.0.1:$DIPPER_PROXY_PORT
-# Every client's code runs and statistics start from the same image, which stack/up.sh builds.
+# Every client's code runs and functions start from the same image, which stack/up.sh builds.
 export DIPPER_SANDBOX_IMAGE=${DIPPER_SANDBOX_IMAGE:-dipper-sandbox:local}
 # Local Docker has no gVisor by default. Only local development honors this opt-in.
 if [[ -z ${DIPPER_SANDBOX_RUNTIME:-} ]]; then

@@ -9,6 +9,7 @@ export const calendarGet = defineCommand({
   input: NOTHING,
   output: CalendarResult,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) =>
     Promise.resolve({ result: { weekStart: context.weekStart, timezone: context.timezone } }),

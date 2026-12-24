@@ -58,7 +58,6 @@
 - When whoever applied a history trim is no longer a developer, `schedule.status` shows an error for `trim_builds`, and the server log says once how another developer can start the reporting build. Before, it waited without a word or failed every minute. Upgrade step: none.
 - `run.history` refuses an `until` it can't read, or one that isn't after the window's start, instead of ignoring it. Upgrade step: none.
 - `run.logs` adds `later: true` when a log is too long to read to its end, so its lines aren't taken for the last ones. Upgrade step: none.
-- `stats.cluster` and `stats.drivers` take the hashed key of any cube with one row per customer, not only `customers.customer_key`. Upgrade step: none.
 - Reading a web page can no longer hold up Dipper for everyone. A page whose HTML is nested or tangled enough to take many seconds is refused with a message that says so. Upgrade step: none.
 - Run logs and errors now have every sign-in in a web or database address masked, including a password with no user name and a token alone, and AWS temporary key IDs. Very long unbroken text in a log no longer slows Dipper down. Upgrade step: none.
 - A number the agent quotes with its noun, such as "1,204 blankets" or "8 B2B orders", keeps its link to the query it came from. Upgrade step: none.
@@ -81,10 +80,6 @@
 - `/api/auth/get-session` is turned off, since it gave the page its sign-in's token. Dipper itself never called it. A script that did can read `/api/session`. Upgrade step: none.
 - `dipper mcp` answers with an error that names the host when something in front of Dipper replies with a page instead of an MCP message, so the agent no longer waits for its own timeout. Upgrade step: none.
 - A code run that queries from several threads gets the right rows back for each query. Before, one query could silently receive another's rows. Upgrade step: none.
-- Comparing two periods or groups no longer calls a change in the average "unlikely to be chance" when most values moved the other way, such as after one very large order. It says the two measures disagree. Upgrade step: none.
-- Finding customer groups works when a few customers are far larger than the rest, where it could refuse the data as invalid. Group descriptions leave out traits that are the same for every customer. Upgrade step: none.
-- Two large series that don't change, such as flat budgets, are no longer reported as strongly linked. Upgrade step: none.
-- When a customer trait can't be analyzed because it has empty values, is true or false, or has more than 50 different values, the error names the trait. A trait or comparison where every value is the same now reports no difference instead of an error. Upgrade step: none.
 - Tables from a code run show missing dates and values as blanks, and keep the group names of a pandas groupby. Upgrade step: none.
 - A code run that fails after turning Python logging off now reports its error instead of looking successful. One that passes something other than text to dipper.answer, prints a broken character, or exits with an unusual code keeps what it printed. Upgrade step: none.
 - Cube's health check runs every 30 seconds once Cube has answered, instead of every 2 seconds for as long as the stack is up, so an idle client uses less of the machine. It needs Docker Engine 25 or newer, as Dipper Connectors already does. Upgrade step: if `docker version` shows a server older than 25, update Docker before you upgrade Dipper.

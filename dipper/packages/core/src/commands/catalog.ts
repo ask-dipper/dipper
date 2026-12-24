@@ -39,7 +39,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   ...cliTask("query", {
     discover: "Find the metrics and dimensions that match words in a question.",
     query: "Ask the Cube model for numbers.",
-    stats: "Analyze relationships, trends, anomalies, differences, and customer groups.",
+    function:
+      "Run Python functions over governed data, from trends to customer groups, and save your own.",
     dataset: "Run an app's datasets with input values.",
     export: "Export apps and datasets as files.",
     answer: "Show a chart or table in the chat as the answer.",
@@ -79,7 +80,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
-    mcp: "Use the tools of outside MCP servers the workspace added, such as Gorgias or Gmail, and set what those tools may do.",
+    mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
@@ -232,7 +233,8 @@ const browser: Ready = ({ surface, webUrl }) =>
 
 /** What a command, or every command of a group, needs the workspace to have configured. */
 const NEEDS: ReadonlyMap<string, Ready> = new Map([
-  ["stats", sandbox],
+  ["function.run", sandbox],
+  ["function.draft", sandbox],
   ["code.run", sandbox],
   ["code.read", sandbox],
   ["source.pipe.test", sandbox],
@@ -449,6 +451,7 @@ function commandList(all: () => readonly Command[]): Command {
     ),
     output: ListOutput,
     effects: "read",
+    mcp: "analyst",
     role: "viewer",
     run: async ({ group, includeInput }, context) => {
       if (group === undefined) {
@@ -521,6 +524,7 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
     input: DescribeInput,
     output: Type.Union([CommandDetails, BatchDetails]),
     effects: "read",
+    mcp: "analyst",
     role: "viewer",
     run: async ({ name, names, op, type, field }, context) => {
       if (name !== undefined && names !== undefined) {

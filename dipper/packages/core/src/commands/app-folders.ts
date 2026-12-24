@@ -28,6 +28,7 @@ export const appFolderRename = defineCommand({
     strict,
   ),
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   example: { folder: "Monthly review", to: "Monthly business review" },
   run: async ({ folder, to }, context) => ({

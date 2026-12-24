@@ -2,8 +2,9 @@
 
 `dipper.call` runs a command as the person who asked, with their role and groups, and
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
-rows in the run's result, where they stay governed. `dipper.answer` sets the run's answer: text,
-and at most one table, which the chat shows labeled Analysis.
+rows in the run's result, where they stay governed. `dipper.function` returns a saved function, or
+one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
+answer: text, and at most one table, which the chat shows labeled Analysis.
 """
 
 import math
@@ -12,7 +13,10 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
+from dipper_data_core.functions.library import function
 from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table, sendable
+
+__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "query"]
 
 
 class CommandFailedError(Exception):
@@ -59,6 +63,7 @@ class _Run:
 
     def __init__(self) -> None:
         self.pipe: Pipe | None = None
+        self.given: JsonValue = None
         self.text: str | None = None
         self.table: Table | None = None
 
@@ -66,11 +71,17 @@ class _Run:
 _run = _Run()
 
 
-def connect(pipe: Pipe) -> None:
-    """Start a run on this pipe, with no answer yet."""
+def connect(pipe: Pipe, given: JsonValue = None) -> None:
+    """Start a run on this pipe, with what Dipper sent for it and no answer yet."""
     _run.pipe = pipe
+    _run.given = given
     _run.text = None
     _run.table = None
+
+
+def given() -> JsonValue:
+    """What Dipper sent with the script, such as a function's tables."""
+    return _run.given
 
 
 def answered() -> tuple[str | None, Table | None]:
@@ -122,8 +133,9 @@ def _plain(value: object) -> object:
     return None if missing or (isinstance(found, float) and math.isnan(found)) else found
 
 
-def _cell(value: object) -> Cell:
-    """A plain value a table cell can hold: times as ISO text, infinite numbers as null."""
+def cell(value: object) -> Cell:
+    """A value a table cell can hold: times as ISO text, numbers that aren't finite as null."""
+    value = _plain(value)
     if value is None or isinstance(value, bool | int):
         return value
     if isinstance(value, str):
@@ -177,12 +189,13 @@ def _records(frame: Frame) -> Sequence[Mapping[str, object]]:
     ]
 
 
-def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
+def table_of(table: Frame | Sequence[Mapping[str, object]]) -> Table:
+    """The rows as the pipe sends them, with each column's type read from its values."""
     found = table if isinstance(table, Sequence) else _records(table)
     records = [{sendable(str(name)): _plain(value) for name, value in row.items()} for row in found]
     names = list(dict.fromkeys(name for record in records for name in record))
     columns = [_column(name, [record.get(name) for record in records]) for name in names]
-    rows = [{name: _cell(value) for name, value in record.items()} for record in records]
+    rows = [{name: cell(value) for name, value in record.items()} for record in records]
     return Table(columns=columns, rows=rows)
 
 
@@ -195,4 +208,4 @@ def answer(
         msg = f"dipper.answer takes text, not {type(text).__name__}."
         raise TypeError(msg)
     _run.text = None if text is None else sendable(text)
-    _run.table = None if table is None else _table(table)
+    _run.table = None if table is None else table_of(table)

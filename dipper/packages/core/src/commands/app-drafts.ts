@@ -224,6 +224,7 @@ export const appCreate = defineCommand({
   ),
   output: CreatedApp,
   effects: "write",
+  mcp: "analyst",
   draft: true,
   role: "editor",
   run: async ({ app: id, title, sketch, document }, context) => {
@@ -276,6 +277,7 @@ export const appEdit = defineCommand({
   ),
   output: EditedApp,
   effects: "write",
+  mcp: "analyst",
   draft: true,
   role: "editor",
   run: async ({ app, version, ops }, context) => ({
@@ -292,6 +294,7 @@ export const appDraftGet = defineCommand({
   input: Type.Object({ app: AppId }, strict),
   output: DraftView,
   effects: "read",
+  mcp: "analyst",
   role: "editor",
   run: async ({ app }, context) => ({
     result: (await isCustomApp(context, app))
@@ -317,6 +320,7 @@ export const appDraftUndo = defineCommand({
   input: Type.Object({ app: AppId, change: Type.Optional(Type.String({ minLength: 1 })) }, strict),
   output: DraftView,
   effects: "write",
+  mcp: "analyst",
   draft: true,
   role: "editor",
   run: async ({ app, change }, context) => {
@@ -338,6 +342,7 @@ export const appDiscard = defineCommand({
   input: Type.Object({ app: AppId, version: SeenVersion }, strict),
   output: DiscardedApp,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   run: async ({ app, version }, context) => {
     if (await isCustomApp(context, app)) {

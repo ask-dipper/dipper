@@ -78,6 +78,7 @@ export function docsCommands(available: (context: Context) => readonly Command[]
     ),
     output: Type.Object({ pages: Type.Array(Type.Object(PageInfo)), commands: Hints }),
     effects: "read",
+    mcp: "analyst",
     thread: true,
     role: "viewer",
     run: async ({ query }, context) => {
@@ -97,6 +98,7 @@ export function docsCommands(available: (context: Context) => readonly Command[]
     input: PageInput,
     output: Type.Object({ ...PageInfo, file: Type.String(), text: Type.String(), commands: Hints }),
     effects: "read",
+    mcp: "analyst",
     role: "viewer",
     run: async ({ name }, context) => {
       const page = (await guidePages()).find((each) => each.name === name);

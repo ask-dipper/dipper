@@ -99,7 +99,7 @@ function Servers({ list: { servers }, ...props }: ServersProps): ReactNode {
   if (servers.length === 0) {
     return (
       <p className="px-5 py-6 text-[13.5px] text-fg-3">
-        There are no MCP servers yet. Add one, such as Gorgias or Gmail, and the chat can look
+        There are no MCP servers yet. Add one for a service your team uses, and the chat can look
         things up there.
       </p>
     );

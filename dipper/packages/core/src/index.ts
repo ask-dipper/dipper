@@ -222,7 +222,7 @@ export { readBrandContext, readBrandContextForModel } from "./repo/brand-context
 export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
-export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./stats/fixtures.ts";
+export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
@@ -267,7 +267,7 @@ export type {
   WithdrawOutcome,
 } from "./chat/conversations.ts";
 
-export { AnalysisResult } from "./stats/schema.ts";
+export { FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

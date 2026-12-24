@@ -1,7 +1,7 @@
 ---
 description: Explain a change by checking events, contributions and mix.
 for: everyone
-commands: [stats.anomaly, stats.trend, stats.drivers, stats.correlate]
+commands: [function.list, function.run]
 ---
 
 ## Establish the change
@@ -14,7 +14,8 @@ gap as a change in the business.
 
 Use `query.run` to measure the change at the original level before splitting it.
 Look across time to locate the first shift and see whether it persists. Use
-`stats.anomaly` for an unusual point or `stats.trend` for a sustained pattern.
+`function.run` with `builtins.stats.anomaly` for an unusual point or
+`builtins.stats.trend` for a sustained pattern.
 Inspect the returned periods, expected range and limitations. Too little history
 means no verdict. An ordinary variation can still matter to a target.
 
@@ -31,13 +32,14 @@ means no verdict. An ordinary variation can still matter to a target.
 3. For a rate or average get both underlying totals. Compare each group's rate
    and share of the denominator in both periods. If every group's rate stayed
    flat but more activity moved to a lower-rate group, the mix changed. Don't
-   average rates or sum distinct counts across overlapping groups. If the counts
+   average rates or sum distinct counts across overlapping groups.
+   `builtins.stats.explain_change` splits either kind of change by part. If the counts
    are unavailable, say which explanation you couldn't test.
-4. Check the largest differences with `stats.compare` when there are comparable
-   observations. It compares means, not contributions to a total. Use
-   `stats.drivers` for traits of a customer group versus everyone else, not
-   for decomposing a time change. Use `stats.correlate` for two series moving
-   together. Report how many relationships you checked. Never infer causation.
+4. Check the largest differences with `builtins.stats.test_difference` when there
+   are comparable observations. It compares averages, not contributions to a
+   total. Use `builtins.stats.explain_difference` for the traits of one group
+   versus everyone else, not for decomposing a time change. Use
+   `builtins.stats.explain_factors` for numbers that move together. Report how many relationships you checked. Never infer causation.
 
 ## Answer the question
 

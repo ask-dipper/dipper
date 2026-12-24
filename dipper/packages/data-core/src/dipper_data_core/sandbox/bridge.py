@@ -16,6 +16,7 @@ from typing import IO, TYPE_CHECKING, Self
 if TYPE_CHECKING:
     from types import TracebackType
 
+from dipper_data_core.functions import library
 from dipper_data_core.sandbox import client
 from dipper_data_core.sandbox.pipe import Done, End, Pipe, sendable
 
@@ -28,6 +29,15 @@ def _clipped(raw: str) -> str:
     if len(text) <= PRINTED_LIMIT:
         return text
     return text[:PRINTED_LIMIT] + f"\n[Printed {len(text):,} characters; the rest is cut.]"
+
+
+def _from_the_function(frames: traceback.StackSummary, error: BaseException) -> None:
+    """In a function's run, drop Dipper's own frames before the function's first."""
+    if isinstance(error, SyntaxError) and library.is_sent(error.filename or ""):
+        frames.clear()
+        return
+    first = next((at for at, frame in enumerate(frames) if library.is_sent(frame.filename)), 0)
+    del frames[:first]
 
 
 class _Ending:
@@ -58,8 +68,11 @@ class _Ending:
     def _traceback(self, error: Exception) -> str:
         """The traceback from the script's own first frame, without the bridge's and runpy's."""
         trace = traceback.TracebackException.from_exception(error)
-        while trace.stack and trace.stack[0].filename != self._script:
-            trace.stack.pop(0)
+        frames = trace.stack
+        while frames and frames[0].filename != self._script:
+            frames.pop(0)
+        if client.given() is not None:
+            _from_the_function(frames, error)
         return "".join(trace.format())
 
 
@@ -67,8 +80,10 @@ def run(reader: IO[str], writer: IO[str], scratch: Path) -> None:
     """Run the script Dipper sends on the reader, and write each call and the end on the writer."""
     pipe = Pipe(reader, writer)
     script = scratch / "script.py"
-    script.write_text(pipe.start().code)
-    client.connect(pipe)
+    start = pipe.start()
+    script.write_text(start.code)
+    client.connect(pipe, start.given)
+    library.stock(start.functions)
     sys.modules["dipper"] = client
     printed = io.StringIO()
     ending = _Ending(script)

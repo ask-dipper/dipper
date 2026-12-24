@@ -196,6 +196,21 @@ describe("the external MCP", () => {
   });
 });
 
+/** What no profile may offer (concept/external-mcp.md#profiles), by group or by whole name. */
+const NEVER_ON_MCP =
+  /^(?:(?:ai\.key|ai\.provider|answer|connection|export|mcp|session|token)\..+|ai\.model\.test|app\.add_answer|source\.key\.set|view\.set|web\.read)$/u;
+
+it("offers no MCP profile a command that takes a secret, grants access, or needs the chat or a browser", () => {
+  const never = commands.filter(
+    ({ name, effects }) => NEVER_ON_MCP.test(name) || effects === "external",
+  );
+  // A renamed key command would leave the pattern, and this check, behind.
+  const names = new Set(never.map(({ name }) => name));
+  const known = ["ai.key.set", "mcp.secret.set", "source.key.set", "token.create"];
+  expect(known.filter((name) => !names.has(name))).toEqual([]);
+  expect(never.filter(({ mcp }) => mcp !== false).map(({ name }) => name)).toEqual([]);
+});
+
 describe("the CLI and the web", () => {
   it("send results unmasked, since no model reads them", async () => {
     for (const surface of [CLI, SESSION, PICKER, TOKEN, RENDER]) {

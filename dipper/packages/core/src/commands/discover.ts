@@ -105,6 +105,7 @@ export const discover = defineCommand({
   guidance:
     "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives member names, the dates each matching metric can use, and the ids of apps, hubs, and skills. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. When match is close, say which name you took the words to mean. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ text, query, include_unlisted }, context) => {
     if (text !== undefined && query !== undefined) {

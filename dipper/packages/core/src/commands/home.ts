@@ -44,6 +44,7 @@ export const homeMetricList = defineCommand({
   input: NOTHING,
   output: HomeMetrics,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async (_input, context) => ({ result: await homeOf(context) }),
@@ -180,6 +181,7 @@ export const homeMetricRun = defineCommand({
   ),
   output: HomeMetricReading,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   // The agent answers about a metric with a query of its own.
   agent: false,

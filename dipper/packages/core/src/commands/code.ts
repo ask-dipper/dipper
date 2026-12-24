@@ -18,6 +18,7 @@ import {
 } from "../command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
+import { functionsUsedBy } from "../functions/library.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
@@ -191,7 +192,7 @@ const CodeInput = Type.Object(
 
 /** What every script may use, however it was started. */
 const MODULE =
-  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
+  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
 const RUN_LIMITS =
   "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 
@@ -202,8 +203,11 @@ async function runScript(
   readOnly: boolean,
 ): Promise<CodeResult> {
   const keep: Kept = { asks: [], shown: [] };
-  const finished = await scriptTurn(sandboxOf(context), context.person.email, {
+  const sandbox = sandboxOf(context);
+  const { sources } = await functionsUsedBy(context, code);
+  const finished = await scriptTurn(sandbox, context.person.email, {
     code,
+    functions: sources,
     signal: context.signal,
     call: caller(commands, context, readOnly, keep),
   });
@@ -221,6 +225,7 @@ export function codeCommands(commands: Commands): Command[] {
       // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a
       // run only reads and edits drafts, and lists what would ask.
       effects: "write",
+      mcp: "analyst",
       unasked: true,
       role: "viewer",
       agentsOnly: true,
@@ -238,6 +243,7 @@ export function codeCommands(commands: Commands): Command[] {
       input: CodeInput,
       output: CodeResult,
       effects: "read",
+      mcp: "analyst",
       role: "viewer",
       // The chat has code.run, which reads too.
       agent: false,

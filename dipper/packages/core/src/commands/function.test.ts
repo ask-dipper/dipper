@@ -1,0 +1,216 @@
+// The function.* commands and a function's draft (concept/functions.md#who-writes-them): who may
+// write one, who sees it, and what publishing and removing it checks.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { memoryDrafts } from "../drafts/store.ts";
+import type { DraftStores } from "../drafts/stores.ts";
+import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
+import { runCommand } from "../registry.ts";
+import { clientRepo, contextIn } from "./client-repo.ts";
+import { openDraftStores } from "./draft.ts";
+
+/** Text that holds these words. */
+const saying = (text: string): unknown => expect.stringContaining(text);
+
+const LTV = `"""Lifetime value.
+
+One row per customer."""
+
+import dipper
+
+
+def run(data):
+    return dipper.function("builtins.stats.trend")(data)
+`;
+const TOP = LTV.replace("Lifetime value", "Top customers").replace(
+  "builtins.stats.trend",
+  "workspace.ltv",
+);
+
+let cube: FakeCube;
+let repoDir: string;
+let draftStores: DraftStores;
+let received: Start[];
+let problem: string | null;
+
+beforeEach(async () => {
+  cube = await startFakeCube();
+  repoDir = await clientRepo(true);
+  draftStores = openDraftStores(memoryDrafts);
+  received = [];
+  problem = null;
+});
+afterEach(() => {
+  cube.close();
+});
+
+/** Runs the command as one of the repo's people: ana and li are editors, omar a developer. */
+const run = async (person: string, name: string, input: object) =>
+  runCommand(name, input, {
+    ...contextIn(repoDir, `${person}@acme.com`, cube.cube),
+    surface: { name: "chat" },
+    draftStores,
+    sandbox: functionSandbox(() => ({ ...returnedFixture(), problem }), received),
+  });
+const draft = async (person: string, name: string, source: string) =>
+  run(person, "function.draft", { name, source });
+const publish = async (person: string, name: string, version = 1) =>
+  run(person, "draft.publish", { kind: "function", name, version });
+const refused = (code: string, message: string) => ({
+  ok: false,
+  error: { code, message: saying(message) },
+});
+
+describe("function.draft", () => {
+  it("lets an editor draft a function once it loads, and no viewer", async () => {
+    expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({
+      ok: true,
+      result: {
+        signature: "run(data)",
+        uses: ["builtins.stats.trend"],
+        usedBy: [],
+        changes: false,
+        version: 1,
+      },
+    });
+    expect(received).toMatchObject([
+      { functions: { "workspace.ltv": LTV }, given: { name: "workspace.ltv", check: true } },
+    ]);
+    expect(await draft("sam", "workspace.ltv", LTV)).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+  });
+
+  it("refuses a file that doesn't load, says nothing of itself, or uses what isn't there", async () => {
+    problem = "run isn't callable.";
+    expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject(
+      refused("invalid_input", "doesn't load: run isn't callable."),
+    );
+    problem = null;
+    expect(await draft("ana", "workspace.ltv", "x = 1")).toMatchObject(
+      refused("invalid_input", "docstring"),
+    );
+    expect(await draft("ana", "workspace.top", TOP)).toMatchObject(
+      refused("not_found", "workspace.ltv"),
+    );
+    expect(
+      await draft("ana", "workspace.ltv", LTV.replace("builtins.stats.trend", "apps.sales.x")),
+    ).toMatchObject(refused("invalid_input", "private to the sales app"));
+  });
+
+  it("refuses functions that use each other in a circle", async () => {
+    await draft("ana", "workspace.ltv", LTV);
+    await draft("ana", "workspace.top", TOP);
+    const back = LTV.replace("builtins.stats.trend", "workspace.top");
+    expect(await draft("ana", "workspace.ltv", back)).toMatchObject(
+      refused("invalid_input", "workspace.ltv, workspace.top, workspace.ltv"),
+    );
+  });
+
+  it("is seen and changed only by its author and whoever may publish it", async () => {
+    await draft("ana", "workspace.ltv", LTV);
+    const named = { kind: "function", name: "workspace.ltv" };
+    const list = { kind: "function" };
+    for (const person of ["ana", "omar", "maya"]) {
+      expect(await run(person, "draft.get", named)).toMatchObject({ ok: true });
+      expect(await run(person, "draft.list", list)).toMatchObject({
+        result: [{ name: "workspace.ltv", summary: "Lifetime value." }],
+      });
+    }
+    expect(await run("li", "draft.get", named)).toMatchObject(refused("not_found", "no draft"));
+    expect(await run("li", "draft.discard", named)).toMatchObject(refused("not_found", "no draft"));
+    expect(await run("li", "draft.list", list)).toMatchObject({ ok: true, result: [] });
+    expect(await run("li", "function.run", { name: named.name, draft: true })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(await draft("li", "workspace.ltv", LTV)).toMatchObject(
+      refused("forbidden", "Someone else is drafting"),
+    );
+    expect(await run("ana", "draft.discard", named)).toMatchObject({ ok: true });
+  });
+
+  it("opens no other kind of draft to an editor", async () => {
+    expect(await run("ana", "draft.list", { kind: "metric" })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await run("ana", "draft.list", {})).toMatchObject({ ok: true, result: [] });
+  });
+});
+
+describe("publishing a function", () => {
+  it("runs a draft with the drafts it uses, and commits one for everyone", async () => {
+    await draft("ana", "workspace.ltv", LTV);
+    await draft("ana", "workspace.top", TOP);
+    received = [];
+    const top = { name: "workspace.top", draft: true };
+    expect(await run("ana", "function.run", top)).toMatchObject({
+      ok: true,
+      result: { draft: true },
+    });
+    expect(received[0]?.functions).toEqual({ "workspace.ltv": LTV, "workspace.top": TOP });
+    expect(await run("ana", "function.run", { name: "workspace.top" })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    expect(await publish("ana", "workspace.ltv")).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await publish("omar", "workspace.top")).toMatchObject(
+      refused("invalid_input", "can't be published yet"),
+    );
+    expect(await publish("maya", "workspace.ltv", 7)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await publish("maya", "workspace.ltv")).toMatchObject({
+      ok: true,
+      result: { file: "functions/ltv.py", changes: false },
+    });
+    expect(await readFile(join(repoDir, "functions/ltv.py"), "utf8")).toBe(LTV);
+    expect(await publish("omar", "workspace.top")).toMatchObject({ ok: true });
+    expect(await run("sam", "function.run", { name: "workspace.top" })).toMatchObject({ ok: true });
+    expect(await run("ana", "draft.list", { kind: "function" })).toMatchObject({ result: [] });
+  });
+
+  it("removes one only when nothing uses it", async () => {
+    for (const [name, source] of [
+      ["workspace.ltv", LTV],
+      ["workspace.top", TOP],
+    ] as const) {
+      await draft("omar", name, source);
+      await publish("omar", name);
+    }
+    const remove = async (person: string, name: string) => run(person, "function.remove", { name });
+    expect(await remove("ana", "workspace.top")).toMatchObject({ error: { code: "forbidden" } });
+    expect(await remove("omar", "workspace.ltv")).toMatchObject(
+      refused("invalid_input", "used by workspace.top"),
+    );
+    expect(await remove("omar", "workspace.top")).toMatchObject({ ok: true });
+    expect(await remove("omar", "workspace.ltv")).toMatchObject({ ok: true });
+    expect(await remove("omar", "workspace.ltv")).toMatchObject(
+      refused("not_found", "function.list"),
+    );
+  });
+});
+
+it("lists the functions anyone can run, and shows the source of each", async () => {
+  await draft("omar", "workspace.ltv", LTV);
+  await publish("omar", "workspace.ltv");
+  const listed = await run("sam", "function.list", {});
+  const shows: unknown = expect.arrayContaining([
+    { name: "workspace.ltv", summary: "Lifetime value.", signature: "run(data)" },
+    expect.objectContaining({ name: "builtins.stats.cluster" }),
+  ]);
+  expect(listed).toMatchObject({ ok: true, result: shows });
+  expect(await run("sam", "function.get", { name: "builtins.stats.trend" })).toMatchObject({
+    ok: true,
+    result: { source: saying("def run("), usedBy: ["workspace.ltv"] },
+  });
+});

@@ -96,6 +96,7 @@ export const loadHistory = defineCommand({
   ),
   output: LoadHistory,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ load, id }, context) => {
     await namedLoad(context, load);

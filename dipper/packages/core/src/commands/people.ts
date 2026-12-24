@@ -27,6 +27,7 @@ export const whoami = defineCommand({
   input: NOTHING,
   output: Whoami,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => {
     const text = await readAccessFile(context.repoDir);

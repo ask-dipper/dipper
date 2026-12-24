@@ -110,6 +110,9 @@ const watchedAnew = (context: Context, alert: Alert): Alert => ({
   checkedSince: context.now().toISOString(),
 });
 
+/** What reading alerts takes: anyone, from Claude and ChatGPT too. */
+const READS = { effects: "read", mcp: "analyst", role: "viewer" } as const;
+
 export const alertList = defineCommand({
   name: "alert.list",
   description:
@@ -121,8 +124,7 @@ export const alertList = defineCommand({
     { additionalProperties: false },
   ),
   output: Type.Array(AlertView),
-  effects: "read",
-  role: "viewer",
+  ...READS,
   run: async ({ everyone = false }, context) => {
     if (everyone && !context.person.admin) {
       throw new CommandError("forbidden", "Only admins can list everyone's alerts.");
@@ -137,8 +139,7 @@ export const alertGet = defineCommand({
   description: "Reads one of your alerts, or anyone's for an admin.",
   input: OneAlert,
   output: AlertView,
-  effects: "read",
-  role: "viewer",
+  ...READS,
   run: async ({ id }, context) => ({ result: viewOf(context, await found(context, id)) }),
 });
 
@@ -160,6 +161,7 @@ export const alertCreate = defineCommand({
   },
   output: AlertView,
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async (input, context) => {
     const store = alertsOf(context);
@@ -206,6 +208,7 @@ export const alertUpdate = defineCommand({
   ),
   output: AlertView,
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id, ...changes }, context) => {
     const alert = await owned(context, id, "change it");
@@ -226,6 +229,7 @@ export const alertPause = defineCommand({
   input: OneAlert,
   output: AlertView,
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => {
     // Pausing is right whatever else changed meanwhile, so it reads the alert again and retries.
@@ -247,6 +251,7 @@ export const alertResume = defineCommand({
   input: OneAlert,
   output: AlertView,
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => {
     const alert = await owned(context, id, "turn it back on");
@@ -265,6 +270,7 @@ export const alertRemove = defineCommand({
   input: OneAlert,
   output: RemovedAlert,
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => {
     await found(context, id);

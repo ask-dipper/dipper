@@ -91,7 +91,7 @@ function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean {
 
 /**
  * The events the caller's groups allow that have a day in the range, of the given types when
- * named, by start day then id. What event.list returns, and what statistics commands line up with.
+ * named, by start day then id. What event.list returns.
  */
 export async function eventsBetween(
   context: Pick<Context, "person" | "repoDir">,

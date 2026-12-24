@@ -51,7 +51,7 @@ Three claims, held equally. The combination is the position; none leads.
 ## Capabilities and Constraints
 
 - Numbers carry their standing: governed by default, and
-  **Analysis** for statistics. A design never hides or softens these
+  **Analysis** for functions and scripts. A design never hides or softens these
   labels.
 - Customer personal data is shown only to people with the `pii` scope
   ([privacy](concept/privacy-and-retention.md)).

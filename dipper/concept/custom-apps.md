@@ -86,6 +86,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 
 - Invoked on demand via `dipper.python.run(name, input)` using the same isolated, no-network container runtime and curated Python stack as [sandbox](sandbox.md) (pandas, NumPy, SciPy, statsmodels, scikit-learn, DuckDB).
 - Bounded by time, memory, input/output payload limits, and cancellation when the person changes inputs or leaves the page.
+- They may call the [functions](functions.md) Dipper ships and the workspace's own, by `dipper.function(name)`, unless one reads through commands. They are `apps.<app>.<name>` in `function.run`, for whoever can open the app.
 - Results are always **Analysis**, never governed metrics, and carry the inputs and version needed to explain them.
 
 ## Persistence, privacy, and safe upgrades

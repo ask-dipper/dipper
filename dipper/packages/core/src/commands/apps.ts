@@ -24,6 +24,7 @@ export const appList = defineCommand({
   ),
   output: Type.Array(AppSummary),
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async ({ archived = false }, context) => ({
@@ -53,6 +54,7 @@ export const appGet = defineCommand({
   input: Type.Object({ app: AppId }, { additionalProperties: false }),
   output: OpenedApp,
   effects: "read",
+  mcp: "analyst",
   thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {

@@ -94,8 +94,8 @@ function DeveloperDisclosure(): ReactNode {
             and cancel runs.
           </li>
           <li>
-            Change your name, and manage people, groups, scopes, routines, skills, Home settings and
-            chart colors.
+            Change your name, and manage people, groups, scopes, routines, skills, functions, Home
+            settings and chart colors.
           </li>
           <li>
             Change workspace settings, update Dipper’s database tables and run scheduled work,
