@@ -51,7 +51,10 @@ interface Token {
   readonly to: number;
 }
 
-/** A text's words in lowercase, each letter in one standard form, with where each one is. */
+/**
+ * A text's words in lowercase, without punctuation, with where each one is. Each word takes one
+ * standard form, so an é typed as e plus an accent matches an é stored as one character.
+ */
 function tokensOf(text: string): Token[] {
   return [...text.matchAll(WORD)].map((match) => ({
     word: match[0].normalize("NFKC").toLowerCase(),
@@ -62,13 +65,7 @@ function tokensOf(text: string): Token[] {
 
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 
-/**
- * A text's words in lowercase, without punctuation. Each letter takes one standard form first, so
- * an é typed as e plus an accent matches an é stored as one character.
- */
-function wordsOf(text: string): string[] {
-  return (text.normalize("NFKC").match(WORD) ?? []).map((word) => word.toLowerCase());
-}
+const wordsOf = (text: string): string[] => tokensOf(text).map(({ word }) => word);
 
 /** A text's words as matching compares them: each in its singular, so stockists is stockist. */
 export function keysOf(text: string): string[] {
