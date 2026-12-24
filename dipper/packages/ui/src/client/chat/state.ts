@@ -81,7 +81,7 @@ export interface ChatView {
   readonly problem?: string | undefined;
   /** The event stream closed, and the chat is opening another. */
   readonly disconnected?: boolean | undefined;
-  /** Why the last read of the history failed, until one succeeds. */
+  /** Why the last read of the history failed, until one succeeds, a message is sent or a run starts. */
   readonly loadProblem?: string | undefined;
   /** Whether sending the last message again addresses the problem. */
   readonly canResend?: boolean | undefined;
@@ -270,6 +270,7 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
     return {
       running: true,
       problem: undefined,
+      loadProblem: undefined,
       canResend: undefined,
       retrying: undefined,
       stopped: undefined,
@@ -433,6 +434,7 @@ function sentState(view: ChatView, action: SendChange): ChatView {
         starting: action.starting,
         canResend: undefined,
         problem: undefined,
+        loadProblem: undefined,
         stopped: undefined,
         unsent: undefined,
       };
@@ -446,6 +448,7 @@ function sentState(view: ChatView, action: SendChange): ChatView {
         waiting: [...others, action.submission],
         canResend: undefined,
         problem: undefined,
+        loadProblem: undefined,
         unsent: undefined,
       };
     }

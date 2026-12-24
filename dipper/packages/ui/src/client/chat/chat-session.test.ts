@@ -266,6 +266,16 @@ it("keeps a failed send's error through a drop and the read that follows", async
   disconnect();
 });
 
+it("drops a failed read's error once the person sends a message", async () => {
+  const { session, state, drop, reopen, disconnect } = await onServer();
+  await drop();
+  await reopen(false);
+  expect(state().problem).toBe("Can't reach Dipper's server.");
+  session.send({ text: "And returns?" });
+  expect(state()).toEqual({ running: true, problem: undefined });
+  disconnect();
+});
+
 it("ends the run and says why when the conversation is refused", async () => {
   const { state, drop, disconnect } = await onServer("forbidden");
   await drop();
