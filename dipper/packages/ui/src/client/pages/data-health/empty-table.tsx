@@ -25,8 +25,28 @@ interface Work {
 
 const moving = ({ run }: EmptyStatus): boolean => inFlight(run.status);
 
+interface Ended {
+  /** Why the run gave no result. */
+  readonly problem?: string;
+  /** Why the run couldn't be read just now: it may still be going. */
+  readonly unread?: string;
+  readonly total?: number;
+}
+
+/** What is known of a run that ended without its rows. A deletion can stop after the rows went. */
+function unreported({ step }: Work, { run }: EmptyStatus): Ended {
+  if (step === "preview") {
+    return { problem: run.reason ?? "The count gave no result. Count them again." };
+  }
+  if (run.reason?.includes("Nothing was deleted") === true) {
+    return { problem: run.reason };
+  }
+  const unsure = "Rows may have been deleted. Count them again to see what’s left.";
+  return { problem: run.reason === undefined ? unsure : `${run.reason} ${unsure}` };
+}
+
 /** How the run went, once it has ended. */
-function useEnded(api: EmptyTableCommands, work: Work | undefined) {
+function useEnded(api: EmptyTableCommands, work: Work | undefined): Ended {
   const ticks = useRefreshes(work === undefined ? undefined : 4_000);
   const read = useCallback(async (): Promise<EmptyStatus> => {
     if (work === undefined) {
@@ -41,15 +61,13 @@ function useEnded(api: EmptyTableCommands, work: Work | undefined) {
     return {};
   }
   if (status.state === "failed") {
-    return { problem: status.message };
+    return { unread: status.message };
   }
   const { run, total } = status.value;
   if (run.id !== work.id || inFlight(run.status)) {
     return {};
   }
-  return total === undefined
-    ? { problem: run.reason ?? "The run didn’t finish. Nothing was deleted." }
-    : { total };
+  return total === undefined ? unreported(work, status.value) : { total };
 }
 
 export function EmptyTable({ at, api, changed }: Props): ReactNode {
@@ -65,7 +83,6 @@ export function EmptyTable({ at, api, changed }: Props): ReactNode {
     });
   };
   const failure = problem ?? ended.problem;
-  const { total } = ended;
   if (work === undefined || failure !== undefined) {
     return (
       <Offer
@@ -78,8 +95,9 @@ export function EmptyTable({ at, api, changed }: Props): ReactNode {
       />
     );
   }
+  const { total } = ended;
   if (total === undefined) {
-    return <Said>{work.step === "preview" ? "Counting the rows…" : "Deleting the rows…"}</Said>;
+    return <Working step={work.step} unread={ended.unread} />;
   }
   const rows = `${counted(total, "row")} of ${at.table} from ${[at.source, at.connection].filter(Boolean).join(".")}`;
   if (work.step === "apply") {
@@ -96,6 +114,25 @@ export function EmptyTable({ at, api, changed }: Props): ReactNode {
         start("apply", async () => api.apply({ ...at, preview: work.id, rows: total }));
       }}
     />
+  );
+}
+
+interface WorkingProps {
+  readonly step: Work["step"];
+  readonly unread: string | undefined;
+}
+
+/** The run is going, or can't be read just now, so nothing new is offered until it can. */
+function Working({ step, unread }: WorkingProps): ReactNode {
+  return (
+    <>
+      <Problem text={unread} className="text-[12.5px] text-bad" />
+      <Said>
+        {unread === undefined
+          ? `${step === "preview" ? "Counting" : "Deleting"} the rows…`
+          : "Still checking the run…"}
+      </Said>
+    </>
   );
 }
 
@@ -134,9 +171,14 @@ interface ReviewProps {
   readonly remove: () => void;
 }
 
+/** Scrolls the run's details, on a short screen, to the choice that just appeared. */
+const intoView = (choice: HTMLElement | null): void => {
+  choice?.scrollIntoView({ block: "nearest" });
+};
+
 function Review({ rows, busy, keep, remove }: ReviewProps): ReactNode {
   return (
-    <div className="flex flex-col items-start gap-1.5 text-[12.5px] text-fg-2">
+    <div ref={intoView} className="flex flex-col items-start gap-1.5 text-[12.5px] text-fg-2">
       <p>
         This deletes {rows}, nested rows included. It can’t be undone. Dipper checks the source
         again first, and deletes nothing if a row came back.

@@ -46,7 +46,9 @@ key works, then fix the draft and test again.
 ## A load says it could remove every row
 
 The load found no rows of a table at the source, so it stopped and deleted
-nothing. The wrong account looks the same as an empty table.
+nothing. The wrong account looks the same as an empty table. If the reason says
+it lists keys, none of them loaded, the table isn’t empty and you can’t confirm
+it: check the account.
 
 1. Open the tool itself. Check that it’s the right account and that the table
    is empty there.
@@ -58,8 +60,9 @@ nothing. The wrong account looks the same as an empty table.
 4. Run the load again. Reports keep the old rows until it and the build after
    it finish.
 
-**Warning:** Dipper can’t restore the rows it deletes. If Dipper says the job is
-missing, whoever hosts your workspace upgrades Dipper Connectors first.
+**Warning:** Dipper can’t restore the rows it deletes. With an older Dipper
+Connectors, the failed run in **Data health** offers no count, and chat says the
+job is missing. Whoever hosts your workspace upgrades Dipper Connectors first.
 
 ## A table check failed
 

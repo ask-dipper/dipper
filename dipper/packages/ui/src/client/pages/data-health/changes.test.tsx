@@ -1,10 +1,11 @@
 // What a developer changes from the Data health page: each change locks its buttons while it runs,
 // says why it failed, and asks once more where it stops something.
 import { expect, it } from "bun:test";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { HistoryLoad, LoadRun } from "@dipper/core/browser";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { HistoryLoad, LoadRun, OneRun } from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import { ApiError } from "../../api.ts";
+import { EmptyTable } from "./empty-table.tsx";
 import { FirstSchedule } from "./first-schedule.tsx";
 import { HistoryRunning } from "./history-run.tsx";
 import { useScheduleManager } from "./manage-schedules.tsx";
@@ -264,6 +265,51 @@ it("confirms an emptied table from its failed load, with the rows named before t
   await apply.answer({ ...at, run: { id: "apply-1", status: "queued" } });
   expect(await screen.findByText(/Deleted 1,234 rows of discounts/u)).toBeTruthy();
   expect(read).toBeGreaterThan(2);
+});
+
+it("says nothing about the rows that the deletion's run doesn't show", async () => {
+  const at = { source: "shopify_discounts", table: "discounts" };
+  const seen = { job: "source_table_empty", queuedAt: HEALTH_NOW.toISOString() };
+  const started = async (id: string) =>
+    Promise.resolve({ ...at, run: { id, status: "queued" as const } });
+  const deleting = async (status: () => Promise<Pick<OneRun, "status" | "reason">>) => {
+    render(
+      <EmptyTable
+        at={at}
+        changed={() => undefined}
+        api={{
+          preview: async () => started("count-1"),
+          apply: async () => started("apply-1"),
+          status: async (id) =>
+            id === "count-1"
+              ? { run: { ...seen, id, status: "succeeded" }, rows: { discounts: 2 }, total: 2 }
+              : { run: { ...seen, id, ...(await status()) }, rows: {} },
+        }}
+      />,
+    );
+    click("Count the rows to delete");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete rows" }));
+  };
+
+  for (const status of ["canceled", "succeeded"] as const) {
+    await deleting(async () => Promise.resolve({ status }));
+    expect(await screen.findByText(/^Rows may have been deleted\./u)).toBeTruthy();
+    cleanup();
+  }
+
+  const lost = { status: "failed", reason: "The worker stopped." } as const;
+  await deleting(async () => Promise.resolve(lost));
+  expect(await screen.findByText(/^The worker stopped\. Rows may have been/u)).toBeTruthy();
+  cleanup();
+
+  const refused = { status: "failed", reason: "It lists 1 row. Nothing was deleted." } as const;
+  await deleting(async () => Promise.resolve(refused));
+  expect(await screen.findByText(refused.reason)).toBeTruthy();
+  cleanup();
+
+  await deleting(async () => Promise.reject(new Error("Dagster is down.")));
+  expect(await screen.findByText("Still checking the run…")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Count the rows to delete" })).toBeNull();
 });
 
 it("blocks review while an audit has no enabled windows but permits an empty refresh", () => {

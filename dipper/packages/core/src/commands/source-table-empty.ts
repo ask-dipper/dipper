@@ -136,7 +136,7 @@ export const sourceTableEmptyApply = defineCommand({
   description:
     "Confirms that a source has really emptied one table and deletes its rows, for developers. It can't be undone. It takes a preview you ran in the last 15 minutes and the rows it counted. Dipper Connectors' source_table_empty job reads the source again first, and deletes nothing if the source lists a row again or the counts changed. The table itself and the source's other tables stay.",
   guidance:
-    "Ask explicitly first, naming the source, the table and how many rows would go, and say it can't be undone. Wait for the run. If it fails, say why: nothing was deleted. Once it succeeds, start the source's load: reports keep the old rows until that load and its build succeed.",
+    "Ask explicitly first, naming the source, the table and how many rows would go, and say it can't be undone. Wait for the run. If it fails, is canceled or reports no rows, say nothing was deleted only when its reason does. Otherwise say rows may have been deleted, and run a new preview to see what's left. Once it succeeds, start the source's load: reports keep the old rows until that load and its build succeed.",
   input: ApplyInput,
   output: Type.Object({
     ...EmptyPreview.properties,
@@ -155,7 +155,7 @@ export const sourceTableEmptyApply = defineCommand({
       preview_run_id: preview,
     });
     const next =
-      "Once the run succeeds, start the source's load again. Reports keep the old rows until that load and the build after it succeed.";
+      "Once the run succeeds, start the source's load again. Reports keep the old rows until that load and the build after it succeed. If the run fails, is canceled or reports no rows, some may have been deleted unless its reason says nothing was: run a new preview to see what's left.";
     return { result: { ...at, run, next } };
   },
 });
