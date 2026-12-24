@@ -55,10 +55,10 @@ Another orchestrator can call the same `load`.
 
 ## Staging
 
-`stg_okendo__reviews` is one row per review, every status, in the later one
-when two lists held it, with Shopify's product, variant and order IDs as
-numbers (`shopify_product_id` is null for a product outside Shopify), UTC
-times and the JSON lists as they are.
+`stg_okendo__reviews` is one row per review, every status, with Shopify's
+product, variant and order IDs as numbers (`shopify_product_id` is null for
+a product outside Shopify), UTC times and the JSON lists as they are. A
+review that two lists held keeps the later list's row.
 Filter on `status = 'approved'` for the reviews the store shows. Review
 text, titles, reviewer names and emails, media and replies are restricted
 PII.
