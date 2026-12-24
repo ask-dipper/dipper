@@ -19,6 +19,8 @@ export interface VaultRow {
 export interface McpVault {
   readonly get: (row: VaultRow) => Promise<string | undefined>;
   readonly set: (row: VaultRow, sealed: string) => Promise<void>;
+  /** Seals new text in a row that is still there, and never brings back one that was removed. */
+  readonly replace: (row: VaultRow, sealed: string) => Promise<void>;
   /** Removes every row that matches. */
   readonly remove: (rows: Partial<VaultRow>) => Promise<void>;
 }
@@ -29,6 +31,8 @@ const GET = `SELECT sealed FROM mcp_vault WHERE server = $1 AND owner = $2 AND k
 const SET = `INSERT INTO mcp_vault (server, owner, kind, sealed, updated_at)
   VALUES ($1, $2, $3, $4, now())
   ON CONFLICT (server, owner, kind) DO UPDATE SET sealed = EXCLUDED.sealed, updated_at = now()`;
+const REPLACE = `UPDATE mcp_vault SET sealed = $4, updated_at = now()
+  WHERE server = $1 AND owner = $2 AND kind = $3`;
 const REMOVE = `DELETE FROM mcp_vault
   WHERE ($1::text IS NULL OR server = $1)
     AND ($2::text IS NULL OR owner = $2)
@@ -40,6 +44,9 @@ export function sqlMcpVault(sql: Sql): McpVault {
       rowsOf(Sealed, (await sql.query(GET, [server, owner, kind])).rows)[0]?.sealed,
     set: async ({ server, owner, kind }, sealed) => {
       await sql.query(SET, [server, owner, kind, sealed]);
+    },
+    replace: async ({ server, owner, kind }, sealed) => {
+      await sql.query(REPLACE, [server, owner, kind, sealed]);
     },
     remove: async ({ server, owner, kind }) => {
       await sql.query(REMOVE, [server ?? null, owner ?? null, kind ?? null]);
@@ -55,6 +62,13 @@ export function memoryMcpVault(): McpVault {
     set: async (row, sealed) => {
       const { server, owner, kind } = row;
       rows.set(keyOf(row), { server, owner, kind, sealed });
+      return Promise.resolve();
+    },
+    replace: async (row, sealed) => {
+      const kept = rows.get(keyOf(row));
+      if (kept !== undefined) {
+        rows.set(keyOf(row), { ...kept, sealed });
+      }
       return Promise.resolve();
     },
     remove: async ({ server, owner, kind }) => {

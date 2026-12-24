@@ -12,7 +12,7 @@ import { mcpRecords } from "../mcp/records.ts";
 import { sealWith } from "../mcp/seal.ts";
 import { McpServerList } from "../mcp/schema.ts";
 import { liveMcpServers, type McpServersOptions } from "../mcp/service.ts";
-import { memoryMcpVault } from "../mcp/vault.ts";
+import { memoryMcpVault, type VaultRow } from "../mcp/vault.ts";
 import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
 import { HELPDESK, Helpdesk, type HelpdeskOptions } from "../test/mcp.ts";
@@ -651,6 +651,34 @@ describe("a sign-in's secrets", () => {
     expect((await finishing).ok).toBe(false);
     expect(await statusOf(desk, "sam@acme.com")).toBe("sign_in");
   });
+
+  it.each(["person", "server"])(
+    "aren't kept when the %s is forgotten just as a renewal is saved",
+    async (forgotten) => {
+      const vault = memoryMcpVault();
+      let renewing = false;
+      // Whichever way a renewal is written, the sign-in is deleted just before it.
+      const before = (write: (typeof vault)["set"]) => async (row: VaultRow, sealed: string) => {
+        if (renewing) {
+          await (forgotten === "person"
+            ? desk.mcp.forgetPerson("sam@acme.com")
+            : desk.mcp.forgetServer("helpdesk"));
+        }
+        await write(row, sealed);
+      };
+      const records = mcpRecords(
+        { ...vault, set: before(vault.set), replace: before(vault.replace) },
+        sealWith("a secret only this test uses, 32 chars"),
+      );
+      const desk = workspace({}, { records });
+      await add(desk);
+      await signIn(desk, "sam@acme.com");
+      desk.desk.expire();
+      renewing = true;
+      await call(desk, "sam@acme.com", "search_tickets");
+      expect(await statusOf(desk, "sam@acme.com")).toBe("sign_in");
+    },
+  );
 });
 
 it("finds a sign-in that the server describes only as it refuses a request", async () => {

@@ -69,6 +69,8 @@ export interface SignIn {
 export interface McpRecords {
   readonly signIn: (server: McpServer, person: string) => Promise<SignIn | undefined>;
   readonly saveSignIn: (server: McpServer, person: string, signIn: SignIn) => Promise<void>;
+  /** Saves a renewed sign-in, unless it was deleted meanwhile, as when the person lost access. */
+  readonly renewSignIn: (server: McpServer, person: string, signIn: SignIn) => Promise<void>;
   /** How Dipper registered itself with the server's provider, for this redirect address. */
   readonly client: (
     server: McpServer,
@@ -119,26 +121,28 @@ function secretPlace(server: McpServer): { readonly row: VaultRow; readonly url:
 /** What a secret was saved for. It counts only while the server still has the same. */
 const pick = ({ url, use, clientId }: SecretRecord) => ({ url, use, clientId });
 
+const rowOf = (server: McpServer, kind: VaultRow["kind"], owner = WORKSPACE): VaultRow => ({
+  server: server.id,
+  owner,
+  kind,
+});
+
 export function mcpRecords(vault: McpVault, seal: Seal): McpRecords {
   const read = async <T extends TSchema>(
     schema: T,
     row: VaultRow,
   ): Promise<Static<T> | undefined> => {
-    const sealed = await vault.get(row);
-    const text = sealed === undefined ? undefined : seal.open(row, sealed);
+    const found = await vault.get(row);
+    const text = found === undefined ? undefined : seal.open(row, found);
     const value: unknown = text === undefined ? undefined : JSON.parse(text);
     return Value.Check(schema, value) ? value : undefined;
   };
-  const write = async (row: VaultRow, schema: TSchema, value: unknown): Promise<void> => {
+  const sealed = (row: VaultRow, schema: TSchema, value: unknown): string =>
     // Cleaned, so fields the provider adds aren't kept.
-    const kept = Value.Clean(schema, structuredClone(value));
-    await vault.set(row, seal.seal(row, JSON.stringify(kept)));
+    seal.seal(row, JSON.stringify(Value.Clean(schema, structuredClone(value))));
+  const write = async (row: VaultRow, schema: TSchema, value: unknown): Promise<void> => {
+    await vault.set(row, sealed(row, schema, value));
   };
-  const rowOf = (server: McpServer, kind: VaultRow["kind"], owner = WORKSPACE): VaultRow => ({
-    server: server.id,
-    owner,
-    kind,
-  });
   return {
     signIn: async (server, person) => {
       const record = await read(SignInRecord, rowOf(server, "tokens", person));
@@ -147,6 +151,10 @@ export function mcpRecords(vault: McpVault, seal: Seal): McpRecords {
     saveSignIn: async (server, person, signIn) => {
       const record = { url: server.url, ...signIn };
       await write(rowOf(server, "tokens", person), SignInRecord, record);
+    },
+    renewSignIn: async (server, person, signIn) => {
+      const row = rowOf(server, "tokens", person);
+      await vault.replace(row, sealed(row, SignInRecord, { url: server.url, ...signIn }));
     },
     client: async (server, redirectUrl) => {
       const record = await read(ClientRecord, rowOf(server, "client"));

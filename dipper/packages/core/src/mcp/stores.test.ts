@@ -16,11 +16,11 @@ it("forgets everyone's settings for a removed server, and no other server's", as
   });
 });
 
-it("removes sealed rows by server, by person, or both", async () => {
+it("removes sealed rows by server, by person, or both, and replaces only one it has", async () => {
   const none = undefined;
   expect(await playMcpVault(memoryMcpVault())).toEqual({
-    kept: ["sealed-again", "sealed-1", "sealed-2", "sealed-3", "sealed-4"],
-    withoutClient: ["sealed-again", "sealed-1", "sealed-2", none, "sealed-4"],
+    kept: ["sealed-again", "sealed-anew", "sealed-2", "sealed-3", "sealed-4"],
+    withoutClient: ["sealed-again", "sealed-anew", "sealed-2", none, "sealed-4"],
     withoutSam: [none, none, "sealed-2", none, "sealed-4"],
     withoutServer: [none, none, none, none, "sealed-4"],
   });
