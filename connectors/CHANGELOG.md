@@ -26,6 +26,11 @@ first whether an upgrade needs any step.
   (`schedule_tags.role_values`), and the metadata labels that a run of
   `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
 
+- [ADR 0029](docs/adrs/0029-load-every-source-into-local-duckdb.md) now says that
+  `dbt_build` and `dbt_check` leave out toolkit staging whose raw tables are missing,
+  and fail when a client's model needs it. The jobs already worked this way.
+  Upgrade step: none.
+
 ## 8.2.0
 
 - Pipelines moved to the `pipelines/` folder of the
