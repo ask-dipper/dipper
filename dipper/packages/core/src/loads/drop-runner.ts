@@ -24,6 +24,10 @@ export const DROPS = {
 
 export type Drop = (typeof DROPS)[keyof typeof DROPS];
 
+/** The job that deletes a table's rows once a person confirms its source emptied it. */
+export const EMPTY_JOB = "source_table_empty" satisfies NonLoadJob;
+export const EMPTY_REPORT_STEP = "confirm_empty_table";
+
 /** The jobs that trim a source's history and check the client's dbt project for it. */
 export const TRIM_JOB = "source_history_trim" satisfies NonLoadJob;
 export const TRIM_CHECK_JOB = "dbt_history_trim_check" satisfies NonLoadJob;
@@ -71,6 +75,12 @@ export interface HistoryTrims {
 
 /** Starts Dipper Connectors' drop jobs. Whoever builds a command's context hands one to commands. */
 export interface Drops {
+  /** Previews or applies a confirmed emptying. Throws not_set_up where Dagster has no such job. */
+  readonly startEmpty: (
+    settings: Readonly<Record<string, string>>,
+    tags: Readonly<Record<string, string>>,
+    signal?: AbortSignal,
+  ) => Promise<LoadRun>;
   /** Starts the drop of what the name names. Throws not_set_up where Dagster has no such job. */
   readonly start: (
     drop: Drop,

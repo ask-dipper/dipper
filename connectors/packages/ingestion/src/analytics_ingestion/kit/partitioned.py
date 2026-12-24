@@ -55,7 +55,8 @@ a source knows this module exists.
 * **Retries.** A failed window or snapshot is retried in place by its
   step's ``RETRY`` policy, and only there: the run is not relaunched after a
   step fails. A step that fails without retries (a cancelled run, a stop at
-  its max runtime, a plain run that refuses) is not retried at all.
+  its max runtime, a plain run that refuses, a key listing that would delete
+  a whole table) is not retried at all.
 * **One step at a time.** The windowed and snapshot steps write one dlt
   pipeline, so a run takes them in turn (``kit.dagster.load_job``).
 * **Schedule.** One refresh schedule at the ``schedule.refresh`` cadence in
@@ -118,6 +119,7 @@ from analytics_ingestion.kit.plan import (
     snapshot_keys,
     windowed_keys,
 )
+from analytics_ingestion.kit.prune import PruneRefused
 from analytics_ingestion.kit.reads import check_slots
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
@@ -314,11 +316,14 @@ def stoppable_load(
     source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
 ) -> Metadata:
     """``load``, failing for good when its run is cancelled or reaches its
-    max runtime, or when a breaking schema migration is still pending."""
+    max runtime, when a breaking schema migration is still pending, or when a
+    key listing would delete a whole table: a retry only reads it all again."""
     try:
         return load(source, os.environ, window, tables)
     except PendingMigrationError as error:
         raise dg.Failure(str(error), allow_retries=False) from None
+    except PruneRefused as error:
+        raise dg.Failure(str(error), error.facts, allow_retries=False) from None
     except dg.DagsterExecutionInterruptedError as error:
         raise dg.Failure("The run was stopped.", allow_retries=False) from error
 

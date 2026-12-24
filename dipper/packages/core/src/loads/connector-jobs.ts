@@ -21,6 +21,7 @@ export const NON_LOAD_JOBS = {
   google_sheets_tabs: "List a spreadsheet's tabs",
   source_drop: "Delete a source's data",
   source_table_drop: "Delete a removed table",
+  source_table_empty: "Confirm an emptied table",
   source_check_drop: "Delete a source check's scratch",
   dbt_check_drop: "Delete a model check's scratch",
   dbt_model_drop: "Delete a removed model's table",

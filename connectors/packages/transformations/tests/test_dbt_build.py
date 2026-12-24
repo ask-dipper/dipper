@@ -74,6 +74,7 @@ def test_only_ingestion_raw_loads_ask_for_a_build() -> None:
         _run("source_check_drop", 5),
         _run("source_drop", 5),
         _run("source_table_drop", 5),
+        _run("source_table_empty", 5),
         _run("scaffold_check", 6),
         _run("raw_upgrade", 8),
     ]

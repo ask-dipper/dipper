@@ -22,6 +22,7 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     Definitions.validate_loadable(loaded)
     assert {job.name for job in loaded.jobs or []} == {
         "source_table_drop",
+        "source_table_empty",
         *SOURCE_JOBS,
         "raw_look",
         "scaffold_check",
@@ -104,6 +105,7 @@ def test_only_loads_are_ever_run_again(
         "source_drop",
         "source_history_trim",
         "source_table_drop",
+        "source_table_empty",
     }
     retries = {
         job.name: {k: v for k, v in (job.tags or {}).items() if "retr" in k}

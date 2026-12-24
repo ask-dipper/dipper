@@ -125,7 +125,7 @@ function Details({ selected, run, clock, actions }: DetailsProps): ReactNode {
       <PopoverAnchor virtualRef={{ current: selected.anchor }} />
       <PopoverContent
         align="start"
-        className="w-80"
+        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
         aria-label={`${selected.title} run`}
         onCloseAutoFocus={(event) => {
           if (

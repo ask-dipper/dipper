@@ -87,6 +87,7 @@ const EXISTING_RUN = new Set([
   "run.logs",
   "load.history.cancel",
   "load.history.trim.status",
+  "source.table.empty.status",
 ]);
 
 /** The keys a result can carry: the schema's own, or those of any shape a union allows. */

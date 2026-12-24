@@ -17,6 +17,12 @@ function sourceNamed(fields: Fields): string {
 const tableNamed = (fields: Fields): string =>
   `${String(fields.get("table"))} of ${sourceNamed(fields)}`;
 
+/** The rows a reviewed deletion takes: 1,234 rows. */
+function rowsNamed(fields: Fields): string {
+  const rows = Number(fields.get("rows"));
+  return `${rows.toLocaleString("en-US")} ${rows === 1 ? "row" : "rows"}`;
+}
+
 /** How often a new schedule runs, or undefined when the command doesn't say. */
 function cadenceOf(fields: Fields): string | undefined {
   const cadence = fields.get("cadence");
@@ -159,6 +165,11 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   "source.table.data.remove": always(
     (fields) => `Delete the rows the table ${tableNamed(fields)} loaded? It can't be undone.`,
     "Dipper starts the job that deletes the removed table, with every row and kept copy in it. The source's other tables are untouched.",
+  ),
+  "source.table.empty.apply": always(
+    (fields) =>
+      `Delete the ${rowsNamed(fields)} of ${tableNamed(fields)}, which its source has emptied? It can't be undone.`,
+    "Dipper Connectors reads the source again first, and deletes nothing if it lists a row or the count changed. The table and the source's other tables stay. Reports keep the old rows until the source's next load and build succeed.",
   ),
   "load.cadence.set": always(
     (fields) =>

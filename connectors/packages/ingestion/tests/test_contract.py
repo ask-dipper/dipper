@@ -55,6 +55,7 @@ from analytics_ingestion.defs import (
     source_drop,
     source_history_trim,
     source_table_drop,
+    source_table_empty,
 )
 from analytics_ingestion.defs.source_jobs import build_job
 from analytics_ingestion.kit import coverage, raw_look
@@ -86,6 +87,7 @@ SHARED_STARTABLE_JOBS = {
     raw_look_defs.JOB_NAME: "lookup",
     source_drop.JOB_NAME: "maintenance",
     source_history_trim.JOB_NAME: "maintenance",
+    source_table_empty.JOB_NAME: "maintenance",
     source_table_drop.JOB_NAME: "maintenance",
 }
 
@@ -303,9 +305,8 @@ def drop_jobs() -> dict[str, object]:
     caller offers them as deletions, never as loads."""
     loaded = dg.Definitions.merge(
         source_check_drop.build_definitions({REPO_VARIABLE: "/srv/client"}),
-        dg.Definitions(
-            jobs=[source_table_drop.job, source_drop.job, source_history_trim.job]
-        ),
+        dg.Definitions(jobs=[source_table_drop.job, source_table_empty.job]),
+        dg.Definitions(jobs=[source_drop.job, source_history_trim.job]),
     )
     jobs: dict[str, dict[str, object]] = {
         name: {
@@ -315,6 +316,7 @@ def drop_jobs() -> dict[str, object]:
         }
         for name, metadata in (
             (source_table_drop.JOB_NAME, source_table_drop.METADATA),
+            (source_table_empty.JOB_NAME, source_table_empty.METADATA),
             (source_check_drop.JOB_NAME, source_check_drop.METADATA),
             (source_drop.JOB_NAME, source_drop.METADATA),
             (source_history_trim.JOB_NAME, source_history_trim.METADATA),
@@ -327,6 +329,9 @@ def drop_jobs() -> dict[str, object]:
         source: list(source_history_trim.trimmable(source).warnings)
         for source in sorted(HISTORY_TRIM_SOURCES)
     }
+    # What a load that the job can confirm reports when it fails.
+    refused = dict(source_table_empty.REFUSED_LOAD)
+    jobs[source_table_empty.JOB_NAME]["refused_load"] = refused
     return {"tag": STARTABLE, "jobs": jobs}
 
 

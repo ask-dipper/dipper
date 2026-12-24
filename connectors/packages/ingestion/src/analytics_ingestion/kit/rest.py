@@ -31,6 +31,7 @@ from dlt.sources.rest_api.typing import (
     IncrementalConfig,
     PaginatorConfig,
 )
+from requests import Response
 
 from analytics_ingestion.kit.parse import declared, json_object
 from analytics_ingestion.kit.schema import DECLARED_ONLY, Fields, columns
@@ -55,6 +56,9 @@ class TableSpec:
     required: tuple[str, ...] = ()
     # The windowed table whose every key this snapshot lists (``kit.prune``).
     prunes: str | None = None
+    # Whether an answer without its list is still a page of it, one with no
+    # records. Unset where an empty page is known to hold an empty list.
+    listless: Callable[[Mapping[str, object]], bool] | None = None
     # How the list pages when the client's own paginator does not fit. A
     # paginator object keeps its place, so a source makes one for each read
     # (``dataclasses.replace``); a name such as ``single_page`` can be declared.
@@ -164,6 +168,23 @@ class TableSpec:
         return objects
 
 
+def _listing_only(spec: TableSpec) -> Callable[..., None]:
+    """A dlt response hook for a list whose absent rows are deleted: a page
+    without its list, such as an error sent with status 200, fails the read.
+    dlt alone would read it as an empty page."""
+
+    def check(response: Response, *_args: object, **_kwargs: object) -> None:
+        if not response.ok:
+            return
+        body = json_object(cast(object, response.json())) or {}
+        if spec.selector not in body and spec.listless and spec.listless(body):
+            return
+        if not isinstance(body.get(spec.selector), list):
+            raise ValueError(f"{spec.path} answered without a list of {spec.selector}")
+
+    return check
+
+
 def resource(
     spec: TableSpec,
     params: Mapping[str, object],
@@ -180,6 +201,8 @@ def resource(
         "data_selector": spec.selector,
         "params": dict(params),
     }
+    if spec.prunes is not None:
+        endpoint["response_actions"] = [_listing_only(spec)]
     if incremental is not None:
         endpoint["incremental"] = incremental
     if spec.paginator is not None:

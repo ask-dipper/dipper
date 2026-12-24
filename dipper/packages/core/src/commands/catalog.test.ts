@@ -16,12 +16,15 @@ afterAll(async () => {
   await rm(repoDir, { recursive: true, force: true });
 });
 
-it("lists table options as the only table job chat can start without confirmation", () => {
+it("lets chat start only the table jobs that change nothing without confirmation", () => {
   const lookups = commandsOn({ name: "chat" }).filter(
     ({ name, starts, unasked }) =>
       name.startsWith("source.table.") && starts === "run" && unasked === true,
   );
-  expect(lookups.map(({ name }) => name)).toEqual(["source.table.options"]);
+  expect(lookups.map(({ name }) => name)).toEqual([
+    "source.table.options",
+    "source.table.empty.preview",
+  ]);
 });
 
 it("says which commands can be waited on before a CLI starts them", async () => {

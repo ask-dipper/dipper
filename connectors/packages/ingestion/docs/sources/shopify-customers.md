@@ -80,7 +80,9 @@ ID searches start without an ID filter. Only a real page boundary adds one.
 A search warning stops the read rather than accepting a possibly ignored filter.
 
 If a key listing would delete every eligible customer row for a shop, the load fails
-before pruning. Check the account and the complete key listing before retrying.
+before pruning, and Dagster does not retry it. Check the account and the
+complete key listing. If `customers` really is empty at the source,
+[confirm it](../confirm-an-empty-table.md) with `source_table_empty`.
 
 `windowed(collect_tax_id, approved_metafields)` is the source: the manifest
 above and one dlt source with a resource per table. A load of `[start, end)`

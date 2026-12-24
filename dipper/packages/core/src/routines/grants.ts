@@ -323,6 +323,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "source.table.add": { allow: "target", derive: sourceTableAddTarget },
   "source.table.remove": NEVER,
   "source.table.data.remove": NEVER,
+  "source.table.empty.apply": NEVER,
   "source.remove": NEVER,
   "source.data.remove": NEVER,
   "source.schedule.add": sourcePolicy("Add schedule for"),

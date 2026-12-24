@@ -57,6 +57,7 @@ describe("AUTO_ALLOW_POLICY", () => {
       "source.remove",
       "source.data.remove",
       "source.table.data.remove",
+      "source.table.empty.apply",
       "load.history.trim.apply",
       "load.history.trim.rebuild",
       "dbt.remove",

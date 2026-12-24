@@ -56,18 +56,22 @@ def _schedule(settings: object) -> Refresh | None:
     return settings.schedule if isinstance(settings, _Scheduled) else None
 
 
+def first_day(options: object) -> date | None:
+    """The first day of history a source's settings ask for, if any."""
+    return options.history_start if isinstance(options, _Dated) else None
+
+
 def _plan(
     declaration: SourceDeclaration,
     options: object,
     source: WindowedSource,
 ) -> Plan:
-    first_day = options.history_start if isinstance(options, _Dated) else None
     schedule = _schedule(options)
     table_schedules: Mapping[str, Refresh | None] | None = None
     if declaration.job_per_table and isinstance(options, _Listed):
         table_schedules = {name: _schedule(tab) for name, tab in options.tables.items()}
     return Plan(
-        first_day,
+        first_day(options),
         f"{raw_target_name(source.name)}_load",
         schedule,
         rerun_days=declaration.rerun_days,
@@ -86,13 +90,30 @@ def _plan(
     )
 
 
-def _guarded(
-    declaration: SourceDeclaration,
-    options: object,
+def source_options(config: ClientConfig, name: str, connection: str | None) -> object:
+    """What client.yaml sets for source ``name``, or for one of its
+    connections; None unless it lists it."""
+    options = config.sources.raw(name)
+    if name in config.sources.registry.connection_sources:
+        return cast(Mapping[str, object], options or {}).get(connection or "")
+    return options if connection is None else None
+
+
+def configured_source(
     config: ClientConfig,
-    source: WindowedSource,
+    env: Mapping[str, str],
+    declaration: SourceDeclaration,
+    connection: str | None,
 ) -> WindowedSource:
-    """``source``, refusing stale loads when it supports a history trim."""
+    """The source as client.yaml sets it, refusing stale loads when it
+    supports a history trim."""
+    expected = declaration.name
+    if connection is not None:
+        expected = f"{expected}.{connection}"
+    source = declaration.loader(config, env, connection)
+    if source.name != expected:
+        raise ValueError(f"{expected}: loader returned {source.name}")
+    options = source_options(config, declaration.name, connection)
     if declaration.history_trim is None or not isinstance(options, Windowed):
         return source
     return guard_load(source, options, config)
@@ -115,11 +136,7 @@ def build_source_definitions(
 
     found: list[dg.Definitions] = []
     for connection, settings in listings:
-        expected = name if connection is None else f"{name}.{connection}"
-        source = declaration.loader(config, env, connection)
-        if source.name != expected:
-            raise ValueError(f"{expected}: loader returned {source.name}")
-        source = _guarded(declaration, settings, config, source)
+        source = configured_source(config, env, declaration, connection)
         plan = _plan(declaration, settings, source)
         found.append(partitioned_capture(config, env, source, plan))
     return dg.Definitions.merge(*found)

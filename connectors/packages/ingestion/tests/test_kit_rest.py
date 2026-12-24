@@ -1,6 +1,7 @@
 """A REST list's table: the row it keeps and the dlt resource it builds."""
 
 from typing import cast
+from unittest.mock import ANY
 
 import pytest
 from dlt.sources.rest_api.typing import EndpointResource, IncrementalConfig
@@ -118,7 +119,13 @@ def test_a_snapshot_is_replaced_and_its_rows_are_cut_by_default() -> None:
         "write_disposition": "replace",
         "columns": ORDER_IDS.columns(),
         "schema_contract": DECLARED_ONLY,
-        "endpoint": {"path": "v1/orders", "data_selector": "orders", "params": {}},
+        "endpoint": {
+            "path": "v1/orders",
+            "data_selector": "orders",
+            "params": {},
+            # It deletes the orders it does not list, so each page must hold its list.
+            "response_actions": [ANY],
+        },
         "processing_steps": [{"map": ORDER_IDS.row}],
     }
 

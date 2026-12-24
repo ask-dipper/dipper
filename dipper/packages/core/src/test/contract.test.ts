@@ -73,7 +73,7 @@ test("only a toolkit from before a job was added may lack it", async () => {
   const path = join(work, "without-job.json");
   const text = readFileSync(contractOf(KNOWN), "utf8");
   writeFileSync(path, text.replaceAll('"source_drop": {', '"source_remove": {'));
-  const since = { source_drop: "8.3.0" };
+  const since = { source_drop: "8.3.0", source_table_empty: "9.0.0" };
   const missing = "It has no source_drop job.";
   expect(await contractProblems(path, "8.2.0", since)).toEqual([]);
   expect(await contractProblems(path, "8.3.0", since)).toContain(missing);
@@ -109,11 +109,11 @@ describe("the lookup of a spreadsheet's tabs", () => {
 
   test("is read from its own key, as released toolkits publish it", async () => {
     expect(readFileSync(contractOf(KNOWN), "utf8")).toContain('"google_sheets_tabs": {');
-    expect(await contractProblems(contractOf(KNOWN))).toEqual([]);
+    expect(await contractProblems(contractOf(KNOWN), KNOWN)).toEqual([]);
   });
 
   test("is read from source_jobs", async () => {
-    expect(await contractProblems(moved())).toEqual([]);
+    expect(await contractProblems(moved(), KNOWN)).toEqual([]);
   });
 
   test("is missed where neither has it", async () => {
@@ -123,7 +123,7 @@ describe("the lookup of a spreadsheet's tabs", () => {
 
   test("is held to the settings Dipper gives it in source_jobs too", async () => {
     const path = moved((text) => text.replaceAll('"spreadsheet_id":{', '"sheet":{'));
-    expect(await contractProblems(path)).toEqual([
+    expect(await contractProblems(path, KNOWN)).toEqual([
       "google_sheets_tabs takes no setting named spreadsheet_id.",
       "google_sheets_tabs requires sheet, which Dipper doesn't give.",
     ]);

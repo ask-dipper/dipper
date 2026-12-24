@@ -272,8 +272,11 @@ def stream_ids(
         total += 1
         yield shop_id, gid(node.get("id"), "Order", "id")
     after = next_cursor(page, set(), "orders")
-    if after is None or not first_nodes:
+    if after is None:
         return
+    if not first_nodes:
+        # An empty listing can be confirmed as an emptied shop (ADR 0103).
+        raise SourceError("A page of orders was empty but not the last")
     for order_id in _remaining_ids(client, base, (after, first_nodes), retained):
         total += 1
         yield shop_id, order_id
