@@ -320,6 +320,19 @@ export async function fileAt(
   }
 }
 
+/** Which of the files the last commit doesn't hold: untracked, only staged, or in a repo with no commits. */
+export async function uncommittedFiles(
+  repoDir: string,
+  files: readonly string[],
+): Promise<string[]> {
+  if (files.length === 0 || !(await hasCommits(repoDir))) {
+    return [...files];
+  }
+  const listed = await git(repoDir, ["ls-tree", "-z", "--name-only", "HEAD", "--", ...files]);
+  const committed = new Set(listed.split("\0"));
+  return files.filter((file) => !committed.has(file));
+}
+
 /** False in a repo made a moment ago, where git log fails instead of listing nothing. */
 async function hasCommits(repoDir: string): Promise<boolean> {
   return (await headCommit(repoDir)) !== undefined;

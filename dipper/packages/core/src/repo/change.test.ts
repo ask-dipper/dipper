@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { chmod, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { ACCESS, clientRepo } from "../commands/client-repo.ts";
@@ -41,5 +41,36 @@ describe("a removal git refuses to commit", () => {
     await apply(changes);
     expect(await status()).toBe("");
     expect(await git(repoDir, ["ls-files", APP])).toBe("");
+  });
+});
+
+describe("removing a file that was never committed", () => {
+  const FILE = "hubs/draft.yaml";
+  const removal = [{ file: FILE, before: "id: draft\n", text: undefined }];
+
+  it.each([
+    ["untracked", false],
+    ["only staged", true],
+  ])("is refused, and leaves the file and the index alone: %s", async (_, staged) => {
+    const { repoDir, status, text, apply } = await repo();
+    await mkdir(join(repoDir, "hubs"));
+    await writeFile(join(repoDir, FILE), "id: draft\n");
+    if (staged) {
+      await git(repoDir, ["add", FILE]);
+    }
+    const was = await status();
+
+    const { message } = await failure(apply(removal));
+    expect(message).toStartWith(`${FILE} has never been committed to git`);
+    expect(await text(FILE)).toBe("id: draft\n");
+    expect(await status()).toBe(was);
+  });
+
+  it("is refused in a repo with no commits yet", async () => {
+    const repoDir = await clientRepo(false);
+    await git(repoDir, ["init", "--quiet"]);
+    const change = { file: APP, before: "", text: undefined };
+    const applied = applyRepoChanges({ repoDir, person: MAYA }, [change], "Remove", true, false);
+    expect((await failure(applied)).message).toContain("has never been committed to git");
   });
 });

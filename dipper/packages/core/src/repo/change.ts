@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "./files.ts";
-import { commitFiles, git, withCleanIndex } from "./git.ts";
+import { commitFiles, git, uncommittedFiles, withCleanIndex } from "./git.ts";
 
 /** The file's previous and next contents, relative to the repo. */
 export interface FileChange {
@@ -20,6 +20,19 @@ function requireInside(file: string): void {
   }
 }
 
+/** Refuses to remove a file no commit holds: git couldn't record it, or bring the file back. */
+async function requireCommitted(repoDir: string, changes: readonly FileChange[]): Promise<void> {
+  const removed = changes.filter((each) => each.text === undefined).map((each) => each.file);
+  const never = await uncommittedFiles(repoDir, removed);
+  if (never.length > 0) {
+    const [has, it] = never.length === 1 ? ["has", "it"] : ["have", "them"];
+    throw new CommandError(
+      "conflict",
+      `${never.join(" and ")} ${has} never been committed to git, so Dipper can't remove ${it}: nothing could bring ${it} back. Commit ${it} first, then try again.`,
+    );
+  }
+}
+
 /** Applies the prepared changes under the caller's lock and commits them when in a git repo. */
 export async function applyRepoChanges(
   context: Pick<Context, "repoDir" | "person">,
@@ -30,6 +43,9 @@ export async function applyRepoChanges(
 ): Promise<void> {
   for (const { file } of changes) {
     requireInside(file);
+  }
+  if (gitRoot) {
+    await requireCommitted(context.repoDir, changes);
   }
   async function save(index?: string) {
     await writeAllOrUndo(context.repoDir, changes);
