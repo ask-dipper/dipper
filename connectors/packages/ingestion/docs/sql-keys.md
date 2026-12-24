@@ -7,9 +7,10 @@ window you checked. For a shipment of one line, use
 have that property. A line can ship in two boxes.
 
 1. Compare a representative input with groups by the candidate key **before**
-   loading. Count input rows, distinct groups, excess rows (rows minus groups)
-   and groups with more than one row. Check for nulls in each component.
-   Check adjacent and overlapping windows together, including corrections.
+   loading, with the [key check](#run-the-key-check). It counts input rows, rows
+   with a null in the key, distinct groups, excess rows (rows minus groups) and
+   groups with more than one row. Check adjacent and overlapping windows
+   together, including corrections.
 2. Examine the groups with more than one row. Compare all business fields,
    including exact amounts and event time. Distinguish repeated delivery of the
    same fact from independent facts and later versions. Check older history
@@ -22,7 +23,7 @@ have that property. A line can ship in two boxes.
    snapshot preserves repeated rows. A generated row number can change on
    replay; choosing the newest row can discard a legitimate shipment.
 
-For example, check the proposed shipment key at the source. This query
+To see the rows behind the counts, query the source yourself. This query
 returns repeated keys and keys with a missing component, even on a single row:
 
 ```sql
@@ -33,10 +34,47 @@ having count(*) > 1
     or order_id is null or line_id is null or shipment_id is null;
 ```
 
+## Run the key check
+
+Start the job `bigquery_key_check` or `snowflake_key_check` by hand before you
+list the table with a `window_column`. The connection must be in `client.yaml`;
+the table need not be. No load ever runs it.
+
+| Setting | Value |
+| --- | --- |
+| `connection` | The connection's name, such as `vendor_export` |
+| `table` | The table's name at the source |
+| `primary_key` | The candidate columns, such as `order_id, line_id, shipment_id` |
+| `window_column` | The date or timestamp column that picks the rows |
+| `first_day`, `last_day` | The days to read, both included, in the reporting time zone |
+
+The run reports these counts as run metadata, and never a key or another value
+of a row:
+
+| Count | Meaning |
+| --- | --- |
+| `input_rows` | Rows in the range. With 0, the check says nothing about the key |
+| `null_key_rows` | Rows with a null in any key column. A key must have none |
+| `groups` | Distinct keys, a null counting as a value |
+| `excess_rows` | Rows a merge on the key would not keep |
+| `colliding_groups` | Keys that more than one row holds |
+
+It loads, prunes and changes nothing, and it finishes normally whatever it
+finds: an excess row may be an exact copy, which a merge is right to collapse.
+Look at those rows at the source, then decide.
+
+- **It costs an extra read.** One query reads and groups every row in the range.
+  BigQuery bills the bytes scanned, up to the whole table when the window column
+  does not limit the partitions read. Snowflake bills the warehouse's time.
+  Start with a few days.
+- **A clean range proves only that range.** Two rows with one key can lie in
+  different windows, and the later load then replaces the first. Check a range
+  that spans several windows, and read the source's contract.
+
 ## Reproduction
 
 In the ingestion check image run
-`pytest -n 0 tests/test_sql_grain.py`. Both SQL adapters use a local SQLite
+`pytest -n 0 tests/test_sql_grain.py tests/test_sql_key_check.py`. Both SQL adapters use a local SQLite
 source, the real dlt merge and DuckDB. Both input orders and a repeat of the
 first window exercise order 200, line 7, shipments A (12.25) and B (8.75).
 Snapshot counts group by shipment for comparison only, not for loading.
@@ -57,9 +95,8 @@ Snapshot counts group by shipment for comparison only, not for loading.
 
 **Decision:** the narrow key loses a real row. Never depend on which row
 survives. Keep the existing exact-copy behavior. Prefer an explicit preflight
-diagnostic over a default scan or automatic key inference. A grouped check
-of a selected input would cost another read and aggregation, but could stop
-the developer before a destructive merge and show counts without row values.
-It could not prove identity across windows or decide which version is valid.
-The [preflight diagnostic](https://github.com/ask-dipper/dipper/issues/860) is
-not shipped. These results do not qualify either live service.
+diagnostic, the [key check](#run-the-key-check), over a default scan or
+automatic key inference. It costs another read and aggregation, but can stop
+the developer before a destructive merge and shows counts without row values.
+It cannot prove identity across windows or decide which version is valid.
+These results do not qualify either live service.

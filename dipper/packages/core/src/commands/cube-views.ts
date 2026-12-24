@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { defineCommand, type Command } from "../command.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
 import { VIEW_DRAFTS } from "../cubes/stored.ts";
 import { viewDraftSummary } from "../cubes/summary.ts";
 import { ViewDraft, ViewDraftBody, ViewName } from "../cubes/view-draft.ts";
@@ -9,6 +9,7 @@ import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { publishChecked } from "../model/publish.ts";
 import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
+import { DraftRef, withDraftsOf } from "./draft-overlay.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ view: ViewName }, { additionalProperties: false });
@@ -19,7 +20,33 @@ const Planned = {
   uses: Type.Array(Type.String()),
   definition: Type.String({ description: "The native Cube view YAML as it would be published." }),
 };
-const Drafted = Type.Object({ ...Planned, version: Version });
+const Drafted = Type.Object({
+  ...Planned,
+  drafts: Type.Array(DraftRef, {
+    description: "The open drafts of the view's cubes this read. Publish them before the view.",
+  }),
+  warnings: Type.Array(Type.String()),
+  version: Version,
+});
+
+/** The view planned and checked over its cubes' open drafts, which publishing it doesn't read. */
+async function overDrafts(
+  live: Context,
+  definition: ViewDraft,
+  check?: (over: Context, plan: ViewPlan) => Promise<void>,
+) {
+  const cubes = definition.paths.flatMap(({ path }) => path.split("."));
+  const {
+    result: plan,
+    drafts,
+    warnings,
+  } = await withDraftsOf(live, [...new Set(cubes)], async (over) => {
+    const planned = await planView(over, definition);
+    await check?.(over, planned);
+    return planned;
+  });
+  return { plan, told: { drafts, warnings } };
+}
 
 /** The plan as a command returns it: everything but what Dipper keeps to check and publish it. */
 function plannedOf({ text, checkedInputs, query, ...planned }: ViewPlan) {
@@ -38,20 +65,19 @@ const draft = defineCommand({
   draft: true,
   ...FOR_AUTHORS,
   run: async ({ version: expected, ...definition }, context) => {
-    const plan = await planView(context, definition);
+    const { plan, told } = await overDrafts(context, definition);
     const version = await saveDraft(VIEW_DRAFTS, context, { expected, definition });
-    return { result: { ...plannedOf(plan), version } };
+    return { result: { ...plannedOf(plan), ...told, version } };
   },
 });
 
 /** What draft.preview runs for a view: Cube checks it privately, and no data comes back. */
 const preview: DraftStep = {
   output: Drafted,
-  run: async ({ name }, context) => {
-    const { definition, version } = await readDraft(VIEW_DRAFTS, context, name);
-    const plan = await planView(context, definition);
-    await checkView(context, plan);
-    return { ...plannedOf(plan), version };
+  run: async ({ name }, live) => {
+    const { definition, version } = await readDraft(VIEW_DRAFTS, live, name);
+    const { plan, told } = await overDrafts(live, definition, checkView);
+    return { ...plannedOf(plan), ...told, version };
   },
 };
 

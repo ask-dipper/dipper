@@ -471,7 +471,7 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
   if (project === undefined) {
     throw new CommandError(
       "not_found",
-      `This client repo has no dbt project in ${DBT_DIR}, so Dipper can't list its marts.`,
+      `This client repo has no dbt project in ${DBT_DIR}, so Dipper can't list its marts. Find a table with warehouse.catalog and add a cube on it with cube.draft, or record a cube's columns with cube.review.`,
     );
   }
   const [files, folders] = await Promise.all([

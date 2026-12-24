@@ -31,10 +31,10 @@ from dlt.sources.helpers.requests import Client
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import Response
-from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.gorgias.source_declaration import SETTINGS
 from analytics_ingestion.gorgias.tables import FILTERED, SPECS, SYNCED_AT
+from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
@@ -95,10 +95,9 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     """Every table: the windowed ones over ``[start, end)``, the snapshots in
     full. Settings fail before any request."""
     settings = SETTINGS.read(env)
-    session = Client(raise_for_status=False).session
-    adapter = HTTPAdapter()
+    adapter = StandardReasonAdapter()
     adapter.send = _paced(adapter.send)
-    session.mount("https://", adapter)
+    session = mounted(Client(raise_for_status=False).session, adapter)
     synced_at = datetime.now(UTC)
     config: RESTAPIConfig = {
         "client": {

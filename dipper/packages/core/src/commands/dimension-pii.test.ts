@@ -72,7 +72,7 @@ describe("a dimension's pii flag", () => {
     const drafted = await runCommand("dimension.draft", { ...EMAIL, pii: false }, who);
     expect(drafted.ok).toBe(false);
     expect(text(drafted)).toBe(
-      "dbt flags customer_email of fct_orders as customer details (pii: true), so orders.email stays flagged. Take the flag off in dbt first.",
+      "dbt flags customer_email of fct_orders as customer details (pii: true), so orders.email stays flagged. Take the flag off with dbt.draft first.",
     );
   });
 

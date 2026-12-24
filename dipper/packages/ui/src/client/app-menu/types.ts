@@ -1,6 +1,7 @@
 // What the app's "⋯" menu works with: the commands it runs, the facts it needs about an app, and
 // what it tells the page after a change.
 import {
+  folderOf,
   lookOf,
   type App,
   type AppSummary,
@@ -23,6 +24,8 @@ export type MenuApi = Pick<
   | "setAppDescription"
   | "renameApp"
   | "setAppIcon"
+  | "setAppFolder"
+  | "listApps"
   | "setAppVisibility"
   | "setAppOwner"
   | "lockApp"
@@ -39,6 +42,7 @@ export type MenuApp = Pick<
   | "description"
   | "icon"
   | "color"
+  | "folder"
   | "visibility"
   | "groups"
   | "owner"
@@ -54,7 +58,7 @@ export type MenuApp = Pick<
  */
 interface MenuSource extends Pick<
   MenuApp,
-  "id" | "title" | "description" | "icon" | "color" | "owner" | "can"
+  "id" | "title" | "description" | "icon" | "color" | "folder" | "owner" | "can"
 > {
   readonly access?: Partial<Pick<MenuApp, "visibility" | "groups">> | undefined;
   readonly visibility?: MenuApp["visibility"];
@@ -83,6 +87,7 @@ export function menuOf(item: MenuSource): MenuApp {
     can: item.can,
     ...spreadsheet(item),
     ...lookOf(item),
+    ...folderOf(item),
     ...(item.owner === undefined ? {} : { owner: item.owner }),
     ...(item.archived === undefined ? {} : { archived: item.archived }),
   };

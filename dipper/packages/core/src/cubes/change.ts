@@ -267,7 +267,8 @@ async function datedOf(context: Context, change: CubeChange, changed: Changed): 
 /** What the result says of the calendar, for a change that gave a date. */
 function calendarSaid(dated: Dated, date: string | undefined): Pick<CubeDetails, "calendar"> {
   if (dated.joined && date !== undefined) {
-    return { calendar: `Joined to the ${CALENDAR} cube on ${date}.` };
+    const guessed = dated.guessed === undefined ? "" : ` ${dated.guessed}`;
+    return { calendar: `Joined to the ${CALENDAR} cube on ${date}.${guessed}` };
   }
   return dated.reason === undefined ? {} : { calendar: dated.reason };
 }

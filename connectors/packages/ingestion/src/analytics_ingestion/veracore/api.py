@@ -3,9 +3,10 @@
 from collections.abc import Mapping
 from typing import cast
 
-from dlt.sources.helpers.requests import Client
+from dlt.sources.helpers.requests import Client, Session
 from requests import Response
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.redaction import redact, redact_request
 from analytics_ingestion.kit.settings_file import SettingsFile, text_value
@@ -17,15 +18,17 @@ def base_url(host: str) -> str:
     return f"https://{host}/VeraCore/Public.Api/"
 
 
-def session() -> Client:
-    return Client(request_timeout=REQUEST_TIMEOUT_SECONDS, raise_for_status=False)
+def session() -> Session:
+    return retrying_session(
+        Client(request_timeout=REQUEST_TIMEOUT_SECONDS, raise_for_status=False)
+    )
 
 
 def sign_in(env: Mapping[str, str], file: SettingsFile) -> str:
     """A bearer token for the web service user. Errors never repeat a secret."""
     settings = file.read(env)
     password = text_value(settings, "password")
-    response = session().session.post(
+    response = session().post(
         base_url(text_value(settings, "host")) + "api/Login",
         json={
             "userName": text_value(settings, "username"),

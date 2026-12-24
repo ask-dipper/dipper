@@ -61,6 +61,7 @@ import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appRemove } from "./commands/app-remove.ts";
 import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
+import { appFolderRename } from "./commands/app-folders.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
   appCustomBundle,
@@ -137,6 +138,7 @@ import { cubeViewEdit, cubeViewGet } from "./commands/cube-view-edit.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
 import { cubeAccessDraft } from "./commands/cube-access.ts";
 import { cubeEdit, cubeGet } from "./commands/cube-edit.ts";
+import { cubeReview } from "./commands/cube-review.ts";
 import { dimensionDraft } from "./commands/dimension-commands.ts";
 import { cubeChange } from "./commands/cube-change.ts";
 import { modelRemoves } from "./commands/model-removes.ts";
@@ -163,7 +165,6 @@ import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { statisticsCommands } from "./commands/stats.ts";
 import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
-import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
 import { connectionList, connectionRevoke } from "./commands/connections.ts";
@@ -277,6 +278,7 @@ export const commands: readonly Command[] = [
   cubeAccessDraft,
   cubeGet,
   cubeEdit,
+  cubeReview,
   dimensionDraft,
   cubeChange,
   modelRename,
@@ -315,7 +317,6 @@ export const commands: readonly Command[] = [
   workspaceValidate,
   skillList,
   skillGet,
-  skillReference,
   skillPreview,
   skillPublish,
   skillRemove,
@@ -325,6 +326,7 @@ export const commands: readonly Command[] = [
   appSummary,
   appSummaryGet,
   appSet,
+  appFolderRename,
   appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,

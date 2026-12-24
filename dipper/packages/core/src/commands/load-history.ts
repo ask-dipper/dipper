@@ -152,8 +152,8 @@ export const loadHistoryPreview = defineCommand({
   input: HistoryRequest,
   output: HistoryPreview,
   effects: "read",
-  mcp: "analyst",
   role: "viewer",
+  mcp: "developer",
   run: async ({ load, from, to, reload = false }, context) => {
     await namedLoad(context, load);
     const { days, historyLoads } = await historiesOf(context).read(load, context.signal);

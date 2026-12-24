@@ -61,6 +61,7 @@ from analytics_ingestion.ga4.model import (
 )
 from analytics_ingestion.ga4.source_declaration import SETTINGS as GA4
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.redaction import redact_request
 from analytics_ingestion.kit.schema import DECIMAL_SCALE
@@ -134,7 +135,9 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
         READONLY_SCOPE,
         f"{SOURCE}.json service_account",
     )
-    client = RESTClient(base_url=BASE_URL, auth=GoogleAuth(credentials))
+    client = RESTClient(
+        base_url=BASE_URL, auth=GoogleAuth(credentials), session=retrying_session()
+    )
     run_report = f"properties/{property_id}:runReport"
     hooks: Hooks = {"response": [check]}
     first, last = between

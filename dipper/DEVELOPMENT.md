@@ -309,7 +309,7 @@ to find readable articles and check the commands available to you on this connec
 - [docs/new-client.md](docs/new-client.md): how to set up and smoke test a new client, step by
   step.
 - [docs/release-policy.md](docs/release-policy.md): how each passing push to `main` updates
-  `nightly`, how pending [changelog](CHANGELOG.md) entries become a stable release each night,
+  `nightly`, how pending [entries](changes/README.md) become a stable release each night,
   and how each client pins and upgrades its Dipper version.
 - [Command conventions](docs/command-conventions.md): how to add a command, and three examples
   of finding one from a task.

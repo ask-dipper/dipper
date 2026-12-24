@@ -48,6 +48,7 @@ from dlt.sources.helpers.rest_client.client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import PageNumberPaginator
 from dlt.sources.helpers.rest_client.typing import Hooks
 
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.redaction import redact_request, redacted_http_error
 from analytics_ingestion.kit.schema import text_columns, with_table
 from analytics_ingestion.kit.settings_file import text_value
@@ -125,6 +126,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
     client = RESTClient(
         base_url=BASE_URL,
         headers={"Access-Token": token},
+        session=retrying_session(),
         paginator=PageNumberPaginator(
             base_page=1, page_param="page", total_path="data.page_info.total_page"
         ),

@@ -105,6 +105,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * Unset where there is nowhere to keep them, and draft.publish says so.
    */
   readonly cubeDrafts?: string;
+  /**
+   * Model files as open drafts have them, by path, for a preview that reads those drafts: planners
+   * read them in place of the live files, and Cube drafts hold them. Never set for a publish.
+   */
+  readonly modelEdits?: ReadonlyMap<string, string>;
   /** The reporting time zone, from client.yaml on Dipper Connectors or dipper.config.yaml standalone. */
   readonly timezone: string;
   /** The first day of the client's weeks, from dipper.config.yaml. */

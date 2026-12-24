@@ -15,6 +15,7 @@ import {
 import { trimJobsOf } from "./guard.ts";
 import { Day, type LoadHistory } from "./history.ts";
 import type { TrimStatus } from "./history-trim.ts";
+import { checkedRun, removedRows, reportOf } from "./reviewed-run.ts";
 import type { OneRun } from "./run-reader.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 
@@ -36,18 +37,6 @@ export function warningsDigest(warnings: readonly string[]): string {
   return hashOf(JSON.stringify(warnings));
 }
 
-async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {
-  const run = await context.runs?.get(id, context.signal);
-  if (run?.job !== job) {
-    throw new CommandError("not_found", `Dagster has no ${job} run with that ID.`);
-  }
-  return run;
-}
-
-function report(run: OneRun, step: string): Readonly<Record<string, string>> {
-  return run.reported?.find((each) => each.step === step)?.details ?? {};
-}
-
 export async function readTrimRun(context: Context, id: string): Promise<OneRun> {
   return checkedRun(context, id, TRIM_JOB);
 }
@@ -57,11 +46,11 @@ export async function readProjectCheck(
   id: string,
 ): Promise<{ run: OneRun; source: string | undefined }> {
   const run = await checkedRun(context, id, TRIM_CHECK_JOB);
-  return { run, source: report(run, TRIM_CHECK_REPORT_STEP)["source"] };
+  return { run, source: reportOf(run, TRIM_CHECK_REPORT_STEP)["source"] };
 }
 
 function trimReport(run: OneRun) {
-  const fields = report(run, TRIM_REPORT_STEP);
+  const fields = reportOf(run, TRIM_REPORT_STEP);
   const complete = Value.Check(TrimReady, fields) ? fields : undefined;
   return { fields, complete };
 }
@@ -124,16 +113,6 @@ export async function trimActivity(
   return { trimPending: true, trimRun };
 }
 
-function rowCounts(fields: Readonly<Record<string, string>>) {
-  const result: Record<string, number> = {};
-  for (const [key, count] of Object.entries(fields)) {
-    if (key.startsWith("removed:") && /^\d+$/u.test(count) && Number.isSafeInteger(Number(count))) {
-      result[key.slice("removed:".length)] = Number(count);
-    }
-  }
-  return result;
-}
-
 async function trimAudit(context: Context, run: OneRun, receipt: string | undefined) {
   if (receipt === undefined) {
     return {};
@@ -156,7 +135,7 @@ export async function trimStatus(context: Context, id: string): Promise<TrimStat
   const audit = await trimAudit(context, run, fields["receipt_run"]);
   return {
     run,
-    rows: rowCounts(fields),
+    rows: removedRows(fields),
     ...(complete === undefined
       ? {}
       : { cutoff: complete.cutoff, timeZone: complete.reporting_time_zone }),

@@ -6,11 +6,11 @@ commands: [mcp.list, mcp.server.add, mcp.server.edit, mcp.server.remove, mcp.lim
 
 # Use other services in chat
 
-Dipper’s chat can look things up and act in services your team already uses,
-such as Gorgias, Gmail or Shopify. Ask “Find the open tickets about late
-deliveries” and Dipper reads them there, as you. Each service offers its tools
-through an MCP server, a web address your workspace adds once. You decide which
-tools run, which ask first and which never run.
+Dipper’s chat can look things up and act in the other services your team uses,
+such as a helpdesk, a mailbox or a project tracker. It works with services that
+offer an MCP server: a web address that gives AI apps a set of tools, such as
+“search tickets” or “create a draft”. Your workspace adds a server once, and you
+decide which of its tools run, which ask first and which never run.
 
 **Who can do this:** Developers and admins add servers, save keys and set the
 limits for everyone. Anyone can sign in to a server as themselves, use it in
@@ -24,18 +24,19 @@ from Claude or ChatGPT, see
 
 ## Add a server
 
-1. Open **Settings → MCP servers**, or ask in chat: “Add the Gorgias MCP server.”
-   Dipper asks you to confirm.
-2. Pick a service Dipper knows: Shopify, Gorgias, Gmail, Google Drive, Google
-   Calendar, Klaviyo, Slack, Notion, Linear, HubSpot or Stripe. For any other,
-   enter its name and its `https` address, which the service’s own docs give.
-   Under each service you see what it takes: some need only a sign-in, and
-   others need an admin to set them up once first.
-3. Say how people sign in: each person as themselves, one key everyone shares,
-   or no sign-in. Dipper already knows this for the services above.
-4. Check [what its tools may do](#choose-what-tools-may-do) before you tell
+1. Find out [how the service lets you connect](#find-out-what-a-server-needs).
+2. Open **Settings → MCP servers** and select **Add server**. You can also ask in
+   chat, and Dipper asks you to confirm.
+3. Pick the service if it’s listed. Dipper already knows its address and how
+   people sign in, and shows any setup it needs. For any other, select **Another
+   server**, then enter its name, its `https` address from the service’s own docs,
+   and how people sign in.
+4. If it needs a key or a client secret, save that in **Settings → MCP servers**.
+   Never paste one in chat.
+5. Check [what its tools may do](#choose-what-tools-may-do) before you tell
    your team.
-5. Ask people to [sign in](#sign-in-and-out-as-yourself).
+6. If people sign in as themselves, ask them to
+   [sign in](#sign-in-and-out-as-yourself).
 
 Everyone in the workspace can use a server you add. You can’t limit one to some
 groups yet.
@@ -44,76 +45,73 @@ groups yet.
 tool only reads, and doesn’t notice when a tool starts to do something else. If
 you’re unsure about one, set all its tools to **Ask first** or **Never allow**.
 
-## Set up Gorgias
+## Find out what a server needs
 
-Add Gorgias, then have each person sign in with their own Gorgias account.
-There’s nothing to register. Dipper can do there only what that person’s role in
-Gorgias allows. Some of its tools write to customers, and those ask first unless
-you change it.
+Services differ in how they let Dipper in. Look for “MCP” in the service’s own
+docs, then match what they ask for:
 
-## Set up Gmail and other Google services
+- **A login:** choose **Each person as themselves**. There’s nothing more to set up:
+  each person signs in on the service’s own page.
+- **A login, through an app you register:** choose **Each person as themselves**.
+  An admin [registers Dipper](#register-dipper-with-a-service) once and enters a
+  client ID and secret. Then each person signs in.
+- **An API key or access token:** choose **One shared key**. Make a key in the
+  service and [save it in Dipper](#use-one-shared-key).
+- **A service key,** for an account that isn’t a person’s: choose **One shared key**
+  too, with a key made for that account.
+- **Nothing:** choose **No sign-in**.
 
-People sign in to Gmail on Google’s own page, with their own account. Before
-that page opens for Dipper, Google wants an admin to register Dipper once, in
-your own Google Cloud account. Nobody else has to do this, and Google Drive and
-Google Calendar then use the same registration.
+If a service offers both a login and a key, choose the login. Dipper can then do
+only what each person’s own account allows, and the service sees who did what.
 
-1. In Google Cloud, open the project your team’s Google sign-in to Dipper uses,
-   if you have one. Any other project works too.
-2. Turn on both the **Gmail API** and the **Gmail MCP API**.
-3. On the project’s consent screen, add the two permissions Dipper asks for:
-   `gmail.readonly` and `gmail.compose`. Set its audience to **Internal** if you
-   can: then only people in your Google Workspace can sign in. The audience holds
-   for the whole project, your Google sign-in to Dipper included, so if anyone
-   outside your company signs in to Dipper with Google, such as an agency, use a
-   separate project for this. In **Testing**, Google ends each sign-in to Gmail
-   after seven days.
-4. In Dipper, open **Settings → MCP servers**, select **Add server**, then
-   **Gmail**. Copy the redirect address shown there, which ends in
-   `/connect/mcp`.
-5. In Google Cloud, create a new OAuth client of type **Web application**. Add
-   the address you copied as an authorized redirect URI, and select **Use this
-   client for an AI-powered agent**. Without that, Google refuses Dipper’s calls.
-6. Back in Dipper, enter the client’s ID and add the server. The ID isn’t secret.
-7. Save the client’s secret in **Settings → MCP servers**. Check the address it
-   says the secret will go to: for Google, one that ends in `googleapis.com`.
-   Never paste the secret in chat.
+Some services have rules of their own as well:
 
-**Create a new client even if you already have one.** Google asks for one client
-for people signing in to Dipper and another for AI agents, and Dipper refuses the
-first one here.
+- An admin of the service may have to approve Dipper, or turn on MCP access,
+  before anyone can sign in.
+- The service may have to approve Dipper itself, and refuses sign-ins until then.
+- Some need your Dipper to have a public `https` address. A Dipper that runs only
+  on your own computer or private network can’t use those.
 
-To add **Google Drive** or **Google Calendar** later, turn on its API and its
-MCP API in the same project and add the permissions Dipper shows. Then add it in
-Dipper, which fills in the client and already has the secret. Each person signs
-in to each service separately. If you replace or remove the secret for one, that
-holds for all of them.
+Dipper can’t use a server that runs only as a program on someone’s computer, one
+on a private network, or one that takes a key file instead of a single key.
 
-Dipper can search and read mail and write drafts. It can’t send mail: open the
-draft in Gmail and send it yourself.
+## Register Dipper with a service
 
-Slack and HubSpot also need you to register Dipper with them first. For Slack,
-create an internal Slack app. For HubSpot, create an MCP connector in its
-Development settings. Then add the client’s ID and secret in Dipper as above.
+Some services let people sign in only through an app they know. An admin registers
+Dipper there once, and nobody else has to.
 
-## Set up Shopify
+1. In Dipper, open **Settings → MCP servers**, select **Add server**, then pick the
+   service. Dipper shows its setup notes, the permissions to allow and the redirect
+   address, which ends in `/connect/mcp`. For **Another server**, the redirect
+   address appears once you type a client ID, and the permissions are in the
+   service’s docs.
+2. In the service’s developer or admin settings, create an app, which may be called
+   an OAuth client or a connector. Add the redirect address and the permissions,
+   and turn on any API the setup notes name.
+3. If the service asks who may use the app, limit it to your own organization
+   where you can. If it has a testing mode, check its limits: it may end people’s
+   sign-ins after a few days.
+4. Back in Dipper, enter the client ID and add the server. The ID isn’t secret.
+5. Save the client secret in **Settings → MCP servers**. First check that the
+   address it says the secret will go to belongs to the service.
 
-Shopify opens its server to apps on request, and it’s still early access.
-Shopify has to approve Dipper before anyone can sign in, so expect a refusal
-until then. Your Dipper also needs a public `https` address, since Shopify reads
-a page there to see who is asking. A Dipper that runs only on your own computer
-or private network can’t use it.
+Use a new app for this, not the one people sign in to Dipper with. Google’s
+services need one marked for an AI agent, and Dipper refuses the other. They can all
+share that one: Dipper fills it in when you add the next, and replacing or removing
+its secret counts for all of them.
 
 ## Use one shared key
 
-Some services give you a key in place of a sign-in. Choose the shared key when
-you add the server, then save the key in **Settings → MCP servers**. If the
-service wants the key in a header of its own, enter that header’s name.
+Use this for an API key, an access token or a service key. Choose **One shared
+key** when you add the server, then save the key in **Settings → MCP servers**.
+Dipper sends it as a bearer token, which most servers want. If the service wants
+the key in a header of its own, enter that header’s name.
 
 Everyone in the workspace, viewers included, then acts as one account in that
-service, and the service can’t tell who did what. Use a key with as little
-access as you can, and keep the tools that make changes on **Ask first** or
-**Never allow**.
+service, and the service can’t tell who did what. Prefer a key made for Dipper
+over one from a person’s own account, so it keeps working when they leave. Give it
+as little access as you can, and keep the tools that make changes on **Ask first**
+or **Never allow**.
 
 Nobody can read a saved key again. Settings shows only who saved it and when. To
 replace it, save a new one.
@@ -133,7 +131,8 @@ A new server starts with reading on **Always allow** and changes on
 **Ask first**. In **Settings → MCP servers** you can:
 
 - **Turn off everything that writes.** Set the tools that can make changes to
-  **Never allow**. In chat, say “Turn off write tools in Gorgias.”
+  **Never allow**. You can also ask for this in
+  chat, by the server’s name.
 - **Ask before everything.** Set both groups to **Ask first**.
 - **Treat one tool differently.** Give that tool its own setting. It counts
   instead of its group’s, until you put it back to the group’s.
@@ -181,7 +180,10 @@ your conversation like any other result.
 - **Dipper asks you to sign in again.** The service ended your sign-in, or an
   admin changed the server’s address. Sign in again in **Settings → MCP sign-ins**.
 - **Dipper says an admin has to register it first.** The service needs a client
-  ID and a secret, as Google does. An admin adds both in **Settings → MCP servers**.
+  ID and a secret. An admin [registers Dipper](#register-dipper-with-a-service) and
+  adds both in **Settings → MCP servers**.
+- **The service refuses every sign-in.** It may not have approved Dipper yet, or
+  may need your Dipper at a public `https` address. Check the service’s docs.
 - **The service didn’t take the shared key.** Ask an admin to save a new one.
 - **A tool may never run.** Your workspace or your own settings turned it off.
   Check your own first.
