@@ -232,3 +232,29 @@ it("loads the widget controls and resets one channel to Home’s choice", async 
     expect(dialog.queryByRole("button", { name: "Reset Channel" })).toBeNull();
   });
 });
+
+it("opens the app page’s own filter on a widget, with its operators", async () => {
+  const layout = arrange(sampleLayout(), {
+    op: "add",
+    item: { id: "trend", kind: "component", app: "weekly-sales", component: "rev_trend" },
+    x: 4,
+    y: 4,
+    w: 4,
+    h: 2,
+  });
+  const api = desktopApi({ layout });
+  show(api);
+  fireEvent.click(await screen.findByRole("button", { name: "Filters for Net revenue over time" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Widget filters" }));
+  fireEvent.click(await dialog.findByRole("button", { name: "Channel, All" }));
+  const filter = within(await screen.findByRole("dialog", { name: "Channel filter" }));
+  expect(filter.getByRole("combobox", { name: "Filter operator" })).toBeDefined();
+  // The app's default isn't what a widget goes back to: that is Home's choice.
+  expect(filter.queryByRole("button", { name: "Reset to default" })).toBeNull();
+  fireEvent.click(await filter.findByRole("radio", { name: "web" }));
+  expect((await api.getHomeLayout()).bindings[0]?.values["channel"]).toBeUndefined();
+  fireEvent.click(filter.getByRole("button", { name: "Apply" }));
+  await waitFor(async () => {
+    expect((await api.getHomeLayout()).bindings[0]?.values["channel"]).toBe("web");
+  });
+});

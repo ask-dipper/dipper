@@ -15,13 +15,14 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { Popover, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { useEdit } from "../data/app-edit.ts";
 import { useLoad, type Load } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { usePage } from "../page.ts";
 import { Choice, PILL, PillName } from "./fields.tsx";
 import { sourcesFor, useCoverage, type Target } from "./coverage.tsx";
+import { FilterPopover } from "./filter-popover.tsx";
 import { countOf } from "./card-mapping.tsx";
 import { Gear, Values } from "./filter-fields.tsx";
 import {
@@ -41,6 +42,10 @@ interface Props {
   input: Input;
   value: unknown;
   onChange: (name: string, value: unknown) => void;
+  /** False where the app's default isn't what clearing this value gives, as on Home. */
+  resettable?: boolean;
+  /** Opens to the right of the filter where there is room, for one in the middle of the window. */
+  beside?: boolean;
 }
 /** The values a select offers, its own or Cube's. Other inputs have none. */
 export function useInputOptions(name: string, input: Input): Load<string[]> {
@@ -62,6 +67,7 @@ export function FilterControl(props: Props): ReactNode {
   const { name, input, value } = props;
   const coverage = useCoverage();
   const [open, setOpen] = useState(false);
+  const [room, setRoom] = useState(0);
   const editing = useEdit() !== undefined;
   const label = inputLabel(name, input);
   const load = useInputOptions(name, input);
@@ -74,6 +80,9 @@ export function FilterControl(props: Props): ReactNode {
           className={hidden ? "hidden" : `${PILL} cursor-pointer data-[state=open]:bg-hover`}
           type="button"
           aria-label={`${label}, ${text}`}
+          onClick={(event) => {
+            setRoom(window.innerWidth - event.currentTarget.getBoundingClientRect().right);
+          }}
         >
           <PillName>{label}</PillName>
           <span className="truncate">{text}</span>
@@ -89,6 +98,7 @@ export function FilterControl(props: Props): ReactNode {
           key={editing ? "edit" : "view"}
           {...props}
           label={label}
+          room={props.beside === true ? room : undefined}
           close={() => {
             setOpen(false);
           }}
@@ -101,6 +111,7 @@ export function FilterControl(props: Props): ReactNode {
 }
 interface PanelProps extends Props {
   label: string;
+  room: number | undefined;
   options: string[];
   close: () => void;
   error: string | undefined;
@@ -339,15 +350,25 @@ function Body({ state, props }: { state: State; props: PanelProps }) {
     </>
   );
 }
-function Footer({ state, close }: { state: State; close: () => void }) {
+function Footer({
+  state,
+  close,
+  resettable,
+}: {
+  state: State;
+  close: () => void;
+  resettable: boolean;
+}) {
   const { locked, gear, next, change, invalid, apply } = state;
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-t px-4 py-2.5">
       {!locked && !gear ? (
         <div className="-ml-1.5 flex items-center text-fg-2">
-          <Button variant="ghost" size="sm" className="px-1.5 text-xs" onClick={state.reset}>
-            Reset to default
-          </Button>
+          {resettable ? (
+            <Button variant="ghost" size="sm" className="px-1.5 text-xs" onClick={state.reset}>
+              Reset to default
+            </Button>
+          ) : null}
           {!next.required ? (
             <Button
               variant="ghost"
@@ -380,31 +401,27 @@ function Panel(props: PanelProps) {
   const wide =
     !gear && !state.locked && input.type === "date_range" && current.date.operator === "between";
   return (
-    <PopoverContent
-      align="start"
-      aria-label={`${label} filter`}
-      sideOffset={6}
-      collisionPadding={8}
-      className={`flex max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden p-0 text-[13px] ${wide ? "md:w-[33rem]" : ""}`}
+    <FilterPopover
+      label={label}
+      wide={wide}
+      beside={props.room}
+      footer={<Footer state={state} close={close} resettable={props.resettable !== false} />}
     >
-      <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-3.5 pb-3">
-        <Header state={state} label={label} input={input} />
-        {gear ? (
-          <Gear
-            input={input}
-            current={current}
-            next={next}
-            value={selection}
-            patch={(patch) => {
-              update({ ...next, ...patch });
-            }}
-          />
-        ) : (
-          <Body state={state} props={props} />
-        )}
-        {missing ? <p role="alert">Save a default before requiring a selection.</p> : null}
-      </div>
-      <Footer state={state} close={close} />
-    </PopoverContent>
+      <Header state={state} label={label} input={input} />
+      {gear ? (
+        <Gear
+          input={input}
+          current={current}
+          next={next}
+          value={selection}
+          patch={(patch) => {
+            update({ ...next, ...patch });
+          }}
+        />
+      ) : (
+        <Body state={state} props={props} />
+      )}
+      {missing ? <p role="alert">Save a default before requiring a selection.</p> : null}
+    </FilterPopover>
   );
 }
