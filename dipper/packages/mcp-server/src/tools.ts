@@ -1,6 +1,7 @@
 // The external MCP's tools (concept/external-mcp.md). Each runs its command as the person, so
 // the role and group checks apply here as on every surface.
 import {
+  commandDefinition,
   commandsOn,
   draft2020,
   draftPictures,
@@ -21,6 +22,7 @@ import {
 import type {
   CallToolResult,
   McpServer,
+  ServerContext,
   StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server";
 import Type from "typebox";
@@ -155,7 +157,17 @@ const RunInput = Type.Object(
 
 const RUN_INPUT = jsonSchema(draft2020(RunInput));
 
-type Run = (name: string, input: unknown) => Promise<CallToolResult>;
+/** One command a tool runs. */
+interface Call {
+  readonly name: string;
+  readonly input: unknown;
+  /** Fires when the host cancels the call or goes away. */
+  readonly signal: AbortSignal;
+  /** Refuses a command that does anything else. */
+  readonly expected?: "read" | "write";
+}
+
+type Run = (call: Call) => Promise<CallToolResult>;
 
 /** The person's command context, or why there is none. */
 export type ContextResult = { readonly context: Context } | { readonly error: string };
@@ -171,11 +183,11 @@ interface ToolOptions {
  * what the run tools reach.
  */
 export function registerTools(server: McpServer, { person, context, viewHtml }: ToolOptions): void {
-  const run: Run = async (name, input) => runAs(context, name, input);
+  const run: Run = async (call) => runAs(context, call);
   registerCommandTools(server, run, viewHtml);
-  registerRunTool(server, context, "read");
+  registerRunTool(server, run, "read");
   if (seesChanges(person)) {
-    registerRunTool(server, context, "write");
+    registerRunTool(server, run, "write");
   }
 }
 
@@ -194,8 +206,8 @@ function registerCommandTools(
       inputSchema: jsonSchema(input),
       annotations: ANNOTATIONS.read,
     };
-    const callback = async (args: unknown) => {
-      const called = await run(command, args);
+    const callback = async (args: unknown, { mcpReq: { signal } }: ServerContext) => {
+      const called = await run({ name: command, input: args, signal });
       return adds === undefined ? called : adds(called, args);
     };
     if (view === true && viewHtml !== undefined) {
@@ -251,11 +263,7 @@ const RUN_DESCRIPTIONS = {
  * run it without asking. The write tool runs one write command, or a script that reads and edits
  * drafts. Which is which is decided at each call, since a local connection outlives a change of role.
  */
-function registerRunTool(
-  server: McpServer,
-  context: () => Promise<ContextResult>,
-  effects: "read" | "write",
-): void {
+function registerRunTool(server: McpServer, run: Run, effects: "read" | "write"): void {
   server.registerTool(
     `run_${effects}_command`,
     {
@@ -263,7 +271,7 @@ function registerRunTool(
       inputSchema: RUN_INPUT,
       annotations: ANNOTATIONS[effects],
     },
-    async (args: unknown) => {
+    async (args: unknown, { mcpReq: { signal } }) => {
       if (
         !Value.Check(RunInput, args) ||
         (args.command === undefined) === (args.code === undefined)
@@ -274,9 +282,9 @@ function registerRunTool(
       }
       const { command, input = {}, code } = args;
       if (command === undefined) {
-        return runAs(context, SCRIPT_COMMAND[effects], { code });
+        return run({ name: SCRIPT_COMMAND[effects], input: { code }, signal });
       }
-      return runAs(context, command, input, effects);
+      return run({ name: command, input, signal, expected: effects });
     },
   );
 }
@@ -314,13 +322,11 @@ function wrongTool(
 /**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
- * With `expected`, a command that does anything else is refused.
+ * A read stops when the host no longer waits for it. A change that has begun finishes.
  */
 async function runAs(
   context: () => Promise<ContextResult>,
-  name: string,
-  input: unknown,
-  expected?: "read" | "write",
+  { name, input, signal: gone, expected }: Call,
 ): Promise<CallToolResult> {
   const opened = await context();
   if ("error" in opened) {
@@ -331,8 +337,10 @@ async function runAs(
     return toolResult(failure("invalid_input", wrong));
   }
   const scripted: ScriptCall[] = [];
+  const reads = commandDefinition(name)?.effects === "read";
   const envelope = await runCommand(name, input, {
     ...opened.context,
+    ...(reads ? { signal: gone } : {}),
     onScriptCall: async (call) => {
       scripted.push(call);
       return Promise.resolve();

@@ -71,6 +71,13 @@ interface Reply {
   readonly cacheControl: string | undefined;
 }
 
+interface CallOptions {
+  /** The Origin header a browser sends. */
+  readonly origin?: string;
+  /** Drops the request, as a host that cancels does. */
+  readonly signal?: AbortSignal;
+}
+
 /**
  * Sends one JSON-RPC request to the endpoint, and reads the reply as JSON or as an event. An
  * empty reply has no body.
@@ -80,8 +87,7 @@ export async function call(
   path: string,
   method: string,
   params: object,
-  /** The Origin header a browser sends. */
-  origin?: string,
+  { origin, signal }: CallOptions = {},
 ): Promise<Reply> {
   const headers = {
     host: `127.0.0.1:${String(port)}`,
@@ -90,7 +96,7 @@ export async function call(
     ...(origin === undefined ? {} : { origin }),
   };
   return new Promise<Reply>((resolve, reject) => {
-    const options = { host: "127.0.0.1", port, path, method: "POST", headers };
+    const options = { host: "127.0.0.1", port, path, method: "POST", headers, signal };
     const req = httpRequest(options, (res) => {
       let text = "";
       res.on("data", (chunk: Buffer) => (text += chunk.toString()));
