@@ -14,6 +14,18 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a source audit with `calendar.rules: []` or every window disabled
+  now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
+  Upgrade step: if you use Dipper, update it first with the previous Connectors
+  version still running. In the client folder, set `version` to the candidate
+  image tag and find the exact setting with
+  `docker run --rm --network none -v "$PWD/client.yaml:/etc/analytics/client.yaml:ro" --entrypoint analytics-client-config "analytics-ingestion:$version" check /etc/analytics/client.yaml`.
+  In Dipper or the file, enable a
+  window or remove the calendar on each affected audit. Repeat the check until
+  it passes, then upgrade Connectors. Otherwise no source loads.
+  Raw `docker compose` and manual deployments bypass preflight. Avoid moving
+  a live `nightly` image tag before checking the candidate.
+
 - Fix: Dagster now describes the DuckLake backup and backup freshness schedules.
   Upgrade step: none.
 

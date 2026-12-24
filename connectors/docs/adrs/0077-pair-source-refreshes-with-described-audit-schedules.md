@@ -16,6 +16,8 @@ starting state: an audit schedule starts running and follows its refresh.
 [0089](0089-let-a-table-say-which-scheduled-run-reads-it.md) amends which
 scheduled run reads a table: one `reads` field, and a windowed table may
 wait for the weekly audit.
+[0100](0100-keep-audit-starts-on-custom-calendars.md) amends
+audit timing and pauses.
 [0104](0104-allow-quarter-hourly-and-half-hourly-refreshes.md)
 adds `every_30_minutes` to the sub-daily refresh cadences.
 

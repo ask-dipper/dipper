@@ -268,3 +268,33 @@ describe("toolkit_warehouse", () => {
     }
   });
 });
+
+test("restart refuses an invalid audit with the candidate image before replacing anything", () => {
+  const file = join(work, "client.yaml");
+  write(file, "sources: {orders: {schedule: {audits: {daily: {calendar: {rules: []}}}}}}\n");
+  const result = run(
+    "bash",
+    "-euo",
+    "pipefail",
+    "-c",
+    `
+    source "$0"
+    docker() {
+      echo "$*"
+      echo 'client.yaml: sources.orders.schedule.audits.daily.calendar.rules: enable a window' >&2
+      return 1
+    }
+    toolkit_check "$1" 8.2.0
+    echo replacing
+  `,
+    SCRIPT,
+    file,
+  );
+  expect(result.status).not.toBe(0);
+  expect(result.stdout).toContain("analytics-ingestion:8.2.0 check /etc/analytics/client.yaml");
+  expect(result.stdout).toContain(file);
+  expect(result.stderr).toContain("audits.daily.calendar.rules");
+  expect(result.stderr).toContain(file);
+  expect(result.stderr).toContain("Nothing was stopped");
+  expect(result.stdout).not.toContain("replacing");
+});

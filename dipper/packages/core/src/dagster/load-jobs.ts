@@ -6,6 +6,7 @@ import { listableLoads, placeOfLoad, reservedJob, type PipelineJobs } from "../l
 import type {
   Load,
   LoadRunner,
+  LocationFailure,
   LoadStart,
   Reloaded as ReloadOutcome,
   ReloadUntil,
@@ -15,7 +16,8 @@ import type { Ask } from "./ask.ts";
 import { scheduleIdOf } from "./as-schedule.ts";
 import { findJob, launch, launchAs, listJobs, listLocations, noLoad } from "./job-operations.ts";
 import type { Startable } from "./jobs.ts";
-import { Nullable } from "./reply.ts";
+import { LocationResult } from "./reply.ts";
+import { reasonOf } from "./run-logs.ts";
 import { RELOAD, SWITCH_OFF, SWITCH_ON } from "./queries.ts";
 
 const Switched = Type.Object({
@@ -26,13 +28,7 @@ const Reloaded = Type.Object({
   reloaded: Type.Object({
     __typename: Type.String(),
     message: Type.Optional(Type.String()),
-    locationOrLoadError: Nullable(
-      Type.Object({
-        __typename: Type.String(),
-        message: Type.Optional(Type.String()),
-        causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
-      }),
-    ),
+    locationOrLoadError: LocationResult,
   }),
 });
 
@@ -101,22 +97,6 @@ async function switchSchedule(
 }
 
 /**
- * Why a reload failed, in one line: the error the definitions raised, such as a client.yaml
- * setting Dipper Connectors refused, or else the first line of Dagster's message. Never a stack trace.
- */
-function reasonOf(
-  message: string | undefined,
-  causes: readonly { message: string }[] = [],
-): string {
-  const firstLine = (text: string | undefined) =>
-    text
-      ?.split("\n")
-      .map((line) => line.trim())
-      .find((line) => line !== "");
-  return firstLine(causes.at(-1)?.message) ?? firstLine(message) ?? "Dagster gave no reason.";
-}
-
-/**
  * Dagster answers a reload only once the code location has loaded every definition again, which
  * takes about 20 seconds on a client's ingestion location and longer behind another reload.
  */
@@ -174,10 +154,11 @@ async function readLoads(
   jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
   only: string | undefined,
+  failed?: (failure: LocationFailure) => void,
 ): Promise<Load[]> {
   if (only === undefined) {
     return listableLoads(
-      (await listJobs(ask, signal)).map(({ load }) => load),
+      (await listJobs(ask, signal, failed)).map(({ load }) => load),
       jobs,
     );
   }
@@ -191,7 +172,7 @@ async function readLoads(
  */
 export function loadsThrough(ask: Ask, readJobs?: ReadJobs): LoadRunner {
   return {
-    list: async (signal, only) => readLoads(ask, await readJobs?.(), signal, only),
+    list: async (signal, only, failed) => readLoads(ask, await readJobs?.(), signal, only, failed),
     locations: async (signal) => listLocations(ask, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {
       const job = await startableLoad(ask, load, await readJobs?.(), signal);

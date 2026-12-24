@@ -54,3 +54,9 @@ it("offers Cancel only on a run it can cancel", () => {
   rerender(show(START_ONLY_RUNS));
   expect(screen.queryByRole("button", { name: /Cancel/u })).toBeNull();
 });
+
+it("shows a failed location alongside a healthy load", async () => {
+  const message = "Dipper Connectors failed to load imports: timed out.";
+  await showLoads({ ...ACME_LOADS, failedLocations: [{ location: "imports", message }] });
+  expect(screen.getByText(message)).toBeTruthy();
+});
