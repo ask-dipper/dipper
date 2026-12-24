@@ -15,10 +15,31 @@ export function accessLost(error: unknown): boolean {
   return hasCode(error, "restricted") || hasCode(error, "not_found");
 }
 
+/** Counts the updates the page is making or reading. */
+export interface Updates {
+  readonly begin: () => void;
+  readonly end: () => void;
+  readonly active: () => boolean;
+}
+
+export function updateTracker(): Updates {
+  let running = 0;
+  return {
+    begin: () => {
+      running += 1;
+    },
+    end: () => {
+      running -= 1;
+    },
+    active: () => running > 0,
+  };
+}
+
 interface SourceAccess {
   readonly app: string;
   readonly api: Pick<Api, "getApp" | "getDraft">;
-
+  /** The page's own updates, which reach the server before the screen. */
+  readonly updates: Pick<Updates, "active">;
   readonly unavailable: (problem: { message: string; affected: string[] }) => void;
 }
 
@@ -47,28 +68,32 @@ function sameSources(before: Workbook, after: Workbook) {
 }
 
 /** Re-open as the current person, including any draft-only source. This checks links all the way
- * back to Cube. A changed result cannot authorize copying what used to be on screen. */
-async function check(api: SourceAccess["api"], app: string, workbook: Workbook) {
+ * back to Cube. */
+async function reopened(api: SourceAccess["api"], app: string): Promise<Workbook | undefined> {
   const latest = await api.getApp(app);
   if (!("layout" in latest) || !latest.workbook) {
-    return false;
+    return undefined;
   }
-  const book = latest.draft ? (await api.getDraft(app)).app?.workbook : latest.workbook;
-  return book !== undefined && sameSources(workbook, book);
+  return latest.draft ? (await api.getDraft(app)).app?.workbook : latest.workbook;
 }
 
 export function useSourceAccess(
-  { app, api, unavailable }: SourceAccess,
+  { app, api, updates, unavailable }: SourceAccess,
   snapshot: () => Workbook,
 ): () => Promise<boolean> | undefined {
   const active = useRef(false);
   const linked = snapshot().sheets.some((sheet) => sheet.kind !== "sheet");
   const verify = useCallback(async () => {
     try {
-      if (await check(api, app, snapshot())) {
+      const before = snapshot();
+      const book = await reopened(api, app);
+      const matches = (shown: Workbook) => book !== undefined && sameSources(shown, book);
+      // A changed result cannot authorize copying what used to be on screen.
+      if (matches(before)) {
         return active.current;
       }
-      if (active.current) {
+      // The page's own update explains the change once it shows, or while it is on its way.
+      if (active.current && !updates.active() && !matches(snapshot())) {
         unavailable({
           message:
             "The source data changed. Reopen the spreadsheet to see the latest permitted values.",
@@ -88,7 +113,7 @@ export function useSourceAccess(
       }
     }
     return false;
-  }, [api, snapshot, app, unavailable]);
+  }, [api, snapshot, app, updates, unavailable]);
   const recheck = useCallback(() => {
     void verify();
   }, [verify]);
