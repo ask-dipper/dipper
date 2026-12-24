@@ -3,9 +3,10 @@ import { mkdir, rmdir, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { ifMissing } from "./files.ts";
 import { commitFiles, git, uncommittedFiles, withCleanIndex } from "./git.ts";
-import { replaceFile } from "./replace.ts";
+import { overwriteFile, replaceFile } from "./replace.ts";
 
 /** The file's previous and next contents, relative to the repo. */
 export interface FileChange {
@@ -68,12 +69,22 @@ export async function applyRepoChanges(
   }
 }
 
-async function restoreFile(path: string, before: string | undefined): Promise<void> {
+/**
+ * Whether the file is written in place. Dagster's containers mount client.yaml as a single file,
+ * and would keep the old one if a new file were renamed over it.
+ */
+const inPlace = (file: string): boolean => file === CLIENT_YAML;
+
+async function restoreFile(
+  repoDir: string,
+  { file, before }: Pick<FileChange, "file" | "before">,
+): Promise<void> {
+  const path = join(repoDir, file);
   if (before === undefined) {
     await unlink(path).catch(ifMissing(undefined));
   } else {
     await mkdir(dirname(path), { recursive: true });
-    await replaceFile(path, before);
+    await (inPlace(file) ? overwriteFile(path, before) : replaceFile(path, before));
   }
 }
 
@@ -113,7 +124,7 @@ type Undo = () => Promise<void>;
 /** Records only changes made under this lock: a write that fails leaves the file as it was. */
 async function put(repoDir: string, change: FileChange, undo: Undo[]): Promise<void> {
   const path = join(repoDir, change.file);
-  const restore = async () => restoreFile(path, change.before);
+  const restore = async () => restoreFile(repoDir, change);
   if (change.text === undefined) {
     await unlink(path);
     undo.push(restore);
@@ -130,8 +141,13 @@ async function put(repoDir: string, change: FileChange, undo: Undo[]): Promise<v
       await rmdir(firstCreated);
     });
   }
-  await replaceFile(path, change.text);
-  undo.push(restore);
+  if (inPlace(change.file)) {
+    undo.push(restore); // First, since a write in place can fail halfway through the file.
+    await overwriteFile(path, change.text);
+  } else {
+    await replaceFile(path, change.text);
+    undo.push(restore);
+  }
 }
 
 async function writeAllOrUndo(repoDir: string, changes: readonly FileChange[]): Promise<void> {
@@ -175,7 +191,7 @@ async function commitAllOrUndo(
     await commitFiles(repoDir, files, { author: person.email, message, index });
   } catch (error) {
     for (const { file, before } of changes) {
-      await restoreFile(join(repoDir, file), before);
+      await restoreFile(repoDir, { file, before });
       if (before === undefined) {
         await removeEmptyFolder(repoDir, file);
         if (index !== undefined) {
