@@ -74,23 +74,18 @@ TOOLKIT_HOOK = "{# toolkit hook #}"
 
 @dataclass(frozen=True)
 class KeptBuild:
-    """A copy of the last successful build's manifest, for dbt's ``--state``,
-    the toolkit models that build left out, and what dbt does not compare:
-    the nodes each node read and its tags, and each macro's SQL. ``loads``
-    is the load mark that build read for each source, ``day`` the date
-    in the reporting time zone when it read them, and ``unit_tests`` what
-    each of its unit tests said (ADR 0086). Only a build in the same namespace
-    compares where data tests write their failures (ADR 0093)."""
+    """The last successful build: the ``folder`` with a copy of its manifest,
+    for dbt's ``--state``, that ``manifest``, for what dbt does not compare,
+    and the toolkit models it left out. ``loads`` is the load mark it read for
+    each source, and ``day`` the date in the reporting time zone when it read
+    them (ADR 0086)."""
 
     folder: Path
     skipped: tuple[str, ...]
     invocation: str = ""
-    uncompared: Mapping[str, list[str]] = field(default_factory=dict[str, list[str]])
-    macros: Mapping[str, object] = field(default_factory=dict[str, object])
+    manifest: Mapping[str, object] = field(default_factory=lambda: {"nodes": {}})
     loads: Mapping[str, str] = field(default_factory=dict[str, str])
     day: str = ""
-    unit_tests: Mapping[str, object] = field(default_factory=dict[str, object])
-    failure_tables: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 def _folder(env: Mapping[str, str], namespace: str) -> Path | None:
@@ -190,30 +185,22 @@ def last_build(
         _ = shutil.copyfile(folder / MANIFEST, into / MANIFEST)
     except FileNotFoundError:
         return None
-    manifest = read_json(into / MANIFEST)
+    manifest = mapping(read_json(into / MANIFEST))
     invocation = _invocation(manifest)
     if built["invocation"] != invocation:
         return None
     now = settings(env, where)
     if built["settings"] != now or not comparable(now):
         return None
-    skipped = tuple(map(text, sequence(built["skipped_models"])))
-    uncompared, macros = _uncompared(manifest), _macro_sql(manifest)
     # A build kept before ADR 0086 has neither: it leaves no table in place.
     marks = mapping(built.get("loads") or {})
-    loads = {id_: text(mark) for id_, mark in marks.items()}
-    day = str(built.get("day") or "")
-    unit_tests = _unit_tests(manifest)
     return KeptBuild(
-        into,
-        skipped,
-        invocation,
-        uncompared,
-        macros,
-        loads,
-        day,
-        unit_tests,
-        failure_tables(manifest),
+        folder=into,
+        skipped=tuple(map(text, sequence(built["skipped_models"]))),
+        invocation=invocation,
+        manifest=manifest,
+        loads={id_: text(mark) for id_, mark in marks.items()},
+        day=str(built.get("day") or ""),
     )
 
 
@@ -286,7 +273,7 @@ def moved(manifest: object, kept: KeptBuild) -> set[str]:
     in ``kept``, as when a draft removes a model that shadowed a package's,
     or whose tags changed: dbt's ``state:modified`` compares neither."""
     now = _uncompared(manifest)
-    before = kept.uncompared
+    before = _uncompared(kept.manifest)
     return {id_ for id_, found in now.items() if before.get(id_, found) != found}
 
 
@@ -345,7 +332,7 @@ def same_macros(manifest: object, kept: KeptBuild) -> bool:
     """Whether every macro is as in ``kept``. A model may call a macro only
     while it builds, which dbt does not note, so a changed macro may change a
     model ``state:modified`` does not select."""
-    return _macro_sql(manifest) == kept.macros
+    return _macro_sql(manifest) == _macro_sql(kept.manifest)
 
 
 def _macro_sql(manifest: object) -> dict[str, object]:
@@ -445,7 +432,7 @@ def _unit_tests(manifest: object) -> dict[str, object]:
 
 def changed_unit_tests(manifest: object, kept: KeptBuild) -> set[str]:
     """The unit tests that are new or say something else than in ``kept``."""
-    before = kept.unit_tests
+    before = _unit_tests(kept.manifest)
     return {
         id_ for id_, test in _unit_tests(manifest).items() if before.get(id_) != test
     }

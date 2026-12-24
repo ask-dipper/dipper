@@ -28,6 +28,12 @@ def _manifest(adapter: str, *views: str) -> dict[str, object]:
     return {"metadata": {"adapter_type": adapter}, "nodes": nodes}
 
 
+def _kept_node(node: dict[str, object]) -> dbt_state.KeptBuild:
+    """A kept build whose ``model.p.t`` was ``node``."""
+    manifest = {"nodes": {"model.p.t": node}}
+    return dbt_state.KeptBuild(Path("state"), (), manifest=manifest)
+
+
 TYPES = tuple(f"resource_type:{kind}" for kind in dbt_state.NODE_TYPES)
 
 
@@ -110,11 +116,7 @@ def test_unchanged_views_leaves_out_views_with_a_clients_hook() -> None:
 
 def test_a_changed_macro_is_found() -> None:
     macros = {"macro.p.cents": {"macro_sql": "{{ x }} * 100"}}
-    kept = dbt_state.KeptBuild(
-        Path("state"),
-        (),
-        macros={"macro.p.cents": macros["macro.p.cents"]["macro_sql"]},
-    )
+    kept = dbt_state.KeptBuild(Path("state"), (), manifest={"macros": macros})
 
     changed = {"macro.p.cents": {"macro_sql": "{{ x }} * 1000"}}
 
@@ -163,9 +165,7 @@ def test_draft_changes_builds_from_a_node_that_reads_another_node() -> None:
     reads = {"depends_on": {"nodes": ["model.p.a"]}}
     manifest["nodes"] = {**nodes, "model.p.t": {**mapping(nodes["model.p.t"]), **reads}}
     # The kept build read the client's model of that name, since removed.
-    kept = dbt_state.KeptBuild(
-        Path("state"), (), uncompared={"model.p.t": ["model.client.a"]}
-    )
+    kept = _kept_node({"depends_on": {"nodes": ["model.client.a"]}})
 
     found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.a"])
 
@@ -176,7 +176,7 @@ def test_draft_changes_builds_from_a_node_whose_tags_changed() -> None:
     manifest = _manifest("duckdb")
     nodes = mapping(manifest["nodes"])
     manifest["nodes"] = {"model.p.t": {**mapping(nodes["model.p.t"]), "tags": ["b"]}}
-    kept = dbt_state.KeptBuild(Path("state"), (), uncompared={"model.p.t": ["tag:a"]})
+    kept = _kept_node({"tags": ["a"]})
 
     found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
 
@@ -202,8 +202,8 @@ def test_draft_changes_builds_the_path_from_every_connection_to_a_moved_node() -
         "model.p.t": {**mapping(nodes["model.p.t"]), **reads},
     }
     manifest["parent_map"] = {"model.p.t": ["model.p.union", "model.p.a"]}
-    parents = {"model.p.t": ["model.p.union", "model.client.a"]}
-    kept = dbt_state.KeptBuild(Path("state"), (), uncompared=parents)
+    parents = ["model.p.union", "model.client.a"]
+    kept = _kept_node({"depends_on": {"nodes": parents}})
 
     found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
 
