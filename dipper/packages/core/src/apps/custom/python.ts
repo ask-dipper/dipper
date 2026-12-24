@@ -8,6 +8,7 @@ import { CommandError } from "../../errors.ts";
 import { sandboxUnavailableError } from "../../sandbox/unavailable.ts";
 import { LIMITS, type Limits } from "../../sandbox/limits.ts";
 import { calculationTurn } from "../../sandbox/turns.ts";
+import { functionsUsedBy } from "../../functions/library.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPythonResult } from "./schema.ts";
 
@@ -121,8 +122,17 @@ export async function runCustomPython(
   if (Buffer.byteLength(inputJson, "utf8") > MAX_INPUT_BYTES) {
     throw new CommandError("invalid_input", "Python function input exceeds the 256 KB limit.");
   }
+  const name = `apps.${input.app}.${fnName}`;
+  const used = await functionsUsedBy(context, source, { from: name, draft: input.draft === true });
+  if (used.reads) {
+    throw new CommandError(
+      "invalid_input",
+      `${path} uses a function that reads through Dipper, which an app's Python can't. Run a dataset and pass its rows in.`,
+    );
+  }
   const finished = await calculationTurn(context.sandbox, context.person.email, {
     code: buildPythonHarness(source, inputJson, fnName),
+    functions: used.sources,
     call: denyAllCalls,
     signal: context.signal,
     limits: PYTHON_LIMITS,

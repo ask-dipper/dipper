@@ -15,6 +15,10 @@ import { parsedJson } from "../json.ts";
 /** What one run is asked to do. */
 export interface Talk {
   readonly code: string;
+  /** The source of each saved function the script uses, by name (concept/functions.md). */
+  readonly functions?: Readonly<Record<string, string>> | undefined;
+  /** What the script starts with, as JSON, such as a function's tables. */
+  readonly given?: unknown;
   /** Runs one command the script calls, as the person. The signal fires when the run stops. */
   readonly call: (
     name: string,
@@ -91,7 +95,8 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
   const calls: { command: string; ok: boolean }[] = [];
   let bytesIn = 0;
   try {
-    child.stdin.write(`${JSON.stringify({ code: talk.code })}\n`);
+    const { code, functions, given } = talk;
+    child.stdin.write(`${JSON.stringify({ code, functions, given })}\n`);
     for await (const line of linesOf(child.stdout, limits.bytesOut)) {
       const message = parseLine(line);
       if ("done" in message) {

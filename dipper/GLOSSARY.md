@@ -157,8 +157,12 @@ Defined in the Cube model or the governed component library, and so trusted on e
 _Avoid_: official, certified, modeled (for components)
 
 **Analysis**:
-A result computed by code beyond a query, labeled Analysis: a fixed statistics command, or a script in the sandbox.
-_Avoid_: calling statistics results governed
+A result computed by code beyond a query, labeled Analysis: a function, or a script in the sandbox.
+_Avoid_: calling a function's results governed
+
+**Function**:
+Saved Python that takes data and returns data in a known shape: one Dipper ships, one the workspace shares, or one app's own.
+_Avoid_: statistic, method, stats command
 
 ## Apps
 

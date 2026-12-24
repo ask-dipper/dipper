@@ -1,7 +1,8 @@
 // draft.get, draft.list, draft.discard, draft.check, draft.check.get, draft.preview, and
 // draft.publish: one set of commands for
 // every kind of versioned draft, a new metric's, segment's, dimension's, cube's, or Cube view's,
-// who sees a cube, what is known of its columns, a dbt model's, snapshot's, or seed's, and a pipe's (concept/edit-lifecycle.md). Each kind's module says
+// who sees a cube, what is known of its columns, a dbt model's, snapshot's, or seed's, a pipe's, and
+// a function's (concept/edit-lifecycle.md). Each kind's module says
 // how its drafts are kept, checked, previewed, and published (drafts/kind.ts). An app's draft has its own
 // commands (app-drafts.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
@@ -27,6 +28,7 @@ import { publishDraftBatch } from "./model-batch.ts";
 import { Planned } from "./model-drafts.ts";
 import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY as AUTHORS_ONLY } from "./roles.ts";
+import { functionKind } from "./function-drafts.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
 
@@ -45,6 +47,7 @@ export const KINDS: readonly KeptKind[] = [
   dbtProjectKind,
   dbtSeedKind,
   pipeKind,
+  functionKind,
 ];
 
 /** Plain-English labels and batch flags for every registered draft kind. */
@@ -69,16 +72,21 @@ const Kind = Type.Enum(
 
 const Name = Type.String({
   description:
-    "What the draft is kept by: a metric's, segment's, or dimension's name in queries such as orders.big_orders, a cube's, view's, dbt model's, dbt snapshot's, or dbt seed's name, or a pipe's.",
+    "What the draft is kept by: a metric's, segment's, or dimension's name in queries such as orders.big_orders, a cube's, view's, dbt model's, dbt snapshot's, or dbt seed's name, a pipe's, or a function's such as workspace.ltv.",
 });
 
 const Named = Type.Object({ kind: Kind, name: Name }, { additionalProperties: false });
 
-const ONLY = "Developers and Dipper's support account only, and admins too for who sees a cube.";
+const ONLY =
+  "Developers and Dipper's support account only, and admins too for who sees a cube and for functions.";
+
+/** An editor reads and discards the functions they drafted, so these take an editor. */
+const OWN = `${ONLY} An editor may too, for a function they drafted.`;
 
 /** Who may see a kind's drafts. */
 const gateOf = (kind: KeptKind) => ({
   ...FOR_AUTHORS,
+  ...(kind.editors === true ? { role: "editor" as const } : {}),
   ...(kind.orAdmin === true ? { orAdmin: true as const } : {}),
 });
 
@@ -106,11 +114,12 @@ const Listed: TSchema = Type.Array(Type.Union(KINDS.map((each) => each.Listed)))
 
 const draftGet = defineCommand({
   name: "draft.get",
-  description: `Returns one draft nobody has published yet: its definition as its draft command took it, who last changed it and when, and its version. ${ONLY}`,
+  description: `Returns one draft nobody has published yet: its definition as its draft command took it, who last changed it and when, and its version. ${OWN}`,
   input: Named,
   output: Kept,
   effects: "read",
   ...FOR_AUTHORS,
+  role: "editor",
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders" },
   run: async ({ kind, name }, context) => ({
@@ -120,11 +129,12 @@ const draftGet = defineCommand({
 
 const draftList = defineCommand({
   name: "draft.list",
-  description: `Lists the drafts nobody has published yet, of one kind, or of every kind the person may see when kind is left out: each one's kind and name, its title, or its description for a dbt model, a dbt snapshot, a dbt seed, or a pipe, who last changed it and when, and its version. ${ONLY}`,
+  description: `Lists the drafts nobody has published yet, of one kind, or of every kind the person may see when kind is left out: each one's kind and name, its title, or its description for a dbt model, a dbt snapshot, a dbt seed, or a pipe, a function's summary, who last changed it and when, and its version. ${OWN}`,
   input: Type.Object({ kind: Type.Optional(Kind) }, { additionalProperties: false }),
   output: Listed,
   effects: "read",
   ...FOR_AUTHORS,
+  role: "editor",
   orAdmin: true,
   run: async ({ kind }, context) => {
     const kinds =
@@ -138,7 +148,7 @@ const draftList = defineCommand({
 
 const draftDiscard = defineCommand({
   name: "draft.discard",
-  description: `Removes a draft at the version you read and returns what it held. Nothing published changes. A dbt model's, a dbt snapshot's, a dbt seed's, or a pipe's draft takes its checks with it: a check of it still queued or running stops first, then the branch its checks committed to is deleted, and Dipper Connectors' dbt_check_drop or source_check_drop deletes the scratch build they left. Where that drop didn't start, or the branch wasn't deleted, dropProblem says why and the scratch build stays until a drop of it runs. A pipe's key stays set until source.key.remove. ${ONLY}`,
+  description: `Removes a draft at the version you read and returns what it held. Nothing published changes. A dbt model's, a dbt snapshot's, a dbt seed's, or a pipe's draft takes its checks with it: a check of it still queued or running stops first, then the branch its checks committed to is deleted, and Dipper Connectors' dbt_check_drop or source_check_drop deletes the scratch build they left. Where that drop didn't start, or the branch wasn't deleted, dropProblem says why and the scratch build stays until a drop of it runs. A pipe's key stays set until source.key.remove. ${OWN}`,
   input: Type.Object(
     { ...Named.properties, version: ReadVersion },
     { additionalProperties: false },
@@ -146,6 +156,7 @@ const draftDiscard = defineCommand({
   output: Kept,
   effects: "write",
   ...FOR_AUTHORS,
+  role: "editor",
   orAdmin: true,
   run: async ({ kind, name, version }, context) => ({
     result: await kindOf(context, kind, name).discard(context, { name, expected: version }),
@@ -290,7 +301,7 @@ const BatchPublishResult = Type.Object({
 
 const draftPreview = defineCommand({
   name: "draft.preview",
-  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} Use draft.query to split or filter open Cube drafts by dimensions, dates, or filters. A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A review of a cube's columns returns what it records, what was recorded before, and what Cube counts in each column: the rows with a value and, for a unique one, its distinct values. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension and a pipe have no preview: draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
+  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} Use draft.query to split or filter open Cube drafts by dimensions, dates, or filters. A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A review of a cube's columns returns what it records, what was recorded before, and what Cube counts in each column: the rows with a value and, for a unique one, its distinct values. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension, a pipe, and a function have no preview: function.run with draft tries a function, draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
   input: stepInput(Named.properties, "preview"),
   output: outputs("preview"),
   effects: "read",
@@ -302,7 +313,7 @@ const draftPreview = defineCommand({
 
 const draftPublish = defineCommand({
   name: "draft.publish",
-  description: `Publishes one draft, or several related metric, segment, and dimension drafts together in one commit via drafts, at the version the person saw in draft.preview, commits the change as the person, and removes the draft. ${ONLY} Every kind but a dbt model, a dbt snapshot, a dbt seed, and a pipe is run by Cube first, from a draft the live model never holds: if it can't run, or a new cube's key repeats, nothing is saved and the draft stays. A metric, segment, dimension, or Cube view by the name of one the model has changes it in place: only the lines the draft changes are rewritten, the same groups see it unless the draft names groups, and everything that uses it, which the draft lists under uses, shows the change. A cube is added as a new file and never changes one that is there. Who sees a cube rewrites only the cube's access policy, and what uses the cube shows nothing from it to people who no longer see it. A review of a cube's columns rewrites only the cube's meta, and is refused when a column it calls unique repeats. A dbt model needs a passed draft.check of this version, takes its check's branch and scratch build with it, and starts dbt_build, so the model reaches the tables people read. A dbt snapshot does the same, and the builds after it record its history. A dbt seed does the same, committing its CSV and its YAML, and the build loads its table. A pipe needs pii, its key set for its hosts, and a check of this version that loaded: it commits pipes/<pipe>.yaml, with pipes/<pipe>.py when a resource names a Python function, and the pipe's dbt source, so a staging model reads a table with source('<pipe>', '<table>'); lists it under pipes in client.yaml with its schedule off, which load.cadence.set changes; has Dagster load it into raw_<pipe>; and takes its check's branch and scratch dataset with it. For any of these four, once the commit lands the publish stands: dropProblem says why a check's scratch build or branch stays, where its drop didn't start. A dbt model, a dbt snapshot, a dbt seed, and a pipe need the version.`,
+  description: `Publishes one draft, or several related metric, segment, and dimension drafts together in one commit via drafts, at the version the person saw in draft.preview, commits the change as the person, and removes the draft. ${ONLY} A function is written to functions/<name>.py, once the functions it uses are published, and a change reaches every app and function that uses it. Every other kind but a dbt model, a dbt snapshot, a dbt seed, and a pipe is run by Cube first, from a draft the live model never holds: if it can't run, or a new cube's key repeats, nothing is saved and the draft stays. A metric, segment, dimension, or Cube view by the name of one the model has changes it in place: only the lines the draft changes are rewritten, the same groups see it unless the draft names groups, and everything that uses it, which the draft lists under uses, shows the change. A cube is added as a new file and never changes one that is there. Who sees a cube rewrites only the cube's access policy, and what uses the cube shows nothing from it to people who no longer see it. A review of a cube's columns rewrites only the cube's meta, and is refused when a column it calls unique repeats. A dbt model needs a passed draft.check of this version, takes its check's branch and scratch build with it, and starts dbt_build, so the model reaches the tables people read. A dbt snapshot does the same, and the builds after it record its history. A dbt seed does the same, committing its CSV and its YAML, and the build loads its table. A pipe needs pii, its key set for its hosts, and a check of this version that loaded: it commits pipes/<pipe>.yaml, with pipes/<pipe>.py when a resource names a Python function, and the pipe's dbt source, so a staging model reads a table with source('<pipe>', '<table>'); lists it under pipes in client.yaml with its schedule off, which load.cadence.set changes; has Dagster load it into raw_<pipe>; and takes its check's branch and scratch dataset with it. For any of these four, once the commit lands the publish stands: dropProblem says why a check's scratch build or branch stays, where its drop didn't start. A dbt model, a dbt snapshot, a dbt seed, and a pipe need the version.`,
   input: Type.Union([
     stepInput({ ...Named.properties, version: ReadVersion }, "publish"),
     BatchPublish,

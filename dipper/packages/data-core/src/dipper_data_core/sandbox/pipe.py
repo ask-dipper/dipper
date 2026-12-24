@@ -16,9 +16,12 @@ class _Message(BaseModel):
 
 
 class Start(_Message):
-    """Dipper's first line: the script to run."""
+    """Dipper's first line: the script to run, the functions it uses, and what it is given."""
 
     code: str
+    # The source of each saved function the script may use, by name.
+    functions: dict[str, str] = {}
+    given: JsonValue = None
 
 
 class Failure(_Message):

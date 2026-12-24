@@ -39,7 +39,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   ...cliTask("query", {
     discover: "Find the metrics and dimensions that match words in a question.",
     query: "Ask the Cube model for numbers.",
-    stats: "Analyze relationships, trends, anomalies, differences, and customer groups.",
+    function:
+      "Run Python functions over governed data, from trends to customer groups, and save your own.",
     dataset: "Run an app's datasets with input values.",
     export: "Export apps and datasets as files.",
     answer: "Show a chart or table in the chat as the answer.",
@@ -232,7 +233,8 @@ const browser: Ready = ({ surface, webUrl }) =>
 
 /** What a command, or every command of a group, needs the workspace to have configured. */
 const NEEDS: ReadonlyMap<string, Ready> = new Map([
-  ["stats", sandbox],
+  ["function.run", sandbox],
+  ["function.draft", sandbox],
   ["code.run", sandbox],
   ["code.read", sandbox],
   ["source.pipe.test", sandbox],

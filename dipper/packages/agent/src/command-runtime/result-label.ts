@@ -11,10 +11,10 @@ export function resultName(callId: string): string {
   return `q${createHash("sha256").update(callId).digest("hex").slice(0, 5)}`;
 }
 
-/** The name of the nth query a code run showed, counting from 1, such as q3f9a1-2. */
+/** The name of the nth query a code run showed, or the nth table of a function, such as q3f9a1-2. */
 export const shownName = (run: string, n: number): string => `${run}-${String(n)}`;
 
-/** A result's name, and which of a code run's shown queries it means, if any. */
+/** A result's name, and which of its queries or tables it means, if any. */
 export function splitName(ref: string): { readonly run: string; readonly shown?: number } {
   const [run = "", n] = ref.split("-");
   return n === undefined ? { run } : { run, shown: Number(n) };
@@ -40,7 +40,7 @@ export function tableKindOf(command: string): TableKind | undefined {
   if (command === "answer.chart") {
     return "chart";
   }
-  return command.startsWith("stats.") ? "analysis" : undefined;
+  return command === "function.run" ? "analysis" : undefined;
 }
 
 /** An attribute value with its quotes and angle brackets escaped. */

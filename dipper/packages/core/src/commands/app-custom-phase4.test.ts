@@ -1,5 +1,7 @@
 // Tests for Phase 4 custom app runtime commands: on-demand Python execution (app.python.run)
 // and host-gated action preview/execution (app.custom.action.preview / app.custom.action.run).
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { CustomActionPreview, CustomPythonResult } from "../apps/custom/schema.ts";
@@ -16,18 +18,37 @@ const FORECAST_PY = `def run(params):
     return {"p50": params.get("discount", 15) * 100}
 `;
 
+const GROWTH_PY = `import dipper
+
+trend = dipper.function("builtins.stats.trend")
+
+
+def run(params):
+    return trend(params["rows"], "sales", "day")["summary"]
+`;
+const READS_PY = `import dipper
+
+latest = dipper.function("workspace.latest")
+
+
+def run(params):
+    return latest()
+`;
+
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
   await shareCustomApp(repo, {
     app: "winback-lab",
     title: "Winback Lab",
     capabilities: {
-      functions: ["forecast"],
+      functions: ["forecast", "growth", "reads"],
       actions: ["app.create"],
     },
     files: {
       "src/App.tsx": APP_TSX,
       "functions/forecast.py": FORECAST_PY,
+      "functions/growth.py": GROWTH_PY,
+      "functions/reads.py": READS_PY,
     },
   });
 });
@@ -47,6 +68,28 @@ const runAction = async (email: string, action: object) =>
   repo.run(email, "app.custom.action.run", { app: "winback-lab", ...action });
 
 describe("app.python.run", () => {
+  it("sends the shared functions its code uses, and refuses one that reads through Dipper", async () => {
+    let sent = "";
+    const sandbox = fakeSandbox(async (run) => {
+      sent = (await run.read()) ?? "";
+      run.write(doneLine({ answer: JSON.stringify({ output: "Growing." }) }));
+    });
+    expect(await runPython("sam@acme.com", { fn: "growth" }, { sandbox })).toMatchObject({
+      ok: true,
+      result: { output: "Growing." },
+    });
+    expect(sent).toContain("builtins.stats.trend");
+
+    await mkdir(join(repo.repoDir, "functions"), { recursive: true });
+    const reader = `"""The latest orders."""\nimport dipper\n\n\ndef run():\n    return dipper.query({})\n`;
+    await writeFile(join(repo.repoDir, "functions/latest.py"), reader);
+    const refusal: unknown = expect.stringContaining("reads through Dipper");
+    expect(await runPython("sam@acme.com", { fn: "reads" }, { sandbox })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: refusal },
+    });
+  });
+
   it("runs a declared Python function as a viewer and labels output Analysis", async () => {
     let sentCode = "";
     const sandbox = fakeSandbox(async (run) => {

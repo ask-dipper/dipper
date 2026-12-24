@@ -1,0 +1,168 @@
+"""A function's run: its source and tables come in on the pipe, and its parts go back."""
+
+import io
+import json
+from pathlib import Path
+
+from dipper_data_core.functions.runtime import MOST_ROWS, Given, Returned, execute
+from dipper_data_core.sandbox.bridge import run
+from dipper_data_core.sandbox.pipe import End
+from pydantic import JsonValue, TypeAdapter
+
+CODE = "from dipper_data_core.functions.runtime import main\nmain()\n"
+SALES = {
+    "columns": [
+        {"name": "orders.day", "title": "Day", "type": "time"},
+        {"name": "orders.sales", "title": "Sales", "type": "number"},
+        {"name": "orders.channel", "title": "Channel", "type": "string"},
+    ],
+    "values": [["2026-01-01T00:00:00.000", "2026-01-02T00:00:00.000"], [10, None], ["web", None]],
+}
+
+
+def _end(scratch: Path, name: str, functions: dict[str, str], **given: object) -> End:
+    start = {"code": CODE, "functions": functions, "given": {"name": name, **given}}
+    reader, writer = io.StringIO(json.dumps(start) + "\n"), io.StringIO()
+    run(reader, writer, scratch)
+    return End.model_validate_json(writer.getvalue().splitlines()[-1])
+
+
+def _run(scratch: Path, name: str, functions: dict[str, str], **given: object) -> Returned:
+    done = _end(scratch, name, functions, **given).done
+    assert done.error is None
+    assert done.answer is not None
+    return Returned.model_validate_json(done.answer)
+
+
+KINDS = """
+import numpy as np
+import pandas as pd
+
+RETURNS = {"rows": ["kind"]}
+
+def run(data: pd.DataFrame, times: int = 2):
+    return {
+        "summary": "Done.",
+        "warnings": ["Careful."],
+        "total": np.float64(data["orders.sales"].sum() * times),
+        "nothing": float("nan"),
+        "kinds": [str(kind) for kind in data.dtypes],
+        "rows": data.assign(kind="x", when=pd.NaT),
+    }
+"""
+
+
+def test_tables_arrive_typed_and_results_leave_by_kind(tmp_path: Path) -> None:
+    result = _run(
+        tmp_path,
+        "workspace.kinds",
+        {"workspace.kinds": KINDS},
+        tables={"data": SALES},
+        params={"times": 3},
+    )
+    assert (result.summary, result.warnings) == ("Done.", ["Careful."])
+    kinds = result.values["kinds"]
+    assert isinstance(kinds, list)
+    assert "datetime64" in str(kinds[0])
+    assert kinds[1:] == ["float64", "object"]
+    assert result.values["total"] == 30
+    assert result.values["nothing"] is None
+    rows = result.tables["rows"]
+    assert [column.type for column in rows.columns[:3]] == ["time", "number", "string"]
+    assert rows.rows[1]["orders.sales"] is None
+    assert rows.rows[1]["when"] is None
+
+
+def test_functions_call_each_other_and_the_ones_dipper_ships(tmp_path: Path) -> None:
+    double = "def run(x: int) -> int:\n    return x * 2\n"
+    pipeline = """
+import dipper
+import pandas as pd
+
+def run(x: int):
+    data = pd.DataFrame({"part": ["a", "a"], "when": ["1", "2"], "v": [x, 0]})
+    data["v"] = dipper.function("workspace.double")(data["v"])
+    change = dipper.function("builtins.stats.explain_change")
+    return change(data, value="v", part="part", period="when")
+"""
+    sources = {"workspace.double": double, "workspace.pipeline": pipeline}
+    result = _run(tmp_path, "workspace.pipeline", sources, params={"x": 4})
+    assert result.values["change"] == -8
+
+
+def _problem(scratch: Path, source: str, **given: object) -> str:
+    result = _run(scratch, "workspace.f", {"workspace.f": source}, **given)
+    assert result.problem is not None
+    return result.problem
+
+
+def test_arguments_that_do_not_fit_say_what_the_function_takes(tmp_path: Path) -> None:
+    source = "def run(days: int, name: str = 'x'):\n    return days\n"
+    problem = _problem(tmp_path, source, params={"days": "soon", "extra": 1})
+    assert "days: Input should be a valid integer" in problem
+    assert "extra: Unexpected keyword argument" in problem
+    assert "run(days: int, name: str = 'x')" in problem
+
+
+def test_what_a_function_returns_has_to_match_what_it_says(tmp_path: Path) -> None:
+    source = (
+        "import pandas as pd\nRETURNS = {'result': ['a', 'b']}\n"
+        "def run():\n    return pd.DataFrame({'a': [1]})\n"
+    )
+    assert "RETURNS lists b in result" in _problem(tmp_path, source)
+
+
+def test_a_function_that_did_not_come_along(tmp_path: Path) -> None:
+    source = "import dipper\ndef run():\n    return dipper.function('work' + 'space.g')()\n"
+    assert "Write its full name out" in _problem(tmp_path, source)
+    shipped = "import dipper\ndef run():\n    return dipper.function('builtins.stats.nope')()\n"
+    assert "Dipper ships no function named builtins.stats.nope" in _problem(tmp_path, shipped)
+
+
+def test_a_check_loads_the_file_without_running_it(tmp_path: Path) -> None:
+    source = "def run():\n    raise RuntimeError('ran')\n"
+    assert _run(tmp_path, "workspace.f", {"workspace.f": source}, check=True).problem is None
+    assert "has no run function" in _problem(tmp_path, "x = 1\n", check=True)
+
+
+def test_a_mistake_in_the_file_shows_its_line(tmp_path: Path) -> None:
+    error = _end(tmp_path, "workspace.f", {"workspace.f": "def run():\n    return 1 / 0\n"})
+    assert error.done.error is not None
+    assert 'File "workspace.f.py", line 2, in run' in error.done.error
+    assert "ZeroDivisionError" in error.done.error
+    assert "runtime.py" not in error.done.error
+
+
+def test_a_file_that_is_not_python_is_shown_where_it_breaks(tmp_path: Path) -> None:
+    error = _end(tmp_path, "workspace.f", {"workspace.f": "def run():\n    boom(\n"})
+    assert error.done.error is not None
+    assert 'File "workspace.f.py", line 2' in error.done.error
+    assert "runtime.py" not in error.done.error
+
+
+def test_a_long_table_comes_back_in_part_and_says_so(tmp_path: Path) -> None:
+    source = "import pandas as pd\ndef run():\n    return pd.DataFrame({'a': range(10_500)})\n"
+    result = _run(tmp_path, "workspace.f", {"workspace.f": source})
+    assert len(result.tables["result"].rows) == MOST_ROWS
+    assert "10,500 rows" in result.warnings[0]
+
+
+def test_a_built_in_runs_from_its_name_alone(tmp_path: Path) -> None:
+    result = _run(
+        tmp_path,
+        "builtins.stats.trend",
+        {},
+        tables={"data": SALES},
+        params={"value": "orders.sales", "time": "orders.day"},
+    )
+    assert result.problem == (
+        "orders.sales has rows with no value. Filter them out, or choose a longer period."
+    )
+
+
+def test_dipper_and_python_agree_on_what_a_run_sends_and_returns() -> None:
+    """The commands' own tests use the same file (packages/core/src/functions/run.test.ts)."""
+    file = Path(__file__).parent / "fixtures/function-contract.json"
+    contract = TypeAdapter(dict[str, JsonValue]).validate_json(file.read_text())
+    result = execute(Given.model_validate(contract["given"]))
+    assert result.model_dump(mode="json") == contract["returned"]

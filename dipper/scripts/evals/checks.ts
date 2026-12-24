@@ -402,7 +402,7 @@ function fetchedData(record: RunRecord) {
       command === "query.run" ||
       command === "dataset.run" ||
       command === "code.run" ||
-      command.startsWith("stats.") ||
+      command === "function.run" ||
       SHOWS.has(command),
   );
 }

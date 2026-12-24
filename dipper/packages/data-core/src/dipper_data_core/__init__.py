@@ -1,1 +1,1 @@
-"""Dipper's statistics methods, and the `dipper` module code runs import."""
+"""Dipper's saved functions, and the `dipper` module code runs import."""
