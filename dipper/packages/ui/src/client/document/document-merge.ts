@@ -72,17 +72,29 @@ export interface Removal {
   readonly after: Blocks;
 }
 
+/** A block that a refusal puts back, with the one above it and the joined words of both. */
+interface Join {
+  readonly over: string;
+  readonly whole: string;
+  readonly end: string;
+}
+
 /** Whether a split took the end of the joined words out of the block above and into this one. */
-function splitOff(whole: string, end: string, above: string, part: string): boolean {
+function isSplitOff({ over, whole, end }: Join, above: string, part: string): boolean {
   const wasJoined = end !== "" && whole.includes(end);
-  // While the block above still has them all, the refusal takes the end out of it.
-  const isCut = wasJoined && !above.includes(whole);
-  return isCut && (part.includes(end) || (above + part).includes(whole));
+  // Only while the block above loses nothing more when the join is taken back.
+  const isWhole = editAgain(over, whole, above) === above;
+  return wasJoined && isWhole && (part.includes(end) || (above + part).includes(whole));
 }
 
 /** The split-off block as the one the server kept, in the type picked for it since, if any. */
-const asKept = (part: DocumentBlock, kept: DocumentBlock): DocumentBlock =>
-  part.type === "text" ? withWords(kept, part.text) : { ...part, id: kept.id };
+function asKept(above: DocumentBlock, part: DocumentBlock, kept: DocumentBlock): DocumentBlock {
+  const isList = above.type === "bullet" || above.type === "numbered";
+  // Splitting a list item makes another one, and splitting any other block makes a paragraph.
+  return part.type === (isList ? above.type : "text")
+    ? withWords(kept, textOf(part))
+    : { ...part, id: kept.id };
+}
 
 /** The block on the page that a split made below another one, if neither list has it. */
 function newBelow(id: string | undefined, page: Blocks, known: Blocks) {
@@ -98,24 +110,24 @@ function newBelow(id: string | undefined, page: Blocks, known: Blocks) {
  * joined blocks again leaves the second one's words in a new block, and they would show twice.
  */
 export function splitAgain(
-  server: Blocks,
+  restored: Blocks,
   { before, after }: Removal,
   page: Blocks,
 ): ReadonlyMap<string, DocumentBlock> {
-  const [theirs, joined, mine] = [byId(server), byId(after), byId(page)];
+  const [theirs, joined, mine] = [byId(restored), byId(after), byId(page)];
   const back = new Map<string, DocumentBlock>();
   for (const [index, gone] of before.entries()) {
     const kept = joined.has(gone.id) || mine.has(gone.id) ? undefined : theirs.get(gone.id);
-    const split = newBelow(before[index - 1]?.id, page, [...server, ...after]);
+    const split = newBelow(before[index - 1]?.id, page, [...restored, ...after]);
     if (kept === undefined || split === undefined) {
       continue;
     }
     const { above, part } = split;
-    const whole = textOf(joined.get(above.id));
-    const end = textOf(gone);
+    const [over, whole] = [textOf(theirs.get(above.id)), textOf(joined.get(above.id))];
+    const join = { over, whole, end: textOf(gone) };
     // Someone else's words in the block that was put back stay beside the ones on the page.
-    if (textOf(kept) === end && splitOff(whole, end, textOf(above), textOf(part))) {
-      back.set(part.id, asKept(part, kept));
+    if (textOf(kept) === join.end && isSplitOff(join, textOf(above), textOf(part))) {
+      back.set(part.id, asKept(above, part, kept));
     }
   }
   return back;

@@ -1,6 +1,6 @@
 // Tests for typing in a document while saves, refusals, and other people's edits come back.
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 import { sampleApi } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -446,10 +446,29 @@ describe("typing in a document while the server answers", () => {
     ]);
   });
 
-  it("shows only the saved blocks when nobody is writing on the blank paragraph", async () => {
+  it("keeps a menu open on the blank paragraph when someone else adds the first block", async () => {
     const { serve } = open([]);
+    const [id] = caret();
+    caretIn(id);
+    press("/");
+    expect(screen.getByRole("listbox")).toBeDefined();
     await serve([text("theirs", "Theirs")]);
-    expect(lines()).toEqual(["text: Theirs"]);
+    fireEvent.click(screen.getByRole("option", { name: /Bulleted list/ }));
+    type("Mine");
+    expect(lines()).toEqual(["text: Theirs", "bullet: Mine"]);
+  });
+
+  it("keeps words in a joined block that was edited before the join is refused", async () => {
+    const { settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    caretIn("a", 3);
+    type(", ");
+    caretIn("a");
+    press("Enter");
+    type("Two more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One,", "text: Two more", "text: Two"]);
   });
 
   it("saves nothing for the blank paragraph an empty document opens on", async () => {

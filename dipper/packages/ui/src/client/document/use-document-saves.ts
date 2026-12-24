@@ -17,7 +17,7 @@ import {
   wordsOf,
   type Removal,
 } from "./document-merge.ts";
-import { blocksOf, idOf } from "./document-schema.ts";
+import { blocksOf } from "./document-schema.ts";
 
 const SAVE_DELAY_MS = 600;
 
@@ -117,7 +117,7 @@ class SaveQueue {
   private removal: Removal | undefined;
   /** Blocks whose words were refused together, to send each on its own. */
   private apart: readonly string[] = [];
-  /** The blank paragraph kept to write on below blocks that someone else added to an empty page. */
+  /** The blank line kept below the blocks that someone else added to an empty page. */
   private line: string | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -147,15 +147,15 @@ class SaveQueue {
     return this.blankLine() === undefined ? blocks : blocks.slice(0, -1);
   }
 
-  /** The blank line, while the caret waits in it, so typing never goes on in someone else's block. */
-  private lineInUse(): readonly DocumentBlock[] {
-    const { editor } = this.options;
-    const { $head } = editor.state.selection;
+  /**
+   * The blank line of a page that opened empty, which stays below what someone else adds. The caret
+   * or a menu may be on it, and would otherwise go on in their block.
+   */
+  private keepLine(): readonly DocumentBlock[] {
     const line = this.blankLine();
     // A clear that was refused puts back the person's own blocks, which need no line below them.
     const wasEmpty = this.sent.length === 0 || this.line !== undefined;
-    const isHere = editor.isFocused && $head.depth > 0 && idOf($head.node(1)) === line?.id;
-    const kept = wasEmpty && isHere ? [line] : [];
+    const kept = wasEmpty && line !== undefined ? [line] : [];
     this.line = kept[0]?.id;
     return kept;
   }
@@ -201,7 +201,7 @@ class SaveQueue {
     }
     // The server writes a block's fields in its own order, which is no change.
     if (!Value.Equal(next, mine)) {
-      const blocks = [...next, ...this.lineInUse()];
+      const blocks = [...next, ...this.keepLine()];
       editor.view.dispatch(showBlocks(editor.state, blocks, renamed));
       clearHistory(editor);
       onOutside();
@@ -211,7 +211,9 @@ class SaveQueue {
   /** The blocks that a refused join puts back, where the person split them again. */
   private renamed(server: Blocks, page: Blocks): ReadonlyMap<string, DocumentBlock> {
     const removal = this.refused?.removal;
-    return removal === undefined ? new Map() : splitAgain(server, removal, page);
+    return removal === undefined
+      ? new Map()
+      : splitAgain(mergeBlocks(server, this.sent, removal.before), removal, page);
   }
 
   /** The server's blocks with what the person did on a page, less what the server refused. */

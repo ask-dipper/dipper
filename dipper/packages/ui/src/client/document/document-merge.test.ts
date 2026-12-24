@@ -67,6 +67,24 @@ describe("splitAgain", () => {
     }
   });
 
+  it("leaves a new block alone when the joined words were edited but not split", () => {
+    const edited = [text("a", "One, Two"), text("n", "Two more")];
+    expect(splitAgain(before, removal, edited).size).toBe(0);
+  });
+
+  it("gives back the type of a block that was joined into a list item and split off", () => {
+    const item = (id: string, words: string): DocumentBlock => ({
+      id,
+      type: "bullet",
+      text: words,
+    });
+    const list = [item("a", "One"), text("b", "Two")];
+    const joined = { before: list, after: [item("a", "OneTwo")] };
+    expect([...splitAgain(list, joined, [item("a", "One"), item("n", "Two")])]).toEqual([
+      ["n", text("b", "Two")],
+    ]);
+  });
+
   it("leaves a new block alone below one that was removed without a join", () => {
     const removed = { before, after: [text("a", "One")] };
     expect(splitAgain(before, removed, page).size).toBe(0);
