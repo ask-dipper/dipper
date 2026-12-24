@@ -62,7 +62,8 @@ naming them.
 - **Explore lineage:** On any layer, switch the view toggle to **lineage** to
   map how Raw tables, Staging, Intermediate, Models, Cubes, Apps, Alerts and
   Home connect. Toggle **Connected only** vs. **Whole stack**, search with
-  **Filter across layers…**, or turn on **Freshness** to highlight stale or
+  **Filter connected items…** (**Filter the whole stack…** in the wider view),
+  or turn on **Freshness** to highlight stale or
   failed sources and everything downstream of them. Click any node to open its
   bottom inspector, then choose **Focus here** to recenter the map on it.
 - **Publish or discard drafts:** Cubes or models with unpublished drafts show a

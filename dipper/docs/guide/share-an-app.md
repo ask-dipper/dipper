@@ -34,9 +34,9 @@ open the app takes an editor who can edit it, or an admin.
 ## Send a fixed copy
 
 Choose the **Export** (download) icon beside the filters and pick **Download
-PNG** or **Download PDF** for the whole app. To export a single chart, use that
-chart’s own **Export** icon and choose **CSV** for the underlying rows or
-**PNG** for the image. In chat, open an answer’s **…** menu and choose
+PNG** or **Download PDF** for the whole app. To export a single chart, open
+its **…** menu and choose **Export CSV** for the underlying rows or **Export
+PNG** for the image. In chat, open an answer’s **…** menu and choose
 **Download CSV** or **Download PNG**.
 
 ## Before you share
