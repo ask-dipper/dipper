@@ -10,9 +10,6 @@ for smoke_service in ingestion transformations webserver daemon; do
         exit 1
     fi
 done
-for smoke_control in webserver daemon; do
-    compose exec -T "$smoke_control" python /opt/dagster/check-concurrency.py
-done
 # The fixture password matches DOCS_PASSWORD_HASH in .env.local.example.
 compose exec -T -e DOCS_SMOKE_PASSWORD=local-fixture-docs-password \
     webserver python /opt/dagster/smoke-dagster.py

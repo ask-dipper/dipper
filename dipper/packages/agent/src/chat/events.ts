@@ -7,7 +7,7 @@ import {
   type Conversation,
   type EntryRecord,
 } from "@earendil-works/pi-durable";
-import { commandsOn, pathOf, ViewOpened, ViewSet } from "@dipper/core";
+import { commandsOn, ViewSet, type ChatStep } from "@dipper/core";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
@@ -17,17 +17,14 @@ import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { fits, resultIn, textBlocks } from "../content/blocks.ts";
-import { shownOf, type Called } from "../conversations/shown.ts";
-import Type from "typebox";
+import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
+import { shownAfter, shownOf, type Called, type Ended } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
-import type { ImageRef } from "../browser.ts";
 import type { AgentEvent } from "../types.ts";
+import { CODE_RUN } from "../command-runtime/command-names.ts";
 
 const context = BACKGROUND_CONTEXT;
-
-/** The command that takes the person to a page, whose result the client follows. */
-const VIEW_OPEN = "view.open";
 
 /** The commands that change something. A page showing what one changed reads it again. */
 const WRITES = new Set(
@@ -40,26 +37,22 @@ type Listener = (event: AgentEvent) => void;
  * Whether a tool result entry is a success, and its text blocks: the command's result as JSON,
  * between the blocks of the label every result gets (command-runtime/result-label.ts).
  */
-function resultOf(entry: EntryRecord | undefined): {
-  ok: boolean;
-  blocks: string[];
-  image?: ImageRef;
-} {
+function resultOf(entry: EntryRecord | undefined): Ended {
   const message = entry?.model?.[0];
   if (entry === undefined || message?.role !== "toolResult") {
-    return { ok: false, blocks: [] };
+    return { ok: false, blocks: [], images: [] };
   }
-  // The result is the entry's first message, so its screenshot is the entry's first image.
-  const [image] = imageRefs(String(entry.id), message, 0);
+  // The result is the entry's first message, so its pictures are the entry's first images.
   return {
     ok: !message.isError,
     blocks: textBlocks(message.content),
-    ...(image === undefined || message.isError ? {} : { image }),
+    details: message.details,
+    images: imageRefs(String(entry.id), message, 0),
   };
 }
 
 /** The command that switches light and dark mode and changes the accent, which the client shows. */
-const VIEW_SET = "view.set";
+const VIEW_SET: ChatStep = "view.set";
 
 /** The mode and the accent a successful view.set call chose, from its result: either or both. */
 function choicesOf(blocks: readonly string[]): AgentEvent[] {
@@ -74,58 +67,13 @@ function choicesOf(blocks: readonly string[]): AgentEvent[] {
   return events;
 }
 
-/** The command that starts a new app's draft, which the client then opens. */
-const NEW_APP = new Set(["app.create", "app.copy"]);
-
-/** What a new draft result says of the new app: its id, and its title in the draft. */
-const Created = Type.Object({
-  id: Type.String(),
-  app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
-});
-
-/**
- * The page of the app a successful app creation or copy call made, so the person sees its draft without
- * looking for it (concept/chat.md#three-kinds-of-agent-action). Opening it publishes nothing.
- */
-function createdOf(blocks: readonly string[]): AgentEvent[] {
-  const created = resultIn(blocks, fits(Created))?.result;
-  if (created === undefined) {
-    return [];
-  }
-  const { id, app } = created;
-  return [
-    { type: "open", title: app?.title ?? id, path: pathOf({ page: "app", app: id }), app: id },
-  ];
-}
-
 /** What a successful call asks the client to do: go to a page, or show a mode or an accent. */
 function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
-  if (tool === VIEW_OPEN || tool === "app.workbook.create") {
-    return openedOf(blocks);
+  if (tool === VIEW_SET) {
+    return choicesOf(blocks);
   }
-  if (NEW_APP.has(tool)) {
-    return createdOf(blocks);
-  }
-  return tool === VIEW_SET ? choicesOf(blocks) : [];
-}
-
-/** Pages opened by view.open and newly created spreadsheets. */
-function openedOf(blocks: readonly string[]): AgentEvent[] {
-  const opened = resultIn(blocks, fits(ViewOpened))?.result;
-  if (opened === undefined) {
-    return [];
-  }
-  // The link is for the CLI and the external MCP. The chat client goes to the path.
-  const { title, path, app, inputs } = opened;
-  return [
-    {
-      type: "open",
-      title,
-      path,
-      ...(app === undefined ? {} : { app }),
-      ...(inputs === undefined ? {} : { inputs }),
-    },
-  ];
+  const opened = openedBy(tool, blocks);
+  return opened === undefined ? [] : [{ type: "open", ...opened }];
 }
 
 /**
@@ -140,22 +88,34 @@ function toolEvents(event: PiEvent, sources: Map<string, Called>): AgentEvent[] 
     return [{ type: "tool_start", callId: event.toolCallId, ...namesOf(called) }];
   }
   if (event.type === "tool_execution_end" && event.parentToolCallId === undefined) {
-    const { ok, blocks, image } = resultOf(event.entry);
-    const called = sources.get(event.toolCallId) ?? { tool: event.toolName };
-    const { tool } = called;
-    const end: AgentEvent = {
-      type: "tool_end",
-      callId: event.toolCallId,
-      tool,
-      ok,
-      ...(WRITES.has(tool) ? { wrote: true } : {}),
-      ...(ok ? shownOf(called, blocks) : {}),
-      ...(image === undefined ? {} : { image }),
-    };
-    sources.delete(event.toolCallId);
-    return ok ? [end, ...viewEvents(tool, blocks)] : [end];
+    return endEvents(event, sources);
   }
   return [];
+}
+
+type ToolEnd = Extract<PiEvent, { type: "tool_execution_end" }>;
+
+/** A call's end, then what it asks the client to do. */
+function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
+  const ended = resultOf(event.entry);
+  const { ok, blocks } = ended;
+  const called = sources.get(event.toolCallId) ?? { tool: event.toolName };
+  const { tool } = called;
+  const ran = tool === CODE_RUN ? scriptSteps(blocks) : undefined;
+  const end: AgentEvent = {
+    type: "tool_end",
+    callId: event.toolCallId,
+    tool,
+    ok,
+    ...(WRITES.has(tool) ? { wrote: true } : {}),
+    ...(ran === undefined ? {} : { changed: ran.changed }),
+    ...shownAfter(called, ended),
+  };
+  sources.delete(event.toolCallId);
+  if (ran?.opened !== undefined) {
+    return [end, { type: "open", ...ran.opened }];
+  }
+  return ok ? [end, ...viewEvents(tool, blocks)] : [end];
 }
 
 /**

@@ -98,7 +98,10 @@ Every source also needs:
   read, or not only, gets a rule in `reads` saying whether the daily or the
   weekly audit reads it
   ([ADR 0089](../../../docs/adrs/0089-let-a-table-say-which-scheduled-run-reads-it.md));
-  never add a field for one table's case. The source reads its settings with
+  never add a field for one table's case. A lookup the source offers beside
+  its loads, such as the tabs of a spreadsheet, is a
+  `kit.source_job.SourceJob` in `jobs`, which `defs/source_jobs.py` runs and
+  `contract.json` lists under `source_jobs`. The source reads its settings with
   `kit.runtime.read_settings` and opens no pipeline: `kit.windowed.load`
   opens `kit.windowed.pipeline(source.name, env)` and writes through
   `kit.writes.open_writes` (see [Write policy](#write-policy)).
@@ -186,15 +189,24 @@ and then through the `Writes.run` it returns, never through dlt's
   pending and retryable instead of counted as loaded.
 - Pending packages. dlt's `run` loads a pending package and skips the data it
   was given. A load finishes the package first. `Writes.run` refuses to write
-  while a package is pending.
+  while a package is pending. If dlt published only the first extract but
+  hadn't saved the default schema yet, it cannot normalize that extract.
+  The loader checks that the saved state still matches the pre-read snapshot,
+  removes the interrupted local schema save, moves that extract out of the
+  queue in one rename and reads again.
   A package the destination will never accept, such as one whose schema
   change the warehouse refuses, fails every later run before the source is
-  read. Discard it by hand with dlt's
+  read. Only if the data can be read again, discard that rejected package with
   `dlt pipeline --pipelines-dir <state root>/<source>/<environment> <name> abort-packages`
   (`--list-pipelines` names the pipeline), then run again. The next run
-  reads the source again, so nothing is lost.
+  reads the source again.
 - Payload files. A loaded package keeps no job files, because several sources
   hold personal data. Failed and pending packages keep theirs for recovery.
-  Reopening with the writer lock also clears recognized, unpublished dlt
-  extraction scratch and finishes an interrupted handoff to a verified
-  normalized package. Unknown layouts stay in place for inspection.
+
+With exclusive access to the pipeline, `open_writes` also clears recognized
+unpublished extracts, retires a duplicate extract only after verifying its
+normalized package, and finishes deleting an interrupted empty merge. It
+leaves unknown scratch alone and stops on uncertain pending work. This
+exception for dlt's private folders belongs only to the shared writer
+([ADR 0099](../../../docs/adrs/0099-finish-interrupted-dlt-normalization.md)).
+Do not abort pending packages just because normalization was interrupted.

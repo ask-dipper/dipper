@@ -12,9 +12,12 @@ from typing import Literal
 # API reports, and that contract.json lists (ADR 0042). Reconciliation, history
 # and trial jobs carry no mark.
 STARTABLE = {"analytics/startable": "true"}
+# What kind of work a startable job does, for tools that list jobs. contract.json
+# publishes the tag and its values (ADR 0101).
 JOB_ROLE = "analytics/job-role"
 JobRole = Literal["load", "build", "lookup", "check", "maintenance"]
-# A successful run of this job loads raw data and can trigger a dbt build.
+# A successful run of this job loads raw data and can trigger a dbt build. Every
+# load carries this and the "load" role, for different readers (ADR 0101).
 LOADS_RAW = {"analytics/loads-raw": "true"}
 # The lane a run queues in (ADR 0057, ADR 0060). The run coordinator leaves a
 # place for a check of a draft: loads, history, reconciliation, dbt builds and

@@ -14,6 +14,9 @@ strict typing, formatting, dependency compatibility, and blocked sibling imports
 The `scaffold_check` job verifies non-root execution in an isolated run directory
 without a Docker socket.
 
+Before changing the dlt pin, verify the recovery assumptions and rerun
+all tests listed in [ADR 0099](../../docs/adrs/0099-finish-interrupted-dlt-normalization.md).
+
 The runtime and check images set `DLT_USE_JSON=simplejson` before importing
 dlt. Its dependency on orjson remains in the lockfile. The setting keeps
 [the affected parser](https://osv.dev/vulnerability/PYSEC-2026-4403)
@@ -155,14 +158,16 @@ tool can list the tagged jobs and build a run without knowing the toolkit.
 Every startable job also carries `analytics/job-role`, recorded as
 `startable_jobs.role_tag` in `contract.json`, with every role a job can have
 under `startable_jobs.role_values`. Use the role, not a job's name,
-schedule, dataset or queue lane, to tell a load from other work. A role alone
+schedule, dataset or queue lane, to tell a load from other work. A load also
+carries `analytics/loads-raw`, which the build after loads reads
+([ADR 0101](../../docs/adrs/0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md)). A role alone
 does not make a job startable. `raw_look` accepts a dataset only when a
 startable job with the `load` role names it.
 
 | Job role | Jobs |
 | --- | --- |
 | `load` | A client's published pipes and every source's load: `shopify_orders_load`, `loop_returns_load`, `roster_load`, `bigquery_<connection>_<table>_load`, `snowflake_<connection>_load`, and each kit source's job, such as `klaviyo_load` |
-| `lookup` | `raw_look` and `google_sheets_tabs`, which only read ([ADR 0055](../../docs/adrs/0055-look-at-a-raw-dataset-through-a-job.md), [ADR 0068](../../docs/adrs/0068-name-a-google-sheets-tab-by-its-id.md)) |
+| `lookup` | `raw_look`, and each job a source declares beside its loads (`defs/source_jobs.py`), such as `google_sheets_tabs`. They only read ([ADR 0055](../../docs/adrs/0055-look-at-a-raw-dataset-through-a-job.md), [ADR 0068](../../docs/adrs/0068-name-a-google-sheets-tab-by-its-id.md)) |
 | `check` | `source_check`, which loads a draft pipe's sample into its own `check_<name>` dataset when `ANALYTICS_CLIENT_REPO` is set ([pipes](docs/pipes.md)) |
 | `maintenance` | `source_drop`, below, `source_table_drop` for one table a connection no longer lists ([ADR 0071](../../docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)), `source_history_trim` for a confirmed date cutoff ([ADR 0065](../../docs/adrs/0065-trim-history-through-reviewed-named-jobs.md)), and `source_check_drop` for a pipe check's scratch dataset ([pipes](docs/pipes.md)) |
 | `maintenance` | `lake_move` and `lake_rollback`, which a DuckLake client has only when `DUCKLAKE_MOVE_BUCKET` is set: each copies and verifies the lake's files at the other storage location once its `confirm` setting is true ([lake move](../../docs/lake-move.md)) |

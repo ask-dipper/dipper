@@ -206,8 +206,14 @@ export const Load = Type.Object({
   ),
 });
 
+const LocationFailure = Type.Object({ location: Type.String(), message: Type.String() });
+export type LocationFailure = Static<typeof LocationFailure>;
+
 /** What load.list returns. */
-export const LoadList = Type.Object({ loads: Type.Array(Load) });
+export const LoadList = Type.Object({
+  loads: Type.Array(Load),
+  failedLocations: Type.Optional(Type.Array(LocationFailure)),
+});
 
 /** What load.schedule returns: the load as it stands once its schedule is switched. */
 export const SwitchedLoad = Type.Object({ load: Load });
@@ -275,7 +281,11 @@ export interface ReloadUntil {
 
 /** Lists and starts the stack's loads, and switches their schedules. */
 export interface LoadRunner {
-  readonly list: (signal?: AbortSignal, only?: string) => Promise<Load[]>;
+  readonly list: (
+    signal?: AbortSignal,
+    only?: string,
+    failed?: (failure: LocationFailure) => void,
+  ) => Promise<Load[]>;
   /**
    * Every code location Dagster has loaded, in its order, whether or not it holds a load yet. A
    * client's first source or pipe goes in a location that lists none until then.

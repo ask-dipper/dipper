@@ -157,6 +157,8 @@ for service in ingestion control-plane transformations; do
   fi
   revision=$rev
 done
+# Check before building or retagging any of the client's images.
+toolkit_check "$dir/client.yaml" "$version" >/dev/null || exit 2
 # Keep pinned Compose bind mounts and the contract available after this command exits. A release
 # exported by an earlier restart was checked then, so it needs nothing more from this repo.
 release=$data_dir/toolkit/$revision

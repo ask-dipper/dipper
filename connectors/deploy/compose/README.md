@@ -383,8 +383,8 @@ holds each file's excess over the size limits within `size-limits.json`.
 Package tests run offline (`pytest-socket`), in the `America/New_York` time
 zone, and treat warnings as errors.
 The command runs lint, configuration validation (the `ci` target, and the
-`development` target with fixture values), package checks, startup, and smoke
-tests. It detects the Linux Docker socket group unless already set, prints
+`development` target with fixture values), package checks, the Dagster
+instances' admission tests, startup, and smoke tests. It detects the Linux Docker socket group unless already set, prints
 service logs, and removes services on exit while preserving the failing exit
 status. Cleanup also removes the project's Dagster run containers. The `ci`
 Compose services publish no ports and use the `analytics-ci` project by default,

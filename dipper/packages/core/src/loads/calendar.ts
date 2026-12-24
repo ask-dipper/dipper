@@ -51,7 +51,7 @@ export const Calendar = Type.Object(
       Type.Array(CalendarWindow, {
         maxItems: 32,
         description:
-          "All windows. Coincident starts run once. Use [] to remove all starts, not the source.",
+          "All windows. Coincident starts run once. Use [] to remove all refresh starts. An audit needs at least one enabled window.",
       }),
     ),
     zone: Type.Optional(

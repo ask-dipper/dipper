@@ -162,7 +162,7 @@ function signInServices() {
 }
 
 /** What a worker opens for itself, or mainOnlyContext stands in for. */
-type Elsewhere = "stores" | "report" | "web" | "capture";
+type Elsewhere = "stores" | "report" | "web" | "capture" | "sandbox";
 
 /** Every other service of the server's (services.ts). Leaving a new one out is a type error. */
 export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {

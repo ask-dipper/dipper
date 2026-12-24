@@ -384,33 +384,37 @@
       "tables"
     ]
   },
-  "google_sheets_tabs": {
-    "name": "google_sheets_tabs",
-    "tag": {
-      "analytics/startable": "true"
-    },
-    "settings": {
-      "list_tabs": {
-        "connection": {
-          "type": "String",
-          "required": true
-        },
-        "spreadsheet_id": {
-          "type": "String",
-          "required": true
+  "source_jobs": {
+    "google_sheets_tabs": {
+      "source": "google_sheets",
+      "tag": {
+        "analytics/startable": "true"
+      },
+      "settings": {
+        "list_tabs": {
+          "connection": {
+            "type": "String",
+            "required": true
+          },
+          "spreadsheet_id": {
+            "type": "String",
+            "required": true
+          }
         }
+      },
+      "max_seconds": 120,
+      "metadata": [
+        "connection",
+        "spreadsheet_id",
+        "tabs"
+      ],
+      "items": {
+        "tabs": [
+          "tab_id",
+          "title"
+        ]
       }
-    },
-    "max_seconds": 120,
-    "metadata": [
-      "connection",
-      "spreadsheet_id",
-      "tabs"
-    ],
-    "tab": [
-      "tab_id",
-      "title"
-    ]
+    }
   },
   "drop_jobs": {
     "tag": {

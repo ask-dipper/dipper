@@ -33,7 +33,7 @@ Every command returns the same shape:
 - **Warnings:** in plain words: too little data, a period cut short, a sample instead of every customer, or many comparisons made.
 - **Table:** the rows behind the verdict, such as the series with its expected range, which Dipper draws with governed components.
 
-The agent's answer says what a result means in everyday words, with no method names. Each result's card sits under "View activity," beside the step that made it, for whoever wants to check. Results carry the Analysis label, with the method's name on hover. The card shows the label, the plain confidence words, the verdict, any unusual periods, and the warnings. "How this was worked out" opens the method, the number of data points, the effect and p-value, the notes, the settings, and the table.
+The agent's answer says what a result means in everyday words, with no method names. Each result's card sits under "View activity," beside the step that made it, for whoever wants to check. A script's results get the same cards, at most the last 10, with a count of the rest. Results carry the Analysis label, with the method's name on hover. The card shows the label, the plain confidence words, the verdict, any unusual periods, and the warnings. "How this was worked out" opens the method, the number of data points, the effect and p-value, the notes, the settings, and the table.
 
 ## Rules
 

@@ -3,6 +3,7 @@
 import { AppEditOp, type App } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import type { ChatStep } from "../../chat-steps.ts";
 import { EditedApp } from "../drafts/schema.ts";
 import { customCards } from "./code.ts";
 
@@ -54,13 +55,19 @@ function editedCards(input: unknown, result: unknown): Look | undefined {
   return rest.length === 0 ? { app: id, component: first } : { app: id };
 }
 
+const CUSTOM_WRITES: ReadonlySet<string> = new Set<ChatStep>([
+  "app.custom.create",
+  "app.custom.edit",
+]);
+
+const APP_EDIT: ChatStep = "app.edit";
+
 /** Whether the command writes a custom app's draft. */
-export const writesCustomDraft = (command: string): boolean =>
-  ["app.custom.create", "app.custom.edit"].includes(command);
+export const writesCustomDraft = (command: string): boolean => CUSTOM_WRITES.has(command);
 
 /** What to take a picture of after this command, or undefined when its result says enough. */
 export function pictureAfter(command: string, input: unknown, result: unknown): Look | undefined {
-  if (command === "app.edit") {
+  if (command === APP_EDIT) {
     return editedCards(input, result);
   }
   return writesCustomDraft(command) && Value.Check(CustomWrite, result)
