@@ -219,6 +219,34 @@ describe("source keys for an admin who only views", () => {
   });
 });
 
+describe("a pipe named like a source's connection", () => {
+  it("is refused before a key is entered, and a name that only resembles one isn't", async () => {
+    const { developer, draft } = await both();
+    for (const [pipe, taken] of [
+      ["bigquery_2024", "bigquery, bigquery_<connection>.json"],
+      ["bigquery_vendor", "bigquery, bigquery_<connection>.json"],
+      ["klaviyo", "klaviyo, klaviyo.json"],
+    ] as const) {
+      expect(await runCommand("source.pipe.draft", { ...PIPE, pipe }, developer)).toMatchObject({
+        ok: false,
+        error: {
+          code: "invalid_input",
+          message: `${pipe} is taken by the connector library (${taken}). Name the pipe something else.`,
+        },
+      });
+    }
+    await draft({ ...PIPE, pipe: "bigqueryish" });
+  });
+
+  it("still has its key removed when one was entered under the name", async () => {
+    const { developer, settingsDir } = await both();
+    const file = join(settingsDir, "bigquery_2024.json");
+    await writeFile(file, "sealed", { mode: 0o600 });
+    answerOk(await runCommand("source.key.remove", { source: "bigquery_2024" }, developer));
+    expect(await readFile(file).catch(() => "gone")).toBe("gone");
+  });
+});
+
 describe("source.key.list", () => {
   it("lists named connections and a file several sources read once", async () => {
     const { admin, settingsDir } = await both();

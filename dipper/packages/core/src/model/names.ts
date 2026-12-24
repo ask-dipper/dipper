@@ -7,7 +7,7 @@ export const MODEL_NAME = "^[a-z][a-z0-9_]*$";
 /** A member by its full name: its cube, a dot, and its own name, such as orders.net_revenue. */
 export const MEMBER_NAME = "^[a-z][a-z0-9_]*[.][a-z][a-z0-9_]*$";
 
-/** A source a cube reads, such as shopify or shopify.orders. */
+/** A source a cube reads, such as shopify_orders or veracore.main. */
 export const SOURCE_NAME = "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$";
 
 /** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */

@@ -25,6 +25,17 @@ function ReleaseNotesBody({ markdown }: { readonly markdown: string }): ReactNod
   );
 }
 
+const BREAKING = "Breaking";
+const NEEDS_STEPS = "Needs steps";
+
+/** What an upgrade to a release asks for, or nothing when moving the pin and restarting is enough. */
+function upgradeWarning({ breaking, needsSteps }: ToolkitRelease): string | undefined {
+  if (breaking) {
+    return BREAKING;
+  }
+  return needsSteps ? NEEDS_STEPS : undefined;
+}
+
 function ConnectorsChip({ connectors }: { readonly connectors: ConnectorsVersion }): ReactNode {
   if (connectors.pinned === "nightly") {
     const label =
@@ -38,11 +49,21 @@ function ConnectorsChip({ connectors }: { readonly connectors: ConnectorsVersion
     return <StatusChip tone="bg-good-bg text-good">No newer release in local notes</StatusChip>;
   }
   const latest = connectors.latest ?? connectors.newer.at(-1)?.version ?? "";
-  const breaking = connectors.newer.some((release) => release.breaking);
+  const warnings = connectors.newer.map(upgradeWarning);
+  const warning = [BREAKING, NEEDS_STEPS].find((each) => warnings.includes(each));
   return (
-    <StatusChip tone={breaking ? "bg-warning-bg text-warning" : "bg-selected text-foreground"}>
-      {`${latest} available${breaking ? " · Breaking" : ""}`}
+    <StatusChip
+      tone={warning === undefined ? "bg-selected text-foreground" : "bg-warning-bg text-warning"}
+    >
+      {`${latest} available${warning === undefined ? "" : ` · ${warning}`}`}
     </StatusChip>
+  );
+}
+
+function UpgradeChip({ release }: { readonly release: ToolkitRelease }): ReactNode {
+  const warning = upgradeWarning(release);
+  return warning === undefined ? null : (
+    <StatusChip tone="bg-warning-bg text-warning">{warning}</StatusChip>
   );
 }
 
@@ -64,9 +85,7 @@ function NewerReleases({ releases }: { readonly releases: readonly ToolkitReleas
               <span className="text-[14px] font-semibold text-foreground tabular-nums">
                 {release.version}
               </span>
-              {release.breaking ? (
-                <StatusChip tone="bg-warning-bg text-warning">Breaking</StatusChip>
-              ) : null}
+              <UpgradeChip release={release} />
             </div>
             <ReleaseNotesBody markdown={release.notes} />
           </li>

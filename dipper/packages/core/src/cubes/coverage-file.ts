@@ -18,15 +18,18 @@ const COVERAGE = "coverage";
 export const ADDED_COVERAGE = ", with the coverage cube";
 
 /** The schema and relation Dipper Connectors publishes coverage as. */
-const RELATION = "pipelines.coverage";
+export const COVERAGE_RELATION = "pipelines.coverage";
+
+/** The columns of it that the cube reads. */
+export const COVERAGE_COLUMNS = { source: "source", until: "complete_until" } as const;
 
 /** A table's name in up to three parts, such as lake.marts.fct_orders, each a plain name. */
 const TABLE = /^[A-Za-z_][A-Za-z0-9_$]*(?:[.][A-Za-z_][A-Za-z0-9_$]*){0,2}$/u;
 
 /** `complete_until` as an ISO instant in UTC, in the warehouse's SQL. */
 const UNTIL: Readonly<Record<Warehouse, string>> = {
-  duckdb: `strftime(timezone('UTC', complete_until), '%Y-%m-%dT%H:%M:%SZ')`,
-  snowflake: `to_char(convert_timezone('UTC', complete_until), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+  duckdb: `strftime(timezone('UTC', ${COVERAGE_COLUMNS.until}), '%Y-%m-%dT%H:%M:%SZ')`,
+  snowflake: `to_char(convert_timezone('UTC', ${COVERAGE_COLUMNS.until}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
 };
 
 /** What the coverage cube is written for. */
@@ -44,7 +47,9 @@ export interface CoverageFor {
 function relationFor(table: string | undefined): string {
   const parts = table !== undefined && TABLE.test(table) ? table.split(".") : [];
   const [database] = parts;
-  return parts.length === 3 && database !== undefined ? `${database}.${RELATION}` : RELATION;
+  return parts.length === 3 && database !== undefined
+    ? `${database}.${COVERAGE_RELATION}`
+    : COVERAGE_RELATION;
 }
 
 /** The coverage cube's file. */
@@ -57,7 +62,7 @@ cubes:
     sql_table: ${relationFor(table)}
     dimensions:
       - name: source
-        sql: source
+        sql: ${COVERAGE_COLUMNS.source}
         type: string
         primary_key: true
         public: true

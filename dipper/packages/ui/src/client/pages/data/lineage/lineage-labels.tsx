@@ -126,7 +126,12 @@ export function nodeFooterText(node: LineageNode, clock: Clock | undefined): str
   const built = agoText(node.dagster?.lastBuiltAt, clock);
   if (built !== undefined) {
     const rows = node.dagster?.rowCount;
-    return rows === undefined ? built : `${built} · ${counted(rows, "row")}`;
+    if (rows === undefined) {
+      return built;
+    }
+    // A raw table's count is what its last load wrote, which can be a few rows of a large table.
+    const loaded = node.layer === "raw" ? " loaded" : "";
+    return `${built} · ${counted(rows, "row")}${loaded}`;
   }
   if (node.layer === "cube") {
     return cubeFooterText(node, clock);

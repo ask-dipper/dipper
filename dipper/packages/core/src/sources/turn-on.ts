@@ -47,7 +47,7 @@ export async function addSource(
 ): Promise<AddedSource> {
   const { path, label } = placement;
   const key = await requiredKey(context, placement);
-  const block = blockOf(placement.preset, input, context.now);
+  const block = blockOf(placement.preset, input);
   checkBlock(placement, block);
   const checked = await readClientYaml(context);
   const added = withSource(checked, path, block);

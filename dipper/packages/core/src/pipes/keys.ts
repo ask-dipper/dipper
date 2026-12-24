@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { settingTitle } from "../loads/titles.ts";
 import { keyStatus } from "../sources/keys.ts";
-import { presetOfFile, type Preset } from "../sources/library.ts";
+import { CONNECTION, presetOfFile, type Preset } from "../sources/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { PipeName, type PipeDraft } from "./schema.ts";
@@ -30,7 +30,6 @@ function pipePreset(pipe: string, form?: Preset["form"]): Preset {
     file: pipeSettingsFile(pipe),
     cadences: [],
     settings: [],
-    schedule: [],
     loads: [],
     connections: false,
     ...(form === undefined ? {} : { form }),
@@ -55,9 +54,18 @@ function draftPreset(draft: PipeDraft): Preset {
 const libraryTaking = (presets: readonly Preset[], pipe: string): Preset | undefined =>
   presets.find((each) => each.source === pipe) ?? presetOfFile(presets, pipeSettingsFile(pipe));
 
-/** Refuses a pipe named like a library source, or whose settings file one already reads. */
+/** Whether the pipe's name starts like a connection's of the source, such as bigquery_. */
+const startsLikeConnection = ({ connections, file }: Preset, pipe: string): boolean =>
+  connections && pipe.startsWith(file.slice(0, file.indexOf(CONNECTION)));
+
+/**
+ * Refuses a pipe named like a library source, or whose settings file one already reads. Dipper
+ * Connectors also keeps every name that starts like a connection's, such as bigquery_2024, which
+ * is no connection's own.
+ */
 export function mustNotShadow(presets: readonly Preset[], pipe: string): void {
-  const taken = libraryTaking(presets, pipe);
+  const taken =
+    libraryTaking(presets, pipe) ?? presets.find((each) => startsLikeConnection(each, pipe));
   if (taken !== undefined) {
     throw new CommandError(
       "invalid_input",

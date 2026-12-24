@@ -9,6 +9,7 @@ import type { ConnectorsVersion, ToolkitRelease } from "./schema.ts";
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
 const BREAKING = /^- Breaking:/mu;
+const STEP = /Upgrade\s+step:\s*(\S+)/u;
 
 /** The toolkit version the client repo pins, or undefined when it pins none. */
 export async function pinnedVersion(repoDir: string): Promise<string | undefined> {
@@ -36,6 +37,17 @@ export function byVersion(a: string, b: string): number {
 /** The pin that follows Dipper Connectors' nightly tag instead of a release. */
 export const NIGHTLY = "nightly";
 
+/**
+ * Whether any note asks for more than moving the pin and restarting, by the rule Dipper Connectors
+ * names its GitHub releases with: only a note that says "Upgrade step: none" asks for nothing.
+ */
+function needsSteps(notes: string): boolean {
+  const entries = notes.split(/^- /mu).slice(1);
+  return entries.some(
+    (entry) => entry.startsWith("Breaking:") || !/^none\b/u.test(STEP.exec(entry)?.[1] ?? ""),
+  );
+}
+
 /** Every release a changelog has a section for, oldest first, and its unreleased notes. */
 function releasesIn(changelog: string): Releases {
   let unreleased: string[] = [];
@@ -57,7 +69,7 @@ function releasesIn(changelog: string): Releases {
   const releases = [...sections.entries()]
     .map(([version, text]) => {
       const notes = text.join("\n").trim();
-      return { version, breaking: BREAKING.test(notes), notes };
+      return { version, breaking: BREAKING.test(notes), needsSteps: needsSteps(notes), notes };
     })
     .toSorted((a, b) => byVersion(a.version, b.version));
   return { releases, unreleased: unreleased.join("\n").trim() };

@@ -59,7 +59,7 @@ export const CubeChange = Type.Object(
       Type.Array(Type.String({ pattern: SOURCE_NAME }), {
         maxItems: 30,
         description:
-          "The sources the cube's mart is built from, such as shopify.orders, in full: they replace the ones it has. None takes them off, and the cube then shows no freshness.",
+          "The sources the cube's mart is built from, in full: they replace the ones it has. Use their names in source.list, such as shopify_orders, or veracore.<connection> for one with named connections. None takes them off. Without them, or with a client's own pipe among them, the cube shows no freshness.",
       }),
     ),
     primary_key: Type.Optional(

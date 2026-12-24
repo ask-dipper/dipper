@@ -54,6 +54,12 @@ const SourceEntry = Type.Object({
     description:
       "Each setting source.add takes in settings, with what it holds. Empty: only the schedule and history start.",
   }),
+  tableTakes: Type.Optional(
+    Type.Record(Type.String(), Type.String(), {
+      description:
+        "For a source that lists its tables: each setting one table takes, with what it holds. Where a table can have its own schedule, load.cadence.set sets it.",
+    }),
+  ),
   connections: Type.Optional(
     Type.Array(Type.Object({ connection: Type.String(), key: KeyStatus }), {
       description:

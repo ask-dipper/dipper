@@ -46,8 +46,6 @@ const Contract = Type.Object({
   staging: Staging,
   ducklake_relocation: Type.Unknown(),
   client_yaml: Type.Object({
-    cadences: Type.Array(Type.String()),
-    lanes: Type.Record(Type.String(), Type.String()),
     connectors: Type.Record(Type.String(), Type.String()),
     settings: Type.Record(Type.String(), Type.Array(Type.String())),
     blocks: Type.Record(Type.String(), Schema),
@@ -105,8 +103,6 @@ export interface Preset {
   readonly cadences: readonly string[];
   /** What client.yaml may set for it, such as schedule and history_start. */
   readonly settings: readonly string[];
-  /** What client.yaml may set in its schedule block, such as start and refresh. */
-  readonly schedule: readonly string[];
   /** The loads Dagster lists once it is on, by job name, with <connection> for a named one. */
   readonly loads: readonly string[];
   /** Its settings file's form, or undefined for a file an operator writes by hand. */
@@ -136,27 +132,24 @@ export interface SourceSetup {
   readonly repoDir: string;
 }
 
-/** The fastest cadence of each lane that isn't named after its cadence. */
-const FASTEST: Readonly<Record<string, string>> = {
-  sub_hourly: "every_5_minutes",
-  quarter_hourly: "every_15_minutes",
-};
+/** The part of a source's block that lists its schedule's cadences. */
+const Scheduled = Type.Object({
+  properties: Type.Object({
+    schedule: Type.Object({
+      properties: Type.Object({
+        refresh: Type.Object({ enum: Type.Array(Type.String()) }),
+      }),
+    }),
+  }),
+});
 
-/**
- * The cadences a lane allows, fastest first: from the lane's fastest cadence. A lane Dipper
- * doesn't know allows none, so it never offers a cadence Dipper Connectors would reject.
- */
-function allowed(cadences: readonly string[], lane: string | undefined): string[] {
-  if (lane === undefined) {
-    return [];
-  }
-  const from = cadences.indexOf(FASTEST[lane] ?? lane);
-  return from < 0 ? [] : cadences.slice(from);
-}
+/** The cadences the block allows its schedule, fastest first. None for a source run by hand. */
+const cadencesOf = (block: Preset["block"]): string[] =>
+  Value.Check(Scheduled, block) ? block.properties.schedule.properties.refresh.enum : [];
 
 /** The presets a parsed contract lists, by name. */
 function presetsOf(contract: Contract): Preset[] {
-  const { cadences, lanes, settings, blocks, connectors } = contract.client_yaml;
+  const { settings, blocks, connectors } = contract.client_yaml;
   const { files, forms } = contract.secrets_folder;
   return (settings["sources"] ?? []).flatMap((source) => {
     const file = files[source];
@@ -174,10 +167,9 @@ function presetsOf(contract: Contract): Preset[] {
         source,
         file,
         connections,
-        cadences: allowed(cadences, lanes[source]),
+        cadences: cadencesOf(blocks[path]),
         loads: Object.keys(contract.startable_jobs.by_source[source] ?? {}),
         settings: settings[path] ?? [],
-        schedule: settings[`${path}.schedule`] ?? [],
         ...extras(forms[file], blocks[path], connectors[source]),
       },
     ];
