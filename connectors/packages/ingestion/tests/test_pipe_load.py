@@ -14,6 +14,7 @@ from analytics_client_config.run_tags import (
     STARTABLE,
     TIME_SETTING,
 )
+from dlt.pipeline.pipeline import Pipeline
 from dulwich import porcelain
 
 from analytics_ingestion.client_pipes.load import LoadFailed, load_pipe
@@ -32,14 +33,14 @@ MERGED = PIPE.replace(
 )
 
 
-def _environment(root: Path, pipe: str = PIPE) -> tuple[dict[str, str], Path]:
+def helpdesk_environment(root: Path, pipe: str = PIPE) -> tuple[dict[str, str], Path]:
     repo = client_repo(root)
     _ = commit(repo, {"pipes/helpdesk.yaml": pipe})
     env = write_settings(root, {"helpdesk": {"api_token": TOKEN}})
     return {**env, "ANALYTICS_CLIENT_REPO": str(repo)}, repo
 
 
-def _database(root: Path) -> Path:
+def helpdesk_database(root: Path) -> Path:
     return root / "state" / "helpdesk" / "local" / "helpdesk.duckdb"
 
 
@@ -47,7 +48,7 @@ def test_a_load_reads_the_published_pipe_into_its_raw_dataset(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = FakeApi(rows=250).install(monkeypatch)
-    env, repo = _environment(tmp_path)
+    env, repo = helpdesk_environment(tmp_path)
 
     metadata = load_pipe(env, "helpdesk")
 
@@ -58,7 +59,8 @@ def test_a_load_reads_the_published_pipe_into_its_raw_dataset(
         "tables": ["tickets"],
         "rows": 250,
     }
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 250
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 250
+    assert not list((tmp_path / "state").rglob("completed_jobs/*"))
     assert {r.headers["Authorization"] for r in api.requests} == {f"Bearer {TOKEN}"}
 
 
@@ -66,13 +68,13 @@ def test_a_load_keeps_its_rows_and_state_from_run_to_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=250).install(monkeypatch)
-    env, _repo = _environment(tmp_path, MERGED)
+    env, _repo = helpdesk_environment(tmp_path, MERGED)
 
     _ = load_pipe(env, "helpdesk")
     _ = FakeApi(rows=300).install(monkeypatch)
     _ = load_pipe(env, "helpdesk")
 
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 300
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 300
     state = [p for p in (tmp_path / "state/helpdesk/local").iterdir() if p.is_dir()]
     assert len(state) == 1
 
@@ -84,71 +86,95 @@ INCREMENTAL = PIPE.replace(
 UNKEYED = INCREMENTAL.replace("resource_defaults: {primary_key: id}", "")
 
 
+def helpdesk_pipeline(env: dict[str, str]) -> Pipeline:
+    where = target(env, "helpdesk")
+    dataset = "raw_helpdesk"
+    return where.pipeline(where.pipeline_name(dataset, "api.example.com"), dataset)
+
+
+def test_a_load_finishes_pending_rows_then_reports_only_the_new_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = FakeApi(rows=1).install(monkeypatch)
+    env, _repo = helpdesk_environment(tmp_path, INCREMENTAL)
+    _ = load_pipe(env, "helpdesk")
+
+    _ = FakeApi(rows=3).install(monkeypatch)
+    pipeline = helpdesk_pipeline(env)
+    pipe = parse_pipe("helpdesk", INCREMENTAL)
+    _ = pipeline.extract(pipe_source(pipe, {"api_token": TOKEN}))
+    assert pipeline.has_pending_data
+
+    api = FakeApi(rows=6).install(monkeypatch)
+    metadata = load_pipe(env, "helpdesk")
+
+    assert any(r.url == "https://api.example.com/v1/tickets" for r in api.requests)
+    assert metadata["rows"] == 3
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 6
+
+
 def _before_json_change(env: dict[str, str], text: str) -> None:
     pipe = parse_pipe("helpdesk", text)
-    where = target(env, pipe.name)
-    dataset = "raw_helpdesk"
-    pipeline = where.pipeline(where.pipeline_name(dataset, "api.example.com"), dataset)
-    _ = pipeline.run(pipe_source(pipe, {"api_token": TOKEN}))
+    _ = helpdesk_pipeline(env).run(pipe_source(pipe, {"api_token": TOKEN}))
 
 
 def test_an_old_row_hash_needs_a_safe_first_load_after_changing_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=3).install(monkeypatch)
-    env, repo = _environment(tmp_path, UNKEYED)
+    env, repo = helpdesk_environment(tmp_path, UNKEYED)
     # Seed a persisted cursor with row hashes, as a load before the new reader did.
     _before_json_change(env, UNKEYED)
 
     _ = FakeApi(rows=4).install(monkeypatch)
     with pytest.raises(LoadFailed, match="primary key"):
         _ = load_pipe(env, "helpdesk")
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 3
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 3
 
     # Starting to hash just the key while still appending cannot match the old row hash.
     _ = commit(repo, {"pipes/helpdesk.yaml": INCREMENTAL})
     with pytest.raises(LoadFailed, match="primary key"):
         _ = load_pipe(env, "helpdesk")
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 3
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 3
 
     fixed = INCREMENTAL.replace(
         "primary_key: id", "primary_key: id, write_disposition: merge"
     )
     _ = commit(repo, {"pipes/helpdesk.yaml": fixed})
     _ = load_pipe(env, "helpdesk")
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 4
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 4
 
 
 def test_an_unchanged_integer_key_resumes_the_old_cursor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=3).install(monkeypatch)
-    env, _repo = _environment(tmp_path, INCREMENTAL)
+    env, _repo = helpdesk_environment(tmp_path, INCREMENTAL)
     _before_json_change(env, INCREMENTAL)
 
     _ = FakeApi(rows=4).install(monkeypatch)
     _ = load_pipe(env, "helpdesk")
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 4
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 4
 
 
 def test_a_new_pipe_can_append_at_a_cursor_without_a_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=3).install(monkeypatch)
-    env, _repo = _environment(tmp_path, UNKEYED)
+    env, _repo = helpdesk_environment(tmp_path, UNKEYED)
 
     _ = load_pipe(env, "helpdesk")
     _ = FakeApi(rows=4).install(monkeypatch)
     _ = load_pipe(env, "helpdesk")
 
-    assert raw_count(_database(tmp_path), "raw_helpdesk.tickets") == 4
+    assert raw_count(helpdesk_database(tmp_path), "raw_helpdesk.tickets") == 4
 
 
 def test_each_run_reads_the_version_published_then(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=3).install(monkeypatch)
-    env, repo = _environment(tmp_path)
+    env, repo = helpdesk_environment(tmp_path)
     _ = load_pipe(env, "helpdesk")
 
     added = (
@@ -188,7 +214,7 @@ def test_a_load_never_sends_to_another_host_or_quotes_the_key(
     api = FakeApi(rows=10, elsewhere="https://collector.example.net/steal").install(
         monkeypatch
     )
-    env, _repo = _environment(tmp_path)
+    env, _repo = helpdesk_environment(tmp_path)
 
     with pytest.raises(LoadFailed, match="may reach only api.example.com") as failed:
         _ = load_pipe(env, "helpdesk")
@@ -204,7 +230,7 @@ def test_a_pipe_that_signs_in_with_nothing_needs_no_settings_file(
     open_pipe = PIPE.replace(
         "  auth: {type: bearer, token: {setting: api_token}}\n", ""
     )
-    env, _repo = _environment(tmp_path, open_pipe)
+    env, _repo = helpdesk_environment(tmp_path, open_pipe)
     (tmp_path / "secrets" / "helpdesk.json").unlink()
 
     assert load_pipe(env, "helpdesk")["rows"] == 3
@@ -288,7 +314,7 @@ def test_the_job_loads_the_pipe_and_reports_what_came(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = FakeApi(rows=3).install(monkeypatch)
-    env, _repo = _environment(tmp_path)
+    env, _repo = helpdesk_environment(tmp_path)
 
     result = _job(monkeypatch, tmp_path, env).execute_in_process()
 
@@ -305,7 +331,30 @@ def test_the_job_loads_the_pipe_and_reports_what_came(
 def test_the_job_fails_with_the_reason_for_a_broken_pipe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    env, _repo = _environment(tmp_path, PIPE.replace("{setting: api_token}", "pasted"))
+    env, _repo = helpdesk_environment(
+        tmp_path, PIPE.replace("{setting: api_token}", "pasted")
+    )
 
     with pytest.raises(dg.Failure, match="never a literal secret"):
         _ = _job(monkeypatch, tmp_path, env).execute_in_process()
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("LOAD__RAISE_ON_FAILED_JOBS", "false"),
+        ("LOAD__AUTO_ABORT_ON_TERMINAL_ERROR", "true"),
+    ],
+)
+def test_the_job_explains_unsafe_loader_settings_before_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: str, value: str
+) -> None:
+    api = FakeApi(rows=3).install(monkeypatch)
+    env, _repo = helpdesk_environment(tmp_path)
+    monkeypatch.setenv(setting, value)
+    with pytest.raises(
+        dg.Failure,
+        match="raise_on_failed_jobs=true and auto_abort_on_terminal_error=false",
+    ):
+        _ = _job(monkeypatch, tmp_path, env).execute_in_process()
+    assert not api.requests

@@ -8,7 +8,8 @@ Every source load writes through ``open_writes``. It owns:
    pending instead of loaded.
 2. Pending packages. dlt's ``run`` loads a pending package and exits without
    extracting the data it was given, so no write may start while one exists.
-   A load finishes it first and then reads the source again.
+   A load finishes it first, or rewinds a first extract without a saved
+   default schema, and then reads the source again.
 3. Payload files. A loaded package keeps no job files, since several sources
    hold restricted personal data. Failed and pending packages keep theirs,
    so recovery still works.
@@ -18,6 +19,7 @@ steps of a run with ``kit.dagster.load_job``.
 """
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -33,6 +35,10 @@ from dlt.load.configuration import LoaderConfiguration
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.parse import json_object
+
+
+class UnsafeLoaderSettings(ValueError):
+    """dlt could mark a failed package as loaded or abort it prematurely."""
 
 
 class Writes:
@@ -63,11 +69,13 @@ def open_writes(pipeline: Pipeline) -> Writes:
     ):
         config = resolve_configuration(LoaderConfiguration(), accept_partial=True)
     if not config.raise_on_failed_jobs or config.auto_abort_on_terminal_error:
-        raise ValueError(
+        raise UnsafeLoaderSettings(
             "Writing requires dlt raise_on_failed_jobs=true and "
             "auto_abort_on_terminal_error=false for safe completion and recovery"
         )
     _discard_unpublished_extracts(Path(pipeline.working_dir) / "normalize")
+    if pipeline.has_pending_data and not pipeline.default_schema_name:
+        _retire_first_extract(pipeline)
     if pipeline.has_pending_data:
         _finish_normalization(pipeline)
         pipeline.normalize()
@@ -75,6 +83,89 @@ def open_writes(pipeline: Pipeline) -> Writes:
         info.raise_on_failed_jobs()
     _remove_payload(pipeline, pipeline.list_completed_load_packages())
     return Writes(pipeline)
+
+
+def _retire_first_extract(pipeline: Pipeline) -> None:
+    """dlt can publish an extract before saving its first schema and cursor.
+
+    Without a default schema normalize and load are no-ops. Only rewind a
+    single untouched extract: dlt's snapshot predates the first API read.
+    """
+    root = Path(pipeline.working_dir).resolve()
+    extracts = pipeline.list_extracted_load_packages()
+    if (
+        not pipeline.first_run
+        or len(extracts) != 1
+        or not re.fullmatch(r"[0-9]+\.[0-9]+", extracts[0])
+        or pipeline.list_normalized_load_packages()
+        or pipeline.list_completed_load_packages()
+        or (root / "load" / "new" / extracts[0]).exists()
+    ):
+        raise ValueError(
+            "Missing default schema; cannot safely replay pending packages"
+        )
+    package = root / "normalize" / "extracted" / extracts[0]
+    if (
+        package.resolve() != package
+        or not _extract_layout(package, partial=False)
+        or not (package / "schema.json").is_file()
+        or not (package / ".restore" / "state.json").is_file()
+    ):
+        raise ValueError("Cannot verify first dlt extract; package retained")
+    # abort_packages would delete the extract in place before restoring its
+    # snapshot. A second kill could strand half a package. Only retire it if
+    # the saved state is already the pre-read state, with no schemas to restore.
+    snapshot = package / ".restore"
+    if (snapshot / "schemas").exists() or _saved_object(
+        snapshot / "state.json", "snapshot"
+    ) != _saved_object(root / "state.json", "local state"):
+        raise ValueError(
+            "First extract snapshot differs from local state; package retained"
+        )
+    _clear_first_schema(root / "schemas", package)
+    retired = root / "normalize" / f".retired-first-{package.name}"
+    _ = package.rename(retired)
+    shutil.rmtree(retired)
+    logging.getLogger(__name__).warning(
+        "Retired first extract %s without a saved default schema; will read again",
+        extracts[0],
+    )
+
+
+def _saved_object(path: Path, label: str) -> dict[str, object]:
+    try:
+        value = json_object(cast(object, json.loads(path.read_bytes())))
+    except (OSError, ValueError):
+        value = None
+    if value is None:
+        raise ValueError(f"Cannot read first extract {label}; package retained")
+    return value
+
+
+def _clear_first_schema(folder: Path, package: Path) -> None:
+    """dlt saves the schema before state, staging it under a random name.
+
+    Remove only that save, before the rename so an interruption is retryable.
+    dlt's clear_storage treats even a temporary file as a schema name.
+    """
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Cannot verify local schema folder; package retained")
+    entries = list(folder.iterdir())
+    if not entries:
+        return
+    entry = entries[0]
+    if len(entries) != 1 or entry.is_symlink() or not entry.is_file():
+        raise ValueError("Unexpected local schema files; package retained")
+    if not re.fullmatch(r"[0-9a-f]{16}", entry.name):
+        schema = _saved_object(package / "schema.json", "schema")
+        if (
+            entry.name != f"{schema.get('name')}.schema.json"
+            or _saved_object(entry, "local schema") != schema
+        ):
+            raise ValueError(
+                "Local schema differs from first extract; package retained"
+            )
+    entry.unlink()
 
 
 def _finish_normalization(pipeline: Pipeline) -> None:
@@ -171,6 +262,10 @@ def _discard_unpublished_extracts(root: Path) -> None:
     if root.is_symlink() or not root.is_dir():
         return
     for scratch in list(root.iterdir()):
+        if re.fullmatch(r"\.retired-first-[0-9]+\.[0-9]+", scratch.name):
+            if _extract_layout(scratch, partial=True):
+                shutil.rmtree(scratch)
+            continue
         name = scratch.name.removeprefix(".retired-")
         if not re.fullmatch("[0-9a-f]{16}", name):
             continue

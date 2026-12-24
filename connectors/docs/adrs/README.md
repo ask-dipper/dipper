@@ -39,7 +39,7 @@ rules for implementing those choices.
 | 0026 | [Scale dbt checks with the change](0026-scale-dbt-checks-with-the-change.md) | Accepted; amended in place, most recently for staging tests (2026-12-06) |
 | 0027 | [Isolate mart publication by consistency group](0027-isolate-mart-publication-by-consistency-group.md) | Superseded by 0037 |
 | 0028 | [Develop locally before shared Snowflake release](0028-develop-locally-before-shared-snowflake-release.md) | Accepted; serving target replaced by 0031, now 0038; Cube removed by 0039 |
-| 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038 |
+| 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038; missing-file rule amended in place (2026-12-23) |
 | 0030 | [Ship a toolkit with one deployment per client](0030-ship-a-toolkit-with-one-deployment-per-client.md) | Accepted; scope narrowed by 0039 |
 | 0031 | [Serve each client from MotherDuck or Snowflake](0031-serve-each-client-from-motherduck-or-snowflake.md) | Superseded by 0038 |
 | 0032 | [Read secrets from environment files](0032-read-secrets-from-environment-files.md) | Accepted |
@@ -50,7 +50,7 @@ rules for implementing those choices.
 | 0037 | [Build marts in place in the serving warehouse](0037-build-marts-in-place-in-the-serving-warehouse.md) | Accepted; scheduling amended by 0044 and 0064; amended by 0079 |
 | 0038 | [Serve each client from DuckLake or Snowflake](0038-serve-each-client-from-ducklake-or-snowflake.md) | Accepted; extended by 0078; amended by 0096 |
 | 0039 | [Focus the toolkit on source pipelines](0039-focus-the-toolkit-on-source-pipelines.md) | Accepted; narrowed by 0049 |
-| 0040 | [Schedule sources by lane](0040-schedule-sources-by-lane.md) | Accepted; extended by 0063 and 0077; amended by 0104 |
+| 0040 | [Schedule sources by lane](0040-schedule-sources-by-lane.md) | Accepted; extended by 0063 and 0077 |
 | 0041 | [Publish source coverage from ingestion](0041-publish-source-coverage-from-ingestion.md) | Accepted; amended by 0061 |
 | 0042 | [Ship a contract with each release](0042-ship-a-contract-with-each-release.md) | Accepted; major-version rule amended by 0076 |
 | 0043 | [Let an orders lookback compare before it reads](0043-let-an-orders-lookback-compare-before-it-reads.md) | Superseded by 0058 |
@@ -68,7 +68,7 @@ rules for implementing those choices.
 | 0055 | [Look at a raw dataset through a job](0055-look-at-a-raw-dataset-through-a-job.md) | Accepted; amended in place for the local target (2026-12-06) |
 | 0056 | [Say why a pipe's run failed](0056-say-why-a-pipes-run-failed.md) | Accepted |
 | 0057 | [Run loads of different sources together where the warehouse allows](0057-run-loads-of-different-sources-together-where-the-warehouse-allows.md) | Accepted; amended by 0059 and 0060 |
-| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081 |
+| 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081 and 0099 |
 | 0059 | [Run DuckLake loads together](0059-run-ducklake-loads-together.md) | Accepted; amended by 0060 and 0064 |
 | 0060 | [Check a draft's rules beside any run](0060-check-a-drafts-rules-beside-any-run.md) | Accepted |
 | 0061 | [Delete data through named jobs](0061-delete-data-through-named-jobs.md) | Accepted; amended by 0062 and extended by 0065, 0068, 0071 and 0072; one rule for jobs that write a source's data (2026-12-06) |
@@ -87,7 +87,7 @@ rules for implementing those choices.
 | 0074 | [Run every after-upgrade step in one job](0074-run-every-after-upgrade-step-in-one-job.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0075 | [Rehearse raw upgrades](0075-rehearse-raw-upgrades.md) | Accepted |
 | 0076 | [Reserve major versions for shape changes](0076-reserve-major-versions-for-shape-changes.md) | Accepted; fix-only releases amended by 0082 |
-| 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089; amended by 0104 |
+| 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089 |
 | 0078 | [Keep a week of DuckLake history](0078-keep-a-week-of-ducklake-history.md) | Accepted; settle period amended in place (2026-12-06); amended by 0090 |
 | 0079 | [Build only what changed since the last build](0079-build-only-what-changed-since-the-last-build.md) | Accepted by the owner on 2026-12-06; amended by 0086 and 0093 |
 | 0080 | [Count a run as a load by its tag](0080-count-a-run-as-a-load-by-its-tag.md) | Accepted |
@@ -109,6 +109,7 @@ rules for implementing those choices.
 | 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
+| 0099 | [Finish interrupted dlt normalization](0099-finish-interrupted-dlt-normalization.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 
 ## Convention

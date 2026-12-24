@@ -337,19 +337,34 @@ interface ActivityProps {
   readonly steps: readonly Step[];
   /** What the statistics commands among the steps found. */
   readonly analyses?: readonly AnalysisResult[];
+  /** How many more a script found, whose cards were left out. */
+  readonly analysesLeftOut?: number;
   /** The code runs among the steps, with their scripts. */
   readonly scripts?: readonly Script[];
 }
 
 /** What the steps found, each on a card: statistics commands' results, then code runs'. */
-function ActivityCards({ analyses, scripts }: Required<Omit<ActivityProps, "steps">>): ReactNode {
+function ActivityCards({
+  analyses,
+  analysesLeftOut,
+  scripts,
+}: Required<Omit<ActivityProps, "steps">>): ReactNode {
   return (
     <>
-      {analyses.map((analysis) => (
-        <Suspense key={`${analysis.method.name}: ${analysis.verdict}`} fallback={null}>
+      {analyses.map((analysis, index) => (
+        <Suspense
+          key={`${String(index)} ${analysis.method.name}: ${analysis.verdict}`}
+          fallback={null}
+        >
           <AnalysisCard result={analysis} />
         </Suspense>
       ))}
+      {analysesLeftOut === 0 ? null : (
+        <p className="text-[12.5px] text-fg-2">
+          {counted(analysesLeftOut, "more result")} from the script{" "}
+          {analysesLeftOut === 1 ? "isn’t" : "aren’t"} shown.
+        </p>
+      )}
       {scripts.map((script) => (
         <Suspense key={`${String(script.result.ms)} ${script.code}`} fallback={null}>
           <ScriptCard script={script} />
@@ -374,7 +389,12 @@ function Unasked(): ReactNode {
   );
 }
 
-export function ActivityLine({ steps, analyses = [], scripts = [] }: ActivityProps): ReactNode {
+export function ActivityLine({
+  steps,
+  analyses = [],
+  analysesLeftOut = 0,
+  scripts = [],
+}: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
@@ -411,7 +431,9 @@ export function ActivityLine({ steps, analyses = [], scripts = [] }: ActivityPro
           ))}
         </ul>
       ) : null}
-      {open ? <ActivityCards analyses={analyses} scripts={scripts} /> : null}
+      {open ? (
+        <ActivityCards analyses={analyses} analysesLeftOut={analysesLeftOut} scripts={scripts} />
+      ) : null}
     </div>
   );
 }
