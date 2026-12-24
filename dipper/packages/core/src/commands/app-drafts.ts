@@ -138,7 +138,7 @@ function newAppText(
         title,
         icon: "file-text",
         owner,
-        document: { blocks: [{ id: "b1", type: "text", text: "" }] },
+        document: { blocks: [] },
         layout: [],
       }
     : { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
@@ -161,7 +161,7 @@ export async function createApp(
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard, sketch, or document app in a draft, owned by the person, with no components yet (or a blank document when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard, sketch, or document app in a draft, owned by the person, with no components yet (or a document with no blocks yet when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
@@ -174,7 +174,7 @@ export const appCreate = defineCommand({
       ),
       document: Type.Optional(
         Type.Boolean({
-          description: "Starts the app as a document with an empty first paragraph block.",
+          description: "Starts the app as a document with no blocks yet.",
         }),
       ),
     },
