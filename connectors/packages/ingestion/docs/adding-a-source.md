@@ -97,11 +97,11 @@ Every source also needs:
   shared-staging, or scheduling metadata. A table the refresh should not
   read, or not only, gets a rule in `reads` saying whether the daily or the
   weekly audit reads it
-  ([ADR 0089](../../../docs/adrs/0089-let-a-table-say-which-scheduled-run-reads-it.md)).
-  A lookup the source offers beside its loads, such as the tabs of a
-  spreadsheet, is a `kit.source_job.SourceJob` in `jobs`, which
-  `defs/source_jobs.py` runs and `contract.json` lists under `source_jobs`;
-  never add a field for one table's case. The source reads its settings with
+  ([ADR 0089](../../../docs/adrs/0089-let-a-table-say-which-scheduled-run-reads-it.md));
+  never add a field for one table's case. A lookup the source offers beside
+  its loads, such as the tabs of a spreadsheet, is a
+  `kit.source_job.SourceJob` in `jobs`, which `defs/source_jobs.py` runs and
+  `contract.json` lists under `source_jobs`. The source reads its settings with
   `kit.runtime.read_settings` and opens no pipeline: `kit.windowed.load`
   opens `kit.windowed.pipeline(source.name, env)` and writes through
   `kit.writes.open_writes` (see [Write policy](#write-policy)).
