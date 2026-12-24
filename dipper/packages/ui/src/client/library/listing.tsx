@@ -1,5 +1,5 @@
 // Every hub and app on the Apps page (concept/interface.md, "Apps page"): a search box, quick
-// filters, and a sort above one list of both, and a warm word when nothing is left to list.
+// filters, and a sort above one list of both, with the folders first, and a warm word when nothing is left to list.
 import type { AppSummary, HubSummary, RecentApp } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -8,8 +8,9 @@ import { SearchBox } from "../components/search-box.tsx";
 import { Bird } from "../brand/bird.tsx";
 import type { Load } from "../data/load.ts";
 import { CardError } from "../states/tile-states.tsx";
-import { ItemRows, RowsSkeleton, type RowContext } from "./app-rows.tsx";
-import { countsOf, itemsOf, rowsOf, type Marks } from "./rows.ts";
+import { RowsSkeleton, type RowContext } from "./app-rows.tsx";
+import { FolderedRows } from "./folders.tsx";
+import { countsOf, foldersOf, itemsOf, rowsOf, type Marks } from "./rows.ts";
 import { SortMenu } from "./sort-menu.tsx";
 import {
   EDITOR_FILTERS,
@@ -174,6 +175,10 @@ function marksOf({ context, pins, opened }: ListingProps): Marks {
   };
 }
 
+/** Only the whole list gathers its folders. A filter or a search shows each app it finds. */
+const gathers = ({ filter, query }: LibraryView): boolean =>
+  filter === "all" && query.trim() === "";
+
 function Rows(props: ListingProps): ReactNode {
   const { apps, view, context, hubs } = props;
   const marks = needed(props);
@@ -189,7 +194,11 @@ function Rows(props: ListingProps): ReactNode {
   return rows.length === 0 ? (
     <Empty view={view} change={props.change} editor={props.editor} />
   ) : (
-    <ItemRows items={rows} context={context} />
+    <FolderedRows
+      rows={gathers(view) ? foldersOf(rows, orderOf(view)) : rows}
+      named={!gathers(view)}
+      context={context}
+    />
   );
 }
 

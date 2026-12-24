@@ -25,6 +25,7 @@ const KEY_ORDER = [
   "description",
   "icon",
   "color",
+  "folder",
   "owner",
   "locked",
   "archived",

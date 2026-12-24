@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { DropdownMenuItem } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { ApiError, type Api } from "../../api.ts";
-import { never } from "../../../../test/client/fake-api.ts";
+import { appSummary, never } from "../../../../test/client/fake-api.ts";
 import { atAddress } from "../../../../stories/address.ts";
 import {
   APPS_NOW,
@@ -53,6 +53,33 @@ type Story = StoryObj<typeof meta>;
 
 /** An editor's list: every hub and app together, A to Z, each with its icon and color. */
 export const EditorList: Story = {};
+
+const REVIEW = "Monthly business review";
+
+/** A document copied each month, kept in one folder, and another folder with one app. */
+const FOLDERED = [
+  ...SAMPLE_APPS.map((app) => (app.id === "returns" ? { ...app, folder: "Operations" } : app)),
+  ...["September", "October", "November"].map((month, index) =>
+    appSummary(`review-${month.toLowerCase()}`, `${month} business review`, {
+      icon: "file-text",
+      color: "sky",
+      folder: REVIEW,
+      description: "What moved, why, and what we do next.",
+      updatedAt: `2026-${String(9 + index).padStart(2, "0")}-04T15:00:00.000Z`,
+      updatedBy: "maya@acme.com",
+    }),
+  ),
+];
+const folderedApi = appsApi({ listApps: async () => Promise.resolve(FOLDERED) });
+
+/** Folders come first, closed. A click opens one, with its apps set in under it. */
+export const Folders: Story = { args: { api: folderedApi } };
+
+/** A search lists the apps it finds, each naming its folder. */
+export const SearchInFolders: Story = {
+  beforeEach: atAddress("?q=review"),
+  args: { api: folderedApi },
+};
 
 /** A workspace with no hubs lists its apps alone, and its rail has no Hubs. */
 export const NoHubs: Story = {

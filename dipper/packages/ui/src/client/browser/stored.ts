@@ -17,6 +17,9 @@ export const KEPT = {
   "dipper.collapsed-cube-sections": {
     exempt: "The sections folded away on this device, not the workspace order.",
   },
+  "dipper.open-folders": {
+    exempt: "The Apps page's folders left open on this device, not a change to the folders.",
+  },
   "dipper.mode": { command: "view.set" },
   "dipper.accent": { command: "view.set" },
   "dipper.chat-width": {

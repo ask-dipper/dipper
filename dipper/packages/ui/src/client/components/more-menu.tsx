@@ -18,7 +18,7 @@ interface MoreMenuProps {
   readonly align?: "start" | "end";
   readonly className?: string;
   readonly menuClassName?: string;
-  readonly triggerRef?: RefObject<HTMLButtonElement | null>;
+  readonly triggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   readonly onCloseAutoFocus?: (event: Event) => void;
   readonly children: ReactNode;
 }
@@ -36,7 +36,7 @@ export function MoreMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        ref={triggerRef}
+        ref={triggerRef ?? null}
         aria-label={label}
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-control text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground",

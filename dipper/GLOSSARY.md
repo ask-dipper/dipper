@@ -180,6 +180,10 @@ A name that formulas can use to refer to a block of cells in a workbook.
 A window over apps, shown as tabs with shared filters. It has no visibility, draft, or owner of its own.
 _Avoid_: folder, collection, workspace
 
+**Folder**:
+A name that apps share, which lists them together on the Apps page. It has no permissions of its own: a person sees it when they can see an app in it.
+_Avoid_: hub (a page with tabs and shared filters), collection
+
 **Dynamic summary**:
 A component whose text an AI model writes from an app's other components, on a schedule or when the data changes. The app keeps its instructions, not the text.
 _Avoid_: AI summary, briefing, insight

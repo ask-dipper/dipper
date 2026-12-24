@@ -1,7 +1,7 @@
 ---
 description: Write or restructure a document app that mixes prose with live charts, tables and KPIs.
 for: editors
-commands: [app.create, app.edit, app.draft.get, app.check]
+commands: [app.create, app.copy, app.set, app.edit, app.draft.get, app.check]
 ---
 
 A document app is an `app.yaml` with ordered `document.blocks` and an empty
@@ -16,6 +16,10 @@ before creating a duplicate.
   the opening with document.block.add.
 - Existing: read the open draft with `app.draft.get`, or `app.get` when there is none.
   Note each block's id and order before changing anything.
+- Repeated, such as next month's business review: copy the latest one with `app.copy`,
+  which keeps its folder, then update its dates and prose. The copy is shared with
+  nobody, so once it is published, offer to share it as the last one was. If the last
+  one is in no folder, offer to put both in one with `app.set` and folder.
 - Find metrics and dimensions with `discover`. Reuse the app's datasets and inputs
   before adding new ones.
 - Describe an op with `command.describe` (name app.edit and op, such as
