@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { chartData, type DatasetResult } from "@dipper/core/browser";
 import { drawChartsWhole } from "../../../test/client/sized-boxes.ts";
 import { SeriesChart } from "./series-chart.tsx";
@@ -53,4 +53,33 @@ it("draws a line whole beside a row with no date, and says the row is left out",
 it("says why a chart is empty when no row has a date", () => {
   render(<SeriesChart kind="line" data={countsBy(WEEK, [[null, 9]])} />);
   expect(screen.getByRole("status").textContent).toBe("1 row with no date isn't drawn.");
+});
+
+it("gives rows whose labels match a bar and a name each", async () => {
+  const rate = { name: "orders.rate", type: "number", title: "Rate", format: "percent" } as const;
+  const data = countsBy(rate, [
+    [0.1001, 3],
+    [0.1004, 4],
+    [0.2, 5],
+  ]);
+  const { container, rerender } = render(<SeriesChart kind="bar" data={data} />);
+  const placed = (side: string) =>
+    [...container.querySelectorAll("rect[data-bar-index]")].map((bar) =>
+      Number(bar.getAttribute(side)),
+    );
+  await waitFor(() => {
+    expect(placed("x")).toHaveLength(3);
+  });
+  expect(new Set(placed("x")).size).toBe(3);
+  rerender(<SeriesChart kind="bar" data={data} horizontal />);
+  await waitFor(() => {
+    expect(screen.getAllByTestId("bar-category-label").map((name) => name.textContent)).toEqual([
+      "10%",
+      "10%",
+      "20%",
+    ]);
+  });
+  await waitFor(() => {
+    expect(new Set(placed("y")).size).toBe(3);
+  });
 });

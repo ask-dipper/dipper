@@ -9,6 +9,7 @@ import {
   nearestIndex,
   numberOf,
   numberX,
+  rowBandX,
   spanNumberX,
 } from "./x-model.ts";
 
@@ -76,8 +77,7 @@ describe("a chart's x", () => {
       date: new Date(2026, 1, day),
     }));
     const x = bucketTimeX(days, (row) => dateOf(row["date"]), 300);
-    const keys = new Map(days.map((row, index) => [row, String(index)]));
-    const bars = categoryX(bands([...keys.values()], 300), (row) => keys.get(row) ?? "");
+    const bars = rowBandX(days, 300);
     expect(days.map(x.at).map(Math.round)).toEqual(days.map(bars.at).map(Math.round));
     expect(bucketTimeX([], (row) => dateOf(row["date"]), 300).scale.domain()).toHaveLength(2);
   });

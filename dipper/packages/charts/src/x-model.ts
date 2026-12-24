@@ -82,6 +82,12 @@ export function bands(keys: readonly string[], width: number, gap = BAR_GAP): Sc
   return scaleBand<string>({ domain: [...keys], range: [0, width], padding: gap });
 }
 
+/** A category x that gives each row its own band, by its place in order, whatever its label. */
+export function rowBandX(rows: readonly Row[], width: number): CategoryX {
+  const keys = new Map(rows.map((row, index) => [row, String(index)]));
+  return categoryX(bands([...keys.values()], width), (row) => keys.get(row) ?? "");
+}
+
 /**
  * The index of the row nearest `px` across the plot, or -1 when there are no rows. The rows must
  * be in x order, as every chart keeps them.

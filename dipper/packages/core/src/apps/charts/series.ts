@@ -54,7 +54,6 @@ export interface ChartData {
     readonly split: Column | undefined;
     readonly current: readonly Bucket[];
     readonly previous: readonly (Bucket | undefined)[];
-    readonly overlapping: ReadonlySet<unknown>;
   };
   /** True when x is a time dimension. */
   readonly time: boolean;
@@ -189,22 +188,8 @@ export function chartData(
       split,
       current,
       previous: aligned,
-      overlapping: overlappingLabels(rows),
     },
   };
-}
-
-/** Bars use the display label as their band key. Marks in the same band cannot be distinguished. */
-function overlappingLabels(rows: readonly { label: string }[]): ReadonlySet<unknown> {
-  const seen = new Set<string>();
-  const overlaps = new Set<string>();
-  for (const { label } of rows) {
-    if (seen.has(label)) {
-      overlaps.add(label);
-    }
-    seen.add(label);
-  }
-  return overlaps;
 }
 
 function exceedsLimits(

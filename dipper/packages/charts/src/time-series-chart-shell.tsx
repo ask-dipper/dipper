@@ -20,11 +20,10 @@ import { EMPTY_PLOT, extentOf, rangeOf } from "./value-extents.ts";
 import { buildYScales } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import {
-  bands,
   bucketTimeX,
-  categoryX,
   dateOf,
   numberOf,
+  rowBandX,
   spanNumberX,
   type XKind,
   type XModel,
@@ -54,8 +53,7 @@ function buildX(
   innerWidth: number,
 ): XModel {
   if (xKind === "category") {
-    const keys = new Map(data.map((row, index) => [row, String(index)]));
-    return categoryX(bands([...keys.values()], innerWidth), (row) => keys.get(row) ?? "");
+    return rowBandX(data, innerWidth);
   }
   if (xKind === "number") {
     return spanNumberX(data, (row) => numberOf(row[xDataKey]), [0, innerWidth]);
