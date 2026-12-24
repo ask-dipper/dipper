@@ -100,7 +100,7 @@ def design(
         msg = "The factors never change, so there is nothing to compare."
         raise InputProblemError(msg)
     found = Design(names, np.column_stack(columns), allowed, numbers(kept, outcome), usual)
-    _check(found)
+    _check(found, words(outcome))
     return found
 
 
@@ -130,14 +130,19 @@ def _factor_columns(
     return names, columns, usual
 
 
-def _check(found: Design) -> None:
-    """Refuse too few rows, and factors that never change or repeat what the others say."""
+def _check(found: Design, outcome: str) -> None:
+    """Refuse too few rows, and an outcome or factors that nothing is left to say about."""
     rows, width = found.matrix.shape
     if rows < ROWS_EACH * width:
         msg = (
             f"There are {rows} rows, and {len(found.names)} factors with what is allowed for "
             f"need at least {ROWS_EACH * width}. Use fewer factors, or more data."
         )
+        raise InputProblemError(msg)
+    left = found.outcome - found.allowed @ linalg.lstsq(found.allowed, found.outcome)[0]
+    # What is left of a flat or straight outcome is rounding, which a factor can seem to follow.
+    if np.abs(left).max() <= SAME * np.abs(found.outcome).max():
+        msg = f"{outcome} never changes on its own, so there is nothing to explain."
         raise InputProblemError(msg)
     for index, name in enumerate(found.names):
         others = np.delete(found.matrix, index, axis=1)

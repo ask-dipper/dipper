@@ -95,6 +95,14 @@ def test_chance_seldom_makes_a_factor_clear() -> None:
     assert clear <= 22
 
 
+@pytest.mark.parametrize("budget", [0.1, 123_456_789.123])
+@pytest.mark.parametrize("growth", [0, 0.1])
+def test_an_outcome_the_calendar_says_exactly_has_no_factors(budget: float, growth: float) -> None:
+    flat = weeks().assign(sales=budget * (1 + growth * np.arange(WEEKS)))
+    with pytest.raises(InputProblemError, match="sales never changes on its own"):
+        stats("explain_factors", flat, outcome="sales", factors=["spend"], time="week")
+
+
 def test_too_few_rows_for_the_factors() -> None:
     with pytest.raises(InputProblemError, match="Use fewer factors"):
         stats("explain_factors", weeks().head(12), outcome="sales", factors=FACTORS)
