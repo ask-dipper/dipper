@@ -38,10 +38,7 @@ export function RightClick({
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content
-          data-no-drop="menu"
-          className={cn(MENU, "z-50 border bg-popover text-popover-foreground")}
-        >
+        <ContextMenu.Content className={cn(MENU, "z-50 border bg-popover text-popover-foreground")}>
           {menu}
         </ContextMenu.Content>
       </ContextMenu.Portal>

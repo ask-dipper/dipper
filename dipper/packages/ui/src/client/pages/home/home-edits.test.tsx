@@ -1,7 +1,7 @@
 // Editing Home by drag, by keyboard and in a note, while saves are slow or fail.
 import { arrange, type HomeEdit, type HomeLayout } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it } from "bun:test";
+import { afterEach, expect, it } from "bun:test";
 import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { HomePage } from "./home.tsx";
@@ -14,6 +14,11 @@ const placeOf = (element: HTMLElement) =>
 
 // happy-dom lays nothing out. A 1200 by 600 grid makes every cell 100 pixels square.
 HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 1200, 600);
+const elementFromPoint = document.elementFromPoint.bind(document);
+afterEach(() => {
+  document.elementFromPoint = elementFromPoint;
+});
+
 const PRIMARY = { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
 const press = (element: Element, clientX: number, clientY: number) =>
   fireEvent.pointerDown(element, { ...PRIMARY, clientX, clientY });
@@ -96,6 +101,25 @@ it("keeps the pointer for the pressed item, so a widget’s frame can’t take i
   const shortcut = await screen.findByRole("button", { name: "Weekly sales app" });
   press(shortcut, 50, 50);
   expect(shortcut.hasPointerCapture(1)).toBe(true);
+});
+
+it("changes nothing when an item is dropped on an open panel", async () => {
+  const { api, sent } = broken(layoutWith({ op: "file", id: "pin-3", into: "pin-1" }));
+  show(api);
+  fireEvent.click(await screen.findByRole("button", { name: /^Add$/ }));
+  const panel = await screen.findByRole("dialog", { name: "Add to Home" });
+  const note = screen.getByRole("button", { name: /^Add Note/ });
+  document.elementFromPoint = () => note;
+  press(note, 300, 300);
+  drop(note, 308, 300);
+  expect(sent).toEqual([]);
+  expect(panel.isConnected).toBe(true);
+  document.elementFromPoint = () => null;
+  press(note, 300, 300);
+  drop(note, 750, 450);
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
 });
 
 it("shows a note’s text again when its save fails, and saves it on the next try", async () => {

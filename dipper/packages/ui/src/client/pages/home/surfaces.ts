@@ -31,7 +31,7 @@ export interface Surfaces {
 }
 
 /** Whether this is in an open folder, window, dialog or Add. */
-const inPanel = (element: Element | null): boolean =>
+export const inPanel = (element: Element | null): boolean =>
   element !== null && element.closest("[data-home-panel]") !== null;
 
 /** On Home itself, but not on what is open. Menus and dialogs draw outside Home, as the chat does. */

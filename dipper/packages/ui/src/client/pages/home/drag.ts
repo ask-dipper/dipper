@@ -18,6 +18,7 @@ import {
   type RefObject,
 } from "react";
 import type { Desk } from "./desk.ts";
+import { inPanel } from "./surfaces.ts";
 
 interface Point {
   x: number;
@@ -97,7 +98,7 @@ function beyond(grid: DOMRect, at: Point): boolean {
 }
 function aim(layout: HomeLayout, origin: Origin, at: Point): Aim {
   const { grid, mode } = origin;
-  if (mode !== "resize" && beyond(grid, at)) {
+  if (mode !== "resize" && (beyond(grid, at) || inPanel(document.elementFromPoint(at.x, at.y)))) {
     return { changes: [], items: layout.items };
   }
   const into = aimedAt(layout.items, origin, {
