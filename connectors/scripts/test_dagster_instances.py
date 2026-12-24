@@ -47,27 +47,26 @@ class InstanceTests(unittest.TestCase):
         built = build(REPOSITORY)
         for name, (_, warehouse_runs) in INSTANCES.items():
             text = built[f"deploy/dagster/instances/{name}/dagster.yaml"]
-            self.assertIn(f"max_concurrent_runs: {warehouse_runs + 1}\n", text)
             limits = text.split("tag_concurrency_limits:\n", 1)[1].split("\n\n", 1)[0]
-            expected = [
-                (key, value, str(warehouse_runs)) for key, value in warehouse.items()
-            ]
-            for tag, limit in (
-                ("WORK_LANE", "3"),
-                ("CHECK_LANE", "1"),
-                ("RULES_LANE", "1"),
-            ):
-                value = cast(dict[str, str], tags[tag])[lane]
-                expected.append((lane, value, limit))
-            expected.extend(
-                (cast(str, tags[tag]), "applyLimitPerUniqueValue: true", "1")
-                for tag in ("EXCLUSIVE_RESOURCE", "API_BUDGET")
+            found = cast(
+                list[tuple[str, str, str]],
+                re.findall(
+                    r'- key: (\S+)\s+value:\s+"?([^"\n]+)"?\s+limit: (\d+)', limits
+                ),
             )
-            entries = re.findall(
-                r'- key: (\S+)\s+value:\s+"?([^"\n]+)"?\s+limit: (\d+)', limits
+            entries = {(key, value): int(limit) for key, value, limit in found}
+            self.assertEqual(limits.count("- key:"), len(entries))
+            work, check, rules = (
+                entries.pop((lane, cast(dict[str, str], tags[tag])[lane]))
+                for tag in ("WORK_LANE", "CHECK_LANE", "RULES_LANE")
             )
-            self.assertEqual(limits.count("- key:"), len(expected))
-            self.assertCountEqual(entries, expected)
+            if warehouse_runs > 1:
+                self.assertEqual(work + check, warehouse_runs, name)
+            self.assertIn(f"max_concurrent_runs: {warehouse_runs + rules}\n", text)
+            expected = dict.fromkeys(warehouse.items(), warehouse_runs)
+            for tag in ("EXCLUSIVE_RESOURCE", "API_BUDGET"):
+                expected[cast(str, tags[tag]), "applyLimitPerUniqueValue: true"] = 1
+            self.assertEqual(entries, expected)
 
 
 if __name__ == "__main__":

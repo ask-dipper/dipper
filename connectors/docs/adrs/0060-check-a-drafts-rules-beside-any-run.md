@@ -40,7 +40,7 @@ check".
   the warehouse; `instances/concurrent-writers/` (DuckLake and Snowflake) runs
   five, of which four open it. Compose sets `DAGSTER_HOME` to one of them, and
   the run launcher passes it to each run. The files differ only in those
-  numbers, which the control plane's smoke check holds.
+  numbers, which the control plane's admission check holds.
   `ANALYTICS_MAX_CONCURRENT_RUNS` is gone.
 
 ## Consequences
