@@ -100,6 +100,36 @@ describe("a command on a hosted Dipper", () => {
     },
   );
 
+  test.each([true, false])("ask recovers unprinted messages (json=%s)", async (asJson) => {
+    let waits = 0;
+    const host = await startHost({
+      "/api/commands/conversation.send": ok({ conversation: "12", message: "m", cursor: 3 }),
+      "/api/commands/conversation.wait": (_got, response) => {
+        waits += 1;
+        if (waits > 1) {
+          response.destroy();
+          return;
+        }
+        json(response, {
+          ok: true,
+          result: {
+            conversation: "12",
+            working: true,
+            cursor: 4,
+            questions: [],
+            messages: [{ type: "agent", text: "Checking orders." }],
+          },
+        });
+      },
+    });
+    const { run } = await laptop(token(host.url));
+    const answer = await run(["ask", "Hi", "--conversation", "12", ...(asJson ? ["--json"] : [])]);
+    expect(answer.code).toBe(1);
+    const input = JSON.stringify({ conversation: "12", after: asJson ? 3 : 4 });
+    const message = asJson ? JSON.stringify(printed(answer)) : answer.err;
+    expect(message).toContain(asJson ? JSON.stringify(input).slice(1, -1) : input);
+  });
+
   test("ask creates, sends and waits on the selected server", async () => {
     const host = await startHost({
       "/api/commands/conversation.create": ok({

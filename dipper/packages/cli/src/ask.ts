@@ -97,7 +97,12 @@ export async function runAsk(
     );
   }
   const run = invocation(values);
+  // JSON prints nothing until the last wait. Resume from the first unread message.
+  let firstWait: object | undefined;
   const call: CallCommand = async (name, input) => {
+    if (io.json && name === "conversation.wait") {
+      firstWait ??= input;
+    }
     try {
       const answer = await caller.call(name, input);
       if (!answer.ok) {
@@ -105,7 +110,7 @@ export async function runAsk(
       }
       return answer;
     } catch (error) {
-      throw error instanceof CallError ? recovery(error, name, input, run) : error;
+      throw error instanceof CallError ? recovery(error, name, firstWait ?? input, run) : error;
     }
   };
   try {

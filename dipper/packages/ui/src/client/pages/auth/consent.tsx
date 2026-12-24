@@ -136,8 +136,9 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
                 Create spreadsheets, refresh warehouse tabs and save independent edits immediately.
                 Changes that affect protected cells go into a draft the app can publish.
               </li>
+              <li>Manage events and terms, edit the brand description and start data loads.</li>
               <li>
-                Manage events, terms and alerts, edit the brand description and start data loads.
+                Manage, pause or run your alerts and send you email, even if an alert is paused.
               </li>
               <li>Run scripts that read data and edit drafts in several steps at once.</li>
             </ul>
