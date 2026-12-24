@@ -299,10 +299,10 @@ def typed(settings: dict[str, dict[str, Setting]]) -> dict[str, object]:
 def drop_jobs() -> dict[str, object]:
     """The jobs that delete what a source or a check wrote (ADR 0061): a
     caller offers them as deletions, never as loads."""
-    modules = (source_table_drop, source_table_empty, source_drop, source_history_trim)
     loaded = dg.Definitions.merge(
         source_check_drop.build_definitions({REPO_VARIABLE: "/srv/client"}),
-        dg.Definitions(jobs=[module.job for module in modules]),
+        dg.Definitions(jobs=[source_table_drop.job, source_table_empty.job]),
+        dg.Definitions(jobs=[source_drop.job, source_history_trim.job]),
     )
     jobs: dict[str, dict[str, object]] = {
         name: {

@@ -36,6 +36,7 @@ from analytics_ingestion.kit.dagster import (
 )
 from analytics_ingestion.kit.raw_assets import pipe_path
 from analytics_ingestion.kit.runtime import pipe_resource_tag
+from analytics_ingestion.kit.writes import UnsafeLoaderSettings
 
 
 def job_name(pipe: str) -> str:
@@ -65,7 +66,7 @@ def _pipe_definitions(config: ClientConfig, pipe: str) -> dg.Definitions:
             metadata = load_pipe(os.environ, pipe)
         except LoadFailed as error:
             raise dg.Failure(str(error), metadata=error.reason.metadata()) from None
-        except (PipeError, PipeFileError) as error:
+        except (PipeError, PipeFileError, UnsafeLoaderSettings) as error:
             raise dg.Failure(str(error)) from None
         return dg.MaterializeResult(value=None, metadata=metadata)
 

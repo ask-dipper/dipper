@@ -49,6 +49,7 @@ class FakeApi:
 
     def __init__(self, rows: int, per_page: int = 100, elsewhere: str = "") -> None:
         self.rows = rows
+        self.subject_field = "subject"
         self.per_page = per_page
         self.elsewhere = elsewhere
         self.requests: list[requests.PreparedRequest] = []
@@ -86,7 +87,7 @@ class FakeApi:
             json.dumps(
                 {
                     "data": [
-                        {"id": i, "subject": f"Ticket {i}", "open": i % 2 == 0}
+                        {"id": i, self.subject_field: f"Ticket {i}", "open": i % 2 == 0}
                         for i in ids
                     ],
                     "next": following,

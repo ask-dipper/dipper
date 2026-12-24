@@ -47,6 +47,52 @@ _ALLOWED_DAGSTER_TESTS = frozenset(
 )
 
 
+def _pipeline_factory(node: ast.expr) -> bool:
+    return isinstance(node, ast.Call) and ast.unparse(node.func).split(".")[-1] in {
+        "pipeline",
+        "source_pipeline",
+        "Pipeline",
+    }
+
+
+def test_persistent_pipelines_only_run_through_the_write_policy() -> None:
+    root = Path(analytics_ingestion.__file__).parent
+    bypasses: list[str] = []
+    for path in root.rglob("*.py"):
+        rel = path.relative_to(root).as_posix()
+        # A draft check throws away its working folder after each run.
+        if rel in {"kit/writes.py", "client_pipes/check.py"}:
+            continue
+        tree = ast.parse(path.read_text(), filename=str(path))
+        # Follow direct factory assignments, not arbitrary aliases or wrappers.
+        pipelines = {
+            ast.unparse(target)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign) and _pipeline_factory(node.value)
+            for target in node.targets
+        }
+        pipelines.update(
+            node.arg
+            for node in ast.walk(tree)
+            if isinstance(node, ast.arg)
+            and node.annotation
+            and ast.unparse(node.annotation).split(".")[-1] == "Pipeline"
+        )
+        bypasses.extend(
+            f"{rel}:{node.lineno} {ast.unparse(node.func)}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "run"
+            and (
+                ast.unparse(node.func.value) in pipelines
+                or ast.unparse(node.func.value).split(".")[-1] == "pipeline"
+                or _pipeline_factory(node.func.value)
+            )
+        )
+    assert not bypasses, f"Use kit.writes.open_writes for dlt loads: {bypasses}"
+
+
 def test_shared_modules_do_not_name_sources_or_connectors() -> None:
     """Shared ingestion modules stay source-agnostic (ADR 0070)."""
     root = Path(analytics_ingestion.__file__).parent
