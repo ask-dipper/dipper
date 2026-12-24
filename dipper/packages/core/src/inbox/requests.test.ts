@@ -98,7 +98,7 @@ test("Maya hands Dev an exact request. He sees it, only he can allow it and two 
     state: "succeeded",
     to: recipient,
   });
-  expect(JSON.stringify((await get(item.id, dev)).messages)).toContain("run1");
+  expect((await get(item.id, dev)).messages[0]?.request?.result).toBe("Load · run1 · running");
   expect(await allow(item)).toMatchObject({ ok: false });
   expect(calls).toHaveLength(1);
   expect(answer(InboxList, await runCommand("inbox.list", {}, maya)).unread).toBe(1);

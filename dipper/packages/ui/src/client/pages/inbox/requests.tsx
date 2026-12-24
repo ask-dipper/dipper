@@ -26,9 +26,13 @@ export function pendingFor(item: InboxItem, me: string): InboxMessage | undefine
 }
 
 function requestDetails(request: InboxRequest, text: string) {
-  return request.investigation === text
-    ? undefined
-    : (request.investigation ?? request.description);
+  if (request.investigation === undefined) {
+    return <CommandDetail request={request} />;
+  }
+  if (request.investigation === text) {
+    return null;
+  }
+  return <p className="text-[14px] wrap-anywhere whitespace-pre-wrap">{request.investigation}</p>;
 }
 
 function requestRecipient(reader: Reader, to: string) {
@@ -47,17 +51,18 @@ export function Receipt({
   const { state, to, result, investigationConversation } = request;
   const chat = usePageChat();
   const person = requestRecipient(reader, to);
-  const details = requestDetails(request, text);
+  const privateChat = request.investigation !== undefined && state === "succeeded";
+  const heading = privateChat
+    ? `${to === reader.me ? "You" : person} asked Dipper privately`
+    : `${STATUS[state]} ${person}`;
   const warn = ["failed", "uncertain", "changed"].includes(state);
   return (
     <section aria-label="Request" className="grid gap-2 rounded-control bg-background px-4 py-3">
       <p className={cn("text-[13px] font-semibold", warn ? "text-warning" : "text-fg-2")}>
-        {STATUS[state]} {person}
+        {heading}
       </p>
-      {details !== undefined ? (
-        <p className="text-[14px] wrap-anywhere whitespace-pre-wrap">{details}</p>
-      ) : null}
-      {result !== undefined ? (
+      {requestDetails(request, text)}
+      {!privateChat && result !== undefined ? (
         <p className="text-[13px] wrap-anywhere whitespace-pre-wrap">{result}</p>
       ) : null}
       {chat && investigationConversation !== undefined ? (
@@ -69,7 +74,7 @@ export function Receipt({
             chat.open(investigationConversation);
           }}
         >
-          Open private investigation
+          Open private chat
         </Button>
       ) : null}
     </section>

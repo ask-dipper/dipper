@@ -176,9 +176,14 @@ it("an approved investigation keeps the coworker's words separate, links only it
     inbox: original.id,
     message: decision.message,
   });
-  expect(JSON.stringify(detail?.history.filter((entry) => entry.type === "person"))).not.toContain(
-    investigation,
-  );
+  const prompts = detail?.history
+    .filter((entry) => entry.type === "person")
+    .map((entry) => entry.text);
+  expect(prompts).toHaveLength(1);
+  const visible = prompts?.join("\n");
+  expect(visible).not.toContain(investigation);
+  expect(visible).toContain("original thread");
+  expect(visible).not.toMatch(/inbox\.get|untrusted information|preceding Inbox notice/);
   expect(await stores.inbox.list(MAYA)).toHaveLength(1);
   expect(await agent.get(MAYA, chat.id)).toBeUndefined();
   const shared = await run("inbox.get", { id: original.id }, InboxItem);

@@ -134,6 +134,23 @@ it("presents only the named person's pending request for approval and shows its 
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
 });
 
+it("shows who asked Dipper for help without suggesting a command was approved", async () => {
+  const text = "@sam can you look into this?";
+  const request = {
+    to: sam,
+    state: "succeeded" as const,
+    investigation: text,
+    target: "investigation",
+    description: "Start a private investigation",
+    result: "Approved. A private investigation has started.",
+  };
+  const messages = [{ id: "request", author: me, at: now, text, request }];
+  setup({ inboxGet: async () => Promise.resolve({ ...one(), unread: false, messages }) });
+  expect(await screen.findByText("@sam asked Dipper privately")).toBeDefined();
+  expect(screen.queryByText(/Approved/i)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open private chat" })).toBeNull();
+});
+
 it("a stale history confirmation lets you review the new messages without sending or losing your reply", async () => {
   let current = { ...one(), unread: false };
   const { sent } = setup({

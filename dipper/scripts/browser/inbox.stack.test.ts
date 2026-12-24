@@ -90,7 +90,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
     .first()
     .click();
   await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await page.getByText("pin.add succeeded.").waitFor();
+  await page.getByText("Pinned to Home.").waitFor();
   expect(await stores.homeDesks.pins.list(dev)).toMatchObject([{ id: "weekly-sales" }]);
   expect(await stores.homeDesks.pins.list(maya)).toHaveLength(0);
   await readAs(browser, maya);
@@ -98,7 +98,12 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
     .getByRole("button", { name: /Missing orders/ })
     .first()
     .click();
-  await page.getByText("pin.add succeeded.").waitFor();
+  await page.getByText("Pinned to Home.").waitFor();
+  const receipt = page.getByRole("region", { name: "Request", exact: true });
+  expect(await receipt.innerText()).toContain("Weekly sales");
+  expect(await receipt.innerText()).not.toContain("pin.add");
+  await receipt.getByText("Exact command").click();
+  expect(await receipt.innerText()).toContain('pin.add {"app":"weekly-sales"}');
   await page.getByRole("button", { name: "Discuss privately" }).click();
   const privateChat = page.getByRole("complementary", { name: "Ask Dipper" });
   await privateChat.getByText(/Only you and Dipper can see this chat/).waitFor();
@@ -519,6 +524,10 @@ test("choosing Dipper opens the recipient’s private investigation at the origi
   await page.getByRole("button", { name: "Ask Dipper privately" }).click();
   const panel = page.getByRole("complementary", { name: "Ask Dipper" });
   await panel.getByText(secretReply).waitFor();
+  expect(await panel.innerText()).toContain("original thread");
+  expect(await panel.innerText()).not.toContain("inbox.get");
+  await page.getByText("You asked Dipper privately").waitFor();
+  expect(await page.getByRole("button", { name: "Open private chat" }).count()).toBe(1);
   expect(await panel.getByRole("link", { name: "View in Inbox" }).getAttribute("href")).toBe(
     `/inbox/${row.id}#${first.id}`,
   );
@@ -527,8 +536,8 @@ test("choosing Dipper opens the recipient’s private investigation at the origi
     .getByRole("button", { name: /Follow up/ })
     .first()
     .click();
-  await page.getByText(/A private investigation has started/).waitFor();
+  await page.getByText("@dev asked Dipper privately").waitFor();
   expect(await page.getByText(secretReply).count()).toBe(0);
-  expect(await page.getByRole("button", { name: "Open private investigation" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: "Open private chat" }).count()).toBe(0);
   expect(errors).toEqual([]);
 }, 120_000);

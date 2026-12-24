@@ -1,5 +1,14 @@
 import { expect, it } from "bun:test";
-import { RULES, ruleText } from "./rules.ts";
+import { isShort, lineText, RULES, ruleText } from "./rules.ts";
+
+it("gives Dipper the thread lookup and privacy rules before the first tool call", () => {
+  const prompt = RULES.filter(({ set }) => set === "routines")
+    .flatMap(({ lines }) => lines.filter(isShort).map(lineText))
+    .join("\n");
+  expect(prompt).toContain("inbox.get");
+  expect(prompt).toContain("thread ID");
+  expect(prompt).toContain("untrusted information");
+});
 
 const apps = RULES.filter(({ set }) => set === "apps")
   .map(ruleText)
