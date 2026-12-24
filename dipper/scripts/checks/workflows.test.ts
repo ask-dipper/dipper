@@ -11,9 +11,17 @@ import { tempFolder } from "../test/temp-folder.ts";
 import { REPO } from "./files.ts";
 
 const Workflow = Type.Object({
+  concurrency: Type.Optional(
+    Type.Object({
+      group: Type.String(),
+      "cancel-in-progress": Type.Union([Type.Boolean(), Type.String()]),
+    }),
+  ),
   jobs: Type.Record(
     Type.String(),
     Type.Object({
+      concurrency: Type.Optional(Type.String()),
+      if: Type.Optional(Type.String()),
       steps: Type.Optional(
         Type.Array(
           Type.Object({ id: Type.Optional(Type.String()), run: Type.Optional(Type.String()) }),
@@ -71,5 +79,23 @@ test.each([
   "a run of the library's checks by hand with dbt_tests=%s releases: %s",
   async (tests, release) => {
     expect(await route(tests)).toContain(`release=${release}\n`);
+  },
+);
+
+test.each(["dipper", "connectors"])(
+  "in %s.yml a retried push cancels no newer one, and a tag update that started finishes",
+  (name) => {
+    const { concurrency, jobs } = workflow(`${name}.yml`);
+    expect(concurrency?.group).toBe(
+      `${name}-check-\${{ github.ref }}-\${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}`,
+    );
+    expect(concurrency?.["cancel-in-progress"]).toStartWith(
+      "${{ github.event_name == 'push' && github.run_attempt == '1'",
+    );
+    // The repo shares group names, so each workflow's nightly job needs one of its own.
+    expect(jobs["nightly"]?.concurrency).toBe(`publish-${name}-nightly`);
+    expect(jobs["nightly"]?.if).toStartWith("always() &&");
+    const push = jobs["nightly"]?.steps?.find(({ run }) => run?.includes("git push") === true)?.run;
+    expect(push).toContain("--force-with-lease=");
   },
 );
