@@ -2,8 +2,8 @@
 // or a with that ends in one, with safe dbt Jinja — {{ ref('model') }}, {{ ref('pkg', 'model') }},
 // {{ source('source', 'table') }}, {{ this }}, {{ config(...) }} without SQL hooks, dbt/package/
 // client macros, {% if is_incremental() %} blocks, and {# comments #}. Unsafe Jinja builtins, a
-// second statement, or a semicolon is refused, since dbt runs the model with the warehouse's write
-// login.
+// second statement, or a semicolon that could end one is refused, since dbt runs the model with the
+// warehouse's write login.
 import { readExpression } from "./jinja.ts";
 
 /** What a model's SQL reads. */
@@ -18,13 +18,39 @@ const IF_INCREMENTAL = /^if\s+(?:not\s+)?is_incremental\(\s*\)$/;
 const ELSE = /^else$/;
 const ENDIF = /^endif$/;
 
-/** What closes each Jinja opener. */
-const CLOSERS: Readonly<Record<string, string>> = { "{#": "#}", "{{": "}}", "{%": "%}" };
+const JINJA_STRING = /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"/g;
+/** What decides where a tag ends. Quoted text left open runs to the end. */
+const TAG_PARTS = new RegExp(String.raw`${JINJA_STRING.source}|['"][\s\S]*|[([{]|%?\}|[)\]]`, "g");
+
+/**
+ * Where the tag or comment opening at start ends, or -1 where nothing closes it. As in Jinja, a
+ * closer in quoted text or in an open bracket, such as a dict's, doesn't end a tag.
+ */
+function endOf(sql: string, start: number): number {
+  if (sql.startsWith("{#", start)) {
+    const close = sql.indexOf("#}", start + 2);
+    return close === -1 ? -1 : close + 2;
+  }
+  const closer = sql.startsWith("{{", start) ? "}}" : "%}";
+  let depth = 0;
+  for (const { 0: part, index } of sql.slice(start + 2).matchAll(TAG_PARTS)) {
+    const at = start + 2 + index;
+    if (depth === 0 && sql.startsWith(closer, at)) {
+      return at + 2;
+    }
+    if (/^[([{]/.test(part)) {
+      depth += 1;
+    } else if (!/^['"]/.test(part)) {
+      depth -= 1;
+    }
+  }
+  return -1;
+}
 
 /**
  * Strips {# comments #}, recording a problem if any delimiter is left unmatched. Reads left to
  * right as Jinja does, so a {# inside {{ ... }} or {% ... %} is that tag's text and hides nothing
- * after it. A tag ends at its first closer here, which is never later than where Jinja ends it.
+ * after it.
  */
 export function stripComments(sql: string, problems: string[] = []): string {
   const unclosed = "The SQL has a {# comment #} that isn't closed.";
@@ -41,9 +67,8 @@ export function stripComments(sql: string, problems: string[] = []): string {
     if (open === null) {
       return out;
     }
-    const closer = CLOSERS[open[0]] ?? "";
-    const close = sql.indexOf(closer, start + 2);
-    const end = close === -1 ? sql.length : close + 2;
+    const close = endOf(sql, start);
+    const end = close === -1 ? sql.length : close;
     if (open[0] !== "{#") {
       out += sql.slice(start, end);
     } else if (close === -1) {
@@ -116,11 +141,12 @@ const tagsIn = (sql: string): number => sql.split(TAG).length;
 /** A semicolon, as it is or as a Jinja string can write it. */
 export const SEMICOLON = /;|\\(?:x3b|0?73|u003b|U0000003b|N\{semicolon\})/i;
 
-const JINJA_STRING = /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"/g;
-
-/** Whether quoted text in a tag could open or end a comment or quoted text in the SQL it becomes. */
+/**
+ * Whether quoted text in a tag could open or end a comment or quoted text in the SQL it becomes,
+ * by itself or, where it starts or ends with part of a marker, with the text beside it.
+ */
 const opens = (quoted: string): boolean =>
-  /['"\\]|--|\/[*/]|\$\$/.test(quoted.slice(1, -1).replace(/'[^'\\]*'/g, ""));
+  /['"\\]|--|\/[*/]|\$\$|^[-/*$]|[-/*$]$/.test(quoted.slice(1, -1).replace(/'[^'\\]*'/g, ""));
 
 /** Part of a comment or quote marker right before a tag, which what follows the tag could complete. */
 const SPLIT = /[-/$]\{[{%#]/;
@@ -132,7 +158,7 @@ const SPLIT = /[-/$]\{[{%#]/;
 function couldEnd(source: string, sql: string, blanked: string): boolean {
   return (
     tagsIn(blanked) !== tagsIn(sql) ||
-    /['"]|\$\w*\$/.test(blanked) ||
+    /['"]|\$[^\s$]*\$/.test(blanked) ||
     SPLIT.test(source) ||
     (source.match(/\{\{[\s\S]*?\}\}/g) ?? []).some((tag) =>
       (tag.match(JINJA_STRING) ?? []).some(opens),

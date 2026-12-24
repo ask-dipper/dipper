@@ -44,6 +44,15 @@ test.each([
   ["Snowflake's // comment", "select 1 // '\n ; drop table x; -- '"],
   ["text in dollars", "select $$ ' $$ ; drop table x; -- '"],
   ["text in tagged dollars", "select $a$ ' $a$ ; drop table x; -- '"],
+  ["text in dollars tagged with an accent", "select $é$ ' $é$ ; drop table x; -- '"],
+  [
+    "a comment marker a macro's text starts",
+    `select {{ dbt.concat(["1 -"]) }}- '\n; drop table x -- '`,
+  ],
+  [
+    "a comment marker split between two macros",
+    `select 1 {{ m("-") }}{{ m("-") }} '\n; drop table x -- '`,
+  ],
   ["a comment in a comment", "select 1 /* /* */ ' */ ; drop table x --'"],
 ])("A second statement is refused behind %s.", (_, sql) => {
   expect(problemsOf(sql)).not.toEqual([]);
@@ -70,6 +79,16 @@ test.each([
     mustBeSafe("transform/macros/m.sql", undefined, text);
   }).toThrow("no semicolon");
 });
+
+test.each([`"}}{#"`, `m({'a': {}}, "{#")`])(
+  "A macro can't hide a call behind quoted text that looks like a comment: %s",
+  (quoted) => {
+    const text = `{% macro m() %}{{ ${quoted} }}{{ run_query('drop table x') }}{# #}{% endmacro %}`;
+    expect(() => {
+      mustBeSafe("transform/macros/m.sql", undefined, text);
+    }).toThrow("run_query");
+  },
+);
 
 test("A macro can't hide a call behind raw text that looks like a comment.", () => {
   const text =
