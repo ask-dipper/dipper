@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, timedelta
 
 import dagster as dg
-from analytics_client_config import TIMED, Refresh
+from analytics_client_config import TIMED, Audit
 from analytics_client_config.run_tags import READ_FROM
 from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
@@ -65,6 +65,7 @@ def _narrow_selection(
 def daily_audit_schedule(
     source: WindowedSource,
     plan: Plan,
+    audit: Audit,
     daily: dg.DailyPartitionsDefinition,
     time_zone: str,
 ) -> dg.ScheduleDefinition:
@@ -73,16 +74,14 @@ def daily_audit_schedule(
     table over today and ``rerun_days``, queuing behind running loads. It
     starts running and skips while the refresh schedule is off."""
     job = plan.job_name
-    cadence = plan.schedule or Refresh("daily")
     chosen = _non_weekly_selection(source, plan.slots.weekly)
     audited = _narrow_selection(source, plan.slots.weekly)
 
     name = audit_schedule_name(job, "daily")
-    audit = cadence.audits.daily
     timer = Timer(
-        cron("daily", name, REFRESH_HOUR, at=audit.at if audit else None),
+        cron("daily", name, REFRESH_HOUR, at=audit.at),
         time_zone,
-        audit.calendar if audit else None,
+        audit.calendar,
     )
 
     def evaluate(
@@ -121,6 +120,7 @@ def daily_audit_schedule(
 def weekly_audit_schedule(
     source: WindowedSource,
     plan: Plan,
+    audit: Audit,
     daily: dg.DailyPartitionsDefinition | None,
     time_zone: str,
 ) -> dg.ScheduleDefinition:
@@ -132,7 +132,6 @@ def weekly_audit_schedule(
     behind a running load, starts running and skips while the refresh
     schedule is off."""
     job = plan.job_name
-    cadence = plan.schedule or Refresh("daily")
     slots = plan.slots
     chosen = slots.weekly | slots.weekly_days.keys()
     weekly = table_keys(source, (t for t in source.tables if t.name in chosen))
@@ -144,11 +143,10 @@ def weekly_audit_schedule(
     }
 
     name = audit_schedule_name(job, "weekly")
-    audit = cadence.audits.weekly
     timer = Timer(
-        cron("weekly", name, NIGHTLY_HOUR, at=audit.at if audit else None),
+        cron("weekly", name, NIGHTLY_HOUR, at=audit.at),
         time_zone,
-        audit.calendar if audit else None,
+        audit.calendar,
     )
 
     def evaluate(
@@ -254,11 +252,16 @@ def plan_schedules(
         refresh_description(source, plan, narrow=narrow),
     )
     timers = [refresh_schedule(spec, plan.schedule, time_zone, requests)]
+    audits = plan.schedule.audits
     if narrow:
         assert daily is not None
-        timers.append(daily_audit_schedule(source, plan, daily, time_zone))
+        timers.append(
+            daily_audit_schedule(source, plan, audits.daily, daily, time_zone)
+        )
     if plan.slots.weekly or plan.slots.weekly_days:
-        timers.append(weekly_audit_schedule(source, plan, daily, time_zone))
+        timers.append(
+            weekly_audit_schedule(source, plan, audits.weekly, daily, time_zone)
+        )
     return timers
 
 

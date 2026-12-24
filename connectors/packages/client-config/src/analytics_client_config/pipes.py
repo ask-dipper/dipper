@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from analytics_client_config.lanes import PIPE_LANE
 from analytics_client_config.reader import Reader
-from analytics_client_config.schedules import Refresh, refresh
+from analytics_client_config.schedules import Refresh, Rules
 
 # A pipe's name, as its file, its settings file and its dataset carry it.
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
@@ -40,6 +40,7 @@ class Pipe:
 def parse_pipes(reader: Reader, claimed: Callable[[str], bool]) -> dict[str, Pipe]:
     """The listed pipes by name. ``claimed`` says whether a name is a
     source's or a connection's (``SourceRegistry.claims``)."""
+    rules = Rules(PIPE_LANE)
     pipes: dict[str, Pipe] = {}
     for name in reader.names(NAME):
         if claimed(name):
@@ -48,5 +49,5 @@ def parse_pipes(reader: Reader, claimed: Callable[[str], bool]) -> dict[str, Pip
             )
         pipe = reader.child(name)
         pipe.only("schedule")
-        pipes[name] = Pipe(refresh(pipe, PIPE_LANE))
+        pipes[name] = Pipe(rules.schedule(pipe))
     return pipes

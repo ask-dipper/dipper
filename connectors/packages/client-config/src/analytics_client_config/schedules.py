@@ -28,12 +28,8 @@ class Audit:
 class Audits:
     """Optional per-slot time-of-day overrides under ``schedule.audits``."""
 
-    daily: Audit | None = None
-    weekly: Audit | None = None
-
-    def at(self, slot: AuditSlot) -> time | None:
-        entry = self.daily if slot == "daily" else self.weekly
-        return None if entry is None else entry.at
+    daily: Audit = Audit()
+    weekly: Audit = Audit()
 
 
 @dataclass(frozen=True)
@@ -75,7 +71,9 @@ class Rules:
 
     def schedule(self, block: Reader) -> Refresh | None:
         """``block``'s ``schedule``, or None when it sets none."""
-        return refresh(block, self.lane, audits=self.audits)
+        if not block.has("schedule"):
+            return None
+        return schedule(block.child("schedule"), self.lane, audits=self.audits)
 
 
 def _time_of_day(reader: Reader, key: str) -> time:
@@ -85,6 +83,8 @@ def _time_of_day(reader: Reader, key: str) -> time:
 
 
 def _parse_audit_entry(audits: Reader, slot: AuditSlot, cadence: Cadence) -> Audit:
+    if not audits.has(slot):
+        return Audit()
     if slot == "daily" and cadence in TIMED:
         raise audits.error(
             f"needs a refresh faster than daily; {cadence} has no daily audit",
@@ -118,11 +118,10 @@ def _parse_audits(
         raise reader.error("must be a mapping", "audits")
     audits = reader.child("audits")
     audits.only(*slots)
-    parsed: dict[AuditSlot, Audit | None] = {"daily": None, "weekly": None}
-    for slot in slots:
-        if audits.has(slot):
-            parsed[slot] = _parse_audit_entry(audits, slot, cadence)
-    return Audits(daily=parsed["daily"], weekly=parsed["weekly"])
+    return Audits(
+        daily=_parse_audit_entry(audits, "daily", cadence),
+        weekly=_parse_audit_entry(audits, "weekly", cadence),
+    )
 
 
 def schedule(
@@ -142,13 +141,5 @@ def schedule(
                 "at",
             )
         at = _time_of_day(reader, "at")
-    parsed_audits = _parse_audits(reader, cadence, audits) if audits else Audits()
+    parsed_audits = _parse_audits(reader, cadence, audits)
     return Refresh(cadence, at, parsed_audits, calendar(reader, MINUTES[FASTEST[lane]]))
-
-
-def refresh(
-    source: Reader, lane: Lane, *, audits: tuple[AuditSlot, ...] = ()
-) -> Refresh | None:
-    if not source.has("schedule"):
-        return None
-    return schedule(source.child("schedule"), lane, audits=audits)

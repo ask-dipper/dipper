@@ -43,7 +43,7 @@ def test_weekday_windows_and_an_independent_audit() -> None:
     parsed = schedule(Reader("test", "schedule", payload), "hourly", audits=("daily",))
     assert parsed.calendar is not None
     assert parsed.calendar.zone == "America/New_York"
-    assert parsed.audits.daily and parsed.audits.daily.calendar is not None
+    assert parsed.audits.daily.calendar is not None
 
 
 @pytest.mark.parametrize(

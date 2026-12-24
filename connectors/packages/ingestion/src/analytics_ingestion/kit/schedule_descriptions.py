@@ -42,8 +42,8 @@ def refresh_description(source: WindowedSource, plan: Plan, *, narrow: bool) -> 
 
 def daily_audit_description(source: WindowedSource, plan: Plan) -> str:
     """Operator description for ``<prefix>_daily_audit_schedule``."""
-    daily = plan.schedule.audits.daily if plan.schedule else None
-    when = "" if daily and daily.calendar else " once a day"
+    calendar = plan.schedule and plan.schedule.audits.daily.calendar
+    when = "" if calendar else " once a day"
     if plan.rerun_days == 0:
         reads = f"Audit today's {_rows(plan)}{when}."
     else:
@@ -63,8 +63,8 @@ def weekly_audit_description(plan: Plan) -> str:
         for table, days in sorted(slots.weekly_days.items())
     )
     text = " and ".join(parts)
-    weekly = plan.schedule.audits.weekly if plan.schedule else None
-    when = "" if weekly and weekly.calendar else " every Sunday"
+    calendar = plan.schedule and plan.schedule.audits.weekly.calendar
+    when = "" if calendar else " every Sunday"
     return f"{text[0].upper()}{text[1:]}{when}."
 
 
