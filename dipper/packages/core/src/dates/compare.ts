@@ -90,7 +90,7 @@ function shift(current: Bounded, compare: Compare, step: Step | null, weekStart:
   const { start, end } = current;
   switch (compare) {
     case "same_period_last_year":
-      return { start: addUnits(start, -1, "year"), end: addUnits(end, -1, "year") };
+      return { start: addUnits(start, -1, "year"), end: lastYearsEnd(end) };
     case "same_weekdays_last_year":
       return { start: addDays(start, -364), end: addDays(end, -364) };
     case "previous_period":
@@ -98,6 +98,12 @@ function shift(current: Bounded, compare: Compare, step: Step | null, weekStart:
         ? { start: addDays(start, -daysBetween(start, end)), end: start }
         : previousCalendar(current, step, weekStart);
   }
+}
+
+/** The day after the last. A range ending on February 28 keeps it when only this year has a 29th. */
+function lastYearsEnd(end: string): string {
+  const shifted = addUnits(end, -1, "year");
+  return end.endsWith("-02-29") ? addDays(shifted, 1) : shifted;
 }
 
 /**

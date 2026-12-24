@@ -23,6 +23,8 @@ afterEach(() => {
 
 const reader = (name: string, signal?: AbortSignal): Reader => ({
   person: findPerson(ACCESS, `${name}@acme.com`),
+  timezone: "America/New_York",
+  now: () => new Date(),
   ...(signal === undefined ? {} : { signal }),
 });
 
@@ -71,6 +73,16 @@ test("a result with the time in it is worked out again each time", async () => {
     expect(first.values["plan"]?.["B1"]).not.toBeNull();
     expect(await calculate(book, li)).not.toBe(first);
   }
+});
+
+test("TODAY and NOW read the client's clock, wherever the server is", async () => {
+  // 04:05 on 25 December in UTC.
+  const now = () => new Date("2026-12-25T04:05:06Z");
+  const formula = '=TEXT(TODAY(),"yyyy-mm-dd")&TEXT(NOW()," yyyy-mm-dd hh:mm:ss")&ISDATE(TODAY())';
+  const shown = async (timezone: string) =>
+    (await calculate(plan(1, "A1", formula), { ...li, timezone, now })).values["plan"]?.["B1"];
+  expect(await shown("America/Los_Angeles")).toBe("2026-12-24 2026-12-24 20:05:06TRUE");
+  expect(await shown("Pacific/Kiritimati")).toBe("2026-12-25 2026-12-25 18:05:06TRUE");
 });
 
 test("a date without a year is worked out again once it is a new year in UTC", async () => {

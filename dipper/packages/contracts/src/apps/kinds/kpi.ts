@@ -188,12 +188,6 @@ export function compareSource(component: { readonly type: string }): CompareSour
   };
 }
 
-/** The dataset a KPI's `compare` reads, or undefined when it has none or compares with a number. */
-export function compareDataset(component: { readonly type: string }): string | undefined {
-  const source = compareSource(component);
-  return source === undefined || "value" in source ? undefined : source.dataset;
-}
-
 /**
  * The value a KPI's `compare` names, from the rows of the dataset it reads. Null when that row
  * has no number there.

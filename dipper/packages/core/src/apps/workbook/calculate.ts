@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import type { Context } from "../../command.ts";
+import { clockIn } from "../../dates/grain.ts";
 import { createGate } from "../../gate.ts";
 import { changesByItself, hasFormulas } from "./formula-cells.ts";
 import { rememberedResults } from "./remembered.ts";
@@ -33,8 +34,11 @@ export type Calculated = Static<typeof Output>;
 
 const resultOf = answerAs(Output, "The spreadsheet returned an unreadable result.");
 
-/** Whom a calculation runs for, so it takes its turn among theirs and stops when they do. */
-export type Reader = Pick<Context, "person" | "signal">;
+/**
+ * Whom a calculation runs for, so it takes its turn among theirs and stops when they do, and the
+ * client's clock, which TODAY and NOW read.
+ */
+export type Reader = Pick<Context, "person" | "signal" | "timezone" | "now">;
 
 /**
  * How many workbooks calculate at once, each in a worker of up to 416 MB. A calculation takes its
@@ -64,14 +68,21 @@ function keyOf(book: Workbook): string {
   return createHash("sha256").update(JSON.stringify(source)).digest("hex");
 }
 
-export async function calculate(book: Workbook, { person, signal }: Reader): Promise<Calculated> {
+export async function calculate(
+  book: Workbook,
+  { person, signal, timezone, now }: Reader,
+): Promise<Calculated> {
   if (!hasFormulas(book)) {
     return { values: {}, errors: [], dependencies: [] };
   }
   const turn = async (run: () => Promise<Calculated>) =>
     calculations.run(person.email, signal, run);
   const compute = async (stop: AbortSignal | undefined) =>
-    workers.run({ data: book, parse: resultOf, signal: stop });
+    workers.run({
+      data: { book, clock: clockIn(timezone, now()) },
+      parse: resultOf,
+      signal: stop,
+    });
   if (changesByItself(book)) {
     return turn(async () => compute(signal));
   }

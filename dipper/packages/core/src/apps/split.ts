@@ -54,8 +54,14 @@ export function sliceFilters(slice: readonly DatasetSlice[] | undefined): Filter
   );
 }
 
-/** Groups a scalar Cube dataset by `dimension`, sorted descending by its primary measure. */
-export function splitDataset(dataset: CubeDataset, dimension: string): CubeDataset {
+/**
+ * Groups a scalar Cube dataset by `dimension`, sorted descending by its primary measure. The
+ * dataset's own limit and order were for its one row.
+ */
+export function splitDataset(
+  { limit: _limit, order: _order, ...dataset }: CubeDataset,
+  dimension: string,
+): CubeDataset {
   const primary = dataset.measures?.[0];
   return {
     ...dataset,

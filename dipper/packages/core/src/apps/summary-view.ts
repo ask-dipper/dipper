@@ -1,12 +1,10 @@
 // A summary may be shared only by viewers who see the same app, Cube members and personal
 // data. Recheck that boundary even for a cache hit, and after a slow model call.
 import {
-  compareDataset,
   datasetsRead,
   dynamicSummary,
   inputsRead,
   membersRead,
-  sparklineSource,
   type App,
   type DataComponent,
   type DynamicSummary,
@@ -21,6 +19,7 @@ import { cubeForRequest, visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { appToRead } from "./drafts/draft.ts";
 import { summarySources } from "./dynamic-sources.ts";
+import { cardReads } from "./filter-sources.ts";
 import { inputValues, type InputValue } from "./inputs.ts";
 import { placedComponents } from "./tree.ts";
 import { hashOf } from "../drafts/text-edit.ts";
@@ -45,14 +44,7 @@ export interface SummaryView {
 
 function dependencies(app: App, sources: DataComponent[]) {
   const datasets = app.datasets ?? {};
-  const names = new Set(
-    sources.flatMap((card) =>
-      [card.dataset, compareDataset(card), sparklineSource(card)?.dataset].filter(
-        (name) => name !== undefined,
-      ),
-    ),
-  );
-  const reads = [...names];
+  const reads = [...new Set(sources.flatMap(cardReads).map(({ name }) => name))];
   const all = new Set(reads.flatMap((name) => [name, ...datasetsRead(datasets, name)]));
   return {
     definitions: Object.fromEntries([...all].map((name) => [name, datasets[name]])),

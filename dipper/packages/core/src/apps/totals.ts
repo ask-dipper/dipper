@@ -4,20 +4,22 @@ import { table, needsCubeTotals, type App, type CubeDataset, groupedOf } from "@
 import { placedComponents } from "./tree.ts";
 
 /**
- * The dataset with its segments, filters, and dates, and no dimensions, time buckets, order, or
- * limit.
+ * The dataset without what groups, sorts, cuts, or compares its rows. What it filters by all stays:
+ * the entries to drop are named here, so one added to datasets is kept.
  */
-function ungrouped(dataset: CubeDataset): CubeDataset {
-  const { measures, segments, timeDimension, filters } = dataset;
-  const { dimension, dateRange } = timeDimension ?? {};
-  return {
-    ...(measures === undefined ? {} : { measures }),
-    ...(segments === undefined ? {} : { segments }),
-    ...(dimension === undefined || dateRange === undefined
-      ? {}
-      : { timeDimension: { dimension, dateRange } }),
-    ...(filters === undefined ? {} : { filters }),
-  };
+export function ungrouped({
+  dimensions: _dimensions,
+  order: _order,
+  limit: _limit,
+  compare: _compare,
+  timeDimension,
+  ...kept
+}: CubeDataset): CubeDataset {
+  if (timeDimension === undefined) {
+    return kept;
+  }
+  const { granularity: _granularity, ...dates } = timeDimension;
+  return { ...kept, timeDimension: dates };
 }
 
 /** The dataset to ask Cube for totals, when one of the app's tables over it needs them. */

@@ -208,6 +208,24 @@ describe("a turn", () => {
     expect(fake.queries).toHaveLength(2);
   });
 
+  it("asks again once when Cube's reply breaks off partway", async () => {
+    const breakOff = async (limit: number) => {
+      const response = await taken(limit);
+      response.writeHead(200, { "content-length": String(ROWS.length) }).write("{");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      response.req.socket.destroy();
+    };
+    const answered = ask("dev@acme.com", 1);
+    await breakOff(1);
+    await answer(1);
+    expect((await answered).rows).toEqual([{ "orders.count": 12 }]);
+
+    const failed = rejectionOf(ask("dev@acme.com", 2));
+    await breakOff(2);
+    await breakOff(2);
+    expect((await failed).message).toBe(`Can't reach Cube at ${fake.cube.apiUrl}.`);
+  });
+
   it("ends when Cube drops the connection, refuses the query or sends no JSON", async () => {
     const failed = [1, 2, 3].map(async (limit) => rejectionOf(ask("dev@acme.com", limit)));
     await settled();

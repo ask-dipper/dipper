@@ -1,7 +1,10 @@
 // Unit tests for copying governed components (plus datasets and inputs) from another app.
 import type { App, Component } from "@dipper/contracts";
 import { describe, expect, it } from "bun:test";
+import { checkApp } from "../check.ts";
 import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
+
+type Datasets = NonNullable<App["datasets"]>;
 
 const SOURCE_APP: App = {
   id: "exec-overview",
@@ -273,6 +276,81 @@ describe("planComponentCopy", () => {
       dataset: "areas_2",
       states: { dataset: "trend_2", code: "state" },
       counties: { dataset: "goal_2", code: "county" },
+    });
+  });
+
+  /** The datasets the target has once the copy of a table over `der` is in it, which must be valid. */
+  function copiedInto(target: Datasets, source: Datasets) {
+    const component: Component = { id: "t", type: "table", dataset: "der" };
+    const plan = planComponentCopy({
+      targetApp: { id: "doc", title: "Doc", datasets: target, layout: [] },
+      sourceApp: { id: "src", title: "Src", datasets: source, layout: [component] },
+      component,
+    });
+    const datasets = { ...target };
+    for (const op of plan.ops) {
+      if (op.op === "dataset.add") {
+        datasets[op.name] = op.dataset;
+      }
+    }
+    const layout = [{ ...plan.component, at: { x: 0, y: 0, w: 6, h: 16 } }];
+    expect(checkApp({ id: "doc", title: "Doc", datasets, layout }, "monday")).toMatchObject({
+      ok: true,
+    });
+    return datasets;
+  }
+  const cubes = {
+    rev: { measures: ["orders.count"] },
+    rev_card: { measures: ["orders.count"], segments: ["orders.returning"] },
+  };
+  const mapped: Datasets = {
+    ...cubes,
+    der: {
+      source: "derived",
+      sql: "select rev.orders_count from rev",
+      sources: { rev: "rev_card" },
+    },
+  };
+
+  it("names the dataset a derived one's table stands for in the copied SQL", () => {
+    expect(copiedInto({}, mapped)).toEqual({
+      rev_card: cubes.rev_card,
+      der: { source: "derived", sql: "select rev_card.orders_count from rev_card" },
+    });
+  });
+
+  it("never reads the target's own datasets through a derived one's table names", () => {
+    const target: Datasets = {
+      rev: { measures: ["ads.spend"] },
+      rev_card: { measures: ["ads.clicks"] },
+    };
+    expect(copiedInto(target, mapped)).toEqual({
+      ...target,
+      rev_card_2: cubes.rev_card,
+      der: { source: "derived", sql: "select rev_card_2.orders_count from rev_card_2" },
+    });
+  });
+
+  it("keeps two tables that stand for one dataset apart", () => {
+    const sql = "select * from rev join rev_card on rev.orders_count = rev_card.orders_count";
+    const target: Datasets = {
+      rev: { measures: ["ads.spend"] },
+      rev_card: { measures: ["ads.clicks"] },
+    };
+    expect(
+      copiedInto(target, {
+        ...mapped,
+        der: { source: "derived", sql, sources: { rev: "rev_card" } },
+      }),
+    ).toEqual({
+      ...target,
+      rev_2: cubes.rev,
+      rev_card_2: cubes.rev_card,
+      der: {
+        source: "derived",
+        sql: "select * from rev_2 join rev_card_2 on rev_2.orders_count = rev_card_2.orders_count",
+        sources: { rev_2: "rev_card_2" },
+      },
     });
   });
 });

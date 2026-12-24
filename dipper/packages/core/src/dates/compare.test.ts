@@ -119,6 +119,31 @@ describe("resolveComparison", () => {
     });
   });
 
+  it("keeps February 28 when a leap year's range ends on it", () => {
+    const between = (start: string, end: string): DateRangeValue => ({
+      operator: "between",
+      start,
+      end,
+    });
+    expect(compare(between("2024-02-01", "2024-02-28"), "same_period_last_year")).toEqual({
+      current: "2024-02-01..2024-02-28",
+      comparison: "2023-02-01..2023-02-28",
+    });
+    expect(compare(between("2024-02-28", "2024-02-28"), "same_period_last_year")).toEqual({
+      current: "2024-02-28..2024-02-28",
+      comparison: "2023-02-28..2023-02-28",
+    });
+    expect(compare(month, "same_period_last_year", "2028-02-29")).toEqual({
+      current: "2028-02-01..2028-02-28",
+      comparison: "2027-02-01..2027-02-28",
+    });
+    // The year after, a whole February still compares with all 29 days.
+    expect(compare(between("2025-02-01", "2025-02-28"), "same_period_last_year")).toEqual({
+      current: "2025-02-01..2025-02-28",
+      comparison: "2024-02-01..2024-02-29",
+    });
+  });
+
   it("starts weeks on the client's week start", () => {
     const week: DateRangeValue = { operator: "in_current", unit: "week" };
     expect(compare(week, "previous_period", TODAY, "sunday")).toEqual({

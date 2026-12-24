@@ -3,7 +3,6 @@
 // (concept/apps.md#components).
 import {
   comparedValue,
-  compareDataset,
   compareSource,
   type Component,
   type DatasetResult,
@@ -42,7 +41,7 @@ function useSparkline(component: KpiComponent): Load<DatasetResult> | undefined 
  * known, and the number shows without a change.
  */
 function useCompared(component: KpiComponent): { compared?: Compared; settled: boolean } {
-  const load = useDataset(compareDataset(component) ?? component.dataset);
+  const load = useDataset(component.compare?.dataset ?? component.dataset);
   const source = compareSource(component);
   if (source === undefined || component.compare === undefined) {
     return { settled: true };

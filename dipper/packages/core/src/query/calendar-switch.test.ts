@@ -164,6 +164,28 @@ describe("withCalendarSwitch", () => {
     });
   });
 
+  it("auto-switches dates written as the first and last second of a day", async () => {
+    const dateRange = ["2026-10-01T00:00:00.000", "2026-10-31T23:59:59.999"];
+    const { query } = await asked({
+      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month", dateRange }],
+      filters: [{ member: "orders.ordered_at", operator: "inDateRange", values: dateRange }],
+    });
+    expect(query).toMatchObject({
+      timeDimensions: [{ dimension: "calendar.day", granularity: "month", dateRange }],
+      filters: [{ member: "calendar.day", operator: "inDateRange", values: dateRange }],
+    });
+  });
+
+  it("auto-switches relative dates up to now, which Cube reads as whole days", async () => {
+    const dateRange = "from 7 days ago to now";
+    const { query } = await asked({
+      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day", dateRange }],
+    });
+    expect(query).toMatchObject({
+      timeDimensions: [{ dimension: "calendar.day", granularity: "day", dateRange }],
+    });
+  });
+
   const ordered = { dimension: "orders.ordered_at", granularity: "month" };
   const reported = { dimension: "paid_ads.report_date", granularity: "month" };
 
@@ -198,6 +220,35 @@ describe("withCalendarSwitch", () => {
         order: [
           ["orders.ordered_at.month", "asc"],
           ["paid_ads.report_date.month", "desc"],
+        ],
+      },
+    ],
+    [
+      "a date range from noon to noon",
+      {
+        timeDimensions: [{ ...ordered, dateRange: ["2026-11-17T12:00:00", "2026-11-18T11:59:59"] }],
+      },
+    ],
+    [
+      "a date range that ends as a day starts",
+      {
+        timeDimensions: [{ ...ordered, dateRange: ["2026-11-17T00:00:00", "2026-11-18T00:00:00"] }],
+      },
+    ],
+    [
+      "a date range in hours",
+      { timeDimensions: [{ dimension: "orders.ordered_at", dateRange: "last 24 hours" }] },
+    ],
+    [
+      "a filter from noon, inside a group",
+      {
+        filters: [
+          {
+            or: [
+              { member: "orders.ordered_at", operator: "afterDate", values: ["2026-11-17T12:00"] },
+              { member: "orders.ordered_at", operator: "notSet" },
+            ],
+          },
         ],
       },
     ],

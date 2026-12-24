@@ -19,7 +19,8 @@ const mean = (values: readonly number[]): number =>
 
 /** The least-squares line y = a + b·x. Undefined when the points share one x, or are too few. */
 function fit(points: readonly XY[]): { a: number; b: number } | undefined {
-  if (points.length < 2) {
+  // Averaging equal fractions can round, which would leave a spread that isn't quite zero.
+  if (points.every((point) => point.x === points[0]?.x)) {
     return undefined;
   }
   const x = mean(points.map((point) => point.x));

@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { expect, it } from "bun:test";
 import { resultOf } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import { memoryHomeMetrics } from "../home/metrics.ts";
+import { memoryHomeDesks } from "../home/desk-store.ts";
+import { initialLayout } from "../home/starter.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { commitAll } from "./client-repo.ts";
@@ -64,12 +65,16 @@ it("moves a metric the cube inherits on people's Home", async () => {
         type: count
 `;
   const { who } = await omar({ "model/cubes/kid.yml": kid }, ["kid2.extra"]);
-  const homeChoices = memoryHomeMetrics();
-  await homeChoices.set("sam@acme.com", ["kid.count", "kid.extra"], "2026-11-18T14:00:00.000Z");
+  const homeDesks = memoryHomeDesks();
+  const layout = initialLayout([], ["kid.count", "kid.extra"]);
+  await homeDesks.save("sam@acme.com", 0, { layout, pins: [], chosen: true });
   const rename = { kind: "cube", name: "kid", to: "kid2" };
-  const renamed = await runCommand("model.rename", rename, { ...who, homeChoices });
-  expect(resultOf(renamed)).toMatchObject({ also: ["people's Home"] });
-  expect(await homeChoices.get("sam@acme.com")).toEqual(["kid2.count", "kid2.extra"]);
+  const renamed = await runCommand("model.rename", rename, { ...who, homeDesks });
+  expect(resultOf(renamed)).toMatchObject({ also: ["one person's Home"] });
+  expect((await homeDesks.metrics.get("sam@acme.com"))?.metrics).toEqual([
+    "kid2.count",
+    "kid2.extra",
+  ]);
 });
 
 /** A view that shows every field of orders. */

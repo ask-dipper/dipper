@@ -1,7 +1,7 @@
 // Home may bind only the inputs a published component really uses. The app still controls
 // which datasets use them, including through a chain of derived datasets.
 import { widgetTitle } from "./widget-title.ts";
-import { rootDatasetsOf } from "../apps/recipes/copy-component.ts";
+import { cardReads } from "../apps/filter-sources.ts";
 import {
   custom,
   inputsRead,
@@ -29,7 +29,7 @@ export function widgetComponents(app: App): Component[] {
 }
 
 export function widgetDatasets(component: Component): string[] {
-  return custom.is(component) ? custom.datasets(component) : rootDatasetsOf(component);
+  return [...new Set(cardReads(component).map(({ name }) => name))];
 }
 
 function definitions(app: App, component: Component): Record<string, Input> {
