@@ -7,6 +7,13 @@ import {
   type AnswerParts,
   type AppOp,
   AppSummary,
+  App,
+  HomeDesktop,
+  HomeWidget,
+  type HomeEdit,
+  HomeNews,
+  HomeGreeting,
+  HomeAttention,
   AppSettingsResult,
   AuthRedirect,
   DeviceAuthorization,
@@ -722,6 +729,28 @@ export const api = {
   pinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.add", { hub }, PINS),
   unpinHub: async (hub: string): Promise<PinnedApp[]> => run("pin.remove", { hub }, PINS),
   listMetrics,
+  getHomeLayout: async (): Promise<HomeDesktop> => run("home.layout.get", {}, HomeDesktop),
+  editHomeLayout: async (
+    { version, starterVersion }: Pick<HomeDesktop, "version" | "starterVersion">,
+    changes: HomeEdit[],
+  ): Promise<HomeDesktop> =>
+    run("home.layout.edit", { version, starterVersion, changes }, HomeDesktop),
+  setHomeStarter: async ({
+    version,
+    starterVersion,
+  }: Pick<HomeDesktop, "version" | "starterVersion">): Promise<HomeDesktop> =>
+    run("home.starter.set", { version, starterVersion }, HomeDesktop),
+  listHomeWidgets: async (): Promise<HomeWidget[]> =>
+    run("home.widget.list", {}, Type.Array(HomeWidget)),
+  getHomeWidget: async (app: string, component: string): Promise<App> =>
+    run("home.widget.get", { app, component }, App),
+  homeAttention: async (): Promise<HomeAttention> => run("home.attention.list", {}, HomeAttention),
+  getHomeGreeting: async (): Promise<HomeGreeting> => run("home.greeting.get", {}, HomeGreeting),
+  markHomeGreeting: async (): Promise<{ first: boolean }> =>
+    run("home.greeting.mark", {}, Type.Object({ first: Type.Boolean() })),
+  listHomeNews: async (): Promise<HomeNews> => run("home.news.list", {}, HomeNews),
+  homeRecent: async (): Promise<RecentApp[]> =>
+    run("app.recent", { hubs: true }, Type.Array(RecentApp)),
   /** The metrics on the person's Home, and the days their number tiles cover. */
   listHomeMetrics: async (): Promise<HomeMetrics> => run("home.metric.list", {}, HomeMetrics),
   /** One metric's number as its tile on Home shows it. */
@@ -729,7 +758,11 @@ export const api = {
   /** Reads every tile some person's Home shows into the Home mirror now. */
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
   /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */
-  setHome: async (change: HomeChange): Promise<HomeMetrics> => run("home.set", change, HomeMetrics),
+  setHome: async (
+    change: HomeChange,
+    expected?: Pick<HomeDesktop, "version" | "starterVersion">,
+  ): Promise<HomeMetrics> =>
+    run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
   /** The things to do in Dipper that the person's Home can offer them. */
   listHomeOffers: async (): Promise<HomeOffers> => run("home.offer.list", {}, HomeOffers),
   /** Marks one of those things done or hidden, or hides the list of first things. */

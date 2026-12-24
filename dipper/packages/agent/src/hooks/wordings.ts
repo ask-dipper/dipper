@@ -5,7 +5,6 @@
 import {
   commandDefinition,
   scheduleInWords,
-  DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
   draftsIn,
@@ -27,6 +26,7 @@ import {
 } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
+import { HOME_WORDINGS } from "./home-wording.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
 import {
   createWorkbookWording,
@@ -98,43 +98,6 @@ function shareWording(input: unknown): Wording | undefined {
   };
 }
 
-/** What the metrics become, or nothing when the input leaves them as they are. */
-function metricsWords(metrics: unknown): string | undefined {
-  if (metrics === null) {
-    return "Shows the workspace's metrics again.";
-  }
-  return Array.isArray(metrics)
-    ? `Shows ${listed(metrics.filter((each) => typeof each === "string"))}, in that order.`
-    : undefined;
-}
-
-/** What the days become, or nothing when the input leaves them as they are. */
-function rangeWords(range: unknown): string | undefined {
-  if (range === null) {
-    return `Covers the last ${String(DEFAULT_HOME_DAYS)} completed days again.`;
-  }
-  const fields = fieldsOf(range);
-  if (fields.size === 0) {
-    return undefined;
-  }
-  const [unit, count] = [String(fields.get("unit")), String(fields.get("count"))];
-  const current = fields.get("current") === true ? ` and this ${unit} so far` : "";
-  return `Covers the last ${count} completed ${unit}s${current}.`;
-}
-
-/** The wording for home.set. */
-const homeWording: Worded = (input) => {
-  const fields = fieldsOf(input);
-  const parts = [metricsWords(fields.get("metrics")), rangeWords(fields.get("range"))];
-  return {
-    question: "Change your Home?",
-    allowing: [
-      ...parts.filter((part) => part !== undefined),
-      "Only you see it. Takes effect straight away.",
-    ].join(" "),
-  };
-};
-
 /**
  * An issue for the Dipper team, as its own text: the person reads the title and the body as they
  * will be sent, not as the call's input.
@@ -204,7 +167,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ...Object.entries(ACCESS_WORDINGS),
   ...Object.entries(SETTINGS_WORDINGS),
   ...Object.entries(MCP_WORDINGS),
-  ["home.set", homeWording],
+  ...Object.entries(HOME_WORDINGS),
   ["app.publish", publishAnywayWording],
   ["usage.limits.set", limitsWording],
   ["ai.models.set", modelsWording],

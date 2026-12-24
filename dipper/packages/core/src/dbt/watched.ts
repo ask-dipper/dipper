@@ -23,6 +23,7 @@ export const ColumnYaml = Type.Object({
 
 const Described = Type.Object({
   name: Type.String(),
+  identifier: Type.Optional(Type.String()),
   columns: Type.Optional(Type.Array(ColumnYaml)),
 });
 
@@ -74,7 +75,7 @@ export function piiOf(column: {
   return Value.Check(Pii, column.meta) ? column.meta.pii : undefined;
 }
 
-function columnOf(column: Static<typeof ColumnYaml>): WatchedColumn {
+export function columnOf(column: Static<typeof ColumnYaml>): WatchedColumn {
   const description = column.description?.trim() ?? "";
   const pii = piiOf(column);
   return {
@@ -93,18 +94,27 @@ function describedIn(file: Static<typeof DescribingFile>, watched: Watched) {
   return source?.tables?.find(({ name }) => name === watched.table);
 }
 
+/** The table a snapshot watches: its name in the warehouse, and its described columns. */
+export interface WatchedTable {
+  readonly table: string;
+  readonly columns: readonly WatchedColumn[];
+}
+
 /**
- * The watched table's columns, in the order its YAML lists them. Empty when nothing in the
- * project's model folders describes it. A YAML file that isn't dbt's is passed over.
+ * The watched table, with its columns in the order its YAML lists them. None when nothing in the
+ * project's model folders describes it. A source can declare a table under another name, with its
+ * own as the identifier. A YAML file that isn't dbt's is passed over.
  */
-export async function watchedColumns(repoDir: string, watched: Watched): Promise<WatchedColumn[]> {
+export async function watchedTable(repoDir: string, watched: Watched): Promise<WatchedTable> {
+  const named = "ref" in watched ? watched.ref : watched.table;
   const { files } = await projectFiles(repoDir);
   for (const file of files.filter((each) => YAML.test(each))) {
     const value = parseDbtFile(await readFile(join(repoDir, file), "utf8"));
     const entry = Value.Check(DescribingFile, value) ? describedIn(value, watched) : undefined;
     if (entry !== undefined) {
-      return (entry.columns ?? []).map(columnOf);
+      const table = "ref" in watched ? named : (entry.identifier ?? named);
+      return { table, columns: (entry.columns ?? []).map(columnOf) };
     }
   }
-  return [];
+  return { table: named, columns: [] };
 }

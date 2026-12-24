@@ -34,5 +34,8 @@ export function memoryOnly(): OpenStores {
 export async function openStores(config: Config): Promise<OpenStores> {
   return config.auth === undefined
     ? memoryOnly()
-    : postgresStores(config.auth.databaseUrl, reportStores, { makeTables: true });
+    : postgresStores(config.auth.databaseUrl, reportStores, {
+        makeTables: true,
+        repoDir: config.repoDir,
+      });
 }

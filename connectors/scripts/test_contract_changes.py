@@ -116,6 +116,14 @@ class BreaksTests(unittest.TestCase):
     def test_an_addition_a_tuned_value_and_a_schema_do_not(self) -> None:
         cases = (
             ('"schedule", "lookback"', '"schedule", "lookback", "start"'),
+            (
+                '"id", "type": "varchar"',
+                '"id", "type": "varchar", "pii": true',
+            ),
+            (
+                '"id", "type": "varchar"',
+                '"id", "type": "varchar", "pii": false',
+            ),
             ('"max_seconds": 5', '"max_seconds": 6'),
             ('"hourly"', '"daily"'),
             ('"API key"', '"The API key"'),

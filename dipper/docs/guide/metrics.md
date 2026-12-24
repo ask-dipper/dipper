@@ -21,7 +21,7 @@ calculated takes a developer, because the change reaches every chart that uses i
 
 1. Open your account menu (your picture or initials in the top right corner) and
    choose **Metrics**, then search for the metric name. If you’re on Home,
-   clicking any tile’s title takes you straight to its definition.
+   clicking a live number’s title takes you straight to its definition.
 2. Read the definition carefully. If Dipper’s net revenue doesn’t match the
    sales figure in Shopify, check whether both treat shipping, tax, discounts
    and returns the same way. Below the definition, you’ll also see other names

@@ -96,7 +96,13 @@ export const InfoDoc = latestDoc<ConversationInfo>("dipper.conversation", "initi
 );
 
 const OwnerIndex = Type.Object({
-  conversations: Type.Record(Type.String(), Listing),
+  conversations: Type.Record(
+    Type.String(),
+    Type.Object({
+      ...Listing.properties,
+      preview: Type.Optional(Type.String()),
+    }),
+  ),
 });
 
 /** A person's conversations by ID, so listing them reads one document. */

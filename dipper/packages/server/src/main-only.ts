@@ -173,6 +173,7 @@ export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {
   return {
     ...signInServices(),
     served: true,
+    readOnlyHome: false, // Workers only run with Postgres.
     mcp: mcpServers(),
     conversations: conversations(),
     inboxWriter: { model: "", plan: onMain("the inbox writer") },

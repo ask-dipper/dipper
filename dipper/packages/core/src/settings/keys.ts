@@ -89,7 +89,7 @@ export const SAID: Readonly<Record<string, Said>> = {
     by: "admin",
   },
   "home.metrics": {
-    about: "The metrics on Home until a person chooses their own.",
+    about: "Starting numbers for new desktops until an admin saves a team layout.",
     by: "admin or developer",
     unset: [],
   },

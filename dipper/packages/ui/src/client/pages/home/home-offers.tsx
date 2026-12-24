@@ -10,13 +10,14 @@ import {
   type HomeThingId,
   type HomeOffers,
   type HomeOffersShown,
+  todayIn,
   type SkillSummary,
 } from "@dipper/core/browser";
 import {
   BellIcon,
   InboxIcon,
   CalendarClockIcon,
-  CheckIcon,
+  ChevronRightIcon,
   LayoutGridIcon,
   MessageCircleIcon,
   MousePointerClickIcon,
@@ -32,19 +33,16 @@ import {
   XIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import type { Api } from "../../api.ts";
-import { runSkill, skillTitle } from "../../chat/skills.ts";
-import { useLoad } from "../../data/load.ts";
-import { navigate } from "../../navigation/router.tsx";
-import type { PageChat } from "../../page-chat.ts";
-import { Section } from "./home-parts.tsx";
+import { useMemo, useState, type ReactNode } from "react";
 
-export type HomeOffersApi = Pick<Api, "listHomeOffers" | "markHomeThing" | "listSkills">;
+import { runSkill, skillTitle } from "../../chat/skills.ts";
+import { useLoad, errorMessage, listOf } from "../../data/load.ts";
+import { navigate } from "../../navigation/router.tsx";
+
+import { icons, useDesk, type Desk } from "./desk.ts";
 
 /** What a thing's button does: sends words to the chat, or goes to a page. */
-type Press = { readonly sends: string } | { readonly goes: string };
+type Press = { readonly sends: string } | { readonly goes: string } | { readonly add: true };
 
 interface Words {
   readonly title: string;
@@ -71,6 +69,14 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  "home-layout": {
+    title: "Bring an app onto Home",
+    about: "Keep a chart or table here and give it its own filters.",
+    icon: LayoutGridIcon,
+    action: "Add a widget",
+    press: { add: true },
+    doneOnPress: true,
+  },
   "test-custom-app": {
     title: "Test a custom app",
     about: "Try a button or filter and see what changes, without saving anything.",
@@ -212,234 +218,206 @@ function wordsOf(skill: string | undefined): Readonly<Record<HomeThingId, Words>
   };
 }
 
-interface RowProps {
+type Mark = (id: string, state: "done" | "hidden") => void;
+function act(desk: Desk, words: Words): void {
+  const { press } = words;
+  if ("add" in press) {
+    desk.show({ kind: "add", tab: "Charts" });
+  } else if ("goes" in press) {
+    navigate(press.goes);
+  } else {
+    desk.chat?.ask({ text: press.sends });
+  }
+}
+
+function upcoming(
+  offers: HomeOffers | undefined,
+  desk: Desk,
+  words: ReturnType<typeof wordsOf>,
+): HomeOffersShown | undefined {
+  if (!offers) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  if ((desk.chat?.conversations?.length ?? 0) > 0) {
+    seen.add("ask");
+  }
+  const things = offers.things.filter(
+    ({ id }) =>
+      (desk.desktop.canSave || !(id === "pin" || id === "home-layout")) &&
+      (desk.chat !== undefined || !("sends" in words[id].press)),
+  );
+  return homeOffersShown({ ...offers, things }, seen);
+}
+
+interface TipProps {
   readonly thing: HomeThing;
   readonly words: Words;
-  readonly isNew: boolean;
-  readonly onPress: () => void;
-  /** Hides the thing. Left out where a thing can't be hidden on its own. */
-  readonly onHide?: (() => void) | undefined;
+  readonly hide?: Mark | undefined;
 }
-
-function StepIcon({
-  done,
-  icon: Icon,
-}: {
-  readonly done: boolean;
-  readonly icon: LucideIcon;
-}): ReactNode {
+function Tip({ thing, words, hide }: TipProps): ReactNode {
+  const desk = useDesk();
+  const { now, calendar } = desk;
+  const today =
+    calendar.state === "loaded"
+      ? todayIn(calendar.value.timezone, now)
+      : now.toISOString().slice(0, 10);
+  const Icon = words.icon;
   return (
-    <span
-      className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${done ? "bg-good-bg text-good" : "bg-hover text-fg-2"}`}
-    >
-      <Icon
-        aria-hidden="true"
-        className={`size-4 motion-safe:transition-[opacity,scale] motion-safe:duration-150 ${done ? "scale-75 opacity-0" : ""}`}
-      />
-      <CheckIcon
-        aria-hidden={!done}
-        aria-label={done ? "Done" : undefined}
-        className={`absolute size-4 motion-safe:transition-[opacity,scale] motion-safe:duration-150 ${done ? "" : "scale-75 opacity-0"}`}
-      />
-    </span>
-  );
-}
-
-function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
-  const { title, about, icon: Icon, action } = words;
-  const { done } = thing;
-  return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <StepIcon done={done} icon={Icon} />
-      <span className="flex min-w-0 flex-1 basis-56 flex-col">
-        <span className="flex flex-wrap items-center gap-x-2 text-[14px] font-medium text-foreground">
-          <span className={`transition-colors duration-150 ${done ? "text-fg-2" : ""}`}>
-            {title}
-          </span>
-          {isNew ? (
-            <span className="rounded-full bg-brand-tint px-2 py-px text-[12.5px] font-semibold text-brand-strong">
-              New
-            </span>
-          ) : null}
+    <div className="flex min-h-0 min-w-0 flex-1 items-center gap-2">
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left text-[13px] outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+        title={words.action}
+        onClick={() => {
+          if (words.doneOnPress) {
+            hide?.(thing.id, "done");
+          }
+          act(desk, words);
+        }}
+      >
+        <span className="desk-tip-icon flex size-9 shrink-0 items-center justify-center rounded-control bg-warning-bg text-warning">
+          <Icon aria-hidden="true" className="size-[18px]" />
         </span>
-        {done ? null : <span className="text-[13px] text-fg-2">{about}</span>}
-      </span>
-      {done ? null : (
-        <Button
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-center gap-2 font-semibold">
+            <span className="truncate">{words.title}</span>
+            {isNewThing(thing, today) ? (
+              <span className="rounded-full bg-brand-tint px-1.5 text-[11px] text-brand-strong">
+                New
+              </span>
+            ) : null}
+          </span>
+          <span className="desk-tip-about line-clamp-2 leading-4 text-fg-2">{words.about}</span>
+        </span>
+      </button>
+      {hide ? (
+        <button
           type="button"
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          data-dipper-next={"sends" in words.press ? words.press.sends : undefined}
-          onClick={onPress}
+          aria-label="Hide this tip"
+          title="Hide this tip"
+          onClick={() => {
+            hide(thing.id, "hidden");
+          }}
+          className="rounded-control p-1.5 text-fg-3 hover:bg-hover"
         >
-          {action}
-        </Button>
-      )}
-      {done || onHide === undefined ? null : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Hide “${title}”`}
-          className="shrink-0"
-          onClick={onHide}
-        >
-          <XIcon />
-        </Button>
-      )}
-    </li>
+          <XIcon className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-interface HomeOffersProps {
-  readonly api: HomeOffersApi;
-  /** The chat most things are done in. Without it, Home offers none. */
-  readonly chat: PageChat;
-  readonly now: Date;
-}
-
-/** The list's state: what the server last said, which a mark replaces. */
-function useOffers(api: HomeOffersApi): {
-  readonly offers: HomeOffers | undefined;
-  readonly mark: (thing: string, state: "done" | "hidden") => void;
-} {
-  const load = useLoad(useCallback(async () => api.listHomeOffers(), [api]));
-  const loaded = load.state === "loaded" ? load.value : undefined;
-  // What a mark answered, and the read it followed. A newer read wins over it.
-  const [marked, setMarked] = useState<{ after: HomeOffers | undefined; offers: HomeOffers }>();
-  const mark = useCallback(
-    (thing: string, state: "done" | "hidden") => {
-      // A mark that fails leaves the list as it was, and the next visit offers the thing again.
-      api.markHomeThing(thing, state).then(
-        (offers) => {
-          setMarked({ after: loaded, offers });
-        },
-        () => undefined,
-      );
-    },
-    [api, loaded],
-  );
-  return { offers: marked !== undefined && marked.after === loaded ? marked.offers : loaded, mark };
-}
-
-/** Does what a thing's button does: goes to a page, or sends its words to the chat. */
-function go(does: Press, chat: PageChat): void {
-  if ("goes" in does) {
-    navigate(does.goes);
-    return;
-  }
-  chat.ask({ text: does.sends });
-}
-
-interface ProgressProps {
-  readonly done: number;
-  readonly of: number;
-  /** Hides the first things. Left out where nothing can be kept. */
-  readonly onHide: (() => void) | undefined;
-}
-
-/** How far through the first things the person is, and the way to put them away. */
-function Progress({ done, of, onHide }: ProgressProps): ReactNode {
-  const pct = of > 0 ? Math.min(100, (done / of) * 100) : 0;
+function Heading({
+  shown,
+  mark,
+}: {
+  readonly shown: HomeOffersShown | undefined;
+  readonly mark: Mark | undefined;
+}): ReactNode {
+  const { show } = useDesk();
   return (
-    <span className="flex shrink-0 items-center gap-2.5 text-[13px] whitespace-nowrap text-fg-2 tabular-nums">
-      <span>
-        {done} of {of} done
-      </span>
-      <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken">
-        <span
-          className="block h-full rounded-full bg-good motion-safe:transition-[width] motion-safe:duration-[240ms]"
-          style={{ width: `${String(pct)}%` }}
-        />
-      </span>
-      {onHide === undefined ? null : (
-        <Button type="button" variant="ghost" size="sm" onClick={onHide}>
-          Hide
-        </Button>
+    <div className="flex shrink-0 items-center gap-2 pr-5 text-[13px] font-medium text-fg-2">
+      {shown?.phase === "start" ? (
+        <>
+          <span className="desk-tip-intro truncate">
+            Get to know Dipper, {shown.done} of {shown.things.length} done
+          </span>
+          <span className="desk-tip-progress hidden truncate">
+            {shown.done} of {shown.things.length} done
+          </span>
+          {mark ? (
+            <button
+              className="text-xs whitespace-nowrap hover:underline"
+              type="button"
+              onClick={() => {
+                mark("start", "hidden");
+              }}
+            >
+              Hide list
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <span className="truncate">Did you know?</span>
       )}
-    </span>
+      <button
+        type="button"
+        className="ml-auto flex shrink-0 items-center gap-1 text-[12px] hover:underline"
+        onClick={() => {
+          show({ kind: "news" });
+        }}
+      >
+        What’s new
+        <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+      </button>
+    </div>
   );
 }
 
-interface ListProps extends HomeOffersProps {
-  readonly offers: HomeOffers;
-  readonly shown: HomeOffersShown;
-  readonly mark: (thing: string, state: "done" | "hidden") => void;
-}
-
-/** The list once there is something to show. Only then are the person's skills read, to name one. */
-function OfferList({ api, chat, now, offers, shown, mark }: ListProps): ReactNode {
-  const skills = useLoad(useCallback(async () => api.listSkills(), [api]));
-  const words = useMemo(
-    () => wordsOf(skills.state === "loaded" ? skillToName(skills.value) : undefined),
-    [skills],
-  );
-  const today = now.toISOString().slice(0, 10);
-  const press = (thing: HomeThing) => (): void => {
-    const { press: does, doneOnPress } = words[thing.id];
-    if (doneOnPress === true && offers.canMark) {
-      mark(thing.id, "done");
-    }
-    go(does, chat);
+export function Tips(): ReactNode {
+  const desk = useDesk();
+  const { api, toast, skills } = desk;
+  const pins = icons(desk.desktop.layout.items).filter(
+    (item) => item.kind === "app" || item.kind === "hub",
+  ).length;
+  const load = useLoad(api.listHomeOffers, { again: pins });
+  const offers = load.state === "loaded" ? load.value : undefined;
+  const words = useMemo(() => wordsOf(skillToName(listOf(skills))), [skills]);
+  const shown = upcoming(offers, desk, words);
+  const [index, set] = useState(0);
+  const list = shown?.things.filter((each) => !each.done) ?? [];
+  const next = list.length > 0 ? list[index % list.length] : undefined;
+  const mark: Mark = (id, state) => {
+    void api.markHomeThing(id, state).then(
+      (saved) => {
+        load.change(() => saved);
+        set(0);
+      },
+      (error: unknown) => {
+        toast(errorMessage(error));
+      },
+    );
   };
-  const starting = shown.phase === "start";
+  const can = offers?.canMark === true;
   return (
-    <Section
-      title={starting ? "Get to know Dipper" : "New things to do in Dipper"}
-      icon={SparklesIcon}
-      action={
-        starting ? (
-          <Progress
-            done={shown.done}
-            of={shown.things.length}
-            onHide={
-              offers.canMark
-                ? () => {
-                    mark("start", "hidden");
-                  }
-                : undefined
-            }
-          />
-        ) : undefined
-      }
-    >
-      <ul className="flex flex-col divide-y rounded-card bg-card shadow-card">
-        {shown.things.map((thing) => (
-          <Row
-            key={thing.id}
-            thing={thing}
-            words={words[thing.id]}
-            isNew={isNewThing(thing, today)}
-            onPress={press(thing)}
-            onHide={
-              starting || !offers.canMark
-                ? undefined
-                : () => {
-                    mark(thing.id, "hidden");
-                  }
-            }
-          />
-        ))}
-      </ul>
-    </Section>
+    <>
+      <Heading shown={shown} mark={can ? mark : undefined} />
+      <div className="flex min-h-0 flex-1 items-center gap-1.5">
+        {next ? (
+          <Tip thing={next} words={words[next.id]} hide={can ? mark : undefined} />
+        ) : (
+          <TipStatus load={load} />
+        )}
+        {list.length > 1 ? (
+          <button
+            type="button"
+            aria-label="Next tip"
+            title="Next tip"
+            className="rounded-control p-1.5 text-fg-3 hover:bg-hover"
+            onClick={() => {
+              set((i) => i + 1);
+            }}
+          >
+            <ChevronRightIcon aria-hidden="true" className="size-4" />
+          </button>
+        ) : null}
+      </div>
+    </>
   );
 }
 
-/**
- * The things to do. Nothing while it loads, where it can't be read, and once nothing is left: the
- * list is an offer, so Home never holds a place for it.
- */
-export function HomeOffersSection(props: HomeOffersProps): ReactNode {
-  const { api, chat } = props;
-  const { offers, mark } = useOffers(api);
-  // A conversation shows the person has asked a question, whatever started it.
-  const seen = useMemo(
-    () => new Set((chat.conversations ?? []).length > 0 ? ["ask"] : []),
-    [chat.conversations],
-  );
-  const shown = offers === undefined ? undefined : homeOffersShown(offers, seen);
-  return offers === undefined || shown === undefined ? null : (
-    <OfferList {...props} offers={offers} shown={shown} mark={mark} />
+function TipStatus({ load }: { readonly load: ReturnType<typeof useLoad<HomeOffers>> }): ReactNode {
+  if (load.state === "failed") {
+    return (
+      <button type="button" className="text-sm text-fg-2 hover:underline" onClick={load.retry}>
+        Retry tips
+      </button>
+    );
+  }
+  return (
+    <p className="text-[13px] text-fg-2">
+      {load.state === "loading" ? "Loading tips…" : "You’ve caught up on tips."}
+    </p>
   );
 }

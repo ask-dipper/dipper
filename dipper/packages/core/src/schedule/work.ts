@@ -211,7 +211,7 @@ function homeMirrorPass({ config, stores, services }: Setting): Pass {
         timezone: client.timezone,
         weekStart: client.weekStart,
         homeMetrics: client.homeMetrics,
-        homeChoices: stores.homeChoices,
+        homeDesks: stores.homeDesks,
         homeMirror,
         now,
       });

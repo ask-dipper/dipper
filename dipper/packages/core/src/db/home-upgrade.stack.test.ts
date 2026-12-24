@@ -1,0 +1,124 @@
+// A database upgraded from the previous Home has only desktop rows, even before a first visit.
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { clientRepoWith } from "../commands/client-repo.ts";
+import { STARTER, sqlHomeDesks } from "../home/desk-store.ts";
+import { initialLayout } from "../home/starter.ts";
+import { numbers, shortcuts } from "../home/references.ts";
+import { fail, testDatabases } from "../test/databases.ts";
+import { postgresStores, storeMigration } from "../stores.ts";
+import { CHANGES } from "./changes.ts";
+import { updateSchema } from "./tables.ts";
+
+const { connect, urlOf } = testDatabases("home_cli", "home_startup", "home_arranged");
+const beforeHome = CHANGES.findIndex((change) =>
+  change.join(" ").includes("CREATE TABLE IF NOT EXISTS home_desk"),
+);
+const config = async () =>
+  clientRepoWith("dipper.config.yaml", "timezone: UTC\nhome: { metrics: [orders.count] }\n", false);
+
+async function seed(name: string) {
+  const sql = connect(name);
+  await updateSchema(sql, CHANGES.slice(0, beforeHome));
+  await sql.query(`INSERT INTO app_pin (person,app,pinned_at) VALUES
+    ('sam','weekly-sales','2026-01-02T00:00:00Z'), ('sam','hub:sales','2026-01-01T00:00:00Z'),
+    ('maya','inventory-health','2026-01-01T00:00:00Z')`);
+  await sql.query(`INSERT INTO home_metric (person,metrics,chosen_at) VALUES
+    ('sam',ARRAY['orders.cogs','orders.count'],now()), ('li',ARRAY['orders.cogs'],now())`);
+  await sql.query(`INSERT INTO home_range (person,unit,count,current,chosen_at) VALUES
+    ('sam','month',3,true,now()), ('priya','week',4,false,now())`);
+  return sql;
+}
+
+async function checkOtherHomes(desks: ReturnType<typeof sqlHomeDesks>): Promise<void> {
+  expect(numbers((await desks.get("li"))?.data.layout.items ?? [])).toEqual(["orders.cogs"]);
+  for (const person of ["maya", "priya"]) {
+    const row = await desks.get(person);
+    expect(row?.data.chosen).toBe(false);
+    expect(numbers(row?.data.layout.items ?? [])).toEqual(["orders.count"]);
+  }
+  expect((await desks.get("priya"))?.data.range).toEqual({
+    unit: "week",
+    count: 4,
+    current: false,
+  });
+}
+
+it("converts pins, chosen numbers, dates and defaults before the first read and removes the old tables", async () => {
+  const sql = await seed("home_cli");
+  const auth = { secret: "s".repeat(32), databaseUrl: urlOf("home_cli") };
+  const migrate = storeMigration({ auth, repoDir: await config() }, fail);
+  expect(await migrate?.()).toEqual({ from: beforeHome, to: CHANGES.length });
+  const desks = sqlHomeDesks(sql);
+  const sam = await desks.get("sam");
+  if (sam === undefined) {
+    throw new Error("Sam's Home was not imported.");
+  }
+  expect(sam).toMatchObject({
+    version: 1,
+    data: {
+      chosen: true,
+      range: { unit: "month", count: 3, current: true },
+      pins: [
+        { id: "hub:sales", pinnedAt: "2026-01-01T00:00:00.000Z" },
+        { id: "weekly-sales", pinnedAt: "2026-01-02T00:00:00.000Z" },
+      ],
+    },
+  });
+  expect(shortcuts(sam.data.layout.items)).toMatchObject([
+    { kind: "hub", target: "sales" },
+    { kind: "app", target: "weekly-sales" },
+  ]);
+  expect(numbers(sam.data.layout.items)).toEqual(["orders.cogs", "orders.count"]);
+  await checkOtherHomes(desks);
+  expect(await desks.get("new")).toBeUndefined();
+  expect(
+    (
+      await sql.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public'
+    AND table_name IN ('app_pin', 'home_metric', 'home_range')`)
+    ).rows,
+  ).toEqual([]);
+  expect(await migrate?.()).toEqual({ from: CHANGES.length, to: CHANGES.length });
+  expect(await desks.get("sam")).toEqual(sam);
+});
+
+it("leaves the original choices and version intact on failure and retries on web startup", async () => {
+  const sql = await seed("home_startup");
+  const databaseUrl = urlOf("home_startup");
+  const repoDir = await config();
+  await sql.query(`CREATE VIEW hold_pins AS SELECT app FROM app_pin`);
+  const error = await rejectionOf(postgresStores(databaseUrl, fail, { makeTables: true, repoDir }));
+  expect(error).toMatchObject({ code: "2BP01" }); // A view still depends on the table.
+  expect((await sql.query("SELECT version FROM schema_version")).rows).toEqual([
+    { version: beforeHome },
+  ]);
+  expect((await sql.query("SELECT app FROM app_pin")).rows).toHaveLength(3);
+  await sql.query("DROP VIEW hold_pins");
+  const stores = await postgresStores(databaseUrl, fail, { makeTables: true, repoDir });
+  try {
+    expect((await stores.homeDesks.get("sam"))?.data.pins).toHaveLength(2);
+    expect(numbers((await stores.homeDesks.get("priya"))?.data.layout.items ?? [])).toEqual([
+      "orders.count",
+    ]);
+  } finally {
+    await stores.close();
+  }
+});
+
+it("preserves arranged desktops and their versions when older choices still exist", async () => {
+  const sql = await seed("home_arranged");
+  await updateSchema(sql, CHANGES.slice(0, beforeHome + 1));
+  const desks = sqlHomeDesks(sql);
+  const data = { layout: initialLayout([], ["orders.total"]), pins: [], chosen: true };
+  await desks.save(STARTER, 0, { ...data, chosen: false });
+  await desks.save("sam", 0, data);
+  await desks.save("sam", 1, { ...data, layout: { ...data.layout, scene: "pond" } });
+  const sam = await desks.get("sam");
+  const team = await desks.get(STARTER);
+  expect(sam).toMatchObject({ version: 2, data: { layout: { scene: "pond" } } });
+  await updateSchema(sql, CHANGES, async () => Promise.resolve(["orders.count"]));
+  expect(await desks.get("sam")).toEqual(sam);
+  expect(await desks.get(STARTER)).toEqual(team);
+  expect((await desks.get("maya"))?.data.pins).toHaveLength(1);
+  expect(await desks.get("new")).toBeUndefined();
+});

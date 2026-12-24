@@ -37,6 +37,37 @@ describe("browser navigation and access boundaries", () => {
     expect(browser.errors).toEqual([]);
   }, 120_000);
 
+  test("keeps a Home shortcut, its count, and the Apps pin together after reload", async () => {
+    const browser = await openBrowser({ email: "sam@acme.com" });
+    const { page } = browser;
+    await page.setViewportSize({ width: 320, height: 760 });
+    await browser.goto("/");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const gallery = page.getByRole("dialog", { name: "Add to Home" });
+    await gallery.getByRole("button", { name: "Apps", exact: true }).click();
+    const saved = page.waitForResponse("**/api/commands/home.layout.edit");
+    await gallery.getByRole("button", { name: "Add Inventory health App" }).click();
+    expect((await saved).ok()).toBe(true);
+
+    await page.reload();
+    const shortcut = page.getByRole("button", { name: /^Inventory health app, \d+ waiting$/ });
+    await shortcut.waitFor({ timeout: 45_000 });
+    const options = page.getByRole("button", { name: "Options for Inventory health" });
+    // Focus reveals the menu that is always visible on touch screens. The count stays clear.
+    await options.focus();
+    await shortcut.getByText(/^\d+\+?$/).hover();
+    await shortcut.click();
+    const panel = page.getByRole("dialog", { name: "Inventory health" });
+    await panel.getByRole("button", { name: "Location, All" }).waitFor();
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await shortcut.and(page.locator(":focus")).waitFor();
+
+    await browser.goto("/apps?filter=pinned");
+    await page.getByRole("link", { name: "Inventory health Pinned" }).waitFor();
+    expect(browser.errors).toEqual([]);
+  }, 120_000);
+
   test("enforces group access on Margins between marketing viewer and finance admin", async () => {
     const browser = await openBrowser({ email: "sam@acme.com" });
     const { page } = browser;

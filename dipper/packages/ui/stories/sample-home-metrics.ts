@@ -112,7 +112,7 @@ function plain(name: string): Sample {
 }
 
 /** The metric as its tile names it: from the samples above, or else from Acme's metric list. */
-function tileOf(name: string): HomeMetrics["metrics"][number] {
+export function tileOf(name: string): HomeMetrics["metrics"][number] {
   const sample = SAMPLES.find(({ metric }) => metric.name === name);
   const listed = ACME_METRICS.metrics.find((metric) => metric.name === name);
   return (

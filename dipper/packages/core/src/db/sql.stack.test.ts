@@ -6,9 +6,8 @@ import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
-import { memoryHomeMetrics, sqlHomeMetrics } from "../home/metrics.ts";
+import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
-import { memoryPins, sqlPins } from "../home/pins.ts";
 import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
@@ -16,6 +15,7 @@ import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "../mcp/vault.ts";
 import {
+  playDesks,
   playChoices,
   playMcpChoices,
   playMcpVault,
@@ -67,14 +67,14 @@ it("makes its tables as the web server starts, and opens again over the same tab
   await command.close();
   const { rows } = await connect().query(
     `SELECT table_name, column_name FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name IN ('usage_event', 'usage_daily', 'app_pin')
+     WHERE table_schema = 'public' AND table_name IN ('usage_event', 'usage_daily', 'home_desk')
      ORDER BY table_name, ordinal_position`,
   );
   expect(rows).toEqual(
     [
-      ["app_pin", "person"],
-      ["app_pin", "app"],
-      ["app_pin", "pinned_at"],
+      ["home_desk", "person"],
+      ["home_desk", "version"],
+      ["home_desk", "data"],
       // The totals name nobody.
       ["usage_daily", "day"],
       ["usage_daily", "command"],
@@ -98,14 +98,14 @@ it("makes its tables as the web server starts, and opens again over the same tab
 
 it("keeps each person's choice of Home's metrics as the store in memory does", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE home_metric");
-  expect(await playChoices(sqlHomeMetrics(sql))).toEqual(await playChoices(memoryHomeMetrics()));
+  await sql.query("TRUNCATE home_desk");
+  expect(await playChoices(sqlHomeDesks(sql))).toEqual(await playChoices(memoryHomeDesks()));
 });
 
 it("keeps each person's weeks or months for Home as the store in memory does", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE home_metric, home_range");
-  expect(await playRanges(sqlHomeMetrics(sql))).toEqual(await playRanges(memoryHomeMetrics()));
+  await sql.query("TRUNCATE home_desk");
+  expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
 });
 
 it("keeps each person's marks on Home's things to do as the store in memory does", async () => {
@@ -125,23 +125,24 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE usage_event, usage_daily, app_pin");
+  await sql.query("TRUNCATE usage_event, usage_daily, home_desk");
   // The daily totals are read straight from Postgres. Memory keeps none.
   const inPostgres = await playScenario(sqlUsage(sql), async (from, to) =>
     readTotals(sql, from, to),
   );
+  expect(inPostgres.hubs).toEqual([{ id: "operations", openedAt: "2026-11-18T07:30:00.000Z" }]);
   expect(inPostgres).toEqual({
     ...(await playScenario(memoryUsage())),
     ...SCENARIO_TOTALS,
   });
-  expect(await playPins(sqlPins(sql))).toEqual(await playPins(memoryPins()));
+  expect(await playPins(sqlHomeDesks(sql))).toEqual(await playPins(memoryHomeDesks()));
   // The last rollup, on 2026-11-20, dropped the events of the days before 2026-08-22, and kept
   // every name younger than that.
   const { rows } = await sql.query(
     `SELECT count(*)::int AS events, to_char(min(at) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS oldest
      FROM usage_event`,
   );
-  expect(rows).toEqual([{ events: 13, oldest: "2026-11-16" }]);
+  expect(rows).toEqual([{ events: 14, oldest: "2026-11-16" }]);
 });
 
 it("records through the log without the caller waiting, and reads the opened app back", async () => {
@@ -345,4 +346,10 @@ it("keeps routines and their runs as memory does", async () => {
 
 it("keeps the scheduled passes and their leases as memory does", async () => {
   expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
+});
+
+it("checks desktop versions and greets once like the memory store", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE home_desk, home_greeting");
+  expect(await playDesks(sqlHomeDesks(sql))).toEqual(await playDesks(memoryHomeDesks()));
 });

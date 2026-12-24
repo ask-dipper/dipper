@@ -15,6 +15,7 @@ import { markUnreadIn, type Store } from "../conversations/conversations.ts";
 import { questionSnapshot, waitingForAnswers } from "../conversations/questions-state.ts";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
+import { lastAssistantMessage } from "../conversations/latest.ts";
 import { messageText } from "../content/blocks.ts";
 import {
   ROUTINE_OUTCOME_ENTRY,
@@ -39,17 +40,6 @@ export async function waitingOn(
   }
   const followed = await tx.doc(FollowedDoc, FOLLOWED, null);
   return (followed.conversations[id]?.runs.length ?? 0) > 0 ? "followed_run" : undefined;
-}
-
-async function lastAssistantMessage(conversation: Conversation) {
-  const page = await conversation.entries({ order: "descending" }, 10, undefined, bgContext);
-  for (const entry of page.items) {
-    const msg = entry.model?.at(-1);
-    if (msg !== undefined) {
-      return msg;
-    }
-  }
-  return undefined;
 }
 
 interface SettledInput {
@@ -80,6 +70,7 @@ async function applySettledOutcome(
   outcome: RoutineTurnResult["outcome"],
   costUsd: number,
   requestId: string,
+  preview?: string | null,
 ): Promise<number> {
   const { conversation, routine, options, timezone } = input;
   const conversationId = conversation.id;
@@ -111,7 +102,7 @@ async function applySettledOutcome(
       entry: entry.id,
     });
     if (!quiet) {
-      await markUnreadIn(tx, conversationId, true);
+      await markUnreadIn(tx, conversationId, true, preview ?? undefined);
     }
     return costUsd;
   }, bgContext);
@@ -182,6 +173,7 @@ export async function awaitSettled(store: Store, input: SettledInput): Promise<R
       classified.outcome,
       costUsd,
       `${options.requestId}:outcome`,
+      classified.summary,
     );
   } else if (busy === "question") {
     const questions = await questionSnapshot(store.harness, conversation.id, bgContext);

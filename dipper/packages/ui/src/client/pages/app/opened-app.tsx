@@ -10,7 +10,7 @@ import type { Api, AppApi } from "../../api.ts";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { Notice } from "../../components/notice.tsx";
 import { useWrites } from "../../data/change-signal.ts";
-import { pinIds, usePins, type PinsApi } from "../../data/pins.ts";
+import { menuPins, usePins, type PinsApi } from "../../data/pins.ts";
 import { PageHeading } from "../../drafts/heading.tsx";
 import type { Opened } from "../../drafts/open.ts";
 import {
@@ -240,7 +240,7 @@ function LivePage(props: LivePageProps): ReactNode {
     editor: app.can.edit && !app.workbook,
     onEnd,
   });
-  const pinned = pinIds(pins).pinned.includes(app.id);
+  const pinned = menuPins(pins)?.apps.has(app.id);
   const published = useDefinition(app);
   if (settings.archived !== undefined) {
     return (

@@ -143,6 +143,19 @@ import { modelRemoves } from "./commands/model-removes.ts";
 import { modelRename } from "./commands/model-renames.ts";
 import { segmentDraft } from "./commands/segment-commands.ts";
 import { metricSetWording } from "./commands/metric-wording.ts";
+import {
+  homeLayoutGet,
+  homeLayoutEdit,
+  homeStarterSet,
+  homeWidgetList,
+  homeWidgetGet,
+} from "./commands/home-layout.ts";
+import {
+  homeGreetingGet,
+  homeGreetingMark,
+  homeNewsList,
+  homeAttentionList,
+} from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
 import { homeOfferList, homeOfferMark } from "./commands/home-offers.ts";
@@ -412,6 +425,15 @@ export const commands: readonly Command[] = [
   conversationAnswerExport,
   conversationRate,
   conversationRatings,
+  homeLayoutGet,
+  homeLayoutEdit,
+  homeStarterSet,
+  homeWidgetList,
+  homeWidgetGet,
+  homeGreetingGet,
+  homeGreetingMark,
+  homeNewsList,
+  homeAttentionList,
   homeMetricList,
   homeMetricRun,
   homeSet,

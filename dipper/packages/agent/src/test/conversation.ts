@@ -50,11 +50,11 @@ export async function open({ web, pinning, ports, ...options }: Options): Promis
     captureContext: async (email) => ({
       ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
       ...ports,
-      pins: {
-        ...stores.pins,
-        pin: async (...pin) => {
+      homeDesks: {
+        ...stores.homeDesks,
+        save: async (...change) => {
           await pinning?.();
-          await stores.pins.pin(...pin);
+          return stores.homeDesks.save(...change);
         },
       },
     }),

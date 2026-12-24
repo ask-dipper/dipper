@@ -1,405 +1,260 @@
-// Home (concept/interface.md, "Home"), the daily view for each person: a greeting with the date
-// over a thin line of water, their pinned apps, then the apps they opened lately. Someone with no
-// pins sees a box saying how to pin, with a link to the Apps page. Without a database behind the server there are no
-// pins or recent apps, and Home lists the apps the person can open. With the chat set up, a box to
-// ask a question sits under the greeting, then the things to do in Dipper while any are left
-// (home-offers.tsx), and the person's recent conversations come last
-// (concept/chat.md#home-page); both open the chat panel. A pinned hub's card sits among the pinned
-// apps and opens the hub.
-import { Problem } from "../../states/problem.tsx";
-import type { AppSummary, HubSummary, PinnedApp } from "@dipper/core/browser";
+// Home is one personal grid. A narrow viewport folds the same items without changing the layout.
 import {
-  HistoryIcon,
-  LayoutGridIcon,
-  MessageCircleIcon,
-  PinIcon,
-  type LucideIcon,
-} from "lucide-react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+  DESK_COLUMNS,
+  DESK_ROWS,
+  foldDesk,
+  homeTileAt,
+  type HomeDesktop,
+  type HomeTile,
+} from "@dipper/core/browser";
+import { BookOpenIcon, ImageIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
+import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import { cn } from "../../../vendor/shadcn/utils.ts";
 import { api as dipperApi, type Api } from "../../api.ts";
-import { HomeSky } from "../../brand/home-sky.tsx";
-import { AskBox } from "../../chat/ask-box-lazy.tsx";
-import { ChatCatalogProvider, placesOf, useChatCatalog } from "../../chat/chat-catalog.ts";
-import { usePageChat, type PageChat } from "../../page-chat.ts";
-import { pendingActions } from "../../data/action.ts";
-import { errorMessage, listOf, useLoad, type Load } from "../../data/load.ts";
-import { sinceText } from "../../data/when.ts";
-import { usePins, type Pins, type PinsApi } from "../../data/pins.ts";
-import { TileError } from "../../states/tile-states.tsx";
-import { Link } from "../../navigation/router.tsx";
+import { useToast } from "../../components/toast.tsx";
+import { listOf, useLoad, type Change } from "../../data/load.ts";
+import { useRefreshedAt } from "../../data/refresh.ts";
+import { Loaded } from "../../states/loaded.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import {
-  AppCard,
-  CardGrid,
-  Callout,
-  CardsSkeleton,
-  ConversationRow,
-  GreetingSkeleton,
-  Note,
-  RecentRow,
-  RowList,
-  RowsSkeleton,
-  Section,
-} from "./home-parts.tsx";
-import { HomeMetricsSection, type HomeMetricsApi } from "./home-metrics.tsx";
-import { HomeOffersSection, type HomeOffersApi } from "./home-offers.tsx";
-import { dateLine, greeting } from "./home-words.ts";
+import { Bar } from "./bar.tsx";
+import { DeskContext, useDesk, useDeskData, type Desk } from "./desk.ts";
+import { DragContext, useDrag, useDragging } from "./drag.ts";
+import { MenuItem, RightClick } from "./menus.tsx";
+import { Panels } from "./panels.tsx";
+import { SCENES, skyAt, Wallpaper } from "./scene.tsx";
+import { DeskTile, InHand } from "./tiles.tsx";
 
-type HomeApi = Pick<Api, "listApps" | "listHubs" | "unpinHub" | "calendar"> &
-  PinsApi &
-  HomeMetricsApi &
-  HomeOffersApi;
-
-/** Enough to get back to this week's work. The Apps page lists the rest. */
-const RECENT_LIMIT = 8;
-
-/** The chat panel lists the rest. */
-const CONVERSATION_LIMIT = 5;
-
-const HOW_TO_PIN =
-  "No pinned apps yet. Open an app's ⋯ menu and choose Pin to Home to keep it here.";
-
-/** The client's calendar (calendar.get): its time zone sets Home's days. */
-type Calendar = Load<{ readonly timezone: string }>;
-
-interface GreetingProps {
-  readonly calendar: Calendar;
-  readonly now: Date;
+const PANE = { maxWidth: 1488, maxHeight: 792 };
+const WALL = "h-[calc(100dvh-var(--chrome,0px))] min-h-[560px] overflow-hidden";
+const FOLDS = 900;
+interface Props {
+  readonly api: Api;
   readonly name: string | undefined;
-}
-
-/** Waits for the client's time zone, and greets in the browser's if it doesn't come. */
-function Greeting({ calendar, now, name }: GreetingProps): ReactNode {
-  if (calendar.state === "loading") {
-    return <GreetingSkeleton />;
-  }
-  const timeZone = calendar.state === "loaded" ? calendar.value.timezone : undefined;
-  return (
-    <header className="flex flex-col gap-1">
-      <h1 className="text-[40px] leading-tight font-extrabold tracking-[-0.035em] text-foreground">
-        {greeting(now, timeZone, name)}
-      </h1>
-      <p className="text-[14px] text-fg-2">{dateLine(now, timeZone)}</p>
-    </header>
-  );
-}
-
-/** The apps when pins can't be kept: every app the person can open. */
-function YourApps({ apps }: { readonly apps: readonly AppSummary[] }): ReactNode {
-  return (
-    <Section title="Your apps" icon={LayoutGridIcon}>
-      {apps.length === 0 ? (
-        <Note>No apps to open yet. Apps shared with you will show up here.</Note>
-      ) : (
-        <CardGrid>
-          {apps.map((app) => (
-            <AppCard key={app.id} app={app} />
-          ))}
-        </CardGrid>
-      )}
-    </Section>
-  );
-}
-
-/** A new person's start: how to pin, and the way to every app they can open. */
-function NoPins(): ReactNode {
-  return (
-    <Section title="Pinned apps" icon={PinIcon}>
-      <Callout>
-        <p>{HOW_TO_PIN}</p>
-        <Link href="/apps" className="font-medium text-brand-strong hover:underline">
-          Browse all apps
-        </Link>
-      </Callout>
-    </Section>
-  );
-}
-
-/** What Home's pins are drawn from: the apps and hubs the person can open, and how to unpin a hub. */
-interface Pinnable {
-  readonly apps: readonly AppSummary[];
-  readonly hubs: readonly HubSummary[];
-  readonly unpinHub: Api["unpinHub"];
-}
-
-interface PinnedCard {
-  readonly item: AppSummary | HubSummary;
-  readonly hub: boolean;
-}
-
-/** The pins' cards, in the order pinned. A pin of something the person can't open is left out. */
-function cardsOf({ apps, hubs }: Pinnable, pins: readonly PinnedApp[]): PinnedCard[] {
-  const app = new Map(apps.map((each) => [each.id, each]));
-  const hub = new Map(hubs.map((each) => [each.id, each]));
-  return pins.flatMap(({ id, kind }) => {
-    const item = kind === "hub" ? hub.get(id) : app.get(id);
-    return item === undefined ? [] : [{ item, hub: kind === "hub" }];
-  });
-}
-
-interface PinnedProps {
-  readonly from: Pinnable;
-  readonly pins: Pins;
-}
-
-const pinKey = ({ item, hub }: PinnedCard): string => `${hub ? "hub" : "app"}:${item.id}`;
-
-function Pinned({ from, pins }: PinnedProps): ReactNode {
-  const [changes] = useState(pendingActions);
-  const pending = changes.use();
-  const [problem, setProblem] = useState<string>();
-  const { pinned, unpin, setPinned } = pins;
-  if (pinned.state === "loading") {
-    return <CardsSkeleton />;
-  }
-  if (pinned.state === "failed") {
-    return <YourApps apps={from.apps} />;
-  }
-  const shown = cardsOf(from, pinned.value);
-  if (shown.length === 0) {
-    return <NoPins />;
-  }
-  const unpinning = (card: PinnedCard) => (): void => {
-    const { item, hub } = card;
-    void changes.run(pinKey(card), async () => {
-      setProblem(undefined);
-      try {
-        await (hub ? from.unpinHub(item.id).then(setPinned) : unpin(item.id));
-      } catch (error) {
-        setProblem(`Couldn’t unpin ${item.title}. ${errorMessage(error)}`);
-      }
-    });
-  };
-  return (
-    <Section title="Pinned apps" icon={PinIcon}>
-      <Problem text={problem} className="text-sm text-fg-2" />
-      <CardGrid>
-        {shown.map((card) => (
-          <AppCard
-            key={pinKey(card)}
-            app={card.item}
-            hub={card.hub}
-            unpinning={pending.has(pinKey(card))}
-            onUnpin={unpinning(card)}
-          />
-        ))}
-      </CardGrid>
-    </Section>
-  );
-}
-
-interface CalendarErrorProps {
-  readonly title: string;
-  readonly icon: LucideIcon;
-  readonly calendar: Extract<Calendar, { readonly state: "failed" }>;
-}
-
-/** A list's rows say when in the client's days, so without its calendar they don't show. */
-function CalendarError({ title, icon, calendar }: CalendarErrorProps): ReactNode {
-  return (
-    <Section title={title} icon={icon}>
-      <TileError
-        heading="Couldn’t load the client’s calendar."
-        message={calendar.message}
-        onRetry={calendar.retry}
-      />
-    </Section>
-  );
-}
-
-interface RecentProps {
-  readonly apps: readonly AppSummary[];
-  readonly recent: Pins["recent"];
-  readonly calendar: Calendar;
   readonly now: Date;
+  readonly change: Change<HomeDesktop>;
+  readonly reload: () => void;
+  readonly desktop: HomeDesktop;
 }
 
-/** The apps the person opened lately, pinned ones too. Hidden when they can't be kept. */
-function Recent({ apps, recent, calendar, now }: RecentProps): ReactNode {
-  if (recent.state === "failed") {
-    return null;
-  }
-  if (recent.state === "loading" || calendar.state === "loading") {
-    return <RowsSkeleton />;
-  }
-  if (calendar.state === "failed") {
-    return <CalendarError title="Recently opened" icon={HistoryIcon} calendar={calendar} />;
-  }
-  const { timezone } = calendar.value;
-  const byId = new Map(apps.map((app) => [app.id, app]));
-  const rows = recent.value
-    .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-    .flatMap(({ id, openedAt }) => {
-      const app = byId.get(id);
-      return app === undefined ? [] : [{ app, openedAt }];
-    })
-    .slice(0, RECENT_LIMIT);
-  return (
-    <Section title="Recently opened" icon={HistoryIcon}>
-      {rows.length === 0 ? (
-        <Note>Apps you open show up here, so you can get back to them in one click.</Note>
-      ) : (
-        <RowList>
-          {rows.map(({ app, openedAt }) => (
-            <RecentRow
-              key={app.id}
-              app={app}
-              openedAt={openedAt}
-              ago={sinceText(openedAt, now, timezone)}
-            />
-          ))}
-        </RowList>
-      )}
-    </Section>
-  );
+function useWidth(): [(node: HTMLElement | null) => void, number] {
+  const [width, setWidth] = useState(0);
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!element) {
+      return undefined;
+    }
+    const measure = (): void => {
+      setWidth(element.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [element]);
+  return [setElement, width];
 }
 
-interface HomeAppsProps {
-  readonly apps: Load<AppSummary[]>;
-  /** The hubs a pin may name, and how to unpin one. */
-  readonly hubs: Omit<Pinnable, "apps">;
-  readonly pins: Pins;
-  readonly calendar: Calendar;
-  readonly now: Date;
-}
-
-function HomeApps({ apps, hubs, pins, calendar, now }: HomeAppsProps): ReactNode {
-  switch (apps.state) {
-    case "loading":
-      return (
-        <>
-          <CardsSkeleton />
-          <RowsSkeleton />
-        </>
-      );
-    case "failed":
-      return (
-        <TileError heading="Couldn’t load your apps." message={apps.message} onRetry={apps.retry} />
-      );
-    case "loaded":
-      return (
-        <>
-          <Pinned from={{ apps: apps.value, ...hubs }} pins={pins} />
-          <Recent apps={apps.value} recent={pins.recent} calendar={calendar} now={now} />
-        </>
-      );
-  }
-}
-
-interface ConversationsProps {
-  readonly chat: PageChat;
-  readonly calendar: Calendar;
-  readonly now: Date;
-}
-
-/** The conversations the person last asked or heard back in. Each opens in the chat panel. */
-function Conversations({ chat, calendar, now }: ConversationsProps): ReactNode {
-  // Ones already loaded stay, even when loading them again failed.
-  if (chat.conversations === undefined && chat.failed !== undefined) {
+function HillsMenu(): ReactNode {
+  const {
+    desktop: { layout, canSave },
+    edit,
+    show,
+    narrow,
+  } = useDesk();
+  const next = SCENES[(SCENES.findIndex(({ id }) => layout.scene === id) + 1) % SCENES.length];
+  if (!canSave) {
     return (
-      <Section title="Recent conversations" icon={MessageCircleIcon}>
-        <TileError
-          heading="Couldn’t load your conversations."
-          message={chat.failed.message}
-          onRetry={chat.failed.retry}
-        />
-      </Section>
+      <MenuItem
+        icon={BookOpenIcon}
+        onSelect={() => {
+          show({ kind: "help" });
+        }}
+      >
+        Using Home
+      </MenuItem>
     );
   }
-  if (chat.conversations === undefined || calendar.state === "loading") {
-    return <RowsSkeleton />;
-  }
-  if (calendar.state === "failed") {
-    return (
-      <CalendarError title="Recent conversations" icon={MessageCircleIcon} calendar={calendar} />
-    );
-  }
-  const { timezone } = calendar.value;
-  // One with no message yet has no name to show.
-  const rows = chat.conversations
-    .filter(({ title }) => title !== "")
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, CONVERSATION_LIMIT);
   return (
-    <Section title="Recent conversations" icon={MessageCircleIcon}>
-      {rows.length === 0 ? (
-        <Note>Questions you ask Dipper show up here, so you can pick one back up.</Note>
-      ) : (
-        <RowList>
-          {rows.map(({ id, title, updatedAt, unread, waiting }) => (
-            <ConversationRow
-              key={id}
-              title={title}
-              updatedAt={updatedAt}
-              ago={sinceText(updatedAt, now, timezone)}
-              unread={unread}
-              waiting={waiting}
-              onOpen={() => {
-                chat.open(id);
+    <>
+      <MenuItem
+        icon={PlusIcon}
+        onSelect={() => {
+          show({ kind: "add" });
+        }}
+      >
+        Add widgets and shortcuts
+      </MenuItem>
+      {!narrow ? (
+        <MenuItem
+          icon={LayoutGridIcon}
+          onSelect={() => {
+            edit({ op: "tidy" });
+          }}
+        >
+          Tidy up
+        </MenuItem>
+      ) : null}
+      <MenuItem
+        icon={ImageIcon}
+        onSelect={() => {
+          edit({ op: "wallpaper", scene: next?.id ?? "hills", sky: layout.sky });
+        }}
+      >
+        Next wallpaper
+      </MenuItem>
+      <MenuItem
+        icon={BookOpenIcon}
+        onSelect={() => {
+          show({ kind: "help" });
+        }}
+      >
+        Using Home
+      </MenuItem>
+    </>
+  );
+}
+
+function shown(items: HomeTile[], desk: Desk): HomeTile[] {
+  const visible =
+    desk.chat === undefined
+      ? items
+          .filter((each) => !["ask", "chats", "chat", "skill"].includes(each.kind))
+          .map((item) =>
+            item.kind === "folder"
+              ? {
+                  ...item,
+                  inside: item.inside.filter(
+                    (icon) => icon.kind !== "chat" && icon.kind !== "skill",
+                  ),
+                }
+              : item,
+          )
+      : items;
+  if (desk.desktop.canSave) {
+    return visible;
+  }
+  // Without a store, list every available app so Home still opens them.
+  return [
+    ...visible,
+    ...listOf(desk.apps).map((app) =>
+      homeTileAt({ id: `browse-app-${app.id}`, kind: "app", target: app.id }),
+    ),
+    ...listOf(desk.hubs).map((hub) =>
+      homeTileAt({ id: `browse-hub-${hub.id}`, kind: "hub", target: hub.id }),
+    ),
+  ];
+}
+
+function Grid({ width }: { readonly width: number }): ReactNode {
+  const desk = useDesk();
+  const { drag, grid } = useDrag();
+  const items = shown(drag?.items ?? desk.desktop.layout.items, desk);
+  const cols = desk.narrow ? Math.min(8, Math.max(3, Math.floor(width / 105))) : DESK_COLUMNS;
+  const folded = desk.narrow || !desk.desktop.canSave;
+  const view = folded ? foldDesk(items, cols) : { items, rows: DESK_ROWS };
+  return (
+    <RightClick menu={<HillsMenu />}>
+      <div
+        className={cn(
+          "absolute inset-0 p-2",
+          folded ? "overflow-y-auto" : "flex items-center justify-center",
+        )}
+      >
+        <div
+          ref={grid}
+          data-home-grid=""
+          data-folded={folded}
+          className="relative mx-auto size-full"
+          style={folded ? { height: view.rows * 118, maxWidth: PANE.maxWidth } : PANE}
+        >
+          {items.length === 0 && desk.desktop.canSave ? (
+            <Button
+              variant="outline"
+              className="absolute top-1/3 left-1/2 -translate-x-1/2"
+              onClick={() => {
+                desk.show({ kind: "add" });
               }}
-            />
+            >
+              <PlusIcon />
+              Add something to Home
+            </Button>
+          ) : null}
+          {view.items.map((item) => (
+            <DeskTile key={item.id} item={item} cols={cols} rows={view.rows} />
           ))}
-        </RowList>
-      )}
-    </Section>
+        </div>
+      </div>
+    </RightClick>
   );
 }
 
-interface HomeQuestionProps {
-  readonly chat: PageChat;
-  readonly apps: Load<readonly AppSummary[]>;
-  readonly hubs: Load<readonly HubSummary[]>;
-}
-
-/** The ask box can offer @ mentions from the same reads as the cards, even with the panel closed. */
-function HomeQuestion({ chat, apps, hubs }: HomeQuestionProps): ReactNode {
-  const catalog = useChatCatalog();
-  const value = useMemo(
-    () => ({ ...catalog, places: { ...catalog.places, ...placesOf(listOf(apps), listOf(hubs)) } }),
-    [catalog, apps, hubs],
-  );
+function Desktop(props: Props): ReactNode {
+  const [notice, toast] = useToast();
+  const [ref, width] = useWidth();
+  const narrow = width > 0 && width < FOLDS;
+  const data = useDeskData({ ...props, toast });
+  const drag = useDragging({ ...data, narrow });
+  const { scene, sky } = props.desktop.layout;
   return (
-    <ChatCatalogProvider value={value}>
-      <AskBox placeholder="Ask about sales, returns, or anything in your apps…" onSend={chat.ask} />
-    </ChatCatalogProvider>
+    <DeskContext value={{ ...data, narrow, dragging: drag.drag !== undefined }}>
+      <DragContext value={drag}>
+        <Wallpaper scene={scene} sky={sky === "now" ? skyAt(props.now) : sky} className={WALL}>
+          <div ref={ref} className="relative min-h-0 flex-1">
+            <main aria-label="Home" className="contents">
+              <h1 className="sr-only">Home</h1>
+              <Grid width={width} />
+            </main>
+            <Panels />
+          </div>
+          <Bar compact={width > 0 && width < 680} />
+          <InHand />
+          {notice}
+        </Wallpaper>
+      </DragContext>
+    </DeskContext>
   );
 }
 
 interface HomePageProps {
-  readonly api?: HomeApi;
-  /** The person's name, when the sign-in gave one. Without it, Home greets without a name. */
+  readonly api?: Api;
   readonly name?: string | undefined;
-  /** The time to greet for. Stories and tests pin it; the page takes the time it opened. */
   readonly now?: Date | undefined;
 }
 
 export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNode {
   usePageTitle("Home");
-  const [opened] = useState(() => new Date());
-  const clock = now ?? opened;
-  const calendar = useLoad(useCallback(async () => api.calendar(), [api]));
-  const apps = useLoad(useCallback(async () => api.listApps(), [api]));
-  // Hubs that don't load leave their pins out, and the apps still show.
-  const hubs = useLoad(useCallback(async () => api.listHubs(), [api]));
-  // Coming back to Home shows what was pinned or opened since.
-  const pins = usePins(api, { refreshOnMount: true });
-  const chat = usePageChat();
+  const at = useRefreshedAt(now === undefined ? 60_000 : undefined);
+  const clock = now ?? new Date(at);
+  const [revision, read] = useState(0);
+  const reload = useCallback(() => {
+    read((value) => value + 1);
+  }, []);
+  const layout = useLoad(api.getHomeLayout, { again: revision });
+  const placeholder = (
+    <Wallpaper scene="hills" sky={skyAt(clock)} className={WALL}>
+      <span
+        role="status"
+        className="m-auto rounded-control bg-card px-4 py-2 text-sm text-fg-2 shadow-card"
+      >
+        Opening Home…
+      </span>
+    </Wallpaper>
+  );
   return (
-    <HomeSky now={now}>
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-6 pt-12 pb-16">
-        <Greeting calendar={calendar} now={clock} name={name} />
-        {chat === undefined ? null : <HomeQuestion chat={chat} apps={apps} hubs={hubs} />}
-        {chat === undefined ? null : <HomeOffersSection api={api} chat={chat} now={clock} />}
-        <HomeMetricsSection api={api} calendar={calendar} now={clock} />
-        <HomeApps
-          apps={apps}
-          hubs={{ hubs: listOf(hubs), unpinHub: api.unpinHub }}
-          pins={pins}
-          calendar={calendar}
+    <Loaded load={layout} skeleton={placeholder} heading="Couldn’t open Home.">
+      {(desktop) => (
+        <Desktop
+          desktop={desktop}
+          api={api}
+          name={name}
           now={clock}
+          change={layout.change}
+          reload={reload}
         />
-        {chat === undefined ? null : <Conversations chat={chat} calendar={calendar} now={clock} />}
-      </main>
-    </HomeSky>
+      )}
+    </Loaded>
   );
 }

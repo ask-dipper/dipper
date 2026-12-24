@@ -24,6 +24,25 @@ export {
   InboxSend,
 } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
+export {
+  HomeDesktop,
+  HomeWidget,
+  HomeEdit,
+  type HomeTile,
+  type HomeWindow,
+  type HomeAddition,
+  type HomeLayout,
+  type HomeComponent,
+  type HomeShortcut,
+  type HomeFolder,
+  type HomeBinding,
+  DESK_COLUMNS,
+  DESK_ROWS,
+} from "./home/layout.ts";
+export { HomeNews, HomeAttention, HomeGreeting } from "./home/updates.ts";
+export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
+export { arrange } from "./home/arrange.ts";
+export { initialLayout } from "./home/starter.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export {
   AiApi,

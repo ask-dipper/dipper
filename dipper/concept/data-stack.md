@@ -124,7 +124,7 @@ A daily or weekly load starts at a **time of day**. Unless the client names one,
 A source can be on with no `schedule` block in `client.yaml`, so its load runs only by hand: one turned on before it had a schedule, or one written into the file by hand. `source.schedule.add` gives it its first schedule.
 
 - **Who.** Developers, from the chat and the CLI, as for turning a source on. Not from external MCP.
-- **What.** The source's `schedule` block: the cadence the person picks, which must be one its lane allows, and a start for a source whose schedule takes one, now unless the person names one. Dipper reads the lanes and the block's shape from Dipper Connectors' `contract.json` ([connectors](connectors.md#the-standard-library)), checks the block against that shape before it writes, and leaves the rest of the file, comments included, as it was.
+- **What.** The source's `schedule` block: the cadence the person picks, which must be one its lane allows. Dipper reads the lanes and the block's shape from Dipper Connectors' `contract.json` ([connectors](connectors.md#the-standard-library)), checks the block against that shape before it writes, and leaves the rest of the file, comments included, as it was.
 - **Then.** Dipper commits `client.yaml` as the person and asks Dagster to reload until the load shows the schedule. From the chat it asks first, naming the source and the cadence. The schedule arrives off, as every schedule does, and `load.schedule` switches it on.
 - **When the reload fails.** Dipper takes the schedule back out, reloads again, and says so with Dagster's reason, as for a changed cadence.
 - **Not for a schedule that exists.** A source with a `schedule` block is refused: `load.cadence.set` changes how often it runs. A source that isn't on is refused too: `source.add` turns it on with its schedule.
@@ -159,7 +159,7 @@ When `client.yaml` turns on automatic builds, Dipper Connectors queues one `dbt 
 
 ## Changing dbt models
 
-Built: `dbt.draft`, `dbt.get`, `dbt.edit`, the dbt kind of `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`, and `draft.discard`, and `dbt.remove`. Not built yet: a cube drafted on a scratch build, and keeping a flag on a column read from a staging column flagged as personal data, which Dipper can't yet trace.
+Built: `dbt.draft`, `dbt.get`, `dbt.edit`, the dbt kind of `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`, and `draft.discard`, and `dbt.remove`. Not built yet: a cube drafted on a scratch build, and, in a model, keeping a flag on a column read from a staging column flagged as personal data, which Dipper can't yet trace. A [snapshot](#snapshots) of a staging table keeps the flags Dipper Connectors publishes.
 
 Dipper will create, change, and remove the client's own dbt models, so a number with no mart yet can get one from the chat. It writes the files and Dipper Connectors' Dagster runs them, so Dipper still never runs dbt or holds the warehouse's write login, and reads a mart's rows only through Cube.
 

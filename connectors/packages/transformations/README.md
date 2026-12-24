@@ -54,8 +54,8 @@ client's `client.yaml` lists the source. Folders under `models/staging/` and
 
 Each folder holds one source's models, and its model YAML
 (`_<source>__models.yml`) describes each model and column. `contract.json`
-lists every staging model with its columns, by source, under
-`staging.by_source`.
+lists every staging model with its columns, their types and `pii` marks, by
+source, under `staging.by_source`.
 
 `dbt_project.yml` gates each source folder's sources, models and singular tests
 with `'<source>' in env_var('ANALYTICS_ENABLED_SOURCES').split(',')`. A source
@@ -241,11 +241,13 @@ DBT_NAMESPACE=check python -m analytics_transformations.manifest_checks dbt/targ
 ### Contract record
 
 `tests/fixtures/contract/staging.json` lists every staging model with its
-columns and types. It is this package's part of the repository's
+columns, their types and their `pii` marks, `true` or `false` as reviewed in the
+model YAML. A contract from an older release has no `pii`: its marks are unknown,
+not `false`. It is this package's part of the repository's
 `contract.json`
 ([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)), and
 `tests/test_contract.py` keeps it equal to the model declarations. Every
-staging column must declare a type. After a deliberate change, review the diff
+staging column must declare a type and a `pii` mark. After a deliberate change, review the diff
 and regenerate:
 
 ```sh

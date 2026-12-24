@@ -9,6 +9,8 @@ import type { Load } from "./data/load.ts";
 
 export interface Page {
   readonly app: App;
+  /** A single component on Home has its own heading and menu around it. */
+  readonly embedded?: boolean;
   readonly inputs: Inputs;
   readonly api: AppApi;
   readonly slotMap: ThemeResult["colors"];

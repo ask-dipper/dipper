@@ -23,6 +23,7 @@ export const HomeThingId = Type.Union([
   Type.Literal("test-custom-app"),
   Type.Literal("ai-settings"),
   Type.Literal("mcp-servers"),
+  Type.Literal("home-layout"),
 ]);
 export type HomeThingId = Static<typeof HomeThingId>;
 
@@ -75,6 +76,7 @@ export const HOME_THINGS: readonly CatalogThing[] = [
   addition("test-custom-app", "2026-12-20"),
   addition("ai-settings", "2026-12-23"),
   addition("mcp-servers", "2026-12-23"),
+  addition("home-layout", "2026-12-24"),
   addition("inbox", "2026-12-24"),
 ];
 
@@ -148,11 +150,13 @@ export function homeOffersShown(
     ...thing,
     done: thing.done || seen.has(thing.id),
   }));
-  const start = things.filter(({ tier }) => tier === "start");
+  const start = things.filter(({ tier, hidden }) => tier === "start" && !hidden);
   if (!offers.startHidden && start.some(({ done }) => !done)) {
     return { phase: "start", things: start, done: start.filter(({ done }) => done).length };
   }
-  const left = things.filter(({ done, hidden }) => !done && !hidden).toSorted(newestFirst);
+  const left = things
+    .filter(({ done, hidden, tier }) => tier === "more" && !done && !hidden)
+    .toSorted(newestFirst);
   return left.length === 0 ? undefined : { phase: "more", things: left.slice(0, MORE_THINGS) };
 }
 

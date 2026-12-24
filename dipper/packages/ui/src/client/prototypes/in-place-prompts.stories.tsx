@@ -25,7 +25,6 @@ import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { AnswerCard } from "../chat/answer-card.tsx";
 import { AgentAnswer } from "../chat/messages.tsx";
-import { Callout } from "../pages/home/home-parts.tsx";
 
 const REVENUE = "sales.net_revenue";
 const WEEK = "sales.happened_at.week";
@@ -240,6 +239,17 @@ function HomeTile({ shown = false }: { readonly shown?: boolean }): ReactNode {
 }
 
 // ---------- Empty places ----------------------------------------------------------------------
+
+function Callout({ children }: { readonly children: ReactNode }): ReactNode {
+  return (
+    <div
+      role="note"
+      className="flex flex-col items-center gap-2 rounded-card border border-dashed bg-card px-5 py-6 text-center text-sm text-fg-2"
+    >
+      {children}
+    </div>
+  );
+}
 
 function EmptyPlaces(): ReactNode {
   return (

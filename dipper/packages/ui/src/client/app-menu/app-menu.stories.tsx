@@ -35,7 +35,7 @@ const SALES: MenuApp = appSummary("weekly-sales", "Weekly sales", {
 const ignore = (): void => undefined;
 
 /** The items in an open menu, below a "⋯" button like the top bar's. */
-function OpenMenu({ app, pinned }: { app: MenuApp; pinned: boolean }): ReactNode {
+function OpenMenu({ app, pinned }: { app: MenuApp; pinned: boolean | undefined }): ReactNode {
   return (
     <AppMenuProvider api={sampleApi()}>
       <div className="flex h-96 items-start gap-1 p-4">
@@ -73,6 +73,9 @@ type Story = StoryObj<typeof meta>;
 
 /** A viewer pins the app or copies its link, and nothing else. */
 export const Viewer: Story = {};
+
+/** With no storage a viewer can still copy the link. */
+export const WithoutDatabase: Story = { args: { pinned: undefined } };
 
 /** A pinned app offers Unpin. */
 export const Pinned: Story = { args: { pinned: true } };

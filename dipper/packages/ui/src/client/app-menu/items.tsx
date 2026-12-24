@@ -32,8 +32,8 @@ import { useMenuWork } from "./work.ts";
 
 export interface AppMenuItemsProps extends MenuCallbacks {
   readonly app: MenuApp;
-  /** Whether the person pinned the app to Home, from pin.list. */
-  readonly pinned: boolean;
+  /** Whether the person pinned the app to Home. Undefined until pin.list succeeds. */
+  readonly pinned: boolean | undefined;
   /**
    * True on the app's own page: Copy link copies the page's address, with its input values.
    * Otherwise it copies the app's plain link.
@@ -48,7 +48,7 @@ export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
   const restore = useMenuWork(api, `restore:app:${app.id}`, notify);
   const togglePin = (): void => {
     pin.run(async () => {
-      callbacks.onPinned(await (pinned ? api.unpinApp(app.id) : api.pinApp(app.id)));
+      callbacks.onPinned(await (pinned === true ? api.unpinApp(app.id) : api.pinApp(app.id)));
     });
   };
   const restoreApp = (): void => {
@@ -61,7 +61,7 @@ export function AppMenuItems(props: AppMenuItemsProps): ReactNode {
   };
   return (
     <>
-      {app.archived === undefined ? (
+      {app.archived === undefined && pinned !== undefined ? (
         <Item icon={pinned ? PinOffIcon : PinIcon} disabled={pin.busy} onSelect={togglePin}>
           {pinned ? "Unpin from Home" : "Pin to Home"}
         </Item>

@@ -126,7 +126,7 @@ it("a group change is only a named proposal, and a planner cannot run arbitrary 
   plan = { kind: "request", commands: [{ command: "pin.add", input: { app: "sales" } }] };
   const item = await send("@Dipper pin this", ["@sam", "@omar"]);
   expect(item.messages.at(-1)?.request).toMatchObject({ state: "pending", to: "maya@acme.com" });
-  expect(await maya.pins?.list("maya@acme.com")).toHaveLength(0);
+  expect(await maya.homeDesks?.pins.list("maya@acme.com")).toHaveLength(0);
   plan = {
     kind: "request",
     commands: [{ command: "inbox.send", input: { to: ["@ana"], text: "Leaked" } }],

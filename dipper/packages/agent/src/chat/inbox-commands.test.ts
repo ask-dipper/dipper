@@ -127,7 +127,7 @@ it("shows the starting message and asks on a message run even with a standing gr
   expect(questions[0]?.questions[0]?.options.map(({ label }) => label)).not.toContain(
     "Allow always for this routine",
   );
-  expect(await stores.pins.list(MAYA)).toHaveLength(0);
+  expect(await stores.homeDesks.pins.list(MAYA)).toHaveLength(0);
   const answers = [{ question: 0, picked: ["Allow"] }];
   expect(
     await runCommand(
@@ -137,7 +137,7 @@ it("shows the starting message and asks on a message run even with a standing gr
     ),
   ).toMatchObject({ ok: true });
   const next = await run("conversation.wait", { conversation, after: cursor }, Waited);
-  expect(await stores.pins.list(MAYA)).toMatchObject([{ id: "weekly-sales" }]);
+  expect(await stores.homeDesks.pins.list(MAYA)).toMatchObject([{ id: "weekly-sales" }]);
   expect(next.questions).toHaveLength(1);
   expect(next.questions[0]?.id).not.toBe(questions[0]?.id);
   await agent.settled(MAYA, conversation, { ms: 1500 });

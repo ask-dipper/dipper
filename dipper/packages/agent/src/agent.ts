@@ -19,6 +19,7 @@ import {
   type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
+import { finishedReply } from "./conversations/latest.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
 import {
@@ -521,7 +522,7 @@ function afterRunner(
           runner: late.runner,
         }))
       ) {
-        await markUnread(store, conversation.id, true);
+        await markUnread(store, conversation.id, true, await finishedReply(conversation));
       }
     });
   };

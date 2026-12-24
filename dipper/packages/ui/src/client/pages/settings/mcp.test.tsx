@@ -345,6 +345,7 @@ it("saves a client secret only once it can say which host gets it", async () => 
 });
 
 it("puts a person's own group setting back to the workspace's", async () => {
+  // A refresh after the first save must still offer the reset button for the second click.
   const api = mcpApi();
   const setMcpChoice = vi.fn(api.setMcpChoice);
   show("mcp", { ...api, setMcpChoice });
@@ -352,6 +353,7 @@ it("puts a person's own group setting back to the workspace's", async () => {
   const back = { name: "Same as workspace for Reads of Gorgias" };
   expect(screen.queryByRole("button", back)).toBeNull();
   await set("Reads of Gorgias", "Ask first");
+  expect(await usedBy("Reads of Gorgias")).toBe("Ask first");
   await press(back.name);
   expect(await usedBy("Reads of Gorgias")).toBe("Always allow");
   expect(screen.queryByRole("button", back)).toBeNull();

@@ -83,7 +83,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
     .getByText(/Sent to Dev/)
     .first()
     .waitFor();
-  expect(await stores.pins.list(dev)).toHaveLength(0);
+  expect(await stores.homeDesks.pins.list(dev)).toHaveLength(0);
   await readAs(browser, dev);
   await page
     .getByRole("button", { name: /Missing orders/ })
@@ -91,8 +91,8 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
     .click();
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await page.getByText("pin.add succeeded.").waitFor();
-  expect(await stores.pins.list(dev)).toMatchObject([{ id: "weekly-sales" }]);
-  expect(await stores.pins.list(maya)).toHaveLength(0);
+  expect(await stores.homeDesks.pins.list(dev)).toMatchObject([{ id: "weekly-sales" }]);
+  expect(await stores.homeDesks.pins.list(maya)).toHaveLength(0);
   await readAs(browser, maya);
   await page
     .getByRole("button", { name: /Missing orders/ })
@@ -415,7 +415,7 @@ test("only the chosen sender starts a run, which links back and asks even for a 
   const chat = page.getByRole("region", { name: "Private conversation" });
   const form = chat.getByRole("form", { name: "The agent's questions" });
   await form.waitFor();
-  expect(await stores.pins.list(maya)).toHaveLength(0);
+  expect(await stores.homeDesks.pins.list(maya)).toHaveLength(0);
   expect(await form.innerText()).not.toContain("Allow always");
   await form
     .getByRole("radio", { name: /^Allow\b/ })
@@ -425,7 +425,7 @@ test("only the chosen sender starts a run, which links back and asks even for a 
     .getByText(/Pinned\./)
     .first()
     .waitFor();
-  expect(await stores.pins.list(maya)).toMatchObject([{ id: pin.input.app }]);
+  expect(await stores.homeDesks.pins.list(maya)).toMatchObject([{ id: pin.input.app }]);
   expect(await stores.routines.runs(routine.id, { limit: 10 })).toHaveLength(1);
   await chat.locator(`a[href="/inbox/${source.id}#${message.id}"]`).first().click();
   await page.locator(`article[id="${message.id}"]`).waitFor();

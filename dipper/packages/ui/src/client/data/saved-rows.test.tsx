@@ -1,6 +1,12 @@
 // A change a person makes in a list shows at once, and a read of the list that began before the
 // change can't undo it, on every page that changes what it lists.
-import type { AlertView, HomeMetrics, NewToken, TokenInfo } from "@dipper/core/browser";
+import {
+  initialLayout,
+  type AlertView,
+  type HomeMetrics,
+  type NewToken,
+  type TokenInfo,
+} from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { ReactNode } from "react";
@@ -12,7 +18,7 @@ import { sampleApi } from "../../../stories/sample.ts";
 import { AlertsPage } from "../pages/alerts/alerts.tsx";
 import { AppsPage } from "../pages/apps/apps.tsx";
 import { DataPage } from "../pages/data/data.tsx";
-import { HomeMetricsSection } from "../pages/home/home-metrics.tsx";
+import { HomePage } from "../pages/home/home.tsx";
 import { MetricsPage } from "../pages/metrics/metrics.tsx";
 import { AllTokensSection, TokensSection } from "../pages/settings/tokens.tsx";
 import { reportWrote } from "./change-signal.ts";
@@ -45,7 +51,7 @@ function server<T>(now: T) {
 
 const settled = async (): Promise<void> =>
   act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
-const click = async (name: string): Promise<void> => {
+const click = async (name: string | RegExp): Promise<void> => {
   fireEvent.click(await screen.findByRole("button", { name }));
   await settled();
 };
@@ -151,18 +157,34 @@ function homeCase(): Case {
   const list = server(NO_TILES);
   const api = sampleApi({
     listHomeMetrics: list.read,
+    getHomeLayout: async () =>
+      Promise.resolve({
+        layout: initialLayout(
+          [],
+          list.now.metrics.map((metric) => metric.name),
+        ),
+        version: 0,
+        starterVersion: 0,
+        canSave: true,
+        canSetStarter: false,
+        bindings: [],
+        source: "default",
+      }),
+    listPins: async () => Promise.resolve([]),
+    listApps: async () => Promise.resolve([]),
+    homeAttention: async () => Promise.resolve({ items: [], total: 0, unavailable: [] }),
+    markHomeGreeting: async () => Promise.resolve({ first: false }),
     setHome: async () => {
       list.now = SAMPLE_HOME_METRICS;
       return Promise.resolve(list.now);
     },
   });
-  const calendar = { state: "loaded", value: CALENDAR } as const;
   return {
     name: "Home's metrics",
     list,
-    page: <HomeMetricsSection api={api} calendar={calendar} now={new Date()} />,
+    page: <HomePage api={api} now={new Date()} />,
     change: async () => {
-      await click("Choose metrics");
+      await click(/^Dates .+Choose metrics/);
       await click("Use default");
     },
     changed: () => !has(/No metrics on Home yet/),

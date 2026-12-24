@@ -206,7 +206,7 @@ export const HomeMetrics = Type.Object({
   ),
   chosen: Type.Boolean({
     description:
-      "Whether the person chose these. Otherwise they are the client's metrics for Home.",
+      "Whether the person chose these numbers or they differ from the current starting layout.",
   }),
   canChoose: Type.Boolean({
     description:

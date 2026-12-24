@@ -106,6 +106,8 @@ export const ConversationSummary = Type.Object({
   updatedAt: Type.String(),
   /** Whether the agent has replied since the person last read it (concept/chat.md#conversations). */
   unread: Type.Boolean(),
+  /** The opening words of the last unread reply. Older conversations have no preview. */
+  preview: Type.Optional(Type.String({ maxLength: 160 })),
   /** Set while Dipper follows a run the agent started in it (concept/chat.md#a-followed-run). */
   waiting: Type.Optional(Type.Literal(true)),
 });

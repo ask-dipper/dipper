@@ -8,6 +8,8 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
+import { metricRefs } from "./home/references.ts";
+import { homeUses, type HomeUses } from "./home/desk-store.ts";
 import { Alert } from "./alerts/schema.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
@@ -166,12 +168,13 @@ function mapStrings(value: unknown, changers: StringChangers, isSql = false): un
   return value;
 }
 
-/** How many people's Home it is on, in words, or nothing when it is on nobody's. */
-function homesWords(count: number): string[] {
-  if (count === 0) {
-    return [];
+/** Which Home layouts use it, without naming the people. */
+function homesWords({ team, people }: HomeUses): string[] {
+  const layouts = team ? ["the starting Home layout"] : [];
+  if (people > 0) {
+    layouts.push(people === 1 ? "one person's Home" : `the Home of ${String(people)} people`);
   }
-  return [count === 1 ? "one person's Home" : `the Home of ${String(count)} people`];
+  return layouts;
 }
 
 /** The app drafts and the alerts that hold it. */
@@ -195,8 +198,9 @@ async function inStores(context: Context, refs: Refs): Promise<string[]> {
     (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
     (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
   );
-  const homes = (await context.homeChoices?.all()) ?? [];
-  return [...held, ...homesWords(homes.filter((home) => valueMatches(home, refs)).length)];
+  const layouts = (await context.homeDesks?.all()) ?? [];
+  const using = layouts.filter(({ data }) => valueMatches(metricRefs(data.layout.items), refs));
+  return [...held, ...homesWords(homeUses(using))];
 }
 
 /** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
@@ -402,15 +406,10 @@ async function renameInAlerts(context: Context, rename: StoreRename): Promise<st
 
 /** Whose Home held it, in words, or nothing when nobody's did. */
 async function renameOnHomes(context: Context, { metrics }: StoreRename): Promise<string[]> {
-  const counts: number[] = [];
-  for (const [from, to] of metrics) {
-    counts.push((await context.homeChoices?.rename(from, to)) ?? 0);
+  if (context.homeDesks === undefined || metrics.length === 0) {
+    return [];
   }
-  // Several metrics may be on one person's Home, so their counts don't add up to people.
-  if (counts.length > 1) {
-    return counts.some((count) => count > 0) ? ["people's Home"] : [];
-  }
-  return homesWords(counts[0] ?? 0);
+  return homesWords(await context.homeDesks.rename(new Map(metrics)));
 }
 
 /**
