@@ -20,12 +20,12 @@ import { chatRoutes } from "./chat.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
-import { codeTools } from "./code-tools.ts";
+import { commandRoutes } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
+import { servicesFor, type Services } from "./services.ts";
 import type { SignIn } from "./sign-in.ts";
 import { memoryOnly } from "./usage.ts";
 import { log } from "./telemetry/log.ts";
@@ -53,6 +53,8 @@ export interface ServerOptions {
   readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
+  /** What this server does for commands, which main.ts shares with the agent. */
+  readonly services?: Services | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
@@ -122,46 +124,33 @@ function mountMcp(
   app: express.Express,
   config: Config,
   signIn: SignIn | undefined,
-  {
-    stores,
-    capture,
-    agent,
-    mcp,
-  }: {
-    readonly stores: Stores;
-    readonly capture: ServerOptions["capture"];
-    readonly agent: ServerOptions["agent"];
-    readonly mcp: McpServers;
-  },
+  services: Services,
 ): void {
   app.all(
     "/mcp{/*rest}",
     express.json({ limit: "2mb" }),
     keepMcpReply,
     mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
-      stores,
-      report: reportDraft,
+      services,
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
-      capture,
-      aiCatalog: agent?.aiCatalog,
-      code: codeTools,
-      mcp,
-      tokens: signIn?.tokens,
     }),
   );
 }
 
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
-  const { agent, signIn, stores = memoryOnly() } = options;
+  const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.mcpVault) } = options;
+  const {
+    services = servicesFor(config, { stores, mcp, signIn, agent: portsOf(agent), capture }),
+  } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, { stores, mcp, agent, capture: options.capture });
+  mountMcp(app, config, signIn, services);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
@@ -171,23 +160,16 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     whoIs,
     feedback: stores.feedback,
     ...answerRendering(config, picker),
-    capture: options.capture,
+    capture,
   };
-  const ports = portsOf(agent);
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   app.use(
-    supportRoutes({
-      ...answers,
-      contextOf: chatAgentOptions(config, stores, { tokens: signIn?.tokens, mcp }).contextOf,
-      agent: ports,
-    }),
+    supportRoutes({ ...answers, contextOf: chatAgentOptions(config, stores, services).contextOf }),
   );
   app.use(
     commandRoutes(config, whoIs, {
-      signIn,
-      stores,
-      mcp,
-      agent: ports,
+      signsIn: signIn !== undefined,
+      services,
     }),
   );
   app.use(
@@ -219,7 +201,9 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
     app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
-  // An Ask message, a local chart table or CSV upload may be larger than a normal command.
+  // An Ask message, a local chart table or CSV upload may be large, and a CLI sends such files as
+  // a command's input.
+  app.post("/api/commands/:name", express.json({ limit: MESSAGE_LIMIT }));
   app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
   app.post(
     ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],

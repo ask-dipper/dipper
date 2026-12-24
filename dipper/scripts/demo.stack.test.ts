@@ -12,8 +12,16 @@ async function acme() {
   const dataDir = await tempFolder();
   const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
   await makeAcmeRepo(config.repoDir);
-  const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
-  const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const maya = await contextFor(config, "maya@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
+  const sam = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   return { config, maya, sam };
 }
 

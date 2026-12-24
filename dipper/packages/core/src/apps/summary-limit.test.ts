@@ -86,8 +86,11 @@ async function openedWith(
   });
   return {
     ledger,
-    show: async (email: string, mode: "saved" | "open" | "refresh") =>
-      dynamicResult(context(email), TARGET, mode),
+    show: async (
+      email: string,
+      mode: "saved" | "open" | "refresh",
+      server: Pick<Context, "summaryWriter" | "served"> = {},
+    ) => dynamicResult({ ...context(email), ...server }, TARGET, mode),
     pass: async (writes = Infinity) => {
       const errors: unknown[] = [];
       const checked = await runDueSummaries({
@@ -181,4 +184,14 @@ it("writes no more of an app's summaries once chat goes off", async () => {
   expect(ledger.runs()).toHaveLength(1);
   expect(await pass()).toBe(2);
   expect(ledger.runs()).toHaveLength(2);
+});
+
+it("keeps the last text on Refresh where the web server has no AI model, and names the server elsewhere", async () => {
+  const { show } = await openedWith({ people: {} });
+  const { text } = await show(SAM, "open");
+  const problem = "A fast AI model isn't available for this summary.";
+  const noModel = { summaryWriter: undefined, served: true };
+  expect(await show(SAM, "refresh", noModel)).toMatchObject({ text, problem });
+  const alone = await show(SAM, "refresh", { summaryWriter: undefined }).catch(String);
+  expect(alone).toContain("needs Dipper's running web server");
 });

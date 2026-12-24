@@ -126,6 +126,13 @@ export const McpClient = Type.Object({
 });
 export type McpClient = Static<typeof McpClient>;
 
+/** A CLI asking to sign in as the person. Its scope is there only for the one who may answer it. */
+export const DeviceAuthorization = Type.Object({
+  status: Type.String(),
+  scope: Type.Optional(Type.String()),
+});
+export type DeviceAuthorization = Static<typeof DeviceAuthorization>;
+
 /** What a rename or a removal returns: the name after it, and the files it rewrote. */
 const MovedAccessName = (kind: "group" | "scope") =>
   Type.Object({

@@ -62,7 +62,11 @@ async function showHelp(
   let scoped;
   try {
     if (email !== undefined) {
-      const context = await contextFor(readConfig(io.env), email, { name: "cli" });
+      const context = await contextFor(readConfig(io.env), email, {
+        name: "cli",
+        via: "process",
+        scope: "write",
+      });
       scoped = commandsFor(context);
     }
   } catch (error) {
@@ -199,7 +203,12 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
     const report = (error: unknown) => {
       complain(io, error);
     };
-    context = await contextFor(config, email, { name: "cli" }, { report, stores });
+    context = await contextFor(
+      config,
+      email,
+      { name: "cli", via: "process", scope: "write" },
+      { report, stores },
+    );
   } catch (error) {
     await closeStores(stores, io);
     return reportFailure(

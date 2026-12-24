@@ -76,7 +76,7 @@ Opening Home reads the number tiles from the Home mirror, not from the warehouse
 - **Between refreshes** a tile shows the mirrored numbers, and its "As of" is the coverage read with them. A late load shows after the next refresh.
 - **A tile the mirror lacks** is read from Cube once and kept: after a person saves a new choice of metrics or days, and each tile on the first opening after midnight, since the days covered move with the day, until that day's refresh.
 - **Access.** A person gets a mirrored tile only if their groups can query its metric now. Otherwise Cube is asked as that person and refuses, as before.
-- **Where there is none.** The CLI, and a web server with no data folder, read each tile from Cube.
+- **Where there is none.** The CLI where no web server runs, and a web server with no data folder, read each tile from Cube.
 
 ## Apps page
 

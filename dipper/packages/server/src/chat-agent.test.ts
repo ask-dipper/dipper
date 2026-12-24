@@ -2,7 +2,9 @@
 // (concept/models-and-usage.md#caps).
 import { openMcpServers } from "@dipper/core";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
+import { servicesFor } from "./services.ts";
 import { memoryOnly } from "./usage.ts";
 
 const lines: string[] = [];
@@ -51,7 +53,8 @@ it("logs the host's limit with what went on their keys", () => {
   };
   const stores = memoryOnly();
   const mcp = openMcpServers(config, stores.mcpVault);
-  chatAgentOptions(config, stores, { mcp }).onAlert({
+  const services = servicesFor({}, { stores, mcp, agent: portsOf(undefined) });
+  chatAgentOptions(config, stores, services).onAlert({
     alert: "host_80",
     month: "2026-11",
     spentUsd: 8,

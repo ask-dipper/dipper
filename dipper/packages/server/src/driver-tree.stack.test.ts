@@ -169,7 +169,11 @@ afterAll(async () => {
 
 describe("driver_tree against live Cube and Chromium", () => {
   it("passes app.check across visible nodes and sparklines", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const envelope = await runCommand("app.check", { app: "revenue-tree", inputs }, context);
     const result = resultOf(AppCheck, envelope);
     expect(result.components).toEqual<unknown>([
@@ -178,7 +182,11 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("runs sparkline time series and comparison periods on Cube", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const envelope = await runCommand(
       "dataset.run",
       { app: "revenue-tree", dataset: "net_revenue", inputs, sparkline: true },
@@ -190,7 +198,11 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("discovers split dimensions and runs single and nested ad-hoc splits on Cube", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const dimsEnvelope = await runCommand(
       "dataset.dimensions",
       { app: "revenue-tree", dataset: "net_revenue" },
@@ -229,7 +241,11 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("renders the driver_tree app as a PNG and chat JPEG", async () => {
-    const cli = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const cli = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const pngEnvelope = await runCommand(
       "export.app",
       { app: "revenue-tree", inputs, format: "png" },

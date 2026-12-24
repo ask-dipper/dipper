@@ -11,6 +11,7 @@ import {
   policyNamesOf,
   readAccessFile,
   RENDER_COOKIE,
+  verifyOperatorToken,
   verifyRenderToken,
   type Access,
   type Config,
@@ -19,6 +20,7 @@ import {
 } from "@dipper/core";
 import type { McpPerson } from "@dipper/mcp-server";
 import { Router, type Request, type Response } from "express";
+import type { CliSignIn } from "./device-sign-in.ts";
 import type { Profile, SignIn } from "./sign-in.ts";
 
 const COOKIE = "dipper_as";
@@ -79,11 +81,14 @@ interface InteractivePerson {
 }
 
 /**
- * Someone signed in or picked on this machine can make changes. Only a session can manage
- * tokens. A personal token only reads, and a render token must name the page it can draw.
+ * Someone signed in or picked on this machine can make changes. A CLI makes the changes its
+ * sign-in allows, and one on the server's own machine sends an operator credential. A personal
+ * token only reads, and a render token must name the page it can draw.
  */
 export type RequestPerson =
   | InteractivePerson
+  | ({ readonly via: "signin" } & CliSignIn)
+  | { readonly via: "operator"; readonly email: string }
   | { readonly via: "token"; readonly email: string }
   | ({ readonly via: "render" } & RenderClaims);
 
@@ -91,10 +96,33 @@ export function isInteractive(person: RequestPerson | undefined): person is Inte
   return person?.via === "picker" || person?.via === "session";
 }
 
+/** The person an operator credential in this Authorization header names. */
+function operatorOf(config: Config, authorization: string | undefined): string | undefined {
+  const token = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
+  return config.auth === undefined || token === undefined
+    ? undefined
+    : verifyOperatorToken(config.auth.secret, token)?.email;
+}
+
+/** Who a CLI's own credential names, ahead of any cookie, since a browser never sends one. */
+async function cliPersonOf(
+  config: Config,
+  signIn: SignIn | undefined,
+  { authorization }: Request["headers"],
+): Promise<RequestPerson | undefined> {
+  const operator = operatorOf(config, authorization);
+  if (operator !== undefined) {
+    return { email: operator, via: "operator" };
+  }
+  const cli = await signIn?.cliPersonOf(authorization);
+  return cli === undefined ? undefined : { ...cli, via: "signin" };
+}
+
 /**
  * Finds who a request is made as: a valid headless render token first (so an app input named `as`
  * cannot override a tokenized capture on a loopback server), else the picked person when the
- * picker works, else who signed in, else the owner of the personal API token the request sends.
+ * picker works, else a CLI's credential, else who signed in, else the owner of the personal API
+ * token the request sends.
  */
 export function identify(
   config: Config,
@@ -109,6 +137,10 @@ export function identify(
     const picked = picker ? personOf(request) : undefined;
     if (picked !== undefined) {
       return { email: picked, via: "picker" };
+    }
+    const cli = await cliPersonOf(config, signIn, request.headers);
+    if (cli !== undefined) {
+      return cli;
     }
     const session = await signIn?.emailOf(request.headers);
     if (session !== undefined) {
@@ -130,9 +162,9 @@ export function refuseNobody(response: Response, signsIn: boolean): void {
 
 /**
  * Finds who an MCP request acts as: the picked person when the picker works, who may change what
- * they can as on the page (concept/commands.md), else the person whose access token or personal
- * API token the app sends, who may change things only with an app's token granted `write`. Each
- * says how it connected, since a read-only personal token isn't shown the write tools.
+ * they can as on the page (concept/commands.md), else the person whose CLI sign-in, access token or
+ * personal API token the request sends, who may change things only with a sign-in or an app's token
+ * granted `write`. Each says how it connected, since a personal token isn't shown the write tools.
  */
 export function identifyMcp(
   config: Config,

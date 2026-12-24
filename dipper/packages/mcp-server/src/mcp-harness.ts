@@ -47,7 +47,7 @@ export async function listen(config: Config, capture?: Context["capture"]): Prom
       );
     },
     async () => Promise.resolve(VIEW_HTML),
-    { capture },
+    { services: async () => Promise.resolve({ capture }) },
   );
   const server = createServer((request, response) => {
     // Express always sets these. Plain Node leaves them optional.
