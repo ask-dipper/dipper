@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { filesToTest, needsEveryTest, packageRuleTests, selectedTests } from "./unit-test.ts";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { ROOT } from "./files.ts";
+import {
+  filesToTest,
+  needsEveryTest,
+  packageRuleTests,
+  readingTests,
+  selectedTests,
+} from "./unit-test.ts";
 
 const exists = (): boolean => true;
 
@@ -61,6 +70,19 @@ test("a changed package's rule tests, the tests directly in its src folder, are 
     "packages/ui/src/kept.test.tsx",
   ]);
   expect(packageRuleTests(["scripts/checks/fast.ts", "concept/apps.md"], list)).toEqual([]);
+});
+
+test.each([
+  ["docs/guide/custom-code-packages.md", "packages/contracts/src/apps/packages-docs.test.ts"],
+  ["packages/cli/src/remote/run-remote.ts", "packages/server/src/cli-download.test.ts"],
+  ["scripts/lint/rules.ts", "scripts/lint/rules.test.ts"],
+  ["scripts/release.ts", "scripts/release-push.test.ts"],
+  ["scripts/checks/changelog.ts", "scripts/release-push.test.ts"],
+  ["packages/server/test/model-streams.ts", "packages/server/src/telemetry/model-streams.test.ts"],
+])("a change to %s selects the test that reads it without importing it", (path, reader) => {
+  expect(readingTests([path, "concept/apps.md"])).toEqual([reader]);
+  // A moved file would leave its entry selecting nothing.
+  expect([path, reader].filter((name) => !existsSync(resolve(ROOT, name)))).toEqual([]);
 });
 
 test("selects affected tests, including the dynamic story imports, without adding stack tests", () => {

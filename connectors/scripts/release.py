@@ -70,9 +70,14 @@ def breaking(entry: str) -> bool:
 
 
 def needs_step(entry: str) -> bool:
-    """Whether an entry asks more of an upgrade than moving the pin and restarting."""
-    step = re.search(r"Upgrade\s+step:\s*(\S+)", entry)
-    return breaking(entry) or step is None or re.match(r"none\b", step[1]) is None
+    """Whether an entry asks more of an upgrade than moving the pin and restarting.
+    "none, unless ..." and "none beyond ..." do, so "none" must end its clause."""
+    step = re.search(r"Upgrade\s+step:\s*(.*)", entry, flags=re.DOTALL)
+    return (
+        breaking(entry)
+        or step is None
+        or re.match(r"none\s*(?:[.;]|$)", step[1]) is None
+    )
 
 
 def next_version(version: str, changes: list[str]) -> str:

@@ -39,7 +39,7 @@ services:
 
   cube:
     # The newest release at least 7 days old (AGENTS.md). The DuckLake spike tested 1.8.19.
-    image: cubejs/cube:v1.8.15
+    image: cubejs/cube:v1.8.15@sha256:b2161ee2b24623a9867af34961cbed01d21ac2059f053dc1aa6d758540459603
     ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
     restart: ${DIPPER_RESTART:-no}
     # stack/cube-settings.sh adds only this client's Cube and warehouse settings.
@@ -71,8 +71,12 @@ services:
           fetch("http://localhost:4000/cubejs-api/v1/" + path, { headers: { Authorization: body + "." + sig } })
             .then((r) => r.json())
             .then((r) => process.exit(ready(r) ? 0 : 1), () => process.exit(1));
-      interval: 2s
-      retries: 60
+      # Each probe starts Node and asks Cube, so probe often only until the first answer. A Cube
+      # that never answers turns unhealthy within about three minutes.
+      start_period: 120s
+      start_interval: 2s
+      interval: 30s
+      retries: 2
 
 volumes:
   postgres:

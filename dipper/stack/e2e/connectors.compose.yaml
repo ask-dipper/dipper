@@ -6,7 +6,7 @@ services:
         aliases: [e2e-lake-catalog]
   petstore:
     # Reuse the same image as the Cube service for its Node runtime.
-    image: cubejs/cube:v1.8.15
+    image: cubejs/cube:v1.8.15@sha256:b2161ee2b24623a9867af34961cbed01d21ac2059f053dc1aa6d758540459603
     entrypoint: [node, -e]
     command:
       - |

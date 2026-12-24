@@ -33,6 +33,21 @@ const FULL_RUN = new Set([
   "scripts/checks/test-files.ts",
 ]);
 
+/** Files a test reads, runs or bundles without importing them, and that test. */
+const READ_BY: readonly (readonly [RegExp, string])[] = [
+  [/^docs\/guide\/custom-code-packages\.md$/, "packages/contracts/src/apps/packages-docs.test.ts"],
+  [/^packages\/cli\/src\//, "packages/server/src/cli-download.test.ts"],
+  [
+    /^packages\/server\/test\/model-streams\.ts$/,
+    "packages/server/src/telemetry/model-streams.test.ts",
+  ],
+  [/^scripts\/lint\/rules\.ts$/, "scripts/lint/rules.test.ts"],
+  [
+    /^scripts\/(?:release|checks\/(?:changelog|last-pass|py-test))\.ts$/,
+    "scripts/release-push.test.ts",
+  ],
+];
+
 /** Changed files used for test selection: those still there, without the ones every test loads. */
 export function filesToTest(
   changed: readonly string[],
@@ -42,7 +57,7 @@ export function filesToTest(
   return [...files];
 }
 
-/** Source reachable through imports, and docs that no unit test reads. */
+/** Source reachable through imports, and docs. READ_BY lists the ones a test reads another way. */
 function selectable(path: string): boolean {
   const source = /^(?:packages|scripts)\/.*\.tsx?$/.test(path);
   const doc = path.endsWith(".md") && !/^(?:packages|fixtures)\//.test(path);
@@ -77,6 +92,11 @@ export function packageRuleTests(
   );
 }
 
+/** The tests that read a changed file without importing it. */
+export function readingTests(changed: readonly string[]): string[] {
+  return READ_BY.flatMap(([read, test]) => (changed.some((path) => read.test(path)) ? test : []));
+}
+
 /** Storybook stories are discovered by glob, so they have no static importer. */
 export function selectedTests(tests: readonly string[], affected: readonly string[]): string[] {
   const selected = new Set(affected);
@@ -90,9 +110,10 @@ export function selectedTests(tests: readonly string[], affected: readonly strin
 async function related(tests: readonly string[], changed: readonly string[]): Promise<string[]> {
   const files = filesToTest(changed, (path) => existsSync(resolve(ROOT, path)));
   const rules = packageRuleTests(files, (folder) => readdirSync(resolve(ROOT, folder)));
+  const known = [...files, ...rules, ...readingTests(changed)];
   const sources = files.filter((path) => !path.endsWith(".md") && !/\.test\.tsx?$/.test(path));
   if (sources.length === 0) {
-    return selectedTests(tests, [...files, ...rules]);
+    return selectedTests(tests, known);
   }
   // The CI job that imports needsEveryTest has no dependencies installed yet.
   const { cruise } = await import("dependency-cruiser");
@@ -106,7 +127,7 @@ async function related(tests: readonly string[], changed: readonly string[]): Pr
   if (typeof output === "string") {
     throw new Error("Expected the checked import graph.");
   }
-  return selectedTests(tests, [...files, ...rules, ...output.modules.map(({ source }) => source)]);
+  return selectedTests(tests, [...known, ...output.modules.map(({ source }) => source)]);
 }
 
 if (import.meta.main) {

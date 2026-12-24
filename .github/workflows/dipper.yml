@@ -64,13 +64,13 @@ jobs:
       channel: ${{ steps.pending.outputs.channel }}
       publish: ${{ steps.pending.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # In a shallow clone the newest commit seems to change every file.
           fetch-depth: 0
       - &node-only
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -90,7 +90,7 @@ jobs:
           fi
       # Stable releases use the same comparison for changes since the last passing push.
       - id: passed
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         with:
           script: |
             const { data } = await github.rest.actions.listWorkflowRuns({
@@ -134,7 +134,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # check:secrets scans the full history, and check:py-test compares with main.
           fetch-depth: 0
@@ -142,19 +142,19 @@ jobs:
         with:
           install: "false"
       - &setup-uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           working-directory: dipper
           enable-cache: true
       - &duckdb-extensions
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.duckdb/extensions
           key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dipper/uv.lock') }}
       - run: bash scripts/cloud-setup.sh
       # Prefer the same lockfile. After a dependency change, Prettier still checks file
       # contents, options and both Node and Prettier versions. We use no Prettier plugins.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dipper/node_modules/.cache/prettier
           key: prettier-${{ runner.os }}-${{ hashFiles('dipper/pnpm-lock.yaml', 'dipper/.prettierignore') }}-${{ github.sha }}
@@ -188,7 +188,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # The test jobs leave out Dipper Connectors, so they show that Dipper works without it. Tests
@@ -212,7 +212,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: *without-connectors
@@ -260,7 +260,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -302,7 +302,7 @@ jobs:
       contents: write
     steps:
       # The tested commit, so nothing untested runs with write access.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

@@ -93,6 +93,23 @@ class ReleaseTests(unittest.TestCase):
             notes("4.1.0", wrapped).startswith("**Upgrade: restart only.**")
         )
 
+    def test_none_with_a_condition_is_a_step(self) -> None:
+        for step in (
+            "none, unless a model names it.",
+            "none beyond letting\n  it end.",
+        ):
+            with self.subTest(step):
+                entry = f"- A change. Upgrade step: {step}"
+                self.assertTrue(
+                    notes("4.1.0", entry).startswith("**Upgrade: needs steps.**")
+                )
+        for step in ("none", "none.", "none. The next load fills it."):
+            with self.subTest(step):
+                entry = f"- A change. Upgrade step: {step}"
+                self.assertTrue(
+                    notes("4.1.0", entry).startswith("**Upgrade: restart only.**")
+                )
+
     def test_release_rewrites_the_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

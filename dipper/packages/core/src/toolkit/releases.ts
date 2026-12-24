@@ -9,7 +9,7 @@ import type { ConnectorsVersion, ToolkitRelease } from "./schema.ts";
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
 const BREAKING = /^- Breaking:/mu;
-const STEP = /Upgrade\s+step:\s*(\S+)/u;
+const STEP = /Upgrade\s+step:\s*(.*)/su;
 
 /** The toolkit version the client repo pins, or undefined when it pins none. */
 export async function pinnedVersion(repoDir: string): Promise<string | undefined> {
@@ -40,11 +40,13 @@ export const NIGHTLY = "nightly";
 /**
  * Whether any note asks for more than moving the pin and restarting, by the rule Dipper Connectors
  * names its GitHub releases with: only a note that says "Upgrade step: none" asks for nothing.
+ * "none, unless ..." and "none beyond ..." name a step, so "none" must end its clause.
  */
 function needsSteps(notes: string): boolean {
   const entries = notes.split(/^- /mu).slice(1);
   return entries.some(
-    (entry) => entry.startsWith("Breaking:") || !/^none\b/u.test(STEP.exec(entry)?.[1] ?? ""),
+    (entry) =>
+      entry.startsWith("Breaking:") || !/^none\s*(?:[.;]|$)/u.test(STEP.exec(entry)?.[1] ?? ""),
   );
 }
 

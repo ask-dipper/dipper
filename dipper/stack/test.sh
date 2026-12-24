@@ -176,7 +176,7 @@ run_stack() {
 stop() {
   trap '' INT TERM HUP
   kill -TERM -- "-$worker" 2>/dev/null || true
-  # queue.sh kills this supervisor after five seconds. Give the worker group
+  # queue.sh kills this supervisor after a minute. Give the worker group
   # one second to stop and leave the rest for Compose teardown.
   for _ in {1..10}; do
     kill -0 -- "-$worker" 2>/dev/null || break

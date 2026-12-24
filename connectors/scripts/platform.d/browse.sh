@@ -14,6 +14,9 @@ fi
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/analytics-browse.XXXXXX")
 chmod 700 "$snapshot"
 trap 'rm -rf "$snapshot"' EXIT INT TERM
+# The container copies as root. On Linux only a folder's owner can delete what
+# is in it, so make the folder here rather than there.
+mkdir "$snapshot/raw"
 
 # shellcheck disable=SC2016 # The container shell expands these.
 compose run --rm --no-deps --volume "$snapshot:/out" permissions sh -c '
@@ -22,7 +25,6 @@ compose run --rm --no-deps --volume "$snapshot:/out" permissions sh -c '
     for file in /state/ingestion/*/local/*.duckdb; do
         [ -f "$file" ] || continue
         source=${file#/state/ingestion/}
-        mkdir -p /out/raw
         cp "$file" "/out/raw/raw_${source%%/*}.duckdb"
     done
 '

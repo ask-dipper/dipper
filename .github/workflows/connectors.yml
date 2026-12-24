@@ -11,7 +11,8 @@
 #   failed run leaves its changes to the next one, in the same side-by-side
 #   lanes as the stable gate. Once it passes, the `nightly` job moves the
 #   `connectors-nightly` tag and its GitHub prerelease to that commit, only
-#   ever forward. A newer push cancels an older push's run.
+#   ever forward. A newer push cancels an older push's run, and a retry of
+#   an older push cancels nothing.
 # - Stable. The nightly schedule, and a run started by hand on main, release
 #   when CHANGELOG.md has entries under "## Unreleased" (ADR 0082). The `gate`
 #   jobs run every package, every dbt test, the stack and the upgrade
@@ -26,9 +27,9 @@
 #
 # Without entries, the nightly schedule rehearses an upgrade from the last
 # release to main (ADR 0075), unless Dipper Connectors has not changed for a day. A run
-# started by hand runs the whole gate, unless its scope is `changed`. To
-# retry a failed `release` or `nightly` job without running the checks
-# again, re-run the failed jobs of that run.
+# started by hand runs the whole gate, unless its scope is `changed`; one that
+# skips the dbt tests never releases. To retry a failed `release` or `nightly`
+# job without running the checks again, re-run the failed jobs of that run.
 #
 # Nothing under connectors/ may read outside it. The lanes check out that
 # folder alone, and the `alone` job runs the host checks on a copy of it.
@@ -61,17 +62,18 @@ on:
         options: [all, changed]
         default: all
       dbt_tests:
-        description: Override dbt project test selection (auto runs changed dbt tests only)
+        description: Override dbt project test selection (auto runs changed dbt tests only; none skips them and never releases)
         type: choice
         options: [auto, none, all]
         default: auto
 
 concurrency:
-  # A push's run gives way to a newer push. A stable run, scheduled or started
-  # by hand on main, is never cancelled; a newer one waits.
+  # A push's run gives way to a newer push, but retrying an old push must not
+  # cancel a newer one. A stable run, scheduled or started by hand on main, is
+  # never cancelled; a newer one waits.
   # The whole repository shares group names, so this one says whose it is.
-  group: connectors-check-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || 'stable' }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.ref != 'refs/heads/main' }}
+  group: connectors-check-${{ github.ref }}-${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == '1' || github.ref != 'refs/heads/main' }}
 
 env:
   # This file, as a git pathspec from any folder.
@@ -114,6 +116,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           SCOPE: ${{ inputs.scope || 'all' }}
+          DBT_TESTS: ${{ inputs.dbt_tests || 'auto' }}
         run: |
           all='["ingestion","transformations","client-config","sample-client","upgrade","stack"]'
           on_main=false
@@ -174,7 +177,9 @@ jobs:
             fi
           fi
           release=false
-          if [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
+          if [ "$DBT_TESTS" = none ]; then
+            echo 'This run skips the dbt tests, so it releases nothing.'
+          elif [ "$mode" = gate ] && [ "$pending" = true ] && [ "$SCOPE" = all ]; then
             release=true
             # Only the release job changes VERSION and the sample pin: check
             # every commit since the last release (ADR 0082).
@@ -257,18 +262,26 @@ jobs:
   # Moves the nightly channel to the commit a push's checks passed, and
   # never back: a slower run of an older push leaves it alone.
   nightly:
+    # One at a time, across fresh pushes and retries.
+    concurrency: publish-connectors-nightly
     needs: [route, alone, gate]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # GitHub checks these conditions again on cancellation. Once the tag update
+    # starts, let it finish updating the notes too.
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.route.result == 'success' && needs.alone.result == 'success' && needs.gate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Move nightly to the tested commit
+        if: always() && steps.checkout.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}
@@ -276,13 +289,13 @@ jobs:
           . scripts/release-names.env
           nightly=refs/tags/$NIGHTLY_TAG
           git fetch --quiet --no-tags --force origin "$nightly:$nightly" 2> /dev/null || :
-          if git rev-parse --quiet --verify "$nightly^{commit}" > /dev/null &&
-            ! git merge-base --is-ancestor "$nightly^{commit}" "$TESTED"; then
+          previous=$(git for-each-ref --format='%(objectname)' "$nightly")
+          if [ -n "$previous" ] && ! git merge-base --is-ancestor "$previous" "$TESTED"; then
             echo "$NIGHTLY_TAG is already past $TESTED."
             exit 0
           fi
-          git tag --force "$NIGHTLY_TAG" "$TESTED"
-          git push --force origin "$nightly"
+          # The lease protects a tag that changed since the fetch.
+          git push --force-with-lease="$nightly:$previous" origin "$TESTED:$nightly"
           notes="$RUNNER_TEMP/nightly.md"
           python3 scripts/release.py --nightly-notes "$TESTED" "$notes"
           if gh release view "$NIGHTLY_TAG" --json tagName > /dev/null 2>&1; then
@@ -326,8 +339,10 @@ jobs:
           else
             notes="$RUNNER_TEMP/published.md"
             git for-each-ref "refs/tags/$tag" --format='%(contents)' | tail -n +3 > "$notes"
+            # Another run can publish this same release between view and create.
             gh release create "$tag" --title "Dipper Connectors $version" --notes-file "$notes" \
-              --latest=false --verify-tag
+              --latest=false --verify-tag ||
+              gh release view "$tag" --json tagName > /dev/null
           fi
       - name: Release
         if: needs.route.outputs.release == 'true' && needs.alone.result == 'success' && needs.gate.result == 'success'

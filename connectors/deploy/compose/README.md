@@ -45,7 +45,9 @@ Each checkout gets its own local stack, named `analytics-<checkout folder>`
 (for example `analytics-dipper`), so worktrees do not share volumes or a
 network. The checkout folder is the repository's, not `connectors/`. Set
 `ANALYTICS_PROJECT` to choose another name, and
-`DAGSTER_PORT`/`DOCS_PORT` to select different local ports.
+`DAGSTER_PORT`/`DOCS_PORT` to select different local ports. The name does not
+include `CLIENT_DIR`: to run two clients from one checkout, set a different
+`ANALYTICS_PROJECT` for each, or they share one lake and Dagster history.
 
 ## One configuration path for code locations and runs
 
@@ -229,7 +231,7 @@ A standalone `dbt` command still needs no ingestion service or source keys.
 Starting just the ingestion service through Compose also starts transformations.
 
 During startup, health checks probe every second except CI's Dagster
-code-location and daemon probes, which run every ten seconds. Those expensive
+code-location and daemon probes, which run every two seconds. Those expensive
 Python probes compete with startup for CPU; CI accepts a longer readiness wait
 rather than repeating them every second. The checks, timeouts, retries and grace
 periods stay the same. All probes return to their steady-state intervals after

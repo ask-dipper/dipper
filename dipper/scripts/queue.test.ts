@@ -50,6 +50,21 @@ it("passes through the command status and clears the timer without a terminal", 
   expect(result.stderr).toBe("");
 }, 15_000);
 
+it("ends a command's child when time runs out, and lets a slow cleanup finish", async () => {
+  const dir = await tempFolder();
+  const queue = await isolatedQueue(dir, 1);
+  // A shell runs its trap only once its foreground child has ended.
+  const command = `trap 'sleep 6; echo cleaned' EXIT; trap 'exit 143' TERM; sleep 30`;
+  const result = spawnSync("sh", [queue, "sh", "-c", command], {
+    env: { DIPPER_TEST_QUEUE_LOCK: join(dir, "lock"), PATH: "/usr/bin:/bin" },
+    encoding: "utf8",
+    timeout: 20_000,
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.status).toBe(143);
+  expect(result.stdout).toBe("cleaned\n");
+}, 25_000);
+
 it("cancels a stuck stack build before the queue kills the cleanup supervisor", async () => {
   const dir = await tempFolder();
   await isolatedQueue(dir, 10);
