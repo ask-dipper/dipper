@@ -4,7 +4,8 @@ import { Value } from "typebox/value";
 import { mayRun, type Context } from "../command.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { queryWarehouse, type Queried, MOST_ROWS } from "./query.ts";
-import { quotedName, textLiteral } from "./sql-text.ts";
+import { quotedDatabase } from "./settings.ts";
+import { textLiteral } from "./sql-text.ts";
 
 export const Identifier = Type.String({ pattern: "^[a-zA-Z_][a-zA-Z0-9_]*$" });
 export const TableName = Type.String({
@@ -38,7 +39,7 @@ export function snowflake(context: Context): boolean {
 }
 function catalog(context: Context, database?: string): string {
   return snowflake(context) && database !== undefined
-    ? `${quotedName(database.toUpperCase())}.information_schema`
+    ? `${quotedDatabase("snowflake", database)}.information_schema`
     : "information_schema";
 }
 function equals(context: Context, field: string, value: string): string {
