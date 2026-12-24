@@ -7,6 +7,8 @@ Date: 2026-10-07
 Accepted. Loaded data is modeled as assets, but dbt models are not today;
 [0105](0105-run-dbt-as-whole-project-op-jobs.md), proposed, would amend this
 record to match.
+[0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 

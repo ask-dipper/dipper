@@ -11,19 +11,19 @@ rules for implementing those choices.
 
 | Number | Decision | Status |
 | --- | --- | --- |
-| 0001 | [Run platform components in containers](0001-run-platform-components-in-containers.md) | Accepted; amended in place for host Python (2026-12-23) |
-| 0002 | [Operate services with Docker Compose](0002-operate-services-with-docker-compose.md) | Accepted |
+| 0001 | [Run platform components in containers](0001-run-platform-components-in-containers.md) | Accepted; amended in place for host Python (2026-12-23); Cube removed by 0039 |
+| 0002 | [Operate services with Docker Compose](0002-operate-services-with-docker-compose.md) | Accepted; Cube removed by 0039 |
 | 0003 | [Isolate Dagster code locations](0003-isolate-dagster-code-locations.md) | Accepted; 0105 proposes to drop dbt model assets |
 | 0004 | [Launch Dagster runs in isolated containers](0004-launch-dagster-runs-in-isolated-containers.md) | Accepted |
 | 0005 | [Promote immutable release images](0005-promote-immutable-release-images.md) | Accepted; extended by 0036 |
 | 0006 | [Isolate development and production environments](0006-isolate-development-and-production-environments.md) | Local serving equivalence superseded by 0025; targets superseded by 0031, now 0038 |
-| 0007 | [Use a monorepo](0007-use-a-monorepo.md) | Accepted; extended by 0097 |
+| 0007 | [Use a monorepo](0007-use-a-monorepo.md) | Accepted; extended by 0097; Cube removed by 0039 |
 | 0008 | [Isolate package dependencies](0008-isolate-package-dependencies.md) | Accepted |
-| 0009 | [Use Python for data pipelines](0009-use-python-for-data-pipelines.md) | Accepted |
+| 0009 | [Use Python for data pipelines](0009-use-python-for-data-pipelines.md) | Accepted; Cube removed by 0039 |
 | 0010 | [Use Snowflake as the warehouse](0010-use-snowflake-as-the-warehouse.md) | Superseded by 0031, now 0038 |
-| 0011 | [Organize data in medallion layers](0011-organize-data-in-medallion-layers.md) | Accepted |
-| 0012 | [Orchestrate assets with Dagster](0012-orchestrate-assets-with-dagster.md) | Accepted; 0105 proposes to drop dbt model assets |
-| 0013 | [Transform data with dbt Core](0013-transform-data-with-dbt-core.md) | Accepted; 0105 proposes to drop dbt model assets |
+| 0011 | [Organize data in medallion layers](0011-organize-data-in-medallion-layers.md) | Accepted; Cube removed by 0039 |
+| 0012 | [Orchestrate assets with Dagster](0012-orchestrate-assets-with-dagster.md) | Accepted; Cube removed by 0039; 0105 proposes to drop dbt model assets |
+| 0013 | [Transform data with dbt Core](0013-transform-data-with-dbt-core.md) | Accepted; Cube removed by 0039; 0105 proposes to drop dbt model assets |
 | 0014 | [Govern metrics with Cube Core](0014-govern-metrics-with-cube-core.md) | Deprecated by 0039 |
 | 0015 | [Support DuckDB and Snowflake](0015-support-duckdb-and-snowflake.md) | Superseded by 0025 |
 | 0016 | [Parse data at trust boundaries](0016-parse-data-at-trust-boundaries.md) | Accepted |
@@ -32,7 +32,7 @@ rules for implementing those choices.
 | 0019 | [Deploy releases through one source-agnostic workflow](0019-deploy-releases-through-one-source-agnostic-workflow.md) | Deprecated |
 | 0020 | [Keep consecutive releases compatible](0020-keep-consecutive-releases-compatible.md) | Deprecated |
 | 0021 | [Run data changes as orchestrated pipeline work](0021-run-data-changes-as-orchestrated-pipeline-work.md) | Partially superseded by 0023 for storage maintenance and 0028 for local experiments |
-| 0022 | [Publish marts through forward-only transformation layers](0022-publish-marts-through-forward-only-transformation-layers.md) | Accepted; seeds and snapshots clarified by 0062 |
+| 0022 | [Publish marts through forward-only transformation layers](0022-publish-marts-through-forward-only-transformation-layers.md) | Accepted; seeds and snapshots clarified by 0062; Cube removed by 0039 |
 | 0023 | [Maintain Dagster storage in an operator window](0023-maintain-dagster-storage-in-an-operator-window.md) | Deprecated |
 | 0024 | [Load Shopify orders with dlt incremental merge](0024-load-shopify-orders-with-dlt-incremental-merge.md) | Superseded by 0058 |
 | 0025 | [Use DuckDB for deterministic tests](0025-use-duckdb-for-deterministic-tests.md) | Serving restriction superseded by 0028 |

@@ -6,6 +6,8 @@ Date: 2026-10-11
 
 Accepted. Extends [0011](0011-organize-data-in-medallion-layers.md).
 [0062](0062-read-seeds-and-snapshots-from-every-layer.md) settles the seed and snapshot exception for every layer.
+[0039](0039-focus-the-toolkit-on-source-pipelines.md)
+removed its Cube parts.
 
 ## Context
 
