@@ -116,10 +116,13 @@ def _retire_first_extract(pipeline: Pipeline) -> None:
     # snapshot. A second kill could strand half a package. Only retire it if
     # the saved state is already the pre-read state, with no schemas to restore.
     snapshot = package / ".restore"
-    if (snapshot / "schemas").exists() or not _same_state(root, snapshot):
+    if (snapshot / "schemas").exists() or _saved_object(
+        snapshot / "state.json", "snapshot"
+    ) != _saved_object(root / "state.json", "local state"):
         raise ValueError(
             "First extract snapshot differs from local state; package retained"
         )
+    _clear_first_schema(root / "schemas", package)
     retired = root / "normalize" / f".retired-first-{package.name}"
     _ = package.rename(retired)
     shutil.rmtree(retired)
@@ -129,19 +132,40 @@ def _retire_first_extract(pipeline: Pipeline) -> None:
     )
 
 
-def _same_state(root: Path, snapshot: Path) -> bool:
+def _saved_object(path: Path, label: str) -> dict[str, object]:
     try:
-        before = json_object(
-            cast(object, json.loads((snapshot / "state.json").read_bytes()))
-        )
-        current = json_object(
-            cast(object, json.loads((root / "state.json").read_bytes()))
-        )
-    except (OSError, ValueError) as error:
-        raise ValueError(
-            "Cannot read first extract snapshot or local state; package retained"
-        ) from error
-    return before is not None and before == current
+        value = json_object(cast(object, json.loads(path.read_bytes())))
+    except (OSError, ValueError):
+        value = None
+    if value is None:
+        raise ValueError(f"Cannot read first extract {label}; package retained")
+    return value
+
+
+def _clear_first_schema(folder: Path, package: Path) -> None:
+    """dlt saves the schema before state, staging it under a random name.
+
+    Remove only that save, before the rename so an interruption is retryable.
+    dlt's clear_storage treats even a temporary file as a schema name.
+    """
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Cannot verify local schema folder; package retained")
+    entries = list(folder.iterdir())
+    if not entries:
+        return
+    entry = entries[0]
+    if len(entries) != 1 or entry.is_symlink() or not entry.is_file():
+        raise ValueError("Unexpected local schema files; package retained")
+    if not re.fullmatch(r"[0-9a-f]{16}", entry.name):
+        schema = _saved_object(package / "schema.json", "schema")
+        if (
+            entry.name != f"{schema.get('name')}.schema.json"
+            or _saved_object(entry, "local schema") != schema
+        ):
+            raise ValueError(
+                "Local schema differs from first extract; package retained"
+            )
+    entry.unlink()
 
 
 def _finish_normalization(pipeline: Pipeline) -> None:
