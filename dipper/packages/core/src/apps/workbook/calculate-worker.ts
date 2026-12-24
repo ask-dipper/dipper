@@ -13,12 +13,19 @@ import {
 } from "@dipper/contracts";
 import { CellValueType, LocaleType, Univer, type ICellData } from "@univerjs/core";
 import { FUniver } from "@univerjs/core/facade";
-import { FormulaExecutedStateType, UniverFormulaEnginePlugin } from "@univerjs/engine-formula";
+import {
+  BaseFunction,
+  FormulaExecutedStateType,
+  NumberValueObject,
+  UniverFormulaEnginePlugin,
+  type IUniverEngineFormulaConfig,
+} from "@univerjs/engine-formula";
 import "@univerjs/engine-formula/facade";
 import { UniverSheetsPlugin } from "@univerjs/sheets";
 import "@univerjs/sheets/facade";
 import { UniverSheetsFormulaPlugin } from "@univerjs/sheets-formula";
 import "@univerjs/sheets-formula/facade";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { nextJob } from "./job.ts";
 
@@ -76,10 +83,35 @@ async function dependencies(api: FUniver) {
   }));
 }
 
-async function evaluate(workbook: Workbook) {
+/** The spreadsheet number of 1 January 1970, counting days as Excel does. */
+const EPOCH_DAY = 25_569;
+
+/**
+ * TODAY and NOW at the client's clock. The engine's own read the server's time zone. Their number
+ * formats are the engine's, which ISDATE and others go by.
+ */
+function clockFunctions(clock: string): Partial<IUniverEngineFormulaConfig> {
+  const now = Date.parse(`${clock}Z`) / 86_400_000 + EPOCH_DAY;
+  const answering = (value: number, pattern: string) =>
+    class extends BaseFunction {
+      override minParams = 0;
+      override maxParams = 0;
+      override calculate() {
+        return NumberValueObject.create(value, pattern);
+      }
+    };
+  return {
+    function: [
+      [answering(Math.floor(now), "yyyy/mm/dd;@"), "TODAY"],
+      [answering(now, "yyyy/mm/dd hh:mm"), "NOW"],
+    ],
+  };
+}
+
+async function evaluate(workbook: Workbook, clock: string) {
   const engine = new Univer({ locale: LocaleType.EN_US, locales: { [LocaleType.EN_US]: {} } });
   try {
-    engine.registerPlugin(UniverFormulaEnginePlugin);
+    engine.registerPlugin(UniverFormulaEnginePlugin, clockFunctions(clock));
     engine.registerPlugin(UniverSheetsPlugin);
     engine.registerPlugin(UniverSheetsFormulaPlugin);
     const api = FUniver.newAPI(engine);
@@ -128,8 +160,8 @@ async function evaluate(workbook: Workbook) {
   }
 }
 
-const source = await nextJob();
-if (!Value.Check(Workbook, source)) {
+const job = await nextJob();
+if (!Value.Check(Type.Object({ book: Workbook, clock: Type.String() }), job)) {
   throw new Error("Invalid workbook");
 }
-parentPort?.postMessage(await evaluate(source));
+parentPort?.postMessage(await evaluate(job.book, job.clock));
