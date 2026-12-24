@@ -9,6 +9,8 @@ Accepted by the owner on 2026-11-15. Extended by
 lets a client name a daily or weekly refresh's time of day, and by
 [0077](0077-pair-source-refreshes-with-described-audit-schedules.md), which splits
 fast windowed refreshes from described, time-configurable audit schedules.
+[0104](0104-allow-quarter-hourly-and-half-hourly-refreshes.md)
+amends the lanes and cadences, moving Shopify sessions out of the hourly lane.
 
 ## Context
 

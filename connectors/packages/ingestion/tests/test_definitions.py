@@ -1,5 +1,4 @@
 import json
-from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -10,8 +9,6 @@ import analytics_ingestion
 from analytics_ingestion.definitions import defs
 from tests.source_environment import SOURCES, write_environment
 from tests.test_kit import ducklake
-
-type Tags = Mapping[str, str]
 
 CHECKS = Path(__file__).parent / "client.yaml"
 
@@ -32,10 +29,10 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     }
 
 
-@pytest.fixture
-def every_job(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Tags]:
-    """Each job's tags for a client with every source, a pipe, and lake backup
-    and moves on, so a job that only some clients have is held to them too."""
+def load_all_definitions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Definitions:
+    """A client with every source, a pipe, lake backup and lake moves enabled."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
     env = {
         **ducklake(tmp_path),
@@ -54,18 +51,18 @@ def every_job(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Tags
     _ = config.write_text(
         config.read_text().replace("warehouse: snowflake", "warehouse: ducklake")
     )
-    return {job.name: job.tags or {} for job in defs().jobs or []}
+    return defs()
 
 
 def test_every_job_but_the_diagnostic_queues_in_a_lane(
-    every_job: dict[str, Tags],
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # A lane and whether the run opens the warehouse are declared together
-    # (ADR 0060).
+    loaded = load_all_definitions(monkeypatch, tmp_path)
+    # A lane and whether the run opens the warehouse are declared together.
     keys = WORK_LANE.keys()
     lanes = {
-        name: {k: v for k, v in tags.items() if k in keys}
-        for name, tags in every_job.items()
+        job.name: {k: v for k, v in (job.tags or {}).items() if k in keys}
+        for job in loaded.jobs or []
     }
 
     assert lanes.pop("scaffold_check") == {}
@@ -88,7 +85,9 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
     )
 
 
-def test_only_loads_are_ever_run_again(every_job: dict[str, Tags]) -> None:
+def test_only_loads_are_ever_run_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The instance relaunches no run, unless its job says so (ADR 0102): a load
     # once, when it crashes. The backup and the jobs that delete say no
     # themselves, whatever the instance.
@@ -106,8 +105,8 @@ def test_only_loads_are_ever_run_again(every_job: dict[str, Tags]) -> None:
         "source_table_drop",
     }
     retries = {
-        name: {k: v for k, v in tags.items() if "retr" in k}
-        for name, tags in every_job.items()
+        job.name: {k: v for k, v in (job.tags or {}).items() if "retr" in k}
+        for job in load_all_definitions(monkeypatch, tmp_path).jobs or []
     }
     loads = {name for name in retries if name.endswith("_load")}
     assert {"pipe_helpdesk_load", "shopify_orders_load"} <= loads
@@ -118,7 +117,9 @@ def test_only_loads_are_ever_run_again(every_job: dict[str, Tags]) -> None:
 
 
 def test_the_backup_age_check_soon_frees_the_rules_lane(
-    every_job: dict[str, Tags],
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # A hung storage call would hold up rules checks of drafts.
-    assert every_job["lake_backup_freshness"]["dagster/max_runtime"] == "300"
+    loaded = load_all_definitions(monkeypatch, tmp_path)
+    job = loaded.resolve_job_def("lake_backup_freshness")
+    assert job.tags["dagster/max_runtime"] == "300"

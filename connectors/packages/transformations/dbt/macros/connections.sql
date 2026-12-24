@@ -32,8 +32,8 @@
     Columns are named unquoted, as every staging model reads raw columns:
     Snowflake folds them to upper case, which a quoted name would miss. A
     connection that has not created the table yet is left out. When none has,
-    it reads the first connection's, so a run fails as for any missing source
-    table, and the build after loads leaves the model out first. -#}
+    it reads the first connection's, so a direct dbt run fails as for any
+    missing source table; dbt_build and dbt_check leave the model out first. -#}
 {% macro union_connections(source_name, table_name) %}
     {%- set base = source(source_name, table_name) -%}
     {%- if not execute -%}{{- return('select 1 as connection') -}}{%- endif -%}

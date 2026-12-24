@@ -30,20 +30,19 @@ The offline instance tests compare each concurrency limit with the tags in
 so `check-concurrency.py` can exercise the coordinator with the same tags as
 the jobs.
 
-Every job but the diagnostic declares a lane, the `analytics/run-lane` run
-tag: `work` for warehouse changes such as loads, history trims, builds, docs,
-`source_drop`, `dbt_model_drop`, `lake_backup`, `lake_maintenance` and
-`lake_compaction`, `check` for
-`source_check`, `raw_look`, `google_sheets_tabs`, `dbt_check` and
-the drops of their scratch (`source_check_drop`, `dbt_check_drop`), and
-`rules` for checks that open no warehouse: parse-only ones, including
-`dbt_rules` and `dbt_staging_owners`, and `lake_backup_freshness`, which reads
-only the backup archive. The queued coordinator admits three work runs, one
-check and one rules check, so long loads never hold every place against a
-check, and two checks take turns.
-Jobs in `work` and `check` also carry `analytics/uses-warehouse: true`, which
-the instance limits to the warehouse's writers; `dbt_rules` only parses, so it
-opens no warehouse and runs beside a load even on DuckDB.
+The definitions tests in [ingestion](../../packages/ingestion/tests/test_definitions.py)
+and [transformations](../../packages/transformations/tests/test_definitions.py)
+require every job except the `scaffold_check` diagnostic to declare its lane
+with the `analytics/run-lane` tag. The queued coordinator limits each lane:
+
+- `work`: up to three runs for loads, builds and warehouse maintenance.
+- `check`: one run for checks that use the warehouse, lookups or cleanup of
+  scratch data from checks.
+- `rules`: one run for checks that open no warehouse.
+
+Runs in `work` and `check` also carry `analytics/uses-warehouse: true` and
+share the warehouse limit. On DuckDB they take turns, but a `rules` check
+can still run alongside either one.
 
 Run monitoring stops a run past its `dagster/max_runtime` tag, and a run
 without one after 6 hours (`max_runtime_seconds`), such as a backfill started
@@ -58,15 +57,15 @@ A failed run is not launched again unless its job opts in with a
 ([ADR 0102](../../docs/adrs/0102-retry-a-run-only-where-its-job-opts-in.md)).
 
 Jobs that share writable state declare the `analytics/exclusive-resource` run
-tag with the same value. The queued coordinator admits only one run per unique
-resource value, including named jobs launched manually, so the rule still holds
-where the instance has room for several. The dbt build, the docs job,
-`dbt_model_drop`, `source_drop` and `lake_maintenance` share the value
-`dbt_project`, so no build can replace a staging relation between the
-ownership check and deletion, or commit while old snapshots expire. Declare
-these tags in the owning package; instance configuration stays source-agnostic.
-Use the existing queue priorities to choose the next waiting run; running work
-is not preempted. Long snapshots can still delay other runs.
+tag with the same value. The queued coordinator admits one run per value at
+a time, even for jobs launched manually. The `dbt_project` value protects
+the dbt project's relations and generated docs. A build cannot replace a
+staging relation between the ownership check and deletion, or commit while
+old snapshots expire.
+
+Declare these tags in the owning package; instance configuration stays
+source-agnostic. Queue priorities determine which waiting run goes next,
+but do not preempt running work. Long snapshots can still delay other runs.
 
 In this stack the queued coordinator serializes competing Shopify loads.
 The source itself takes a window and tables and holds no Dagster lock; an
@@ -86,6 +85,9 @@ included, must match; `scripts/check-versions.sh` verifies this before package
 checks. `sh scripts/pin.sh <name> <version>` changes a pin in every project
 that declares it and relocks them. SQLAlchemy is pinned to 2.0.54 because Dagster 1.13.25's storage failed
 under 2.1 during actual run submission.
+
+Before changing the dlt pin, verify its private package layout and rerun
+[the interruption tests required by ADR 0099](../../docs/adrs/0099-finish-interrupted-dlt-normalization.md).
 
 Before a Dagster upgrade that migrates metadata storage, back up the PostgreSQL
 volume and drain queued and running jobs.
