@@ -17,10 +17,17 @@ import {
   startables,
   type Startable,
 } from "./jobs.ts";
-import { tagList } from "./reply.ts";
+import { LocationResult, reasonOf, tagList } from "./reply.ts";
 import { LIST, NAMES, ONE_JOB, START } from "./queries.ts";
 
 const Listed = Type.Object({
+  workspaceOrError: Type.Optional(
+    Type.Object({
+      locationEntries: Type.Optional(
+        Type.Array(Type.Object({ name: Type.String(), locationOrLoadError: LocationResult })),
+      ),
+    }),
+  ),
   repositoriesOrError: Type.Object({
     __typename: Type.String(),
     nodes: Type.Optional(Repositories),
@@ -47,9 +54,23 @@ const Started = Type.Object({
 });
 
 export async function listJobs(ask: Ask, signal: AbortSignal | undefined): Promise<Startable[]> {
-  const { repositoriesOrError } = await ask({ query: LIST, signal }, Listed);
+  const { repositoriesOrError, workspaceOrError } = await ask({ query: LIST, signal }, Listed);
   if (repositoriesOrError.nodes === undefined) {
     throw new CommandError("upstream", "Dagster couldn't list its jobs.");
+  }
+  // Dagster silently omits failed locations from repositoriesOrError. Don't
+  // mask healthy jobs for an unrelated failure in another location.
+  for (const { name, locationOrLoadError: error } of workspaceOrError?.locationEntries ?? []) {
+    if (error?.__typename !== "PythonError") {
+      continue;
+    }
+    const reason = reasonOf(error.message, error.causes);
+    if (repositoriesOrError.nodes.length === 0 || reason.includes(".schedule.audits.")) {
+      throw new CommandError(
+        "upstream",
+        `Dipper Connectors failed to load ${name}: ${reason} If an upgrade refused an audit calendar, restore the previous Connectors version, repair the calendar in Dipper, then upgrade again.`,
+      );
+    }
   }
   return startables(repositoriesOrError.nodes);
 }

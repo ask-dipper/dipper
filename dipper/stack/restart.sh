@@ -238,6 +238,8 @@ stop_maintenance() {
   fi
 }
 check_runs
+# Keep the previous web app and Dagster available for repairs if the new parser refuses the file.
+toolkit_check "$dir/client.yaml" "$version" >/dev/null || exit 2
 # With a web service, stop only a web app an earlier restart started here, so no older one runs.
 if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
   if ! ours "$pid"; then

@@ -309,3 +309,17 @@ def test_subprocess_failure_stops_client_checks(
     assert not (client / "target").exists()
     assert not (client / "warehouse.duckdb").exists()
     assert not (client / "transform/dbt_packages").exists()
+
+
+def test_upgrade_check_names_an_empty_audit_before_building(tmp_path: Path) -> None:
+    client, env = _client(tmp_path)
+    config = client / "client.yaml"
+    _ = config.write_text(
+        config.read_text()
+        + "  klaviyo:\n    history_start: 2026-01-01\n"
+        + "    schedule: {refresh: hourly, audits: {daily: {calendar: {rules: []}}}}\n"
+    )
+    with pytest.raises(
+        CheckFailed, match=r"klaviyo\.schedule\.audits\.daily\.calendar\.rules.*enable"
+    ):
+        check_client(env, tmp_path / "work")

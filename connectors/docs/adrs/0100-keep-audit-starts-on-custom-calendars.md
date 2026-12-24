@@ -53,3 +53,12 @@ can be years away, up to 366 excluded dates can cover years of monthly starts,
 and an `after` input may never succeed. A deadline would require a freshness
 policy beyond lane spacing, change existing pauses and still could not ensure
 upstream success. We add no such limit or automatic fallback run.
+
+Reject the whole invalid file rather than silently restoring a preset or
+running only part of the configuration. A fallback might make unexpected
+requests, and different services must agree about which sources are enabled.
+Check the candidate version against `client.yaml` before replacing the live
+location. A schedule editor needs that location's schedule paths, permissions
+and reload confirmation to repair an old calendar safely. If an upgrade
+bypassed the check and the location cannot load, restore the previous version,
+repair the calendar and check again rather than guessing those permissions.

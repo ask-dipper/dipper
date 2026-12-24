@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
+import { dagsterPorts } from "../dagster/client.ts";
+import { startFakeDagster } from "../dagster/fake.ts";
 import type { Context } from "../command.ts";
 import type { Calendar } from "../loads/calendar.ts";
 import { calendarPlan } from "../loads/calendar-plan.ts";
@@ -64,7 +66,7 @@ it("refuses to empty or disable an audit, but can still pause it", async () => {
   expect(plan.text).toContain(pauseUntil);
 });
 
-it("repairs an old empty audit but refuses to undo the repair", async () => {
+it("repairs an empty audit on the previous Connectors release but refuses to undo the repair", async () => {
   const { context, before, load } = await setup({ rules: [] });
   const calendar = { rules: [{ start: "07:00" }] };
   const changes = [{ ...target, calendar }];
@@ -80,4 +82,52 @@ it("repairs an old empty audit but refuses to undo the repair", async () => {
   expect(undo).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   expect(!undo.ok && undo.error.message).toMatch(/undo.*audit.*enable/i);
   expect(await readFile(join(context.repoDir, "client.yaml"), "utf8")).toBe(plan.text);
+});
+
+it("rechecks a saved pre-upgrade plan before writing", async () => {
+  const { context, before } = await setup({ rules: [{ start: "08:00" }] });
+  const changes = [{ ...target, calendar: { rules: [] } }];
+  const version = "70f60ffe2dd2e5948e777590676d447160fcdbacf4b532b311c3f9bf9cd18884";
+  const result = await runCommand("load.schedule.apply", { changes, version }, context);
+  expect(result).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(await readFile(join(context.repoDir, "client.yaml"), "utf8")).toBe(before);
+});
+
+it("shows Dagster's failed location and recovery instead of reporting no loads", async () => {
+  const { context } = await setup({ rules: [] });
+  const fake = await startFakeDagster();
+  const message =
+    "client.yaml: sources.orders.schedule.audits.daily.calendar.rules must keep an audit time";
+  const data = {
+    repositoriesOrError: { __typename: "RepositoryConnection", nodes: [] },
+    workspaceOrError: {
+      __typename: "Workspace",
+      locationEntries: [
+        {
+          name: "ingestion",
+          locationOrLoadError: {
+            __typename: "PythonError",
+            message: "Load failed",
+            causes: [{ message }],
+          },
+        },
+      ],
+    },
+  };
+  try {
+    fake.replyTo = () => ({ body: { data } });
+    const as = { ...context, ...dagsterPorts(fake.url) };
+    const changes = [{ ...target, reset: true }];
+    for (const result of [
+      await runCommand("load.list", {}, as),
+      await runCommand("load.schedule.preview", { changes }, as),
+    ]) {
+      expect(result).toMatchObject({ ok: false, error: { code: "upstream" } });
+      expect(!result.ok && result.error.message).toContain(message);
+      expect(!result.ok && result.error.message).toMatch(/restore.*previous.*repair.*upgrade/i);
+    }
+    expect(fake.received[0]?.query).toContain("workspaceOrError");
+  } finally {
+    fake.close();
+  }
 });

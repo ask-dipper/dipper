@@ -15,7 +15,7 @@ import type { Ask } from "./ask.ts";
 import { scheduleIdOf } from "./as-schedule.ts";
 import { findJob, launch, launchAs, listJobs, listLocations, noLoad } from "./job-operations.ts";
 import type { Startable } from "./jobs.ts";
-import { Nullable } from "./reply.ts";
+import { LocationResult, reasonOf } from "./reply.ts";
 import { RELOAD, SWITCH_OFF, SWITCH_ON } from "./queries.ts";
 
 const Switched = Type.Object({
@@ -26,13 +26,7 @@ const Reloaded = Type.Object({
   reloaded: Type.Object({
     __typename: Type.String(),
     message: Type.Optional(Type.String()),
-    locationOrLoadError: Nullable(
-      Type.Object({
-        __typename: Type.String(),
-        message: Type.Optional(Type.String()),
-        causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
-      }),
-    ),
+    locationOrLoadError: LocationResult,
   }),
 });
 
@@ -98,22 +92,6 @@ async function switchSchedule(
     );
   }
   return (await startableLoad(ask, load, jobs, signal)).load;
-}
-
-/**
- * Why a reload failed, in one line: the error the definitions raised, such as a client.yaml
- * setting Dipper Connectors refused, or else the first line of Dagster's message. Never a stack trace.
- */
-function reasonOf(
-  message: string | undefined,
-  causes: readonly { message: string }[] = [],
-): string {
-  const firstLine = (text: string | undefined) =>
-    text
-      ?.split("\n")
-      .map((line) => line.trim())
-      .find((line) => line !== "");
-  return firstLine(causes.at(-1)?.message) ?? firstLine(message) ?? "Dagster gave no reason.";
 }
 
 /**
