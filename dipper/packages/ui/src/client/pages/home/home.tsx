@@ -201,7 +201,12 @@ function Desktop(props: Props): ReactNode {
   return (
     <DeskContext value={{ ...data, narrow, dragging: drag.drag !== undefined }}>
       <DragContext value={drag}>
-        <Wallpaper scene={scene} sky={sky === "now" ? skyAt(props.now) : sky} className={WALL}>
+        <Wallpaper
+          data-home-root=""
+          scene={scene}
+          sky={sky === "now" ? skyAt(props.now) : sky}
+          className={WALL}
+        >
           <div ref={ref} className="relative min-h-0 flex-1">
             <main aria-label="Home" className="contents">
               <h1 className="sr-only">Home</h1>

@@ -30,12 +30,17 @@ export interface Surfaces {
   readonly launch: (target: Target, inputs?: Inputs) => void;
 }
 
-function outside(target: EventTarget | null): boolean {
+/** Whether this is in an open folder, window, dialog or Add. */
+const inPanel = (element: Element | null): boolean =>
+  element !== null && element.closest("[data-home-panel]") !== null;
+
+/** On Home itself, but not on what is open. Menus and dialogs draw outside Home, as the chat does. */
+function away(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
-    !target.closest(
-      "[data-home-panel], [data-home-trigger], [data-radix-popper-content-wrapper], [role=dialog], [role=menu], [role=listbox]",
-    )
+    target.closest("[data-home-root]") !== null &&
+    !inPanel(target) &&
+    target.closest("[data-home-trigger]") === null
   );
 }
 
@@ -45,20 +50,20 @@ function useDismiss(open: Surface | undefined, close: () => void): void {
     if (open === undefined) {
       return undefined;
     }
-    let away = false;
+    let began = false;
     const controller = new AbortController();
     const { signal } = controller;
     document.addEventListener(
       "pointerdown",
       (event) => {
-        away = outside(event.target);
+        began = away(event.target);
       },
       { signal, capture: true },
     );
     document.addEventListener(
       "click",
       (event) => {
-        if (away && outside(event.target)) {
+        if (began && away(event.target)) {
           close();
         }
       },
