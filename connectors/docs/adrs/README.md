@@ -39,7 +39,7 @@ rules for implementing those choices.
 | 0026 | [Scale dbt checks with the change](0026-scale-dbt-checks-with-the-change.md) | Accepted; amended in place, most recently for staging tests (2026-12-06) |
 | 0027 | [Isolate mart publication by consistency group](0027-isolate-mart-publication-by-consistency-group.md) | Superseded by 0037 |
 | 0028 | [Develop locally before shared Snowflake release](0028-develop-locally-before-shared-snowflake-release.md) | Accepted; serving target replaced by 0031, now 0038; Cube removed by 0039 |
-| 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038 |
+| 0029 | [Load every source into local DuckDB](0029-load-every-source-into-local-duckdb.md) | Accepted; credentials rule superseded by 0032; remote choices now in 0038; missing-file rule amended in place (2026-12-23) |
 | 0030 | [Ship a toolkit with one deployment per client](0030-ship-a-toolkit-with-one-deployment-per-client.md) | Accepted; scope narrowed by 0039 |
 | 0031 | [Serve each client from MotherDuck or Snowflake](0031-serve-each-client-from-motherduck-or-snowflake.md) | Superseded by 0038 |
 | 0032 | [Read secrets from environment files](0032-read-secrets-from-environment-files.md) | Accepted |
