@@ -10,6 +10,7 @@ import {
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
   fauxProvider,
+  type FauxModelDefinition,
   type FauxProviderHandle,
   type FauxResponseStep,
 } from "@earendil-works/pi-ai/providers/faux";
@@ -24,7 +25,10 @@ export interface TestAgent {
   readonly faux: FauxProviderHandle;
 }
 
-export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" | "routines"> {
+export interface TestAgentOptions extends Pick<
+  AgentSetup,
+  "ledger" | "onError" | "routines" | "router"
+> {
   /** The client's monthly amounts, in place of the repo's. */
   readonly caps?: Caps;
   readonly repoDir: string;
@@ -40,8 +44,8 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   readonly tokensPerSecond?: number | undefined;
   /** The folder app drafts are kept in. Left out, the draft commands refuse. */
   readonly dataDir?: string;
-  /** Whether the faux AI model reads text alone. Left out, it reads images too. */
-  readonly textOnly?: boolean;
+  /** The faux AI models, faux-1 first, which conversations start on. Left out, it is the only one. */
+  readonly models?: FauxModelDefinition[];
   /** What view.screenshot captures pages with, in place of Chromium, on a made-up web server. */
   readonly capture?: (capture: Capture) => Promise<Buffer>;
   /** Told of each command the agent ran. */
@@ -62,7 +66,7 @@ export async function testAgent({
   issues,
   tokensPerSecond,
   dataDir,
-  textOnly,
+  models: fauxModels,
   capture,
   onCommand,
   judge,
@@ -72,7 +76,7 @@ export async function testAgent({
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
     ...(tokensPerSecond === undefined ? {} : { tokensPerSecond }),
-    ...(textOnly === true ? { models: [{ id: "faux-1", input: ["text"] }] } : {}),
+    ...(fauxModels === undefined ? {} : { models: fauxModels }),
   });
   faux.setResponses(responses);
   const models = createModels();

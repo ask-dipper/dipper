@@ -32,7 +32,7 @@ async function customWrites(options: { textOnly?: boolean; crash?: boolean } = {
     repoDir,
     apiUrl: cube.cube.apiUrl,
     dataDir: data.path,
-    textOnly: options.textOnly ?? false,
+    models: [{ id: "faux-1", input: options.textOnly === true ? ["text"] : ["text", "image"] }],
     responses: [
       command("command.describe", { name: "app.custom.create" }),
       command("app.custom.create", { app, title: "Sales Lab" }),

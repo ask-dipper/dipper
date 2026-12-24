@@ -46,8 +46,7 @@ async function problemOf(conversation: Conversation): Promise<string | undefined
     }
     break;
   }
-  const { messages } = await conversation.context(BACKGROUND_CONTEXT);
-  return stoppedAtLimit(messages) ? STOPPED : undefined;
+  return (await stoppedAtLimit(conversation)) ? STOPPED : undefined;
 }
 
 /**

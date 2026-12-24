@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, expect, it, onTestFinished } from "bun:test";
 import { messageText } from "../content/blocks.ts";
-import { testAgent } from "../test/fixtures.ts";
+import { testAgent, type TestAgentOptions } from "../test/fixtures.ts";
 import { ConversationNotFound } from "../errors.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -44,12 +44,13 @@ const ASK = tool("ask", {
 const LOOK = command("no.such", {});
 
 /** An open conversation, everything it sent the chat, and what the AI model last read. */
-async function open() {
+async function open(options: Pick<TestAgentOptions, "models"> = {}) {
   const stores = memoryStores((error) => {
     throw error;
   });
   const writing: { before?: () => Promise<void> } = {};
   const { agent, faux } = await testAgent({
+    ...options,
     repoDir,
     apiUrl: cube.cube.apiUrl,
     routines: stores.routines,
@@ -243,4 +244,27 @@ it("starts no run in a conversation deleted while an allowed write ran", async (
   expect(await answer).toBeInstanceOf(ConversationNotFound);
   expect(await t.stores.pins.list(MAYA)).toHaveLength(1);
   expect(t.events.filter(({ type }) => type === "run_start")).toHaveLength(1);
+});
+
+it("stops after 25 turns even when the context is compacted on the way", async () => {
+  const t = await open({ models: [{ id: "faux-1", contextWindow: 128_000 }] });
+  let summaries = 0;
+  t.faux.setResponses(
+    repeat(80, () => ({ messages }) => {
+      const [prompt] = messages;
+      if (prompt?.role === "system" && messageText(prompt.content).includes("summarization")) {
+        summaries += 1;
+        return answered("Looking around.");
+      }
+      return fauxAssistantMessage([{ type: "text", text: "Looking. ".repeat(4000) }, LOOK], {
+        stopReason: "toolUse",
+      });
+    }),
+  );
+  await t.send("Look around.");
+  const state = await t.settled();
+  expect(summaries).toBeGreaterThan(0);
+  expect(t.faux.state.callCount - summaries).toBe(25);
+  expect(state.problem).toContain("Dipper stopped after many steps");
+  expect(t.events.at(-1)).toEqual({ type: "run_end", stopped: "turn_limit" });
 });
