@@ -55,6 +55,10 @@ export async function watchQuestions(
   return harness.watchDoc(QuestionsDoc, id, ctx);
 }
 
+/** The calls a write set asks about: several for a code run's changes, else one. */
+const askedCalls = ({ calls, call }: OpenSet): readonly CommandCall[] =>
+  calls ?? (call === undefined ? [] : [call]);
+
 function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (open.id === next.id) {
     return true;
@@ -62,20 +66,28 @@ function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (next.host !== undefined) {
     return open.host === next.host && open.routineGrant?.target === next.routineGrant?.target;
   }
+  // A write is also open inside a batch that holds it.
+  const asked = askedCalls(open);
+  const calls = askedCalls(next);
   return (
-    next.call !== undefined &&
-    open.call?.command === next.call.command &&
-    open.call.input === next.call.input
+    calls.length > 0 &&
+    calls.every((call) =>
+      asked.some(({ command, input }) => command === call.command && input === call.input),
+    )
   );
 }
 
 export async function openQuestions(tx: Tx, id: ConversationId, set: OpenSet): Promise<void> {
   const doc = await tx.doc(QuestionsDoc, id);
-  if (doc.open.some((open) => alreadyOpen(open, set))) {
-    return;
-  }
   const taskId = (await tx.doc(LiveDoc, id)).run?.taskId;
-  doc.open.push(taskId === undefined ? set : { ...set, taskId });
+  const asking = taskId === undefined ? {} : { taskId };
+  const already = doc.open.find((open) => alreadyOpen(open, set));
+  if (already === undefined) {
+    doc.open.push({ ...set, ...asking });
+  } else {
+    // The run that asks again waits for the answer too, so it stops.
+    Object.assign(already, asking);
+  }
 }
 
 export async function askedInRun(api: HookApi, ctx: Context): Promise<boolean> {
@@ -232,13 +244,9 @@ function settle(
   return settleWrite(doc, startingWriteFor(open, calls, permission, grant), permission);
 }
 
-/**
- * The calls a write set asks about: several for a code run's changes, else one. Copied out of the
- * document, which can't be read once the commit ends.
- */
+/** The set's calls, copied out of the document, which can't be read once the commit ends. */
 function callsOf(open: OpenSet): CommandCall[] {
-  const asking = open.calls ?? (open.call === undefined ? [] : [open.call]);
-  return asking.map((call) => ({ ...call }));
+  return askedCalls(open).map((call) => ({ ...call }));
 }
 
 /**

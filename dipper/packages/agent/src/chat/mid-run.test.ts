@@ -268,3 +268,37 @@ it("stops after 25 turns even when the context is compacted on the way", async (
   expect(state.problem).toContain("Dipper stopped after many steps");
   expect(t.events.at(-1)).toEqual({ type: "run_end", stopped: "turn_limit" });
 });
+
+it("stops a later run that asks again for a write whose card is still open", async () => {
+  const t = await open();
+  t.script(
+    { reply: READ_RULES },
+    { reply: calls(PIN) },
+    { reply: calls(PIN) },
+    { reply: answered("Kept going.") },
+  );
+  await t.send("Pin Weekly sales.");
+  await t.settled();
+  await t.remind("Go on with the pins.");
+  await t.settled();
+  expect(t.faux.state.callCount).toBe(3);
+  expect(await t.cards()).toHaveLength(1);
+});
+
+it("opens no second card for a write an open batch already asks about", async () => {
+  const t = await open();
+  const listed = ["weekly-sales", "products"].map((app) => ({
+    command: "pin.add",
+    input: { app },
+  }));
+  t.script(
+    { reply: READ_RULES },
+    { reply: calls(tool("ask_together", { calls: listed })) },
+    { reply: calls(PIN) },
+  );
+  await t.send("Pin both.");
+  await t.settled();
+  await t.remind("Go on with the pins.");
+  await t.settled();
+  expect(await t.cards()).toHaveLength(1);
+});
