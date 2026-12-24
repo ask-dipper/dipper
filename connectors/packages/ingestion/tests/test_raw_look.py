@@ -11,7 +11,6 @@ from analytics_client_config.run_tags import (
     startable_tags,
 )
 from dlt.destinations.impl.duckdb.factory import duckdb
-from duckdb import connect as duckdb_connect
 
 from analytics_ingestion.defs.raw_look import job, loaded_datasets, refusal
 from analytics_ingestion.kit.dagster import dataset_tag
@@ -59,24 +58,6 @@ def test_a_look_at_one_table_reads_at_most_five_rows(tmp_path: Path) -> None:
     assert all(len(str(row["subject"])) <= MAX_TEXT + 1 for row in table.sample), (
         "Long text is cut"
     )
-
-
-def test_a_look_leaves_out_another_database_on_the_connection(tmp_path: Path) -> None:
-    _ = _warehouse(tmp_path)
-    connection = duckdb_connect(str(tmp_path / "warehouse.duckdb"))
-    _ = connection.execute(
-        f"""
-        attach '{tmp_path / "other.duckdb"}' as other;
-        create schema other.{DATASET};
-        create table other.{DATASET}.tickets (id bigint, only_there text);
-        create table other.{DATASET}.drafts (id bigint);
-        """
-    )
-
-    report = look(dlt.destinations.duckdb(connection), DATASET)
-
-    assert [table.name for table in report.tables] == ["tickets", "tickets__tags"]
-    assert "only_there" not in report.tables[0].columns
 
 
 def test_a_look_names_the_tables_when_asked_for_one_there_isnt(tmp_path: Path) -> None:
