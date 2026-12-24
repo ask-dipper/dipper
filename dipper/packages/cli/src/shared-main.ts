@@ -40,6 +40,9 @@ function helpProblem({ values, positionals }: Arguments): string | undefined {
 /** What is wrong with the options, whatever the call goes to. */
 function optionProblem(args: Arguments): string | undefined {
   const { action, values } = args;
+  if (values.confirm === true && (action !== "workspace" || args.positionals[0] !== "mcp.call")) {
+    return "--confirm is only for mcp.call.";
+  }
   if (args.unsupportedJsonFlag) {
     return "--json is only for running workspace commands.";
   }

@@ -1,5 +1,6 @@
 // A command's input: JSON on the command line, in a file, or on stdin.
 import { readFileSync } from "node:fs";
+import { isRecord } from "@dipper/core";
 import type { Arguments } from "./arguments.ts";
 import { CallError, messageOf } from "./io.ts";
 
@@ -23,7 +24,18 @@ function parseInput(text: string | undefined, json: boolean): unknown {
 }
 
 /** The input as the arguments give it. Throws a CallError for text that isn't JSON. */
-export function inputOf({ values, positionals }: Arguments): unknown {
+export function inputOf(args: Arguments): unknown {
+  const input = readInput(args);
+  if (args.positionals[0] !== "mcp.call" || !isRecord(input)) {
+    return input;
+  }
+  if ("confirm" in input) {
+    throw new CallError("invalid_input", "Use --confirm for this call, not a field in the JSON.");
+  }
+  return args.values.confirm === true ? { ...input, confirm: true } : input;
+}
+
+function readInput({ values, positionals }: Arguments): unknown {
   const [, text] = positionals;
   const file = values["input-file"];
   if (file === undefined) {

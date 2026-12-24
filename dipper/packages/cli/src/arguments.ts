@@ -9,6 +9,7 @@ const flags = {
     all: { type: "boolean" },
     as: { type: "string" },
     component: { type: "string" },
+    confirm: { type: "boolean" },
     dataset: { type: "string" },
     days: { type: "string" },
     help: { type: "boolean", short: "h" },

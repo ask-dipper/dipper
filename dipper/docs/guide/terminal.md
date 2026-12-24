@@ -1,7 +1,7 @@
 ---
 title: Use Dipper from your terminal or an agent
 for: everyone
-commands: [command.list, command.describe, query.run, app.list, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set]
+commands: [command.list, command.describe, query.run, app.list, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
 ---
 
 # Use Dipper from your terminal or an agent
@@ -80,6 +80,10 @@ claude mcp add dipper -- dipper mcp
 
 What Dipper returns goes to the agent’s AI provider, including customer details if
 you’re allowed to see them.
+
+For an outside tool set to **Ask first**, check the server, tool, and arguments
+before you repeat `dipper mcp.call` with `--confirm`. This allows just that call.
+It can’t override **Never allow**.
 
 ## Use it in CI
 

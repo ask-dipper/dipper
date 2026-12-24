@@ -9,6 +9,7 @@ export const USAGE = `Usage:
   dipper hosts [list | use <address or name>]
   dipper status
   dipper logout [<address or name>]
+  dipper mcp.call <JSON> [--confirm]    confirm one outside tool call set to Ask first
   dipper mcp
   dipper mcp --as <email> [--profile analyst|developer] [--read-only]
   dipper validate

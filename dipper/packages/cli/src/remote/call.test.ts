@@ -50,6 +50,24 @@ describe("a command on a hosted Dipper", () => {
     expect(printed(set)).toEqual(refusal);
   });
 
+  test("only --confirm on this mcp.call supplies the CLI confirmation", async () => {
+    const host = await startHost({ "/api/commands/mcp.call": ok({}) });
+    const { run } = await laptop(token(host.url));
+    const input = { server: "desk", tool: "reply" };
+    expect((await run(["mcp.call", JSON.stringify(input), "--confirm"])).code).toBe(0);
+    expect((await run(["mcp.call", JSON.stringify(input)])).code).toBe(0);
+    expect(host.got.map(({ body }) => body)).toEqual([{ ...input, confirm: true }, input]);
+    expect(printed(await run(["mcp.call", '{"confirm":true}']))).toMatchObject({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        message: "Use --confirm for this call, not a field in the JSON.",
+      },
+    });
+    expect((await run(["app.list", "--confirm"])).err).toContain("only for mcp.call");
+    expect(host.got).toHaveLength(2);
+  });
+
   test("takes its input from a file", async () => {
     const host = await startHost({ "/api/commands/app.edit": ok({}) });
     const { run } = await laptop(token(host.url));

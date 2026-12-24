@@ -461,18 +461,26 @@ describe("a call", () => {
     });
   });
 
-  it("runs from the CLI, where the person makes the call themselves, within the limits", async () => {
+  it("requires a one-call CLI confirmation for Ask first, never for reads on Always allow", async () => {
     const desk = workspace();
     await add(desk);
     await signIn(desk, "sam@acme.com");
     const reply = { server: "helpdesk", tool: "reply_ticket" };
     const cli = desk.as("sam@acme.com", CLI);
-    expect(refusal(await runCommand("mcp.call", reply, cli))).toBe("It ran.");
+    const confirmed = { ...reply, confirm: true };
+    expect(refusal(await runCommand("mcp.call", reply, cli))).toMatch(/^forbidden: .*--confirm/u);
+    expect(refusal(await runCommand("mcp.call", confirmed, cli))).toBe("It ran.");
+    const search = { ...reply, tool: "search_tickets" };
+    expect(refusal(await runCommand("mcp.call", search, cli))).toBe("It ran.");
+    const chat = desk.as("sam@acme.com", CHAT);
+    expect(refusal(await runCommand("mcp.call", confirmed, chat))).toMatch(/^forbidden: /u);
     const reads = desk.as("sam@acme.com", { ...CLI, scope: "read" });
-    expect(refusal(await runCommand("mcp.call", reply, reads))).toMatch(/^forbidden: /u);
+    expect(refusal(await runCommand("mcp.call", confirmed, reads))).toMatch(/^forbidden: /u);
     const never = { server: "helpdesk", changes: "never" };
     await result("mcp.limit.set", never, desk.as("maya@acme.com"));
-    expect(refusal(await runCommand("mcp.call", reply, cli))).toMatch(/^forbidden: .*never run/u);
+    expect(refusal(await runCommand("mcp.call", confirmed, cli))).toMatch(
+      /^forbidden: .*never run/u,
+    );
     const alone = { ...cli, mcp: undefined };
     expect(refusal(await runCommand("mcp.call", reply, alone))).toMatch(
       /^not_set_up: .*running web server/u,
