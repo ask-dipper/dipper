@@ -10,13 +10,21 @@ const SCALES: Readonly<Record<string, number>> = {
   k: 1e3,
   thousand: 1e3,
   m: 1e6,
+  mm: 1e6,
+  mn: 1e6,
+  mil: 1e6,
   million: 1e6,
   b: 1e9,
+  bn: 1e9,
   billion: 1e9,
 };
 
-/** A number in words: its sign, digits, decimals, and what it is scaled by, such as K or %. */
-const NUMBER = /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*(thousand|million|billion|[kmb]|%)?/i;
+/**
+ * A number in words: its sign, digits, decimals, and what it is scaled by, such as K or %. A scale
+ * is a whole word, so the b of "8 bundles" isn't billions.
+ */
+const NUMBER =
+  /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*((?:thousand|million|billion|mil|bn|mm|mn|[kmb])(?=s?(?![a-z]))|%)?/i;
 
 /**
  * Whether the words say the stored value, as it rounds to the digits shown: $41.2K says 41,200
