@@ -14,9 +14,17 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
-- Fix: Published pipe loads finish pending packages before reading fresh data,
-  count only the new read, remove completed job files and reject unsafe dlt
-  loader settings. Upgrade step: none.
+- Fix: Published pipe loads recover pending packages before reading fresh data,
+  count only the new read and remove completed job files. An append pipe
+  without a cursor can now add two full copies on retry: the pending read
+  and the new one. Each read appends a copy. Previously the retry skipped
+  the new read and could report stale data as fresh.
+  Upgrade step: remove `LOAD__RAISE_ON_FAILED_JOBS=false` and
+  `LOAD__AUTO_ABORT_ON_TERMINAL_ERROR=true` if you set them.
+
+- Fix: Built-in sources and published pipes replay a first extract interrupted
+  before dlt saved its default schema instead of failing on every retry.
+  Upgrade step: none.
 
 - The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
   before it collapses distinct shipments into one row. Upgrade step: none.

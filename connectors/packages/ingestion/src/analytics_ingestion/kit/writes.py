@@ -8,7 +8,8 @@ Every source load writes through ``open_writes``. It owns:
    pending instead of loaded.
 2. Pending packages. dlt's ``run`` loads a pending package and exits without
    extracting the data it was given, so no write may start while one exists.
-   A load finishes it first and then reads the source again.
+   A load finishes it first, or rewinds a first extract without a saved
+   default schema, and then reads the source again.
 3. Payload files. A loaded package keeps no job files, since several sources
    hold restricted personal data. Failed and pending packages keep theirs,
    so recovery still works.
@@ -18,6 +19,7 @@ steps of a run with ``kit.dagster.load_job``.
 """
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -33,6 +35,10 @@ from dlt.load.configuration import LoaderConfiguration
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.parse import json_object
+
+
+class UnsafeLoaderSettings(ValueError):
+    """dlt could mark a failed package as loaded or abort it prematurely."""
 
 
 class Writes:
@@ -63,11 +69,13 @@ def open_writes(pipeline: Pipeline) -> Writes:
     ):
         config = resolve_configuration(LoaderConfiguration(), accept_partial=True)
     if not config.raise_on_failed_jobs or config.auto_abort_on_terminal_error:
-        raise ValueError(
+        raise UnsafeLoaderSettings(
             "Writing requires dlt raise_on_failed_jobs=true and "
             "auto_abort_on_terminal_error=false for safe completion and recovery"
         )
     _discard_unpublished_extracts(Path(pipeline.working_dir) / "normalize")
+    if pipeline.has_pending_data and not pipeline.default_schema_name:
+        _abort_first_extract(pipeline)
     if pipeline.has_pending_data:
         _finish_normalization(pipeline)
         pipeline.normalize()
@@ -75,6 +83,39 @@ def open_writes(pipeline: Pipeline) -> Writes:
         info.raise_on_failed_jobs()
     _remove_payload(pipeline, pipeline.list_completed_load_packages())
     return Writes(pipeline)
+
+
+def _abort_first_extract(pipeline: Pipeline) -> None:
+    """dlt can publish an extract before saving its first schema and cursor.
+
+    Without a default schema normalize and load are no-ops. Only rewind a
+    single untouched extract: dlt's snapshot predates the first API read.
+    """
+    root = Path(pipeline.working_dir).resolve()
+    extracts = pipeline.list_extracted_load_packages()
+    if (
+        not pipeline.first_run
+        or len(extracts) != 1
+        or pipeline.list_normalized_load_packages()
+        or pipeline.list_completed_load_packages()
+        or (root / "load" / "new" / extracts[0]).exists()
+    ):
+        raise ValueError(
+            "Missing default schema; cannot safely replay pending packages"
+        )
+    package = root / "normalize" / "extracted" / extracts[0]
+    if (
+        package.resolve() != package
+        or not _extract_layout(package, partial=False)
+        or not (package / "schema.json").is_file()
+        or not (package / ".restore" / "state.json").is_file()
+    ):
+        raise ValueError("Cannot verify first dlt extract; package retained")
+    _ = pipeline.abort_packages()
+    logging.getLogger(__name__).warning(
+        "Aborted first extract %s without a saved default schema; will read again",
+        extracts[0],
+    )
 
 
 def _finish_normalization(pipeline: Pipeline) -> None:
