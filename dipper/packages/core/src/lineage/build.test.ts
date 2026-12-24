@@ -544,6 +544,53 @@ groups: { finance: Finance, marketing: Marketing }
     expect(adminGraph.nodes.some((n) => n.id === "consumer:alert:private-alert")).toBe(true);
   });
 
+  it("links a source() to its own raw table where two loads each have one of that name", async () => {
+    const repoDir = await tempFolder();
+    await writeFile(join(repoDir, "access.yaml"), ACCESS);
+    await mkdir(join(repoDir, "transform/models/staging"), { recursive: true });
+    await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\n");
+    const models = { stg_shopify__orders: "shopify_orders", stg_other__orders: "elsewhere" };
+    for (const [name, source] of Object.entries(models)) {
+      await writeFile(
+        join(repoDir, `transform/models/staging/${name}.sql`),
+        `select * from {{ source('${source}', 'orders') }}`,
+      );
+    }
+    const raw = (source: string) => ({
+      assetKey: { path: ["raw", source, "orders"] },
+      groupName: source,
+      description: null,
+      kinds: ["dlt"],
+      jobNames: [`${source}_load`],
+      dependencyKeys: [],
+      assetMaterializations: [],
+    });
+    dagster.replies.push({
+      body: { data: { assetNodes: [raw("amazon"), raw("shopify_orders")] } },
+    });
+    const graph = await buildLineage({
+      person: findPerson(ACCESS, "omar@acme.com"),
+      surface: { name: "cli", via: "process", scope: "write" },
+      cube: fake.cube,
+      timezone: "America/New_York",
+      weekStart: "monday",
+      repoDir,
+      now: () => new Date("2026-11-18T14:00:00.000Z"),
+      dagster: dagsterReads(dagster.url),
+      loads: fakeLoads([
+        sampleLoad("amazon_load", "Amazon", { lastRun: { id: "run-1", status: "failed" } }),
+        sampleLoad("shopify_orders_load", "Shopify", {
+          lastRun: { id: "run-2", status: "succeeded" },
+        }),
+      ]),
+    });
+    expect(graph.edges.map(({ id }) => id)).toEqual([
+      "raw:raw/shopify_orders/orders->model:stg_shopify__orders",
+    ]);
+    const affected = markAffected(graph).nodes.filter((node) => node.affected === true);
+    expect(affected.map(({ id }) => id)).toEqual(["raw:raw/amazon/orders"]);
+  });
+
   it("degrades gracefully when Dagster is unreachable", async () => {
     fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
     dagster.replies.push({ status: 500, body: { error: "boom" } });
