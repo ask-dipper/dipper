@@ -33,6 +33,7 @@ export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   toolEnv,
   pickerIsOn,
+  clientsFolder,
   readConfig,
   aiNetworkOf,
   decisionSettings,

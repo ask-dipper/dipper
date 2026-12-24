@@ -1,13 +1,15 @@
 // `dipper host <verb>` starts the machine's scripts and passes on what it was given.
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { needsStack } from "./arguments.ts";
 import { main } from "./cli.ts";
 import type { HostRun } from "./host.ts";
 
-async function run(...args: string[]) {
+const run = async (...args: string[]) => runIn({}, ...args);
+
+async function runIn(env: Record<string, string>, ...args: string[]) {
   const started: HostRun[] = [];
   const printed: string[] = [];
   const print = (text: string) => {
@@ -17,7 +19,7 @@ async function run(...args: string[]) {
     started.push(each);
     return Promise.resolve(7);
   };
-  const code = await main(["host", ...args], { out: print, err: print, start });
+  const code = await main(["host", ...args], { env, out: print, err: print, start });
   return {
     code,
     text: printed.join("\n"),
@@ -62,6 +64,20 @@ describe("dipper host", () => {
       ],
     });
     expect(await run("check", dir)).toMatchObject({ command: ["./check"], cwd: dir });
+  });
+
+  it("finds a client by its name in the clients folder", async () => {
+    const clients = await mkdtemp(join(tmpdir(), "dipper-clients-"));
+    const juno = join(clients, "juno");
+    await mkdir(juno);
+    const env = { DIPPER_CLIENTS_DIR: clients };
+    expect(await runIn(env, "backup", "--client", "juno")).toMatchObject({
+      command: [`DIPPER_CLIENT_DIR=${juno}`, "stack/client.sh", "bash", "stack/backup.sh"],
+    });
+    expect(await runIn(env, "check", "juno")).toMatchObject({ command: ["./check"], cwd: juno });
+    // Unset, it is the folder beside the repo, as stack/restart.sh and stack/web.sh find it.
+    const beside = resolve(import.meta.dirname, "../../../../../clients/no-such-client");
+    expect((await run("check", "no-such-client")).text).toContain(`there is no ${beside}.`);
   });
 
   it("starts nothing for an unknown verb or client", async () => {

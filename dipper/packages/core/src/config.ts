@@ -232,6 +232,12 @@ function requiredConnection(env: Env) {
   return { repoDir, apiUrl, secret };
 }
 
+/** The folder `dipper host` finds clients in by name: DIPPER_CLIENTS_DIR, or `beside` when unset. */
+export function clientsFolder(beside: string, env: Env = process.env): string {
+  const named = env["DIPPER_CLIENTS_DIR"] ?? "";
+  return named === "" ? beside : named;
+}
+
 export function readConfig(env: Env = process.env, { development = true } = {}): Config {
   const { repoDir, apiUrl, secret } = requiredConnection(env);
   const origins = {

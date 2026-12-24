@@ -54,6 +54,19 @@ it("looks at the card whose code or settings changed, or the app when several di
   expect(after(code("list"))).toEqual({ app: "sales" });
 });
 
+it("still looks at the card when the same edit copies another or inserts a metric", () => {
+  const ops = [
+    { op: "component.copy", from: "margins", component: "ring" },
+    code("ring"),
+    { op: "document.metric.insert", block: "b1", metric: "orders.count" },
+  ];
+  expect(pictureAfter("app.edit", { app: "sales", ops }, edited)).toEqual({
+    app: "sales",
+    component: "ring",
+  });
+  expect(after(ops[0])).toBeUndefined();
+});
+
 it("takes no picture of an edit whose check says enough, or of a draft with problems", () => {
   expect(after({ op: "component.update", id: "notes", set: { text: "Hello" } })).toBeUndefined();
   expect(after({ op: "layout.move", id: "ring", x: 1, y: 0 })).toBeUndefined();
