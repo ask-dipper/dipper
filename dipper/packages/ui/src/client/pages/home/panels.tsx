@@ -1,4 +1,4 @@
-import type { HomeFolder, HomeTile } from "@dipper/core/browser";
+import type { HomeFolder } from "@dipper/core/browser";
 import { PencilIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode } from "react";
@@ -7,6 +7,7 @@ import { useDesk } from "./desk.ts";
 import { Dialogs } from "./dialogs.tsx";
 import { between, useGrow, usePanelFocus, useStage, type Frame, type Stage } from "./frames.ts";
 import { Gallery } from "./gallery.tsx";
+import { anchor } from "./surfaces.ts";
 import { ShortcutButton } from "./tiles.tsx";
 import { AppWindow } from "./window.tsx";
 
@@ -77,12 +78,6 @@ function Folder({
   );
 }
 
-function anchor(items: HomeTile[], id: string | undefined): string | undefined {
-  const owner = items.find(
-    (item) => item.kind === "folder" && item.inside.some((inside) => inside.id === id),
-  );
-  return owner?.id ?? id;
-}
 export function Panels(): ReactNode {
   const {
     open,

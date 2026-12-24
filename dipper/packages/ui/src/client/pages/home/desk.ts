@@ -108,7 +108,7 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow">
   const hubs = useLoad(api.listHubs);
   const chat = usePageChat();
   const skills = useLoad(chat === undefined ? undefined : api.listSkills);
-  const surfaces = useSurfaces(chat, listOf(skills), toast);
+  const surfaces = useSurfaces(chat, listOf(skills), toast, edits.current);
   const read = useCallback(async () => (await api.listMetrics()).metrics, [api]);
   const wantsMetrics =
     surfaces.open?.kind === "add" ||

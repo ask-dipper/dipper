@@ -1,7 +1,8 @@
 // What closes a Home window or dialog, and where the keyboard goes afterwards.
+import { arrange } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { DESK_NOW, desktopApi } from "../../../../stories/sample-desktop.ts";
+import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
 import type { Api } from "../../api.ts";
 import { HomePage } from "./home.tsx";
 
@@ -20,6 +21,7 @@ const press = (element: Element): void => {
   fireEvent.pointerUp(element);
   fireEvent.click(element);
 };
+const focused = () => document.activeElement?.closest("[data-tile]")?.getAttribute("data-tile");
 
 // happy-dom lays nothing out, and Home opens a window only on a stage with some size.
 Object.defineProperties(HTMLElement.prototype, {
@@ -40,5 +42,53 @@ it("keeps a window open for a click in the chat, and closes it for a click on Ho
   press(screen.getByRole("main", { name: "Home" }));
   await waitFor(() => {
     expect(screen.queryByRole("button", { name: "Close window" })).toBeNull();
+  });
+});
+
+async function renameFromMenu(name: string): Promise<void> {
+  const options = await screen.findByRole("button", { name: `Options for ${name}` });
+  options.focus();
+  fireEvent.keyDown(options, { key: "Enter" });
+  const rename = await screen.findByRole("menuitem", { name: "Rename on Home" });
+  rename.focus();
+  fireEvent.click(rename);
+  await screen.findByRole("textbox", { name: "Name" });
+}
+
+it("returns the keyboard to the item when a dialog from its menu closes", async () => {
+  show(desktopApi());
+  await renameFromMenu("Weekly sales");
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key: "Escape" });
+  await waitFor(() => {
+    expect(focused()).toBe("pin-1");
+  });
+});
+
+it("returns the keyboard to the folder for a shortcut inside it", async () => {
+  const layout = arrange(sampleLayout(), { op: "file", id: "pin-3", into: "pin-1" });
+  const folder = layout.items.find((item) => item.kind === "folder");
+  show(desktopApi({ layout }));
+  press(await screen.findByRole("button", { name: /folder, 3 waiting$/ }));
+  await renameFromMenu("Weekly sales");
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key: "Escape" });
+  await waitFor(() => {
+    expect(focused()).toBe(folder?.id ?? "no folder");
+  });
+});
+
+it("moves the keyboard to Add when the item itself was removed", async () => {
+  const layout = arrange(sampleLayout(), {
+    op: "add",
+    item: { kind: "note", text: "Keep", id: "memo" },
+  });
+  show(desktopApi({ layout }));
+  const box = await screen.findByRole("group", { name: "Note widget" });
+  box.focus();
+  fireEvent.keyDown(box, { key: "Delete" });
+  const remove = await screen.findByRole("button", { name: "Remove from Home" });
+  remove.focus();
+  fireEvent.click(remove);
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toBe("Add");
   });
 });

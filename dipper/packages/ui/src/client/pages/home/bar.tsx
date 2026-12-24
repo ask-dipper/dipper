@@ -158,7 +158,7 @@ export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
       >
         {desktop.canSave ? (
           <button
-            data-home-trigger=""
+            data-home-trigger="add"
             type="button"
             aria-pressed={adding}
             onClick={() => {
