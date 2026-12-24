@@ -82,6 +82,32 @@ dipper.answer("Most orders shipped.", table=frame)
     }
 
 
+def test_missing_values_are_empty_cells_and_leave_the_column_its_type(tmp_path: Path) -> None:
+    code = """
+import pandas as pd
+import dipper
+
+day = pd.Timestamp("2026-11-20")
+frame = pd.DataFrame({"at": [day, pd.NaT], "flag": pd.array([True, pd.NA], dtype="boolean")})
+frame["mixed"] = pd.Series([day.date(), float("nan")], dtype=object)
+frame["note"] = pd.Series(["x", pd.NA], dtype=object)
+dipper.answer(table=frame)
+"""
+    _calls, end = _run(code, [], tmp_path)
+    assert end.error is None
+    assert end.table is not None
+    assert {column.name: column.type for column in end.table.columns} == {
+        "at": "time",
+        "flag": "boolean",
+        "mixed": "time",
+        "note": "string",
+    }
+    assert end.table.rows == [
+        {"at": "2026-11-20T00:00:00", "flag": True, "mixed": "2026-11-20", "note": "x"},
+        {"at": None, "flag": None, "mixed": None, "note": None},
+    ]
+
+
 def test_a_failed_call_raises_and_the_traceback_ends_the_run(tmp_path: Path) -> None:
     code = """
 import dipper

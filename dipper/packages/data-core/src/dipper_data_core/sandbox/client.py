@@ -91,19 +91,23 @@ def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[di
     return _Rows.model_validate(_send(message)).rows
 
 
+def _plain(value: object) -> object:
+    """A NumPy number as Python's own, and a missing value (NaN, or pandas' NaT and NA) as None."""
+    item = getattr(value, "item", None)
+    found: object = item() if callable(item) else value
+    # The names stand in for the types, since a script may never import pandas.
+    missing = type(found).__name__ in {"NaTType", "NAType"}
+    return None if missing or (isinstance(found, float) and math.isnan(found)) else found
+
+
 def _cell(value: object) -> Cell:
-    """A value a table cell can hold: times as ISO text, numbers that aren't finite as null."""
+    """A plain value a table cell can hold: times as ISO text, infinite numbers as null."""
     if value is None or isinstance(value, bool | int | str):
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
-    item = getattr(value, "item", None)
-    if callable(item):
-        return _cell(item())
     isoformat = getattr(value, "isoformat", None)
-    if callable(isoformat):
-        return str(isoformat())
-    return str(value)
+    return str(isoformat()) if callable(isoformat) else str(value)
 
 
 type Kind = Literal["number", "string", "time", "boolean"]
@@ -114,10 +118,7 @@ def _kind(value: object) -> Kind:
         return "boolean"
     if isinstance(value, int | float):
         return "number"
-    if callable(getattr(value, "isoformat", None)):
-        return "time"
-    item = getattr(value, "item", None)
-    return _kind(item()) if callable(item) else "string"
+    return "time" if callable(getattr(value, "isoformat", None)) else "string"
 
 
 def _column(name: str, values: list[object]) -> Column:
@@ -127,10 +128,11 @@ def _column(name: str, values: list[object]) -> Column:
 
 
 def _table(table: Frame | Sequence[Mapping[str, object]]) -> Table:
-    records = table if isinstance(table, Sequence) else table.to_dict(orient="records")
-    names = list(dict.fromkeys(str(name) for record in records for name in record))
+    found = table if isinstance(table, Sequence) else table.to_dict(orient="records")
+    records = [{str(name): _plain(value) for name, value in row.items()} for row in found]
+    names = list(dict.fromkeys(name for record in records for name in record))
     columns = [_column(name, [record.get(name) for record in records]) for name in names]
-    rows = [{str(name): _cell(value) for name, value in record.items()} for record in records]
+    rows = [{name: _cell(value) for name, value in record.items()} for record in records]
     return Table(columns=columns, rows=rows)
 
 
