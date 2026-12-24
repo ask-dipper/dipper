@@ -102,7 +102,9 @@ services:
       POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:?Set metadata password}
     volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dagster -d dagster"]
+      # On a fresh volume a temporary server runs first, on its socket alone.
+      # Ask over TCP, as the services do, to wait for the real one.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dagster", "-d", "dagster"]
       interval: 5s
       timeout: 5s
       retries: 12
