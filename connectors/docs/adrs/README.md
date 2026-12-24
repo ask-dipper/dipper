@@ -11,7 +11,7 @@ rules for implementing those choices.
 
 | Number | Decision | Status |
 | --- | --- | --- |
-| 0001 | [Run platform components in containers](0001-run-platform-components-in-containers.md) | Accepted |
+| 0001 | [Run platform components in containers](0001-run-platform-components-in-containers.md) | Accepted; amended in place for host Python (2026-12-23) |
 | 0002 | [Operate services with Docker Compose](0002-operate-services-with-docker-compose.md) | Accepted |
 | 0003 | [Isolate Dagster code locations](0003-isolate-dagster-code-locations.md) | Accepted |
 | 0004 | [Launch Dagster runs in isolated containers](0004-launch-dagster-runs-in-isolated-containers.md) | Accepted |
