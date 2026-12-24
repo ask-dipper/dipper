@@ -31,6 +31,8 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `client.sh`.
 - `backup.sh` is `pnpm dipper host backup`: it copies a stack's database and data folder into a private
   folder outside every repo, with the steps to restore them.
+- `lake-reader.sh` is `pnpm dipper host lake-reader`: during a lake move, it checks restored files,
+  then changes a client's three lake reader settings and recreates Cube.
 - `e2e.sh` is `pnpm e2e` ([docs/end-to-end-check.md](../docs/end-to-end-check.md)); `e2e/client`
   is the scratch client repo it starts from, and `e2e-bucket.sh` runs its bucket-backed lake path.
 - `snowflake.sh` is the opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)),

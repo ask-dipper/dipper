@@ -55,10 +55,11 @@ the cutover. Coordinate this window with anyone who runs standalone dlt or dbt.
 4. Whoever runs a reader outside the stack now points it at the new root
    and checks that it reads. Dipper Connectors changes no reader. A bucket reader
    needs the root and the read-only settings file; a disk reader needs the
-   lake volume mounted read-only. With Dipper, for example, set
-   `DIPPER_LAKE_READER_SETTINGS_HOST_PATH` and clear `DIPPER_LAKE_VOLUME`
-   in its client's `.env` for a bucket, the reverse for disk, and recreate
-   its `cube` service. A client with no outside reader skips this step.
+   lake volume mounted read-only. With Dipper, for example, run
+   `pnpm dipper host lake-reader --client <folder>` from its release's
+   checkout, followed by `bucket <root> <settings file>` or `disk <volume>`.
+   It changes only Cube's reader settings and recreates Cube, and is safe to
+   repeat. A client with no outside reader skips this step.
 5. Finish:
 
    ```sh
@@ -102,6 +103,8 @@ retained file. An interrupted final copy keeps the active root and writer hold.
 A file copied back to disk belongs to the writer's user. Before finishing,
 a disk reader's owner checks that the reader can open the lake's files, and
 grants access according to the volume's existing ownership or ACL policy.
+Dipper's `lake-reader` command makes this check before it switches Cube to disk,
+and switches nothing when a file fails.
 Resolve capacity or conflicting file contents, then retry. A deployment never
 deletes the previous root. Retiring that volume is a separate operator decision.
 

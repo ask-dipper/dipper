@@ -255,8 +255,12 @@ Python pipe tests are unavailable. Sign-in and queries still work. The exception
 
 ### Bucket-backed DuckLake
 
-Keep the Dipper Connectors catalog network and its read-only Postgres login. Remove the
-`DIPPER_LAKE_VOLUME` line from the client's ignored `.env` and set these values there.
+To move a client that already runs, set `DIPPER_READY_QUERY` as described here, provision the reader
+file below, then follow [Switch Cube during a lake move](#switch-cube-during-a-lake-move). It changes
+the other settings for you.
+
+For a client that starts on a bucket, keep the Dipper Connectors catalog network and its read-only
+Postgres login. Remove the `DIPPER_LAKE_VOLUME` line from the client's ignored `.env` and set these values there.
 
 ```dotenv
 DUCKLAKE_DATA_PATH=s3://example-bucket/example-client/
@@ -286,6 +290,32 @@ For an existing client, change the DuckDB `driverFactory` in its own `cube.js` t
 configuration. New DuckLake clients already use this factory. The first bucket stack
 build downloads the signed DuckDB extensions. Cube starts and reads the lake offline
 from the extension registry after that build.
+
+### Switch Cube during a lake move
+
+Dipper Connectors' [lake move](../../connectors/docs/lake-move.md) switches the lake's writers and
+stops with launches paused. Before you run `lake-cutover finish`, point Cube at the new root. Run
+this from the checkout the client's Dipper runs from, `~/.dipper/releases/<version>/dipper`, so Cube
+keeps that release's configuration. If the checkout you restart clients from has a `dipper/.env`, set
+`DIPPER_ENV_FILE` to its absolute path for this command, as `pnpm client:restart` does. Give the
+client's absolute folder.
+
+```sh
+# After lake-cutover bucket: the exact prefix, and Cube's read-only settings file
+pnpm dipper host lake-reader --client /path/to/client bucket s3://example-bucket/example-client/ /srv/dipper/private/lake-reader.json
+# After lake-cutover disk: the Dipper Connectors lake volume
+pnpm dipper host lake-reader --client /path/to/client disk analytics-example_lake
+```
+
+For disk, it first opens every file in the volume from a new Cube container. If one can't be opened,
+or the volume is empty, it changes nothing: the client's `.env` and the running Cube stay as they
+were. `lake-cutover` itself compares the files' contents with the catalog. The command then sets
+`DUCKLAKE_DATA_PATH`, `DIPPER_LAKE_VOLUME` and `DIPPER_LAKE_READER_SETTINGS_HOST_PATH` in the client's
+`.env`, leaves every other line alone, recreates Cube, and waits for it to answer
+`DIPPER_READY_QUERY`. Choose a query that reads a data file, as above.
+
+If it fails, keep launches paused, correct what it names, and run the same command again. That is
+safe after any failure or a success. Run `lake-cutover finish` only once it succeeds.
 
 ### Share source credentials with Dagster
 

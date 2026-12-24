@@ -63,6 +63,9 @@ describe("dipper host", () => {
         ...["stack/client.sh", "bash", "stack/backup.sh", "--to", "/srv/b"],
       ],
     });
+    expect(await run("lake-reader", "--client", dir, "disk", "juno_lake")).toMatchObject({
+      command: [`DIPPER_CLIENT_DIR=${dir}`, "stack/lake-reader.sh", "disk", "juno_lake"],
+    });
     expect(await run("check", dir)).toMatchObject({ command: ["./check"], cwd: dir });
   });
 

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Run between Dipper Connectors lake-cutover bucket|disk and lake-cutover finish.
-# Leave launches paused on failure. Correct the settings and rerun this step.
+# `dipper host lake-reader`: points a client's Cube at the lake's new root. Run it between Dipper
+# Connectors' lake-cutover bucket|disk and lake-cutover finish. For disk, it first opens every
+# file in the volume as Cube would, and changes nothing when one fails. It then saves the three
+# settings it owns in the client's .env and recreates Cube, which must answer DIPPER_READY_QUERY.
+# Running it again repeats every step, so it also completes a switch that stopped partway.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${DIPPER_CLIENT_DIR:?Select the client repo first}"
@@ -21,26 +24,15 @@ elif [[ $# == 2 && $1 == disk && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
   DIPPER_LAKE_VOLUME=$2
   docker volume inspect "$2" >/dev/null
 else
-  echo "Usage: stack/lake-reader.sh bucket s3://bucket/prefix/ /absolute/reader.json | disk volume" >&2
+  echo "Usage: dipper host lake-reader --client <client> bucket s3://bucket/prefix/ /absolute/reader.json | disk <volume>" >&2
   exit 2
 fi
-# Validate the target with the same rules as startup before persisting it.
+# Validate the target with the same rules as startup before using it.
 stack/client.sh true
-tmp=$(mktemp "$file.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-awk '!/^(DIPPER_LAKE_VOLUME|DIPPER_LAKE_READER_SETTINGS_HOST_PATH|DUCKLAKE_DATA_PATH)=/' "$file" >"$tmp"
-printf '%s\n' "DUCKLAKE_DATA_PATH=$DUCKLAKE_DATA_PATH" \
-  "DIPPER_LAKE_VOLUME=$DIPPER_LAKE_VOLUME" \
-  "DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$DIPPER_LAKE_READER_SETTINGS_HOST_PATH" >>"$tmp"
-mv "$tmp" "$file"
-# Insert the client's Cube settings after the base and before lake overrides.
-stack/client.sh bash -s <<'UP'
-COMPOSE_FILE=${COMPOSE_FILE%%:*}:-:${COMPOSE_FILE#*:} \
-  bash stack/cube-settings.sh docker compose up -d --build --no-deps --force-recreate --wait cube
-UP
 if [[ $1 == disk ]]; then
-  # Check all restored files as the running reader, including old snapshots.
-  stack/client.sh docker compose exec -T cube node -e '
+  # Check all restored files, including old snapshots', in a new Cube container with the volume
+  # mounted. The running Cube and the client's .env stay as they are.
+  if ! stack/client.sh docker compose run --rm --no-deps -T --entrypoint node cube -e '
     const fs = require("node:fs");
     let count = 0;
     function check(dir) {
@@ -54,7 +46,33 @@ if [[ $1 == disk ]]; then
         }
       }
     }
-    check("/lake/data");
-    if (!count) throw Error("Empty lake volume");
-  '
+    try {
+      check("/lake/data");
+      if (!count) throw Error("Empty lake volume");
+    } catch (error) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    console.log("Cube can open all " + count + " files in the lake volume.");
+  ' </dev/null; then
+    echo "The restored files in $2 failed their check. Cube still uses its old settings. Keep launches paused, correct the files or their permissions, and run this again." >&2
+    exit 1
+  fi
 fi
+tmp=$(mktemp "$file.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+awk '!/^(DIPPER_LAKE_VOLUME|DIPPER_LAKE_READER_SETTINGS_HOST_PATH|DUCKLAKE_DATA_PATH)=/' "$file" >"$tmp"
+printf '%s\n' "DUCKLAKE_DATA_PATH=$DUCKLAKE_DATA_PATH" \
+  "DIPPER_LAKE_VOLUME=$DIPPER_LAKE_VOLUME" \
+  "DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$DIPPER_LAKE_READER_SETTINGS_HOST_PATH" >>"$tmp"
+mv "$tmp" "$file"
+# Insert the client's Cube settings after the base and before lake overrides.
+if ! stack/client.sh bash -s <<'UP'
+COMPOSE_FILE=${COMPOSE_FILE%%:*}:-:${COMPOSE_FILE#*:} \
+  bash stack/cube-settings.sh docker compose up -d --build --no-deps --force-recreate --wait cube
+UP
+then
+  echo "The new reader settings are saved, but Cube did not become ready with them. Keep launches paused, correct the cause, and run this again." >&2
+  exit 1
+fi
+echo "Cube reads the lake at its new root. Now run lake-cutover finish in Dipper Connectors."
