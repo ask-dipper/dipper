@@ -155,8 +155,16 @@ export const RunEvent = Type.Object({
 
 /** A run's latest log lines. */
 export const RunLog = Type.Object({
-  events: Type.Array(RunEvent, { description: "Oldest first, ending with the latest." }),
+  events: Type.Array(RunEvent, {
+    description: "Oldest first, ending with the latest unless later is true.",
+  }),
   earlier: Type.Boolean({ description: "True when the run has earlier lines than these." }),
+  later: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "The log is longer than Dipper reads, so it goes on after these lines, and the end is missing.",
+    }),
+  ),
 });
 
 export type RunEvent = Static<typeof RunEvent>;
