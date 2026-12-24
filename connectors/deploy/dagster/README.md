@@ -52,6 +52,11 @@ than the longest of these limits plus an hour
 ([ADR 0078](../../docs/adrs/0078-keep-a-week-of-ducklake-history.md)), so a
 job's limit is part of that guarantee.
 
+A failed run is not launched again unless its job opts in with a
+`dagster/max_retries` tag: loads (once, after a crash but not a failed step) and
+`dbt_docs` (twice). The definitions tests in both packages name these jobs
+([ADR 0102](../../docs/adrs/0102-retry-a-run-only-where-its-job-opts-in.md)).
+
 Jobs that share writable state declare the `analytics/exclusive-resource` run
 tag with the same value. The queued coordinator admits only one run per unique
 resource value, including named jobs launched manually, so the rule still holds

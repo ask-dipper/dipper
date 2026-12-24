@@ -133,12 +133,14 @@ def dataset_tag(dataset: str) -> dict[str, str]:
 
 
 def job_tags(resource: str, max_runtime: timedelta | None) -> dict[str, str]:
-    """Tags of a load job: in the work lane, serialized on ``resource``, never
-    retried in place (the next run resumes from saved progress) and stopped
-    after ``max_runtime``, unless that is None."""
+    """Tags of a load job: in the work lane, serialized on ``resource`` and
+    stopped after ``max_runtime``, unless that is None. A run that crashes is
+    relaunched once; one whose step failed is not, since the step has its own
+    retries and the next run resumes from saved progress (ADR 0102)."""
     tags = {
         EXCLUSIVE_RESOURCE: resource,
         **WORK_LANE,
+        "dagster/max_retries": "1",
         "dagster/retry_on_asset_or_op_failure": "false",
     }
     if max_runtime is not None:

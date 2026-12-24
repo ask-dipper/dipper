@@ -109,6 +109,7 @@ rules for implementing those choices.
 | 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
+| 0102 | [Retry a run only where its job opts in](0102-retry-a-run-only-where-its-job-opts-in.md) | Accepted |
 
 ## Convention
 

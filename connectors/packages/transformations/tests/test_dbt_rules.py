@@ -88,6 +88,5 @@ def test_a_draft_dbt_cannot_parse_fails_at_parse(tmp_path: Path) -> None:
 def test_the_rules_check_queues_in_its_own_lane_without_the_warehouse() -> None:
     tags = module.job.tags
     assert tags.get("analytics/startable") == "true"
-    assert tags.get("dagster/max_retries") == "0"
     assert tags.get("analytics/run-lane") == "rules"
     assert "analytics/uses-warehouse" not in tags

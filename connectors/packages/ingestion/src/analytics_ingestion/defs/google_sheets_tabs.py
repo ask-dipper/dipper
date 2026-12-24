@@ -100,7 +100,6 @@ job = dg.JobDefinition(
     tags={
         **startable_tags("lookup"),
         **CHECK_LANE,
-        "dagster/max_retries": "0",
         "dagster/max_runtime": str(MAX_SECONDS),
     },
 )

@@ -86,7 +86,7 @@ job = dg.JobDefinition(
     graph_def=dg.GraphDefinition(name=JOB_NAME, node_defs=[inspect_staging]),
     description="Identify the current dbt project's staging models and aliases.",
     executor_def=dg.in_process_executor,
-    tags={**RULES_LANE, "dagster/max_retries": "0", "dagster/max_runtime": "600"},
+    tags={**RULES_LANE, "dagster/max_runtime": "600"},
 )
 
 defs = dg.Definitions(jobs=[job])

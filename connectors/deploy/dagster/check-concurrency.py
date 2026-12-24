@@ -104,6 +104,11 @@ class ConcurrencyChecks(unittest.TestCase):
         admitted.update_counters_with_launched_item(other_budget)
         self.assertTrue(admitted.is_blocked(other_budget))
 
+    def test_only_a_job_that_opts_in_is_run_again(self) -> None:
+        # Enabled, so a job's own dagster/max_retries counts (ADR 0102).
+        retries = InstanceRef.from_dir(str(HOME)).settings["run_retries"]
+        self.assertEqual(retries, {"enabled": True, "max_retries": 0})
+
 
 if __name__ == "__main__":
     unittest.main()

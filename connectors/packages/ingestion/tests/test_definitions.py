@@ -1,4 +1,5 @@
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,8 @@ import analytics_ingestion
 from analytics_ingestion.definitions import defs
 from tests.source_environment import SOURCES, write_environment
 from tests.test_kit import ducklake
+
+type Tags = Mapping[str, str]
 
 CHECKS = Path(__file__).parent / "client.yaml"
 
@@ -29,11 +32,10 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     }
 
 
-def test_every_job_but_the_diagnostic_queues_in_a_lane(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A client with every source, a pipe, and lake backup and moves on, so a
-    job that only some clients have needs a lane too (ADR 0060)."""
+@pytest.fixture
+def every_job(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Tags]:
+    """Each job's tags for a client with every source, a pipe, and lake backup
+    and moves on, so a job that only some clients have is held to them too."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
     env = {
         **ducklake(tmp_path),
@@ -52,12 +54,18 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
     _ = config.write_text(
         config.read_text().replace("warehouse: snowflake", "warehouse: ducklake")
     )
+    return {job.name: job.tags or {} for job in defs().jobs or []}
 
-    # A lane and whether the run opens the warehouse are declared together.
+
+def test_every_job_but_the_diagnostic_queues_in_a_lane(
+    every_job: dict[str, Tags],
+) -> None:
+    # A lane and whether the run opens the warehouse are declared together
+    # (ADR 0060).
     keys = WORK_LANE.keys()
     lanes = {
-        job.name: {k: v for k, v in (job.tags or {}).items() if k in keys}
-        for job in defs().jobs or []
+        name: {k: v for k, v in tags.items() if k in keys}
+        for name, tags in every_job.items()
     }
 
     assert lanes.pop("scaffold_check") == {}
@@ -73,4 +81,44 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
         "pipe_helpdesk_load",
         "raw_upgrade",
     }
-    assert {name for name, tags in lanes.items() if tags != WORK_LANE} == set()
+    elsewhere = {name for name, tags in lanes.items() if tags != WORK_LANE}
+    assert not elsewhere, (
+        f"{sorted(elsewhere)}: give each job WORK_LANE, or give it CHECK_LANE or "
+        "RULES_LANE (analytics_client_config.run_tags) and name it above"
+    )
+
+
+def test_only_loads_are_ever_run_again(every_job: dict[str, Tags]) -> None:
+    # The instance relaunches no run, unless its job says so (ADR 0102): a load
+    # once, when it crashes. The backup and the jobs that delete say no
+    # themselves, whatever the instance.
+    after_a_crash = {
+        "dagster/max_retries": "1",
+        "dagster/retry_on_asset_or_op_failure": "false",
+    }
+    never = {
+        "lake_backup",
+        "lake_maintenance",
+        "raw_upgrade",
+        "source_check_drop",
+        "source_drop",
+        "source_history_trim",
+        "source_table_drop",
+    }
+    retries = {
+        name: {k: v for k, v in tags.items() if "retr" in k}
+        for name, tags in every_job.items()
+    }
+    loads = {name for name in retries if name.endswith("_load")}
+    assert {"pipe_helpdesk_load", "shopify_orders_load"} <= loads
+    assert {name: tags for name, tags in retries.items() if tags} == {
+        **dict.fromkeys(loads, after_a_crash),
+        **dict.fromkeys(never, {"dagster/max_retries": "0"}),
+    }
+
+
+def test_the_backup_age_check_soon_frees_the_rules_lane(
+    every_job: dict[str, Tags],
+) -> None:
+    # A hung storage call would hold up rules checks of drafts.
+    assert every_job["lake_backup_freshness"]["dagster/max_runtime"] == "300"

@@ -34,7 +34,9 @@ lake_backup = dg.JobDefinition(
     graph_def=dg.GraphDefinition(
         name="lake_backup", node_defs=[capture_catalog_and_files]
     ),
-    tags={**WORK_LANE, **DBT_PROJECT},
+    # A run that dies mid-backup leaves the writer fenced, so another cannot
+    # start: a person releases the hold first (docs/lake-backup.md).
+    tags={**WORK_LANE, **DBT_PROJECT, "dagster/max_retries": "0"},
     executor_def=dg.in_process_executor,
 )
 
@@ -50,7 +52,9 @@ lake_backup_freshness = dg.JobDefinition(
     ),
     # It reads only the archive's record of the latest backup, never the lake,
     # so it takes no place of a run that opens the warehouse (ADR 0060).
-    tags=RULES_LANE,
+    # A storage call that hangs would hold that lane against rules checks of
+    # drafts, so the run stops after five minutes.
+    tags={**RULES_LANE, "dagster/max_runtime": "300"},
     executor_def=dg.in_process_executor,
 )
 

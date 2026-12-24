@@ -102,9 +102,11 @@ run_monitoring:
   cancel_timeout_seconds: 60
   max_runtime_seconds: 21600
 
+# No run is launched again unless its job's own dagster/max_retries tag says
+# so: loads and dbt_docs do (ADR 0102).
 run_retries:
   enabled: true
-  max_retries: 1
+  max_retries: 0
 
 telemetry:
   enabled: false

@@ -334,7 +334,7 @@ job = dg.JobDefinition(
         "client repository mounted."
     ),
     executor_def=dg.in_process_executor,
-    tags={**startable_tags("check"), **CHECK_LANE, "dagster/max_retries": "0"},
+    tags={**startable_tags("check"), **CHECK_LANE},
 )
 
 defs = dg.Definitions(jobs=[job])

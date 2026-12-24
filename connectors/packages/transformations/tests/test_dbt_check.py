@@ -195,9 +195,8 @@ def test_a_staging_name_gets_a_namespace_dbt_accepts() -> None:
     assert namespace == "local_check_stg_petstore_pets"
 
 
-def test_dbt_check_may_be_started_by_hand_and_never_retries() -> None:
+def test_dbt_check_may_be_started_by_hand() -> None:
     assert module.job.tags.get("analytics/startable") == "true"
-    assert module.job.tags.get("dagster/max_retries") == "0"
 
 
 def _write_loaded(database: Path) -> None:

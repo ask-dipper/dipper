@@ -47,6 +47,16 @@ first whether an upgrade needs any step.
   takes turns with rules checks. Before, it had no lane and could take the place
   kept free for a rules check of a draft. Upgrade step: none.
 
+- Fix: a failed or crashed run is no longer launched again unless its job opts in
+  ([ADR 0102](docs/adrs/0102-retry-a-run-only-where-its-job-opts-in.md)). Load jobs
+  (once, after a crash) and `dbt_docs` (twice) still are. A `dbt_build` whose data
+  test fails and a `lake_backup` that crashes are not, and neither are runs and
+  backfills started from an asset, which the instance used to launch again once.
+  `lake_backup_freshness` now stops after five minutes. Upgrade step: the images
+  hold the new instance files. If you keep your own `dagster.yaml`, set
+  `run_retries` to `enabled: true` and `max_retries: 0`. Then restart the Dagster
+  webserver and daemon. Launch failed asset runs and backfills again yourself.
+
 ## 8.2.0
 
 - Pipelines moved to the `pipelines/` folder of the

@@ -126,7 +126,6 @@ job = dg.JobDefinition(
     tags={
         **WORK_LANE,
         "dagster/max_runtime": str(MAX_SECONDS),
-        "dagster/retry_on_asset_or_op_failure": "false",
     },
 )
 
