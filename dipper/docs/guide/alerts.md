@@ -56,6 +56,9 @@ problem continues, a one-time alert, or a message when things return to normal,
 ask for that in chat (for example, “Tell me when this alert clears”). Those
 options live in chat rather than the form.
 
+Changing what an alert checks, or turning it back on, starts it afresh: if the
+check is already true, it emails you at its next run.
+
 To check right now, ask Dipper to run the alert. It uses current data, keeps the run, and emails
 you if the check is true, even if it already told you. Your workspace’s developers can run your
 alert too, and see only whether it fired.

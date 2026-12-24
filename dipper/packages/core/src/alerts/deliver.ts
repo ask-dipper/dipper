@@ -6,8 +6,8 @@ import { writeMessage } from "./message.ts";
 import type { AlertMessage } from "./scheduler.ts";
 
 /**
- * A sender of alerts' messages: as plain text by email to the alert's owner. `sent` is told only the kind of message, never the alert's name, its
- * owner, or what its check found.
+ * A sender of alerts' messages: as plain text by email to the alert's owner. `sent` is told only
+ * the kind of message, never the alert's name, its owner, or what its check found.
  */
 export function alertDelivery(
   config: Config,
