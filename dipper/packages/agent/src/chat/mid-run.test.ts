@@ -10,6 +10,7 @@ import {
 import { afterAll, expect, it, onTestFinished } from "bun:test";
 import { messageText } from "../content/blocks.ts";
 import { testAgent } from "../test/fixtures.ts";
+import { ConversationNotFound } from "../errors.ts";
 import type { AgentEvent } from "../types.ts";
 
 const MAYA = "maya@acme.com";
@@ -47,12 +48,21 @@ async function open() {
   const stores = memoryStores((error) => {
     throw error;
   });
+  const writing: { before?: () => Promise<void> } = {};
   const { agent, faux } = await testAgent({
     repoDir,
     apiUrl: cube.cube.apiUrl,
     routines: stores.routines,
-    captureContext: async (email) =>
-      contextFor({ repoDir, cube: cube.cube }, email, { name: "chat" }, { stores }),
+    captureContext: async (email) => ({
+      ...(await contextFor({ repoDir, cube: cube.cube }, email, { name: "chat" }, { stores })),
+      pins: {
+        ...stores.pins,
+        pin: async (...pin) => {
+          await writing.before?.();
+          await stores.pins.pin(...pin);
+        },
+      },
+    }),
   });
   onTestFinished(async () => agent.close());
   const { id } = await agent.create(MAYA);
@@ -65,6 +75,8 @@ async function open() {
     id,
     events,
     stores,
+    /** Runs `before` as an allowed pin is about to be saved. */
+    writing,
     /** Each reply, after `before` when it is given, keeping what the AI model read for it. */
     script: (...steps: { reply: ReturnType<typeof calls>; before?: () => Promise<void> }[]) => {
       faux.setResponses(
@@ -216,4 +228,19 @@ it("tells the agent of an allowed write when the person writes instead of answer
     { type: "agent" },
   ]);
   expect(await t.cards()).toEqual([]);
+});
+
+it("starts no run in a conversation deleted while an allowed write ran", async () => {
+  const t = await open();
+  t.script({ reply: READ_RULES }, { reply: calls(PIN) }, { reply: answered("Pinned it.") });
+  await t.send("Pin Weekly sales.");
+  await t.settled();
+  const [write] = await t.cards();
+  t.writing.before = async () => {
+    await t.agent.remove(MAYA, t.id);
+  };
+  const answer = t.answer(write?.id ?? "", "Allow").catch((error: unknown) => error);
+  expect(await answer).toBeInstanceOf(ConversationNotFound);
+  expect(await t.stores.pins.list(MAYA)).toHaveLength(1);
+  expect(t.events.filter(({ type }) => type === "run_start")).toHaveLength(1);
 });

@@ -14,7 +14,13 @@ import {
 import type { Draft } from "@earendil-works/chord";
 import { QuestionsDoc } from "./questions-doc.ts";
 import { interrupted, type RunningIn } from "./running.ts";
-import type { CommandCall, OpenSet, PendingGrant, QuestionsState } from "./docs.ts";
+import {
+  InfoDoc,
+  type CommandCall,
+  type OpenSet,
+  type PendingGrant,
+  type QuestionsState,
+} from "./docs.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import type { AnswerOutcome } from "@dipper/core";
@@ -334,6 +340,10 @@ export async function finishWrite(
   ran: readonly Ran[],
 ): Promise<ReturnType<typeof ready>> {
   return conversation.commit(async (tx) => {
+    if ((await tx.doc(InfoDoc, conversation.id)).owner === "") {
+      // Deleted while the write ran: an answer would start a run in it.
+      return undefined;
+    }
     const doc = await tx.doc(QuestionsDoc, conversation.id);
     doc.running = (doc.running ?? []).filter((id) => id !== run.id);
     const ranNow = { ...doc.ran };
