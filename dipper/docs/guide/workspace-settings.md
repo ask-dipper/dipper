@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -183,6 +183,22 @@ conversations:
   for everyone.
 - **Stack:** Admins and developers can check the workspace’s Dipper and
   Pipelines versions and see whether newer Pipelines releases are available.
+
+## Change the workspace’s defaults
+
+Ask Dipper in chat to change what everyone starts with. It says what the setting
+is now, asks you to confirm and saves the change under your name:
+
+- **Admins and developers:** the first day of the week, Home’s default numbers
+  and when they refresh, the hours alerts stay quiet and which built-in skills are
+  offered.
+- **Admins:** the colors every chart uses, the
+  [AI models](#choose-ai-models-and-enter-keys) and the
+  [spending limits](#set-spending-limits).
+- **Developers:** the reporting time zone, before any source is on, and how the
+  loading service builds and keeps data.
+
+Ask “show me the workspace settings” to see them all, with who can change each.
 
 ## Troubleshooting
 

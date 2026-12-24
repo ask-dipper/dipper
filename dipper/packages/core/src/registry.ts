@@ -126,6 +126,7 @@ import { lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtRemove } from "./commands/dbt.ts";
 import { dbtEdit, dbtGet } from "./commands/dbt-edit.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
+import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
 import { dbtSnapshotGet, dbtSnapshotEdit } from "./commands/dbt-snapshot-edit.ts";
 import { dbtSnapshotDraft, dbtSnapshotRemove } from "./commands/dbt-snapshot.ts";
 import { dbtSeedEdit } from "./commands/dbt-seed-edit.ts";
@@ -151,10 +152,12 @@ import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes
 import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
-import { themeGet, themeSeriesSet } from "./commands/theme.ts";
 import { connectionList, connectionRevoke } from "./commands/connections.ts";
 import { personNameSet, whoami } from "./commands/people.ts";
 import { sessionList, sessionRevoke } from "./commands/sessions.ts";
+import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
+import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
+import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import {
   mcpChoiceSet,
   mcpLimitSet,
@@ -266,6 +269,8 @@ export const commands: readonly Command[] = [
   dbtSnapshotGet,
   dbtSnapshotEdit,
   dbtSnapshotRemove,
+  dbtProjectGet,
+  dbtProjectEdit,
   dbtSeedDraft,
   dbtSeedEdit,
   dbtSeedRemove,
@@ -341,6 +346,10 @@ export const commands: readonly Command[] = [
   exportApp,
   themeGet,
   themeSeriesSet,
+  themePaletteSet,
+  settingsList,
+  settingsGet,
+  settingsSet,
   calendarGet,
   pinAdd,
   pinRemove,
@@ -456,6 +465,8 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceSet,
+  sourceTableSet,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,

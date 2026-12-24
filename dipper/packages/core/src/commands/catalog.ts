@@ -52,7 +52,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
-    theme: "Read the client's theme.",
+    theme: "Read the workspace's chart colors, and change them.",
     view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
     home: "Read and choose the metrics and days on the person's home page, and read each one's number.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
@@ -84,7 +84,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     stack: "Say which Dipper and Pipelines versions run this workspace.",
     toolkit:
       "Say which Pipelines toolkit version the workspace runs and what newer versions change.",
-    dbt: "Draft, check, preview, publish, and remove the client's own dbt models.",
+    dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),
   ...cliTask("monitor", {
@@ -95,6 +95,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("access", {
     whoami: "Say who you are to Dipper and what you may do.",
+    settings: "Read and change every setting of the workspace.",
     access: "Read people, roles, and groups.",
     person: "Change your own name.",
     token: "Make, list, and revoke personal API tokens.",
@@ -230,6 +231,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.snapshot.edit", dbtChecks],
   ["dbt.seed.draft", dbtChecks],
   ["dbt.seed.edit", dbtChecks],
+  ["dbt.project.edit", dbtChecks],
   ["dbt.cleanup", ({ workspaceDagster, drops }) => workspaceDagster ?? drops !== undefined],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],

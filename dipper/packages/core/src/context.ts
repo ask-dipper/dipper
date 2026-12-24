@@ -50,8 +50,9 @@ const TimeOfDay = Type.String({ pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" });
 
 const RunCount = Type.Integer({ minimum: 1 });
 
-// The part of dipper.config.yaml this module reads. Other keys are allowed and ignored.
-const ClientConfigFile = Type.Object({
+// dipper.config.yaml's settings. settings.list and settings.set are made from this schema, so a key
+// added here can be read and changed by command (settings/keys.ts). Other keys are allowed and ignored.
+export const ClientConfigFile = Type.Object({
   timezone: Type.Optional(Type.String()),
   week_start: Type.Optional(Weekday),
   theme: Type.Optional(
@@ -63,11 +64,13 @@ const ClientConfigFile = Type.Object({
   home: Type.Optional(
     Type.Object(
       {
-        metrics: Type.Array(Type.String(), {
-          maxItems: HOME_METRICS,
-          uniqueItems: true,
-          description: "Home's default number tiles, such as sales.net_revenue.",
-        }),
+        metrics: Type.Optional(
+          Type.Array(Type.String(), {
+            maxItems: HOME_METRICS,
+            uniqueItems: true,
+            description: "Home's default number tiles, such as sales.net_revenue.",
+          }),
+        ),
         refresh: Type.Optional(
           Type.String({
             description:
@@ -172,7 +175,7 @@ function timeZoneOf(clientYaml: string | undefined, standalone: string | undefin
   return timezone;
 }
 
-const currentSettings = latestParsed(settingsOf);
+const currentSettings = latestParsed(clientSettingsOf);
 
 /** Reads Dipper's settings and the time zone from the client repo. Throws if invalid. */
 export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
@@ -185,10 +188,11 @@ export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
 
 /** The settings a command would write to dipper.config.yaml. Throws if Dipper couldn't read it. */
 export async function checkClientConfig(repoDir: string, text: string): Promise<ClientConfig> {
-  return settingsOf(text, await repoText(repoDir, "client.yaml"));
+  return clientSettingsOf(text, await repoText(repoDir, "client.yaml"));
 }
 
-function settingsOf(text: string, clientYaml?: string): ClientConfig {
+/** The settings the two files give together. Throws if either is invalid. */
+export function clientSettingsOf(text: string, clientYaml?: string): ClientConfig {
   const file = parseYaml(ClientConfigFile, text, "dipper.config.yaml");
   return {
     timezone: timeZoneOf(clientYaml, file.timezone),

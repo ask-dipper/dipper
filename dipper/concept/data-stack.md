@@ -210,6 +210,16 @@ What holds for models holds here unless this section says otherwise: developers 
 - **Changing one** can replace the whole file or edit one row. The preview counts the rows added, removed, and changed, and names a column whose type or `pii` decision changed.
 - **Removing one** works as a model's remove. After committing the removal, Dipper starts `dbt_model_drop` with the seed's name to delete its table.
 
+### The project's own files
+
+The client's macros, tests, `dbt_project.yml`, and `packages.yml` change the way a model does: a draft, a check, a preview, and a publish that commits as the person.
+
+- **One draft.** These files share one draft, kind `dbt.project`, since a macro and the setting it needs often change together. `dbt.project.get` lists the files and reads one. `dbt.project.edit` replaces text in one, or adds a macro or a test. A macro is taken out by replacing its text with nothing.
+- **The chat asks before saving one.** A model's draft reaches only that model. A macro reaches every model that uses it, in a check too, so the person sees the change first.
+- **A macro returns SQL text only.** dbt runs macros with the warehouse's write login, in a check's build as well. One that runs its own SQL, reads an environment variable, uses dbt's internals, or replaces a macro dbt looks up by name, such as `generate_schema_name`, is refused with the reason. So is a second statement.
+- **What stays.** The project's name, profile, databases, and hooks. A package is added by its name and version on dbt's hub, and one from a folder or git, such as Pipelines' own, stays as it is.
+- **Checked whole.** `dbt_check` builds the whole project with the draft in a scratch namespace, with every test, and only a version that passed can be published. A model that needs a new macro is drafted once the macro is published.
+
 ### Reading a snapshot or seed
 
 A staging, intermediate, or mart model reads either with `ref()`. Both are already clean, typed tables, so neither needs a staging model of its own.

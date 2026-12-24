@@ -30,6 +30,7 @@ import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { modelsWording } from "./ai-wording.ts";
 import { limitsWording } from "./limits-wording.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
+import { SETTINGS_WORDINGS } from "./settings-wording.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
 
 function timing(input: unknown) {
@@ -141,6 +142,7 @@ const dbtCleanupWording: Worded = (input) => ({
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
+  ...Object.entries(SETTINGS_WORDINGS),
   ...Object.entries(MCP_WORDINGS),
   ["home.set", homeWording],
   ["usage.limits.set", limitsWording],

@@ -46,7 +46,7 @@ interface ConfigEdited<T> {
 }
 
 /** What else a change does, with the write lock held. */
-interface Around<T> {
+export interface Around<T> {
   /** Throws to refuse the settings the edit would leave. */
   readonly check?: (after: ClientConfig, before: ClientConfig, result: T) => Promise<void>;
   /** What is kept beside the file, such as a key, changes with it. */

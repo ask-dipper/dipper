@@ -97,6 +97,16 @@ Some sources load the tables a person names: a BigQuery or Snowflake connection'
 - **Deleting a removed table's rows.** `source.table.data.remove` deletes the table a removed listing loaded: every row and kept copy, the listing of its keys where the load kept one, what the loader remembers of it, and Dagster's record of its loads. It is a second step, after `source.table.remove`, as `source.data.remove` is after `source.remove`. The chat asks first, and it can't be undone. Dipper names the table to Pipelines' `source_table_drop` job as `<source>.<connection>.<table>`, never a dataset or SQL, and answers with the run. Dipper refuses invalid table names and refuses while the source still lists the table or the base table whose keys it could hold, regardless of case, and where the source isn't on, whose data `source.data.remove` deletes whole. Pipelines refuses while a run of the source's load is queued or running. The source's other tables and other connections are untouched, and the table name is then free again. The agent offers it only when the person asks to delete the rows.
 - **A source with no list of tables.** Where the contract gives the source no `tables`, the commands say there is none to add or take out. Where Dagster has no lookup or `source_table_drop` job, they say to upgrade Pipelines.
 
+#### Changing a source's settings
+
+`source.set` changes settings of a source that is on, and `source.table.set` those of one table it lists. They are for developers and the support account. The chat asks first. Each checks the result against the shape Pipelines publishes, commits as the person, and has Dagster load the client again, or puts the settings back.
+
+- **How the next load reads** changes at any time: the project BigQuery bills, a Snowflake warehouse, the customer metafields Shopify loads, a tab's header row or left-out columns.
+- **Which data loads** changes only while nothing is loaded: a store, a project, a dataset, a table's key. New rows would otherwise mix with rows from somewhere else, so the refusal names the commands that start the source or the table over. A setting Dipper doesn't know is treated this way.
+- **What a table is** never changes: a tab's spreadsheet, its tab, and whether it keeps daily snapshots.
+- **Where history starts** only moves later here. `load.history.extend` moves it earlier and loads the days between.
+- **Refused while a run** of the source's load is queued or running. A schedule, the tables listed, and a trim's date have commands of their own.
+
 #### Google Sheets tabs
 
 A Google Sheets connection's tables are tabs. Each connection has its own key and dataset. The installed Pipelines contract names either one load for the connection (`google_sheets_<connection>_load`) or a load for each tab (`google_sheets_<connection>_<table>_load`). Each tab load inherits the connection schedule until given a schedule of its own ([Dagster conventions](../docs/dagster-conventions.md)). Only these are particular to Sheets:

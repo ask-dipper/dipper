@@ -64,6 +64,8 @@ When the repo has a Pipelines `client.yaml`, set the reporting time zone once, i
 `dipper.config.yaml`. A standalone repo such as Acme has no `client.yaml`, so it sets `timezone`
 in `dipper.config.yaml` instead.
 
+Every key below is read with `settings.list` and changed with `settings.set` ([settings](settings.md#every-setting-is-a-command)).
+
 ```yaml
 # acme-dipper/dipper.config.yaml
 timezone: America/New_York

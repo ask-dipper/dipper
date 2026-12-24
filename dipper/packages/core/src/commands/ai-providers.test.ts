@@ -327,7 +327,7 @@ describe("ai.provider.remove", () => {
     expect(await admin.run("ai.provider.remove", { id: "acme-gateway" })).toEqual(
       failed(
         "conflict",
-        "The backup model in dipper.config.yaml is one of Acme gateway's. Change models.fallback there first.",
+        "The backup model is one of Acme gateway's. Change models.fallback with settings.set first.",
       ),
     );
     expect(await admin.run("ai.provider.remove", { id: "openai" })).toMatchObject(

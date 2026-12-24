@@ -2,7 +2,7 @@
 // provider's requests go (concept/models-and-usage.md#providers-and-keys). A key goes with the
 // address it was entered for, so a change of address deletes it in the same step.
 import { isMap, isSeq, type Document } from "yaml";
-import { editClientConfig, removeIn } from "../client-config.ts";
+import { editClientConfig, removeIn, type Around } from "../client-config.ts";
 import type { Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
@@ -181,11 +181,11 @@ export const ROLE_WORDS: Readonly<Record<AiRole, string>> = {
   fallback: "backup",
 };
 
-/** Why a provider stays while the role's model is its own. Only the file names a backup model. */
+/** Why a provider stays while the role's model is its own. */
 function inUse(role: AiRole, provider: string): string {
   const word = ROLE_WORDS[role];
   return role === "fallback"
-    ? `The backup model in dipper.config.yaml is one of ${provider}'s. Change models.fallback there first.`
+    ? `The backup model is one of ${provider}'s. Change models.fallback with settings.set first.`
     : `The ${word} model is one of ${provider}'s. Choose another ${word} model first.`;
 }
 
@@ -371,6 +371,27 @@ function setThinking(doc: Document, key: string, level: AiModelsInput["thinking"
   }
 }
 
+/** What every change of `models` checks and keeps, so the limit on the host's key still holds. */
+export const aroundModels = (context: Context): Around<unknown> => ({
+  check: async (after, before) => {
+    await checkReturn(context, before, { config: after, aiKeys: context.aiKeys });
+    await holdOnLeaving(context, before, after);
+  },
+  afterWrite: async () => forgetHeldOnHost(context, await readClientConfig(context.repoDir)),
+});
+
+/** Refuses a backup model that couldn't answer, or whose cost Dipper couldn't count. */
+export async function checkBackup(
+  context: Context,
+  doc: Document,
+  config: AiConfig,
+  model: string,
+): Promise<void> {
+  await checkProviderReady(context, config, model);
+  keepDetails(doc, context, config, { model });
+  await checkPriced(context, config, model);
+}
+
 /** Turns chat on or off. On is what the file means by saying nothing. */
 function switchChat(doc: Document, enabled: boolean | undefined): void {
   if (enabled === true) {
@@ -435,11 +456,5 @@ export async function setModels(context: Context, input: AiModelsInput): Promise
     switchChat(doc, input.enabled);
     return { message: changeOf(input), result: undefined };
   };
-  await editClientConfig(context, edit, {
-    check: async (after, before) => {
-      await checkReturn(context, before, { config: after, aiKeys: context.aiKeys });
-      await holdOnLeaving(context, before, after);
-    },
-    afterWrite: async () => forgetHeldOnHost(context, await readClientConfig(context.repoDir)),
-  });
+  await editClientConfig(context, edit, aroundModels(context));
 }

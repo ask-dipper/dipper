@@ -96,7 +96,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
 - A run that fails is neither true nor false, so it never sends or clears an alert.
 - The owner hears after 3 failed runs in a row for an alert that runs more than once a day, and after 2 for a daily or slower one. The alert keeps running and recovers without a message.
 - After 7 days of nothing but failed runs, the alert pauses.
-- The workspace can change these numbers as `alerts.failures` in `dipper.config.yaml`.
+- The workspace can change these numbers as `alerts.failures` in `dipper.config.yaml`, with `settings.set`.
 
 ```yaml
 # acme-dipper/dipper.config.yaml (excerpt)

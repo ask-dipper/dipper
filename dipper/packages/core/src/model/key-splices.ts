@@ -180,5 +180,5 @@ function valueEnd(text: string, value: unknown): number {
 }
 
 export function byHand(why: string): CommandError {
-  return unreadable(`${why}. Edit it in the model by hand`);
+  return unreadable(`${why}. Change it with cube.edit, which changes the file itself`);
 }

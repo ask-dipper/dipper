@@ -114,9 +114,9 @@ async function reloaded(
  * The dataset the connection's loads write. Prefer metadata from any owned load, and refuse
  * conflicting metadata before a table guard can read the wrong dataset.
  */
-async function datasetOf(
+export async function datasetOf(
   context: Context,
-  { load, placement }: OnSource,
+  { load, placement }: Pick<OnSource, "load" | "placement">,
   owns: (job: string) => boolean,
 ): Promise<string> {
   const loads = context.loads === undefined ? [] : await context.loads.list(context.signal);

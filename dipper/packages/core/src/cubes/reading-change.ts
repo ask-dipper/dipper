@@ -61,7 +61,7 @@ function newMart(
   if (cube.sql_table === undefined || lookupsIn(cube) !== undefined) {
     throw new CommandError(
       "conflict",
-      `The ${cube.name} cube reads SQL or lookups, not one mart by its table, so its mart is changed in the client repo. Take its lookups off with cube.change first.`,
+      `The ${cube.name} cube reads SQL or lookups, not one mart by its table, so its mart isn't changed this way. Take its lookups off with cube.change first, or change its SQL with cube.edit.`,
     );
   }
   const mart = findMart(known.marts, ask.mart ?? cube.sql_table.split(".").at(-1) ?? "");
@@ -155,7 +155,7 @@ export async function planReading(
   if (mart === undefined) {
     throw new CommandError(
       "conflict",
-      `The ${home.cube.name} cube doesn't read a dbt mart Dipper knows, so its key is changed in the client repo.`,
+      `The ${home.cube.name} cube doesn't read a dbt mart Dipper knows, so its key is changed with cube.edit, which changes the file itself.`,
     );
   }
   const keyed = changeKey({
