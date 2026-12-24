@@ -1,0 +1,72 @@
+// What Dipper reads from a function's source without running it: what it says it does, how to call
+// it, which functions it uses, and whether it reads through commands. Python itself checks the rest
+// in the sandbox (dipper_data_core.functions.runtime).
+
+/** What function.list says of a function. */
+export interface Described {
+  /** The docstring's first line. */
+  readonly summary: string;
+  readonly description: string;
+  /** Such as run(data: pd.DataFrame, value: str). */
+  readonly signature: string;
+}
+
+const DOCSTRING = /^(?:\s|#[^\n]*\n)*[rR]?("""|''')([\s\S]*?)\1/;
+const RUN = /^def run\s*\(/m;
+
+/** One piece of Python at a time: a whole string, a comment, or a character. */
+const PIECE = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*|[^]/g;
+
+/** What is inside the bracket before `start`, without its comments. */
+function toClosing(source: string, start: number): string | undefined {
+  let depth = 1;
+  let inside = "";
+  for (const [piece] of source.slice(start).matchAll(PIECE)) {
+    if ("([{".includes(piece)) {
+      depth += 1;
+    } else if (")]}".includes(piece)) {
+      depth -= 1;
+    }
+    if (depth === 0) {
+      return inside;
+    }
+    inside += piece.startsWith("#") ? "" : piece;
+  }
+  return undefined;
+}
+
+/** What the source says of itself, or what it leaves out. */
+export function describeSource(source: string): Described | { readonly problems: string[] } {
+  const text = DOCSTRING.exec(source)?.[2]?.trim() ?? "";
+  const run = RUN.exec(source);
+  const args = run === null ? undefined : toClosing(source, run.index + run[0].length);
+  const problems = [
+    ...(text === "" ? ["Open the file with a docstring that says what the function does."] : []),
+    ...(args === undefined ? ["Define the function as def run(...) at the top level."] : []),
+  ];
+  if (args === undefined || problems.length > 0) {
+    return { problems };
+  }
+  const inside = args.replaceAll(/\s+/g, " ").trim().replace(/,$/, "");
+  return {
+    summary: (text.split(/\n\s*\n/)[0] ?? text).replaceAll(/\s+/g, " "),
+    description: text,
+    signature: `run(${inside})`,
+  };
+}
+
+/** The functions the source uses, whose names it writes out in dipper.function("..."). */
+export function usesOf(source: string): string[] {
+  const found = source.matchAll(
+    /\bfunction\(\s*(["'])((?:builtins|workspace|apps)\.[A-Za-z0-9_.-]+)\1/g,
+  );
+  return [...new Set([...found].map((match) => match[2] ?? ""))];
+}
+
+/** Whether the source runs commands, so its run needs Dipper to answer them. */
+export function readsCommands(source: string): boolean {
+  return (
+    /\bdipper\s*\.\s*(?:query|call)\b/.test(source) ||
+    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call)\b/m.test(source)
+  );
+}

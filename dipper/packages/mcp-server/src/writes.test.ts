@@ -152,7 +152,7 @@ describe("permission-aware command discovery", () => {
     expect(text).toContain("## Available commands");
     expect(text).toContain("mart.get(name)");
     expect(text).toContain("warehouse.query(sql)");
-    expect(text).not.toContain("stats.trend");
+    expect(text).not.toContain("function.run");
     expect(text).not.toContain("dbt.draft");
     expect(text).not.toContain("load.list");
   });

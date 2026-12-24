@@ -12,7 +12,7 @@ acme = [
     "duckdb==1.5.6",
     "pydantic==2.14.2",
 ]
-# What code runs get beside the statistics libraries (stack/sandbox/Dockerfile).
+# What code runs get beside the libraries Dipper's functions use (stack/sandbox/Dockerfile).
 sandbox = ["duckdb==1.5.6"]
 dev = [
     { include-group = "acme" },
@@ -21,6 +21,7 @@ dev = [
     "pytest-socket",
     "pytest-xdist==3.8.0",
     "ruff",
+    "pandas-stubs==3.1.0.261029",
     "scipy-stubs==1.18.1.1",
 ]
 

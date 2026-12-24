@@ -63,14 +63,43 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
     : comparedSql(ranges, context, sql, counted);
 }
 
+/** One date range's rows, or the whole query's when it compares none. */
+export interface RangeRows {
+  readonly range: string | DateRange | undefined;
+  /** What the range's rows say in the compareDateRange column. Unset when nothing is compared. */
+  readonly label?: string;
+  readonly query: LoadQuery;
+  readonly result: QueryResult;
+}
+
+/**
+ * Every row of a query, up to `most` across its date ranges, for code that needs them all. A result
+ * with more is marked truncated.
+ */
+export async function everyRow(input: Query, context: Context, most: number): Promise<RangeRows[]> {
+  const query = await withCalendarSwitch(input, context);
+  const budget = { remaining: most };
+  const read = async (range?: DateRange): Promise<RangeRows> => {
+    const each = withoutCompare(query, range);
+    const result = await loadForSql(context.cube, requestFor(context, each), { budget });
+    return {
+      range: range ?? query.timeDimensions?.find((time) => time.dateRange !== undefined)?.dateRange,
+      ...(range === undefined ? {} : { label: rangeName(range) }),
+      query: each,
+      result,
+    };
+  };
+  return hasCompare(query) ? Promise.all(checkedRanges(query).map(read)) : [await read()];
+}
+
 function callerOf({ person, signal }: Context): SqlCaller {
   return { owner: person.email, signal };
 }
 
-type Query = Omit<QueryInput, "sql" | "total">;
+export type Query = Omit<QueryInput, "sql" | "total">;
 
 /** The column that says each row's range when a query compares date ranges. */
-const RANGE_COLUMN = "compareDateRange";
+export const RANGE_COLUMN = "compareDateRange";
 
 function hasCompare(query: Query): boolean {
   return (query.timeDimensions ?? []).some((time) => time.compareDateRange !== undefined);
@@ -100,7 +129,9 @@ interface LoadedRange {
   readonly result: QueryResult;
 }
 
-function rangeColumns(input: Pick<QueryResult, "columns"> | undefined): QueryResult["columns"] {
+export function rangeColumns(
+  input: Pick<QueryResult, "columns"> | undefined,
+): QueryResult["columns"] {
   return [{ name: RANGE_COLUMN, title: "Date range", type: "string" }, ...(input?.columns ?? [])];
 }
 

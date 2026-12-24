@@ -107,14 +107,14 @@ it("shows what a script found and every picture it brought back, and counts the 
       type: "tool_result",
       callId: "s",
       ok: true,
-      analyses: ["Orders grew.", "Returns fell."].map((verdict) => ({
+      analyses: ["Orders grew.", "Returns fell."].map((summary) => ({
         label: "Analysis" as const,
-        verdict,
-        strength: { label: "Change", value: 3, p_value: null },
-        confidence: { label: "Clear trend", value: null, p_value: 0.001 },
-        method: { name: "Mann-Kendall", points: 8, settings: {}, notes: [] },
+        function: "builtins.stats.trend",
+        summary,
         warnings: [],
-        table: { columns: [], rows: [], truncated: false },
+        values: {},
+        tables: {},
+        ms: 3,
       })),
       analysesLeftOut: 2,
       images: [

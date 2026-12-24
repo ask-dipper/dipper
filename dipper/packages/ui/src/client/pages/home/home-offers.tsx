@@ -105,7 +105,7 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     doneOnPress: true,
   },
   "mcp-servers": {
-    title: "Use Gmail, Gorgias or Shopify in chat",
+    title: "Use your other services in chat",
     about: "Add a service your team uses, and say which of its tools run or ask first.",
     icon: PlugIcon,
     action: "Open MCP servers",

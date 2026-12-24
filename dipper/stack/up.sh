@@ -6,7 +6,7 @@
 # demo already runs.
 set -euo pipefail
 
-# The image each code run and statistics call starts from (concept/sandbox.md). Nothing runs from
+# The image each code run and function starts from (concept/sandbox.md). Nothing runs from
 # it until code.run or a stats command.
 build_sandbox() {
   docker build "$@" --tag "$DIPPER_SANDBOX_IMAGE" --file stack/sandbox/Dockerfile .

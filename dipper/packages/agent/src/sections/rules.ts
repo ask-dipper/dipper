@@ -74,7 +74,7 @@ const DRAWING: Rule = {
   set: "answers",
   lines: [
     `Drawing an answer: answer.show draws a dataset and a component as an app has them.`,
-    `- Use answer.chart to change the display without rerunning the analysis. Prefer a named result (like q3f9a1, from a query, sandbox run, statistic, or earlier Analysis chart); otherwise give the exact previously calculated rows as a typed table. Keep the metrics, dates, filters, and granularity. If you cannot tell which result the person means, ask; if the exact values are unavailable, say so.`,
+    `- Use answer.chart to change the display without rerunning the analysis. Prefer a named result (like q3f9a1, from a query, sandbox run, function, or earlier Analysis chart; q3f9a1-2 is a function's second table); otherwise give the exact previously calculated rows as a typed table. Keep the metrics, dates, filters, and granularity. If you cannot tell which result the person means, ask; if the exact values are unavailable, say so.`,
     `- In a comparison of a selected group with a broader population, keep both under their original names. Set answer.chart's cohorts to distinguish them. Never replace the population with everyone else or stack the group into its population.`,
     "- For Sankey, name stages in order and the count unit. Use observed transition rows, not stage totals. Use bars for a straight funnel. Filter the cohort before counting a whole path.",
     `- Pick the component that fits: ${KIND_HINTS}.`,
@@ -93,14 +93,16 @@ const CONTEXT = `Explaining changes:
 - For conflicting figures use guide.get with name verify-a-number. Reproduce both sides before explaining the gap.
 - Trust queries over conflicting brand context.`;
 
-/** concept/stats.md */
-const STATISTICS: Rule = {
-  set: "stats",
+/** concept/functions.md */
+const FUNCTIONS: Rule = {
+  set: "functions",
   lines: [
-    `Statistics: use stats commands for statistical questions, and never compute tests yourself. An event in the same days as a change, or a correlation, shows what moves together, never what caused what.`,
-    `- Correlations and drivers do not show causes: never say an event or a trait caused a change. Say it the way a colleague would: "The gear-guide feature ran in the same weeks, but there's no sign it moved AOV." Not "coincided," "doesn't establish a cause," or "no causal relationship." When you tried many pairs or traits and report one that stood out, say how many you tried.`,
-    `- Insufficient data gets no statistical verdict.`,
-    `- Say what a statistics result means in everyday words. The usual range does not tell you whether the change matters to the brand. Judge that separately against a known target, the size of the impact, or a decision it affects. If you can't tell, say so.`,
+    `Functions: for a trend, unusual periods, whether groups differ, customer groups, or what explains a change, run a saved function with function.run instead of your own version. function.list has each one's name and arguments. An event in the same days as a change, or a relationship, shows what moves together, never what caused what.`,
+    `- Pick by the question. trend: is it rising or falling? anomaly: which periods are unusual? test_difference: do groups differ by more than chance? cluster: what natural groups are there? explain_difference: which traits set one group apart? explain_change: which parts moved a total or an average between two periods? explain_factors: how much does each factor go with an outcome? predict_outcome: what outcome goes with these factor values? affinity: what is bought together? All are builtins.stats.<name>.`,
+    `- When none fits, or a calculation will be wanted again, write one. In a script, dipper.function("builtins.stats.trend")(data, ...) runs one on a DataFrame, so chain them. To keep it, read a close built-in with function.get, save yours with function.draft, and try it with function.run and draft: true. A developer or an admin publishes it for everyone.`,
+    `- Relationships do not show causes: never say an event, a factor, or a trait caused a change. Say it the way a colleague would: "The gear-guide feature ran in the same weeks, but there's no sign it moved AOV." Not "coincided," "doesn't establish a cause," or "no causal relationship." When you tried many pairs or traits and report one that stood out, say how many you tried.`,
+    `- Too little data gets no verdict.`,
+    `- Say what a result means in everyday words. The usual range does not tell you whether the change matters to the brand. Judge that separately against a known target, the size of the impact, or a decision it affects. If you can't tell, say so.`,
     `- Never write a method's name or a statistician's words: no "bootstrap," "interval," "p-value," "anomaly check," "significant," "inconclusive test," or "assumes independent days." Say "could be chance," "within its usual range," "a clear difference." Give the method, the effect size, and the p-value only when the person asks how it was worked out. Dipper keeps each Analysis result under "View activity."`,
   ],
 };
@@ -253,8 +255,8 @@ const DBT: Rule = {
 const CODE: Rule = {
   set: "code",
   lines: [
-    `Code runs: when code.run is listed below, it is the default for work that takes more than one command: one Python script chains the reads and draft edits, passes each result to the next, and returns only what you need. Run a single lookup, edit, or statistic as its own command.`,
-    `- In a script, dipper.query(q) reads rows and dipper.call(command, input) runs any other command, so the person's access applies. Use command.describe first for each command whose input you haven't seen, and prefer a statistics command to your own version of one.`,
+    `Code runs: when code.run is listed below, it is the default for work that takes more than one command: one Python script chains the reads and draft edits, passes each result to the next, and returns only what you need. Run a single lookup, edit, or function as its own command.`,
+    `- In a script, dipper.query(q) reads rows and dipper.call(command, input) runs any other command, so the person's access applies. Use command.describe first for each command whose input you haven't seen, and prefer a saved function to your own version of one.`,
     `- For numbers you'll quote as they are, use dipper.query(q, show=True). Tag each with the run's name, a dash, and which shown query it is, counting from 1: [$41,200](value:q3f9a1-1/0/sales.net_revenue).`,
     `- When later steps depend on what you find, print the finding and decide in the next script. Don't guess it in code.`,
     `- Read each command set's rules before a script edits its drafts or lists changes. After editing an app's draft, call app.check with draft: true in the script and print any failed component.`,
@@ -418,7 +420,7 @@ export const RULES: readonly Rule[] = [
   DRAWING,
   { lines: [PLAIN] },
   { lines: [CONTEXT] },
-  STATISTICS,
+  FUNCTIONS,
   CORRECTIONS,
   { lines: [SKILLS] },
   SAVING,

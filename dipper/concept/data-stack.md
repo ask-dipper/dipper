@@ -262,4 +262,4 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 
 ## Python/TS boundary
 
-The TypeScript core never imports Python. Python runs only in the [sandbox](sandbox.md): a code run, or a [statistics](statistics.md#runtime) command, which hands its query results to a fixed method there. Neither has warehouse access.
+The TypeScript core never imports Python. Python runs only in the [sandbox](sandbox.md): a code run, or a [function](functions.md#a-run), which Dipper hands its query results. Neither has warehouse access.

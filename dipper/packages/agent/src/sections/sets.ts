@@ -17,7 +17,7 @@ interface CommandSet {
 const COMMAND_SETS: readonly CommandSet[] = [
   { name: "query", groups: ["query"] },
   { name: "answers", groups: ["answer"] },
-  { name: "stats", groups: ["stats"] },
+  { name: "functions", groups: ["function"] },
   {
     name: "model",
     groups: [

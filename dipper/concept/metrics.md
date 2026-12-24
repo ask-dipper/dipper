@@ -94,7 +94,7 @@ Roles are described in [access](access.md#roles).
 - A join between two cubes is added and removed from Dipper ([Joining cubes](#joining-cubes)).
 - Anything else in the Cube model, such as a pre-aggregation, or any other change to a metric that is there, is edited in the client repo. That is changing ([Changing the model](#changing-the-model)).
 - **Below the Cube model.** Nobody edits dbt from Dipper. Dipper reads the dbt project's YAML to say what marts there are, and changes nothing in it.
-- The Cube model template ships the starter metrics and `terms.yml`. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for `stats.cluster` and `stats.drivers` ([statistics](statistics.md#input)).
+- The Cube model template ships the starter metrics and `terms.yml`. It also ships a `customers` cube, one row per customer with the hashed customer key and traits such as order count and first-order channel, for grouping customers ([statistics](statistics.md)).
 - Definitions load at startup and after each publish, like apps.
 
 ## Adding a metric

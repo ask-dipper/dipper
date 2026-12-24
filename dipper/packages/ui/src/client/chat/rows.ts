@@ -1,7 +1,7 @@
 // A conversation as the rows the chat draws: the person's messages, the agent's answers, the
 // commands it ran folded into one line per reply, and one progress line while it works.
 import type {
-  AnalysisResult,
+  FunctionResult,
   CubePreviewResult,
   DraftPreview,
   KeyForm,
@@ -78,8 +78,8 @@ export type Row =
   | {
       readonly kind: "steps";
       readonly steps: readonly Step[];
-      /** What the statistics commands among the steps found. The answer says it in words. */
-      readonly analyses?: readonly AnalysisResult[];
+      /** What the functions among the steps found. The answer says it in words. */
+      readonly analyses?: readonly FunctionResult[];
       /** How many more a script found, whose cards were left out. */
       readonly analysesLeftOut?: number;
       /** The code runs among the steps: each script and what it returned. */
@@ -106,12 +106,12 @@ export type Row =
 interface Activity {
   kind: "steps";
   steps: Step[];
-  analyses?: AnalysisResult[];
+  analyses?: FunctionResult[];
   analysesLeftOut?: number;
   scripts?: Script[];
 }
 
-/** Adds a statistic's card, or those of the statistics a script ran. */
+/** Adds a function's card, or those of the functions a script ran. */
 function addAnalyses(
   activity: Activity,
   { analysis, analyses = [], analysesLeftOut }: Readonly<ToolDisplay>,

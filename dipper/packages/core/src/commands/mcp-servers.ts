@@ -95,7 +95,7 @@ function clientFor(
 export const mcpList = defineCommand({
   name: "mcp.list",
   description:
-    "Lists the MCP servers the workspace added, such as Gorgias or Gmail, whether you are signed in to each, and what the workspace and you allow their tools to do.",
+    "Lists the MCP servers the workspace added, such as a helpdesk or a mailbox, whether you are signed in to each, and what the workspace and you allow their tools to do.",
   guidance:
     "Read it to see which outside tools this person can use now. A server whose status is sign_in needs them to sign in as themselves in Settings, MCP sign-ins: say so and link to /settings/mcp.",
   input: NOTHING,
@@ -130,12 +130,12 @@ export const mcpList = defineCommand({
 const Title = Type.String({
   pattern: ONE_LINE,
   maxLength: 60,
-  description: "The name people see, such as Gorgias.",
+  description: "The name people see, such as Helpdesk.",
 });
 const Url = Type.String({
   pattern: "^[!-~]+$",
   maxLength: 500,
-  description: "The server's https address, such as https://mcp.gorgias.com/mcp.",
+  description: "The server's https address, such as https://mcp.example.com/mcp.",
 });
 const Scopes = Type.Array(Type.String({ pattern: "^\\S+$" }), {
   maxItems: 100,
@@ -281,7 +281,7 @@ export const mcpLimitSet = defineCommand({
     "Sets what an MCP server's tools may do for everyone: run without asking, ask first, or never run. One setting covers the tools that only read and one covers the rest, and single tools can differ. The setting holds everywhere, routines included.",
   guidance:
     "To turn off a server's write tools, set changes to never. Use tools only for ones that should differ from their group, by the exact names mcp.tool.find gives. Say which tools a change affects before asking.",
-  example: { server: "gorgias", changes: "never" },
+  example: { server: "helpdesk", changes: "never" },
   input: Type.Object({ server: McpServerId, ...McpUsesChange }, { additionalProperties: false }),
   output: McpChanged,
   effects: "write",
@@ -317,7 +317,7 @@ export const mcpChoiceSet = defineCommand({
   name: "mcp.choice.set",
   description:
     "Sets what an MCP server's tools may do in your own chats and routines, within the workspace's limits. The stricter of the two applies.",
-  example: { server: "gmail", reads: "ask" },
+  example: { server: "helpdesk", reads: "ask" },
   input: Type.Object({ server: McpServerId, ...McpChoiceChange }, { additionalProperties: false }),
   output: McpChanged,
   effects: "write",

@@ -65,6 +65,16 @@ export async function listDrafts<D extends Definition>(
   return storeOf(drafts.store(context)).list();
 }
 
+/** What someone hears of a draft that isn't there, or that they may not see. */
+export const missingDraft = (
+  drafts: Pick<Drafts<object>, "command" | "noun">,
+  name: string,
+): CommandError =>
+  new CommandError(
+    "not_found",
+    `There is no draft of ${name}. Draft it with ${drafts.command ?? `${drafts.noun}.draft`}, or see the drafts with draft.list.`,
+  );
+
 /** The draft kept by this name. Throws not_found when there is none. */
 export async function readDraft<D extends Definition>(
   drafts: Drafts<D>,
@@ -73,10 +83,7 @@ export async function readDraft<D extends Definition>(
 ): Promise<Kept<D>> {
   const { version, draft } = await storeOf(drafts.store(context)).get(name);
   if (draft === undefined) {
-    throw new CommandError(
-      "not_found",
-      `There is no draft of ${name}. Draft it with ${drafts.command ?? `${drafts.noun}.draft`}, or see the drafts with draft.list.`,
-    );
+    throw missingDraft(drafts, name);
   }
   return { ...draft, version };
 }

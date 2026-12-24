@@ -1,6 +1,6 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
-// events.yaml, mcp.yaml, context.md, skills, and the Cube model's dates.
+// events.yaml, mcp.yaml, context.md, skills, functions, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
@@ -19,6 +19,7 @@ import type { Repo } from "./repo/validation.ts";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./repo/brand-context.ts";
 import { scopeProblems } from "./events/scope.ts";
 import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
+import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
 import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
@@ -50,6 +51,7 @@ export async function validateRepo(
     validateMcp(config.repoDir),
     validateBrandContext(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
+    validateFunctions(config.repoDir),
     dateWarnings(config.repoDir, zone),
     viewReports(config.repoDir),
   ]);

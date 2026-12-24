@@ -33,14 +33,14 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 - **Scope** is optional and names values of shared dimensions ([metrics](metrics.md#dimensions)), so a wholesale price change isn't offered as context for an online dip. Validation checks that each dimension and value exists. An event without a scope applies to the whole brand.
 - **Who.** Editors add, change, and remove events from the chat or the CLI, with no approval, like terms, since an event changes no number (`event.list`, `event.preview`, `event.publish`, `event.remove`). Each change commits like a publish. Viewers can read every event their groups allow.
 - **Access.** An event can name groups with the same `access` field as an app ([access](access.md#what-groups-and-scopes-control)), for something like an unannounced launch. Without it, everyone can see the event.
-- **Read from the file.** Chart markers and the [statistics](statistics.md) commands read `events.yaml` through `event.list`, so a new event shows at once.
+- **Read from the file.** Chart markers and the agent read `events.yaml` through `event.list`, so a new event shows at once.
 - **Starter kit:** no events. A new brand starts with an empty file.
 
 ### What uses them
 
 - **Charts.** Line, bar, and stacked bar charts over time in apps and chat can mark events in range, with the title on hover. Pointing at a marker opens the chart's tooltip for that bucket with its events listed, as scrubbing to it does. The tooltip also lists events close by under **Nearby**, with their dates, and the chart draws those markers darker: events one bucket away, or on a crowded chart within a marker's width. It says only that an event is near, never that it caused a change. A tooltip lists up to three events and counts the rest; selecting a point on a line [to ask about it](chat.md#ask-about-a-bar-or-a-line-point) lists them all, with their links. Tapping a marker shows its events too, and with a keyboard the markers are one tab stop with arrow keys between them. When several events fall in one bucket, the marker shows their count, and hovering it fans them out below the marker, each with its own title. Each component turns markers on or off, and they're off by default where a chart has no time axis.
-- **Statistics.** `stats.anomaly` lists the events that overlap each unusual point, and `stats.compare` can line up periods by event, such as this year's Black Friday sale against last year's ([statistics](statistics.md)).
-- **The agent** reads events in the date range it's looking at. Its instructions say an event coincided with a change, never that it caused one, unless a statistics command tested it.
+- **Functions.** The agent checks events for the periods a [function](statistics.md) finds unusual, and queries an event's dates to compare it with another, such as this year's Black Friday sale against last year's.
+- **The agent** reads events in the date range it's looking at. Its instructions say an event coincided with a change, never that it caused one, since a function never shows a cause either.
 - **External MCP** returns events through `run_read_command`, so Claude and ChatGPT see the same context.
 
 ## Brand context

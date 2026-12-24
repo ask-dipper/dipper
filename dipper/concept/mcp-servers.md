@@ -1,6 +1,6 @@
 # MCP servers
 
-People connect outside services, such as Shopify, Gorgias, or Gmail, to Dipper's chat. Each runs an MCP server, a web address that offers tools, such as "search tickets" or "create a draft". A developer or an admin adds the server, and the chat can then call its tools as the person who asked, within the limits the workspace sets.
+People connect outside services, such as a helpdesk, a mailbox, or a project tracker, to Dipper's chat. Each runs an MCP server, a web address that offers tools, such as "search tickets" or "create a draft". A developer or an admin adds the server, and the chat can then call its tools as the person who asked, within the limits the workspace sets.
 
 - **It is not a way to load data.** What a tool answers goes to the chat and nowhere else. It never reaches the warehouse, the Cube model, or an app. Numbers over time come from a [connector](connectors.md) and a metric, and the agent is told to use those first.
 - **It is not Dipper's own MCP server.** Claude and ChatGPT reach Dipper through the [external MCP](external-mcp.md) at `/mcp`. In this spec, "MCP server" always means an outside one that Dipper's chat uses, and "external MCP" is always Dipper's own.
@@ -11,22 +11,22 @@ People connect outside services, such as Shopify, Gorgias, or Gmail, to Dipper's
 
 ```yaml
 # acme-dipper/mcp.yaml
-gorgias:
-  title: Gorgias
-  url: https://mcp.gorgias.com/mcp
+helpdesk:
+  title: Helpdesk
+  url: https://mcp.helpdesk.example/mcp
   sign_in: person
   reads: allow
   changes: ask
   tools:
     create_message: never
-gmail:
-  title: Gmail
-  url: https://gmailmcp.googleapis.com/mcp/v1self
+mail:
+  title: Team mail
+  url: https://mcp.mail.example/mcp
   sign_in: person
   scopes:
-    - https://www.googleapis.com/auth/gmail.readonly
-    - https://www.googleapis.com/auth/gmail.compose
-  client_id: 1234567890-example.apps.googleusercontent.com
+    - mail.read
+    - mail.draft
+  client_id: example-client-id
   reads: allow
   changes: ask
 warehouse-robot:
@@ -54,7 +54,7 @@ Developers and admins add, change, and remove servers in Settings → MCP server
 
 Settings shows each server's own icon beside its name. Dipper looks for one in this order:
 
-1. The icons the server gives through MCP, as Shopify and Gorgias do.
+1. The icons the server gives through MCP.
 2. The icon of the website behind it, from its usual address or named by its front page. For a server Dipper doesn't know, that is the website the server names, or else the server's own host and the one above it.
 3. A plain tile, when neither has one.
 
