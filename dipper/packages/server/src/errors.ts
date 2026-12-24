@@ -14,6 +14,15 @@ const Exposed = Type.Object({
   type: Type.Optional(Type.String()),
 });
 
+/**
+ * An address with a broken percent escape, such as /%ff. Express's router gives the error a status
+ * but doesn't mark it for the caller. A URIError with no status is Dipper's own bug.
+ */
+const BadAddress = Type.Refine(
+  Type.Object({ status: Type.Literal(400), type: Type.Optional(Type.String()) }),
+  (error) => error instanceof URIError,
+);
+
 function rejection(status: number, kind: string | undefined): string {
   if (status === 413) {
     return "The request body is too large.";
@@ -47,7 +56,7 @@ export function answerError(
     response.destroy();
     return;
   }
-  if (!Value.Check(Exposed, error)) {
+  if (!Value.Check(Exposed, error) && !Value.Check(BadAddress, error)) {
     answerCrash(response, errorName(error));
     return;
   }
