@@ -1,6 +1,6 @@
 // The Notebook page: the editor, and what floats over it at the caret. Those are the formatting
 // bar over a selection, the `@` metric picker, and the menu of a live metric.
-import { parseMetricToken } from "@dipper/core/browser";
+import { parseMetricToken, planInlineMetric } from "@dipper/core/browser";
 import { EditorContent, useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { BoldIcon, CodeIcon, ItalicIcon, type LucideIcon } from "lucide-react";
@@ -19,7 +19,7 @@ import { BlockTools, type BlockToolsProps, type DocumentEditing } from "./block-
 import { ASK_ROOM } from "./document-decorations.ts";
 import { insertMetric } from "./document-edits.ts";
 import { blockOf, metricToken } from "./document-schema.ts";
-import { planInlineMetric, resolveInlineMetric } from "./inline-metrics.ts";
+import { resolveInlineMetric } from "./inline-metrics.ts";
 import { MetricChipMenu, MetricPicker } from "./metric-picker.tsx";
 
 interface Position {

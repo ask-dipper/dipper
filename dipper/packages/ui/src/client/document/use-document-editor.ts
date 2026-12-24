@@ -1,6 +1,13 @@
 // The Notebook editor of one document: the Tiptap editor, its saves, and what its menus do.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import { parseMetricToken, type App, type AppOp, type DocumentBlock } from "@dipper/core/browser";
+import {
+  newBlockId,
+  parseMetricToken,
+  planComponentCopy,
+  type App,
+  type AppOp,
+  type DocumentBlock,
+} from "@dipper/core/browser";
 import { Dropcursor, UndoRedo } from "@tiptap/extensions";
 import { isHistoryTransaction, undoNoScroll } from "@tiptap/pm/history";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
@@ -10,8 +17,6 @@ import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import { usePage } from "../page.ts";
 import type { BlockMenuState, DocumentEditing } from "./block-tools.tsx";
-import { newBlockId } from "./blocks.ts";
-import { planComponentCopy } from "./copy-component.ts";
 import {
   FROM_SERVER,
   dropBlock,
@@ -273,10 +278,12 @@ function useImport(
       if (after === undefined) {
         return;
       }
-      const targetBlocks = blocksOf(editor.state.doc);
-      const plan = planComponentCopy({ targetApp: app, targetBlocks, sourceApp, component });
+      // component.copy plans with the same function. The page sends the ops themselves, so that its
+      // save holds the copy together with what else was typed.
+      const plan = planComponentCopy({ targetApp: app, sourceApp, component });
+      const block = { id: newBlockId(), type: "component", component: plan.component } as const;
       saveWith(plan.ops, () => {
-        editor.view.dispatch(insertBlock(editor.state, after, plan.block));
+        editor.view.dispatch(insertBlock(editor.state, after, block));
       });
       refocus(editor);
     },

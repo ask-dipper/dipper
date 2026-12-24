@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
+import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
+import { matching } from "../test/matching.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -89,6 +91,38 @@ describe("app.custom.bundle", () => {
   it("returns not_set_up when no bundler is wired on context", async () => {
     const res = await repo.run("sam@acme.com", "app.custom.bundle", { app: "margin-lab" });
     expect(res).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+  });
+});
+
+describe("app.custom.check", () => {
+  const checked = async (bundleCustomApp?: CustomBundler) =>
+    runCommand(
+      "app.custom.check",
+      { app: "margin-lab" },
+      { ...repo.as("omar@acme.com"), bundleCustomApp },
+    );
+
+  it("compiles the code where this process can", async () => {
+    expect(await checked(stubBundler)).toMatchObject({
+      ok: true,
+      result: { ok: true, compiled: true, problems: [] },
+    });
+  });
+
+  it("reports a compile error as a problem", async () => {
+    const broken: CustomBundler = async () =>
+      Promise.reject(new CommandError("invalid_input", "Custom app failed to compile: line 2."));
+    expect(await checked(broken)).toMatchObject({
+      ok: true,
+      result: { ok: false, compiled: false, problems: ["Custom app failed to compile: line 2."] },
+    });
+  });
+
+  it("says when it can't compile, so a pass isn't taken for a compile", async () => {
+    expect(await checked()).toMatchObject({
+      ok: true,
+      result: { compiled: false, notCompiled: matching(/ran without it/u) },
+    });
   });
 });
 

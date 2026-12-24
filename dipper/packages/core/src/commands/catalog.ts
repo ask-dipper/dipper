@@ -72,6 +72,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
     context: "Read and update the brand context file, context.md.",
+    workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
   ...cliTask("connect", {

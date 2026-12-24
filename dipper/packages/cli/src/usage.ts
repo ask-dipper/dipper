@@ -20,6 +20,7 @@ export const USAGE = `Usage:
   dipper mcp.call <JSON> [--confirm]    confirm one outside tool call set to Ask first
   dipper mcp
   dipper mcp --as <email> [--profile analyst|developer] [--read-only]
+  dipper host <verb> [...]              in a checkout on the stack machine
   dipper validate
   dipper feedback-review [--days <days>]
   dipper --version

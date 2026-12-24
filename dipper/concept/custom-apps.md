@@ -111,7 +111,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - Server-bundled React/TS/CSS runtime with a [broad list of packages](custom-code.md) (Dipper tokens optional) inside a strict no-network sandboxed iframe.
 - Governed Cube reads (`dipper.query`, `dipper.dataset`), personal preferences, shared typed operational tables in Postgres, and chat queries over those tables.
 - On-demand Python functions (`dipper.python.run`) with bounded payloads and cancellation.
-- Automated pre-publish checks, capability diffs, additive migrations, data-preserving code rollback, and host-owned confirmation dialogs for allowlisted commands.
+- Automated pre-publish checks, which compile the code where Dipper can and say so where it can't, capability diffs, additive migrations, data-preserving code rollback, and host-owned confirmation dialogs for allowlisted commands.
 - Acceptance bar: a person on Acme builds a stateful tool (such as a retention CRM or scenario lab) themselves through chat; two people save shared records; a colleague edits and publishes v2, then reverts code to v1 without losing records; a restricted viewer sees only permitted rows and masked PII; outbound network requests are blocked.
 
 **Deferred beyond v1:**

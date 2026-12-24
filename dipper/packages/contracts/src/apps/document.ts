@@ -6,7 +6,7 @@ import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 
 export const MAX_DOCUMENT_BLOCKS = 200;
-const MAX_BLOCK_TEXT = 20_000;
+export const MAX_BLOCK_TEXT = 20_000;
 const MAX_HEADING_TEXT = 240;
 
 const DocumentTextBlock = Type.Object(

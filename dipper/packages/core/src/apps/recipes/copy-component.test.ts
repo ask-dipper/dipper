@@ -1,7 +1,7 @@
 // Unit tests for copying governed components (plus datasets and inputs) from another app.
-import type { App, Component } from "@dipper/core/browser";
+import type { App, Component } from "@dipper/contracts";
 import { describe, expect, it } from "bun:test";
-import { copyableKind, planComponentCopy } from "./copy-component.ts";
+import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
 
 const SOURCE_APP: App = {
   id: "exec-overview",
@@ -61,22 +61,22 @@ function firstLayoutComponent(app: App): Component {
 
 describe("planComponentCopy", () => {
   it("filters out sections, markdown notes, and driver trees as non-copyable", () => {
-    expect(copyableKind(firstLayoutComponent(SOURCE_APP))?.label).toBe("Line chart");
-    expect(copyableKind({ id: "s1", type: "section", title: "Heading" })).toBeUndefined();
-    expect(copyableKind({ id: "n1", type: "markdown", text: "Note" })).toBeUndefined();
+    expect(isCopyableComponent(firstLayoutComponent(SOURCE_APP))).toBe(true);
+    expect(isCopyableComponent({ id: "s1", type: "section", title: "Heading" })).toBe(false);
+    expect(isCopyableComponent({ id: "n1", type: "markdown", text: "Note" })).toBe(false);
     expect(
-      copyableKind({
+      isCopyableComponent({
         id: "t1",
         type: "driver_tree",
         root: { id: "r", label: "Revenue", dataset: "revenue_raw", field: "sales.net_revenue" },
       }),
-    ).toBeUndefined();
+    ).toBe(false);
+    expect(isCopyableComponent({ id: "c1", type: "custom", source: "goal-tracker" })).toBe(false);
   });
 
   it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
     const plan = planComponentCopy({
       targetApp: BLANK_DOC,
-      targetBlocks: BLANK_DOC.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
     });
@@ -87,9 +87,9 @@ describe("planComponentCopy", () => {
       "dataset.add",
       "dataset.add",
     ]);
-    expect(plan.block.component.id).toBe("rev_line");
-    expect("at" in plan.block.component).toBe(false);
-    expect("y_axis" in plan.block.component ? plan.block.component.y_axis : undefined).toEqual({
+    expect(plan.component.id).toBe("rev_line");
+    expect("at" in plan.component).toBe(false);
+    expect("y_axis" in plan.component ? plan.component.y_axis : undefined).toEqual({
       min: 0,
     });
   });
@@ -135,7 +135,6 @@ describe("planComponentCopy", () => {
 
     const plan = planComponentCopy({
       targetApp,
-      targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
     });
@@ -158,7 +157,7 @@ describe("planComponentCopy", () => {
     );
 
     // The component is renamed, as the document has one with its ID.
-    expect(plan.block.component.id).toBe("rev_line_2");
+    expect(plan.component.id).toBe("rev_line_2");
   });
 
   it("rewrites renamed segmentInputs and leaves $range parameters untouched when a dataset is named range", () => {
@@ -216,7 +215,6 @@ describe("planComponentCopy", () => {
     };
     const plan = planComponentCopy({
       targetApp,
-      targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp,
       component: firstLayoutComponent(sourceApp),
     });
@@ -242,10 +240,9 @@ describe("planComponentCopy", () => {
     const copyOf = (component: Component): Component =>
       planComponentCopy({
         targetApp: { ...BLANK_DOC, datasets: definitions("orders") },
-        targetBlocks: [],
         sourceApp: { id: "src", title: "Src", datasets: definitions("sales"), layout: [component] },
         component,
-      }).block.component;
+      }).component;
 
     const at = { x: 0, y: 0, w: 6, h: 16 };
     const kpi = {

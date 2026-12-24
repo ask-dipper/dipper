@@ -1,70 +1,45 @@
-// Plans an independent live copy of a governed component from another app into a document app,
-// bringing along its Cube/derived datasets and inputs while resolving name collisions cleanly.
+// Plans an independent live copy of a governed component from another app, with its Cube and
+// derived datasets and its inputs, giving a new name to anything the target app already uses for
+// something else. The browser draws the copy from the same plan before the server saves it.
 import {
   compareDataset,
   datasetInputs,
   datasetsRead,
-  freeName,
   isDerived,
+  mapChart,
   placeholder,
-  placedComponents,
   readsDataset,
-  renameInputs,
   rewriteDerivedSql,
   series,
   sparklineSource,
-  mapChart,
-  type MapComponent,
   type App,
   type AppOp,
   type Component,
-  type DocumentBlock,
-} from "@dipper/core/browser";
-import {
-  AreaChartIcon,
-  BarChart3Icon,
-  ChartLineIcon,
-  GitForkIcon,
-  HashIcon,
-  MapIcon,
-  ScatterChartIcon,
-  Table2Icon,
-  type LucideIcon,
-} from "lucide-react";
-import { newBlockId } from "./blocks.ts";
+  type MapComponent,
+} from "@dipper/contracts";
+import { freeName, renameInputs } from "../rename-inputs.ts";
+import { placedComponents } from "../tree.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
 
-export interface ComponentKind {
-  readonly label: string;
-  readonly icon: LucideIcon;
-}
+/** The components that show live data and depend on nothing else in their app. */
+export type CopyableComponent = Exclude<
+  Component,
+  // A custom component's code belongs to its app.
+  { readonly type: "custom" | "driver_tree" | "dynamic_summary" | "markdown" | "section" }
+>;
 
-/** How the picker shows each kind it can copy, or undefined for a kind that isn't live data to copy. */
-const COPYABLE: Readonly<Record<Component["type"], ComponentKind | undefined>> = {
-  area: { label: "Area chart", icon: AreaChartIcon },
-  bar: { label: "Bar chart", icon: BarChart3Icon },
-  combo: { label: "Combo chart", icon: BarChart3Icon },
-  // Its code belongs to its app.
-  custom: undefined,
-  driver_tree: undefined,
-  dynamic_summary: undefined,
-  kpi: { label: "KPI", icon: HashIcon },
-  line: { label: "Line chart", icon: ChartLineIcon },
-  markdown: undefined,
-  map: { label: "US map", icon: MapIcon },
-  sankey: { label: "Sankey", icon: GitForkIcon },
-  scatter: { label: "Scatter plot", icon: ScatterChartIcon },
-  section: undefined,
-  stacked_area: { label: "Stacked area", icon: AreaChartIcon },
-  stacked_bar: { label: "Stacked bar", icon: BarChart3Icon },
-  table: { label: "Table", icon: Table2Icon },
-};
+const NOT_COPYABLE: ReadonlySet<Component["type"]> = new Set([
+  "custom",
+  "driver_tree",
+  "dynamic_summary",
+  "markdown",
+  "section",
+]);
 
-/** The kind of a live data component another app can lend, or undefined for one not to copy. */
-export function copyableKind(component: Component): ComponentKind | undefined {
-  return placeholder.is(component) ? undefined : COPYABLE[component.type];
-}
+/** Whether another app can take a live copy of the component. */
+export const isCopyableComponent = (component: Component): component is CopyableComponent =>
+  !NOT_COPYABLE.has(component.type) && !placeholder.is(component);
 
 function rootDatasetsOf(component: Component): string[] {
   if (!readsDataset(component)) {
@@ -228,22 +203,23 @@ function planDatasets(
   return { ops, renames };
 }
 
+/** What to copy, and the app it goes into. */
 export interface CopyComponentRequest {
   readonly targetApp: App;
-  readonly targetBlocks: readonly DocumentBlock[];
   readonly sourceApp: App;
   readonly component: Component;
+  /** The copy's id. Left out, the component's own, with a number added when it is taken. */
+  readonly id?: string | undefined;
 }
 
 export interface CopyComponentPlan {
+  /** The `input.add` and `dataset.add` ops the copy needs first. */
   readonly ops: readonly AppOp[];
-  readonly block: Extract<DocumentBlock, { type: "component" }>;
+  /** The copy, with its new id and dataset names, and no place on a page yet. */
+  readonly component: Component;
 }
 
-/**
- * Plans an independent live copy of `component` from `sourceApp` in `targetApp`: its block, and
- * the ordered `input.add` and `dataset.add` ops it needs.
- */
+/** Plans the copy of `component` from `sourceApp` into `targetApp`, without placing it. */
 export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan {
   const sourceDatasets = req.sourceApp.datasets ?? {};
   const orderedDatasets = collectDatasets(sourceDatasets, req.component);
@@ -262,18 +238,14 @@ export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan 
     orderedDatasets,
     inputs.renames,
   );
-  const usedComponentIds = new Set(
-    placedComponents(req.targetApp).map(({ component }) => component.id),
-  );
-  const copiedComponent = renameComponentDatasets(
-    req.component,
-    freeName(req.component.id, usedComponentIds),
-    (name) => datasets.renames.get(name) ?? name,
-  );
-  const block: Extract<DocumentBlock, { type: "component" }> = {
-    id: newBlockId(),
-    type: "component",
-    component: copiedComponent,
+  const used = new Set(placedComponents(req.targetApp).map(({ component }) => component.id));
+  const id = req.id ?? freeName(req.component.id, used);
+  return {
+    ops: [...inputs.ops, ...datasets.ops],
+    component: renameComponentDatasets(
+      req.component,
+      id,
+      (name) => datasets.renames.get(name) ?? name,
+    ),
   };
-  return { ops: [...inputs.ops, ...datasets.ops], block };
 }

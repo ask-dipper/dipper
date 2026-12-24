@@ -630,7 +630,38 @@ function filterFiles(
   );
 }
 
-/** Runs all static, capability, migration, and Cube checks on a custom app (published or draft). */
+/** Compiles the app where this process can, as rendering it does, or says why it didn't. */
+async function compile(
+  context: Context,
+  pkg: Pick<CustomPackageView, "id" | "app" | "files">,
+  problems: readonly string[],
+): Promise<Pick<CustomCheckResult, "compiled" | "notCompiled"> & { readonly errors: string[] }> {
+  const { bundleCustomApp } = context;
+  const { custom } = pkg.app;
+  if (problems.length > 0 || custom === undefined) {
+    const notCompiled = "Fix the problems first. Dipper compiles the code once they are gone.";
+    return { compiled: false, notCompiled, errors: [] };
+  }
+  if (bundleCustomApp === undefined) {
+    const notCompiled =
+      "Dipper's web server compiles custom apps, and this check ran without it, so an error in the code can remain. Check again with the web server running.";
+    return { compiled: false, notCompiled, errors: [] };
+  }
+  try {
+    await bundleCustomApp({ kind: "app", id: pkg.id, entry: custom.entry, files: pkg.files });
+    return { compiled: true, errors: [] };
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return { compiled: false, errors: [error.message] };
+  }
+}
+
+/**
+ * Runs all static, capability, migration, and Cube checks on a custom app (published or draft),
+ * then compiles it where this process can.
+ */
 export async function checkCustomPackage(
   context: Context,
   id: string,
@@ -638,8 +669,10 @@ export async function checkCustomPackage(
 ): Promise<CustomCheckResult> {
   const pkg = await readCustomPackage(context, id, draft);
   const cube = await appCubeProblems(context, pkg.app);
-  const problems = [...pkg.problems, ...cube];
-  return { id, ok: problems.length === 0, draft, problems, review: pkg.review };
+  const found = [...pkg.problems, ...cube];
+  const { errors, ...compiled } = await compile(context, pkg, found);
+  const problems = [...found, ...errors];
+  return { id, ok: problems.length === 0, draft, problems, ...compiled, review: pkg.review };
 }
 
 function customPublishMessage(

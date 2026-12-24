@@ -74,4 +74,9 @@ Documents use the same shared app draft, Review, Undo, and Publish flow as grid 
 - `document.block.move`: Move a block to another index.
 - `document.block.remove`: Remove a block by id.
 
+Two more ops are recipes. `app.edit` works each out into the ops above, as the person, and the draft keeps only those, so the CLI, the chat, and the page make the same change:
+
+- `component.copy`: Copy a chart, table, map, or KPI from another published app the person can see, with the datasets, inputs, and segments it reads. It works in a dashboard too.
+- `document.metric.insert`: Put a metric's live value in a block's text, with the dataset and date input behind it. `{{metric}}` in the text says where.
+
 Existing `dataset.*`, `input.*`, and `component.update` ops work on a document's datasets, inputs, and embedded components by id.

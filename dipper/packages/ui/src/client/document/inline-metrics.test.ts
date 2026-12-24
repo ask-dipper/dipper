@@ -1,16 +1,15 @@
-// Unit tests for inline live metric tokens (`{{metric:dataset:measure}}`), dataset planning,
-// and governed value formatting.
+// Unit tests for inline live metric tokens (`{{metric:dataset:measure}}`) and
+// governed value formatting.
 import {
   formatMetricToken,
   inlineMetricDatasets,
   parseMetricToken,
   splitInlineMetricParts,
-  type App,
   type DatasetResult,
 } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
 import { LOADING, type Load } from "../data/load.ts";
-import { planInlineMetric, resolveInlineMetric } from "./inline-metrics.ts";
+import { resolveInlineMetric } from "./inline-metrics.ts";
 
 describe("inline metric tokens", () => {
   it("parses and splits inline metric tokens cleanly", () => {
@@ -47,41 +46,6 @@ describe("inline metric tokens", () => {
       },
     ]);
     expect(names).toEqual(["m_rev", "m_orders"]);
-  });
-
-  it("plans a new date input and Cube dataset, then reuses them on subsequent inserts", () => {
-    const blank: App = {
-      id: "doc",
-      title: "Doc",
-      document: { blocks: [{ id: "b1", type: "text", text: "" }] },
-      layout: [],
-    };
-    const first = planInlineMetric(blank, { name: "sales.net_revenue", date: "sales.happened_at" });
-    expect(first.ops.map((op) => op.op)).toEqual(["input.add", "dataset.add"]);
-    expect(first.dataset).toBe("metric_sales_net_revenue");
-
-    const withDate: App = {
-      ...blank,
-      inputs: {
-        dates: {
-          type: "date_range",
-          label: "Dates",
-          default: { operator: "in_last", count: 1, unit: "month", completed: true },
-        },
-      },
-      datasets: {
-        metric_sales_net_revenue: {
-          measures: ["sales.net_revenue"],
-          timeDimension: { dimension: "sales.happened_at", dateRange: "$dates" },
-        },
-      },
-    };
-    const reused = planInlineMetric(withDate, {
-      name: "sales.net_revenue",
-      date: "sales.happened_at",
-    });
-    expect(reused.ops).toEqual([]);
-    expect(reused.dataset).toBe("metric_sales_net_revenue");
   });
 
   it("formats loaded currency values, loading placeholders, and restricted access", () => {

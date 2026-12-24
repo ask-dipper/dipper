@@ -32,6 +32,16 @@ export const CustomCheckResult = Type.Object(
     ok: Type.Boolean(),
     draft: Type.Boolean({ description: "True when checking the shared draft." }),
     problems: Type.Array(Type.String()),
+    compiled: Type.Boolean({
+      description:
+        "Whether its code compiles. False with a problem when the code has an error. Otherwise notCompiled says why Dipper didn't try.",
+    }),
+    notCompiled: Type.Optional(
+      Type.String({
+        description:
+          "Why Dipper didn't compile its code: another check failed first, or this process can't.",
+      }),
+    ),
     review: CustomReview,
   },
   strict,

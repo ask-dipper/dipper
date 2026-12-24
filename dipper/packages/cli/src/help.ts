@@ -10,6 +10,7 @@ import {
   type Command,
 } from "@dipper/core";
 import { ASK, commandLine, USAGE } from "./usage.ts";
+import { HOST_HELP } from "./host.ts";
 
 const VALIDATE = "validate: Check a workspace repo's files.";
 
@@ -19,11 +20,15 @@ const MCP =
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
 
+const HOST =
+  "host: Run this machine's operator scripts, such as restarting a client or backing up its stack. dipper host lists them.";
+
 /** The operator commands, which aren't in the registry. */
 const LOCAL = new Map<string | undefined, string>([
   ["ask", ASK],
   ["feedback-review", REVIEW],
   ["validate", VALIDATE],
+  ["host", HOST_HELP],
 ]);
 
 const TASKS = [
@@ -52,7 +57,7 @@ function index(): string {
   const groups = TASKS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
+  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}\n\n${HOST}`;
 }
 
 function heading({ name, effects, role }: Command): string {
@@ -184,7 +189,7 @@ export function help(
   if (local !== undefined) {
     return scoped === undefined
       ? { text: local }
-      : { error: "Help for ask, validate, and feedback-review does not take --as." };
+      : { error: "Help for ask, validate, host, and feedback-review does not take --as." };
   }
   return workspaceHelp(
     target,

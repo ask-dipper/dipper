@@ -1,7 +1,25 @@
 // Searchable "From another app" browser for Document apps: lists copyable charts, tables, and
 // KPIs from apps the person can open, with a live preview before inserting.
-import { placedComponents, type App, type Component, type LiveApp } from "@dipper/core/browser";
-import { SearchIcon } from "lucide-react";
+import {
+  isCopyableComponent,
+  placedComponents,
+  type App,
+  type CopyableComponent,
+  type Component,
+  type LiveApp,
+} from "@dipper/core/browser";
+import {
+  AreaChartIcon,
+  BarChart3Icon,
+  ChartLineIcon,
+  GitForkIcon,
+  HashIcon,
+  MapIcon,
+  ScatterChartIcon,
+  SearchIcon,
+  Table2Icon,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
@@ -20,7 +38,6 @@ import { useLoad } from "../data/load.ts";
 import { useDatasets } from "../data/use-datasets.ts";
 import { PageProvider, usePage, type Page } from "../page.ts";
 import { componentHeight } from "./blocks.ts";
-import { copyableKind, type ComponentKind } from "./copy-component.ts";
 
 export interface SelectedSourceComponent {
   readonly sourceApp: App;
@@ -32,6 +49,26 @@ interface CatalogEntry extends SelectedSourceComponent {
   readonly title: string;
   readonly kind: ComponentKind;
 }
+
+interface ComponentKind {
+  readonly label: string;
+  readonly icon: LucideIcon;
+}
+
+/** How the picker shows each kind it can copy. */
+const KINDS: Readonly<Record<CopyableComponent["type"], ComponentKind>> = {
+  area: { label: "Area chart", icon: AreaChartIcon },
+  bar: { label: "Bar chart", icon: BarChart3Icon },
+  combo: { label: "Combo chart", icon: BarChart3Icon },
+  kpi: { label: "KPI", icon: HashIcon },
+  line: { label: "Line chart", icon: ChartLineIcon },
+  map: { label: "US map", icon: MapIcon },
+  sankey: { label: "Sankey", icon: GitForkIcon },
+  scatter: { label: "Scatter plot", icon: ScatterChartIcon },
+  stacked_area: { label: "Stacked area", icon: AreaChartIcon },
+  stacked_bar: { label: "Stacked bar", icon: BarChart3Icon },
+  table: { label: "Table", icon: Table2Icon },
+};
 
 function labelFor(component: Component): string {
   const own = component.title?.trim();
@@ -51,13 +88,16 @@ function entriesFromApp(opened: LiveApp): CatalogEntry[] {
     return [];
   }
   const sourceApp = appDefinition(opened);
-  return placedComponents(sourceApp).flatMap(({ component }) => {
-    const kind = copyableKind(component);
-    const key = `${sourceApp.id}:${component.id}`;
-    return kind === undefined
-      ? []
-      : [{ key, sourceApp, component, title: labelFor(component), kind }];
-  });
+  return placedComponents(sourceApp)
+    .map(({ component }) => component)
+    .filter(isCopyableComponent)
+    .map((component) => ({
+      key: `${sourceApp.id}:${component.id}`,
+      sourceApp,
+      component,
+      title: labelFor(component),
+      kind: KINDS[component.type],
+    }));
 }
 
 async function loadCatalog(api: AppApi, currentAppId: string): Promise<CatalogEntry[]> {

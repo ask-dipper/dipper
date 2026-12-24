@@ -22,6 +22,7 @@ import { help } from "./help.ts";
 import { argumentError, CallError, complain, reportFailure, type Io, type Output } from "./io.ts";
 import { localCaller, localConfig, openStores, operationsOf } from "./local.ts";
 import { runShared } from "./shared-main.ts";
+import { host, type HostIo } from "./host.ts";
 
 async function showHelp(
   io: Io,
@@ -253,6 +254,9 @@ async function runLocal(args: Arguments, io: Output): Promise<number> {
 }
 
 /** Runs the CLI on its arguments, and returns its exit code. */
-export async function main(args: string[], io: Io): Promise<number> {
+export async function main(args: string[], io: Io & HostIo): Promise<number> {
+  if (args[0] === "host") {
+    return host(args.slice(1), io);
+  }
   return runShared(args, io, runLocal);
 }

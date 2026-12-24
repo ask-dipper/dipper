@@ -1,7 +1,7 @@
 // The dialogs the app's "⋯" menu opens, by kind (concept/interface.md#app-and-hub-pages).
 import { COLORS, type AccessResult, type Color, type GroupInfo } from "@dipper/core/browser";
 import Type from "typebox";
-import { run } from "../api.ts";
+import { ApiError, run } from "../api.ts";
 import { navigate } from "../navigation/router.tsx";
 import { reportWrote } from "../data/change-signal.ts";
 import { BanIcon } from "lucide-react";
@@ -388,7 +388,15 @@ const DIALOGS = {
     submit: { label: "Delete app", busy: "Deleting…" },
     destructive: true,
     act: async ({ app }) => {
-      await run("app.remove", { app: app.id, confirm: true }, Type.Object({ app: Type.String() }));
+      const { rowsLeft } = await run(
+        "app.remove",
+        { app: app.id, confirm: true },
+        Type.Object({ app: Type.String(), rowsLeft: Type.Optional(Type.String()) }),
+      );
+      // The dialog stays open to say so, since the page it is on goes with the app.
+      if (rowsLeft !== undefined) {
+        throw new ApiError(rowsLeft);
+      }
       reportWrote();
       navigate("/apps");
     },

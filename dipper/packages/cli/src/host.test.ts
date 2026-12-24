@@ -1,0 +1,88 @@
+// `dipper host <verb>` starts the machine's scripts and passes on what it was given.
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "bun:test";
+import { needsStack } from "./arguments.ts";
+import { main } from "./cli.ts";
+import type { HostRun } from "./host.ts";
+
+async function run(...args: string[]) {
+  const started: HostRun[] = [];
+  const printed: string[] = [];
+  const print = (text: string) => {
+    printed.push(text);
+  };
+  const start = async (each: HostRun) => {
+    started.push(each);
+    return Promise.resolve(7);
+  };
+  const code = await main(["host", ...args], { out: print, err: print, start });
+  return {
+    code,
+    text: printed.join("\n"),
+    command: started[0]?.args.slice(2),
+    cwd: started[0]?.cwd,
+  };
+}
+
+describe("dipper host", () => {
+  it.each([
+    [
+      ["new", "../clients/juno", "--offset", "3"],
+      ["node", "scripts/client-new.ts"],
+    ],
+    [["restart", "juno", "--nightly-commit", "abc"], ["stack/restart.sh"]],
+    [["stack"], ["stack/client.sh", "stack/up.sh"]],
+    [["web", "--chat", "juno"], ["stack/web.sh"]],
+    [["tunnel"], ["scripts/tunnel.sh"]],
+    [
+      ["backup", "--to", "/srv/backups"],
+      ["stack/client.sh", "bash", "stack/backup.sh"],
+    ],
+    [
+      ["support", "https://juno.example.org", "--as", "dev@example.org"],
+      ["node", "scripts/support.ts"],
+    ],
+    [
+      ["thread", "865", "--full"],
+      ["node", "scripts/thread/main.ts"],
+    ],
+    [["feedback-setup"], ["bash", "scripts/feedback-setup.sh"]],
+  ])("%j starts its script and gives its exit code", async ([verb = "", ...rest], script) => {
+    expect(await run(verb, ...rest)).toMatchObject({ code: 7, command: [...script, ...rest] });
+  });
+
+  it("names the client a stack script runs for, and runs a client's own check there", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "dipper-client-"));
+    expect(await run("backup", "--client", dir, "--to", "/srv/b")).toMatchObject({
+      command: [
+        `DIPPER_CLIENT_DIR=${dir}`,
+        ...["stack/client.sh", "bash", "stack/backup.sh", "--to", "/srv/b"],
+      ],
+    });
+    expect(await run("check", dir)).toMatchObject({ command: ["./check"], cwd: dir });
+  });
+
+  it("starts nothing for an unknown verb or client", async () => {
+    const unknown = await run("reboot");
+    expect(unknown).toMatchObject({ code: 2, command: undefined });
+    expect(unknown.text).toContain("There is no host verb named reboot.");
+    const nobody = await run("stack", "--client", "no-such-client");
+    expect(nobody).toMatchObject({ code: 2, command: undefined });
+    expect(nobody.text).toContain("no-such-client is not a client folder");
+  });
+
+  it("explains a verb without starting it, and refuses a mistyped option", async () => {
+    const asked = await run("stack", "--help");
+    expect(asked).toMatchObject({ code: 0, command: undefined });
+    expect(asked.text).toContain("Usage: dipper host stack [--client <client>]");
+    expect(await run("check", "-h")).toMatchObject({ code: 0, command: undefined });
+    expect(await run("stack", "--cleint", "juno")).toMatchObject({ code: 2, command: undefined });
+  });
+
+  it("lists its verbs, and loads no stack settings for them", async () => {
+    expect((await run()).text).toContain("backup [--client <client>] [--to <folder>]");
+    expect(needsStack(["host", "restart", "juno"])).toBe(false);
+  });
+});

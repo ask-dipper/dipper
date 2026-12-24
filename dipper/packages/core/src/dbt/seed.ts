@@ -46,7 +46,7 @@ const SeedDefinition = Type.Object(
     csv: Type.String({
       minLength: 1,
       maxLength: SEED_FILE_CAP,
-      description: `The table as CSV text pasted in the chat, header row first, at most ${PASTE_CAP.toLocaleString("en-US")} characters. For a CSV file the person attached, give file instead. Changing a published seed replaces its whole table.`,
+      description: `The table as CSV text, header row first: at most ${PASTE_CAP.toLocaleString("en-US")} characters from an AI model, or ${SEED_FILE_CAP.toLocaleString("en-US")} bytes from the CLI, where --input-file reads it from a file. For a CSV file the person attached, give file instead. Changing a published seed replaces its whole table.`,
     }),
     file: Type.Optional(
       Type.String({
