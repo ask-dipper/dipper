@@ -1,14 +1,14 @@
 // The rules the repo's workflows share. The library's own tests can't read its workflow, which is
 // outside its folder, so what connectors.yml promises is tested here.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "bun:test";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { tempFolder } from "../test/temp-folder.ts";
-import { REPO } from "./files.ts";
+import { REPO, ROOT } from "./files.ts";
 
 const Workflow = Type.Object({
   concurrency: Type.Optional(
@@ -99,3 +99,17 @@ test.each(["dipper", "connectors"])(
     expect(push).toContain("--force-with-lease=");
   },
 );
+
+test("every action another repo owns is pinned to a commit, since its tag can move", () => {
+  const files = [
+    ...globSync(".github/workflows/*.yml", { cwd: REPO }).map((path) => resolve(REPO, path)),
+    ...globSync("scripts/actions/*/action.yml", { cwd: ROOT }).map((path) => resolve(ROOT, path)),
+  ];
+  const uses = files.flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(/\buses: (?!\.\/)(.+)/g)].map(([, action]) => action),
+  );
+  expect(uses.length).toBeGreaterThan(0);
+  expect(uses.filter((action) => !/^[\w./-]+@[0-9a-f]{40} # v[\d.]+$/.test(action ?? ""))).toEqual(
+    [],
+  );
+});
