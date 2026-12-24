@@ -58,6 +58,7 @@ from analytics_ingestion.google_ads.tables import (
     query,
 )
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.redaction import redact_request
 from analytics_ingestion.kit.schema import with_table
 from analytics_ingestion.kit.settings_file import json_value, text_value
@@ -191,6 +192,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
         base_url=BASE_URL,
         headers=headers,
         auth=GoogleAuth(credentials),
+        session=retrying_session(),
         paginator=JSONResponseCursorPaginator(
             cursor_path="nextPageToken", cursor_body_path="pageToken"
         ),

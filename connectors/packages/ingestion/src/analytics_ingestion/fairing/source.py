@@ -36,6 +36,7 @@ from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import RESTAPIConfig
 
 from analytics_ingestion.fairing.source_declaration import SETTINGS
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_text
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
@@ -161,6 +162,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
+            "session": retrying_session(),
             # Fairing takes the key itself, without a scheme.
             "auth": APIKeyAuth(
                 name="Authorization",

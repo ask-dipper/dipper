@@ -69,7 +69,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people and separate task guides for agents |
-| | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. Standard dbt models and cubes come as reference files, set up and kept up to date with the usual dbt and cube commands |
+| | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. None ships today |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |

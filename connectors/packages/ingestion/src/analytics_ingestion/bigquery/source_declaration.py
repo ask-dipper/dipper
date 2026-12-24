@@ -1,18 +1,23 @@
 """BigQuery connector declaration for ingestion."""
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from analytics_client_config import ClientConfig
 from analytics_client_config.sources import bigquery as bigquery_config
 
 from analytics_ingestion.kit.reads import Reads, prunes
 from analytics_ingestion.kit.settings_file import SettingsFile
+from analytics_ingestion.kit.sql_keys import key_check
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import (
     GOOGLE_TOKEN_HOST,
     SourceDeclaration,
     google_service_account,
 )
+
+if TYPE_CHECKING:
+    from analytics_ingestion.kit.sql import Database
 
 # One file per connection: bigquery_<connection>.json.
 SETTINGS = SettingsFile(
@@ -35,6 +40,24 @@ def _loader(
     )
 
 
+def _database(
+    config: ClientConfig, env: Mapping[str, str], connection: str
+) -> "Database":
+    from analytics_ingestion.bigquery.source import database
+
+    listed = config.sources.connections_of(bigquery_config.SOURCE)
+    return database(env, connection, listed[connection])
+
+
+KEY_CHECK = key_check(
+    "bigquery",
+    (
+        "BigQuery bills the billing project for the bytes it scans, up to the "
+        "whole table when window_column does not limit the partitions read."
+    ),
+    _database,
+)
+
 SOURCE = SourceDeclaration(
     name="bigquery",
     connector="bigquery",
@@ -45,4 +68,5 @@ SOURCE = SourceDeclaration(
     reads=(Reads(prunes, "weekly"),),
     lists_tables=True,
     job_per_table=True,
+    jobs=(KEY_CHECK,),
 )

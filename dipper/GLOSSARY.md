@@ -386,7 +386,7 @@ A skill that ships with Dipper. Most work on any brand's model; a plugin is a bu
 _Avoid_: starter skill, default skill, system skill
 
 **Plugin**:
-A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing.
+A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing.
 _Avoid_: pack, template, starter template, preset, blueprint
 
 **Extension**:

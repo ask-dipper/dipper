@@ -28,7 +28,7 @@ access: { groups: [marketing, finance] }
 ```
 
 - **Where:** `skills/<name>/SKILL.md` in the client repo.
-- Other files in a skill folder fail validation. Only a [plugin](plugins.md), a built-in skill, may hold a `reference/` folder beside its `SKILL.md`.
+- Other files in a skill folder fail validation.
 - **`name`** matches the folder. **`description`** says what the skill does and when to use it, since the agent picks skills by their descriptions.
 - **`access`** works as it does on an app ([access](access.md#what-groups-and-scopes-control)). Without it, everyone can run the skill. A skill never widens what a person can see or do: it runs with the person's role and groups, and the commands enforce them.
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
@@ -84,7 +84,7 @@ Dipper ships two built-in workflows. A person can ask for help getting started, 
 |---|---|---|
 | `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context file. Drafting key events and terms in the same interview also needs the editor role. |
 
-- **It names no cube, metric, or dimension,** except that a [plugin](plugins.md) names those its own reference cubes define. It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
+- **It names no cube, metric, or dimension.** It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
 - **It is the same file format** as a client skill and passes the same validation.
 - **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
 - **Brand setup builds something.** `skill.list` and `skill.get` mark `set-up-dipper` with `builds`, so Home doesn't suggest it as a skill to run. Client skills don't get that mark.

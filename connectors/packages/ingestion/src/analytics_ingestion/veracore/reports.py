@@ -136,7 +136,7 @@ class Api:
 
     def ask(self, path: str, body: Body | None = None) -> object:
         """A GET of ``path``, or a POST of ``body`` to it."""
-        http = session().session
+        http = session()
         headers = {"Authorization": f"Bearer {self.token}"}
         if body is None:
             response = http.get(self.base_url + path, headers=headers)

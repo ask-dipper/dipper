@@ -3,7 +3,7 @@
 // each is limited to the people who may run the commands it needs. A client switches one off in
 // dipper.config.yaml, or replaces it with a skill of the same name in its repo.
 import { readdirSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasRole, type Person } from "../access/access.ts";
@@ -14,7 +14,7 @@ import { checkSkill, type Audience, type Skill } from "./file.ts";
 
 const FOLDER = fileURLToPath(new URL("built-in/", import.meta.url));
 
-/** Who may run each skill without a reference folder, by the commands its steps need. */
+/** Who may run each skill, by the commands its steps need. */
 const BUILT_IN: Readonly<Record<string, Audience>> = {
   // context.publish is for admins only.
   "set-up-dipper": "admins",
@@ -47,10 +47,6 @@ export function skillHandoff(skill: Skill, from: Surface): string | undefined {
   if (skill.kind !== "built-in" || surface.name !== "mcp") {
     return undefined;
   }
-  // Plugins that draft models and cubes need the developer profile.
-  if (surface.profile !== "developer" && skill.audience === "developers" && skill.builds) {
-    return `Run /${skill.name} in Dipper chat, which drafts and checks the models and cubes.`;
-  }
   if (surface.scope !== "write" && skill.name === "set-up-dipper") {
     return `This connection only reads. Run /${skill.name} in Dipper chat, or reconnect with permission to make changes.`;
   }
@@ -74,9 +70,7 @@ export async function builtInSkills(): Promise<Skill[]> {
 async function readBuiltIn(folder: string): Promise<Skill> {
   const name = basename(folder);
   const { skill, problems } = checkSkill(name, await readFile(join(folder, "SKILL.md"), "utf8"));
-  const entries = await readdir(folder, { withFileTypes: true });
-  const reference = entries.some((entry) => entry.name === "reference" && entry.isDirectory());
-  const audience = reference ? "developers" : BUILT_IN[name];
+  const audience = BUILT_IN[name];
   if (skill === undefined || audience === undefined) {
     throw new Error(`The built-in ${name} skill has problems: ${problems.join(" ")}`);
   }
@@ -84,7 +78,7 @@ async function readBuiltIn(folder: string): Promise<Skill> {
     ...skill,
     kind: "built-in",
     audience,
-    ...(reference || name === "set-up-dipper" ? { builds: true } : {}),
+    ...(name === "set-up-dipper" ? { builds: true } : {}),
     file: builtInFile(name),
   };
 }

@@ -77,7 +77,7 @@ def redacted_http_error(error: HTTPError, message: str) -> HTTPError:
 def redact_response(response: Response) -> str:
     """Normalize JSON escapes before masking a provider's error body."""
     try:
-        body = json.dumps(json.loads(response.text))
-    except ValueError:
+        body = json.dumps(json.loads(response.text), ensure_ascii=False)
+    except (ValueError, RecursionError):
         body = response.text
     return redact_request(body, response.request)

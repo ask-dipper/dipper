@@ -32,6 +32,7 @@ from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import Request, Response
 
 from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, resource
 from analytics_ingestion.kit.schema import DECLARED_ONLY
@@ -54,11 +55,13 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     Settings fail before any request."""
     token = text_value(SETTINGS.read(env), "api_token")
     synced_at = datetime.now(UTC)
-    session = Client(
-        request_timeout=REQUEST_TIMEOUT_SECONDS,
-        request_max_attempts=REQUEST_ATTEMPTS,
-        raise_for_status=False,
-    ).session
+    session = retrying_session(
+        Client(
+            request_timeout=REQUEST_TIMEOUT_SECONDS,
+            request_max_attempts=REQUEST_ATTEMPTS,
+            raise_for_status=False,
+        )
+    )
     rewards = REFERRAL_REWARDS.spec
 
     def fetch(params: dict[str, str | int]) -> object:

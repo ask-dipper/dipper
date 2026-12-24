@@ -50,6 +50,7 @@ from dlt.sources.helpers.rest_client.client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 
 from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.schema import columns, with_table
 from analytics_ingestion.kit.settings_file import text_value
@@ -467,7 +468,7 @@ def tables_for(source_name: str) -> tuple[windowed.Table, ...]:
 
 
 def _default_session() -> requests.Session:
-    return Client(raise_for_status=False, retry_condition=transient).session
+    return retrying_session(Client(raise_for_status=False, retry_condition=transient))
 
 
 META_ADS_OBJECTS = windowed_source(OBJECTS_SOURCE, _default_session)
