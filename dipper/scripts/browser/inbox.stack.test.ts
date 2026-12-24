@@ -205,6 +205,8 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
   await withheld.waitFor();
   expect(await publicAnswer.innerText()).toBe(revenue);
   await chart.getByText(/With your access/).waitFor();
+  await chart.getByText("Dec 12", { exact: true }).first().waitFor();
+  expect(await chart.locator("figcaption").innerText()).toContain("Dec 12, 2026 – Dec 20, 2026");
   expect(await page.locator("body").innerText()).not.toContain("margins.cost_of_goods_sold");
   expect(errors).toEqual([]);
 }, 120_000);

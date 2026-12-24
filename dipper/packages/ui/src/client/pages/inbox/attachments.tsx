@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
-import { chartData, type InboxAttachment, type QueryResult } from "@dipper/core/browser";
+import {
+  chartData,
+  type ChartData,
+  type InboxAttachment,
+  type QueryResult,
+} from "@dipper/core/browser";
 import { ArrowUpRightIcon, FileTextIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { ChartTable } from "../../components/lazy-chart-table.ts";
 import { SeriesChart } from "../../components/series-chart.tsx";
-import { formatDay } from "../../data/format.ts";
+import { formatDay, monthDayWords, monthWords } from "../../data/format.ts";
 import { useLoad } from "../../data/load.ts";
 import { download } from "../../download.ts";
 import { Link } from "../../navigation/router.tsx";
@@ -18,6 +23,26 @@ interface AttachmentProps {
   readonly thread: string;
   readonly message: string;
   readonly index: number;
+}
+
+// The caption shows the complete dates. Leave the year on each tick when a
+// series crosses New Year, otherwise give the day room on a phone.
+function withShortDates(data: ChartData) {
+  const first = data.rows[0]?.["date"];
+  if (!data.time || !(first instanceof Date)) {
+    return data;
+  }
+  const year = first.getUTCFullYear();
+  const labels = data.granularity === "month" ? monthWords : monthDayWords;
+  const rows = [];
+  for (const row of data.rows) {
+    const { date } = row;
+    if (!(date instanceof Date) || date.getUTCFullYear() !== year) {
+      return data;
+    }
+    rows.push({ ...row, label: labels(date.toISOString()) });
+  }
+  return { ...data, rows };
 }
 
 function Trend({ measure, result }: { readonly measure: string; readonly result: QueryResult }) {
@@ -33,9 +58,9 @@ function Trend({ measure, result }: { readonly measure: string; readonly result:
     return <p className="text-sm text-fg-2">No rows for these dates.</p>;
   }
   return (
-    <div className="h-52">
+    <div className="-mx-3 h-52 sm:mx-0">
       {data && rows.length > 1 ? (
-        <SeriesChart kind="line" data={data} truncated={truncated} />
+        <SeriesChart kind="line" data={withShortDates(data)} truncated={truncated} />
       ) : (
         <ChartTable result={dataset} formats={{}} />
       )}
