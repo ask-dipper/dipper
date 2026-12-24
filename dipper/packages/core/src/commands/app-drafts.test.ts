@@ -1,0 +1,110 @@
+// Changes to an app's draft that are checked against Cube's catalog: input.configure, and choices
+// of segments. Everyone's changes wait for the repo's write lock, so nobody holds it for Cube.
+import { afterEach, describe, expect, it } from "bun:test";
+import { startFakeCube, type FakeCube, type FakeCubeOptions } from "../cube/fake.ts";
+import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
+
+const APP = `id: sales
+title: Weekly sales
+owner: li@acme.com
+access: { visibility: restricted, groups: [finance] }
+inputs:
+  channel: { type: select, options: [web, pos] }
+  parts: { type: select, multiple: true, segments: true, options: [orders.new] }
+datasets:
+  totals: { measures: [orders.count] }
+layout:
+  - { id: orders, type: kpi, at: { x: 0, y: 0, w: 6, h: 8 }, dataset: totals, field: orders.count }
+`;
+
+const CONFIGURE = {
+  op: "input.configure",
+  name: "channel",
+  connections: [{ card: "orders", source: "totals", field: "orders.channel" }],
+};
+
+const open: FakeCube[] = [];
+
+afterEach(() => {
+  for (const cube of open.splice(0)) {
+    cube.close();
+  }
+});
+
+/** The sales app on a Cube of its own. */
+async function salesOn(options: FakeCubeOptions = {}): Promise<DraftsRepo & { fake: FakeCube }> {
+  const fake = await startFakeCube(options);
+  open.push(fake);
+  fake.members.set("finance", [
+    { name: "orders.count", kind: "measure" },
+    { name: "orders.channel", kind: "dimension", type: "string" },
+    { name: "orders.new", kind: "segment" },
+    { name: "orders.large", kind: "segment" },
+  ]);
+  return { ...(await draftsRepo(fake.cube, APP)), fake };
+}
+
+const edit = (...ops: object[]): object => ({ app: "sales", ops });
+
+describe("a change that Cube's catalog checks", () => {
+  it("doesn't make another person's change wait for a slow Cube, and keeps both", async () => {
+    const asked = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<undefined>();
+    const repo = await salesOn({
+      beforeMeta: async () => {
+        asked.resolve(undefined);
+        await answer.promise;
+      },
+    });
+    const configuring = repo.run("li@acme.com", "app.edit", edit(CONFIGURE));
+    await asked.promise;
+    const renamed = { op: "component.update", id: "orders", set: { title: "Orders" } };
+    expect(await repo.run("maya@acme.com", "app.edit", edit(renamed))).toMatchObject({
+      ok: true,
+      result: { changes: [{ by: "maya@acme.com" }] },
+    });
+    answer.resolve(undefined);
+    expect(await configuring).toMatchObject({
+      ok: true,
+      result: { problems: [], changes: [{ by: "maya@acme.com" }, { by: "li@acme.com" }] },
+    });
+  });
+
+  it("is refused when the catalog doesn't have what it names", async () => {
+    const repo = await salesOn();
+    const segments = { op: "input.update", name: "parts", set: { options: ["orders.gone"] } };
+    expect(await repo.run("li@acme.com", "app.edit", edit(segments))).toMatchObject({
+      ok: false,
+      error: { message: "Choose available segments from one source cube." },
+    });
+    const large = { ...segments, set: { options: ["orders.large"] } };
+    expect(await repo.run("li@acme.com", "app.edit", edit(large))).toMatchObject({ ok: true });
+  });
+
+  it("saves nothing when Cube can't be reached, while other changes still save", async () => {
+    const repo = await salesOn();
+    repo.fake.close();
+    expect(await repo.run("li@acme.com", "app.edit", edit(CONFIGURE))).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
+    expect((await repo.drafts.get("sales")).draft).toBeUndefined();
+    const choices = { op: "input.update", name: "channel", set: { options: ["web"] } };
+    expect(await repo.run("li@acme.com", "app.edit", edit(choices))).toMatchObject({ ok: true });
+  });
+
+  it("asks Cube nothing when the change is refused without it", async () => {
+    const repo = await salesOn();
+    const gone = { op: "component.remove", id: "gone" };
+    for (const [email, ops, code] of [
+      ["ana@acme.com", [CONFIGURE], "not_found"],
+      ["li@acme.com", [gone, CONFIGURE], "invalid_input"],
+    ] as const) {
+      expect(await repo.run(email, "app.edit", edit(...ops))).toMatchObject({
+        ok: false,
+        error: { code },
+      });
+    }
+    expect(repo.fake.metaReads).toEqual([]);
+  });
+});

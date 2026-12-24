@@ -17,6 +17,11 @@ export function withRequestId<T>(id: string, run: () => T): T {
   return requests.run(id, run);
 }
 
+/** The ID of the request this runs in, if any. */
+export function currentRequestId(): string | undefined {
+  return requests.getStore();
+}
+
 /**
  * Logs that `event` happened, with fields that hold no one's data. Errors and warnings go to
  * stderr, the rest to stdout.

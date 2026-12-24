@@ -120,4 +120,21 @@ if [[ -n ${DIPPER_CLIENT_DIR:-} || -z ${DIPPER_AUTH_DATABASE_URL:-} || $DIPPER_A
   export DIPPER_AUTH_DATABASE_URL=postgres://dipper@127.0.0.1:$DIPPER_POSTGRES_PORT/dipper
 fi
 
+# Node keeps the code it has compiled here, so the next command or server starts sooner. It runs
+# what it finds there, so the folder must be out of every other account's reach.
+use_compile_cache() {
+  local top=$HOME/.dipper kept
+  (umask 077 && mkdir -p "$top/cache/node") 2>/dev/null || return 0
+  kept=$(find "$top" "$top/cache" "$top/cache/node" -maxdepth 0 -type d -user "$EUID" \
+    ! -perm -020 ! -perm -002 -print | wc -l) || return 0
+  if ((kept == 3)); then
+    export NODE_COMPILE_CACHE=$top/cache/node
+  fi
+}
+if [[ -z ${NODE_COMPILE_CACHE:-} ]]; then
+  use_compile_cache
+fi
+# Slow DuckDB queries hold these threads, which file reads need too.
+export UV_THREADPOOL_SIZE=${UV_THREADPOOL_SIZE:-16}
+
 exec "$@"

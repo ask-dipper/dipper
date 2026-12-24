@@ -5,7 +5,7 @@ import { failure } from "@dipper/core";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { log, reportError } from "./telemetry/log.ts";
+import { errorName, log, reportError } from "./telemetry/log.ts";
 
 /** A client error raised before a route runs. Only its status and kind guide the reply. */
 const Exposed = Type.Object({
@@ -27,6 +27,12 @@ function rejection(status: number, kind: string | undefined): string {
   return "Dipper couldn’t read this request.";
 }
 
+/** Answers a request that ended in a bug, whose error's class is all that is logged. */
+export function answerCrash(response: Response, error: string): void {
+  log("error", "request_crashed", { error });
+  response.status(500).json(failure("upstream", "Dipper couldn’t finish this request. Try again."));
+}
+
 /** Express's last handler. It takes four parameters, which is how Express tells it from a route. */
 export function answerError(
   error: unknown,
@@ -42,10 +48,7 @@ export function answerError(
     return;
   }
   if (!Value.Check(Exposed, error)) {
-    reportError("request_crashed", error);
-    response
-      .status(500)
-      .json(failure("upstream", "Dipper couldn’t finish this request. Try again."));
+    answerCrash(response, errorName(error));
     return;
   }
   log("warn", "request_rejected", { status: error.status });

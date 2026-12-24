@@ -1,9 +1,11 @@
-import { parentPort, workerData } from "node:worker_threads";
+import { parentPort } from "node:worker_threads";
 import { CommandError } from "../../errors.ts";
 import { formulaUpdates } from "./formula-updates.ts";
+import { nextJob } from "./job.ts";
 
+const change = await nextJob();
 try {
-  parentPort?.postMessage(formulaUpdates(workerData));
+  parentPort?.postMessage(formulaUpdates(change));
 } catch (error) {
   if (!(error instanceof CommandError)) {
     throw error;

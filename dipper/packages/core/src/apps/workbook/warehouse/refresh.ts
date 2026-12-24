@@ -8,6 +8,7 @@ import { changeRepoFile } from "../../../change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
+import { Busy } from "../../../gate.ts";
 import { NoReply } from "../../../upstream.ts";
 import { editYaml } from "../../edit.ts";
 import { appFile } from "../../files.ts";
@@ -64,13 +65,17 @@ async function affectedBy(
   const books = state.pending ? [state.published, state.working] : [state.working];
   const affected = new Set<string>();
   for (const book of books) {
-    const snapshot = await evaluate(book);
+    const snapshot = await evaluate(context, book);
     for (const ref of referencesTo(snapshot, sheet.id, locations, links)) {
       affected.add(ref);
     }
   }
   return [...affected].sort();
 }
+
+/** The access still holds, and Cube only didn't run the query. */
+const couldNotLoad = (error: unknown): boolean =>
+  cubeCouldNotRun(error) || error instanceof NoReply || error instanceof Busy;
 
 async function load(
   context: Context,
@@ -97,7 +102,7 @@ async function load(
   try {
     return await query(context, sheet.source, access);
   } catch (error) {
-    if (!cubeCouldNotRun(error) && !(error instanceof NoReply)) {
+    if (!couldNotLoad(error)) {
       // A refused load must not remain readable through a subsequent cache hit.
       forget(context, app, sheet);
       throw error;

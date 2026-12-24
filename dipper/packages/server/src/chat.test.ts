@@ -174,7 +174,7 @@ it("lets the token that draws a chart read that chart and nothing else", async (
   const auth = { secret: "s".repeat(32), databaseUrl: "postgres://127.0.0.1:1/test" };
   const { id, path, port, maya, captured } = await charted(testConfig({ auth }));
   expect((await maya(`${path}/png`)).status).toBe(200);
-  const headers = { cookie: `${RENDER_COOKIE}=${captured[0]?.renderToken ?? ""}` };
+  const headers = { cookie: `${RENDER_COOKIE}=${captured[0]?.renderToken?.() ?? ""}` };
   const read = async (at: string, body?: object) =>
     (await call(port, at, { headers, ...(body === undefined ? {} : { body }) })).status;
   expect(await read(path)).toBe(200);

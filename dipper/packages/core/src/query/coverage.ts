@@ -7,7 +7,8 @@ import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
-import { readModel } from "../model/model.ts";
+import { sharedReads } from "../cube/shared-reads.ts";
+import { readModel, type ModelCube } from "../model/model.ts";
 import { CommandError } from "../errors.ts";
 import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
 
@@ -72,16 +73,27 @@ export async function reportCoverage(
 const RAW_COVERAGE_TABLE = /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu;
 const RAW_COVERAGE_SQL = /\b"?pipelines"?\s*\.\s*"?coverage"?\b/iu;
 
+/** Whether each cube reads that relation. A cube can hold megabytes of SQL, so read it once. */
+const readsRaw = new WeakMap<ModelCube, boolean>();
+
+function readsRawCoverage(cube: ModelCube): boolean {
+  const known = readsRaw.get(cube);
+  if (known !== undefined) {
+    return known;
+  }
+  const reads =
+    RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") || RAW_COVERAGE_SQL.test(cube.sql ?? "");
+  // A cube nothing else can change, as every cube from readModel is.
+  if (Object.isFrozen(cube)) {
+    readsRaw.set(cube, reads);
+  }
+  return reads;
+}
+
 async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
   try {
     const model = await readModel(repoDir);
-    return model
-      .filter(
-        ({ cube }) =>
-          RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") ||
-          RAW_COVERAGE_SQL.test(cube.sql ?? ""),
-      )
-      .map(({ cube }) => cube.name);
+    return model.filter(({ cube }) => readsRawCoverage(cube)).map(({ cube }) => cube.name);
   } catch (error) {
     if (error instanceof CommandError && error.code === "invalid_file") {
       return undefined;
@@ -115,7 +127,7 @@ async function coverageTimes(
   cubes: Iterable<string>,
   scope: "source" | "report",
 ) {
-  const times = new Map<string, Map<unknown, unknown>>();
+  const times = new Map<string, Times>();
   const names = [...new Set(cubes)];
   if (names.length === 0) {
     return times;
@@ -148,31 +160,53 @@ async function coverageCubes(
   );
 }
 
+/** Each source's time in a coverage cube, by source. */
+type Times = ReadonlyMap<unknown, unknown>;
+
+/**
+ * The times are the same for everyone, so requests that need them at once share one read. Never
+ * share the rows of a query this way: a request that has just read its coverage could join rows
+ * read before that coverage, and date them later than they are.
+ */
+const timeReads = sharedReads<Times>();
+
+/** Whom shared reads take turns as. As one person's, they would wait behind all that person asked. */
+const COVERAGE_OWNER = "coverage";
+
 /**
  * Each source's time in the coverage cube named `cube`. A model without that cube provides no
- * coverage, so every source it would hold is unknown. So is every source of a coverage cube Cube
- * can't run: Dipper Connectors makes the relation it reads on a source's first publish, and a result with
- * no known freshness is still a result.
+ * coverage, so every source it would hold is unknown.
  */
 async function timesIn(
   context: Context,
   cube: string,
   present: ReadonlySet<string>,
-): Promise<Map<unknown, unknown>> {
+): Promise<Times> {
   if (!present.has(cube)) {
     return new Map();
   }
+  return timeReads(context.cube, [cube], context.signal, async (stop) =>
+    readTimes(context, cube, stop),
+  );
+}
+
+/**
+ * Reads a coverage cube, for every request waiting for it, until the signal says none is. Every
+ * source of a coverage cube Cube can't run is unknown: Dipper Connectors makes the relation it reads on
+ * a source's first publish, and a result with no known freshness is still a result.
+ */
+async function readTimes(context: Context, cube: string, signal: AbortSignal): Promise<Times> {
   const source = `${cube}.source`;
   const completeUntil = `${cube}.complete_until`;
   try {
     const freshRows = { usedRollup: false };
     const { rows } = await loadQuery(
-      { ...context.cube, freshRows },
+      { ...context.cube, owner: COVERAGE_OWNER, freshRows },
       {
         query: { dimensions: [source, completeUntil] },
         groups: [DIPPER_GROUP],
         timezone: "UTC",
-        signal: context.signal,
+        signal,
         modelGroups: async () => modelGroups(context.repoDir),
       },
     );

@@ -107,7 +107,9 @@ export DIPPER_CLIENT_DIR=$dir
 # shellcheck source=stack/web-service.sh
 source "$root/stack/web-service.sh"
 web_service=$(web_service_of "$dir")
-# stack/client.sh checks the folder and reads its settings, without printing any secret.
+# stack/client.sh checks the folder and reads its settings, without printing any secret. Nothing
+# before the first of these changes anything, so a missing tool is known before a restart begins.
+"$root/stack/client.sh" "$root/scripts/preflight.sh" client
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
 prepare_web_files "$data_dir" web.log web.listener web.lock || exit 2
 
@@ -200,7 +202,6 @@ fi
 # Only stop a listener that this command started for this client. Include the start
 # time so that an old record cannot identify a process that reused the same PID.
 owner=$data_dir/web.listener
-command -v lsof >/dev/null
 listener() { lsof -nP -ti "tcp:$web_port" -sTCP:LISTEN; }
 identity() { ps -p "$1" -o pid=,lstart=; }
 descends_from_web() {
