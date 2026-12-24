@@ -11,6 +11,7 @@ import {
   DISCOUNT_CODE_KEPT,
   ORDERS_ACCESS_PREVIEW,
   ORDERS_EDIT_PREVIEW,
+  ORDERS_REVIEW_PREVIEW,
 } from "../../../../stories/sample-cube-drafts.ts";
 import { ACME_CUBES, ORDERS } from "../../../../stories/sample-data.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
@@ -36,13 +37,14 @@ export const Rows: Story = {};
 
 /** Orders' drafts as a developer sees them: a new dimension, a changed segment, and who sees it. */
 const withDrafts = {
-  drafts: ["dimension", "segment", "cube.edit", "cube.access"] as const,
+  drafts: ["dimension", "segment", "cube.review", "cube.edit", "cube.access"] as const,
   api: sampleApi({
     listKeptDrafts: async (kind) => Promise.resolve(CUBE_DRAFTS[kind] ?? []),
     previewSegmentDraft: async () => Promise.resolve(BIG_ORDERS_SEGMENT_PREVIEW),
     getDimensionDraft: async () => Promise.resolve(DISCOUNT_CODE_KEPT),
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
     previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
+    previewCubeReviewDraft: async () => Promise.resolve(ORDERS_REVIEW_PREVIEW),
     keptDraftSummary: async () => Promise.resolve(null),
   }),
 };
@@ -65,6 +67,9 @@ export const DimensionDraft: Story = { args: withDrafts, play: opening(/Discount
 
 /** The draft of who sees the cube open: each field now and after, and what stops showing. */
 export const AccessDraft: Story = { args: withDrafts, play: opening(/Who sees it/) };
+
+/** A review of the cube's columns open: what is personal data, and how many rows have a value. */
+export const ReviewDraft: Story = { args: withDrafts, play: opening(/Column review/) };
 
 /** A long list of dimension drafts and a long preview open beside the cube's rows. */
 export const ManyDrafts: Story = {

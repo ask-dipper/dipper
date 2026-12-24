@@ -8,7 +8,14 @@ import { planMetric } from "../metrics/plan.ts";
 import { METRIC_DRAFTS } from "../metrics/stored.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
-import { authorIn, BIG, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import {
+  authorIn,
+  BIG,
+  ordersIn,
+  repoWithModel,
+  resetCube,
+  reviewed,
+} from "../test/metric-repo.ts";
 import { logOf } from "./client-repo.ts";
 import { planOptionsWithDrafts } from "./model-batch.ts";
 
@@ -35,8 +42,17 @@ const DRAFTS = [
   { kind: "metric", name: "orders.big_orders", version: 1 },
 ];
 
+/** The model, with the column the drafts read reviewed on each cube. */
+async function reviewedRepo(): Promise<string> {
+  const repoDir = await repoWithModel();
+  for (const cube of ["orders", "products"]) {
+    await reviewed(repoDir, cube, [{ name: "order_value", pii: false }]);
+  }
+  return repoDir;
+}
+
 async function drafted(): Promise<Context> {
-  const who = authorIn(fake, "omar@acme.com", await repoWithModel());
+  const who = authorIn(fake, "omar@acme.com", await reviewedRepo());
   resultOf(await runCommand("metric.draft", BIG, who));
   resultOf(await runCommand("metric.draft", SHARE, who));
   resultOf(await runCommand("segment.draft", LARGE, who));
@@ -78,6 +94,7 @@ it("runs each draft in Cube, then publishes them in one commit and removes them"
 
 it("publishes nothing when a draft is discarded while Cube checks them", async () => {
   const who = await drafted();
+  const model = await ordersIn(who.repoDir);
   const before = await logOf(who.repoDir);
   fake.replies.push(cubeReply([]), cubeReply([]), () => {
     void storeOf(METRIC_DRAFTS.store(who)).update("orders.big_orders", 1, null);
@@ -87,7 +104,7 @@ it("publishes nothing when a draft is discarded while Cube checks them", async (
     ok: false,
     error: { code: "conflict" },
   });
-  expect(await ordersIn(who.repoDir)).toBe(ORDERS);
+  expect(await ordersIn(who.repoDir)).toBe(model);
   expect(await logOf(who.repoDir)).toEqual(before);
   expect(resultOf(await runCommand("draft.list", {}, who))).toMatchObject([
     { name: "orders.big_share" },
@@ -107,7 +124,7 @@ const calculated = (name: string, sql: string): MetricDraft => ({
 });
 
 it("plans a metric over the open drafts it reads, theirs included, in its cube and a joined one", async () => {
-  const who = authorIn(fake, "omar@acme.com", await repoWithModel());
+  const who = authorIn(fake, "omar@acme.com", await reviewedRepo());
   const drafts = [
     BIG,
     { ...BIG, cube: "products", title: "Big products" },
@@ -134,7 +151,7 @@ it("plans a metric over the open drafts it reads, theirs included, in its cube a
 });
 
 it("refuses drafts that read each other", async () => {
-  const who = authorIn(fake, "omar@acme.com", await repoWithModel());
+  const who = authorIn(fake, "omar@acme.com", await reviewedRepo());
   for (const draft of [BIG, calculated("doubled", "{big_orders} * 2")]) {
     expect(await runCommand("metric.draft", draft, who)).toMatchObject({ ok: true });
   }

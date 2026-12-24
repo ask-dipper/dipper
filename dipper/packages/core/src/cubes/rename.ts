@@ -4,6 +4,7 @@
 import { isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { FACTS_KEY } from "../model/column-facts.ts";
 import {
   cubesIn,
   findCube,
@@ -24,6 +25,14 @@ interface CubeRename {
   readonly to: string;
 }
 
+/** Where the cube's reviewed columns say one points at the renamed cube (model/column-facts.ts). */
+function namedInFacts(cube: YAMLMap, { from, to }: CubeRename): Splice[] {
+  const facts = cube.getIn(["meta", FACTS_KEY], true);
+  return (isSeq(facts) ? facts.items : []).flatMap((fact) =>
+    isMap(fact) ? swap(fact.getIn(["relates_to", "cube"], true), from, to) : [],
+  );
+}
+
 /** Where one cube of a model file names the cube: as itself, as what it extends, or in a join. */
 function namedInCube(cube: YAMLMap, { from, to }: CubeRename): Splice[] {
   const joins = cube.get("joins", true);
@@ -33,6 +42,7 @@ function namedInCube(cube: YAMLMap, { from, to }: CubeRename): Splice[] {
     ...(isSeq(joins) ? joins.items : []).flatMap((join) =>
       isMap(join) ? swap(join.get("name", true), from, to) : [],
     ),
+    ...namedInFacts(cube, { from, to }),
   ];
 }
 

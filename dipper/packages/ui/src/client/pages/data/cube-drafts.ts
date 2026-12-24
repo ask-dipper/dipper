@@ -1,5 +1,5 @@
 // Which of the shared drafts show on a cube of the Data page (concept/interface.md#drafts-in-the-app):
-// each new or changed dimension and segment of the cube, an edit of its file, and who sees it. A developer sees all of
+// each new or changed dimension and segment of the cube, a review of its columns, an edit of its file, and who sees it. A developer sees all of
 // them, and an admin who isn't one only who sees a cube.
 import type { ListedCube, ListedDraft } from "@dipper/core/browser";
 import { CUBE_DRAFT_KINDS as ORDER, type CubeDraftKind } from "../../drafts/cube-kinds.ts";
@@ -26,6 +26,9 @@ function rowOf(cube: ListedCube, draft: ListedDraft, kind: CubeDraftKind): CubeD
   if (kind === "cube.access") {
     return { kind, draft, what: "Who sees it", title: cube.title };
   }
+  if (kind === "cube.review") {
+    return { kind, draft, what: "Column review of", title: cube.title };
+  }
   if (kind === "cube.edit") {
     return { kind, draft, what: "Edit of", title: cube.title };
   }
@@ -37,7 +40,7 @@ function rowOf(cube: ListedCube, draft: ListedDraft, kind: CubeDraftKind): CubeD
   };
 }
 
-/** The cube's drafts: dimensions first, then segments, an edit of its file, and who sees it. */
+/** The cube's drafts: dimensions first, then segments, a review of its columns, an edit of its file, and who sees it. */
 export function cubeDraftRows(
   cube: ListedCube,
   drafts: readonly ListedDraft[],
@@ -48,7 +51,7 @@ export function cubeDraftRows(
       if (!isKind(kind)) {
         return [];
       }
-      const whole = kind === "cube.access" || kind === "cube.edit";
+      const whole = kind !== "dimension" && kind !== "segment";
       const ofCube = whole ? name === cube.name : name.startsWith(`${cube.name}.`);
       return ofCube ? [rowOf(cube, draft, kind)] : [];
     })

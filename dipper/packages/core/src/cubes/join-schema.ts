@@ -55,7 +55,7 @@ export const JoinInput = Type.Object(
     to: CubeName("The cube it joins, with one row for each, such as customers."),
     column: Type.Optional(
       Column(
-        "The column of the cube to join on. Defaults to the one dbt's relationships test names when both cubes read dbt marts.",
+        "The column of the cube to join on. Defaults to the one a dbt relationships test or a review with cube.review names.",
       ),
     ),
     to_column: Type.Optional(

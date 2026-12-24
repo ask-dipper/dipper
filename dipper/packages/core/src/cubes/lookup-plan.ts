@@ -128,7 +128,7 @@ function mustMatchTypes(ask: LookupAsk, froms: readonly Mart[], lookup: Mart): v
     const into = columnOf(lookup, to).type;
     if (from !== undefined && into !== undefined && typeKey(from) !== typeKey(into)) {
       throw invalidInput(
-        `${base.name}.${column} is ${from} and ${lookup.name}.${to} is ${into} in dbt. A lookup's column pairs must have the same type. Make the types match in dbt first.`,
+        `${base.name}.${column} is ${from} and ${lookup.name}.${to} is ${into} in dbt. A lookup's column pairs must have the same type. Make the types match with dbt.draft first.`,
       );
     }
   });
@@ -142,7 +142,7 @@ function pickedOf(ask: LookupAsk, lookup: Mart): StoredLookup["columns"] {
     lookup.columns.filter(({ name }) => !keys.has(name)).map(({ name }) => ({ column: name }));
   if (asked.length === 0) {
     throw invalidInput(
-      `dbt describes no column of ${lookup.name} beyond the ones it is looked up on. Describe them in dbt first.`,
+      `dbt describes no column of ${lookup.name} beyond the ones it is looked up on. Describe them with dbt.draft first.`,
     );
   }
   return asked.map(({ column, as }) => {

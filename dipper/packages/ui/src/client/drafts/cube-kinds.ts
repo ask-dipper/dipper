@@ -1,11 +1,12 @@
 import type { Session } from "../api.ts";
 
 /** The kinds of draft a cube lists, by the command group that saves them. */
-export type CubeDraftKind = "dimension" | "segment" | "cube.edit" | "cube.access";
+export type CubeDraftKind = "dimension" | "segment" | "cube.review" | "cube.edit" | "cube.access";
 
 export const CUBE_DRAFT_KINDS: readonly CubeDraftKind[] = [
   "dimension",
   "segment",
+  "cube.review",
   "cube.edit",
   "cube.access",
 ];

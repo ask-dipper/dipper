@@ -138,6 +138,7 @@ import { cubeViewEdit, cubeViewGet } from "./commands/cube-view-edit.ts";
 import { cubeViewCommands } from "./commands/cube-views.ts";
 import { cubeAccessDraft } from "./commands/cube-access.ts";
 import { cubeEdit, cubeGet } from "./commands/cube-edit.ts";
+import { cubeReview } from "./commands/cube-review.ts";
 import { dimensionDraft } from "./commands/dimension-commands.ts";
 import { cubeChange } from "./commands/cube-change.ts";
 import { modelRemoves } from "./commands/model-removes.ts";
@@ -277,6 +278,7 @@ export const commands: readonly Command[] = [
   cubeAccessDraft,
   cubeGet,
   cubeEdit,
+  cubeReview,
   dimensionDraft,
   cubeChange,
   modelRename,

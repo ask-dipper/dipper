@@ -109,7 +109,7 @@ function joinLine({ cube, to, column, to_column: toColumn, columns }: Join): str
       ? ` on ${pairs.join(" and ")}`
       : named.length > 0
         ? ` on ${named.join(" = ")}`
-        : ", on the columns dbt's relationships test names";
+        : ", on the columns dbt or a review of the cube relates";
   return `Join ${cube} to ${to}${on}.`;
 }
 

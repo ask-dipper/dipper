@@ -7,6 +7,8 @@ import type { FakeCube } from "../cube/fake.ts";
 import { openDraftStores } from "../commands/draft.ts";
 import type { DraftStores } from "../drafts/stores.ts";
 import { memoryDrafts } from "../drafts/store.ts";
+import { FACTS_KEY, type ColumnFact } from "../model/column-facts.ts";
+import { editCube } from "../model/member-edit.ts";
 import { clientRepo, commitAll, contextIn, copyOfRepo } from "../commands/client-repo.ts";
 
 export const ORDERS = `# Acme's orders.
@@ -122,6 +124,18 @@ export function authorIn(fake: FakeCube, email: string, repoDir: string): Contex
     cubeDrafts: draftsOf(repoDir),
     draftStores: storesIn(repoDir),
   };
+}
+
+/** Records facts on a cube's columns, as a published cube.review leaves them, and commits them. */
+export async function reviewed(
+  repoDir: string,
+  cube: string,
+  columns: readonly ColumnFact[],
+): Promise<void> {
+  const file = join(repoDir, "model", "cubes", `${cube}.yml`);
+  const text = await readFile(file, "utf8");
+  await writeFile(file, editCube(text, cube, { own: {}, meta: { [FACTS_KEY]: columns } }));
+  await commitAll(repoDir, `Review ${cube}`);
 }
 
 export const ordersIn = async (repoDir: string): Promise<string> =>

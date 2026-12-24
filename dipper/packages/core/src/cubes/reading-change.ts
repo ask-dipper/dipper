@@ -5,6 +5,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { optionalMarts, warehouseTable } from "../model/warehouse.ts";
 import { readSchemas, type Mart } from "../marts/dbt.ts";
+import { FACTS_KEY, recordedFacts } from "../model/column-facts.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { editCube } from "../model/member-edit.ts";
 import { withKeyCounts } from "./key-count.ts";
@@ -100,6 +101,17 @@ function keptKeyCount(located: Located, text: string, mart: Mart): KeyCount | un
   };
 }
 
+/**
+ * What stays recorded of a cube's columns once it reads another table: only that a column is
+ * personal data. A column called safe, unique, or related was reviewed in the old table.
+ */
+function carriedFacts(cube: ModelCube): { name: string; pii: true }[] | undefined {
+  const personal = recordedFacts(cube)
+    .filter(({ pii }) => pii)
+    .map(({ name }) => ({ name, pii: true as const }));
+  return personal.length === 0 ? undefined : personal;
+}
+
 /** The cube's file with its mart and table as asked, and the mart it then reads. */
 function moved(
   { home, text, known }: Placing,
@@ -114,7 +126,7 @@ function moved(
   const to =
     reading.table === undefined
       ? { own: {}, meta: { mart: reading.mart.name } }
-      : { own: { sql_table: reading.table }, meta: {} };
+      : { own: { sql_table: reading.table }, meta: { [FACTS_KEY]: carriedFacts(home.cube) } };
   const at = editCube(text, home.cube.name, to);
   const count = keptKeyCount(home, at, reading.mart);
   return {
@@ -155,7 +167,7 @@ export async function planReading(
   if (mart === undefined) {
     throw new CommandError(
       "conflict",
-      `The ${home.cube.name} cube doesn't read a dbt mart Dipper knows, so its key is changed with cube.edit, which changes the file itself.`,
+      `The ${home.cube.name} cube has no reviewed columns, so Dipper can't check a key. Record the key's columns with cube.review first.`,
     );
   }
   const keyed = changeKey({
