@@ -1,20 +1,22 @@
-// `pnpm check:changelog`: CHANGELOG.md keeps up with what a client or a script would notice
-// (docs/release-policy.md). Since main, or in CI since the last push that passed:
-// - a change to a command's shape, or to the files `pnpm client:new` writes, changes CHANGELOG.md;
+// `pnpm check:changelog`: the changelog keeps up with what a client or a script would notice
+// (docs/release-policy.md). Every file in changes/ is an entry a release can use, and CHANGELOG.md
+// holds releases only. Since main, or in CI since the last push that passed:
+// - a change to a command's shape, or to the files `pnpm client:new` writes, adds a file to changes/;
 // - only the release job in dipper.yml changes VERSION. In CI, a commit that changed it must be a
-//   release: its version the newest section, under an empty "## Unreleased", and tagged.
+//   release: its version the newest section, no file left in changes/, and tagged.
 // A command's shape is its role, effects, and input and output schemas without their wording. The
 // full shapes run to megabytes, so packages/core/command-shapes.json keeps a fingerprint of each,
 // and this check refuses a stale one. `--write` writes it again.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { CHANGES, type EntryFile, entryFiles, entryProblems, isEntryPath } from "./changes.ts";
 import { git, report, ROOT } from "./files.ts";
 import { changedSinceBase, pushedFrom } from "./py-test.ts";
 
 /** The fingerprint of each command's shape, by name. */
 export const SHAPES_FILE = "packages/core/command-shapes.json";
-/** Files whose change a CHANGELOG.md entry must describe. */
+/** Files whose change an entry must describe. */
 const WATCHED = [SHAPES_FILE, "scripts/client-new/files.ts"];
 /** Schema keys that only word a schema, and leave its shape alone. */
 const WORDING = new Set(["description", "title", "examples", "$comment"]);
@@ -42,35 +44,30 @@ export function readVersion(text: string): string {
   return text.replace(/\n+$/u, "");
 }
 
-/** Why the changelog isn't ready to release this version: its newest section, under an empty Unreleased. */
+/** Why the changelog isn't the one this version was released with: its newest section, with changes. */
 export function versionProblems(version: string, changelog: string): string[] {
   if (!SEMVER.test(version)) {
     return [`VERSION is ${version}, not MAJOR.MINOR.PATCH.`];
   }
   const all = sections(changelog);
-  const [unreleased, newest] = all;
-  if (unreleased?.heading !== "Unreleased") {
-    return ['CHANGELOG.md starts with "## Unreleased", above every version.'];
-  }
-  const problems: string[] = [];
-  if (unreleased.body !== "") {
-    problems.push(
-      '"## Unreleased" has entries. A release commit leaves it empty: move them under the version.',
-    );
+  const [newest] = all;
+  if (newest?.heading === "Unreleased") {
+    return [
+      `CHANGELOG.md has "## Unreleased". An entry goes in a file of its own (${CHANGES}/README.md).`,
+    ];
   }
   if (!all.some((section) => section.heading === version)) {
-    problems.push(`CHANGELOG.md has no "## ${version}" section.`);
-  } else if (newest?.heading !== version) {
-    problems.push(`"## ${version}" is not the newest section, right under "## Unreleased".`);
-  } else if (newest.body === "") {
-    problems.push(`"## ${version}" lists no changes.`);
+    return [`CHANGELOG.md has no "## ${version}" section.`];
   }
-  return problems;
+  if (newest?.heading !== version) {
+    return [`"## ${version}" is not the newest section, above every other version.`];
+  }
+  return newest.body === "" ? [`"## ${version}" lists no changes.`] : [];
 }
 
 /**
- * Why the changed paths need more in CHANGELOG.md. `changed` is undefined when there is no base
- * to compare with.
+ * Why the changed paths need an entry. `changed` leaves out entry files that are gone, and is
+ * undefined when there is no base to compare with.
  */
 export function changelogRuleProblems(changed: readonly string[] | undefined): string[] {
   if (changed === undefined) {
@@ -79,13 +76,13 @@ export function changelogRuleProblems(changed: readonly string[] | undefined): s
   const problems = changed.includes("VERSION")
     ? ["VERSION changed. Only the release job in dipper.yml changes it (docs/release-policy.md)."]
     : [];
-  if (changed.includes("CHANGELOG.md")) {
+  if (changed.some(isEntryPath)) {
     return problems;
   }
   const unlogged = WATCHED.filter((watched) => changed.includes(watched)).map(
     (path) =>
-      `${path} changed, so a command's shape or a new client's repo did. Add an entry under ` +
-      '"## Unreleased" in CHANGELOG.md, naming its upgrade step or saying there is none.',
+      `${path} changed, so a command's shape or a new client's repo did. Add a file to ${CHANGES}/ ` +
+      `that says so and names its upgrade step, or says there is none (${CHANGES}/README.md).`,
   );
   return [...problems, ...unlogged];
 }
@@ -162,7 +159,7 @@ export function shapesProblems(
   text: string | undefined,
   shapes: Readonly<Record<string, string>>,
 ): string[] {
-  const fix = "Run pnpm check:changelog --write, and add a CHANGELOG.md entry for the change.";
+  const fix = "Run pnpm check:changelog --write, and add an entry for the change to changes/.";
   if (text === undefined) {
     return [`${SHAPES_FILE} is missing. ${fix}`];
   }
@@ -179,17 +176,29 @@ export function shapesProblems(
 /** Runs git and returns what it prints. */
 type Git = (args: readonly string[]) => string;
 
+/** The entry files as they are at a commit. */
+function entryFilesAt(run: Git, commit: string): EntryFile[] {
+  return run(["ls-tree", "--name-only", "-z", commit, "--", `${CHANGES}/`])
+    .split("\0")
+    .filter(isEntryPath)
+    .map((path) => ({ path, text: run(["show", `${commit}:./${path}`]) }));
+}
+
 /** Why a commit that changed VERSION isn't a release: the release job's commit, with its tag. */
 function releaseProblems(run: Git, commit: string, repaired: Set<string>): string[] {
   const version = readVersion(run(["show", `${commit}:./VERSION`]));
   const changelog = run(["show", `${commit}:./CHANGELOG.md`]);
   const problems = versionProblems(version, changelog);
+  const left = entryFilesAt(run, commit).map(({ path }) => path);
+  if (left.length > 0) {
+    problems.push(`A release moves every entry to CHANGELOG.md, but it left ${left.join(", ")}.`);
+  }
   if (run(["tag", "--points-at", commit, "--list", `v${version}`]).trim() === "") {
     problems.push(`No tag v${version} points at it.`);
   }
   // A manual release can ship a repair before the next successful push.
   if (problems.length === 0) {
-    collectRepairs(sections(changelog)[1]?.body ?? "", repaired);
+    collectRepairs(sections(changelog)[0]?.body ?? "", repaired);
   }
   return problems.map((problem) => `VERSION changed, but not in a release. ${problem}`);
 }
@@ -204,6 +213,11 @@ function collectRepairs(body: string, references: Set<string>): void {
   }
 }
 
+/** Whether a commit has changes/. Older ones kept their entries in CHANGELOG.md, checked back then. */
+function keepsEntryFiles(run: Git, commit: string): boolean {
+  return run(["ls-tree", "--name-only", commit, "--", CHANGES]).trim() !== "";
+}
+
 /**
  * Checks each first-parent change included in a push to main against that change's parent. A
  * commit that changed VERSION passes when it is a release, as the release job's commit is.
@@ -214,26 +228,20 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
     .split("\n")
     .filter(Boolean);
   const repaired = new Set<string>();
-  const [first] = sections(run(["show", "HEAD:./CHANGELOG.md"]));
-  if (first?.heading === "Unreleased") {
-    collectRepairs(first.body, repaired);
+  for (const { text } of entryFilesAt(run, "HEAD")) {
+    collectRepairs(text, repaired);
   }
   // Read newest first so a tagged release can cover an earlier missing note.
   return commits
+    .filter((commit) => keepsEntryFiles(run, commit))
     .map((commit) => {
-      const changed = run([
-        "diff",
-        "--name-only",
-        "--relative",
-        "--no-renames",
-        "-z",
-        `${commit}^1`,
-        commit,
-        "--",
-        ...WATCHED,
-        "VERSION",
-        "CHANGELOG.md",
-      ]).split("\0");
+      const diff = ["diff", "--name-only", "--relative", "--no-renames", "-z"];
+      const between = [`${commit}^1`, commit, "--"];
+      const changed = [
+        ...run([...diff, ...between, ...WATCHED, "VERSION"]).split("\0"),
+        // Taking an entry away describes nothing.
+        ...run([...diff, "--diff-filter=AM", ...between, CHANGES]).split("\0"),
+      ];
       const released = changed.includes("VERSION") ? releaseProblems(run, commit, repaired) : [];
       const rules = repaired.has(commit)
         ? []
@@ -252,12 +260,21 @@ async function main(write: boolean): Promise<void> {
     writeFileSync(path, fileText(shapes));
   }
   const text = existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  const read = (file: string) => readFileSync(resolve(ROOT, file), "utf8");
+  const files = [
+    ...versionProblems(readVersion(read("VERSION")), read("CHANGELOG.md")),
+    ...entryFiles(ROOT).flatMap(entryProblems),
+  ];
   const pushed = pushedFrom();
   const problems =
     pushed === undefined
-      ? changelogRuleProblems(changedSinceBase())
+      ? changelogRuleProblems(
+          changedSinceBase()?.filter(
+            (file) => !isEntryPath(file) || existsSync(resolve(ROOT, file)),
+          ),
+        )
       : mergedChangelogProblems((args) => git(args, { quiet: true }), pushed);
-  report("check:changelog", [...shapesProblems(text, shapes), ...problems]);
+  report("check:changelog", [...shapesProblems(text, shapes), ...files, ...problems]);
 }
 
 if (import.meta.main) {

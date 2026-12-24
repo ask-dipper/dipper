@@ -26,13 +26,13 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 ## Checks and commits
 
 - CI (the `Dipper` workflow) runs only after a merge to `main`. A passing run promotes `main` to `nightly`; the daily scheduled run then promotes it to stable once every check passes. A failing run promotes nothing, and its changes wait for the next passing run. Honor required reviews and branch protections. If checks on `main` fail, fix them in a follow-up PR. *(advice)*
-- The commit hook runs the secret scan and the data-file check, then formats and lint-fixes the staged files. On each push to `main`, CI runs checks and affected tests, then advances the `nightly` prerelease. Each night or on a manual run on `main`, entries under "## Unreleased" in `CHANGELOG.md` trigger all checks, unit and Python tests. Once they pass, CI adds the stable release commit to `main`, so update your branch from `main` before the next PR ([release policy](docs/release-policy.md)). *(advice)*
+- The commit hook runs the secret scan and the data-file check, then formats and lint-fixes the staged files. On each push to `main`, CI runs checks and affected tests, then advances the `nightly` prerelease. Each night or on a manual run on `main`, entries in `changes/` trigger all checks, unit and Python tests. Once they pass, CI adds the stable release commit to `main`, so update your branch from `main` before the next PR ([release policy](docs/release-policy.md)). *(advice)*
 - When a check fails, fix the code. Never loosen a rule, raise a limit, or skip a test to make it
   pass. If a rule seems wrong, ask the user. *(advice)*
 - Ask the user before you edit check configs, these instructions, or the spec. *(advice)*
 - If you changed files, run `pnpm check-fast`, or `pnpm check`, which adds lint, types, and the tests your change can affect. Only CI runs every test. *(advice)*
 - `pnpm fix` formats code and applies safe lint fixes. *(advice)*
-- A change people would notice adds a `CHANGELOG.md` entry; releases follow [docs/release-policy.md](docs/release-policy.md). *(check: `scripts/checks/changelog.ts`)*
+- A change people would notice adds an entry, a file of its own in [changes/](changes/README.md), never a line in `CHANGELOG.md`; releases follow [docs/release-policy.md](docs/release-policy.md). *(check: `scripts/checks/changelog.ts`)*
 
 ## Code
 

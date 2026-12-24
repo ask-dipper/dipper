@@ -83,7 +83,7 @@ rules apply here too.
   changes only through `app.edit`, which takes one op or a batch.
 - If a guide page in `docs/guide/` uses the command, list it in that page's `commands`.
 - A change to a command's role, effects, or input or output schema changes its fingerprint in
-  `command-shapes.json`. Run `pnpm check:changelog --write` and add a `CHANGELOG.md` entry
+  `command-shapes.json`. Run `pnpm check:changelog --write` and add an entry to `changes/`
   ([docs/release-policy.md](../../docs/release-policy.md)); `pnpm check` refuses one without the
   other.
 
