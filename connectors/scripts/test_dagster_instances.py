@@ -35,6 +35,10 @@ class InstanceTests(unittest.TestCase):
         folders = (REPOSITORY / "deploy/dagster/instances").iterdir()
         self.assertEqual({folder.name for folder in folders}, set(INSTANCES))
 
+    def test_duckdb_admits_one_warehouse_run(self) -> None:
+        # DuckDB allows one writer, whatever the other instances take.
+        self.assertEqual(INSTANCES["duckdb"][1], 1)
+
     def test_an_instance_admits_its_warehouse_runs_and_one_rules_check(self) -> None:
         # Read the shared constants without installing a package in script CI.
         module = (

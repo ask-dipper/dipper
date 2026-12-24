@@ -30,6 +30,7 @@ The offline instance tests compare each concurrency limit with the tags in
 so `check-concurrency.py` can exercise the coordinator with the same tags as
 the jobs. `./scripts/platform local admission` runs it for every instance in one
 container, without a stack; `ci verify` runs it too.
+It rebuilds the shared `analytics-control-plane:local` image.
 
 Every job but the diagnostic declares a lane, the `analytics/run-lane` run
 tag: `work` for warehouse changes such as loads, history trims, builds, docs,
