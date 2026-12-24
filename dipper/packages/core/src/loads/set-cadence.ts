@@ -10,10 +10,13 @@ import type { CadenceChange, CadenceInput, CadenceSet } from "./cadence.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   notSet,
+  scheduleSettings,
   type ScheduleSettings,
   withCadence,
+  withOwnSchedule,
   withoutAuditSlot,
   withoutTime,
+  withScheduleValue,
   withTime,
 } from "./client-yaml.ts";
 import { hasCustomTiming } from "./calendar.ts";
@@ -85,6 +88,14 @@ function droppedTime(
   };
 }
 
+/** The file with a schedule to change. A tab's copy leaves out its connection's time of day. */
+function owned(text: string, setting: string): string {
+  const own = withOwnSchedule(text, setting);
+  return own === text
+    ? text
+    : withScheduleValue(own, setting.replace(/refresh$/u, "at"), undefined);
+}
+
 /** What the change would be, refused before anything is written when it can't be made. */
 async function planned(context: Context, input: CadenceInput) {
   const { found, named, cadence, current } = await timedSchedule(context, input);
@@ -96,7 +107,7 @@ async function planned(context: Context, input: CadenceInput) {
     );
   }
   const from = current.cadence(setting);
-  if (from === undefined) {
+  if (from === undefined || current.text === undefined) {
     throw notSet(setting);
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
@@ -115,12 +126,14 @@ async function planned(context: Context, input: CadenceInput) {
         }
       : {}),
   };
+  const text = owned(current.text, setting);
   return {
     found,
     named,
     before: current.text,
+    text,
     change,
-    dropped: droppedTime(current, cadence, input.cadence, context.now()),
+    dropped: droppedTime(scheduleSettings(text), cadence, input.cadence, context.now()),
   };
 }
 
@@ -136,7 +149,7 @@ export async function setCadence(
   input: CadenceInput,
 ): Promise<Static<typeof CadenceSet>> {
   const plan = await planned(context, input);
-  const { change, dropped } = plan;
+  const { text, change, dropped } = plan;
   if (change.from === change.to) {
     const active = await savedSchedule(context, plan, { kind: "cadence" });
     return { change, load: await loadShown(context, active) };
@@ -145,8 +158,7 @@ export async function setCadence(
   const listed = await changeSchedule(context, plan, {
     kind: "cadence",
     cadenceSetting: setting,
-    write: (before, hasOwn) =>
-      withCadence(dropped !== undefined && hasOwn ? dropped.remove(before) : before, setting, to),
+    write: () => withCadence(dropped === undefined ? text : dropped.remove(text), setting, to),
     undo: (now) => {
       const cadence = withCadence(now, setting, from);
       return dropped?.at === undefined ? cadence : withTime(cadence, dropped.settings, dropped.at);

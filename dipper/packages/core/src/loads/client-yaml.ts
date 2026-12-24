@@ -4,7 +4,7 @@
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { canonical } from "../json.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks, parseClientYaml } from "../sources/client-yaml.ts";
+import { clientBlocks, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
@@ -13,14 +13,18 @@ export const CLIENT_YAML = "client.yaml";
 export const notSet = (setting: string): CommandError =>
   new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
 
-/** A per-tab schedule setting that inherits from its connection's schedule when unset. */
-const TAB_SCHEDULE = /^(sources\.[^.]+\.[^.]+)\.tables\.([^.]+)\.(schedule\.(?:refresh|at))$/u;
+/** A setting of one tab's schedule. A tab without a schedule has its connection's whole one. */
+const TAB_SCHEDULE = /^(sources\.[^.]+\.[^.]+)\.tables\.[^.]+\.(schedule\..+)$/u;
+
+/** The schedule block a setting is in, such as sources.orders.schedule. */
+const scheduleOf = (setting: string): string =>
+  setting.replace(/\.schedule\.(?:refresh|at|calendar|audits\..+)$/u, ".schedule");
 
 /** The connection-level setting a per-tab schedule setting falls back to, if any. */
 function fallbackSetting(setting: string): string | undefined {
   const match = TAB_SCHEDULE.exec(setting);
   const conn = match?.[1];
-  const field = match?.[3];
+  const field = match?.[2];
   return conn !== undefined && field !== undefined ? `${conn}.${field}` : undefined;
 }
 
@@ -78,9 +82,9 @@ export function scheduleSettings(text: string | undefined): ScheduleSettings {
     if (setting === undefined || own !== undefined) {
       return own;
     }
-    // A tab with its own cadence never inherits the connection's time of day.
+    // A tab with its own cadence never inherits the connection's times of day.
     const fallback = fallbackSetting(setting);
-    return fallback === undefined || scalar(setting.replace(/\.at$/u, ".refresh")) !== undefined
+    return fallback === undefined || scalar(`${scheduleOf(setting)}.refresh`) !== undefined
       ? undefined
       : timeAt(fallback);
   }
@@ -96,28 +100,21 @@ function written(node: Scalar, cadence: string): string {
   return node.type === Scalar.QUOTE_SINGLE ? `'${cadence}'` : cadence;
 }
 
-/** Adds a per-tab schedule block in client.yaml when the tab inherits its connection's schedule. */
-function withTabSchedule(
-  text: string,
-  setting: string,
-  block: Readonly<Record<string, string>>,
-): string | undefined {
+/**
+ * The file with the tab's own copy of the schedule it inherits, so changing one value keeps the
+ * others, its audits and pauses among them. Unchanged for a schedule that inherits nothing.
+ */
+export function withOwnSchedule(text: string, setting: string): string {
+  const base = scheduleOf(setting);
+  const inherited = fallbackSetting(`${base}.refresh`);
   const doc = parseClientYaml(text);
-  const tablePath = setting.split(".").slice(0, -2);
-  const tableNode: unknown = doc.getIn(tablePath, true);
-  if (!isMap(tableNode)) {
-    return undefined;
+  if (inherited === undefined || doc.hasIn(base.split("."))) {
+    return text;
   }
-  const scheduleNode = doc.createNode(block);
-  if (isMap(scheduleNode) && "at" in block) {
-    for (const pair of scheduleNode.items) {
-      if (isScalar(pair.key) && pair.key.value === "at" && isScalar(pair.value)) {
-        pair.value.type = Scalar.QUOTE_DOUBLE;
-      }
-    }
-  }
-  tableNode.set("schedule", scheduleNode);
-  return doc.toString();
+  const original = sourceBlock(doc, scheduleOf(inherited).split("."));
+  return original === undefined || original === null
+    ? text
+    : withScheduleValue(text, base, original);
 }
 
 /** Removes a per-tab schedule block added to override its connection's schedule. */
@@ -134,9 +131,8 @@ export function withoutScheduleBlock(
 }
 
 /**
- * The file with the setting's value replaced by the cadence, and nothing else changed. When the
- * setting is a per-tab schedule override that inherits from its connection, writes the tab's
- * schedule block. Throws not_found when client.yaml doesn't set it.
+ * The file with the setting's value replaced by the cadence, and nothing else changed. Throws
+ * not_found when client.yaml doesn't set it.
  */
 export function withCadence(text: string | undefined, setting: string, cadence: string): string {
   const node = scheduleSettings(text).scalar(setting);
@@ -144,12 +140,6 @@ export function withCadence(text: string | undefined, setting: string, cadence: 
   if (text !== undefined && node !== undefined && range !== undefined && range !== null) {
     const [start, end] = range;
     return `${text.slice(0, start)}${written(node, cadence)}${text.slice(end)}`;
-  }
-  if (text !== undefined && fallbackSetting(setting) !== undefined) {
-    const added = withTabSchedule(text, setting, { refresh: cadence });
-    if (added !== undefined) {
-      return added;
-    }
   }
   throw notSet(setting);
 }
@@ -216,17 +206,6 @@ function addedAfter(text: string, after: Placed, entry: string): string {
   const indent = text.slice(line.start, after.key[0]);
   const { end } = lineAround(text, after.value[1]);
   return `${text.slice(0, end)}\n${indent}${entry}${text.slice(end)}`;
-}
-
-/** Writes a tab's schedule with its inherited cadence and a new time of day, when applicable. */
-function withInheritedTime(text: string, cadenceSetting: string, time: string): string | undefined {
-  const inherited =
-    fallbackSetting(cadenceSetting) === undefined
-      ? undefined
-      : scheduleSettings(text).cadence(cadenceSetting);
-  return inherited === undefined
-    ? undefined
-    : withTabSchedule(text, cadenceSetting, { refresh: inherited, at: time });
 }
 
 /** Matches a nested audit time setting and yields its parent schedule block and slot. */
@@ -365,14 +344,15 @@ function placedOrKeyEnd(text: string, setting: string): number {
 /**
  * The file with the time of day at settings.time, such as sources.shopify_orders.schedule.at,
  * replaced where the file sets it, or added after the cadence at settings.cadence beside it,
- * quoted as Dipper Connectors reads it. Nothing else changes. Throws not_found when the file doesn't set
- * the cadence.
+ * quoted as Dipper Connectors reads it. A tab that inherits its schedule gets its own copy first.
+ * Nothing else changes. Throws not_found when the file doesn't set the cadence.
  */
 export function withTime(
-  text: string | undefined,
+  before: string | undefined,
   settings: { readonly cadence: string; readonly time: string },
   time: string,
 ): string {
+  const text = before === undefined ? undefined : withOwnSchedule(before, settings.cadence);
   if (scheduleSettings(text).scalar(settings.time) !== undefined) {
     return withCadence(text, settings.time, time);
   }
@@ -383,11 +363,6 @@ export function withTime(
   if (text !== undefined && cadence !== undefined) {
     const key = settings.time.split(".").at(-1) ?? "at";
     return addedAfter(text, cadence, `${key}: "${time}"`);
-  }
-  const inherited =
-    text === undefined ? undefined : withInheritedTime(text, settings.cadence, time);
-  if (inherited !== undefined) {
-    return inherited;
   }
   throw notSet(settings.cadence);
 }

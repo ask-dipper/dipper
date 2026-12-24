@@ -22,7 +22,7 @@ type Asked = { readonly kind: "cadence" } | { readonly kind: "time"; readonly cr
 type Edit = {
   /** The refresh setting tells us whether this schedule inherits from its connection. */
   readonly cadenceSetting: string;
-  readonly write: (text: string | undefined, hasOwn: boolean) => string;
+  readonly write: (text: string | undefined) => string;
   readonly undo: (text: string | undefined) => string | undefined;
 } & Asked;
 
@@ -90,7 +90,7 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
       }
       const hasOwn = scheduleSettings(before).scalar(edit.cadenceSetting) !== undefined;
       return {
-        text: edit.write(before, hasOwn),
+        text: edit.write(before),
         message: `Run ${name} ${when}`,
         result: {
           undo: (now) => (hasOwn ? edit.undo(now) : withoutScheduleBlock(now, edit.cadenceSetting)),

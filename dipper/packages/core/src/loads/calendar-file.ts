@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { Calendar } from "./calendar.ts";
-import { withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
+import { withOwnSchedule, withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
 import type { LoadSchedule } from "./runner.ts";
 
 const PATH =
@@ -43,19 +43,6 @@ export function readCalendar(text: string, path: string): Calendar {
     throw new CommandError("invalid_input", `Invalid calendar at ${path}.`);
   }
   return raw;
-}
-
-function withOwnSchedule(text: string, base: string): string {
-  const doc = parseClientYaml(text);
-  if (doc.hasIn(base.split("."))) {
-    return text;
-  }
-  const from = inherited(base);
-  const original = sourceBlock(doc, from.split("."));
-  if (original === undefined || original === null || from === base) {
-    throw new CommandError("not_found", `client.yaml has no ${base}.`);
-  }
-  return withScheduleValue(text, base, original);
 }
 
 function writeAudit(text: string, base: string, slot: string, value: Calendar): string {
