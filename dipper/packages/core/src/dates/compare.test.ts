@@ -71,6 +71,24 @@ describe("resolveComparison", () => {
       "2026-11-06..2026-11-11",
     ],
     [
+      "the last 7 days, including today, with the 7 days before",
+      { operator: "in_last", count: 7, unit: "day", includeToday: true },
+      "2026-11-12..2026-11-18",
+      "2026-11-05..2026-11-11",
+    ],
+    [
+      "month to date, including today, with the same days of last month",
+      { operator: "in_current", unit: "month", includeToday: true },
+      "2026-11-01..2026-11-18",
+      "2026-10-01..2026-10-18",
+    ],
+    [
+      "8 completed weeks, which never reach today, as without it",
+      { operator: "in_last", count: 8, unit: "week", completed: true, includeToday: true },
+      "2026-09-21..2026-11-15",
+      "2026-07-27..2026-09-20",
+    ],
+    [
       "dates between with the same number of days before",
       { operator: "between", start: "2026-11-01", end: "2026-11-10" },
       "2026-11-01..2026-11-10",
