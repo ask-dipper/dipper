@@ -5,6 +5,7 @@ import type { Api } from "../../api.ts";
 import type { Clock } from "../../data/clock.ts";
 import type { InboxApi } from "../../inbox-api.ts";
 import { nameOf } from "../../data/person.ts";
+import type { InboxDrafts } from "./drafts.ts";
 import { dayOf } from "../../data/when.ts";
 
 export type Mailbox = InboxApi &
@@ -20,6 +21,7 @@ export type Mailbox = InboxApi &
   >;
 
 export interface Reader {
+  readonly drafts: InboxDrafts;
   readonly me: string;
   readonly api: Mailbox;
   readonly clock: Clock;
@@ -37,7 +39,9 @@ export function who(email: string, me: string): string {
   if (email === "Dipper") {
     return email;
   }
-  return nameOf(undefined, email) ?? email;
+  const [account] = email.split("@");
+  const words = account?.split(/[._-]/u).filter(Boolean) ?? [];
+  return words.map((word) => nameOf(undefined, word)).join(" ") || email;
 }
 
 export function sections(

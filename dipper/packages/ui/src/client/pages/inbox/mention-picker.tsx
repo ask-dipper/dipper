@@ -301,7 +301,7 @@ export function MentionField(props: Props): ReactNode {
         }
         rows={1}
         maxLength={20000}
-        className="col-start-2 row-start-2 field-sizing-content max-h-40 min-h-9 w-full min-w-0 resize-none bg-transparent px-1 py-2 text-[14.5px] leading-5 outline-none placeholder:text-fg-3"
+        className="col-start-2 row-start-2 field-sizing-content max-h-40 min-h-9 w-full min-w-0 resize-none bg-transparent px-1 py-2 text-base leading-5 outline-none placeholder:text-fg-3 md:text-[14.5px]"
         onChange={(e) => {
           change(e.currentTarget.value);
           update(e.currentTarget);

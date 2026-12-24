@@ -15,6 +15,7 @@ import { isTyping } from "../../navigation/typing.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
+import { inboxDrafts } from "./drafts.ts";
 import { MessageList } from "./list.tsx";
 import { sections, type Mailbox, type OpenThread, type Reader, type View } from "./model.ts";
 import { NewMessage } from "./new.tsx";
@@ -63,7 +64,7 @@ export function InboxPage({ me, open, onOpen = go, api = live }: Props): ReactNo
 }
 
 interface PanesProps {
-  readonly reader: Reader;
+  readonly reader: Omit<Reader, "drafts">;
   readonly list: InboxList;
   readonly open: string | undefined;
   readonly onOpen: OpenThread;
@@ -243,7 +244,9 @@ function Empty({ view, onOpen }: { readonly view: View; readonly onOpen: OpenThr
 }
 
 function Panes(props: PanesProps) {
-  const { reader, open, onOpen, list } = props;
+  const { open, onOpen, list } = props;
+  const [drafts] = useState(inboxDrafts);
+  const reader = { ...props.reader, drafts };
   const { selected, view, groups, onView, next } = useSelection(props);
   const moves = useMove(props);
   const close = () => {

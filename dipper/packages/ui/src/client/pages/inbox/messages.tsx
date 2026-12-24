@@ -83,7 +83,7 @@ function Message({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <header className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="font-semibold" title={author}>
+          <span className="font-semibold wrap-anywhere" title={author}>
             {who(author, me)}
             {routine !== undefined ? " · Routine" : ""}
           </span>

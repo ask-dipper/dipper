@@ -110,7 +110,7 @@ function TakeQuestion({ asker, source, busy, answer }: QuestionProps) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h3 className="text-[14px] font-semibold">
+        <h3 className="text-[14px] font-semibold wrap-anywhere">
           <a href={`#${source}`} className="hover:underline">
             Request from {asker}
           </a>

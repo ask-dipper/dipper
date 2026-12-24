@@ -35,6 +35,9 @@ function source(row: InboxRow, me: string) {
   if (row.source === "routine") {
     return "Routine";
   }
+  if (row.participants.length > 3) {
+    return `${who(row.starter, me)} · ${String(row.participants.length)} people`;
+  }
   const others = row.participants.filter((person) => person !== me);
   return others.length ? shortList(others.map((person) => who(person, me))) : "Note to yourself";
 }

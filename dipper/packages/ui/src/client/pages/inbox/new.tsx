@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "lucide-react";
-import { useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { reportInboxChanged } from "../../data/change-signal.ts";
@@ -35,7 +34,7 @@ function Subject({
   return (
     <Input
       aria-label="Subject"
-      className="h-10 rounded-none border-0 border-b border-line px-1 text-base shadow-none focus-visible:ring-0 md:text-sm"
+      className="h-10 rounded-none border-0 border-b border-line px-1 text-base shadow-none focus-visible:ring-0 md:text-sm [@media(max-height:470px)]:h-8"
       placeholder="Subject (optional)"
       maxLength={160}
       value={subject}
@@ -53,12 +52,11 @@ export function NewMessage({
   readonly reader: Reader;
   readonly onOpen: OpenThread;
 }): ReactNode {
-  const [to, setTo] = useState<string[]>([]);
-  const [pending, setPending] = useState(false);
-  const [subject, setSubject] = useState("");
+  const { drafts } = reader;
+  const { to, subject, search } = drafts.useHeading();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8">
-      <div className={`${COLUMN} flex flex-col gap-5`}>
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 [@media(max-height:470px)]:py-1">
+      <div className={`${COLUMN} flex flex-col gap-5 [@media(max-height:470px)]:gap-2`}>
         <MessageHeading
           onClose={() => {
             onOpen(undefined);
@@ -71,15 +69,25 @@ export function NewMessage({
           directory={reader.directory}
           omit={[reader.me]}
           selected={to}
-          onChange={setTo}
-          onPending={setPending}
+          initialSearch={search}
+          onChange={(people) => {
+            drafts.address({ to: people });
+          }}
+          onPending={(_pending, value) => {
+            drafts.address({ search: value });
+          }}
         />
-        <Subject {...{ subject, setSubject }} />
+        <Subject
+          subject={subject}
+          setSubject={(value) => {
+            drafts.address({ subject: value });
+          }}
+        />
         <Composer
           reader={reader}
           to={to}
           subject={subject}
-          pending={pending}
+          pending={Boolean(search.trim())}
           onSent={(item) => {
             reportInboxChanged();
             onOpen(item.id);

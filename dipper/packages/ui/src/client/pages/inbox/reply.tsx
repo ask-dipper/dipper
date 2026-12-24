@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  outsideThread,
-  proposalText,
-  type InboxAttachment,
-  type InboxItem,
-  type InboxProposal,
-  type InboxSend,
-} from "@dipper/core/browser";
+import { outsideThread, proposalText, type InboxItem, type InboxSend } from "@dipper/core/browser";
 import { ArrowUpIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -15,7 +8,8 @@ import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Attachments, Paperclip, readFile } from "./compose-attachments.tsx";
 import { AttachRequest, type Action } from "./compose-request.tsx";
-import { missingNames, UnknownMention } from "./unknown-mention.tsx";
+import { missingNames, nameChoice, ResolveName, UnknownMention } from "./unknown-mention.tsx";
+import { EMPTY, type Draft } from "./drafts.ts";
 import { requestFrom } from "./intent.ts";
 import { MentionField } from "./mention-picker.tsx";
 import { COLUMN, withReview, type Reader, type Update } from "./model.ts";
@@ -30,16 +24,6 @@ interface ComposeProps {
   readonly pending?: boolean;
   readonly onSent: Update;
 }
-
-interface Draft {
-  readonly text: string;
-  readonly attachments: InboxAttachment[];
-  readonly request?: InboxProposal | undefined;
-  readonly kept?: string[];
-  readonly dismissed?: string | undefined;
-  readonly audience?: string[] | undefined;
-}
-const EMPTY: Draft = { text: "", attachments: [] };
 
 interface Editor {
   readonly props: ComposeProps;
@@ -289,39 +273,51 @@ async function submitDraft(props: ComposeProps, draft: Draft) {
 }
 
 function messageFor(draft: Draft, reader: Reader) {
-  const inferred = requestFrom(draft.text, reader.directory, reader.me);
+  const kept = draft.kept ?? [];
+  const choice = nameChoice(draft.text, reader.directory, kept);
+  const unknown = missingNames(draft.text, reader.directory, kept);
+  const unresolved = Boolean(choice) || unknown.length > 0;
+  const inferred = unresolved ? undefined : requestFrom(draft.text, reader.directory, reader.me);
   const request = draft.request ?? (inferred?.to === draft.dismissed ? undefined : inferred);
   const outgoing = { ...draft, request };
   const empty = !draft.text.trim() && !request && !draft.attachments.length;
-  return { outgoing, empty };
+  return { outgoing, empty, choice, unknown, unresolved };
+}
+
+function needsHint(props: ComposeProps, empty: boolean, unresolved: boolean) {
+  return !empty && !unresolved && !props.item && props.pending !== true;
 }
 
 function useDraft(props: ComposeProps) {
   const { reader, to, onSent } = props;
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const {
+    draft,
+    save,
+    sending: busy,
+    send: submit,
+  } = reader.drafts.useMessage(props.item?.id ?? "new");
   const [asking, setAsking] = useState(false);
   const outside = outsideThread(draft.text, reader.directory, [reader.me, ...to]).map(
     ({ email }) => email,
   );
-  const { busy, problem, run, clear } = useAction({ again: true });
+  const { problem, run, clear } = useAction({ again: true });
   const change = (patch: Partial<Draft>) => {
     setAsking(false);
-    setDraft(startDraft(draft, patch, props.item ? to : undefined));
+    save(startDraft(draft, patch, props.item ? to : undefined));
     clear();
   };
   const joined = changedAudience(draft, to);
   const missing = draft.request !== undefined && !to.includes(draft.request.to);
-  const { outgoing, empty } = messageFor(draft, reader);
-  const unknown = missingNames(draft.text, reader.directory, draft.kept ?? []);
-  const blocked =
-    empty || missing || unknown.length > 0 || joined.length > 0 || Boolean(props.pending);
+  const { outgoing, empty, choice, unknown, unresolved } = messageFor(draft, reader);
+  const blocked = empty || missing || unresolved || joined.length > 0 || Boolean(props.pending);
   const deliver = (recipients: string[]) => {
-    run(async () => {
-      const result = await submitDraft({ ...props, to: recipients }, outgoing);
-      setAsking(false);
-      setDraft(EMPTY);
-      onSent(result);
-    });
+    run(async () =>
+      submit(async () => {
+        const result = await submitDraft({ ...props, to: recipients }, outgoing);
+        setAsking(false);
+        onSent(result);
+      }),
+    );
   };
   const send = () => {
     if (blocked || busy) {
@@ -334,12 +330,62 @@ function useDraft(props: ComposeProps) {
     }
   };
   const editor = { props, draft: outgoing, change, send, busy, blocked };
-  return { editor, joined, missing, unknown, problem, asking, outside, deliver, setAsking, empty };
+  return {
+    editor,
+    joined,
+    missing,
+    unknown,
+    choice,
+    problem,
+    asking,
+    outside,
+    deliver,
+    setAsking,
+    hint: needsHint(props, empty, unresolved),
+  };
+}
+
+function ResolveRecipients({
+  editor,
+  choice,
+  unknown,
+}: Pick<ReturnType<typeof useDraft>, "editor" | "choice" | "unknown">) {
+  const { change } = editor;
+  const replace = (text: string) => {
+    change({ text });
+  };
+  const keep = (names: string[]) => {
+    change({ kept: [...(editor.draft.kept ?? []), ...names] });
+  };
+  return choice ? (
+    <ResolveName choice={choice} text={editor.draft.text} replace={replace} keep={keep} />
+  ) : (
+    <UnknownMention
+      missing={unknown}
+      text={editor.draft.text}
+      directory={editor.props.reader.directory}
+      replace={replace}
+      keep={() => {
+        keep(unknown);
+      }}
+    />
+  );
 }
 
 export function Composer(props: ComposeProps): ReactNode {
-  const { editor, joined, missing, unknown, problem, asking, outside, deliver, setAsking, empty } =
-    useDraft(props);
+  const {
+    editor,
+    joined,
+    missing,
+    unknown,
+    choice,
+    problem,
+    asking,
+    outside,
+    deliver,
+    setAsking,
+    hint,
+  } = useDraft(props);
   const { to } = props;
   const { change, busy } = editor;
   return (
@@ -351,17 +397,7 @@ export function Composer(props: ComposeProps): ReactNode {
         }}
       />
       <EditorBox {...editor} />
-      <UnknownMention
-        missing={unknown}
-        text={editor.draft.text}
-        directory={props.reader.directory}
-        replace={(text) => {
-          change({ text });
-        }}
-        keep={() => {
-          change({ kept: [...(editor.draft.kept ?? []), ...unknown] });
-        }}
-      />
+      <ResolveRecipients {...{ editor, choice, unknown }} />
       <Problem text={joined.length ? undefined : problem} />
       {asking && outside.length > 0 && !editor.blocked ? (
         <Include
@@ -376,7 +412,7 @@ export function Composer(props: ComposeProps): ReactNode {
             setAsking(false);
           }}
         />
-      ) : !props.item && !empty && props.pending !== true ? (
+      ) : hint ? (
         <DeliveryHint to={to} outside={outside} />
       ) : null}
     </div>

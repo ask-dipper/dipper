@@ -185,14 +185,11 @@ export function AddPeople(props: AddProps): ReactNode {
   );
 }
 
-export function Include({
-  props,
-  outside,
-  confirm,
-  busy,
-  accept,
-  cancel,
-}: {
+function showReview(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
+interface IncludeProps {
   readonly props: {
     readonly reader: Reader;
     readonly item?: InboxItem;
@@ -204,7 +201,16 @@ export function Include({
   readonly busy: boolean;
   readonly accept: (added: string[]) => void;
   readonly cancel: () => void;
-}): ReactNode {
+}
+
+export function Include({
+  props,
+  outside,
+  confirm,
+  busy,
+  accept,
+  cancel,
+}: IncludeProps): ReactNode {
   const { reader, item, onSent } = props;
   if (item) {
     return (
@@ -224,7 +230,11 @@ export function Include({
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+    <div
+      ref={showReview}
+      aria-live="polite"
+      className="flex scroll-mb-2 flex-wrap items-center gap-2 text-[13px]"
+    >
       <div className="min-w-0 wrap-anywhere">
         {props.to.length + outside.length > 3 ? (
           <>

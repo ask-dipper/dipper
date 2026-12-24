@@ -13,7 +13,8 @@ interface ChooseProps {
   readonly onChange: (people: string[]) => void;
   readonly label: string;
   readonly me?: string;
-  readonly onPending: (pending: boolean) => void;
+  readonly initialSearch?: string;
+  readonly onPending: (pending: boolean, query: string) => void;
 }
 
 function initials(person: Coworker) {
@@ -23,6 +24,7 @@ function initials(person: Coworker) {
 interface ResultsProps {
   readonly list: string;
   readonly field: RefObject<HTMLInputElement | null>;
+  readonly side: "top" | "bottom";
   readonly matches: Coworker[];
   readonly empty: string;
   readonly index: number;
@@ -35,10 +37,27 @@ function keepFocus(event: Event) {
   event.preventDefault();
 }
 
-function Results({ list, field, matches, empty, index, pick }: ResultsProps) {
+function usePopover(field: ResultsProps["field"]) {
+  const [open, change] = useState(false);
+  const [side, setSide] = useState<"top" | "bottom">("bottom");
+  const setOpen = (next: boolean) => {
+    if (next && field.current) {
+      const { top, bottom } = field.current.getBoundingClientRect();
+      // Pick the roomier side before filtering. A short "no matches" row can
+      // otherwise cap the next result at less than one full address.
+      setSide(top > window.innerHeight - bottom ? "top" : "bottom");
+    }
+    change(next);
+  };
+  return { open, setOpen, side };
+}
+
+function Results({ list, field, side, matches, empty, index, pick }: ResultsProps) {
   return (
     <PopoverContent
       align="start"
+      side={side}
+      collisionPadding={8}
       id={list}
       role="listbox"
       aria-label="Coworkers"
@@ -155,16 +174,16 @@ function Chosen({
 }
 
 function useFilter(
-  { directory, omit, selected, onChange, onPending }: ChooseProps,
+  { directory, omit, selected, onChange, onPending, initialSearch }: ChooseProps,
   setOpen: (value: boolean) => void,
   setActive: (index: number) => void,
 ) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialSearch ?? "");
   const [problem, setProblem] = useState<string>();
   const change = (value: string) => {
     setProblem(undefined);
     setQuery(value);
-    onPending(Boolean(value.trim()));
+    onPending(Boolean(value.trim()), value);
     setActive(value.trim().replace(/^@/u, "") ? 0 : -1);
   };
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
@@ -195,7 +214,7 @@ function usePeople(props: ChooseProps) {
   const { selected, onChange, directory, omit, me } = props;
   const list = useId();
   const field = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, side } = usePopover(field);
   const [active, setActive] = useState(-1);
   const { query, change, problem, paste } = useFilter(props, setOpen, setActive);
   const { matches, empty } = choicesFor(directory.people, selected, omit, query, me);
@@ -238,6 +257,7 @@ function usePeople(props: ChooseProps) {
     field,
     query,
     change,
+    side,
     open,
     setOpen,
     clear,
@@ -339,7 +359,7 @@ function SearchField({
 export function People(props: ChooseProps): ReactNode {
   const { label, selected, directory } = props;
   const menu = usePeople(props);
-  const { list, field, query, open, setOpen, matches, empty, index, pick, remove } = menu;
+  const { list, field, query, side, open, setOpen, matches, empty, index, pick, remove } = menu;
   const id = useId();
   return (
     <div className="grid min-w-0 gap-1.5">
@@ -368,7 +388,7 @@ export function People(props: ChooseProps): ReactNode {
             </div>
           </div>
         </PopoverAnchor>
-        <Results {...{ list, field, matches, empty, index, pick }} />
+        <Results {...{ list, field, side, matches, empty, index, pick }} />
       </Popover>
       {!open && query.trim() ? (
         <p role="status" className="text-[13px] text-fg-2">
