@@ -24,7 +24,10 @@ interface Checked {
 }
 interface Failed {
   readonly kind: "failed";
+  /** Why, for the owner's own run history. */
   readonly error: string;
+  /** Why, in words an email and an admin may see: `error` can quote a value the check read. */
+  readonly reason: string;
 }
 export type Outcome = Checked | Failed;
 
@@ -40,8 +43,8 @@ export type Decision =
     });
 
 export interface Situation {
-  readonly alert: Pick<Alert, "options">;
-  /** The alert's earlier runs, newest first. */
+  readonly alert: Pick<Alert, "options" | "toldAt">;
+  /** The alert's earlier runs of the check it has now, newest first. */
   readonly history: readonly AlertRun[];
   readonly now: Date;
   /** Whether the alert runs more than once a day. */
@@ -58,47 +61,30 @@ export function answered(history: readonly AlertRun[]): AlertRun[] {
 }
 
 /** Whether the check was true the last time it had an answer. */
-function wasTrue(history: readonly AlertRun[]): boolean {
-  return answered(history)[0]?.outcome === "true";
-}
-
-/**
- * Whether the owner was told of the turn to true the check is still in. False when its message
- * couldn't be sent, so the next true run sends it.
- */
-function told(history: readonly AlertRun[]): boolean {
-  const runs = answered(history);
-  const end = runs.findIndex(({ outcome }) => outcome === "false");
-  return (end === -1 ? runs : runs.slice(0, end)).some(({ sent }) => sent);
-}
-
-/** Whether a true check that was already true is due its reminder. */
-function reminderDue({ alert, history, now }: Situation): boolean {
-  const every = alert.options.repeatEveryHours;
-  const last = history.find(({ outcome, sent }) => outcome === "true" && sent);
-  return (
-    every !== undefined &&
-    last !== undefined &&
-    now.getTime() - new Date(last.at).getTime() >= every * HOUR_MS
-  );
+function wasTrue({ alert, history }: Situation): boolean {
+  return alert.toldAt !== null || answered(history)[0]?.outcome === "true";
 }
 
 function checked(situation: Situation, outcome: Checked): Decision {
-  const { alert, history } = situation;
+  const { options, toldAt } = situation.alert;
   if (!outcome.check.triggered) {
-    const clear = alert.options.notifyWhenClear === true && wasTrue(history);
+    const clear = options.notifyWhenClear === true && wasTrue(situation);
     return { ...outcome, message: clear ? "cleared" : undefined };
   }
-  if (!told(history)) {
+  // Null too when the message couldn't be sent, so the next true run sends it.
+  if (toldAt === null) {
     return {
       ...outcome,
       message: "triggered",
-      ...(alert.options.expireAfterSending === true
+      ...(options.expireAfterSending === true
         ? { state: { state: "expired", pausedReason: null } }
         : {}),
     };
   }
-  return { ...outcome, message: reminderDue(situation) ? "still_true" : undefined };
+  const every = options.repeatEveryHours;
+  const since = situation.now.getTime() - new Date(toldAt).getTime();
+  const remind = every !== undefined && since >= every * HOUR_MS;
+  return { ...outcome, message: remind ? "still_true" : undefined };
 }
 
 /** The failed runs in a row before this one, newest first. A skipped run doesn't end the row. */
@@ -114,7 +100,7 @@ function failed(situation: Situation, outcome: Failed): Decision {
   const first = before.at(-1);
   const days = failures.pauseAfterDays;
   if (first !== undefined && now.getTime() - new Date(first.at).getTime() >= days * DAY_MS) {
-    const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.error}`;
+    const reason = `Its check failed on every run for ${String(days)} days. The last failure: ${outcome.reason}`;
     return {
       ...outcome,
       message: "paused",

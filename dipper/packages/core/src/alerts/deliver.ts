@@ -6,19 +6,15 @@ import { writeMessage } from "./message.ts";
 import type { AlertMessage } from "./scheduler.ts";
 
 /**
- * A sender of alerts' messages: as plain text by email to the alert's owner. Without `mail` it
- * sends nothing, and says so. `sent` is told only the kind of message, never the alert's name, its
- * owner, or what its check found.
+ * A sender of alerts' messages: as plain text by email to the alert's owner. `sent` is told only
+ * the kind of message, never the alert's name, its owner, or what its check found.
  */
 export function alertDelivery(
   config: Config,
-  mail: SendMail | undefined,
+  mail: SendMail,
   sent: (kind: AlertMessage["kind"]) => void,
 ): (message: AlertMessage) => Promise<void> {
   return async (message) => {
-    if (mail === undefined) {
-      throw new Error("This stack has no email channel for alerts.");
-    }
     const { timezone } = await readClientConfig(config.repoDir);
     const written = writeMessage(message, { timezone, pagesUrl: pagesUrlOf(config) });
     await mail({ to: message.alert.owner, ...written, what: "an alert's email" });

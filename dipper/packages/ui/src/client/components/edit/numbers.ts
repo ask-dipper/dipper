@@ -1,4 +1,5 @@
-// Number parsing and display shared by Edit menu boxes (reference lines and axis bounds).
+// Number parsing and display shared by Edit menu boxes (reference lines and axis bounds)
+// and the alert form's threshold.
 
 const PLAIN_NUMBER = /^[+-]?\$?\s*(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
 const PERCENT_NUMBER = /^[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;

@@ -268,4 +268,17 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // All Home reads and writes now use the same layout. Keep any desktop already saved.
   [importHome, "DROP TABLE IF EXISTS app_pin, home_metric, home_range"],
+  // Since when an alert has watched for what it checks now, and when its owner was last told it is
+  // true. Neither can come from its runs, which are deleted after 90 days. An alert that was true
+  // and told stays so, or every one of them would send again.
+  [
+    "ALTER TABLE alert ADD COLUMN IF NOT EXISTS checked_since timestamptz NOT NULL DEFAULT now()",
+    "ALTER TABLE alert ADD COLUMN IF NOT EXISTS told_at timestamptz",
+    "UPDATE alert SET checked_since = created_at",
+    `UPDATE alert a SET told_at = (
+      SELECT max(r.at) FROM alert_run r
+      WHERE r.alert = a.id AND r.outcome = 'true' AND r.sent AND NOT EXISTS (
+        SELECT FROM alert_run later
+        WHERE later.alert = a.id AND later.outcome = 'false' AND later.at > r.at))`,
+  ],
 ];

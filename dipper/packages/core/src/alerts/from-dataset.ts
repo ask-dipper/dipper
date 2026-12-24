@@ -2,13 +2,15 @@
 // (concept/alerts.md#from-a-component): the component's dataset with the page's input values
 // copied in, as one number for the period. Relative dates stay relative.
 import { inputValues, type InputValue } from "../apps/inputs.ts";
-import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
+import { cubeQuery, isDates, type ResolvedValue } from "../apps/query.ts";
 import { findDataset } from "../apps/run-find.ts";
 import { ungrouped } from "../apps/totals.ts";
 import {
+  filterLeaves,
   isDateInputRef,
   isDerived,
   parseFixedDateRange,
+  parseRef,
   type App,
   type CubeDataset,
 } from "@dipper/contracts";
@@ -32,6 +34,29 @@ function checkable(app: App, name: string): CubeDataset {
     );
   }
   return dataset;
+}
+
+/**
+ * Refuses a dataset with a filter on the first or last day of a date input that has dates. An
+ * alert keeps moving dates only as its query's `dates`, so the filter would be lost.
+ */
+function refuseDateBounds(
+  name: string,
+  { filters }: CubeDataset,
+  values: Readonly<Record<string, InputValue>>,
+): void {
+  const bound = filterLeaves(filters)
+    .flatMap((filter) => filter.values ?? [])
+    .find((value) => {
+      const ref = parseRef(value);
+      return ref?.bound !== undefined && isDates(values[ref.name]);
+    });
+  if (bound !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `Dataset ${name} limits its dates with a filter on ${String(bound)}, and an alert can't start from one yet. Ask Dipper in the chat for an alert on what it shows.`,
+    );
+  }
 }
 
 function dateRangeOf(
@@ -59,16 +84,11 @@ export function alertQueryOf(
 ): AlertQuery {
   const dataset = checkable(app, name);
   const values = inputValues(app, inputs, weekStart);
+  refuseDateBounds(name, dataset, values);
   const { timeDimension: time, ...undated } = ungrouped(dataset);
   const query = cubeQuery(undated, withoutDates(values), weekStart);
   const range = dateRangeOf(time, values);
-  if (
-    time === undefined ||
-    range === null ||
-    typeof range !== "object" ||
-    Array.isArray(range) ||
-    "op" in range
-  ) {
+  if (time === undefined || !isDates(range)) {
     return query;
   }
   // An alert checks one period, so the comparison the page shows is left behind.
@@ -80,10 +100,7 @@ export function alertQueryOf(
 function withoutDates(values: Readonly<Record<string, InputValue>>): Record<string, ResolvedValue> {
   const copied: Record<string, ResolvedValue> = {};
   for (const [input, value] of Object.entries(values)) {
-    copied[input] =
-      typeof value === "object" && !Array.isArray(value) && value !== null && !("op" in value)
-        ? null
-        : value;
+    copied[input] = isDates(value) ? null : value;
   }
   return copied;
 }

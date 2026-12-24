@@ -89,7 +89,12 @@ export const alertFromDataset = defineCommand({
     );
     const measures = (query.measures ?? []).map((name) => {
       const measure = known.get(name);
-      return { name, title: measure === undefined ? name : titleOf(measure) };
+      const format = measure?.format;
+      return {
+        name,
+        title: measure === undefined ? name : titleOf(measure),
+        ...(typeof format === "string" ? { format } : {}),
+      };
     });
     return { result: { query, measures } };
   },

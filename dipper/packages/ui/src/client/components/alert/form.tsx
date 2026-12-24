@@ -21,6 +21,7 @@ import { Problem } from "../../states/problem.tsx";
 import type { AlertCheck, AlertCommands } from "../../stack-api.ts";
 import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
+import { parseAxisBound } from "../edit/numbers.ts";
 import { Link } from "../../navigation/location.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
 
@@ -67,13 +68,19 @@ interface Draft {
   readonly schedule?: string | undefined;
 }
 
+const measureOf = ({ measure }: Pick<Draft, "measure">, start: AlertStart) =>
+  start.measures.find(({ name }) => name === measure);
+
 /** The preset the person chose, once its threshold is a number, and what it is called until then. */
-function presetOf({ measure, comparison, ...draft }: Draft, start: AlertStart) {
-  const threshold = Number(draft.threshold);
-  const ready = draft.threshold.trim() !== "" && Number.isFinite(threshold);
-  const title = start.measures.find(({ name }) => name === measure)?.title ?? measure;
-  const preset = { measure, comparison, threshold: ready ? threshold : 0 };
-  const name = ready ? presetName(preset, title) : `${title} ${COMPARISONS[comparison].words}`;
+function presetOf(draft: Draft, start: AlertStart) {
+  const { measure, comparison } = draft;
+  const { title = measure, format } = measureOf(draft, start) ?? {};
+  const threshold = parseAxisBound(draft.threshold, format === "percent");
+  const ready = threshold !== undefined;
+  const preset = { measure, comparison, threshold: threshold ?? 0 };
+  const name = ready
+    ? presetName(preset, title, format)
+    : `${title} ${COMPARISONS[comparison].words}`;
   return { ready, preset, name };
 }
 
@@ -94,8 +101,8 @@ function settingsOf(draft: Draft, start: AlertStart) {
 }
 
 /** What the check would do now, such as "This would send now: value 60,112, threshold 50,000." */
-function previewWords({ triggered, row }: CheckResult): string {
-  const values = checkValues(row).map(([name, text]) => `${name} ${text}`);
+function previewWords({ triggered, row }: CheckResult, format: string | undefined): string {
+  const values = checkValues(row, format).map(([name, text]) => `${name} ${text}`);
   const verdict = triggered ? "This would send now" : "This would not send now";
   return values.length === 0 ? `${verdict}.` : `${verdict}: ${values.join(", ")}.`;
 }
@@ -124,7 +131,9 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
     setMade(await api.createAlert(note === "" ? alert : { ...alert, note }));
   };
   const check = async () => {
-    setPreview(previewWords(await api.previewAlert(start.query, settings.asked.check)));
+    // SQL changed by hand can return anything, so only a preset's values take the measure's format.
+    const format = draft.sql === undefined ? measureOf(draft, start)?.format : undefined;
+    setPreview(previewWords(await api.previewAlert(start.query, settings.asked.check), format));
   };
   if (made !== undefined) {
     return <Made alert={made} />;
@@ -201,6 +210,7 @@ interface PartProps {
 
 /** The measure, how it is compared, and the threshold. */
 function Condition({ draft, start, change }: PartProps & { readonly start: AlertStart }) {
+  const percent = measureOf(draft, start)?.format === "percent";
   return (
     <div className={LABEL}>
       Tell me when
@@ -229,12 +239,13 @@ function Condition({ draft, start, change }: PartProps & { readonly start: Alert
           className="h-8 w-32"
           aria-label="Threshold"
           inputMode="decimal"
-          placeholder="50000"
+          placeholder={percent ? "3" : "50000"}
           value={draft.threshold}
           onChange={(event) => {
             change({ threshold: event.target.value, sql: undefined });
           }}
         />
+        {percent ? <span className="font-normal text-fg-2">%</span> : null}
       </div>
     </div>
   );

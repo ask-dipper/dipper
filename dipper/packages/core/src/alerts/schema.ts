@@ -6,7 +6,7 @@ import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
 import { SAME_AS } from "../strict.ts";
-import { Preset, TRIGGERED } from "./preset.ts";
+import { inPercent, Preset, TRIGGERED } from "./preset.ts";
 
 /** The most active alerts one person may have. */
 export const MAX_ACTIVE = 25;
@@ -43,7 +43,16 @@ export const AlertQuery = Type.Object(
 export type AlertQuery = Static<typeof AlertQuery>;
 
 /** A measure an alert can check, with its title for a person. */
-const Checkable = Type.Object({ name: Type.String(), title: Type.String() });
+const Checkable = Type.Object({
+  name: Type.String(),
+  title: Type.String(),
+  format: Type.Optional(
+    Type.String({
+      description:
+        "The model's number format, such as currency or percent. A percent's values and thresholds are fractions, such as 0.03 for 3%.",
+    }),
+  ),
+});
 
 export const AlertStart = Type.Object({ query: AlertQuery, measures: Type.Array(Checkable) });
 export type AlertStart = Static<typeof AlertStart>;
@@ -134,6 +143,10 @@ export const Alert = Type.Object({
   /** ISO 8601 instants. */
   createdAt: Type.String(),
   updatedAt: Type.String(),
+  /** Since when it has watched for what it checks now: made, turned back on, or given a new check. */
+  checkedSince: Type.String(),
+  /** When its owner was last told the check is true. Null once it is false, or watched anew. */
+  toldAt: Type.Union([Type.String(), Type.Null()]),
   /** Its newest run, without the check's row, or null before the first. */
   lastRun: Type.Union([Type.Object({ at: Type.String(), outcome: RunOutcome }), Type.Null()]),
 });
@@ -141,7 +154,7 @@ export type Alert = Static<typeof Alert>;
 
 /** An alert as the commands return it, with its schedule read for a person. */
 export const AlertView = Type.Object({
-  ...Alert.properties,
+  ...Type.Omit(Alert, ["checkedSince", "toldAt"]).properties,
   scheduleInWords: Type.String({
     description: "The schedule in words, in the client's time zone, such as Weekdays at 9:00 AM.",
   }),
@@ -179,15 +192,19 @@ export interface AlertRunNow {
 
 /**
  * The check's values as the app writes them, each with its column's name, without the column
- * that says true or false. A missing value is a dash.
+ * that says true or false. A missing value is a dash. `format` is that of a preset's measure, which
+ * its value and threshold share.
  */
 export function checkValues(
   row: Readonly<Record<string, Static<typeof Cell>>>,
+  format?: string,
 ): [name: string, text: string][] {
+  const number =
+    format === "percent" ? inPercent : (value: number) => value.toLocaleString("en-US");
   return Object.entries(row)
     .filter(([name]) => name !== TRIGGERED)
     .map(([name, value]) => {
-      const written = typeof value === "number" ? value.toLocaleString("en-US") : String(value);
+      const written = typeof value === "number" ? number(value) : String(value);
       return [name, value === null ? "–" : written];
     });
 }

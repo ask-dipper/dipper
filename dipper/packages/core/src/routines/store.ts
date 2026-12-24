@@ -1,6 +1,6 @@
 // Where routines and their runs live (concept/routines.md): in the stack's Postgres (sql.ts),
 // or in memory where there is no database.
-import { isoInstant, memoryItemStore } from "../schedule/store.ts";
+import { isoInstant, memoryItemStore, nextRevision } from "../schedule/store.ts";
 import type {
   Routine,
   RoutineGrant,
@@ -20,11 +20,6 @@ export type RoutineSettings = Pick<
   StoredRoutine,
   "name" | "schedule" | "runAt" | "prompt" | "skill" | "skillInputs" | "delivery" | "updatedAt"
 >;
-
-/** Give an edit a new revision even if two changes happened within one clock tick. */
-export function nextRoutineRevision(previous: string, at: Date): string {
-  return new Date(Math.max(new Date(previous).getTime() + 1, at.getTime())).toISOString();
-}
 
 interface RoutineFilter {
   readonly owner?: string | undefined;
@@ -229,7 +224,7 @@ export function memoryRoutines(): RoutineStore {
         copyRoutine({
           ...existing,
           grants,
-          updatedAt: nextRoutineRevision(existing.updatedAt, new Date(at)),
+          updatedAt: nextRevision(existing.updatedAt, new Date(at)),
         }),
       );
       return Promise.resolve(true);

@@ -28,8 +28,9 @@ import {
   type Outcome,
   type ProblemMessageKind,
 } from "./decide.ts";
-import type { Alert, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
+import type { Alert, AlertQuery, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
 import type { Alone } from "../schedule/lease.ts";
+import { nextRevision } from "../schedule/store.ts";
 import type { AlertStore } from "./store.ts";
 
 /** Enough of an alert's runs to see a week of failures at one run an hour. */
@@ -98,12 +99,18 @@ async function send(parts: Parts, message: AlertMessage): Promise<boolean> {
   }
 }
 
+/** Every member the check reads, the time dimension of its moving dates among them. */
+const membersRead = (query: AlertQuery): string[] => [
+  ...membersOf(query),
+  ...(query.dates === undefined ? [] : [query.dates.dimension]),
+];
+
 /** Whether the query reads a member flagged as personal data. True when Cube can't say. */
 async function readsPersonal(alert: Alert, context: Context): Promise<boolean> {
   try {
     const meta = await visibleMeta(context);
     const flagged = personalMembers(meta);
-    return membersOf(alert.query).some((member) => flagged.has(member));
+    return membersRead(alert.query).some((member) => flagged.has(member));
   } catch (error) {
     if (error instanceof CommandError) {
       return true;
@@ -120,7 +127,7 @@ async function setState(parts: Parts, alert: Alert, state: NewState): Promise<bo
   if (alert.state !== "active") {
     return false;
   }
-  const change = { ...state, updatedAt: parts.at.toISOString() };
+  const change = { ...state, updatedAt: nextRevision(alert.updatedAt, parts.at) };
   return parts.store.setState(alert.id, change, alert.updatedAt);
 }
 
@@ -146,32 +153,41 @@ type Coverage = Covered | { readonly error: unknown };
 /** Reads the coverage once for the run: it decides whether the check runs, and dates its result. */
 async function coverageFor(alert: Alert, context: Context): Promise<Coverage> {
   try {
-    return { asOf: await coverageOf(context, membersOf(alert.query)) };
+    return { asOf: await coverageOf(context, membersRead(alert.query)) };
   } catch (error) {
     // Not handled here: the check's run fails with it (outcomeOf).
     return { error };
   }
 }
 
+/** Why a run failed, in words for its owner. Throws a refusal, which pauses the alert. */
+function failureOf(parts: Parts, error: unknown): string {
+  if (!(error instanceof CommandError)) {
+    parts.report(error);
+    return "The check couldn't run.";
+  }
+  if (error.code === "restricted") {
+    throw error;
+  }
+  return error.message;
+}
+
 /** What the check finds, as its owner. A failure is the run's outcome, not the pass's. */
 async function outcomeOf(parts: Parts, checked: Checked): Promise<Outcome> {
   const { alert, context, coverage } = checked;
+  if ("error" in coverage) {
+    // The check can't say how complete its data is, so the run fails as the read did. No row was
+    // read yet, so the reason holds none of its values.
+    const error = failureOf(parts, coverage.error);
+    return { kind: "failed", error, reason: error };
+  }
   try {
-    if ("error" in coverage) {
-      // The check can't say how complete its data is, so the run fails as the read did.
-      throw coverage.error;
-    }
     const { result, asOf } = await runCheck(context, alert, coverage);
     return { kind: "checked", check: result, asOf };
-  } catch (error) {
-    if (error instanceof CommandError) {
-      if (error.code === "restricted") {
-        throw error;
-      }
-      return { kind: "failed", error: error.message };
-    }
-    parts.report(error);
-    return { kind: "failed", error: "The check couldn't run." };
+  } catch (thrown) {
+    const error = failureOf(parts, thrown);
+    const reason = (await readsPersonal(alert, context)) ? WITHHELD_FAILURE : error;
+    return { kind: "failed", error, reason };
   }
 }
 
@@ -182,6 +198,10 @@ interface Checked {
   readonly coverage: Coverage;
 }
 
+/** The reason sent for a failed check on personal data, since its error can quote a value. */
+const WITHHELD_FAILURE =
+  "The check failed. It reads personal data, so the error isn't sent. Open Dipper to see it.";
+
 /** Whether the data the check reads is known to be no newer than at its last run. */
 function noNewData(coverage: Coverage, history: readonly AlertRun[]): boolean {
   const last = answered(history)[0];
@@ -191,6 +211,10 @@ function noNewData(coverage: Coverage, history: readonly AlertRun[]): boolean {
   );
 }
 
+/** Whether the check was true when it last had an answer and its message still hasn't gone out. */
+const unsent = (parts: Parts, alert: Alert, history: readonly AlertRun[]): boolean =>
+  parts.deliver !== undefined && alert.toldAt === null && answered(history)[0]?.outcome === "true";
+
 /** Runs one alert: its check, the run's record, and what follows from it. */
 async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Promise<AlertRunNow> {
   const { store, at } = parts;
@@ -198,9 +222,12 @@ async function runAlert(parts: Parts, alert: Alert, cron: Cron | undefined): Pro
   if (context === undefined) {
     return pause(parts, alert, "Its owner is no longer listed in access.yaml.", false);
   }
-  const history = await store.runs(alert.id, HISTORY);
+  // What an earlier check found, or the failures it was paused for, says nothing about this one.
+  const runs = await store.runs(alert.id, HISTORY);
+  const history = runs.filter((run) => run.at >= alert.checkedSince);
   const coverage = await coverageFor(alert, context);
-  if (parts.asked !== true && noNewData(coverage, history)) {
+  const wanted = parts.asked === true || unsent(parts, alert, history);
+  if (!wanted && noNewData(coverage, history)) {
     const error = "No new data since the last run.";
     const skipped = { outcome: "skipped", row: null, asOf: null, error, sent: false } as const;
     const run = { at: at.toISOString(), ...skipped };
@@ -243,7 +270,7 @@ async function sendDecision(
   }
   const alert = messageAlert(source, decision.state?.state ?? source.state);
   if (decision.kind === "failed") {
-    const reason = decision.state?.pausedReason ?? decision.error;
+    const reason = decision.state?.pausedReason ?? decision.reason;
     return send(parts, { alert, kind: decision.message, reason });
   }
   const check = (await readsPersonal(source, context)) ? "withheld" : decision.check;

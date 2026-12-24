@@ -18,7 +18,8 @@ import {
   type RoutineRun,
   type RoutineView,
 } from "./schema.ts";
-import { nextRoutineRevision, type RoutineStore } from "./store.ts";
+import type { RoutineStore } from "./store.ts";
+import { nextRevision } from "../schedule/store.ts";
 
 /** A new one-off always reports. Only a recurring routine can go quiet. */
 type ScheduleChoice =
@@ -336,7 +337,7 @@ async function finishOneOff(store: RoutineStore, routine: Routine, run: RoutineR
       : { state: "paused" as const, pausedReason: run.error ?? "The routine couldn't run." };
   let latest: Routine | undefined = routine;
   for (let attempt = 0; attempt < FINISH_TRIES && latest !== undefined; attempt += 1) {
-    const updatedAt = nextRoutineRevision(latest.updatedAt, new Date(run.at));
+    const updatedAt = nextRevision(latest.updatedAt, new Date(run.at));
     if (await store.setState(routine.id, { ...change, updatedAt }, latest.updatedAt)) {
       return;
     }

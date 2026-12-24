@@ -11,6 +11,7 @@ import { parse } from "yaml";
 import { metricRefs } from "./home/references.ts";
 import { homeUses, type HomeUses } from "./home/desk-store.ts";
 import { Alert } from "./alerts/schema.ts";
+import type { AlertStore } from "./alerts/store.ts";
 import { customFilesHash, readCustomFiles } from "./apps/custom/files.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
@@ -32,6 +33,7 @@ import {
 } from "./model/refs.ts";
 import { ifMissing, repoText, type RepoFile } from "./repo/files.ts";
 import { hashOf } from "./drafts/text-edit.ts";
+import { nextRevision } from "./schedule/store.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -415,17 +417,36 @@ function changerOf(
   return (value) => mapStrings(value, changers);
 }
 
+/** Rewrites the alert if it holds the name, and says whether it did. */
+async function renameInAlert(
+  { alerts, now }: { readonly alerts: AlertStore; readonly now: () => Date },
+  listed: Alert,
+  rename: StoreRename,
+  hashes: MovedHashes,
+): Promise<boolean> {
+  // An alert that changes meanwhile is read and rewritten again, so it never keeps the old name.
+  for (let alert: Alert | undefined = listed; alert; alert = await alerts.get(alert.id)) {
+    const next = changerOf(rename, hashes, { source: JSON.stringify(alert.query) })(alert);
+    if (JSON.stringify(next) === JSON.stringify(alert) || !Value.Check(Alert, next)) {
+      return false;
+    }
+    const written = { ...next, updatedAt: nextRevision(alert.updatedAt, now()) };
+    if (await alerts.update(written, alert.updatedAt)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Rewrites every alert that holds the name, and says whose. */
 async function renameInAlerts(
-  context: Context,
+  { alerts, now }: Context,
   rename: StoreRename,
   hashes: MovedHashes,
 ): Promise<string[]> {
   const done: string[] = [];
-  for (const alert of (await context.alerts?.list()) ?? []) {
-    const next = changerOf(rename, hashes, { source: JSON.stringify(alert.query) })(alert);
-    if (JSON.stringify(next) !== JSON.stringify(alert) && Value.Check(Alert, next)) {
-      await context.alerts?.update({ ...next, updatedAt: context.now().toISOString() });
+  for (const alert of (await alerts?.list()) ?? []) {
+    if (alerts !== undefined && (await renameInAlert({ alerts, now }, alert, rename, hashes))) {
       done.push(`${alert.owner}'s alert "${alert.name}"`);
     }
   }

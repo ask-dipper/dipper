@@ -4,15 +4,11 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
+import { nextRevision } from "../schedule/store.ts";
 import { personKey } from "../usage/ledger.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import type { Routine, RoutineCreateInput, RoutineGrant, RoutineUpdateInput } from "./schema.ts";
-import {
-  nextRoutineRevision,
-  type RoutineSettings,
-  type RoutineStore,
-  type StoredRoutine,
-} from "./store.ts";
+import type { RoutineSettings, RoutineStore, StoredRoutine } from "./store.ts";
 import {
   checkActiveLimit,
   oneOffDelivery,
@@ -123,7 +119,7 @@ export async function updateRoutine(
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...content,
-    updatedAt: nextRoutineRevision(existing.updatedAt, now),
+    updatedAt: nextRevision(existing.updatedAt, now),
   };
   const store = routinesOf(context);
   const written = await store.setSettings(id, settings, existing.updatedAt);
@@ -138,7 +134,7 @@ async function setRoutineState(
   const change = {
     state,
     pausedReason: null,
-    updatedAt: nextRoutineRevision(existing.updatedAt, context.now()),
+    updatedAt: nextRevision(existing.updatedAt, context.now()),
   };
   const store = routinesOf(context);
   const written = await store.setState(existing.id, change, existing.updatedAt);
@@ -284,6 +280,6 @@ export async function revokeRoutineGrant(
   return reread(store, written, {
     ...existing,
     grants,
-    updatedAt: nextRoutineRevision(existing.updatedAt, at),
+    updatedAt: nextRevision(existing.updatedAt, at),
   });
 }

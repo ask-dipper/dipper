@@ -33,7 +33,8 @@ import { fail, testDatabases } from "../test/databases.ts";
 const DATABASE = "dipper_usage_test";
 const UPGRADED = "dipper_ledger_upgrade_test";
 const MIGRATED = "dipper_migrate_test";
-const databases = testDatabases(DATABASE, UPGRADED, MIGRATED);
+const TOLD = "dipper_alert_upgrade_test";
+const databases = testDatabases(DATABASE, UPGRADED, MIGRATED, TOLD);
 const DATABASE_URL = databases.urlOf(DATABASE);
 const connect = () => databases.connect(DATABASE);
 
@@ -277,6 +278,58 @@ it("counts earlier use as the host's when it updates a ledger from before the co
   await updateSchema(sql);
   expect(await sqlLedger(sql).hostSpend("2026-11")).toBe(7);
   expect(await sqlLedger(sql).conversation("c-1")).toMatchObject({ "test/model": { costUsd: 7 } });
+});
+
+it("takes when each alert's owner was told from its runs when it updates older alerts", async () => {
+  const sql = databases.connect(TOLD);
+  const before = CHANGES.findIndex((change) => change.join(" ").includes("told_at"));
+  await updateSchema(sql, CHANGES.slice(0, before));
+  const made = "2026-11-01T10:00:00.000Z";
+  const onDay = (day: number) => `2026-11-0${String(day)}T10:00:00.000Z`;
+  const runs = {
+    cleared: [
+      ["true", true],
+      ["false", false],
+    ],
+    never: [],
+    still: [
+      ["true", true],
+      ["true", true],
+      ["true", false],
+      ["failed", true],
+      ["skipped", false],
+    ],
+    unsent: [
+      ["true", true],
+      ["false", false],
+      ["true", false],
+    ],
+  } as const;
+  for (const [id, ran] of Object.entries(runs)) {
+    await sql.query(
+      `INSERT INTO alert (id, owner, name, query, check_sql, schedule, channel, options, state,
+         created_at, updated_at)
+       VALUES ($1, 'sam@acme.com', $1, '{}', 'SELECT 1', '0 9 * * *', 'email', '{}', 'active', $2, $2)`,
+      [id, made],
+    );
+    for (const [index, [outcome, sent]] of ran.entries()) {
+      await sql.query("INSERT INTO alert_run (alert, at, outcome, sent) VALUES ($1, $2, $3, $4)", [
+        id,
+        onDay(index + 2),
+        outcome,
+        sent,
+      ]);
+    }
+  }
+  await updateSchema(sql);
+  const alerts = await sqlAlerts(sql).list();
+  expect(alerts.map(({ id, toldAt }) => [id, toldAt])).toEqual([
+    ["cleared", null],
+    ["never", null],
+    ["still", onDay(3)],
+    ["unsent", null],
+  ]);
+  expect(alerts.every(({ checkedSince }) => checkedSince === made)).toBe(true);
 });
 
 /** Two people rate answers, and one changes their mind. Returns what each then reads back. */

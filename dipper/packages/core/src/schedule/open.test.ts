@@ -7,12 +7,13 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith } from "../commands/client-repo.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";
+import { coverageReply } from "../cube/fake.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
 import type { OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { matching } from "../test/matching.ts";
 import type { UsageEvent } from "../usage/events.ts";
 import { openSchedule } from "./open.ts";
@@ -43,6 +44,8 @@ const LOW: Alert = {
   lastRun: null,
   createdAt: "2026-11-18T13:30:00.000Z",
   updatedAt: "2026-11-18T13:30:00.000Z",
+  checkedSince: "2026-11-18T13:30:00.000Z",
+  toldAt: null,
 };
 
 let stores: OpenStores;
@@ -323,6 +326,218 @@ describe("schedule.run", () => {
       ).toMatchObject({ ok });
       expect(await runCommand("schedule.status", {}, as(open(), email))).toMatchObject({ ok });
     }
+  });
+});
+
+describe("an alert over many runs", () => {
+  const HOUR = 60 * 60_000;
+  const FAILED = {
+    outcome: "failed",
+    row: null,
+    asOf: null,
+    error: "Cube is down",
+    sent: false,
+  } as const;
+  const pass = async (hours: number, services: Partial<ScheduleServices> = {}) => {
+    setSystemTime(new Date(NOW.getTime() + hours * HOUR));
+    await open(services).onTimer("alerts", turn);
+  };
+  /** The owner's command, a minute after what came before. */
+  const as = async (command: string, input: object) => {
+    setSystemTime(new Date(Date.now() + 60_000));
+    const context = { ...fake.as("sam@acme.com", config.repoDir), ...stores, ...turn };
+    return runCommand(command, input, context);
+  };
+  /** The source's coverage, which hasn't moved, as each run reads it before the orders. */
+  const sourceStands = (): void => {
+    fake.replies.push(coverageReply({ shopify_orders: "2026-11-18T05:00:00.000Z" }));
+  };
+  const lastRun = async () => (await stores.alerts.runs("low", 1))[0];
+
+  beforeEach(() => {
+    fake.cubeMeta.set("orders", { sources: ["shopify_orders"] });
+  });
+  afterEach(() => {
+    fake.cubeMeta.clear();
+  });
+
+  it("sends once while its check stays true, however many runs that takes", async () => {
+    fake.cubeMeta.clear();
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    await pass(0);
+    for (let hour = 1; hour <= 251; hour++) {
+      const at = new Date(NOW.getTime() + hour * HOUR).toISOString();
+      const skipped = {
+        outcome: "skipped",
+        row: null,
+        asOf: null,
+        error: null,
+        sent: false,
+      } as const;
+      await stores.alerts.addRun("low", { at, ...skipped });
+    }
+    ordersAre(3);
+    await pass(252);
+    expect(await lastRun()).toMatchObject({ outcome: "true", sent: false });
+    expect(mails).toHaveLength(1);
+  });
+
+  it("repeats after more hours than the runs it looks back on", async () => {
+    fake.cubeMeta.clear();
+    await stores.alerts.create({ ...LOW, options: { repeatEveryHours: 336 } });
+    ordersAre(3);
+    await pass(0);
+    await stores.alerts.forgetRuns("2027-01-01T00:00:00.000Z");
+    for (const hour of [335, 336]) {
+      ordersAre(3);
+      await pass(hour);
+    }
+    expect(mails.map(({ subject }) => subject)).toEqual([
+      "Alert: Orders are low",
+      "Still true: Orders are low",
+    ]);
+  });
+
+  it("tries a changed check on the same data, and sends when it is already true", async () => {
+    await stores.alerts.create(LOW);
+    sourceStands();
+    ordersAre(3);
+    await pass(0);
+    sourceStands();
+    ordersAre(3);
+    const sql = "SELECT orders_count AS value, orders_count < 5 AS triggered FROM result";
+    expect(await as("alert.update", { id: "low", sql })).toMatchObject({ ok: true });
+    sourceStands();
+    ordersAre(3);
+    await pass(1);
+    expect(mails).toHaveLength(2);
+  });
+
+  it("doesn't send again after a rename, or the same check given again", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    fake.cubeMeta.clear();
+    await pass(0);
+    const { query, sql } = LOW;
+    const same = { id: "low", name: "Few orders", query, sql };
+    expect(await as("alert.update", same)).toMatchObject({ ok: true });
+    ordersAre(3);
+    await pass(1);
+    expect(await lastRun()).toMatchObject({ outcome: "true", sent: false });
+    expect(mails).toHaveLength(1);
+  });
+
+  it("tries a message that couldn't be sent again though the data hasn't moved", async () => {
+    await stores.alerts.create(LOW);
+    sourceStands();
+    ordersAre(3);
+    await pass(0, { mail: async () => Promise.reject(new Error("Postmark is down")) });
+    sourceStands();
+    ordersAre(3);
+    await pass(1);
+    expect(mails).toHaveLength(1);
+    sourceStands();
+    await pass(2);
+    expect(await lastRun()).toMatchObject({ outcome: "skipped" });
+  });
+
+  it("doesn't check the same data again where there is no email to send on", async () => {
+    await stores.alerts.create(LOW);
+    sourceStands();
+    ordersAre(3);
+    await pass(0, { mail: undefined });
+    sourceStands();
+    await pass(1, { mail: undefined });
+    expect(await lastRun()).toMatchObject({ outcome: "skipped" });
+  });
+
+  it("sends again when an expired alert is turned back on and is still true", async () => {
+    await stores.alerts.create({ ...LOW, options: { expireAfterSending: true } });
+    sourceStands();
+    ordersAre(3);
+    await pass(0);
+    expect(await as("alert.resume", { id: "low" })).toMatchObject({ result: { state: "active" } });
+    sourceStands();
+    ordersAre(3);
+    await pass(1);
+    expect(mails).toHaveLength(2);
+    expect(await stores.alerts.get("low")).toMatchObject({ state: "expired" });
+  });
+
+  it("gives an alert turned back on a new week before failures pause it", async () => {
+    const old = { ...LOW, checkedSince: "2026-11-01T00:00:00.000Z" };
+    await stores.alerts.create({ ...old, state: "paused", pausedReason: "It failed for 7 days." });
+    for (const at of ["2026-11-08T14:00:00.000Z", "2026-11-15T14:00:00.000Z"]) {
+      await stores.alerts.addRun("low", { at, ...FAILED });
+    }
+    await as("alert.resume", { id: "low" });
+    // No reply is queued, so Cube fails.
+    await pass(1);
+    expect(await lastRun()).toMatchObject({ outcome: "failed" });
+    expect(await stores.alerts.get("low")).toMatchObject({ state: "active" });
+    expect(mails).toEqual([]);
+  });
+});
+
+describe("an alert on personal data, whose owner may see it", () => {
+  const EMAIL = "jane.doe@example.com";
+  const personal = { pii: true };
+  const run = async (days: number) => {
+    setSystemTime(new Date(NOW.getTime() + days * 24 * 60 * 60_000));
+    await open().onTimer("alerts", turn);
+  };
+  const said = () => mails.map(({ text }) => text).join("\n");
+
+  beforeEach(async () => {
+    const access = `people:
+  - { email: sam@acme.com, role: viewer, groups: [finance], scopes: [pii] }
+  - { email: nia@acme.com, role: viewer, admin: true, groups: [finance] }
+groups: { finance: Finance }
+`;
+    await writeFile(join(config.repoDir, "access.yaml"), access);
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure", type: "number" },
+      { name: "orders.email", kind: "dimension", type: "string", meta: personal },
+      { name: "orders.birthday", kind: "dimension", type: "time", meta: personal },
+    ]);
+  });
+
+  it("keeps the values a failed check quotes out of the emails and what an admin reads", async () => {
+    await stores.alerts.create({
+      ...LOW,
+      query: { dimensions: ["orders.email"] },
+      sql: "SELECT CAST(orders_email AS INTEGER) > 1 AS triggered FROM result",
+      schedule: "0 9 * * *",
+    });
+    for (let day = 0; day < 8; day++) {
+      fake.replies.push(
+        cubeReply([{ "orders.email": EMAIL }], { dimensions: { "orders.email": "Email" } }),
+      );
+      await run(day);
+    }
+    expect(mails.map(({ subject }) => subject)).toEqual([
+      "Alert not running: Orders are low",
+      "Alert paused: Orders are low",
+    ]);
+    expect(said()).not.toContain(EMAIL);
+    expect(said()).toContain("It reads personal data, so the error isn't sent.");
+    const admin = { ...fake.as("nia@acme.com", config.repoDir), ...stores };
+    const listed = await runCommand("alert.list", { everyone: true }, admin);
+    expect(listed).toMatchObject({ ok: true, result: [{ state: "paused" }] });
+    expect(JSON.stringify(listed)).not.toContain(EMAIL);
+    // The owner's own history still says what went wrong.
+    expect((await stores.alerts.runs("low", 1))[0]?.error).toContain(EMAIL);
+  });
+
+  it("withholds the values of a check whose moving dates are personal", async () => {
+    const range = { operator: "in_last", count: 7, unit: "day", completed: true } as const;
+    const dates = { dimension: "orders.birthday", range };
+    await stores.alerts.create({ ...LOW, query: { ...LOW.query, dates } });
+    ordersAre(3);
+    await run(0);
+    expect(said()).toContain("The check reads personal data, so its values aren't sent.");
+    expect(said()).not.toContain("Value: 3");
   });
 });
 

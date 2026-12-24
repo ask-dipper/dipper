@@ -151,7 +151,13 @@ const MetaResponse = Type.Object({
         }),
       ),
       measures: Type.Array(
-        Type.Object({ name: Type.String(), aggType: Type.Optional(Type.String()), ...Described }),
+        Type.Object({
+          name: Type.String(),
+          aggType: Type.Optional(Type.String()),
+          /** Its number format, as a result's annotation gives it. */
+          format: Type.Optional(Type.Unknown()),
+          ...Described,
+        }),
       ),
       dimensions: Type.Array(
         Type.Object({
