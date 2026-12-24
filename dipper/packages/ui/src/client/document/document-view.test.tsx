@@ -66,6 +66,9 @@ function show(
   edit?: (op: AppOp) => Promise<void>,
   extra?: { readonly api?: AppApi; readonly editBatch?: (ops: readonly AppOp[]) => Promise<void> },
 ): void {
+  const sendEach = async (ops: readonly AppOp[]): Promise<void> => {
+    await Promise.all(ops.map(async (op) => edit?.(op)));
+  };
   render(
     <AppView
       app={app}
@@ -75,7 +78,7 @@ function show(
       api={extra?.api ?? sampleApi()}
       onInputsChange={() => undefined}
       edit={edit}
-      editBatch={extra?.editBatch}
+      editBatch={extra?.editBatch ?? (edit === undefined ? undefined : sendEach)}
       canEdit={edit !== undefined}
     />,
   );
@@ -670,6 +673,7 @@ describe("DocumentView", () => {
             timezone="America/New_York"
             api={sampleApi()}
             edit={vi.fn(async () => Promise.resolve())}
+            editBatch={vi.fn(async () => Promise.resolve())}
             canEdit
           />
         </PageChatProvider>
@@ -711,6 +715,7 @@ describe("DocumentView", () => {
               timezone="America/New_York"
               api={sampleApi()}
               edit={vi.fn(async () => Promise.resolve())}
+              editBatch={vi.fn(async () => Promise.resolve())}
               canEdit
             />
           </PageChatProvider>
@@ -921,7 +926,7 @@ describe("DocumentView", () => {
   });
 
   it("ignores / typed mid-word in prose, closes BlockActionsMenu on Escape, and flushes pending typing on unmount", () => {
-    const edit = vi.fn(async () => Promise.resolve());
+    const editBatch = vi.fn(async () => Promise.resolve());
     const { unmount } = render(
       <AppView
         app={BLANK_DOC}
@@ -930,7 +935,8 @@ describe("DocumentView", () => {
         timezone="America/New_York"
         api={sampleApi()}
         onInputsChange={() => undefined}
-        edit={edit}
+        edit={async () => Promise.resolve()}
+        editBatch={editBatch}
         canEdit
       />,
     );
@@ -950,11 +956,9 @@ describe("DocumentView", () => {
     // Debounced typing flushes cleanly on unmount instead of dropping.
     type("/Q3 summary");
     unmount();
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b1",
-      set: { text: "Q4/Q3 summary" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      { op: "document.block.update", id: "b1", set: { text: "Q4/Q3 summary" } },
+    ]);
   });
 
   it("leaves an outside edit in place on undo, and preserves Markdown links beside live metrics", async () => {

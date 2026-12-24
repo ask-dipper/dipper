@@ -5,7 +5,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Value } from "typebox/value";
-import type { SendBatch, SendOp } from "../data/app-edit.ts";
+import type { SendBatch } from "../data/app-edit.ts";
 import { diffBlockOps } from "./block-history.ts";
 import { FROM_SERVER, isBlankText, showBlocks } from "./document-edits.ts";
 import {
@@ -49,7 +49,6 @@ const sameBlocks = (a: readonly DocumentBlock[], b: readonly DocumentBlock[]): b
 interface SavesOptions {
   readonly editor: Editor;
   readonly serverBlocks: readonly DocumentBlock[];
-  readonly edit: SendOp | undefined;
   readonly editBatch: SendBatch | undefined;
   /** Called when the page shows blocks that someone else changed, or that a refusal put back. */
   readonly onOutside: () => void;
@@ -61,19 +60,6 @@ export interface DocumentSaves {
   readonly saving: boolean;
   /** Makes a change that only holds together with these ops, and saves them as one. */
   readonly saveWith: (ops: readonly AppOp[], change: () => void) => void;
-}
-
-/** Never splits one change into several saves for a caller that takes one op at a time. */
-async function send(
-  ops: readonly AppOp[],
-  edit: SendOp | undefined,
-  editBatch: SendBatch | undefined,
-): Promise<unknown> {
-  const [first, ...others] = ops;
-  if (editBatch !== undefined) {
-    return editBatch(ops);
-  }
-  return edit !== undefined && first !== undefined && others.length === 0 ? edit(first) : false;
 }
 
 /** Forgets the steps to undo, which would put blocks back as they were before others' changes. */
@@ -271,13 +257,13 @@ class SaveQueue {
   }
 
   private start(save: Save): void {
-    const { edit, editBatch } = this.options;
-    if (save.ops.length === 0 || (edit === undefined && editBatch === undefined)) {
+    const { editBatch } = this.options;
+    if (save.ops.length === 0 || editBatch === undefined) {
       return;
     }
     this.inFlight = save;
     this.show({ blocks: this.page(), saving: true });
-    void send(save.ops, edit, editBatch).then(
+    void Promise.resolve(editBatch(save.ops)).then(
       (saved) => {
         this.settle(save, saved !== false);
       },
@@ -335,13 +321,13 @@ class SaveQueue {
   /** Sends what is left as the page closes, when no answer can be waited for. */
   readonly close = (): void => {
     clearTimeout(this.timer);
-    const { edit, editBatch } = this.options;
+    const { editBatch } = this.options;
     const last = this.inFlight?.after ?? this.sent;
     const ops = [...this.needs, ...diffBlockOps(last, this.page())];
     if (ops.length > 0) {
       this.needs = [];
       this.sent = this.page();
-      void send(ops, edit, editBatch).catch(() => false);
+      void editBatch?.(ops).catch(() => false);
     }
   };
 
@@ -417,7 +403,7 @@ export function useDocumentSaves(options: SavesOptions): DocumentSaves {
     };
   }, [editor, queue]);
 
-  useSaveBeforeClosing(queue, options.edit !== undefined || options.editBatch !== undefined);
+  useSaveBeforeClosing(queue, options.editBatch !== undefined);
 
   const saveWith = useCallback(
     (ops: readonly AppOp[], change: () => void) => {
