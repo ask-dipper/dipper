@@ -148,6 +148,13 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
       allowing: "This removes the app. Its file stays in Git history.",
     }),
   ],
+  [
+    "app.folder.rename",
+    (input) => ({
+      question: `Rename the folder ${String(fieldsOf(input).get("folder"))} to ${String(fieldsOf(input).get("to"))}?`,
+      allowing: "Everyone sees the new name on the Apps page. Who can see each app stays the same.",
+    }),
+  ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],

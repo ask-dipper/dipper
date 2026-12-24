@@ -1,7 +1,7 @@
 ---
 title: Create and publish a dashboard
 for: everyone
-commands: [app.list, app.get, app.create, app.copy, app.add_answer, app.edit, app.summary, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
+commands: [app.list, app.get, app.create, app.copy, app.folder.rename, app.add_answer, app.edit, app.summary, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
 ---
 
 # Create and publish a dashboard
@@ -114,7 +114,8 @@ Folders keep the **Apps** page tidy, and everyone sees the same ones. Open an
 app’s **…** menu, choose **Move to folder…**, then pick a folder or name a new one.
 
 A folder doesn’t change who can open anything. People see only the apps in it that
-are shared with them, and don’t see the folder at all if that’s none. When the last
+are shared with them, and don’t see the folder at all if that’s none. To rename a folder for
+everyone, open the **…** menu beside it and choose **Rename folder…**. When the last
 app leaves a folder, the folder goes too.
 
 For a report you repeat, such as a monthly business review, put the first one in a

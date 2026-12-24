@@ -5,7 +5,7 @@
 import { counted } from "../data/format.ts";
 import { pathOf, type AppSummary, type HubSummary } from "@dipper/core/browser";
 import { AppWindowIcon, FolderIcon, LayersIcon, PinIcon } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, type RefObject } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
@@ -36,6 +36,8 @@ export interface RowContext {
   readonly timezone: string;
   readonly menu?: RowMenu | undefined;
   readonly hubMenu?: HubMenu | undefined;
+  /** Renames a folder. Only for editors, whose folders have a "⋯" menu for it. */
+  readonly renameFolder?: ((folder: string, to: string) => Promise<void>) | undefined;
 }
 
 /** What sets a hub's row apart from an app's: a Hub mark, then how many apps it holds. */
@@ -72,9 +74,16 @@ function updatedText(app: Summary, context: RowContext): string {
   return `${when} by ${same(app.updatedBy, context.email) ? "you" : app.updatedBy}`;
 }
 
-function MenuButton({ title, children }: { title: string; children: ReactNode }): ReactNode {
+interface MenuButtonProps {
+  readonly title: string;
+  readonly triggerRef?: RefObject<HTMLButtonElement | null> | undefined;
+  readonly children: ReactNode;
+}
+
+export function MenuButton({ title, triggerRef, children }: MenuButtonProps): ReactNode {
   return (
     <MoreMenu
+      triggerRef={triggerRef}
       label={`More for ${title}`}
       className="relative z-1 col-start-3 row-start-1 justify-self-end hover:bg-card data-[state=open]:bg-card @3xl:col-start-4"
     >
@@ -103,7 +112,7 @@ interface RowProps {
  * the browser's own ways to open a link in a new tab work from anywhere too. Only the "⋯" menu
  * sits above it.
  */
-const WHOLE_ROW = "after:absolute after:inset-0";
+export const WHOLE_ROW = "after:absolute after:inset-0";
 
 /** Where a row leads: the app, or the hub's own page. */
 const hrefOf = (item: Item): string =>

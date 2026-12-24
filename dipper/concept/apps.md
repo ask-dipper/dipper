@@ -62,6 +62,7 @@ A folder keeps apps that belong together in one place on the Apps page, such as 
 - **Everyone has the same folders.** They aren't personal.
 - **No permissions.** A folder never changes who can see an app. A person sees the folder with the apps in it that they can see, and its count covers only those. With none, they don't see the folder.
 - **Moving an app.** Any editor who can edit the app picks its folder in its settings menu, or asks the agent (`app.set` with `folder`). Like a rename, the change commits to the client repo.
+- **Renaming a folder.** Any editor who sees the folder renames it in one step, from its menu on the Apps page or by asking the agent (`app.folder.rename`). Every app in it moves to the new name in one commit: archived ones, never-published ones, locked ones, and ones the editor can't see too, so a rename never splits a folder. The answer names only the apps the editor sees. A name another folder they see has is refused.
 - **A copy stays in the folder** of the app it was copied from. Restoring an earlier version of an app leaves its folder as it is.
 
 ## Card filters

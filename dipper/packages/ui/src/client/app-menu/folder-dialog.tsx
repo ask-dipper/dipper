@@ -10,7 +10,7 @@ import { Problem } from "../states/problem.tsx";
 import type { DialogProps } from "./types.ts";
 
 /** The longest folder name app.set takes. */
-const MAX_NAME = 120;
+export const MAX_FOLDER = 120;
 
 const NONE = "none";
 const NEW = "new";
@@ -92,7 +92,7 @@ export function FolderDialog(props: DialogProps): ReactNode {
           <Input
             id={nameId}
             value={typed}
-            maxLength={MAX_NAME}
+            maxLength={MAX_FOLDER}
             autoFocus
             placeholder="Monthly business review"
             onChange={(event) => {

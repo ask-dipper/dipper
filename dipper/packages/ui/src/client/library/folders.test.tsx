@@ -114,3 +114,30 @@ it("takes an app out of its folder, and won't move it to where it is", async () 
   });
   expect(setAppFolder).toHaveBeenCalledWith("oct", null);
 });
+
+it("lets an editor rename a folder from its menu, and leaves it open", async () => {
+  const renameFolder = vi.fn(async () => Promise.resolve());
+  window.localStorage.setItem("dipper.open-folders", "operations");
+  window.history.replaceState(null, "", "/apps");
+  const commands = { ...api, renameFolder, listArchivedApps: async () => Promise.resolve([]) };
+  render(<AppsPage api={commands} person={{ email: "li@acme.com", editor: true }} />);
+  fireEvent.keyDown(await screen.findByRole("button", { name: "More for Operations" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Rename folder…" }));
+  const name = screen.getByRole("textbox", { name: "Folder name" });
+  expect(screen.getByRole("button", { name: "Rename" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.change(name, { target: { value: " Warehouse " } });
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(renameFolder).toHaveBeenCalledWith("Operations", "Warehouse");
+  expect(window.localStorage.getItem("dipper.open-folders")).toBe("warehouse");
+});
+
+it("gives a viewer no folder menu", async () => {
+  show();
+  await screen.findByRole("button", { name: /^Reviews/ });
+  expect(screen.queryByRole("button", { name: "More for Reviews" })).toBeNull();
+});
