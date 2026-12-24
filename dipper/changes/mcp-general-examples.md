@@ -1,0 +1,1 @@
+- Settings, Home and chat describe MCP servers in general terms instead of naming Gorgias, Gmail and Shopify as examples. Upgrade step: none.
