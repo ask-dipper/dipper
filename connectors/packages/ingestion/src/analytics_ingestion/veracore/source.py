@@ -112,7 +112,7 @@ def read(
         "client": {
             "base_url": api.base_url,
             "auth": {"type": "bearer", "token": api.token},
-            "session": session().session,
+            "session": session(),
         },
         "resources": [
             *(resource(table, start, end, file.name) for table in TABLES.values()),

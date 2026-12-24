@@ -13,8 +13,9 @@ from urllib.parse import urlsplit
 
 from dlt.sources.helpers.requests import Client, Session
 from requests import PreparedRequest, Response
-from requests.adapters import HTTPAdapter
 from requests.exceptions import InvalidURL
+
+from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
 
 if TYPE_CHECKING:
     # requests declares its parameter types only for type checkers.
@@ -29,7 +30,7 @@ class HostRefused(InvalidURL):
     """A request to a host the pipe doesn't list. Never retried."""
 
 
-class HostBoundAdapter(HTTPAdapter):
+class HostBoundAdapter(StandardReasonAdapter):
     def __init__(self, hosts: frozenset[str]) -> None:
         super().__init__()
         self.hosts: frozenset[str] = hosts
@@ -56,7 +57,4 @@ class HostBoundAdapter(HTTPAdapter):
 def bound_session(hosts: frozenset[str]) -> Session:
     """A retrying session, as dlt's REST client makes, bound to ``hosts``."""
     session = Client(raise_for_status=False).session
-    adapter = HostBoundAdapter(hosts)
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
-    return session
+    return mounted(session, HostBoundAdapter(hosts))
