@@ -32,6 +32,7 @@ export const alertPreview = defineCommand({
   ),
   output: CheckResult,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id, query, ...check }, context) => {
     const sql = query === undefined ? undefined : checkSql(query, check);
@@ -62,6 +63,7 @@ export const alertRuns = defineCommand({
   ),
   output: Type.Array(AlertRun),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id, limit = 100 }, context) => {
     await owned(context, id, "read its runs");
@@ -79,6 +81,7 @@ export const alertFromDataset = defineCommand({
   ),
   output: AlertStart,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ app: id, dataset, inputs = {} }, context) => {
     const app = await appToRead(context, id, undefined);

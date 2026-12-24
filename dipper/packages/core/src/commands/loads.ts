@@ -21,6 +21,7 @@ export const loadList = defineCommand({
   input: NOTHING,
   output: LoadList,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({
     result: await loadListing(context),
@@ -50,6 +51,7 @@ export const loadStart = defineCommand({
   ),
   output: LoadStarted,
   effects: "write",
+  mcp: "analyst",
   starts: "run",
   role: "developer",
   run: async ({ load, settings = {}, schedule }, context) => {
@@ -80,6 +82,7 @@ export const loadSchedule = defineCommand({
   ),
   output: SwitchedLoad,
   effects: "write",
+  mcp: "analyst",
   role: "developer",
   run: async (change, context) => {
     const runner = loadsOf(context);

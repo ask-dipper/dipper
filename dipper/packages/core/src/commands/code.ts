@@ -225,6 +225,7 @@ export function codeCommands(commands: Commands): Command[] {
       // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a
       // run only reads and edits drafts, and lists what would ask.
       effects: "write",
+      mcp: "analyst",
       unasked: true,
       role: "viewer",
       agentsOnly: true,
@@ -242,6 +243,7 @@ export function codeCommands(commands: Commands): Command[] {
       input: CodeInput,
       output: CodeResult,
       effects: "read",
+      mcp: "analyst",
       role: "viewer",
       // The chat has code.run, which reads too.
       agent: false,

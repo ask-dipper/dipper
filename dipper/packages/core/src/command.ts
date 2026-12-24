@@ -298,10 +298,11 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   /** The lowest role that may run the command. */
   readonly role: Role;
   /**
-   * Which MCP profiles leave the command out (concept/external-mcp.md#profiles): false for every
-   * one, and "developer" for all but the developer profile. Unset, every profile offers it.
+   * Which MCP profiles offer the command, so whether Claude, ChatGPT and other hosts can run it
+   * (concept/external-mcp.md#profiles): "analyst" for both, "developer" for that one alone, and
+   * false for neither. Every command says, so a new one reaches a host only when someone decides.
    */
-  readonly mcp?: false | "developer";
+  readonly mcp: McpProfile | false;
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
   /** True for a command only the in-app agent and the CLI run, such as answer.chart. */

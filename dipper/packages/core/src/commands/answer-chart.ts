@@ -22,6 +22,7 @@ export const answerChart = defineCommand({
   input: ChartRequest,
   output: AnswerChart,
   effects: "read",
+  mcp: false,
   role: "viewer",
   chatOnly: true,
   run: async (input, context) => {

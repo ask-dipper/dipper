@@ -44,6 +44,7 @@ const functionList = defineCommand({
   input: Type.Object({ app: Type.Optional(Type.String()) }, { additionalProperties: false }),
   output: Type.Array(Listed),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ app }, context) => {
     const lists = await Promise.all([
@@ -70,6 +71,7 @@ const functionGet = defineCommand({
     problems: Problems,
   }),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   example: { name: "builtins.stats.trend" },
   run: async ({ name }, context) => {
@@ -113,6 +115,7 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
       input: FunctionRunInput,
       output: FunctionResult,
       effects: "read",
+      mcp: "analyst",
       role: "viewer",
       example: {
         name: "builtins.stats.trend",

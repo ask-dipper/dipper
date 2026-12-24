@@ -451,6 +451,7 @@ function commandList(all: () => readonly Command[]): Command {
     ),
     output: ListOutput,
     effects: "read",
+    mcp: "analyst",
     role: "viewer",
     run: async ({ group, includeInput }, context) => {
       if (group === undefined) {
@@ -523,6 +524,7 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
     input: DescribeInput,
     output: Type.Union([CommandDetails, BatchDetails]),
     effects: "read",
+    mcp: "analyst",
     role: "viewer",
     run: async ({ name, names, op, type, field }, context) => {
       if (name !== undefined && names !== undefined) {

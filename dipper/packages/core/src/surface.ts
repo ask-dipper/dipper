@@ -31,11 +31,11 @@ export function unknownCommand(name: string, surface: Surface): Failure {
 
 /**
  * Whether an MCP connection on the profile is offered the command: the analyst profile only
- * commands with no `mcp` flag, and the developer profile also those flagged for it
+ * commands marked for it, and the developer profile also those marked "developer"
  * (concept/external-mcp.md#profiles).
  */
 function onProfile(profile: McpProfile, command: Command): boolean {
-  return command.mcp === undefined || (command.mcp === "developer" && profile === "developer");
+  return command.mcp === "analyst" || command.mcp === profile;
 }
 
 /**

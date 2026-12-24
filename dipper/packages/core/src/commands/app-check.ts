@@ -57,6 +57,7 @@ export const appCheck = defineCommand({
   output: AppCheck,
   example: { app: "revenue-tree", components: ["rev_tree"], detail: true, expand: true },
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (input, context) => {
     const { app, files } = await appWithCode(context, input.app, input.draft);

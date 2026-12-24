@@ -35,6 +35,7 @@ export const appWorkbookCreate = defineCommand({
   input: Type.Object({ app: AppId, title: AppTitle }, strict),
   output: WorkbookCreated,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   example: { app: "revenue-plan", title: "Revenue plan" },
   run: async ({ app: id, title }, context) => {
@@ -75,6 +76,7 @@ export const appWorkbookRead = defineCommand({
   ),
   output: WorkbookReading,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   example: { app: "revenue-plan", sheetId: "sheet-1", range: "B2:D2", revision: 1 },
   run: async ({ app, sheetId, range, revision }, context) => {
@@ -129,6 +131,7 @@ export const appWorkbookPreview = defineCommand({
   ),
   output: WarehousePreview,
   effects: "read",
+  mcp: "analyst",
   role: "editor",
   example: {
     app: "revenue-plan",
@@ -186,6 +189,7 @@ export const appWorkbookEdit = defineCommand({
   ),
   output: WorkbookSaved,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   example: {
     app: "revenue-plan",
@@ -219,6 +223,7 @@ export const appWorkbookRefresh = defineCommand({
   ),
   output: WarehouseRefresh,
   effects: "write",
+  mcp: "analyst",
   role: "editor",
   example: { app: "revenue-plan", sheetId: "actuals", revision: 3 },
   run: async (input, context) => ({ result: await refresh(context, input) }),

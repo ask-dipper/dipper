@@ -124,6 +124,7 @@ export const usageStatus = defineCommand({
   input: NOTHING,
   output: UsageStatus,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({
     result: await monthSoFar(context, await readClientConfig(context.repoDir)),

@@ -32,6 +32,7 @@ const runList = defineCommand({
   input: NOTHING,
   output: RunList,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({ result: await runsOf(context).active(context.signal) }),
 });
@@ -75,6 +76,7 @@ const runHistory = defineCommand({
   ),
   output: RunHistory,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ since, until, job }, context) => {
     const window = { since: windowOf(since, Date.now()), until, job };
@@ -107,6 +109,7 @@ const runGet = defineCommand({
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
   output: OneRun,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ run }, context) => ({ result: await readRun(context, run) }),
 });
@@ -134,6 +137,7 @@ const runWait = defineCommand({
     ended: Type.Boolean({ description: "True once the run succeeded, failed, or was canceled." }),
   }),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ run: id, seconds = WAIT.usual }, context) => ({
     result: await waitForRun(context, id, seconds),

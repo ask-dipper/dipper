@@ -160,6 +160,7 @@ export const pinList = defineCommand({
   input: NOTHING,
   output: Type.Array(PinnedApp),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => ({ result: await pinsShown(context) }),
 });
@@ -171,6 +172,7 @@ export const appRecent = defineCommand({
   input: Type.Object({ hubs: Type.Optional(Type.Boolean()) }, strict),
   output: Type.Array(RecentApp),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ hubs }, context) => {
     const usage = kept(context.usage, "Opened apps are");

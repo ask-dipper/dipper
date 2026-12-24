@@ -22,6 +22,7 @@ export const contextGet = defineCommand({
   input: NOTHING,
   output: Type.Object({ text: Type.Union([Type.String(), Type.Null()]), warnings: Warnings }),
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => {
     const text = await readBrandContext(context.repoDir);
@@ -50,6 +51,7 @@ export const contextPublish = defineCommand({
   ),
   output: Type.Object({ text: Type.String(), warnings: Warnings }),
   effects: "write",
+  mcp: "analyst",
   role: "viewer",
   admin: true,
   run: async ({ text }, context) => {

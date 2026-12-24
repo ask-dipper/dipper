@@ -16,6 +16,7 @@ export const themeGet = defineCommand({
   input: NOTHING,
   output: ThemeResult,
   effects: "read",
+  mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => {
     const { theme } = await readClientConfig(context.repoDir);

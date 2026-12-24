@@ -19,7 +19,9 @@ rather than describing a second set of access rules in the CLI.
 
 Review which surfaces should offer the action: CLI, web, in-app chat, external MCP, and code runs.
 Check whether it reads, changes a draft, takes effect immediately, or acts outside the workspace.
-Check that discovery agrees with the permissions the connection has. If you introduce a new
+Check that discovery agrees with the permissions the connection has. Every command states `mcp`, which
+decides whether Claude, ChatGPT and other hosts can run it: `"analyst"` for both profiles,
+`"developer"` for that one alone, or `false` for neither ([profiles](../concept/external-mcp.md#profiles)). If you introduce a new
 namespace, put it in one task in `packages/cli/src/help.ts` so people can find it from `dipper --help`.
 
 ## Everything is a command
