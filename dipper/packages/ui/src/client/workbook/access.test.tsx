@@ -7,6 +7,7 @@ import { ApiError } from "../response.ts";
 import { NO_ACCESS, updateTracker, useSourceAccess } from "./access.ts";
 
 const book = (value: number): Workbook => ({
+  version: 1,
   revision: 1,
   sheets: [
     {
@@ -14,6 +15,12 @@ const book = (value: number): Workbook => ({
       name: "Sales",
       kind: "warehouse",
       source: { dataset: { measures: ["orders.net_sales"] }, layout: "flat" },
+      placement: {
+        rows: [],
+        columns: [],
+        preview: "0".repeat(64),
+        refreshedAt: "2026-11-06T19:00:00.000Z",
+      },
       cells: { A1: { value } },
     },
   ],
