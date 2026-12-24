@@ -176,6 +176,16 @@ describe("withCalendarSwitch", () => {
     });
   });
 
+  it("auto-switches relative dates up to now, which Cube reads as whole days", async () => {
+    const dateRange = "from 7 days ago to now";
+    const { query } = await asked({
+      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day", dateRange }],
+    });
+    expect(query).toMatchObject({
+      timeDimensions: [{ dimension: "calendar.day", granularity: "day", dateRange }],
+    });
+  });
+
   const ordered = { dimension: "orders.ordered_at", granularity: "month" };
   const reported = { dimension: "paid_ads.report_date", granularity: "month" };
 

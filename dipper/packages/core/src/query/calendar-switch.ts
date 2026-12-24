@@ -61,8 +61,8 @@ function orderAllowed(input: QueryInput, field: string): boolean {
 const TIMED = /^\d{4}-\d{2}-\d{2}[T ](.+)$/u;
 const DAY_START = /^00:00(?::00(?:\.0+)?)?$/u;
 const DAY_END = /^23:59:59(?:\.\d+)?$/u;
-/** Relative dates that start or end within a day, such as "last 24 hours". */
-const WITHIN_A_DAY = /\b(?:hours?|minutes?|seconds?|now)\b/iu;
+/** Relative dates that start or end within a day, such as "last 24 hours". Cube widens others to whole days. */
+const WITHIN_A_DAY = /\b(?:hours?|minutes?|seconds?)\b/iu;
 /** Filters that keep or drop the day they name with the days before it. */
 const UP_TO_DAY_END = new Set(["afterDate", "beforeOrOnDate"]);
 
@@ -76,7 +76,10 @@ function cutsAt(edge: RegExp, bound: string | undefined): boolean {
 }
 
 function wholeDays(range: DateRange | undefined): boolean {
-  const [from, to] = typeof range === "string" ? [range, range] : (range ?? []);
+  if (typeof range === "string") {
+    return !WITHIN_A_DAY.test(range);
+  }
+  const [from, to] = range ?? [];
   return cutsAt(DAY_START, from) && cutsAt(DAY_END, to);
 }
 
