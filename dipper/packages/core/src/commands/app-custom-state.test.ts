@@ -1,6 +1,7 @@
 // Tests for custom app personal preferences, shared operational tables, draft scratch isolation,
 // chat-surface queries, and conservative PII sharing rules (concept/custom-apps.md).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { join } from "node:path";
 import type { App } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import {
@@ -293,6 +294,19 @@ describe("app.table.*", () => {
       record: { quarter: "Q4", goal: 500_000 },
     });
     expect(ownerAllowed.ok).toBe(true);
+  });
+
+  it("knows the owner of an owner-only table whatever the case of their email", async () => {
+    const file = join(repo.repoDir, "apps/retention-crm/app.yaml");
+    const text = await Bun.file(file).text();
+    await Bun.write(file, text.replace("owner: omar@acme.com", "owner: Omar@acme.com"));
+    const insert = async (email: string) =>
+      call(email, "app.table.insert", {
+        table: "executive_targets",
+        record: { quarter: "Q4", goal: 1 },
+      });
+    expect(await insert("omar@acme.com")).toMatchObject({ ok: true });
+    expect(await insert("li@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
   it("isolates draft scratch records from live records and clears them on app.discard", async () => {

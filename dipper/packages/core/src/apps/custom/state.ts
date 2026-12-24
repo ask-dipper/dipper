@@ -5,6 +5,7 @@ import type { App, CustomTableSchema } from "@dipper/contracts";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { CommandError, required } from "../../errors.ts";
+import { isOwner } from "../permissions.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
 import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./state-store.ts";
@@ -67,7 +68,7 @@ function assertWriteAccess(app: App, schema: CustomTableSchema, person: Person):
     return;
   }
   if (policy === "owner") {
-    if (person.admin || app.owner === person.email) {
+    if (person.admin || isOwner(app, person)) {
       return;
     }
     throw new CommandError(

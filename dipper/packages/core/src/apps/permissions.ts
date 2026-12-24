@@ -9,7 +9,8 @@ import type { App, AppCan } from "@dipper/contracts";
 /** The settings of an app that decide who sees and changes it. */
 export type Shared = Pick<App, "owner" | "locked" | "archived" | "access">;
 
-function isOwner(app: Shared, person: Person): boolean {
+/** Whether the person owns it. A change of case in an email changes nothing. */
+export function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
 }
 
