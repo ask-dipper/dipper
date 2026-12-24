@@ -22,13 +22,22 @@ FULL = (*SHORT, "shipment_id")
 A = "(200, 7, 'A', 12.25, '2026-01-01 12:00:00.000000')"
 B = "(200, 7, 'B', 8.75, '2026-01-01 12:00:00.000000')"
 
+ROW_A = ("A", Decimal("12.25"))
+ROW_B = ("B", Decimal("8.75"))
+CORRECTED = ("B", Decimal("9.25"))
+
 
 @pytest.mark.parametrize("adapter", ["bigquery", "snowflake"])
 @pytest.mark.parametrize(
     "case",
     [
-        (key, reverse)
-        for key in (SHORT, FULL, (), (*FULL, "no_scan"))
+        (spec, reverse)
+        for spec in (
+            SqlWindowedTable("updated_at", SHORT),
+            SqlWindowedTable("updated_at", FULL),
+            SqlWindowedTable("updated_at", FULL, prune_deletes=False),
+            SqlSnapshot(),
+        )
         for reverse in (True, False)
     ],
 )
@@ -36,15 +45,11 @@ def test_two_shipments_of_one_line(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     adapter: str,
-    case: tuple[tuple[str, ...], bool],
+    case: tuple[SqlWindowedTable | SqlSnapshot, bool],
 ) -> None:
-    key, reverse = case
-    pruning = "no_scan" not in key
-    spec = (
-        SqlWindowedTable("updated_at", key if pruning else FULL, prune_deletes=pruning)
-        if key
-        else SqlSnapshot()
-    )
+    spec, reverse = case
+    # Profile snapshots by shipment too, but never configure a merge key for them.
+    key = spec.primary_key if isinstance(spec, SqlWindowedTable) else FULL
     tables = {"shipments": spec}
     if adapter == "bigquery":
         fake = bq.FakeBigQuery(tmp_path).install(monkeypatch)
@@ -68,34 +73,51 @@ def test_two_shipments_of_one_line(
             f"select shipment_id, amount from {raw}.shipments order by 1",
         )
 
-    for _attempt in range(2):
+    def check_input(expected: tuple[int, int, int, int], where: str = "") -> None:
+        """Compare rows, distinct groups, excess rows and colliding groups."""
+        with fake.engine.connect() as connection:
+            counts = connection.exec_driver_sql(
+                "select sum(n), count(*), sum(n - 1), sum(n > 1) from "
+                f"(select count(*) n from shipments {where} group by {', '.join(key)})"
+            ).one()
+        assert counts == expected
+
+    groups = 1 if key == SHORT else 2
+    # Replay the same window, then deliver an exact copy of A.
+    for rows in (2, 2, 3):
+        if rows == 3:
+            fake.run("insert into shipments values " + A)
+        # Only the group containing A can collide in this fixture.
+        check_input((rows, groups, rows - groups, int(rows > groups)))
         report = load(source, env, FIRST)
-        assert report["shipments_rows"] == 2
+        assert report["shipments_rows"] == rows
         if key == SHORT:
-            assert loaded() in ([("A", Decimal("12.25"))], [("B", Decimal("8.75"))])
+            assert loaded() in ([ROW_A], [ROW_B])
             assert report["shipments_keys_rows"] == 1
+        elif isinstance(spec, SqlSnapshot) and rows == 3:
+            assert loaded() == [ROW_A, ROW_A, ROW_B]
         else:
-            assert loaded() == [("A", Decimal("12.25")), ("B", Decimal("8.75"))]
-    fake.run("insert into shipments values " + A)
-    report = load(source, env, FIRST)
-    assert report["shipments_rows"] == 3
-    if not key:
-        assert len(loaded()) == 3
+            assert loaded() == [ROW_A, ROW_B]
+
+    if isinstance(spec, SqlSnapshot):
         return
-    assert len(loaded()) == (1 if key == SHORT else 2)
     fake.run(
         "update shipments set amount=9.25, updated_at='2026-01-02 12:00:00.000000' "
         "where shipment_id='B'"
     )
-    _ = load(source, env, (NEXT, END), ["shipments"])
-    corrected = [("B", Decimal("9.25"))]
-    if key != SHORT:
-        corrected.insert(0, ("A", Decimal("12.25")))
+    check_input((1, 1, 0, 0), "where updated_at >= '2026-01-02'")
+    report = load(source, env, (NEXT, END), ["shipments"])
+    assert report["shipments_rows"] == 1
+    corrected = [CORRECTED] if key == SHORT else [ROW_A, CORRECTED]
     assert loaded() == corrected
+
     fake.run("delete from shipments where shipment_id='A'")
-    if pruning:
-        _ = load(source, env, (NEXT, END), ["shipments_keys"])
-        assert loaded() == [("B", Decimal("9.25"))]
+    check_input((1, 1, 0, 0))
+    if spec.prune_deletes:
+        report = load(source, env, (NEXT, END), ["shipments_keys"])
+        assert report["shipments_keys_rows"] == 1
+        assert loaded() == [CORRECTED]
     else:
-        _ = load(source, env, (NEXT, END), ["shipments"])
+        report = load(source, env, (NEXT, END))
+        assert "shipments_keys_rows" not in report
         assert loaded() == corrected

@@ -10,6 +10,8 @@ import dagster as dg
 import duckdb
 import pytest
 from analytics_client_config import CADENCES, Cadence, Refresh
+from analytics_client_config.calendars import MINUTES
+from dagster._utils.schedules import schedule_execution_time_iterator
 from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 
 from analytics_ingestion.kit.dagster import (
@@ -370,6 +372,18 @@ def test_a_daily_or_weekly_schedule_starts_at_the_time_the_client_names() -> Non
     assert cron("hourly", "fixture_capture_refresh_schedule", at=time(0, 0)) == (
         "20 * * * *"
     )
+
+
+@pytest.mark.parametrize("cadence", CADENCES)
+def test_cron_ticks_at_the_calendar_interval(cadence: Cadence) -> None:
+    ticks = schedule_execution_time_iterator(0, cron(cadence, "probe"), "UTC")
+    first = next(ticks)
+    assert next(ticks) - first == timedelta(minutes=MINUTES[cadence])
+
+
+def test_cron_rejects_an_unknown_cadence() -> None:
+    with pytest.raises(ValueError, match="fortnightly.*daily.*weekly"):
+        cron(cast(Cadence, "fortnightly"), "probe")
 
 
 def test_every_derived_cron_is_one_dagster_accepts() -> None:
