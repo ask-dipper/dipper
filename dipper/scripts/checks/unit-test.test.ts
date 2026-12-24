@@ -78,6 +78,7 @@ test.each([
   ["scripts/lint/rules.ts", "scripts/lint/rules.test.ts"],
   ["scripts/release.ts", "scripts/release-push.test.ts"],
   ["scripts/checks/changelog.ts", "scripts/release-push.test.ts"],
+  ["scripts/checks/docs-links.ts", "scripts/checks/docs-links.test.ts"],
   ["packages/server/test/model-streams.ts", "packages/server/src/telemetry/model-streams.test.ts"],
 ])("a change to %s selects the test that reads it without importing it", (path, reader) => {
   expect(readingTests([path, "concept/apps.md"])).toEqual([reader]);
