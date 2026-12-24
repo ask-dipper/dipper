@@ -70,7 +70,7 @@ def lineage_catalog(manifest: object, catalog: object) -> dict[str, object]:
             "columns": {
                 text(column["name"]): {
                     "name": text(column["name"]),
-                    "type": text(column["data_type"]),
+                    "type": str(column.get("data_type") or "unknown"),
                     "index": index,
                     "comment": None,
                 }

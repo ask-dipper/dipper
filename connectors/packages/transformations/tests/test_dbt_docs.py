@@ -99,6 +99,8 @@ def test_lineage_catalog_declares_relations_the_warehouse_lacks() -> None:
                 "columns": {
                     "id": {"name": "id", "data_type": "varchar"},
                     "amount": {"name": "amount", "data_type": "number(12,2)"},
+                    # Outside marts, most columns need no type.
+                    "note": {"name": "note", "data_type": None},
                 },
             },
             "test.p.check": {"resource_type": "test"},
@@ -117,6 +119,7 @@ def test_lineage_catalog_declares_relations_the_warehouse_lacks() -> None:
             "index": 2,
             "comment": None,
         },
+        "note": {"name": "note", "type": "unknown", "index": 3, "comment": None},
     }
 
 
