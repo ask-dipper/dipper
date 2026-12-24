@@ -46,9 +46,11 @@ function chartPoint(
       return null;
     }
     const rect = svg.getBoundingClientRect();
+    // The chart may be zoomed, as in a window on Home.
+    const scale = rect.width > 0 && svg.clientWidth > 0 ? rect.width / svg.clientWidth : 1;
     return {
-      x: touch.clientX - rect.left - svg.clientLeft,
-      y: touch.clientY - rect.top - svg.clientTop,
+      x: (touch.clientX - rect.left) / scale - svg.clientLeft,
+      y: (touch.clientY - rect.top) / scale - svg.clientTop,
     };
   }
   if (timeSeries) {

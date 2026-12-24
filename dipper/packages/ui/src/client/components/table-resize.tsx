@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { screenScale } from "../data/on-screen.ts";
 import { clampWidth, WIDTH_STEP } from "./table-widths.ts";
 
 /** What a table does as its columns are resized by hand, each by field name. */
@@ -29,8 +30,7 @@ const KEY_STEPS: Readonly<Record<string, number>> = {
 };
 
 /** The column's width as drawn: its header cell's, which spans the column. */
-const drawnWidth = (edge: Element): number =>
-  edge.closest("th")?.getBoundingClientRect().width ?? COLUMN_WIDTH.min;
+const drawnWidth = (edge: Element): number => edge.closest("th")?.offsetWidth ?? COLUMN_WIDTH.min;
 
 interface Drag {
   readonly x: number;
@@ -61,7 +61,8 @@ function useEdge(field: string, edges: Edges) {
     onPointerMove: (event: PointerEvent<HTMLDivElement>): void => {
       const held = drag.current;
       if (held !== undefined) {
-        const width = clampWidth(held.start + event.clientX - held.x);
+        const moved = (event.clientX - held.x) / screenScale(event.currentTarget);
+        const width = clampWidth(held.start + moved);
         drag.current = { ...held, width };
         edges.resize(field, width);
       }

@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import { ownSpace, screenScale, type OwnSpace } from "../../../data/on-screen.ts";
 import type { TreeLayout } from "./layout.ts";
 
 interface ViewportTransform {
@@ -30,8 +31,12 @@ interface Reserve {
   readonly top: number;
 }
 
+function spaceOf({ current }: RefObject<HTMLElement | null>): OwnSpace | undefined {
+  return current === null ? undefined : ownSpace(current);
+}
+
 function fitTransform(
-  rect: DOMRect,
+  rect: OwnSpace,
   bounds: TreeLayout["bounds"],
   reserve: Reserve,
 ): ViewportTransform | undefined {
@@ -76,19 +81,14 @@ function useWheelPanZoom(
     const handleWheel = (event: WheelEvent): void => {
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
-        const rect = container.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
+        const space = ownSpace(container);
+        if (space.width <= 0 || space.height <= 0) {
           return;
         }
+        const at = space.at(event);
         const factor = Math.exp(-event.deltaY * 0.0025);
         onWheelActivity();
-        setTransform((prev) =>
-          zoomedAtPoint(
-            prev,
-            { x: event.clientX - rect.left, y: event.clientY - rect.top },
-            factor,
-          ),
-        );
+        setTransform((prev) => zoomedAtPoint(prev, at, factor));
         return;
       }
       if (surface === "page" || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
@@ -110,6 +110,8 @@ interface DragStart {
   readonly startY: number;
   readonly originX: number;
   readonly originY: number;
+  /** The screen's pixels to one of the canvas's own (data/on-screen.ts). */
+  readonly scale: number;
 }
 
 function usePointerDrag(
@@ -125,8 +127,8 @@ function usePointerDrag(
       }
       setTransform((prev) => ({
         ...prev,
-        x: drag.originX + event.clientX - drag.startX,
-        y: drag.originY + event.clientY - drag.startY,
+        x: drag.originX + (event.clientX - drag.startX) / drag.scale,
+        y: drag.originY + (event.clientY - drag.startY) / drag.scale,
       }));
     };
     const onUp = (): void => {
@@ -242,7 +244,7 @@ function useZoomActions({
 }) {
   const fitToView = useCallback(
     (animate: boolean): boolean => {
-      const rect = containerRef.current?.getBoundingClientRect();
+      const rect = spaceOf(containerRef);
       const next = rect === undefined ? undefined : fitTransform(rect, { width, height }, reserve);
       if (next === undefined) {
         return false;
@@ -258,7 +260,7 @@ function useZoomActions({
 
   const zoomBy = useCallback(
     (factor: number) => {
-      const rect = containerRef.current?.getBoundingClientRect();
+      const rect = spaceOf(containerRef);
       movedRef.current = true;
       setAnimateTransform(true);
       setTransform((prev) =>
@@ -271,7 +273,7 @@ function useZoomActions({
   );
 
   const resetZoomToOne = useCallback(() => {
-    const rect = containerRef.current?.getBoundingClientRect();
+    const rect = spaceOf(containerRef);
     movedRef.current = true;
     setAnimateTransform(true);
     setTransform((prev) =>
@@ -367,6 +369,7 @@ export function useTreeViewport(
         startY: event.clientY,
         originX: transform.x,
         originY: transform.y,
+        scale: screenScale(event.currentTarget),
       };
     },
     [transform.x, transform.y],

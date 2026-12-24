@@ -74,7 +74,8 @@ function KpiView({ component }: { component: KpiComponent }): ReactNode {
           hasNoRows(result) ? (
             <TileEmpty compact />
           ) : (
-            <div className="flex h-full min-w-0 flex-col gap-2">
+            // A tile a wrapped title leaves short sets its last line beside the pill (styles.css).
+            <div data-slot="kpi" className="flex h-full min-w-0 flex-col gap-2">
               <div className="min-w-0 flex-1">
                 <Kpi
                   id={component.id}

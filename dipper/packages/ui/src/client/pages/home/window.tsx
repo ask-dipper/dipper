@@ -17,7 +17,16 @@ import { startHandoff } from "../../data/dataset-cache.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { titleOf, useDesk } from "./desk.ts";
 import { follow } from "./drag.ts";
-import { fitted, pull, roomy, useGrow, usePanelFocus, type Frame, type Stage } from "./frames.ts";
+import {
+  fitted,
+  pull,
+  roomy,
+  useGrow,
+  usePanelFocus,
+  zoomOf,
+  type Frame,
+  type Stage,
+} from "./frames.ts";
 import { AppIcon } from "./icons.tsx";
 import type { Surface } from "./surfaces.ts";
 
@@ -150,6 +159,8 @@ export function AppWindow(props: Props): ReactNode {
   const { box, start, key, moving } = useFrame(props);
   const [path, report] = useState<string>();
   const grow = useGrow(from, box);
+  // What is in the window reads it, all but a spreadsheet (window-content.tsx).
+  const zoom: Record<`--${string}`, number> = { "--window-zoom": zoomOf(box.w) };
   const ref = usePanelFocus();
   return (
     <motion.section
@@ -168,6 +179,7 @@ export function AppWindow(props: Props): ReactNode {
           "flex min-h-0 flex-1 flex-col overflow-auto rounded-b-card [--chrome:0px]",
           moving && "pointer-events-none select-none",
         )}
+        style={zoom}
       >
         <Suspense
           fallback={

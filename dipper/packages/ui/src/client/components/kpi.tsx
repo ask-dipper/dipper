@@ -102,7 +102,7 @@ function KpiNumber({
   return (
     // Anchored to the tile's foot, so the space a short title leaves goes above the number, and
     // numbers, pills, and comparisons line up across a row.
-    <div className="flex h-full min-w-0 flex-col justify-end gap-2">
+    <div data-slot="kpi-number" className="flex h-full min-w-0 flex-col justify-end gap-2">
       <div data-slot="kpi-figures" className="flex min-w-0 flex-col items-start gap-1.5">
         <FitValue
           text={value === null ? "–" : written(value)}

@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { fitted, pull, roomy } from "./frames.ts";
+import { fitted, pull, roomy, zoomOf } from "./frames.ts";
 const area = { w: 1080, h: 640 };
 const frame = { x: 170, y: 94, w: 780, h: 480 };
 it("keeps a saved window intact while fitting it onto a smaller screen", () => {
@@ -8,6 +8,11 @@ it("keeps a saved window intact while fitting it onto a smaller screen", () => {
   expect(fitted(frame, area)).toEqual(frame);
   expect(pull(frame, area, "move", -900, 900)).toEqual({ ...frame, x: 0, y: 160 });
   expect(roomy({ w: 2560, h: 1400 })).toEqual({ w: 1240, h: 860, x: 660, y: 270 });
+});
+
+it("zooms a window out to a laptop page's width, but never past reading", () => {
+  expect(zoomOf(roomy({ w: 1500, h: 796 }).w)).toBeCloseTo(0.861, 3);
+  expect([440, 1152, 1440, 2400].map(zoomOf)).toEqual([0.8, 0.8, 1, 1]);
 });
 
 function untouched(edge: string, box: typeof frame) {

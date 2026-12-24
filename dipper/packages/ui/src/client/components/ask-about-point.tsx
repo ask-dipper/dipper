@@ -213,8 +213,10 @@ function PointLayer({
         className="cursor-pointer"
         onClick={(event) => {
           const plot = event.currentTarget.getBoundingClientRect();
-          const next = nearestIndex(chart.x, chart.data, event.clientX - plot.left);
-          const at = event.clientY - plot.top;
+          // The chart may be zoomed, as in a window on Home.
+          const scale = plot.width > 0 ? plot.width / chart.innerWidth : 1;
+          const next = nearestIndex(chart.x, chart.data, (event.clientX - plot.left) / scale);
+          const at = (event.clientY - plot.top) / scale;
           pin(next === index ? undefined : next, nearestSeries(chart, next, actions, at));
         }}
       />

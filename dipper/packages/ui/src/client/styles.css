@@ -39,6 +39,35 @@
 }
 
 /*
+ * A number tile on a grid has a set height, and a title that wraps takes a line of it. Without room
+ * for the number, its pill and the line under them, that line moves beside the pill. The usual
+ * tile, 8 rows tall with a title of one line, leaves them 80px, which is enough.
+ */
+[data-layout] [data-slot="kpi"] {
+  container: kpi / size;
+}
+@container kpi (height < 78px) {
+  [data-slot="kpi-number"]:has([data-slot="change"]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: end;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+  }
+  [data-slot="kpi-number"]:has([data-slot="change"]) > [data-slot="kpi-figures"] {
+    display: contents;
+  }
+  [data-slot="kpi-number"]:has([data-slot="change"]) > [data-slot="kpi-figures"] > p {
+    grid-column: 1 / -1;
+  }
+  [data-slot="kpi-number"]:has([data-slot="change"]) > p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/*
  * What a sketch's placeholder fills its shapes with (concept/apps.md#sketches): the faintest
  * hatch, so a shape reads as a stand-in and never as a value or as a page still loading.
  */
