@@ -2,6 +2,7 @@
 // (docs/dagster-conventions.md#a-start-only-connection). It also stops the load's runs, so both the
 // history load and each of its runs must allow it.
 import { afterEach, beforeEach, expect, it } from "bun:test";
+import { historyGoing } from "../loads/history.ts";
 import { dagsterPorts } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
 
@@ -13,12 +14,12 @@ afterEach(() => {
   fake.close();
 });
 
-const backfill = (cancel: boolean, terminate: boolean) => ({
+const backfill = (cancel: boolean, terminate: boolean, status = "REQUESTED") => ({
   data: {
     partitionBackfillOrError: {
       __typename: "PartitionBackfill",
       id: "abcdefgh",
-      status: "REQUESTED",
+      status,
       numPartitions: 1,
       partitionNames: ["2026-11-17"],
       timestamp: 1_795_000_000,
@@ -54,4 +55,14 @@ it("leaves a history load that can be stopped unmarked", async () => {
   const found = await dagsterPorts(fake.url).histories.get("abcdefgh", undefined);
   expect(found).toMatchObject({ id: "abcdefgh" });
   expect(found).not.toHaveProperty("cancelable");
+});
+
+it("counts a history load as going while Dagster stops its runs after an error", async () => {
+  const { histories } = dagsterPorts(fake.url);
+  fake.replyTo = () => ({ body: backfill(true, true, "FAILING") });
+  const found = await histories.get("abcdefgh", undefined);
+  expect(found.status).toBe("canceling");
+  expect(historyGoing(found)).toBe(true);
+  fake.replyTo = () => ({ body: backfill(true, true, "FAILED") });
+  expect(await histories.get("abcdefgh", undefined)).toMatchObject({ status: "failed" });
 });
