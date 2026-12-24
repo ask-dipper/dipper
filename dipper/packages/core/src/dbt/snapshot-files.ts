@@ -13,6 +13,7 @@ import { CommandError } from "../errors.ts";
 import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import { fileTexts, projectFiles, seedFiles, snapshotFiles, SQL, YAML } from "../marts/dbt.ts";
 import { entryNodeOf, withEntry } from "./files.ts";
+import { keptSnapshot } from "./kept.ts";
 import { entryRemoval } from "./remove.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { withComparisonColumns } from "./sql-snapshot.ts";
@@ -59,7 +60,6 @@ const DBT_COLUMNS: readonly SnapshotColumn[] = [
 const Config = Type.Object({
   unique_key: Type.Optional(Type.Unknown()),
   strategy: Type.Optional(Type.Unknown()),
-  schema: Type.Optional(Type.String()),
 });
 
 const Entry = Type.Object({
@@ -78,8 +78,6 @@ interface ProjectSnapshot {
   readonly relation: string | undefined;
   readonly key: unknown;
   readonly strategy: unknown;
-  /** The schema it names, where it names one. */
-  readonly schema: string | undefined;
   readonly columns: readonly WatchedColumn[];
 }
 
@@ -100,7 +98,6 @@ async function yamlSnapshots(
       relation,
       key: config?.unique_key,
       strategy: config?.strategy,
-      schema: config?.schema,
       columns: columnsIn(columns),
     }));
   });
@@ -339,8 +336,8 @@ const childOf = (node: unknown, key: string): unknown =>
   node instanceof YAMLMap ? node.get(key) : undefined;
 
 /** The entry, with its columns to compare, each column's config, and plain tests on one line. */
-function entryNode(doc: Document, draft: SnapshotDraft, columns: readonly SnapshotColumn[]) {
-  const node = entryNodeOf(doc, entryOf(draft, columns));
+function entryNode(doc: Document, entry: Record<string, unknown>) {
+  const node = entryNodeOf(doc, entry);
   const compared = childOf(childOf(node, "config"), "check_cols");
   if (compared instanceof YAMLSeq) {
     compared.flow = true;
@@ -443,7 +440,8 @@ export async function snapshotFilesOf(
   const entry = {
     list: "snapshots" as const,
     name: draft.snapshot,
-    node: (doc: Document) => entryNode(doc, draft, columns),
+    node: (doc: Document, was: unknown) =>
+      entryNode(doc, keptSnapshot(was, entryOf(draft, columns))),
   };
   return {
     files: [{ file, text: withEntry(file, before, entry) }],

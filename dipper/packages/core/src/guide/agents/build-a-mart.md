@@ -43,10 +43,10 @@ the cube owns what people can count, split, filter, and see.
    tables and views don't need sorting.
 6. Keep Jinja within Dipper's supported subset: drafted models allow only
    `{% if is_incremental() %}`, `{% else %}`, and `{% endif %}` blocks, along with `ref()`,
-   `source()`, `this`, `config()` without SQL hooks, macros, and `{# comments #}`. Blocks such
-   as `{% set %}`, `{% for %}`, other `{% if %}` conditions, Jinja filters (`|`), and
-   `dbt_project.yml` `vars:` aren't available. Put configurable lists or lookup values in a
-   `dbt.seed` (header-only empty seeds are allowed) and join it with `ref()`.
+   `source()`, `this`, `config()` without SQL hooks, grants, or another database, macros, and
+   `{# comments #}`. Blocks such as `{% set %}`, `{% for %}`, other `{% if %}` conditions, Jinja
+   filters (`|`), and `dbt_project.yml` `vars:` aren't available. Put configurable lists or lookup
+   values in a `dbt.seed` (header-only empty seeds are allowed) and join it with `ref()`.
 
 ## Check it and make the result reviewable
 

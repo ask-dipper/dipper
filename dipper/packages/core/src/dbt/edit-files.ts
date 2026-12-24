@@ -280,7 +280,11 @@ function spliceModelYaml(file: string, model: string, baseYaml: string, draftYam
   const baseSpan = modelEntrySpan(baseYaml, model);
   const draftSpan = modelEntrySpan(draftYaml, model);
   if (baseSpan !== undefined && draftSpan !== undefined) {
-    return `${baseYaml.slice(0, baseSpan.start)}${draftYaml.slice(draftSpan.start, draftSpan.end)}${baseYaml.slice(baseSpan.end)}`;
+    const entry = draftYaml.slice(draftSpan.start, draftSpan.end);
+    const rest = baseYaml.slice(baseSpan.end);
+    // An entry that ends a file may have no line break, and what follows needs a line of its own.
+    const gap = baseYaml[baseSpan.end - 1] === "\n" && !entry.endsWith("\n") ? "\n" : "";
+    return `${baseYaml.slice(0, baseSpan.start)}${entry}${gap}${rest}`;
   }
   const found = findModelMap(draftYaml, model);
   if (found === undefined) {

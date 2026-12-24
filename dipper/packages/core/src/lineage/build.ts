@@ -16,6 +16,7 @@ import { memberDrafts } from "../model/open-drafts.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import { optionalMarts } from "../model/warehouse.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
+import { declaredNameOf } from "../sources/dbt-source.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
 import { buildConsumers } from "./consumers.ts";
 import {
@@ -332,20 +333,36 @@ function addCubeNodes(nodes: Map<string, LineageNode>, input: CubeBuildInput): v
   }
 }
 
-/** The node a source() reads: a cleaned table, else a raw one, else a staging node added for it. */
-function sourceNodeId(nodes: Map<string, LineageNode>, sourceRef: string): string {
-  const [schema = "", table = ""] = sourceRef.split(".");
+/** Whether a raw node is of the source, by its load's dataset or its key: raw/<source>/<table>. */
+function isOfSource(node: LineageNode, source: string, dagster: DagsterSnapshot): boolean {
+  const dataset = dagster.loadsByName?.get(node.load ?? "")?.dataset ?? "";
+  const inKey = node.id.split("/").slice(1, -1).join("_");
+  return [dataset, inKey].some((each) => declaredNameOf(each) === declaredNameOf(source));
+}
+
+/**
+ * The node a source() reads: a cleaned table, else a raw one, else a staging node added for it.
+ * None where several raw tables have its name and none is the source's.
+ */
+function sourceNodeId(
+  nodes: Map<string, LineageNode>,
+  sourceRef: string,
+  dagster: DagsterSnapshot,
+): string | undefined {
+  const [source = "", table = ""] = sourceRef.split(".");
   const id = `model:${table}`;
   if (nodes.has(id)) {
     return id;
   }
-  const raw = [...nodes.values()].find(
+  const raw = [...nodes.values()].filter(
     (node) => node.layer === "raw" && rawMatchesTable(node, table),
   );
-  if (raw !== undefined) {
-    return raw.id;
+  if (raw.length > 0) {
+    return raw.length === 1
+      ? raw[0]?.id
+      : raw.find((node) => isOfSource(node, source, dagster))?.id;
   }
-  const group = titleWords(schema, "Source");
+  const group = titleWords(source, "Source");
   nodes.set(id, { id, name: table, title: table, layer: "staging", group });
   return id;
 }
@@ -354,6 +371,7 @@ function addDbtEdges(
   edges: Map<string, LineageEdge>,
   nodes: Map<string, LineageNode>,
   feeds: ReadonlyMap<string, Feeds>,
+  dagster: DagsterSnapshot,
 ): void {
   for (const modelId of [...nodes.keys()]) {
     if (!modelId.startsWith("model:")) {
@@ -365,7 +383,10 @@ function addDbtEdges(
       addEdge(edges, nodes, { from: `model:${upstream}`, to: modelId, origin: "dbt" });
     }
     for (const sourceRef of feed.sources) {
-      addEdge(edges, nodes, { from: sourceNodeId(nodes, sourceRef), to: modelId, origin: "dbt" });
+      const from = sourceNodeId(nodes, sourceRef, dagster);
+      if (from !== undefined) {
+        addEdge(edges, nodes, { from, to: modelId, origin: "dbt" });
+      }
     }
   }
 }
@@ -487,7 +508,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   }
 
   addDagsterEdges(edges, nodes, dagster, rawKeys);
-  addDbtEdges(edges, nodes, feeds);
+  addDbtEdges(edges, nodes, feeds, dagster);
   addCubeEdges(edges, nodes, located, reach);
   for (const edge of consumers.edges) {
     addEdge(edges, nodes, { from: edge.from, to: edge.to, origin: edge.origin });

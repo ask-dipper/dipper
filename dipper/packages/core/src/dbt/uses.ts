@@ -4,7 +4,7 @@
 import { basename } from "node:path";
 import { cubesOn } from "../model/reads.ts";
 import { fileTexts, projectFiles, SQL } from "../marts/dbt.ts";
-import { withoutComments } from "../marts/feeds.ts";
+import { readsOf } from "../marts/feeds.ts";
 import { readModel } from "../model/model.ts";
 import { snapshotsReading } from "./snapshot-files.ts";
 
@@ -15,17 +15,8 @@ export interface Readers {
   readonly cubes: readonly string[];
 }
 
-/**
- * Whether the SQL names the model with ref('model') or ref('package', 'model'), each also with
- * keyword arguments such as version=1 or a trailing comma.
- */
-function refers(sql: string, model: string): boolean {
-  const name = `['"]${model}['"]`;
-  const keywords = String.raw`(?:\s*,\s*\w+\s*=[^)]*)?`;
-  return new RegExp(
-    String.raw`\bref\s*\(\s*(?:['"][^'"]+['"]\s*,\s*)?${name}${keywords}\s*,?\s*\)`,
-  ).test(withoutComments(sql));
-}
+/** Whether the SQL names the model with ref(). */
+const refers = (sql: string, model: string): boolean => readsOf(sql).models.includes(model);
 
 /** Every model, snapshot, and cube in the client repo that reads the model, by name. */
 export async function readersOf(repoDir: string, model: string): Promise<Readers> {

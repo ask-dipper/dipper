@@ -8,6 +8,7 @@ import type { CubeConnection } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
+import { quotedDatabase } from "./settings.ts";
 import { quotedName as quoted, textLiteral } from "./sql-text.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 
@@ -150,8 +151,8 @@ export async function existingDbtModels(
     return [];
   }
   const literals = (names: readonly string[]) => names.map(textLiteral).join(", ");
-  const database = context.warehouse?.database;
-  const catalog = database === undefined ? "" : `${quoted(database)}.`;
+  const { kind = "", database } = context.warehouse ?? {};
+  const catalog = database === undefined ? "" : `${quotedDatabase(kind, database)}.`;
   const sql = `select distinct lower(table_name) as table_name from ${catalog}information_schema.tables where lower(table_schema) in (${literals(MODEL_SCHEMAS)}) and lower(table_name) in (${literals(candidates)})`;
   const member = `${CUBE}.table_name`;
   const found = await withCubeDraft(

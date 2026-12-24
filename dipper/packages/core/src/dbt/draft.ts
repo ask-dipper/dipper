@@ -178,7 +178,7 @@ export const DbtDraft = Type.Object(
       minLength: 1,
       maxLength: 50_000,
       description:
-        "The model's SQL: one select with safe dbt Jinja — {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Dipper Connectors builds the project, a cleaned table is a model, read with {{ ref('stg_<source>__<table>') }}. Written in the warehouse's SQL, which warehouse.get names. Write it for a person to read: lowercase keywords, each CTE and clause on its own line, one column per line in a long select list, and indented blocks.",
+        "The model's SQL: one select with safe dbt Jinja — {{ source('source', 'table') }}, {{ ref('model') }} or {{ ref('package', 'model') }}, {{ this }}, {{ config(...) }} without SQL hooks, grants, or another database, macros, {% if is_incremental() %} blocks, and {# comments #}. Where Dipper Connectors builds the project, a cleaned table is a model, read with {{ ref('stg_<source>__<table>') }}. Written in the warehouse's SQL, which warehouse.get names. Write it for a person to read: lowercase keywords, each CTE and clause on its own line, one column per line in a long select list, and indented blocks.",
     }),
     columns: Type.Array(Column, {
       minItems: 1,

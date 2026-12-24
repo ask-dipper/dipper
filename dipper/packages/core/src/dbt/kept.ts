@@ -1,6 +1,7 @@
 // A model's YAML entry once a draft changes it (concept/data-stack.md#changing-dbt-models): the
 // draft sets what dbt.draft says of the model and its columns, and everything else the entry
-// held stays, such as tags, config, other meta keys, and tests the draft has no field for.
+// held stays, such as tags, config, other meta keys, and tests the draft has no field for. A
+// published snapshot's entry is kept the same way.
 import Type from "typebox";
 import { Value } from "typebox/value";
 
@@ -101,5 +102,40 @@ export function keptEntry(was: unknown, now: Fields): Fields {
         own,
       );
     }),
+  };
+}
+
+/** A snapshot's column as the draft writes it, over what the entry held, whose own tests stay. */
+function snapshotColumnOf(was: Fields | undefined, now: Fields): Fields {
+  if (was === undefined) {
+    return now;
+  }
+  const kept = keptTests(was, () => false);
+  const held = new Set(kept.map(nameOf));
+  const added = listOf(now["data_tests"]).filter((test) => !held.has(nameOf(test)));
+  return merged(was, { ...now, data_tests: added }, ["pii"], kept);
+}
+
+/**
+ * The entry a draft writes over a published snapshot's. Of its config only the columns to compare
+ * change, since the rest says how its history is recorded.
+ */
+export function keptSnapshot(was: unknown, now: Fields): Fields {
+  if (!Value.Check(Fields, was)) {
+    return now;
+  }
+  const columns = listOf(was["columns"]).map(fieldsOf);
+  return {
+    ...now,
+    ...without(was, Object.keys(now)),
+    config: { ...fieldsOf(was["config"]), check_cols: fieldsOf(now["config"])["check_cols"] },
+    columns: listOf(now["columns"])
+      .map(fieldsOf)
+      .map((own) =>
+        snapshotColumnOf(
+          columns.find((each) => each["name"] === own["name"]),
+          own,
+        ),
+      ),
   };
 }
