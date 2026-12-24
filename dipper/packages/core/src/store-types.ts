@@ -1,5 +1,6 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
+import type { InboxStore } from "./inbox/store.ts";
 import type { AlertStore } from "./alerts/store.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
@@ -26,6 +27,7 @@ export interface CommandStores {
   readonly ledger: UsageLedger;
   /** Each person's alerts and their runs (concept/alerts.md). */
   readonly alerts: AlertStore;
+  readonly inbox: InboxStore;
   /** Each person's routines and their runs (concept/routines.md). */
   readonly routines: RoutineStore;
   /** When the scheduled passes last ran, and the leases they hold (concept/hosting.md). */

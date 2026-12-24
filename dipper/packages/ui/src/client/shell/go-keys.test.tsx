@@ -14,6 +14,7 @@ const NONE: Reach = { data: false, chat: false, layers: false, admin: false };
 
 /** The keys after G, the hint's name, the shortcut's words, and what happens. */
 const KEYS: readonly (readonly [string, string, string, string])[] = [
+  ["I", "Inbox", "Go to Inbox", "push /inbox"],
   ["H", "Home", "Go to Home", "push /"],
   ["A", "Apps", "Go to Apps", "push /apps"],
   ["M", "Metrics", "Go to Metrics", "push /metrics"],
@@ -154,7 +155,7 @@ describe("G then a key", () => {
       offered()
         ?.map((item) => item[0])
         .join(""),
-    ).toBe("HAMDSLBJR↑↓");
+    ).toBe("IHAMDSLBJR↑↓");
   });
 
   it("lists each shortcut after the key that leads to it", () => {
@@ -172,6 +173,7 @@ describe("G then a key", () => {
     render(<Harness reach={NONE} list />);
     const words = screen.getAllByRole("term").map((term) => term.textContent);
     expect(KEYS.filter(([, , does]) => words.includes(does)).map(([keys]) => keys)).toEqual([
+      "I",
       "H",
       "A",
       "M",

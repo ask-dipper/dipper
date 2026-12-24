@@ -167,7 +167,7 @@ export const alertCreate = defineCommand({
       query,
       sql,
       schedule,
-      channel: "email",
+      channel: input.channel ?? "both",
       options: input.options ?? {},
       app: input.app ?? null,
       state: "active",

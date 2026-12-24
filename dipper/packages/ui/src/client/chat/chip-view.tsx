@@ -29,7 +29,7 @@ interface ChipRow {
 }
 
 /** An app's, a hub's, or a page's chip, found by a name such as app:weekly-sales. */
-const place = (kind: "app" | "hub" | "page" | "note" | "context"): ChipRow => ({
+const place = (kind: "person" | "app" | "hub" | "page" | "note" | "context"): ChipRow => ({
   sent: (id, words) => mentionTag({ kind, id, words }),
   copied: (_id, words) => `@${words}`,
   data: (id) => ({ "data-mention": mentionName({ kind, id }) }),
@@ -46,6 +46,7 @@ export const CHIP_KINDS: Readonly<Record<ChipKind, ChipRow>> = {
     copied: (_id, words) => `@${words}`,
     data: (id) => ({ "data-component": id }),
   },
+  person: place("person"),
   app: place("app"),
   note: place("note"),
   context: place("context"),
@@ -73,29 +74,22 @@ export function chipOf(node: Node): { kind: ChipKind | undefined; id: string; wo
 
 /** What the chip shows: its words, with the mark of what it names. */
 function Face({ kind, id, words }: ReturnType<typeof chipOf>): ReactNode {
-  switch (kind) {
-    case undefined:
-    case "metric":
-      return words;
-    case "skill":
-      return (
-        <>
-          <SparklesIcon aria-hidden className="mr-1 inline size-3.5 align-[-2px] text-fg-3" />
-          {words}
-        </>
-      );
-    case "context":
-    case "note":
-    case "component":
-    case "app":
-    case "hub":
-    case "page":
-      return (
-        <>
-          <MentionIcon kind={kind} id={id} className="mr-1 size-3.5" />@{words}
-        </>
-      );
+  if (kind === undefined || kind === "metric") {
+    return words;
   }
+  if (kind === "skill") {
+    return (
+      <>
+        <SparklesIcon aria-hidden className="mr-1 inline size-3.5 align-[-2px] text-fg-3" />
+        {words}
+      </>
+    );
+  }
+  return (
+    <>
+      <MentionIcon kind={kind} id={id} className="mr-1 size-3.5" />@{words}
+    </>
+  );
 }
 
 export function ChipView({ node }: NodeViewProps): ReactNode {

@@ -71,7 +71,7 @@ function useField({ name, input, item, binding, shared }: Control) {
   const source = useLoad(
     useCallback(
       async () =>
-        Promise.all([api.getHomeWidget(app, component), import("../../inputs/input-bar.tsx")]),
+        Promise.all([api.getHomeWidget(app, component), import("../../inputs/filter-control.tsx")]),
       [api, app, component],
     ),
   );
@@ -101,7 +101,7 @@ function Field(props: Control): ReactNode {
   return (
     <div className="flex flex-col items-start gap-1.5">
       <Loaded load={source} tile={{ skeleton: <LoadingLine />, compact: true }}>
-        {([loaded, { InputControl }]) => (
+        {([loaded, { FilterControl }]) => (
           <PageProvider
             value={{
               ...calendar.value,
@@ -113,7 +113,16 @@ function Field(props: Control): ReactNode {
             }}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <InputControl name={name} input={input} value={value} onChange={change} />
+              <FilterControl
+                name={name}
+                input={input}
+                value={value}
+                resettable={false}
+                beside
+                onChange={(_name, next) => {
+                  change(next);
+                }}
+              />
               {custom ? (
                 <button
                   type="button"

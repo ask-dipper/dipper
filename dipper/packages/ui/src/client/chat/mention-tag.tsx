@@ -13,6 +13,16 @@ export function MentionTag({
   kind,
   named,
 }: Record<"words" | "kind" | "named", string>): ReactNode {
+  if (kind === "person") {
+    return (
+      <span
+        data-mention={`person:${named}`}
+        className="rounded-sm bg-brand-tint px-1 font-medium text-brand-strong"
+      >
+        @{words}
+      </span>
+    );
+  }
   if (kind === "metric") {
     return <MetricTag member={named}>{words}</MetricTag>;
   }

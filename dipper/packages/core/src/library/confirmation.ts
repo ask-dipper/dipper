@@ -1,6 +1,15 @@
 // A suggestion, a scheduled run or a previous approval cannot consent to these changes.
 const personal = [
   // Workspace-wide settings and operations that can start builds or send email.
+  // Inbox writes have their own explicit recipient and approval rules.
+  "inbox.add",
+  "inbox.send",
+  "inbox.answer",
+  "inbox.discuss",
+  "inbox.grant",
+  "inbox.revoke",
+  "inbox.remove",
+  "inbox.mark",
   "alert.run",
   "schedule.run",
   "stack.migrate",

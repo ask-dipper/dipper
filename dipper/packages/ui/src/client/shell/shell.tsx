@@ -36,6 +36,7 @@ import { TopBar, type TopBarProps } from "./top-bar.tsx";
 import { stripShown, ViewingAs } from "./viewing-as.tsx";
 
 const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[] = [
+  ["inbox", "Open inbox", ["messages", "requests"]],
   ["home", "Go home", ["start"]],
   ["apps", "Browse apps", ["all apps"]],
   ["metrics", "Browse metrics", ["definitions"]],
@@ -84,7 +85,7 @@ function useActions(showShortcuts: () => void): Action[] {
 
 interface ShellProps {
   readonly session: Session;
-  readonly api: SearchApi & PinsApi & Pick<Api, "signOut">;
+  readonly api: SearchApi & PinsApi & Pick<Api, "signOut" | "inboxCount">;
   readonly routes: readonly Route[];
   /** The chat's calls. While the server has no chat, Ask says why. */
   readonly chat: ChatApi;

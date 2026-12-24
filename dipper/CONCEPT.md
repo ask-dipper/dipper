@@ -83,6 +83,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
+| | [Inbox](concept/inbox.md) | Routine reports, alerts, messages, requests, group replies and permission to send |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
@@ -122,13 +123,12 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Other brands:** a second brand, the connector library and its OAuth relay, the Shopify App Store app, trials, plans, pricing, the marketing site, and hosted servers.
 - **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
-- **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack and email as channels for [alerts](concept/alerts.md) and [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
+- **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
 - **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
 - **More for components:** a library of [custom components](concept/custom-components.md) shared between apps, MCP datasets, and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
 - **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.
-- **In-app notifications:** a bell or an inbox in the app, also a channel for [alerts](concept/alerts.md). The chat button's dot marks unread replies.
 - **The web app on phones**. Phones show a [notice to open the link on a computer](concept/interface.md#shared-states) instead. People can still connect and use Dipper in Claude or ChatGPT through [external MCP](concept/external-mcp.md).
 - **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
 - **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.

@@ -48,6 +48,7 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     ratings: none,
     rate: done,
     metrics: none,
+    people: async () => Promise.resolve([]),
     places: async () => Promise.resolve({ apps: [], hubs: [] }),
     skills: none,
     answerPng: unexpected,

@@ -8,7 +8,7 @@ import {
   type Look,
   type MentionKind,
 } from "@dipper/core/browser";
-import { LayoutPanelTopIcon, BookOpenIcon, FileTextIcon } from "lucide-react";
+import { UserRoundIcon, LayoutPanelTopIcon, BookOpenIcon, FileTextIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { MetricIcon } from "../components/metric-icon.tsx";
@@ -17,6 +17,12 @@ import { iconOf, inkOf } from "../components/look.tsx";
 import { PAGE_ICONS } from "../navigation/pages.ts";
 
 const PLAIN = "text-fg-3";
+const PLAIN_ICONS = {
+  person: UserRoundIcon,
+  context: BookOpenIcon,
+  note: FileTextIcon,
+  component: LayoutPanelTopIcon,
+};
 
 interface MentionIconProps {
   readonly kind: MentionKind;
@@ -42,8 +48,8 @@ function pageIcon(id: string, box: string): ReactNode {
   return <Icon aria-hidden className={cn(box, PLAIN)} />;
 }
 
-function metricIconName(name: Parameters<typeof MetricIcon>[0]["name"] | undefined) {
-  return name ?? DEFAULT_METRIC_ICON;
+function metricIconName(metrics: ReturnType<typeof useMetrics>, id: string) {
+  return metrics.get(id)?.icon ?? DEFAULT_METRIC_ICON;
 }
 /** The icon for what a mention names. An app or a hub the person can't list wears the plain one. */
 export function MentionIcon({ kind, id, className = "size-4" }: MentionIconProps): ReactNode {
@@ -51,19 +57,20 @@ export function MentionIcon({ kind, id, className = "size-4" }: MentionIconProps
   const metrics = useMetrics();
   const box = cn("inline-block shrink-0 align-[-0.125em]", className);
   switch (kind) {
-    case "context":
-      return <BookOpenIcon className={cn(box, PLAIN)} aria-hidden />;
-    case "note":
-      return <FileTextIcon className={cn(box, PLAIN)} aria-hidden />;
     case "app":
       return lookIcon(lookIn(places.apps, id), false, box);
     case "hub":
       return lookIcon(lookIn(places.hubs, id), true, box);
     case "metric":
-      return <MetricIcon name={metricIconName(metrics.get(id)?.icon)} className={cn(box, PLAIN)} />;
+      return <MetricIcon name={metricIconName(metrics, id)} className={cn(box, PLAIN)} />;
     case "page":
       return pageIcon(id, box);
-    case "component":
-      return <LayoutPanelTopIcon aria-hidden className={cn(box, PLAIN)} />;
+    case "person":
+    case "context":
+    case "note":
+    case "component": {
+      const Icon = PLAIN_ICONS[kind];
+      return <Icon aria-hidden className={cn(box, PLAIN)} />;
+    }
   }
 }

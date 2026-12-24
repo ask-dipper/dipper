@@ -1,5 +1,6 @@
 // Runs the routines that are due (concept/routines.md#schedule-and-guardrails): one pass over
 // every active routine each minute alongside alerts. Routines do not inherit alerts.quiet.
+import { nextTrigger } from "../inbox/triggers.ts";
 import type { Context } from "../command.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import type { RoutineHeld, RoutineRunner, RoutineRunOptions, RoutineStart } from "./runner.ts";
@@ -26,7 +27,11 @@ type Parts = RoutineSchedulerParts & {
 type DuePlan =
   | { readonly kind: "skip" }
   | { readonly kind: "pause"; readonly reason: string }
-  | { readonly kind: "run"; readonly requestId: string };
+  | {
+      readonly kind: "run";
+      readonly requestId: string;
+      readonly trigger?: RoutineRunOptions["trigger"];
+    };
 
 function planOneOff(routine: Routine, at: Date): DuePlan {
   if (routine.lastRun?.outcome === "waiting") {
@@ -59,7 +64,16 @@ function planRecurring(routine: Routine, timezone: string, at: Date): DuePlan {
     : { kind: "run", requestId: `routine:${routine.id}:${dueAt.toISOString()}` };
 }
 
-function planFor(routine: Routine, timezone: string, at: Date): DuePlan {
+async function planFor({ store, timezone, at }: Parts, routine: Routine): Promise<DuePlan> {
+  if (routine.senders) {
+    if (!store.inbox || routine.lastRun?.outcome === "waiting") {
+      return { kind: "skip" };
+    }
+    const trigger = await nextTrigger(store.inbox, routine);
+    return trigger
+      ? { kind: "run", requestId: `routine:${routine.id}:message:${trigger.message}`, trigger }
+      : { kind: "skip" };
+  }
   return routine.kind === "one_off"
     ? planOneOff(routine, at)
     : planRecurring(routine, timezone, at);
@@ -87,7 +101,7 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
   if (listed.state !== "active" || parts.pending.has(listed.id)) {
     return false;
   }
-  const plan = planFor(listed, parts.timezone, parts.at);
+  const plan = await planFor(parts, listed);
   if (plan.kind === "skip") {
     return false;
   }
@@ -107,21 +121,34 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
   if (parts.signal?.aborted === true) {
     return false;
   }
-  return startRun(parts, routine, { requestId: plan.requestId, previousRun });
+  return startRun(parts, routine, {
+    requestId: plan.requestId,
+    previousRun,
+    trigger: plan.trigger,
+    at: parts.at,
+  });
 }
 
 /** Starts the run and records how it ends. False when chat is off, which leaves the routine due. */
 async function startRun(
   parts: Parts,
   routine: Routine,
-  { requestId, previousRun }: Pick<RoutineRunOptions, "requestId" | "previousRun">,
+  options: RoutineRunOptions,
 ): Promise<boolean> {
-  const start = await parts.runner.start(routine, { requestId, at: parts.at, previousRun });
+  const start = await parts.runner.start(routine, options);
   if ("outcome" in start && start.outcome === "held") {
     await rememberConversation(parts, routine, start.conversation);
     return false;
   }
-  const settled = recordWhenDone(parts, routine, requestId, start)
+  if (
+    options.trigger &&
+    "outcome" in start &&
+    start.outcome === "skipped" &&
+    ["busy", "question", "followed_run"].includes(start.reason)
+  ) {
+    return false;
+  }
+  const settled = recordWhenDone(parts, routine, options, start)
     .catch(parts.report)
     .finally(() => {
       parts.pending.delete(routine.id);
@@ -141,7 +168,7 @@ async function rememberConversation(parts: Parts, routine: Routine, conversation
 async function recordWhenDone(
   parts: Parts,
   routine: Routine,
-  requestId: string,
+  options: RoutineRunOptions,
   start: Exclude<RoutineStart, RoutineHeld>,
 ): Promise<void> {
   const [target, result] = await Promise.all([
@@ -150,10 +177,13 @@ async function recordWhenDone(
   ]);
   await recordRoutineOutcome(parts.store, target, {
     at: parts.at,
-    requestId,
+    requestId: options.requestId,
     result,
     runner: parts.runner,
   });
+  if (options.trigger) {
+    await parts.store.inbox?.consumed(routine.id, options.trigger.message);
+  }
 }
 
 /**

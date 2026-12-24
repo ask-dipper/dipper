@@ -11,6 +11,7 @@ import type {
   ToolHookCall,
 } from "@earendil-works/pi-durable";
 import {
+  CommandError,
   asksFirst,
   canonical,
   grantMatches,
@@ -70,9 +71,30 @@ async function writeOf(
   return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
+/** A message may start a read. Its sender cannot exercise the owner's grants. */
+async function triggered({ command, input, as }: Write): Promise<McpCallFirst> {
+  // Scripts in this run have a read-only sandbox, including for draft commands.
+  if (command.name === CODE_RUN) {
+    return "run";
+  }
+  if (command.name === "mcp.call") {
+    const first = await as.mcpCallFirst?.(input);
+    if (typeof first === "object") {
+      return first;
+    }
+  }
+  return "ask";
+}
+
 /** What happens before the call. A tool of an MCP server may be set to run without asking. */
 async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
+  if (as.origin?.fromMessage === true) {
+    return triggered({ command, input, as });
+  }
   if (!asksFirst(command, input)) {
+    return "run";
+  }
+  if (command.name === "inbox.send" && (await as.maySendUnasked?.(input, as.origin)) === true) {
     return "run";
   }
   return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
@@ -80,7 +102,9 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
 
 /** The call as it is kept until the person answers, with where a call to an MCP server goes. */
 async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
-  const key = { command, input: canonical(input) };
+  const addressed =
+    command === "inbox.send" && as.addressMessage ? await as.addressMessage(input) : input;
+  const key = { command, input: canonical(addressed) };
   const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
   return server === undefined ? key : { ...key, server };
 }
@@ -112,7 +136,11 @@ function writeOpenSpec(
   if (isRecurringRoutineCreate(key.command, input)) {
     return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };
   }
-  const base = writeQuestion(key.command, input, shown);
+  const base = writeQuestion(
+    key.command,
+    key.command === "inbox.send" ? JSON.parse(key.input) : input,
+    shown,
+  );
   if (key.command === "feedback.file") {
     return shown.summary === undefined
       ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }
@@ -137,11 +165,25 @@ export async function checkWrite(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const write = await writeOf(runtime, call, api, context);
-  const first = write === undefined ? "run" : await firstFor(write);
-  if (write === undefined || first === "run") {
+  try {
+    const first = write === undefined ? "run" : await firstFor(write);
+    if (write === undefined || first === "run") {
+      return undefined;
+    }
+    return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
+  } catch (error) {
+    if (write?.command.name === "inbox.send" && error instanceof CommandError) {
+      return { block: error.message };
+    }
+    throw error;
+  }
+}
+
+async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
+  if (as.origin?.fromMessage === true) {
     return undefined;
   }
-  return first === "ask" ? askFirst(runtime, { call, write }, api, context) : first;
+  return recurringRoutineFor(as, conversation);
 }
 
 /** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
@@ -157,7 +199,8 @@ async function askFirst(
   if (problem !== undefined) {
     return { block: problem };
   }
-  const routine = await recurringRoutineFor(write.as, api.conversationId);
+  const guarded = write.as.origin?.fromMessage === true;
+  const routine = await permissionRoutine(write.as, api.conversationId);
   const key = await keptCall(write.as, ask);
   if (
     routine !== undefined &&
@@ -172,7 +215,7 @@ async function askFirst(
   }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   await openWrite(runtime, { conversationId: api.conversationId, callId: call.id }, spec, context);

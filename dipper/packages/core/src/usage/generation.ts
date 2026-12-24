@@ -52,7 +52,7 @@ export async function bookGeneration(
     writer: Pick<SummaryWriter, "alert">;
     model: string;
   },
-  kind: "summary" | "test",
+  kind: "summary" | "test" | "inbox",
   { usage, hostKey }: { readonly usage: LedgerTotals; readonly hostKey: boolean },
 ): Promise<void> {
   const at = ctx.now();

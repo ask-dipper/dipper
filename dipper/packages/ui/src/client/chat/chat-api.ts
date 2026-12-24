@@ -15,7 +15,7 @@ import { reportChatRefused } from "../data/change-signal.ts";
 import { hasCode } from "../data/load.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import { placesOf, type Places } from "./chat-catalog.ts";
+import { placesOf, type Named, type Places } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -105,6 +105,7 @@ export interface ChatApi extends Pick<
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
+  readonly people: () => Promise<readonly Named[]>;
   /** The skills the person can run, for the ask box's / menu. */
   readonly skills: () => Promise<readonly SkillSummary[]>;
   /** A PNG of the answer a call made. */
@@ -249,6 +250,10 @@ export const chatApi: ChatApi = {
   places: async () => {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);
+  },
+  people: async () => {
+    const directory = await api.inboxPeople();
+    return directory.people.map(({ handle }) => ({ id: handle.slice(1), title: handle.slice(1) }));
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>

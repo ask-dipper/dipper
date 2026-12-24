@@ -5,6 +5,7 @@ import {
   BellIcon,
   BookOpenIcon,
   HouseIcon,
+  InboxIcon,
   LayoutGridIcon,
   SettingsIcon,
   type LucideIcon,
@@ -12,6 +13,7 @@ import {
 
 /** Each top-level page's icon, as the top bar, avatar menu, and @ mentions show it. */
 export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
+  inbox: InboxIcon,
   home: HouseIcon,
   apps: LayoutGridIcon,
   metrics: BookOpenIcon,

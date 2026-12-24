@@ -49,6 +49,7 @@ export type RoutineTurnResult = {
       readonly summary: null;
       readonly error: null;
       readonly continuation: RoutineContinuation;
+      readonly questionId?: string;
     }
   | { readonly outcome: "ran" | "quiet"; readonly summary: string | null; readonly error: null }
   | { readonly outcome: "failed"; readonly summary: null; readonly error: string }
@@ -62,7 +63,16 @@ export type RoutineStart =
   | RoutineHeld
   | { readonly conversation: string; readonly settled: Promise<RoutineTurnResult> };
 
+export interface RoutineTrigger {
+  readonly thread: string;
+  readonly message: string;
+  readonly sender: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
 export interface RoutineRunOptions {
+  readonly trigger?: RoutineTrigger | undefined;
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;

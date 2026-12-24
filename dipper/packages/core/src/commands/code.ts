@@ -13,6 +13,7 @@ import {
   defineCommand,
   failure,
   type Command,
+  type Commands,
   type Context,
   type Envelope,
 } from "../command.ts";
@@ -27,15 +28,6 @@ import { scriptTurn } from "../sandbox/turns.ts";
 import { strict } from "../strict.ts";
 import { offers } from "../surface.ts";
 import { Value } from "typebox/value";
-
-/** Runs a command by name with unchecked input, as every surface does. */
-type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
-
-/** What code.run calls on: the registry's commands, and how it runs one. */
-export interface Commands {
-  readonly run: RunCommand;
-  readonly find: (name: string) => Command | undefined;
-}
 
 /** What a script gets back for a change kept for the person's answer. */
 const ASKED =
@@ -230,7 +222,12 @@ export function codeCommands(commands: Commands): Command[] {
       role: "viewer",
       agentsOnly: true,
       run: async ({ code }, context) => {
-        const result = await runScript(commands, code, context, false);
+        const result = await runScript(
+          commands,
+          code,
+          context,
+          context.origin?.fromMessage === true,
+        );
         if (result.asks !== undefined) {
           context.onCodeAsks?.(result.asks);
         }

@@ -4,7 +4,10 @@
 import type { Agent } from "@dipper/agent";
 import type { Context } from "@dipper/core";
 
-type Ports = Pick<Context, "summaryWriter" | "aiCatalog" | "routineRunner" | "conversations">;
+type Ports = Pick<
+  Context,
+  "inboxWriter" | "summaryWriter" | "aiCatalog" | "routineRunner" | "conversations"
+>;
 
 export type AgentPorts = () => Promise<Ports>;
 
@@ -22,6 +25,7 @@ export function portsOf(agent: Agent | undefined): AgentPorts {
       ...(agent.available()
         ? {
             routineRunner: agent.routineRunner,
+            inboxWriter: agent.inboxWriter,
             summaryWriter: agent.summaryWriter,
           }
         : {}),

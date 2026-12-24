@@ -165,6 +165,7 @@ export async function awaitSettled(store: Store, input: SettledInput): Promise<R
             updatedAt: input.routine.updatedAt,
           },
         };
+  let questionId: string | undefined;
   // Question notifications must not claim the final outcome of a multi-turn run.
   if (busy === undefined) {
     costUsd = await applySettledOutcome(
@@ -178,6 +179,7 @@ export async function awaitSettled(store: Store, input: SettledInput): Promise<R
     const questions = await questionSnapshot(store.harness, conversation.id, bgContext);
     const question = questions?.open[0];
     if (question !== undefined) {
+      questionId = question.id;
       await applySettledOutcome(
         input,
         classified.outcome,
@@ -188,6 +190,7 @@ export async function awaitSettled(store: Store, input: SettledInput): Promise<R
   }
   const result: RoutineTurnResult = {
     ...classified,
+    ...(questionId !== undefined ? { questionId } : {}),
     conversation: String(conversation.id),
     costUsd,
   };
@@ -227,9 +230,7 @@ export async function finishWaiting(
       beforeCost,
       timezone,
     });
-    if (result.outcome !== "waiting") {
-      await recordRoutineOutcome(routines, routine, { ...options, result, runner });
-    }
+    await recordRoutineOutcome(routines, routine, { ...options, result, runner });
     handled = true;
   }
   return handled;

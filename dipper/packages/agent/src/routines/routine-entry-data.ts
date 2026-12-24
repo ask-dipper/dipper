@@ -11,6 +11,8 @@ export const ROUTINE_ENTRY = "dipper.routine";
 export const RoutineEntryData = Type.Object({
   routineId: Type.String(),
   routineName: Type.String(),
+  inbox: Type.Optional(Type.String()),
+  message: Type.Optional(Type.String()),
   kind: Type.Optional(Type.Union([Type.Literal("recurring"), Type.Literal("one_off")])),
   requestId: Type.Optional(Type.String()),
   at: Type.String(),
