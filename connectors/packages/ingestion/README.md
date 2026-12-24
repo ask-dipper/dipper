@@ -194,7 +194,7 @@ declare the source or that keep its history in an incremental model or snapshot.
 If a cutoff is saved but the deletion is not verified, loads pause for that
 source. Once its apply run ends, review the saved cutoff again before retrying.
 A committed warehouse receipt prevents a later configuration from lowering or
-removing the cutoff. Keep a Dipper Connectors version that understands `retain_from`
+removing the cutoff, until `source_drop` deletes the source. Keep a Dipper Connectors version that understands `retain_from`
 after the setting is saved; older versions can refuse to load the configuration.
 
 ## Deleting a source turned off
@@ -208,9 +208,11 @@ repository's latest commit, or any commit before it, has
 what the source owns in `analytics_ingestion.source_data`, never from loaded
 jobs, and deletes its raw dataset, the toolkit's staging views of it
 (`stg_<source>__<entity>` in `<environment>_staging`), dlt's state folder, its
-rows in `pipelines.coverage_records` and its assets' materializations; for a
-pipe also its check scratch `check_<name>`. The coverage view then has no row
+rows in `pipelines.coverage_records`, its history trim receipts and its assets'
+materializations; for a pipe also its check scratch `check_<name>`. The coverage view then has no row
 for the source, and a new load publishes a first claim, as a new source does.
+No cutoff binds it either: turned on again with `retain_from`, its loads wait
+for a new trim.
 On the local target it deletes the source's DuckDB file and removes its staging
 from dbt's separate warehouse file, even if the raw file is already gone.
 Only the staging names listed for the source in the release's `contract.json`

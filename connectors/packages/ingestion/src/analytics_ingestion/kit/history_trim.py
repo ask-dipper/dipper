@@ -18,7 +18,7 @@ from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.coverage import SCHEMA
 
-_RECEIPTS = "source_history_trims"
+RECEIPTS = "source_history_trims"
 
 # A relation, a predicate over it with %s placeholders, and their values.
 type Predicate = tuple[str, str, tuple[date | datetime, ...]]
@@ -137,9 +137,9 @@ def preview_trim(
 
 
 def _receipt_table(sql: SqlClientBase[object]) -> str | None:
-    if _RECEIPTS not in tables(sql, SCHEMA):
+    if RECEIPTS not in tables(sql, SCHEMA):
         return None
-    return ".".join(sql.make_qualified_table_name_path(_RECEIPTS, dataset_name=SCHEMA))
+    return ".".join(sql.make_qualified_table_name_path(RECEIPTS, dataset_name=SCHEMA))
 
 
 def _check_floor(sql: SqlClientBase[object], source: str, cutoff: date | None) -> None:
@@ -198,7 +198,7 @@ def committed_trim(pipeline: Pipeline, trim: Trim) -> Receipt | None:
 def _record(sql: SqlClientBase[object], trim: Trim, receipt: Receipt) -> None:
     with sql.with_alternative_dataset_name(SCHEMA):
         schema = sql.fully_qualified_dataset_name()
-        relation = sql.make_qualified_table_name(_RECEIPTS)
+        relation = sql.make_qualified_table_name(RECEIPTS)
     _ = sql.execute_sql(f"create schema if not exists {schema}")
     _ = sql.execute_sql(
         f"create table if not exists {relation} (source varchar not null, "

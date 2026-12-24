@@ -19,6 +19,7 @@ from dlt.pipeline.pipeline import Pipeline
 from pydantic import AliasPath, BaseModel, Field
 
 from analytics_ingestion.kit.coverage import RECORDS, SCHEMA
+from analytics_ingestion.kit.history_trim import RECEIPTS
 
 
 class DropFailed(Exception):
@@ -86,13 +87,15 @@ def drop_table(pipeline: Pipeline, table: str) -> bool:
     return True
 
 
-def drop_coverage(destination: TDestinationReferenceArg, source: str) -> int:
-    """Delete ``source``'s coverage records, so the coverage view has no
-    claim for it; how many there were."""
+def _drop_records(
+    destination: TDestinationReferenceArg, table: str, source: str
+) -> int:
+    """Delete ``source``'s rows from ``pipelines.<table>``; how many there
+    were, 0 when nothing has made the table yet."""
     client = dlt.dataset(destination, SCHEMA).sql_client
     try:
         with client:
-            records = client.make_qualified_table_name(RECORDS)
+            records = client.make_qualified_table_name(table)
             try:
                 rows: Sequence[Sequence[object]] | None = client.execute_sql(
                     f"select count(*) from {records} where source = %s", source
@@ -101,9 +104,23 @@ def drop_coverage(destination: TDestinationReferenceArg, source: str) -> int:
                 return 0
             _ = client.execute_sql(f"delete from {records} where source = %s", source)
     except DatabaseException as error:
-        raise DropFailed(f"The warehouse refused to delete coverage: {error}") from None
+        raise DropFailed(
+            f"The warehouse refused to delete from {table}: {error}"
+        ) from None
     [(count,)] = rows or [(0,)]
     return int(str(count))
+
+
+def drop_coverage(destination: TDestinationReferenceArg, source: str) -> int:
+    """Delete ``source``'s coverage records, so the coverage view has no
+    claim for it; how many there were."""
+    return _drop_records(destination, RECORDS, source)
+
+
+def drop_receipts(destination: TDestinationReferenceArg, source: str) -> None:
+    """Delete ``source``'s history trim receipts, so no applied cutoff binds
+    its next load. Call it only once the trimmed data is gone."""
+    _ = _drop_records(destination, RECEIPTS, source)
 
 
 # Shipped in every runtime image. A matching name prefix alone does not
