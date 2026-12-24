@@ -82,9 +82,12 @@ function Card({ item }: { readonly item: HomeTile }): ReactNode {
   const name = tileName(desk, item);
   const move = desk.desktop.canSave && !desk.narrow;
   const down = (event: PointerEvent<HTMLDivElement>): void => {
+    const { target, currentTarget } = event;
+    // React also sends presses in a widget's menus and dialogs, which draw outside the tile.
     if (
-      event.target instanceof Element &&
-      event.target.closest(
+      !(target instanceof Element) ||
+      !currentTarget.contains(target) ||
+      target.closest(
         "button, a, input, textarea, select, [role=button], [contenteditable], [data-interactive]",
       )
     ) {

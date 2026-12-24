@@ -3,6 +3,7 @@ import { arrange, type HomeEdit, type HomeLayout } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "bun:test";
 import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
+import { WEEKLY_SALES } from "../../../../stories/sample.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { HomePage } from "./home.tsx";
 
@@ -101,6 +102,55 @@ it("keeps the pointer for the pressed item, so a widget’s frame can’t take i
   const shortcut = await screen.findByRole("button", { name: "Weekly sales app" });
   press(shortcut, 50, 50);
   expect(shortcut.hasPointerCapture(1)).toBe(true);
+});
+
+/** Home with a map of made-up orders, whose measure is chosen from a menu. */
+function mapDesk(): Api {
+  const text = { name: "cbsa", title: "Metro", type: "string" } as const;
+  const orders = { name: "orders", title: "Orders", type: "number" } as const;
+  const residents = { name: "residents", title: "Population", type: "number" } as const;
+  const rows = [
+    { cbsa: "31080", orders: 30, residents: 100 },
+    { cbsa: "35620", orders: 10, residents: 100 },
+  ];
+  const item = { id: "map", kind: "component", app: "weekly-sales", component: "metros" } as const;
+  return desktopApi(
+    { layout: { ...sampleLayout(), items: [{ ...item, x: 0, y: 0, w: 4, h: 3 }] } },
+    {
+      getHomeWidget: async () =>
+        Promise.resolve({
+          ...WEEKLY_SALES,
+          datasets: { markets: { measures: ["orders", "residents"], dimensions: ["cbsa"] } },
+          layout: {
+            fill: {
+              id: "metros",
+              type: "map",
+              dataset: "markets",
+              metro: "cbsa",
+              value: "orders",
+              population: "residents",
+            },
+          },
+        }),
+      runDataset: async () =>
+        Promise.resolve({
+          columns: [text, orders, residents],
+          current: { rows, dates: null, truncated: false },
+          comparison: null,
+          note: null,
+        }),
+    },
+  );
+}
+
+it("leaves a press in a widget’s menu to the menu", async () => {
+  show(mapDesk());
+  const measure = await screen.findByRole("button", { name: "Orders relative to population" });
+  fireEvent.keyDown(measure, { key: "Enter" });
+  press(await screen.findByRole("menuitem", { name: "Orders by metro" }), 50, 50);
+  expect(screen.getByRole("group", { hidden: true, name: /widget$/ }).hasPointerCapture(1)).toBe(
+    false,
+  );
 });
 
 it("changes nothing when an item is dropped on an open panel", async () => {
