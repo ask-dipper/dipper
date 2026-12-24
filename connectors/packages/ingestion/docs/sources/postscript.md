@@ -33,8 +33,9 @@ complete key listing. If `subscribers` really is empty at the source,
 
 No empty page has been seen live. The ordinary listing takes a page with
 `page_info.total_pages` but no `subscribers` as an empty day; any other answer
-without the list fails. `source_table_empty` needs an empty `subscribers` list on
-every page, and otherwise deletes nothing and says so.
+without the list fails. An empty page ends a list even if it reports more pages.
+`source_table_empty` needs an empty `subscribers` list on every page and no more
+pages, and otherwise deletes nothing and says so.
 
 `source.POSTSCRIPT` is the source: the manifest above and one dlt
 `rest_api` config for `https://api.postscript.io/api/v2/`, signed with the

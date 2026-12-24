@@ -311,3 +311,30 @@ def test_a_day_without_its_list_is_empty_only_to_an_ordinary_load(
     with pytest.raises(Exception, match="answered without a list of subscribers"):
         load(POSTSCRIPT, {**env, CONFIRM_EMPTY: "1"}, HOUR, ["subscriber_ids"])
     assert rows(tmp_path, listed) == [("s_1",)]
+
+
+def test_an_empty_page_that_says_more_follow_ends_only_an_ordinary_load(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    throttled_adapter: ThrottledAdapter,
+) -> None:
+    monkeypatch.setattr(
+        "analytics_ingestion.postscript.source.FIRST_JOIN",
+        datetime(2026, 9, 25, tzinfo=UTC),
+    )
+    shop = FakePostscript([subscriber("s_1")])
+
+    def answer(request: requests.PreparedRequest) -> str:
+        page = cast(Record, json.loads(shop.answer(request)))
+        if not page["subscribers"]:
+            page["page_info"] = {"page": 1, "total_pages": 3}
+        return json.dumps(page)
+
+    _ = throttled_adapter(HOST, answer)
+    env = write_settings(tmp_path)
+    load(POSTSCRIPT, env, HOUR, ["subscribers", "subscriber_ids"])
+    for table in ("subscribers", "subscriber_ids"):
+        assert rows(tmp_path, f"select id from raw_postscript.{table}") == [("s_1",)]
+
+    with pytest.raises(Exception, match="empty but not the last page"):
+        load(POSTSCRIPT, {**env, CONFIRM_EMPTY: "1"}, HOUR, ["subscriber_ids"])

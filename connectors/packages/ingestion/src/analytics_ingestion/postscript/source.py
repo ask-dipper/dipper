@@ -150,8 +150,8 @@ TABLES = tuple(spec.manifest for spec in SPECS)
 def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     """Subscribers changed in ``[start, end)``, and every subscriber id and
     keyword. Settings fail before any request."""
-    listed = SUBSCRIBER_ID_SPEC
-    if CONFIRM_EMPTY in env:
+    listed, confirming = SUBSCRIBER_ID_SPEC, CONFIRM_EMPTY in env
+    if confirming:
         listed = replace(listed, listless=None)
     config: RESTAPIConfig = {
         "client": {
@@ -160,7 +160,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
             "headers": {"Accept": "application/json"},
             # The client's paginator is copied for each list read, so the
             # slices read at once keep their own place.
-            "paginator": PsIdPages(),
+            "paginator": PsIdPages(confirming),
         },
         "resources": [
             _slices("updates", start, end, UPDATE_SLICE),
@@ -211,10 +211,12 @@ def _subscribers(spec: TableSpec, slices: str, field: str) -> EndpointResource:
 
 class PsIdPages(BasePaginator):
     """Postscript's subscriber list by keyset on ``ps_id``: each request asks
-    for rows after the previous page's largest ``ps_id``."""
+    for rows after the previous page's largest ``ps_id``. An empty page ends
+    the list; ``confirming`` a table is empty, one that says more follow fails."""
 
-    def __init__(self) -> None:
+    def __init__(self, confirming: bool) -> None:
         super().__init__()
+        self.confirming = confirming
         self.after: int | None = None
 
     def update_state(
@@ -226,7 +228,8 @@ class PsIdPages(BasePaginator):
             raise ValueError("Postscript /subscribers returned a row without ps_id")
         body = json_object(cast(object, response.json())) or {}
         pages = (json_object(body.get("page_info")) or {}).get("total_pages")
-        if not found and isinstance(pages, int) and pages > 1:
+        more = isinstance(pages, int) and pages > 1
+        if self.confirming and not found and more:
             raise ValueError("Postscript /subscribers was empty but not the last page")
         if not found or (isinstance(pages, int) and pages <= 1):
             self._has_next_page = False

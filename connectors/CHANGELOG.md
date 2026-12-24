@@ -32,8 +32,9 @@ first whether an upgrade needs any step.
   an error sent with status 200. It was read as an empty list. A Postscript page
   that has its paging fields but no list still counts as an empty day, except
   while confirming an emptied table. The ordinary `responses` and `subscribers`
-  reads are unchanged by this. An empty page of Shopify order IDs or Postscript
-  subscribers that says more follow now fails too. Upgrade step: none.
+  reads are unchanged by this. An empty page of Shopify order IDs that says more
+  follow now fails too, as does one of Postscript subscribers while confirming.
+  Upgrade step: none.
 
 - Breaking: a source audit with `calendar.rules: []` or every window disabled
   now prevents `client.yaml` from loading. Refreshes and custom pipes are unchanged.
