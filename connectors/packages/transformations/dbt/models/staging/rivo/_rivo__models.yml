@@ -1,6 +1,6 @@
 models:
 - name: stg_rivo__points_events
-  description: 'Rivo''s points ledger: every earn, spend, expiry and revocation, one row an event. A revocation is an event of its own (source revoked) and sets revoked_at on the event it revokes once that is read again, weekly for the last 35 days. Events of customers Rivo no longer lists are left out. Sum points_diff for a balance change.'
+  description: 'Rivo''s points ledger: every earn, spend, expiry and revocation, one row an event. A revocation is an event of its own (source revoked) and sets revoked_at on the event it revokes once that is read again, weekly for the last 35 days. Events of customers Rivo no longer lists are left out. Sum points_change for a balance change.'
   config:
     meta:
       grain: One row per Rivo points event
