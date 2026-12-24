@@ -29,11 +29,20 @@ INSTANCES = {
 
 def launcher_env(template: str) -> list[str]:
     """Read only the template's bare-name block list. Reject unfamiliar syntax."""
-    _, _, launcher = template.partition("\nrun_launcher:\n")
-    _, _, block = launcher.partition("\n    env_vars:\n")
+    # YAML comments need separating whitespace; a hash in a name is invalid.
+    text = re.sub(r"[ \t]+#.*", "", template)
+    header = re.search(
+        r"^run_launcher:\n(?:  \S.*\n)*?  config:\n(?:    .*\n)*?    env_vars:\n",
+        text,
+        re.MULTILINE,
+    )
+    if not header or len(re.findall(r"""\benv_vars['"]? *:""", text)) != 1:
+        raise ValueError(
+            f"{TEMPLATE}: expected exactly one run_launcher.config.env_vars"
+        )
     names: list[str] = []
-    for line in block.splitlines():
-        entry = line.partition("#")[0].rstrip()
+    for line in text[header.end() :].splitlines():
+        entry = line.rstrip()
         if not entry:
             continue
         if entry == "    container_kwargs:" and names:
