@@ -221,8 +221,7 @@ export async function addTable(
         result: {
           undo: (now) => withoutTable(now, placement, table),
           message: `Take the table ${table} back out of ${placement.label}: Dagster couldn't load it`,
-          reload: async (runner) =>
-            reloadAll(runner, settledWhen(targetLoad, !perTable), context.signal),
+          reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, !perTable)),
           restored: "Dipper took the table back out of client.yaml.",
         },
       };
@@ -359,7 +358,7 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
       result: {
         undo: (now) => withTable(now, placement, { table, settings }),
         message: `Put the table ${table} back in ${placement.label}: Dagster couldn't load the client without it`,
-        reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, true), context.signal),
+        reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, true)),
         restored: "Dipper put the table back in client.yaml.",
         ...(declared === undefined ? {} : { also: [{ file: declared.file, text: declared.text }] }),
       },

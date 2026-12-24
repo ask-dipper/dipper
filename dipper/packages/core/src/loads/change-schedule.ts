@@ -68,8 +68,7 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
         result: {
           undo: (now) => (hasOwn ? edit.undo(now) : withoutScheduleBlock(now, edit.cadenceSetting)),
           message: `Put back ${name} at ${from.replaceAll("_", " ")}`,
-          reload: async (runner) =>
-            runner.reload({ location, only: name, settled: restored }, context.signal),
+          reload: async (runner) => runner.reload({ location, only: name, settled: restored }),
           restored: `Dipper put back ${from} in client.yaml.`,
         },
       };

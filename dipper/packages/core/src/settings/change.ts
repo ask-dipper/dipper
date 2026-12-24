@@ -320,7 +320,7 @@ async function changeClientYaml(
         result: {
           undo: (now) => (now === undefined ? now : withValues(now, CLIENT_YAML, old)),
           message: `Put ${changed.map(({ key }) => key).join(", ")} back: Dagster couldn't load the change`,
-          reload: async (runner) => reloadAll(runner, () => true, context.signal),
+          reload: async (runner) => reloadAll(runner, () => true),
           restored: "Dipper put the settings back as they were.",
         },
       };

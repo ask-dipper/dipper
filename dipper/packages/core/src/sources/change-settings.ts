@@ -201,7 +201,7 @@ async function change(context: Context, target: Target, given: Given): Promise<S
           undo: (now) =>
             now === undefined ? now : withValues(now, CLIENT_YAML, valued("before"), path.length),
           message: `Put ${keys} of ${label} back: Dagster couldn't load the change`,
-          reload: async (runner) => reloadAll(runner, listsLoad, context.signal),
+          reload: async (runner) => reloadAll(runner, listsLoad),
           restored: "Dipper put the settings back in client.yaml.",
         },
       };

@@ -2,7 +2,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { trimWarnings } from "../sources/library.ts";
-import { changeLoadConfiguration } from "./configuration.ts";
+import { changeLoadConfiguration, restoring } from "./configuration.ts";
 import { TRIM_JOB } from "./drop-runner.ts";
 import type { Load } from "./runner.ts";
 import { historyReload } from "./history-reload.ts";
@@ -27,7 +27,8 @@ export async function trimSupport(
 }
 
 export async function configureTrim(context: Context, found: Load, edit: TrimEdit): Promise<void> {
-  const { reload, verify } = historyReload(context, found);
+  const { verify } = historyReload(context, found);
+  const { reload } = historyReload(restoring(context), found);
   await changeLoadConfiguration(
     context,
     (before) => ({

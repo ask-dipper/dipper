@@ -53,7 +53,7 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
         result: {
           undo: (now) => withoutSource(now, path),
           message: `Take pipe ${pipe}'s load back out: Dagster couldn't load it`,
-          reload: async (runner) => reloadUntilGone(runner, find, context.signal),
+          reload: async (runner) => reloadUntilGone(runner, find),
           restored: "Dipper removed the new listing from client.yaml.",
         },
       };

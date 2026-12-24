@@ -1,6 +1,5 @@
 // A history change affects one known load. Its location must reload and the new range must be visible.
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
 import { historiesOf } from "./guard.ts";
 import type { LoadHistory } from "./history.ts";
 import type { Load, LoadRunner, Reloaded } from "./runner.ts";
@@ -26,25 +25,18 @@ export function historyReload(
     );
 
   async function verify(runner: LoadRunner, first: string, mismatch?: string): Promise<Verified> {
-    try {
-      const outcome = await reload(runner);
-      if (!outcome.ok) {
-        return outcome;
-      }
-      const history = await historiesOf(context).read(name, context.signal);
-      const actual = history.days?.first;
-      if (actual !== first) {
-        const reason =
-          mismatch ?? `Its first available day is still ${actual ?? "unknown"}, not ${first}.`;
-        return { ok: false, reason };
-      }
-      return { ok: true, result: history };
-    } catch (error) {
-      if (error instanceof CommandError) {
-        return { ok: false, reason: error.message };
-      }
-      throw error;
+    const outcome = await reload(runner);
+    if (!outcome.ok) {
+      return outcome;
     }
+    const history = await historiesOf(context).read(name, context.signal);
+    const actual = history.days?.first;
+    if (actual !== first) {
+      const reason =
+        mismatch ?? `Its first available day is still ${actual ?? "unknown"}, not ${first}.`;
+      return { ok: false, reason };
+    }
+    return { ok: true, result: history };
   }
 
   return { reload, verify };
