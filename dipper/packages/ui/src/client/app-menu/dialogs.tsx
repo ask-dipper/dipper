@@ -27,6 +27,7 @@ import { FILL, Tile } from "../components/look.tsx";
 import { Problem } from "../states/problem.tsx";
 import { useLoad, type Load } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
+import { FolderDialog } from "./folder-dialog.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
 import type { DialogProps, MenuApi, MenuApp, MenuCallbacks } from "./types.ts";
 
@@ -424,6 +425,7 @@ const DIALOGS = {
   rename: RenameDialog,
   description: DescriptionDialog,
   icon: IconDialog,
+  folder: FolderDialog,
   visibility: VisibilityDialog,
   owner: OwnerDialog,
   lock: confirming({

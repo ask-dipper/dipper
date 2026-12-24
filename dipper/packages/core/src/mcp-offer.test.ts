@@ -25,6 +25,7 @@ const ANALYST: readonly string[] = [
   "app.draft.undo",
   "app.edit",
   "app.filters",
+  "app.folder.rename",
   "app.get",
   "app.history",
   "app.list",
