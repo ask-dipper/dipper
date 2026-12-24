@@ -28,18 +28,21 @@ In the ingestion check image run
 `pytest -n 0 tests/test_sql_grain.py`. Both SQL adapters use a local SQLite
 source, the real dlt merge and DuckDB. Both input orders and a repeat of the
 first window exercise order 200, line 7, shipments A (12.25) and B (8.75).
+Snapshot counts group by shipment for comparison only, not for loading.
 
 | Input | Key | Rows / groups / excess / colliding groups | Raw rows | Raw amount |
 | --- | --- | --- | ---: | ---: |
 | A, B | Order and line | 2 / 1 / 1 / 1 | 1 | 12.25 or 8.75 |
 | A, B | With shipment | 2 / 2 / 0 / 0 | 2 | 21.00 |
-| A, B, exact copy of A | Order and line | 3 / 1 / 2 / 1 | 1 | One shipment |
+| A, B | Full snapshot, no merge | 2 / 2 / 0 / 0 | 2 | 21.00 |
+| A, B, exact copy of A | Order and line | 3 / 1 / 2 / 1 | 1 | 12.25 or 8.75 |
 | A, B, exact copy of A | With shipment | 3 / 2 / 1 / 1 | 2 | 21.00 |
-| A, B, exact copy of A | Full snapshot, no merge | 3 / — / — / — | 3 | 33.25 |
+| A, B, exact copy of A | Full snapshot, no merge | 3 / 2 / 1 / 1 | 3 | 33.25 |
 | B corrected to 9.25 next window | Order and line | 1 / 1 / 0 / 0 | 1 | 9.25 |
 | B corrected to 9.25 next window | With shipment | 1 / 1 / 0 / 0 | 2 | 21.50 |
+| Only B listed after deletion | Order and line, prune | 1 / 1 / 0 / 0 | 1 | 9.25 |
 | Only B listed after deletion | With shipment, prune | 1 / 1 / 0 / 0 | 1 | 9.25 |
-| Only B remains upstream | With shipment, no prune | No listing | 2 | 21.50 |
+| Only B reread after deletion | With shipment, no prune | 1 / 1 / 0 / 0 | 2 | 21.50 |
 
 **Decision:** the narrow key loses a real row. Never depend on which row
 survives. Keep the existing exact-copy behavior. Prefer an explicit preflight
@@ -47,4 +50,5 @@ diagnostic over a default scan or automatic key inference. A grouped check
 of a selected input would cost another read and aggregation, but could stop
 the developer before a destructive merge and show counts without row values.
 It could not prove identity across windows or decide which version is valid.
-That diagnostic is not shipped. These results do not qualify either live service.
+The [preflight diagnostic](https://github.com/ask-dipper/dipper/issues/860) is
+not shipped. These results do not qualify either live service.
