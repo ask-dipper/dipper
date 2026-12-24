@@ -75,7 +75,7 @@ def open_writes(pipeline: Pipeline) -> Writes:
         )
     _discard_unpublished_extracts(Path(pipeline.working_dir) / "normalize")
     if pipeline.has_pending_data and not pipeline.default_schema_name:
-        _abort_first_extract(pipeline)
+        _retire_first_extract(pipeline)
     if pipeline.has_pending_data:
         _finish_normalization(pipeline)
         pipeline.normalize()
@@ -85,7 +85,7 @@ def open_writes(pipeline: Pipeline) -> Writes:
     return Writes(pipeline)
 
 
-def _abort_first_extract(pipeline: Pipeline) -> None:
+def _retire_first_extract(pipeline: Pipeline) -> None:
     """dlt can publish an extract before saving its first schema and cursor.
 
     Without a default schema normalize and load are no-ops. Only rewind a
@@ -96,6 +96,7 @@ def _abort_first_extract(pipeline: Pipeline) -> None:
     if (
         not pipeline.first_run
         or len(extracts) != 1
+        or not re.fullmatch(r"[0-9]+\.[0-9]+", extracts[0])
         or pipeline.list_normalized_load_packages()
         or pipeline.list_completed_load_packages()
         or (root / "load" / "new" / extracts[0]).exists()
@@ -111,11 +112,36 @@ def _abort_first_extract(pipeline: Pipeline) -> None:
         or not (package / ".restore" / "state.json").is_file()
     ):
         raise ValueError("Cannot verify first dlt extract; package retained")
-    _ = pipeline.abort_packages()
+    # abort_packages would delete the extract in place before restoring its
+    # snapshot. A second kill could strand half a package. Only retire it if
+    # the saved state is already the pre-read state, with no schemas to restore.
+    snapshot = package / ".restore"
+    if (snapshot / "schemas").exists() or not _same_state(root, snapshot):
+        raise ValueError(
+            "First extract snapshot differs from local state; package retained"
+        )
+    retired = root / "normalize" / f".retired-first-{package.name}"
+    _ = package.rename(retired)
+    shutil.rmtree(retired)
     logging.getLogger(__name__).warning(
-        "Aborted first extract %s without a saved default schema; will read again",
+        "Retired first extract %s without a saved default schema; will read again",
         extracts[0],
     )
+
+
+def _same_state(root: Path, snapshot: Path) -> bool:
+    try:
+        before = json_object(
+            cast(object, json.loads((snapshot / "state.json").read_bytes()))
+        )
+        current = json_object(
+            cast(object, json.loads((root / "state.json").read_bytes()))
+        )
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            "Cannot read first extract snapshot or local state; package retained"
+        ) from error
+    return before is not None and before == current
 
 
 def _finish_normalization(pipeline: Pipeline) -> None:
@@ -212,6 +238,10 @@ def _discard_unpublished_extracts(root: Path) -> None:
     if root.is_symlink() or not root.is_dir():
         return
     for scratch in list(root.iterdir()):
+        if re.fullmatch(r"\.retired-first-[0-9]+\.[0-9]+", scratch.name):
+            if _extract_layout(scratch, partial=True):
+                shutil.rmtree(scratch)
+            continue
         name = scratch.name.removeprefix(".retired-")
         if not re.fullmatch("[0-9a-f]{16}", name):
             continue

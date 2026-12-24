@@ -1,6 +1,7 @@
 """Kill a load after dlt publishes the extract but before saving local state."""
 
 import os
+import shutil
 import subprocess
 import sys
 from itertools import product
@@ -24,9 +25,9 @@ from tests.test_pipe_load import (
 from tests.test_windowed import END, START, fake_source, local
 
 
-def _interrupt(env: dict[str, str], kind: str) -> None:
+def _interrupt(env: dict[str, str], kind: str, stage: str = "extract") -> None:
     worker = subprocess.run(
-        [sys.executable, "-m", "tests.test_first_extract", kind],
+        [sys.executable, "-m", "tests.test_first_extract", kind, stage],
         env={**os.environ, **env},
         timeout=40,
         check=False,
@@ -34,15 +35,53 @@ def _interrupt(env: dict[str, str], kind: str) -> None:
     assert worker.returncode == 73
 
 
-def test_first_window_replays_after_extract_commit(tmp_path: Path) -> None:
+@pytest.mark.parametrize("stage", ["before", "after", "deleting"])
+def test_pipe_replays_after_interrupted_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    env, _repo = helpdesk_environment(tmp_path, INCREMENTAL)
+    _interrupt(env, "pipe")
+    _interrupt(env, "pipe", stage)
+    for rows, new in [(5, 5), (6, 1)]:
+        _ = FakeApi(rows=rows).install(monkeypatch)
+        assert load_pipe(env, "helpdesk")["rows"] == new
+        assert raw_rows(
+            helpdesk_database(tmp_path),
+            "select id from raw_helpdesk.tickets order by id",
+        ) == [(i,) for i in range(rows)]
+        assert not list(tmp_path.rglob(".retired-first-*"))
+
+
+@pytest.mark.parametrize("snapshot", ["not json", "{}"])
+def test_changed_or_unreadable_snapshot_retains_first_extract(
+    tmp_path: Path, snapshot: str
+) -> None:
+    env = local(tmp_path)
+    _interrupt(env, "window")
+    opened = pipeline("fake", env)
+    saved = next(tmp_path.rglob(".restore/state.json"))
+    _ = saved.write_text(snapshot)
+    with pytest.raises(ValueError, match="snapshot"):
+        _ = open_writes(opened)
+    assert saved.exists() and opened.has_pending_data
+
+
+@pytest.mark.parametrize("stage", ["before", "after", "deleting"])
+def test_first_window_replays_after_extract_commit(tmp_path: Path, stage: str) -> None:
     env = local(tmp_path)
     _interrupt(env, "window")
     opened = pipeline("fake", env)
     assert opened.has_pending_data and not opened.default_schema_name
-    _ = load(fake_source(), env, (START, END))
-    assert not opened.has_pending_data
-    with pipeline("fake", env).sql_client() as client:
-        assert client.execute_sql("select id from raw_fake.events") == [(1,)]
+    _interrupt(env, "window", stage)
+    # The fake source appends one event at each window's start.
+    for start in (START, END):
+        _ = load(fake_source(), env, (start, start + (END - START)))
+        assert not opened.has_pending_data
+        assert not list(tmp_path.rglob(".retired-first-*"))
+        with pipeline("fake", env).sql_client() as client:
+            assert client.execute_sql(
+                'select id, "at" from raw_fake.events order by 2'
+            ) == [(1, at) for at in (START, END) if at <= start]
 
 
 def test_missing_schema_never_aborts_a_normalized_package(
@@ -110,8 +149,34 @@ if __name__ == "__main__":
         commit(storage, load_id, schema)
         os._exit(73)
 
+    stage = sys.argv[2]
+    rename = Path.rename
+    delete = shutil.rmtree
+
+    def stop_at_rename(source: Path, target: Path) -> Path:
+        if source.parent.name != "extracted":
+            return rename(source, target)
+        if stage == "after":
+            _ = rename(source, target)
+        os._exit(73)
+
+    def stop_during_delete(path: Path, **_kwargs: object) -> None:
+        folder = Path(path)
+        if (
+            folder.name.startswith(".retired-first-")
+            or folder.parent.name == "extracted"
+        ):
+            (folder / ".restore/state.json").unlink()
+            os._exit(73)
+        delete(folder)
+
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(ExtractStorage, "commit_new_load_package", commit_then_stop)
+        if stage == "extract":
+            patch.setattr(ExtractStorage, "commit_new_load_package", commit_then_stop)
+        elif stage == "deleting":
+            patch.setattr(shutil, "rmtree", stop_during_delete)
+        else:
+            patch.setattr(Path, "rename", stop_at_rename)
         if sys.argv[1] == "pipe":
             _ = FakeApi(rows=3).install(patch)
             _ = load_pipe(os.environ, "helpdesk")
