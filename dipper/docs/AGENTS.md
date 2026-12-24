@@ -24,6 +24,6 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
 - `publish-safely.md` says how to keep client names and credentials out of this public repo.
 - `workbook-engine.md` records the spreadsheet engine decision and how to check the operating plan in the app.
 - `release-policy.md` says what a version and a breaking change are, what goes in
-  `dipper/CHANGELOG.md`, how to release, and how a client pins and upgrades its Dipper version.
+  `dipper/changes/`, how to release, and how a client pins and upgrades its Dipper version.
 - `new-client.md` is the runbook for setting up and smoke testing a new client. Add what you
   learn from each new client to it.
