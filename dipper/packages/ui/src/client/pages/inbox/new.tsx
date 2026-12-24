@@ -34,7 +34,7 @@ function Subject({
   return (
     <Input
       aria-label="Subject"
-      className="h-10 rounded-none border-0 border-b border-line px-1 text-base shadow-none focus-visible:ring-0 md:text-sm [@media(max-height:470px)]:h-8"
+      className="h-10 rounded-none border-0 border-b border-line px-1 text-base shadow-none focus-visible:ring-2 md:text-sm [@media(max-height:470px)]:h-8"
       placeholder="Subject (optional)"
       maxLength={160}
       value={subject}

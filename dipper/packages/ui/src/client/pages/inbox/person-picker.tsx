@@ -368,7 +368,7 @@ export function People(props: ChooseProps): ReactNode {
       </label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
-          <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-1 rounded-control border border-input bg-card px-2 py-1 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
+          <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-1 rounded-control border border-input bg-card px-2 py-1 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
             <Chosen {...{ selected, directory, remove }} />
             <div className="flex min-w-28 flex-1 items-center">
               <SearchField {...{ id, menu, selected }} />
