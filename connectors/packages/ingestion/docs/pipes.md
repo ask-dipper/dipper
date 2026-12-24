@@ -84,7 +84,8 @@ resources:
   code may import only the modules `contract.json` lists under
   `client_pipes.python.imports` (`code_rules.ALLOWED_IMPORTS`), and code that
   reads Python's internals is refused before it runs. One function may run
-  for 10 minutes and make 5,000 requests.
+  for 10 minutes, not counting the pipe's other resources, and make 5,000
+  requests.
 - **Loading a published pipe.** A pipe is published once its file is in the
   client repository's latest commit. Listing it under `pipes` in
   `client.yaml` gives it the startable job `pipe_<name>_load`, and with

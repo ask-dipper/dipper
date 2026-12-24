@@ -10,8 +10,9 @@ value is filled in as the request is sent, and every response goes back with
 the pipe's secrets replaced.
 
 The child is killed when the caller stops reading, when it runs past
-``Limits.seconds``, or when it asks for more than ``Limits.requests``. The
-code never runs in this process.
+``Limits.seconds``, or when it asks for more than ``Limits.requests``. dlt
+takes turns between a pipe's resources, so only the time spent waiting on
+this function counts. The code never runs in this process.
 """
 
 import base64
@@ -20,7 +21,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -168,8 +171,8 @@ def _read(reader: IO[str]) -> Mapping[str, object]:
     line = reader.readline(MAX_LINE_BYTES)
     if not line.endswith("\n"):
         raise CodeFailed(
-            "The pipe's code stopped without finishing: it ran too long, used "
-            "too much memory, or wrote a row that was too large"
+            "The pipe's code stopped without finishing: it used too much "
+            "memory, or wrote a row that was too large"
         )
     found = cast(object, json.loads(line))
     if not isinstance(found, dict):
@@ -209,6 +212,29 @@ def _batches(
             return
 
 
+class _TimeLimit:
+    """Kills the child once this process has waited on it for ``seconds``."""
+
+    def __init__(self, child: subprocess.Popen[str], seconds: float) -> None:
+        self._child = child
+        self._left = seconds
+        self.reached = False
+        self.resume()
+
+    def _stop(self) -> None:
+        self.reached = True
+        self._child.kill()
+
+    def resume(self) -> None:
+        self._since = time.monotonic()
+        self._timer = threading.Timer(self._left, self._stop)
+        self._timer.start()
+
+    def pause(self) -> None:
+        self._timer.cancel()
+        self._left = max(0, self._left - (time.monotonic() - self._since))
+
+
 def rows_of(
     resource: CodeResource, since: object, sender: Sender
 ) -> Iterator[list[dict[str, object]]]:
@@ -216,8 +242,7 @@ def rows_of(
     process. ``since`` is the cursor's last value, or None."""
     with tempfile.TemporaryDirectory() as folder:
         child = _start(folder)
-        stop = threading.Timer(sender.limits.seconds, child.kill)
-        stop.start()
+        limit = _TimeLimit(child, sender.limits.seconds)
         try:
             if _read(cast(IO[str], child.stdout)).get("ready") is not True:
                 raise CodeFailed("Python pipe isolation is unavailable on this worker")
@@ -229,11 +254,23 @@ def rows_of(
                     "since": since,
                 },
             )
-            yield from _batches(child, sender)
+            for rows in _batches(child, sender):
+                limit.pause()
+                yield rows
+                limit.resume()
+        except CodeFailed:
+            if limit.reached:
+                raise CodeFailed(
+                    "The pipe's code ran too long: one function may run for "
+                    f"{sender.limits.seconds:g} seconds"
+                ) from None
+            raise
         finally:
-            stop.cancel()
+            limit.pause()
             child.kill()
             _ = child.wait()
             for stream in (child.stdin, child.stdout):
                 if stream is not None:
-                    stream.close()
+                    # A killed child leaves an unsent answer that closing sends.
+                    with suppress(BrokenPipeError):
+                        stream.close()
