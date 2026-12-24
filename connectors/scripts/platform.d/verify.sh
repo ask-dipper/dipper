@@ -95,6 +95,8 @@ for name in ("ingestion", "transformations"):
     [volume] = [m for m in mounts if m.endswith((":/var/lib/analytics/working", ":/var/lib/analytics/working:rw"))]
     working.add(volume.split(":")[0])
 assert len(working) == 1, "DuckLake loads and builds need the same writable working volume"
+for name in ("ingestion", "transformations", "webserver", "daemon"):
+    assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
 PYTHON
 verify_ducklake_rc=$?
 rm -r "$verify_ducklake"
@@ -125,6 +127,8 @@ for name in ("ingestion", "transformations"):
     assert "/nonexistent/snowflake-private-key:/run/secrets/snowflake_private_key:ro" in context["container_kwargs"]["volumes"]
     assert not any(key.startswith("DUCKLAKE_") for key in env)
     assert not any("ducklake" in value for value in context["container_kwargs"]["volumes"])
+for name in ("ingestion", "transformations", "webserver", "daemon"):
+    assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
 PYTHON
 verify_snowflake_rc=$?
 rm -r "$verify_snowflake"
@@ -154,7 +158,7 @@ for name in ("ingestion", "transformations"):
     assert "/nonexistent/motherduck-token:/run/secrets/motherduck_token:ro" in context["container_kwargs"]["volumes"]
     assert not any(key.startswith(("DUCKLAKE_", "SNOWFLAKE_")) for key in env)
     assert not any("ducklake" in value for value in context["container_kwargs"]["volumes"])
-for name in ("webserver", "daemon"):
+for name in ("ingestion", "transformations", "webserver", "daemon"):
     assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
 PYTHON
 verify_motherduck_rc=$?
@@ -177,6 +181,7 @@ elif [ "$verify_upgrade" = false ]; then
 else
     ./scripts/platform ci upgrade || exit $?
 fi
+./scripts/platform ci admission || exit $?
 # The stack lane also checks actual bucket-backed runs against a local S3 service.
 ./scripts/platform ci lake-storage || exit $?
 ./scripts/platform ci up || exit $?
