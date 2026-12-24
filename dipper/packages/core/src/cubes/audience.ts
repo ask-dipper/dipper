@@ -14,10 +14,12 @@ import {
   findCube,
   membersOf,
   readModel,
+  sqlOf,
   type ModelCube,
   type ModelMember,
   type PolicyEntry,
 } from "../model/model.ts";
+import { usesMemberInModelSql } from "../model/refs.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
@@ -70,12 +72,33 @@ async function asked(context: Context, draft: AudienceDraft, now: string[]): Pro
   return groups;
 }
 
-/** The words a member's SQL and filters hold, which name the columns it reads. */
-const wordsIn = ({ sql = "", filters = [] }: ModelMember): string[] =>
-  [sql, ...filters.map((filter) => filter.sql)]
+/** A word that may name a column a member reads, and the member it reads it through, if any. */
+interface Read {
+  readonly column: string;
+  readonly through?: string;
+}
+
+/**
+ * The words a member's SQL and filters hold, which name the columns it reads, with those of each
+ * of the cube's members it names in braces. `seen` holds the members already read.
+ */
+function readsOf(cube: ModelCube, member: ModelMember, seen = new Set<string>()): Read[] {
+  seen.add(member.name);
+  const own = sqlOf(member)
     .join(" ")
     .split(/[^A-Za-z0-9_]+/)
-    .filter((word) => word !== "" && word !== "CUBE");
+    .filter((word) => word !== "" && word !== "CUBE")
+    .map((column) => ({ column }));
+  const through = membersOf(cube)
+    .filter(({ name }) =>
+      sqlOf(member).some((sql) =>
+        usesMemberInModelSql(sql, { cube: cube.name, member: name }, true),
+      ),
+    )
+    .filter(({ name }) => !seen.has(name))
+    .flatMap((each) => readsOf(cube, each, seen).map((read) => ({ through: each.name, ...read })));
+  return [...own, ...through];
+}
 
 /** Why a new group doesn't see a member, in words. */
 interface Kept {
@@ -91,7 +114,8 @@ interface Shown {
 
 /**
  * The policy line that shows a new group what every group sees now, less what reads a column
- * another cube on the mart hides from it. Throws when that leaves it nothing.
+ * another cube on the mart hides from it, itself or through another member. Throws when that
+ * leaves it nothing.
  */
 function shownTo(group: string, cube: ModelCube, others: readonly Peer[]): Shown {
   const now = groupsNow(cube);
@@ -104,10 +128,14 @@ function shownTo(group: string, cube: ModelCube, others: readonly Peer[]): Shown
         },
       ];
     }
+    const reads = readsOf(cube, member);
     const hides = others.flatMap((other) =>
-      wordsIn(member)
-        .filter((column) => !peersShow([other], group, column))
-        .map((column) => `the ${other.cube.name} cube hides ${column} from it.`),
+      reads
+        .filter(({ column }) => !peersShow([other], group, column))
+        .map(
+          ({ column, through }) =>
+            `${through === undefined ? "" : `it is built from ${through}, and `}the ${other.cube.name} cube hides ${column} from it.`,
+        ),
     );
     return hides.slice(0, 1).map((why) => ({ member: member.name, why: `since ${why}` }));
   });
