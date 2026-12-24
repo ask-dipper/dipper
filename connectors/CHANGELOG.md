@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 9.0.0
+
 - `contract.json` now gives each staging column its reviewed personal-data mark,
   `pii`, as `true` or `false`, taken from the model YAML. In an older release's
   contract a column has no `pii`, which means the release does not say, not that
