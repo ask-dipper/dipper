@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Dagster uses the same sub-hourly intervals as calendar validation and
+  rejects unknown cadences instead of scheduling them daily. Upgrade step: none.
+
+- The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
+  before it collapses distinct shipments into one row. Upgrade step: none.
+
+- Fix: Dagster now passes `DAGSTER_HOME` and `ANALYTICS_MIGRATION_STATUS_FILE` only
+  through the launcher, without copying them into run metadata. Upgrade step: none.
+
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands
   in `connectors/` instead of `pipelines/`. Update automation to use `connectors.yml`,
