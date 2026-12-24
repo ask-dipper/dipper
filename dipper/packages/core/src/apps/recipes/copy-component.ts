@@ -4,7 +4,6 @@
 import {
   compareDataset,
   datasetInputs,
-  datasetsRead,
   isDerived,
   mapChart,
   placeholder,
@@ -12,9 +11,11 @@ import {
   rewriteDerivedSql,
   series,
   sparklineSource,
+  upstreamTables,
   type App,
   type AppOp,
   type Component,
+  type DerivedDataset,
   type MapComponent,
 } from "@dipper/contracts";
 import { freeName, renameInputs } from "../rename-inputs.ts";
@@ -57,39 +58,65 @@ function rootDatasetsOf(component: Component): string[] {
   return [...new Set(names.filter((name): name is string => name !== undefined))];
 }
 
+/**
+ * The tables a derived dataset's SQL reads, and whether two of them are one dataset. The copy names
+ * each table's own dataset in the SQL, except then, when the two tables must keep separate names.
+ */
+function tablesOf(datasets: Readonly<Record<string, Dataset>>, name: string) {
+  const tables = upstreamTables(datasets, name);
+  const twice = new Set(tables.map(({ source }) => source)).size < tables.length;
+  return { tables, twice };
+}
+
 function collectDatasets(
   sourceDatasets: Readonly<Record<string, Dataset>>,
   component: Component,
 ): string[] {
-  const ordered: string[] = [];
-  const seen = new Set<string>();
-  const add = (name: string): void => {
-    if (!seen.has(name) && Object.hasOwn(sourceDatasets, name)) {
-      seen.add(name);
-      ordered.push(name);
+  const needed = new Set<string>();
+  const need = (name: string): void => {
+    if (needed.has(name)) {
+      return;
+    }
+    needed.add(name);
+    const { tables, twice } = tablesOf(sourceDatasets, name);
+    for (const { alias, source } of tables) {
+      need(source);
+      if (twice) {
+        need(alias);
+      }
     }
   };
-  for (const root of rootDatasetsOf(component)) {
-    for (const upstream of datasetsRead(sourceDatasets, root)) {
-      add(upstream);
-    }
-    add(root);
-  }
-  return ordered;
+  rootDatasetsOf(component).forEach(need);
+  // Every dataset is declared below the ones it reads.
+  return Object.keys(sourceDatasets).filter((name) => needed.has(name));
 }
 
-function rewriteDataset(
-  dataset: Dataset,
+/** The SQL and its map of tables, reading the datasets under the names they are copied to. */
+function rewriteDerived(
+  { sources: _sources, ...dataset }: DerivedDataset,
+  { tables, twice }: ReturnType<typeof tablesOf>,
   inputRenames: ReadonlyMap<string, string>,
   datasetRenames: ReadonlyMap<string, string>,
-): Dataset {
-  if (inputRenames.size === 0 && datasetRenames.size === 0) {
-    return dataset;
-  }
-  if (isDerived(dataset)) {
-    return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, datasetRenames) };
-  }
-  return renameInputs(dataset, inputRenames);
+): DerivedDataset {
+  const copied = (name: string): string => datasetRenames.get(name) ?? name;
+  const names = tables.map(({ alias, source }) => ({
+    alias,
+    table: copied(twice ? alias : source),
+    source: copied(source),
+  }));
+  const moved = names.filter(({ alias, table }) => alias !== table);
+  const mapped = names.filter(({ table, source }) => table !== source);
+  return {
+    ...dataset,
+    ...(mapped.length === 0
+      ? {}
+      : { sources: Object.fromEntries(mapped.map(({ table, source }) => [table, source])) }),
+    sql: rewriteDerivedSql(
+      dataset.sql,
+      inputRenames,
+      new Map(moved.map(({ alias, table }) => [alias, table])),
+    ),
+  };
 }
 
 function withoutSharedScale(
@@ -196,7 +223,9 @@ function planDatasets(
       return [];
     }
     // Upstream datasets come first, so `renames` already holds the ones this dataset reads.
-    const dataset = rewriteDataset(original, inputRenames, renames);
+    const dataset = isDerived(original)
+      ? rewriteDerived(original, tablesOf(sourceDatasets, source), inputRenames, renames)
+      : renameInputs(original, inputRenames);
     const name = place(source, dataset);
     return name === undefined ? [] : [{ op: "dataset.add", name, dataset }];
   });
