@@ -250,6 +250,29 @@ export function inQuiet(quiet: Quiet | undefined, timezone: string, now: Date): 
 const AHEAD_MS = 366 * 24 * 60 * MINUTE_MS;
 
 /**
+ * The first time after the instant that `lastDue` finds. The library's own next time can be one
+ * that clocks going forward skip, and leaves out the second of one that clocks going back repeat.
+ * Its times before an instant have neither fault, so each next time is checked by stepping back.
+ */
+function nextDue(cron: Cron, timezone: string, after: Date): Date | undefined {
+  const latest = after.getTime() + AHEAD_MS;
+  let next = timeBy(cron, timezone, after, "next");
+  while (next !== undefined && next.getTime() <= latest) {
+    let due: Date | undefined;
+    let at = timeBy(cron, timezone, new Date(next.getTime() + 1), "prev");
+    while (at !== undefined && at > after) {
+      due = at;
+      at = timeBy(cron, timezone, at, "prev");
+    }
+    if (due !== undefined) {
+      return due;
+    }
+    next = timeBy(cron, timezone, next, "next");
+  }
+  return undefined;
+}
+
+/**
  * When the schedule next runs after the instant, in the time zone: its next time, or when the
  * quiet period that holds that time ends. Undefined for a schedule with no time in the next year.
  */
@@ -258,8 +281,8 @@ export function nextRun(
   { timezone, quiet }: { readonly timezone: string; readonly quiet?: Quiet | undefined },
   after: Date,
 ): Date | undefined {
-  const next = timeBy(cron, timezone, after, "next");
-  if (next === undefined || next.getTime() > after.getTime() + AHEAD_MS) {
+  const next = nextDue(cron, timezone, after);
+  if (next === undefined) {
     return undefined;
   }
   let at = next.getTime();
