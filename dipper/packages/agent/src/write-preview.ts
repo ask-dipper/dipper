@@ -3,6 +3,7 @@ import {
   connectionRefusal,
   draftPublishApproval,
   draftsIn,
+  publishWidens,
   findApp,
   workbookEditState,
   removeSummary,
@@ -140,9 +141,11 @@ export async function writePreview(
     return mcpPreview(as, name, input);
   }
   const refusal = await connectionRefusal(as, name, Object.fromEntries(fieldsOf(input)));
+  const widens = detail === "full" && (await publishWidens(as, name, input));
   return {
     ...(await appNames(as, input)),
     ...(refusal === undefined ? {} : { refusal }),
+    ...(widens ? { widens } : {}),
     summary: detail === "names" ? undefined : await publishSummary(as, name, input),
   };
 }

@@ -55,15 +55,16 @@ In every mode, Dipper still asks before:
 - changing who can sign in, their roles or groups, tokens, or source keys
 - changing the workspace’s AI models or spending limits
 - changing who can see an app or a cube, or who owns or can edit an app
+- showing a metric, segment or dimension you already have to more groups
 - sending anything outside Dipper, including alerts, except with a tool of an
   [outside service](mcp-servers.md) set to **Always allow**
 - adding or changing those services, or what their tools may do
 - changing a routine
 
-Publishing a metric, segment or dimension isn’t on that list. Its draft can
-name the groups that see it, so in Auto or Approve all a publish you asked for
-can change that without a second question. Choose **Manual** when you want to
-confirm every publish.
+Any other publish of a metric, segment or dimension isn’t on that list, so in
+Auto or Approve all one you asked for can run without a second question. That
+includes a new one, whose draft can name the groups that see it. Choose
+**Manual** when you want to confirm every publish.
 
 A change Dipper made without asking shows a small bolt beside **View activity**. Open
 the list to see what ran.

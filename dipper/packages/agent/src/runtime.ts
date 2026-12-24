@@ -23,6 +23,8 @@ export interface WritePreview {
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;
+  /** Whether it shows data to more people, so the person is asked each time. */
+  readonly widens?: true;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
 }

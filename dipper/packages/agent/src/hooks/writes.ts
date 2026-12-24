@@ -159,20 +159,20 @@ async function askFirst(
   }
   const routine = await recurringRoutineFor(write.as, api.conversationId);
   const key = await keptCall(write.as, ask);
-  if (
-    routine !== undefined &&
-    routine.grants.some((g) => grantMatches(g, key.command, write.input))
-  ) {
+  const shown = await write.as.preview(key.command, write.input);
+  // A publish that shows data to more people is asked about each time, so no grant covers it.
+  const granting = shown.widens === true ? undefined : routine;
+  if (granting?.grants.some((g) => grantMatches(g, key.command, write.input)) === true) {
     return undefined;
   }
-  const shown = await write.as.preview(key.command, write.input);
-  const spec = writeOpenSpec(key, write.input, shown, routine);
+  const spec = writeOpenSpec(key, write.input, shown, granting);
   if ("block" in spec) {
     return spec;
   }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  const mayRunUnasked = routine === undefined && shown.widens !== true;
+  if (mayRunUnasked && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   await openWrite(runtime, { conversationId: api.conversationId, callId: call.id }, spec, context);

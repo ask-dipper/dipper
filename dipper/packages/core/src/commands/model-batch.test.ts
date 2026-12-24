@@ -95,6 +95,17 @@ it("publishes nothing when a draft is discarded while Cube checks them", async (
   ]);
 });
 
+const COGS: MetricDraft = {
+  cube: "orders",
+  name: "cogs",
+  title: "Cost of goods",
+  description: "What the goods cost.",
+  type: "sum",
+  sql: "cost",
+  format: "currency",
+  better: "lower",
+};
+
 const calculated = (name: string, sql: string): MetricDraft => ({
   cube: "orders",
   name,
@@ -143,4 +154,22 @@ it("refuses drafts that read each other", async () => {
     ok: false,
     error: { message: "Drafts form a cycle through orders.big_orders." },
   });
+});
+
+it("says when a change shows a metric to a group that doesn't see it now", async () => {
+  const who = authorIn(fake, "omar@acme.com", await repoWithModel());
+  // Only finance sees orders.cogs, and everyone sees orders.count.
+  const widens = async (draft: Partial<MetricDraft>): Promise<boolean> =>
+    (await planMetric(who, { ...COGS, ...draft })).widens;
+  expect(await widens({ groups: ["everyone"] })).toBe(true);
+  expect(await widens({ groups: ["finance", "marketing"] })).toBe(true);
+  expect(await widens({ groups: ["finance"] })).toBe(false);
+  expect(await widens({})).toBe(false);
+  expect(
+    await widens({ name: "count", title: "Weight", sql: "weight", groups: ["marketing"] }),
+  ).toBe(false);
+  // A new metric widens nothing.
+  expect(
+    await widens({ name: "weight", title: "Weight", sql: "weight", groups: ["everyone"] }),
+  ).toBe(false);
 });
