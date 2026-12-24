@@ -7,7 +7,8 @@ import { CommandError, required } from "../errors.ts";
 import { EMPTY_JOB, EMPTY_REPORT_STEP } from "../loads/drop-runner.ts";
 import { actor } from "../loads/guard.ts";
 import type { LoadRun } from "../loads/run.ts";
-import { type EmptiedTable, EmptyPreview, EmptyStatus, labelled } from "../loads/table-empty.ts";
+import { type EmptiedTable, labelled } from "../loads/emptied.ts";
+import { EmptyPreview, EmptyStatus } from "../loads/table-empty.ts";
 import { Connection } from "../sources/schemas.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
@@ -73,7 +74,7 @@ export const sourceTableEmptyPreview = defineCommand({
   description:
     "Counts the rows that would go if a person confirms that a source has really emptied one table, for developers. It deletes nothing. A load that lists a table's keys refuses to delete every row when the listing is empty, since a wrong account looks the same. This starts Dipper Connectors' source_table_empty job, which refuses a table with no such listing and a listing that isn't empty. run.wait waits for it, and source.table.empty.status then reads the counts.",
   guidance:
-    "Use when a load failed because a key listing could remove all eligible rows, once a developer says the table may really be empty. Take the source and table from the failure. First ask them to check in the source that it is the right account and the table is empty there. Where Dipper Connectors lacks the job, say so and that it must be upgraded: never work around it.",
+    "Use when a load failed because a key listing could remove all eligible rows, once a developer says the table may really be empty. Take the source, connection and table from run.get's failure.emptied. First ask them to check in the source that it is the right account and the table is empty there. Where Dipper Connectors lacks the job, say so and that it must be upgraded: never work around it.",
   input: Type.Object(place, { additionalProperties: false }),
   output: EmptyPreview,
   effects: "write",

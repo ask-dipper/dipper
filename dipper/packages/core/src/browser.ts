@@ -279,7 +279,8 @@ export {
   intersectHistorySpans,
   type HistoryPlan,
 } from "./loads/history-plan.ts";
-export { emptiedBy, EmptyPreview, EmptyStatus, type EmptiedTable } from "./loads/table-empty.ts";
+export { type EmptiedTable } from "./loads/emptied.ts";
+export { EmptyPreview, EmptyStatus } from "./loads/table-empty.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";

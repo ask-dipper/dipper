@@ -6,7 +6,7 @@ import { startFakeDagster } from "../dagster/fake.ts";
 import { dagsterPorts } from "../dagster/client.ts";
 import type { Drops } from "../loads/drop-runner.ts";
 import type { OneRun } from "../loads/run-reader.ts";
-import { emptiedBy } from "../loads/table-empty.ts";
+import { emptiedIn } from "../loads/emptied.ts";
 import { runCommand } from "../registry.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { matching } from "../test/matching.ts";
@@ -157,24 +157,17 @@ describe("source.table.empty", () => {
 });
 
 describe("the table a failed load refused to empty", () => {
-  const failed = (details?: Record<string, string>): OneRun => ({
-    ...PREVIEW,
-    job: "bigquery_vendor_load",
-    status: "failed",
-    ...(details === undefined ? {} : { failure: { details } }),
-  });
-
   it("comes from the failure's own details", () => {
     const details = { refusal_kind: "source_emptied", source: "bigquery.vendor", table: "items" };
-    expect(emptiedBy(failed(details))).toEqual(AT);
-    expect(emptiedBy(failed({ ...details, source: "shopify_discounts" }))).toEqual({
+    expect(emptiedIn(details)).toEqual(AT);
+    expect(emptiedIn({ ...details, source: "shopify_discounts" })).toEqual({
       source: "shopify_discounts",
       table: "items",
     });
   });
 
   it("is unset for any other failure, such as an older Dipper Connectors'", () => {
-    expect(emptiedBy(failed())).toBeUndefined();
-    expect(emptiedBy(failed({ refusal_kind: "time_zone_mismatch" }))).toBeUndefined();
+    expect(emptiedIn({})).toBeUndefined();
+    expect(emptiedIn({ refusal_kind: "time_zone_mismatch" })).toBeUndefined();
   });
 });

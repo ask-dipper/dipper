@@ -5,7 +5,7 @@ import { Problem } from "../../states/problem.tsx";
 import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { inFlight } from "../../data/run-status.ts";
-import { emptiedBy, scheduleTitle, type OneRun } from "@dipper/core/browser";
+import { scheduleTitle, type OneRun } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
@@ -241,7 +241,7 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
       {run.status === "failed" ? (
         <Reason id={run.id} getRun={actions.getRun}>
           {(failed) => {
-            const at = emptiedBy(failed);
+            const at = failed.failure?.emptied;
             return at === undefined || actions.emptyTable === undefined ? null : (
               <EmptyTable at={at} api={actions.emptyTable} changed={actions.changed} />
             );
