@@ -61,20 +61,24 @@ export async function inputsIn(context: Context, app: App, asked: Asked): Promis
   if (tab === undefined) {
     throw new CommandError("not_found", `Hub ${id} has no app ${app.id}.`);
   }
-  const values = tabInputs(app, hub.filters ?? {}, tab, context.weekStart).valuesOf(given);
-  checkGiven(context, app, { hub: id, tab, given, values });
+  const { shape, valuesOf } = tabInputs(app, hub.filters ?? {}, tab, context.weekStart);
+  const values = valuesOf(given);
+  checkGiven(context, app, { hub: id, tab, shape, given, values });
   return values;
 }
 
 interface Given {
   readonly hub: string;
   readonly tab: HubTab;
+  /** The hub's filters, then the app's own inputs, each by the name a value is given under. */
+  readonly shape: Pick<App, "inputs">;
   readonly given: Values;
   readonly values: Values;
 }
 
 /** Refuses a given value the tab wouldn't take, which the page leaves out. */
-function checkGiven(context: Context, app: App, { hub, tab, given, values }: Given): void {
+function checkGiven(context: Context, app: App, asked: Given): void {
+  const { hub, tab, shape, given, values } = asked;
   for (const [name, value] of Object.entries(given)) {
     const input = inputNamed(name, app, hub, tab);
     const definition = app.inputs?.[input];
@@ -84,9 +88,15 @@ function checkGiven(context: Context, app: App, { hub, tab, given, values }: Giv
         `Hub ${hub} has no filter or input named ${name} for ${app.id}.`,
       );
     }
-    const parsed = parseInput(app, input, definition, value, context.weekStart);
-    if (!parsed.ok) {
-      throw new CommandError("invalid_input", parsed.problem);
+    // The hub's filter may offer less than the app's input does, and the page holds it to both.
+    const shared = shape.inputs?.[name] ?? definition;
+    for (const parsed of [
+      parseInput({}, name, shared, value, context.weekStart),
+      parseInput(app, input, definition, value, context.weekStart),
+    ]) {
+      if (!parsed.ok) {
+        throw new CommandError("invalid_input", parsed.problem);
+      }
     }
     // The tab leaves out a value for an input the app locks.
     if (!Object.hasOwn(values, input)) {

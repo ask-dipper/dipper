@@ -187,6 +187,29 @@ it("splits a node by a dimension, ranked, and refuses one it can't split", async
   });
 });
 
+it("splits no node deeper than the page does", async () => {
+  const deep = (id: string, children = "") =>
+    `{ id: ${id}, dataset: totals, field: orders.count${children} }`;
+  const under = (child: string) => `, relation: sum, children: [${child}]`;
+  const chain = deep("d2", under(deep("d3", under(deep("d4", under(deep("d5")))))));
+  repo = await draftsRepo(
+    fake.cube,
+    DRIVER_APP.replace("{ id: web, dataset: totals, field: orders.web }", chain),
+  );
+  const asked = { component: "tree", dimension: "orders.channel" };
+  const splitAt = async (node: string) =>
+    check(["tree"], { expand: true, splits: [{ ...asked, node }] });
+  fake.replies.push(weeks, weeks, split, split);
+  expect(await splitAt("d4")).toMatchObject({
+    ok: true,
+    result: { components: [{ state: "drawn" }] },
+  });
+  fake.replies.length = 0;
+  fake.replies.push(weeks, weeks, split, split);
+  const refused = await splitAt("d5");
+  expect(refused.ok ? "" : refused.error.message).toContain("too deep");
+});
+
 it("drops the splits under a node that is split again, and won't split by one dimension twice", async () => {
   fake.members.get("everyone")?.push({ name: "orders.region", kind: "dimension", type: "string" });
   const byRegion = {

@@ -9,6 +9,7 @@ import {
   type DriverNodeSplitState,
   type ResolvedDriverNode,
   type SplitDimension,
+  MAX_SPLIT_DEPTH,
   waterfallSteps,
 } from "@dipper/core/browser";
 import {
@@ -320,8 +321,6 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
     </>
   );
 }
-
-const MAX_SPLIT_DEPTH = 5;
 
 function isScalarCube(dataset: NonNullable<App["datasets"]>[string] | undefined): boolean {
   if (dataset === undefined || dataset.source === "derived") {

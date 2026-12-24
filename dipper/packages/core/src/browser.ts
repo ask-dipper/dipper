@@ -63,6 +63,7 @@ export {
 } from "./apps/kinds/driver-tree-math.ts";
 export {
   applyDriverSplits,
+  MAX_SPLIT_DEPTH,
   type DriverNodeOrigin,
   type DriverNodeSplitSpec,
   type DriverNodeSplitState,

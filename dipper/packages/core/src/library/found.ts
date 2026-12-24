@@ -21,6 +21,8 @@ interface Catalog<T> {
 const NEAR_MIN_LENGTH = 4;
 /** Letters scattered across a title score under this, and a misspelled word of it over it. */
 const NEAR_FLOOR = 0.095;
+/** A match from the title of something an entry shows counts a little less than one from its own. */
+const SHOWN_WEIGHT = 0.9;
 /** Longer text is a question, not a name, so its spelling ranks nothing. */
 const MOST_LETTERS = 60;
 
@@ -30,6 +32,8 @@ const MOST_MISSPELLED = 20;
 export interface Finder {
   /** The entries that match: exact ones first, then the most words, then the nearest spelling. */
   readonly find: <T extends Searchable>(catalog: Catalog<T>) => T[];
+  /** Whether a title has one of the words, or is spelled close to one no entry has. */
+  readonly matches: (title: string) => boolean;
   /** Whether every entry found so far was by its spelling alone. */
   readonly onlyNear: () => boolean;
 }
@@ -53,14 +57,26 @@ export function finder(text: string, words: readonly string[], texts: readonly s
       (word) => word.length >= NEAR_MIN_LENGTH && word.length <= MOST_LETTERS && !known.has(word),
     )
     .slice(0, MOST_MISSPELLED);
-  const nearness = ({ title, aliases = [] }: Searchable): number => {
-    const scores = misspelled.map((word) => matchScore(title, word, aliases));
-    return scores.filter((score) => score >= NEAR_FLOOR).reduce((sum, score) => sum + score, 0);
+  const near = (title: string, word: string, aliases: readonly string[] = []): number => {
+    const score = matchScore(title, word, aliases);
+    return score >= NEAR_FLOOR ? score : 0;
   };
+  const nearness = ({ title, aliases, shows = [] }: Searchable): number =>
+    misspelled
+      .map((word) =>
+        Math.max(
+          near(title, word, aliases),
+          ...shows.map((shown) => near(shown, word) * SHOWN_WEIGHT),
+        ),
+      )
+      .reduce((sum, score) => sum + score, 0);
   const spelled = ({ title, aliases = [] }: Searchable): number =>
     text.length > MOST_LETTERS ? 0 : matchScore(title, text, aliases);
   let byWord = false;
   return {
+    matches: (title) =>
+      keys(title).some((word) => words.includes(word)) ||
+      misspelled.some((word) => near(title, word) > 0),
     onlyNear: () => !byWord,
     find: ({ entries, nameOf }) => {
       if (words.length === 0) {
@@ -69,16 +85,16 @@ export function finder(text: string, words: readonly string[], texts: readonly s
       const scored = entries.map((entry) => {
         const own = new Set(textsOf({ entries: [entry], nameOf }).flatMap((each) => keys(each)));
         const whole = words.filter((word) => own.has(word)).length;
-        return { entry, whole, near: nearness(entry), exact: entry.exact === true ? 1 : 0 };
+        return { entry, whole, close: nearness(entry), exact: entry.exact === true ? 1 : 0 };
       });
       byWord ||= scored.some(({ whole }) => whole > 0);
       return scored
-        .filter(({ whole, near }) => whole + near > 0)
+        .filter(({ whole, close }) => whole + close > 0)
         .map((each) => ({ ...each, spelled: spelled(each.entry) }))
         .toSorted(
           (a, b) =>
             b.exact - a.exact ||
-            b.whole + b.near - (a.whole + a.near) ||
+            b.whole + b.close - (a.whole + a.close) ||
             b.spelled - a.spelled ||
             nameOf(a.entry).localeCompare(nameOf(b.entry)),
         )
