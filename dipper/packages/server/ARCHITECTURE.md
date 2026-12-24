@@ -1,0 +1,87 @@
+# How packages/server fits together
+
+The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws the web app as two boxes, the web client
+and the web server. This page opens the server, and
+[packages/ui/ARCHITECTURE.md](../ui/ARCHITECTURE.md) opens the client and shows the routes the
+browser calls. [AGENTS.md](AGENTS.md) says where things are.
+
+The server imports `@dipper/core`, `@dipper/agent`, and `@dipper/mcp-server`. It serves the
+client's files from `packages/ui` by path and imports no client code.
+
+## One process
+
+Start in [main.ts](src/main.ts). It opens the stores and optional Home mirror, sets up sign-in when
+configured, and opens the chat agent if the stack has an AI model. After
+[startServer](src/server.ts) begins listening, `main.ts` starts the schedules.
+
+```mermaid
+flowchart LR
+  main(["main.ts"]) --> stores[("Postgres stores<br/>or memory")]
+  main --> agent["The chat agent<br/>chat-agent.ts"]
+  main --> srv["server.ts<br/>Express, 127.0.0.1 only"]
+  main --> timers["timers.ts<br/>when each pass is made"]
+
+  srv --> health["telemetry/routes.ts<br/>health and version"]
+  srv --> mcp["/mcp<br/>identifyMcp, mcpHandler"]
+  srv --> boundary["request-boundary.ts<br/>browser requests"]
+  boundary --> signin["sign-in.ts, oauth.ts<br/>Better Auth"]
+  boundary --> person["person.ts<br/>identify the caller"]
+  person --> routes["commands.ts, chat.ts, support.ts"]
+  boundary --> client["client.ts<br/>Vite or the built client"]
+
+  timers --> passes["Core's openSchedule<br/>what each pass does"]
+  routes -- "schedule.run, alert.run" --> passes
+
+  classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
+  classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
+  classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
+  class main top
+  class srv,health,mcp,boundary,person,routes,signin,client way
+  class agent,timers,passes,stores work
+```
+
+## Follow a request
+
+Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration order.
+
+1. [Request IDs](src/telemetry/request-id.ts) come first so even [health and version
+   requests](src/telemetry/routes.ts) get one.
+2. `/mcp` uses [identifyMcp](src/person.ts) and the [MCP handler](../mcp-server/src/handler.ts).
+   MCP checks the host and origin itself. [request-boundary.ts](src/request-boundary.ts) checks
+   the browser routes that follow.
+3. [Sign-in](src/sign-in.ts) reads its own request bodies. Chat messages can hold images and CSVs,
+   so they get a larger body limit. Both body parsers precede the default JSON parser.
+4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts),
+   [chat](src/chat.ts) and [Dipper Pi](src/support.ts) routes. The Pi route requires a
+   developer admin or support session and builds the same chat context for each operation.
+   [Local answer actions](src/support-answers.ts) save ratings and render a selected chart
+   while the conversation stays on the Mac.
+   It runs commands and reads prompt context. It never starts an agent or calls a model.
+   [client.ts](src/client.ts) serves the page after the API routes.
+   [errors.ts](src/errors.ts) handles errors passed along by the routes.
+
+## Schedules and shutdown
+
+[main.ts](src/main.ts) opens the scheduled passes with core's
+[openSchedule](../core/src/schedule/open.ts), giving it the agent and the Home mirror. The
+commands this server runs reach the same object, so `schedule.run` and a timer share one lease
+for each pass, and `schedule.status` reads what both did.
+[timers.ts](src/timers.ts) starts a timer for each pass this process can make.
+[startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
+is still running.
+
+- Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
+  Routines and summaries check each minute when the chat agent is running.
+- History trims check Dagster each minute when configured.
+  [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
+  needs its first reporting build. Once a build exists, a developer decides whether to retry it.
+- Home checks the client's refresh schedule each minute if its [mirror](src/home-mirror.ts) opened.
+- Usage checks hourly and rolls up once per UTC day.
+
+[runUntilShutdown](src/shutdown.ts) releases resources in reverse order, including on a failed
+startup. The server and schedules stop together before the agent and stores close.
+
+## Keeping this current
+
+Change this page in the same pull request as a change that moves a box: a new server route, a new
+timer, or a new store.

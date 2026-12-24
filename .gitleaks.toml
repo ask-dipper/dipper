@@ -1,0 +1,11 @@
+# Secret scanning in the hooks and CI. gitleaks reads this file whenever it runs from the root.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Dipper Connectors' documented offline fixture password"
+# Scan history under the original and current paths.
+paths = ['''^((pipelines|connectors)/)?deploy/compose/\.env\.local\.example$''']
+regexTarget = "line"
+regexes = ['''^\s*DOCS_PASSWORD_HASH=''']
+condition = "AND"

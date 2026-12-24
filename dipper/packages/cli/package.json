@@ -1,0 +1,14 @@
+{
+  "name": "@dipper/cli",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "dipper": "./src/main.ts"
+  },
+  "dependencies": {
+    "@dipper/core": "workspace:*",
+    "@dipper/mcp-server": "workspace:*"
+  }
+}

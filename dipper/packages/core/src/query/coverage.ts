@@ -1,0 +1,275 @@
+// Each result's asOf: the time up to which the data it reads is known to be complete. Each cube
+// names the sources it reads. A report's coverage cube must describe the published data,
+// not a more recent load into raw tables (docs/cube-conventions.md#coverage).
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { DIPPER_GROUP } from "../access/access.ts";
+import type { Context } from "../command.ts";
+import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
+import { modelGroups, visibleMeta } from "../cube/request.ts";
+import { readModel } from "../model/model.ts";
+import { CommandError } from "../errors.ts";
+import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
+
+const COVERAGE = "coverage";
+const CoverageMeta = Type.Object({
+  sources: Type.Optional(Type.Array(Type.String())),
+  coverage: Type.Optional(Type.String()),
+});
+const ReferenceMeta = Type.Object({
+  reference: Type.Record(Type.String(), Type.Unknown()),
+});
+
+/** Static reference cubes (calendar, geography) carry no source loads of their own. */
+function isStaticReferenceCube(name: string | undefined, meta: unknown): boolean {
+  return name === "calendar" || Value.Check(ReferenceMeta, meta);
+}
+
+/**
+ * The oldest coverage among the sources the members' cubes read, as an ISO instant. Null when a
+ * cube names no sources or a source's coverage isn't known. Read it before the data, so the data
+ * is at least as complete.
+ */
+export async function coverageOf(
+  context: Context,
+  members: readonly string[],
+): Promise<string | null> {
+  return (await reportCoverage(context, members))?.asOf ?? null;
+}
+
+/** A summary tracks every contributing publication, even when the oldest one stays put. */
+export async function reportCoverage(
+  context: Context,
+  members: readonly string[],
+): Promise<{ asOf: string; publications: string[] } | null> {
+  const reads = await sourcesOf(context, members);
+  if (reads === null) {
+    return null;
+  }
+  const raw = await rawCoverageCubes(context.repoDir);
+  if (raw === undefined || raw.some((name) => reads.has(name))) {
+    return null;
+  }
+  const times = await coverageTimes(context, reads.keys(), "report");
+  const publications: string[] = [];
+  for (const [cube, sources] of reads) {
+    const bySource = times.get(cube);
+    for (const source of sources) {
+      const until = bySource?.get(source);
+      if (typeof until !== "string") {
+        return null;
+      }
+      publications.push(until);
+    }
+  }
+  // The times share one format, so the earliest sorts first.
+  const asOf = publications.toSorted()[0];
+  return asOf === undefined ? null : { asOf, publications };
+}
+
+/** Older generated cubes also point straight at this relation. It is evidence
+ * for freshness.list, not for any reporting table built from those sources. */
+const RAW_COVERAGE_TABLE = /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu;
+const RAW_COVERAGE_SQL = /\b"?pipelines"?\s*\.\s*"?coverage"?\b/iu;
+
+async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
+  try {
+    const model = await readModel(repoDir);
+    return model
+      .filter(
+        ({ cube }) =>
+          RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") ||
+          RAW_COVERAGE_SQL.test(cube.sql ?? ""),
+      )
+      .map(({ cube }) => cube.name);
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "invalid_file") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** Only rows read after the evidence may carry its time. A cached result may
+ * have been computed before publication, even with up-to-date refresh keys. */
+export function afterCoverage<T extends Context>(
+  context: T,
+  asOf: string | null,
+): { readonly context: T; readonly asOf: string | null } {
+  const freshRows = { usedRollup: false };
+  return {
+    context: asOf === null ? context : { ...context, cube: { ...context.cube, freshRows } },
+    // A rollup has its own build. Its input cutoffs aren't known, even
+    // when its creation time is later than the publication.
+    get asOf(): string | null {
+      return freshRows.usedRollup ? null : asOf;
+    },
+  };
+}
+
+/** Read independent schedules together, bounding the work even for a whole model. */
+const COVERAGE_BATCH = 4;
+
+async function coverageTimes(
+  context: Context,
+  cubes: Iterable<string>,
+  scope: "source" | "report",
+) {
+  const times = new Map<string, Map<unknown, unknown>>();
+  const names = [...new Set(cubes)];
+  if (names.length === 0) {
+    return times;
+  }
+  const present = await coverageCubes(context, scope);
+  for (let i = 0; i < names.length; i += COVERAGE_BATCH) {
+    const batch = names.slice(i, i + COVERAGE_BATCH);
+    await Promise.all(
+      batch.map(async (cube) => {
+        times.set(cube, await timesIn(context, cube, present));
+      }),
+    );
+  }
+  return times;
+}
+
+/**
+ * The coverage cubes the model has. Only Dipper's own group sees them, so they are looked up as
+ * that group, not as the person.
+ */
+async function coverageCubes(
+  context: Context,
+  scope: "source" | "report",
+): Promise<ReadonlySet<string>> {
+  const meta = await loadMeta(context.cube, [DIPPER_GROUP], context.signal);
+  return new Set(
+    meta.cubes
+      .filter((cube) => scope === "source" || cube.meta?.report_coverage === true)
+      .map((cube) => cube.name),
+  );
+}
+
+/**
+ * Each source's time in the coverage cube named `cube`. A model without that cube provides no
+ * coverage, so every source it would hold is unknown. So is every source of a coverage cube Cube
+ * can't run: Dipper Connectors makes the relation it reads on a source's first publish, and a result with
+ * no known freshness is still a result.
+ */
+async function timesIn(
+  context: Context,
+  cube: string,
+  present: ReadonlySet<string>,
+): Promise<Map<unknown, unknown>> {
+  if (!present.has(cube)) {
+    return new Map();
+  }
+  const source = `${cube}.source`;
+  const completeUntil = `${cube}.complete_until`;
+  try {
+    const freshRows = { usedRollup: false };
+    const { rows } = await loadQuery(
+      { ...context.cube, freshRows },
+      {
+        query: { dimensions: [source, completeUntil] },
+        groups: [DIPPER_GROUP],
+        timezone: "UTC",
+        signal: context.signal,
+        modelGroups: async () => modelGroups(context.repoDir),
+      },
+    );
+    return freshRows.usedRollup
+      ? new Map()
+      : new Map(rows.map((row) => [row[source], row[completeUntil]]));
+  } catch (error) {
+    if (cubeCouldNotRun(error)) {
+      return new Map();
+    }
+    throw error;
+  }
+}
+
+function recordCubeSources(
+  reads: Map<string, Set<string>>,
+  { name, meta }: CubeCoverageMeta,
+): boolean {
+  const { sources = [], coverage = COVERAGE } = Value.Check(CoverageMeta, meta) ? meta : {};
+  if (sources.length === 0) {
+    return isStaticReferenceCube(name, meta);
+  }
+  const needed = reads.get(coverage) ?? new Set<string>();
+  for (const source of sources) {
+    needed.add(source);
+  }
+  reads.set(coverage, needed);
+  return true;
+}
+
+/**
+ * The sources the members' cubes read, by coverage cube. A managed view reads from the cubes on
+ * its published paths. Static reference cubes add no sources. If any other cube is missing or
+ * names no sources, freshness is unknown.
+ */
+async function sourcesOf(
+  context: Context,
+  members: readonly string[],
+): Promise<Map<string, Set<string>> | null> {
+  const meta = await visibleMeta(context);
+  const named = new Map(meta.cubes.map((cube) => [cube.name, cube]));
+  const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
+  const cubes = [...names].map((name) => named.get(name));
+  const views = cubes.flatMap((cube) => (Value.Check(ManagedView, cube) ? [cube.name] : []));
+  const managed = views.length === 0 ? undefined : await viewCoverageMeta(context.repoDir, views);
+  const entries: CubeCoverageMeta[] = cubes.flatMap((cube) =>
+    Value.Check(ManagedView, cube)
+      ? (managed?.get(cube.name) ?? [{ name: cube.name, meta: undefined }])
+      : [{ name: cube?.name, meta: cube?.meta }],
+  );
+  const reads = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    if (!recordCubeSources(reads, entry)) {
+      return null;
+    }
+  }
+  return reads.size === 0 ? null : reads;
+}
+
+/** How far one source is known to be complete, and the cubes the person sees that read it. */
+export interface SourceCoverage {
+  readonly source: string;
+  /** Unset when the source has no row in its coverage cube. */
+  readonly completeUntil?: string;
+  readonly cubes: string[];
+}
+
+/**
+ * Every source the cubes the person's groups see read, by name. A cube the person can't see adds
+ * nothing, so its sources stay unnamed. Each coverage cube is read once.
+ */
+export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
+  const meta = await visibleMeta(context);
+  // Keep using the generated source cube even when every visible report
+  // has opted into a separate, potentially older publication.
+  const live = (await rawCoverageCubes(context.repoDir))?.includes(COVERAGE) === true;
+  const readers = new Map<string, { coverage: string; cubes: string[] }>();
+  for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
+    for (const source of sources) {
+      const cubes = readers.get(source)?.cubes ?? [];
+      cubes.push(name);
+      readers.set(source, { coverage: live ? COVERAGE : coverage, cubes });
+    }
+  }
+  const times = await coverageTimes(
+    context,
+    [...readers.values()].map((reader) => reader.coverage),
+    "source",
+  );
+  return [...readers]
+    .map(([source, { coverage, cubes }]): SourceCoverage => {
+      const until = times.get(coverage)?.get(source);
+      return {
+        source,
+        ...(typeof until === "string" ? { completeUntil: until } : {}),
+        cubes: cubes.toSorted(),
+      };
+    })
+    .toSorted((a, b) => a.source.localeCompare(b.source));
+}

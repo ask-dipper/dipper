@@ -1,0 +1,26 @@
+# For bucket data, use lake-bucket.compose.yaml with the same catalog network.
+# A client's lake that another stack loads, such as Dipper Connectors' development stack with DuckLake,
+# added to compose.yaml by stack/client.sh when the client's .env sets DIPPER_LAKE_VOLUME and
+# DIPPER_LAKE_NETWORK. Both belong to that stack, which must be up first; Dipper only reads them.
+# Cube mounts the lake's data files read-only at /lake/data, where the client's cube.js attaches
+# them, and joins the network where the lake's Postgres catalog answers. The catalog's read-only
+# login is in the client's .env as PGHOST, PGPORT, PGUSER, PGPASSWORD, and PGDATABASE, which Cube
+# gets from stack/cube-settings.sh (concept/data-stack.md#warehouse).
+services:
+  cube:
+    volumes:
+      - type: volume
+        source: lake
+        target: /lake/data
+        read_only: true
+    networks: [default, lake]
+
+volumes:
+  lake:
+    external: true
+    name: ${DIPPER_LAKE_VOLUME:?Set DIPPER_LAKE_VOLUME in the client's .env}
+
+networks:
+  lake:
+    external: true
+    name: ${DIPPER_LAKE_NETWORK:?Set DIPPER_LAKE_NETWORK in the client's .env}

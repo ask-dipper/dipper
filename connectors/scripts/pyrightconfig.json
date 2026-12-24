@@ -1,0 +1,10 @@
+{
+  "include": [".", "../deploy/dagster/smoke-dagster.py"],
+  "exclude": ["lake_*_probe.py"],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "strict",
+  "reportAny": "error",
+  "reportExplicitAny": "error",
+  "reportUnnecessaryTypeIgnoreComment": "error",
+  "reportUnreachable": "error"
+}

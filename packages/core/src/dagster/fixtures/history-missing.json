@@ -1,8 +1,0 @@
-{
-  "data": {
-    "partitionBackfillOrError": {
-      "__typename": "BackfillNotFoundError",
-      "message": "Backfill nope could not be found."
-    }
-  }
-}
