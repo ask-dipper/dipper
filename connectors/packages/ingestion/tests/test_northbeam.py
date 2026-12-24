@@ -77,6 +77,7 @@ class FakeNorthbeam:
     # An answer Northbeam refuses an export with, such as a 422.
     refused: tuple[int, str] | None = None
     header: list[str] = field(default_factory=lambda: list(CSV_FIELDS))
+    line_ending: str = "\n"
     asked: list[requests.PreparedRequest] = field(
         default_factory=list[requests.PreparedRequest]
     )
@@ -135,7 +136,7 @@ class FakeNorthbeam:
 
     def csv(self, n: int) -> str:
         out = io.StringIO()
-        writer = csv.writer(out, lineterminator="\n")
+        writer = csv.writer(out, lineterminator=self.line_ending)
         writer.writerow(self.header)
         for row in self.files[n]:
             writer.writerow([row[name] for name in self.header])
@@ -245,6 +246,25 @@ def test_a_window_exports_its_local_days_and_loads_every_file(
         (date(2026, 11, 2), "a1", "2004.4100000000003", "1.5", ""),
         (date(2026, 11, 2), "a2", "2004.4100000000003", "1.5", ""),
     ]
+
+
+@pytest.mark.parametrize("line_ending", ["\n", "\r\n"])
+def test_a_name_keeps_whatever_characters_it_holds(
+    tmp_path: Path, fake: Fake, monkeypatch: pytest.MonkeyPatch, line_ending: str
+) -> None:
+    # Small pieces, so characters and line endings fall across their edges.
+    monkeypatch.setattr(northbeam, "CHUNK_BYTES", 7)
+    names = ["Fall\nsale", "Fall\u2028sale", "Fall\u0085sale", "Fall\x0b\x1csale"]
+    sales = [
+        sale("2026-11-01", f"a{n}", campaign_name=name) for n, name in enumerate(names)
+    ]
+    fake([sales]).line_ending = line_ending
+
+    _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
+
+    assert rows(
+        tmp_path, "select campaign_name from raw_northbeam.sales order by ad_id"
+    ) == [(name,) for name in names]
 
 
 def test_a_refused_export_names_northbeams_reason(tmp_path: Path, fake: Fake) -> None:

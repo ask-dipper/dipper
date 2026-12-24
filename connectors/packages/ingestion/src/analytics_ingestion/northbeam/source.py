@@ -66,6 +66,7 @@ from analytics_ingestion.northbeam.source_declaration import SETTINGS
 SOURCE = "northbeam"
 BASE_URL = "https://api.northbeam.io/v1/exports/"
 SALES = "sales"
+CHUNK_BYTES = 64 * 1024
 ACCOUNTING_MODES = ("cash", "accrual")
 # Cash and unlimited accrual both use lifetime in the warehouse.
 ATTRIBUTION_WINDOWS = ("1", "7", "30", "infinity")
@@ -379,6 +380,19 @@ def _location(link: str, key: str) -> str:
     return redact(f"{url.scheme}://{host}{url.path}", hidden)
 
 
+def _lines(response: requests.Response) -> Iterator[str]:
+    """The file's lines as it downloads, each with its ending. ``iter_lines``
+    also breaks at characters a campaign's name may hold, such as U+2028, and
+    drops the newline inside a quoted name."""
+    response.encoding = "utf-8"
+    left = ""
+    for chunk in response.iter_content(CHUNK_BYTES, decode_unicode=True):
+        *lines, left = (left + str(chunk)).split("\n")
+        yield from (f"{line}\n" for line in lines)
+    if left:
+        yield left
+
+
 def _rows(
     link: str, between: tuple[date, date], models: Mapping[str, str], key: str
 ) -> Iterator[Row]:
@@ -388,9 +402,7 @@ def _rows(
     first, last = between
     try:
         with Client().session.get(link, stream=True) as response:
-            response.encoding = "utf-8"
-            lines = response.iter_lines(decode_unicode=True)
-            reader = csv.reader(cast(Iterator[str], lines))
+            reader = csv.reader(_lines(response))
             header = next(reader, list[str]())
             if len(header) != len(CSV_FIELDS) or set(header) != set(CSV_FIELDS):
                 missing = sorted(set(CSV_FIELDS) - set(header))
