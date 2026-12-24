@@ -25,7 +25,7 @@ import {
   type Watched,
 } from "./snapshot.ts";
 import { publishedPii } from "./published.ts";
-import { watchedColumns, type WatchedColumn } from "./watched.ts";
+import { columnOf, ColumnYaml, watchedTable, type WatchedColumn } from "./watched.ts";
 
 /** The schema dbt builds a snapshot in, which Dipper Connectors' namespace goes before. */
 export const SNAPSHOT_SCHEMA = "snapshots";
@@ -66,6 +66,7 @@ const Entry = Type.Object({
   name: Type.String(),
   relation: Type.Optional(Type.String()),
   config: Type.Optional(Config),
+  columns: Type.Optional(Type.Unknown()),
 });
 
 const SnapshotFile = Type.Object({ snapshots: Type.Optional(Type.Array(Entry)) });
@@ -79,7 +80,11 @@ interface ProjectSnapshot {
   readonly strategy: unknown;
   /** The schema it names, where it names one. */
   readonly schema: string | undefined;
+  readonly columns: readonly WatchedColumn[];
 }
+
+const columnsIn = (value: unknown): WatchedColumn[] =>
+  Value.Check(Type.Array(ColumnYaml), value) ? value.map(columnOf) : [];
 
 /** Every snapshot the YAML files describe. */
 async function yamlSnapshots(
@@ -89,13 +94,14 @@ async function yamlSnapshots(
   return (await fileTexts(repoDir, files, YAML)).flatMap(({ file, text }) => {
     const value: unknown = parse(text);
     const entries = Value.Check(SnapshotFile, value) ? (value.snapshots ?? []) : [];
-    return entries.map(({ name, relation, config }) => ({
+    return entries.map(({ name, relation, config, columns }) => ({
       name,
       file,
       relation,
       key: config?.unique_key,
       strategy: config?.strategy,
       schema: config?.schema,
+      columns: columnsIn(columns),
     }));
   });
 }
@@ -232,13 +238,15 @@ function columnsOf(described: readonly WatchedColumn[], draft: SnapshotDraft): W
 
 /**
  * The columns with the marks Dipper Connectors publishes: a personal one stays personal, the draft
- * may mark more, and one nothing else decides takes its mark. A personal column the draft leaves
- * out is added, so its description is asked for. Throws naming those the draft says aren't personal.
+ * may mark more, and one nothing else decides takes its mark, unless the published snapshot has it
+ * as personal. A personal column the draft leaves out is added, so its description is asked for.
+ * Throws naming those the draft says aren't personal.
  */
 function withPublished(
   columns: readonly WatchedColumn[],
   draft: SnapshotDraft,
   marks: ReadonlyMap<string, boolean>,
+  before: readonly WatchedColumn[],
 ): WatchedColumn[] {
   const personal = (name: string) => marks.get(name.toLowerCase()) === true;
   const unmarked = (draft.columns ?? []).filter(({ name, pii }) => pii === false && personal(name));
@@ -248,11 +256,14 @@ function withPublished(
       `Dipper Connectors marks these columns of ${relationOf(draft.watches)} as personal data: ${unmarked.map(({ name }) => name).join(", ")}. A snapshot keeps that mark, so leave pii out for them, or give true.`,
     );
   }
+  const kept = new Set(before.flatMap(({ name, pii }) => (pii === true ? [name] : [])));
+  const markOf = (name: string) =>
+    marks.has(name.toLowerCase()) ? personal(name) || kept.has(name) : undefined;
   const named = new Set(columns.map(({ name }) => name.toLowerCase()));
   const leftOut = [...marks.keys()].filter((name) => personal(name) && !named.has(name));
   return [
     ...columns.map((column) => {
-      const pii = personal(column.name) || (column.pii ?? marks.get(column.name.toLowerCase()));
+      const pii = personal(column.name) || (column.pii ?? markOf(column.name));
       return pii === undefined ? column : { ...column, pii };
     }),
     ...leftOut.map((name) => ({ name, pii: true })),
@@ -412,14 +423,18 @@ export async function snapshotFilesOf(
   if ("file" in draft) {
     return sqlFilesOf(repoDir, draft);
   }
-  const [{ snapshots, folders, sql }, described, marks] = await Promise.all([
+  const [{ snapshots, folders, sql }, watched] = await Promise.all([
     projectSnapshots(repoDir),
-    watchedColumns(repoDir, draft.watches),
-    publishedPii(context, draft.watches),
+    watchedTable(repoDir, draft.watches),
   ]);
+  const marks = await publishedPii(context, watched.table);
   await mustBeYaml(repoDir, sql, draft.snapshot);
-  const columns = mustBeDescribed(withPublished(columnsOf(described, draft), draft, marks), draft);
   const published = snapshots.find(({ name }) => name === draft.snapshot);
+  const merged = columnsOf(watched.columns, draft);
+  const columns = mustBeDescribed(
+    withPublished(merged, draft, marks, published?.columns ?? []),
+    draft,
+  );
   if (published !== undefined) {
     mustKeepHistory(published, draft);
   }

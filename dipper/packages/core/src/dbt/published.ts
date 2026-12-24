@@ -3,7 +3,6 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
-import type { Watched } from "./snapshot.ts";
 
 /** The published staging tables, or undefined without a contract Dipper can read, such as an old one. */
 async function stagingOf({ sources }: Pick<Context, "sources">): Promise<Staging | undefined> {
@@ -21,17 +20,20 @@ async function stagingOf({ sources }: Pick<Context, "sources">): Promise<Staging
 }
 
 /**
- * Whether each column of the watched table holds personal data, by lowercase name. It lacks a
+ * Whether each column of the table holds personal data, by lowercase name. It lacks a
  * column whose mark isn't published: any of a table that isn't Dipper Connectors', or of a toolkit
  * from before it published marks.
  */
 export async function publishedPii(
   context: Pick<Context, "sources">,
-  watched: Watched,
+  table: string,
 ): Promise<ReadonlyMap<string, boolean>> {
-  const table = "ref" in watched ? watched.ref : watched.table;
   const staging = await stagingOf(context);
-  const columns = Object.values(staging?.by_source ?? {}).flatMap((tables) => tables[table] ?? []);
+  const columns = Object.values(staging?.by_source ?? {}).flatMap((tables) =>
+    Object.entries(tables).flatMap(([name, listed]) =>
+      name.toLowerCase() === table.toLowerCase() ? listed : [],
+    ),
+  );
   return new Map(
     columns.flatMap(({ name, pii }) => (pii === undefined ? [] : [[name.toLowerCase(), pii]])),
   );

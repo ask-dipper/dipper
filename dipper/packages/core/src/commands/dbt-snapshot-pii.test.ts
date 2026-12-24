@@ -142,6 +142,44 @@ describe("a snapshot that watches a staging table", () => {
     );
   });
 
+  it("keeps the marks of a source declared under another name", async () => {
+    const context = await publishing(MARKED);
+    await write(
+      context.repoDir,
+      "transform/models/_staging.yml",
+      `sources:\n  - name: staging\n    tables:\n      - name: customers\n        identifier: ${TABLE.toUpperCase()}\n`,
+    );
+    const others = [described("customer_id"), described("state")];
+    const watches = { source: "staging", table: "customers" };
+    expect(await drafting(context, [...others, described("email", false)], watches)).toMatchObject(
+      refused(/as personal data: email\./u),
+    );
+    expect(await drafting(context, [...others, described("email")], watches)).toMatchObject(
+      marks({ customer_id: false, state: false, email: true }),
+    );
+  });
+
+  it("keeps a column the published snapshot marks as personal, unless the draft says otherwise", async () => {
+    const context = await publishing(MARKED);
+    const published = `snapshots:
+  - name: customers_history
+    relation: ref('${TABLE}')
+    config: { unique_key: customer_id, strategy: check }
+    columns:
+      - { name: state, config: { meta: { pii: true } } }
+`;
+    await write(context.repoDir, "transform/snapshots/customers_history.yml", published);
+    const others = [described("customer_id"), described("email")];
+    const changed = (state: boolean) => {
+      const { result } = marks({ customer_id: false, email: true, state });
+      return { ok: true, result: { ...result, changes: true } };
+    };
+    expect(await drafting(context, [...others, described("state")])).toMatchObject(changed(true));
+    expect(await drafting(context, [...others, described("state", false)])).toMatchObject(
+      changed(false),
+    );
+  });
+
   it("asks for every decision where the toolkit publishes no mark", async () => {
     const context = await publishing(UNMARKED);
     const others = [described("customer_id", false), described("state", false)];

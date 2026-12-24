@@ -7,7 +7,7 @@ import { readMarts } from "../marts/dbt.ts";
 import { sourceText } from "../pipes/declaration.ts";
 import { readDeclaredSources } from "../sources/declared.ts";
 import { declaredSources } from "./source-definitions.ts";
-import { watchedColumns } from "./watched.ts";
+import { watchedTable } from "./watched.ts";
 
 test("models, source listings and snapshots agree on a pipe's columns and personal data after edits", async () => {
   const repo = await tempFolder();
@@ -34,12 +34,15 @@ test("models, source listings and snapshots agree on a pipe's columns and person
   expect(fields?.at(-1)).toEqual({ name: "field_95", type: "varchar", pii: true });
   expect((await readMarts(repo))[0]?.columns.at(-1)?.pii).toBe(true);
   const target = { source: "shop", table: "orders" };
-  expect((await watchedColumns(repo, target)).at(-1)).toEqual({ name: "field_95", pii: true });
+  expect((await watchedTable(repo, target)).columns.at(-1)).toEqual({
+    name: "field_95",
+    pii: true,
+  });
 
   // A change in the same file must retain hand-written models and column settings.
   const edited = `${generated.replace("pii: false", "pii: true # personal")}models:\n  - name: manual\n`;
   await writeFile(join(repo, file), edited);
-  expect((await watchedColumns(repo, target))[0]).toEqual({ name: "field_0", pii: true });
+  expect((await watchedTable(repo, target)).columns[0]).toEqual({ name: "field_0", pii: true });
   const [manual, staging] = await readMarts(repo);
   expect(manual?.name).toBe("manual");
   expect(staging?.columns[0]?.pii).toBe(true);
