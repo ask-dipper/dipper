@@ -3,12 +3,12 @@
 // `sparkline: true` its own dataset split by date, under sparklineRead's name. So is the dataset a
 // KPI's `compare` names. Successful results are cached; failures can be retried.
 import {
-  compareDataset,
   custom,
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
   inlineMetricDatasets,
+  kpi,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -61,7 +61,8 @@ function readsOf(component: Component): string[] {
       ...mapChart.layers(component).map(({ component: layer }) => layer.dataset),
     ];
   }
-  const more = [sparklineRead(component), compareDataset(component)];
+  const compared = kpi.is(component) ? component.compare?.dataset : undefined;
+  const more = [sparklineRead(component), compared];
   return [component.dataset, ...more.filter((name) => name !== undefined)];
 }
 

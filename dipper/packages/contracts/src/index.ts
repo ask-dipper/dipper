@@ -85,7 +85,6 @@ export {
 } from "./apps/kinds/index.ts";
 export {
   TRENDED_KPI,
-  compareDataset,
   compareSource,
   comparedValue,
   kpi,

@@ -32,6 +32,7 @@ function customReads({ dataset, also = [] }: CustomComponent): Read[] {
   ];
 }
 
+/** Every dataset the component names, and where: the one list of them. */
 export function cardReads(component: Component): Read[] {
   if (driverTree.is(component)) {
     return walkDriverNodes(component.root).map(({ node, path }) => ({

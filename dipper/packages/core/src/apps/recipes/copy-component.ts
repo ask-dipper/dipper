@@ -2,7 +2,6 @@
 // derived datasets and its inputs, giving a new name to anything the target app already uses for
 // something else. The browser draws the copy from the same plan before the server saves it.
 import {
-  compareDataset,
   datasetInputs,
   isDerived,
   mapChart,
@@ -10,7 +9,6 @@ import {
   readsDataset,
   rewriteDerivedSql,
   series,
-  sparklineSource,
   upstreamTables,
   type App,
   type AppOp,
@@ -18,6 +16,7 @@ import {
   type DerivedDataset,
   type MapComponent,
 } from "@dipper/contracts";
+import { cardReads } from "../filter-sources.ts";
 import { freeName, renameInputs } from "../rename-inputs.ts";
 import { placedComponents } from "../tree.ts";
 
@@ -41,22 +40,6 @@ const NOT_COPYABLE: ReadonlySet<Component["type"]> = new Set([
 /** Whether another app can take a live copy of the component. */
 export const isCopyableComponent = (component: Component): component is CopyableComponent =>
   !NOT_COPYABLE.has(component.type) && !placeholder.is(component);
-
-function rootDatasetsOf(component: Component): string[] {
-  if (!readsDataset(component)) {
-    return [];
-  }
-  const layers = mapChart.is(component)
-    ? mapChart.layers(component).map(({ component: layer }) => layer.dataset)
-    : [];
-  const names = [
-    component.dataset,
-    ...layers,
-    sparklineSource(component)?.dataset,
-    compareDataset(component),
-  ];
-  return [...new Set(names.filter((name): name is string => name !== undefined))];
-}
 
 /**
  * The tables a derived dataset's SQL reads, and whether two of them are one dataset. The copy names
@@ -86,7 +69,9 @@ function collectDatasets(
       }
     }
   };
-  rootDatasetsOf(component).forEach(need);
+  for (const { name } of cardReads(component)) {
+    need(name);
+  }
   // Every dataset is declared below the ones it reads.
   return Object.keys(sourceDatasets).filter((name) => needed.has(name));
 }
