@@ -101,9 +101,10 @@ describe("a draft its own publish left behind", () => {
     const refused = await run("app.publish").catch(String);
     expect(refused).not.toMatchObject({ ok: true });
     await rm(lock);
-    await git(repo.repoDir, ["checkout", "HEAD", "--", "apps/crm"]);
     expect((await repo.drafts.get("crm")).draft?.sent).toBeDefined();
     expect((await view()).changes).toHaveLength(1);
+    await edit("three");
+    expect((await repo.drafts.get("crm")).draft?.sent).toBeUndefined();
     expect(await run("app.publish")).toMatchObject({ ok: true });
   });
 });
