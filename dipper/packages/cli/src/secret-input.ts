@@ -88,7 +88,7 @@ const SECRETS = new Map<string, SecretCommand>([
 export const takesSecret = (name: string): boolean => SECRETS.has(name);
 
 /** Where the secret is asked for. A script has no terminal to type it at. */
-function terminalOf(name: string, { streams, prompt, err }: Output): Terminal {
+function terminalOf(name: string, { streams, prompt, err, env }: Output): Terminal {
   const input = streams?.input;
   if (input === undefined || !isTerminal(input)) {
     throw new CallError(
@@ -96,7 +96,7 @@ function terminalOf(name: string, { streams, prompt, err }: Output): Terminal {
       `Run ${name} in a terminal to type the key, or give the whole input with --input-file.`,
     );
   }
-  return { input, show: prompt ?? err };
+  return { input, show: prompt ?? err, home: env?.["HOME"] };
 }
 
 /** The input to send: as given when it holds its secret, and otherwise with what the person types. */

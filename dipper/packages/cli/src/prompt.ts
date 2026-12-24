@@ -7,6 +7,7 @@ import { CallError } from "./io.ts";
 /** A terminal a person types at. */
 export interface Terminal {
   readonly input: Readable;
+  readonly home?: string | undefined;
   /** Where the question is shown: stderr, so stdout holds only the result. */
   readonly show: (text: string) => void;
 }

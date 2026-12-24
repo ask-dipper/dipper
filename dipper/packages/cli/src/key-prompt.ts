@@ -1,6 +1,8 @@
 // source.key.set at a terminal: asks for the key's fields one by one, hidden, then says where the
 // key goes, as the form in the app does (concept/connectors.md#the-key).
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { KeyForm, displayedHosts } from "@dipper/core/browser";
 import { readOf, type Caller, type Fields } from "./caller.ts";
 import { CallError } from "./io.ts";
@@ -8,19 +10,25 @@ import { ask, confirmSave, type Terminal } from "./prompt.ts";
 
 type Field = KeyForm["fields"][number];
 
+/** Accept a pasted or dragged filename without ever running it through a shell. */
+function keyPath(typed: string, home = homedir()): string {
+  const path = typed.replace(/^(['"])(.*)\1$/u, "$2").replaceAll("\\ ", " ");
+  return path.startsWith("~/") ? join(home, path.slice(2)) : path;
+}
+
 /** A JSON key spans lines, so it is read from the file it was downloaded as. */
 function jsonFile(path: string): string {
   let text;
   try {
-    text = readFileSync(path.trim(), "utf8");
+    text = readFileSync(path, "utf8");
     JSON.parse(text);
   } catch (error) {
-    // A parser's message quotes the key.
+    // Even the filename may be a key the person pasted by mistake.
     throw new CallError(
       "invalid_input",
       error instanceof SyntaxError
-        ? `${path.trim()} isn't a JSON file.`
-        : `Couldn't read ${path.trim()}.`,
+        ? "The key file isn't valid JSON."
+        : "Couldn't read the key file. Give the path to the JSON file, not its contents.",
     );
   }
   return text;
@@ -33,9 +41,9 @@ async function valueOf(field: Field, terminal: Terminal): Promise<string | undef
   for (;;) {
     const typed = (await ask(terminal, `${what}: `)).trim();
     // The terminal shows nothing typed, so say what wasn't secret.
-    terminal.show(secret && kind !== "json" ? "\n" : `${typed}\n`);
+    terminal.show(secret || kind === "json" ? "\n" : `${typed}\n`);
     if (typed !== "") {
-      return kind === "json" ? jsonFile(typed) : typed;
+      return kind === "json" ? jsonFile(keyPath(typed, terminal.home)) : typed;
     }
     if (!required) {
       return undefined;

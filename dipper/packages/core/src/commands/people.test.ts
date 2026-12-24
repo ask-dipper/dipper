@@ -49,6 +49,16 @@ describe("whoami", () => {
     expect(reply.ok && reply.result).not.toHaveProperty("name");
   });
 
+  it("masks workspace emails for a viewer without pii on model surfaces", async () => {
+    const surfaces: Surface[] = [{ name: "chat" }, { name: "mcp" }];
+    for (const surface of surfaces) {
+      expect(await runCommand("whoami", {}, contextAs("sam@acme.com", { surface }))).toMatchObject({
+        ok: true,
+        result: { email: "[email]", role: "viewer", admins: ["[email]", "[email]"] },
+      });
+    }
+  });
+
   it("says when the connection only reads", async () => {
     const surfaces: Surface[] = [{ name: "web", via: "token" }, { name: "mcp" }];
     for (const surface of surfaces) {

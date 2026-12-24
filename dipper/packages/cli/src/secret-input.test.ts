@@ -55,7 +55,7 @@ async function person(results: Readonly<Record<string, object>>) {
       ]),
     ),
   );
-  const { run } = await laptop({ DIPPER_HOST_URL: host.url, DIPPER_TOKEN: "t" });
+  const { run, home } = await laptop({ DIPPER_HOST_URL: host.url, DIPPER_TOKEN: "t" });
   const type = async (args: readonly string[], answers: readonly string[]) => {
     const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => input });
     const shown: string[] = [];
@@ -73,16 +73,16 @@ async function person(results: Readonly<Record<string, object>>) {
     });
     return { ...result, shown: shown.join("") };
   };
-  return { host, run, type };
+  return { host, run, type, home };
 }
 
 async function shop(form: object = FORM) {
-  const { host, run, type } = await person({
+  const { host, run, type, home } = await person({
     "source.key.form": form,
     "source.key.set": { source: "shopify", key: { set: true } },
   });
   const args = ["source.key.set", '{"source":"shopify"}'];
-  return { host, run, type: async (answers: readonly string[]) => type(args, answers) };
+  return { host, run, home, type: async (answers: readonly string[]) => type(args, answers) };
 }
 
 test("asks for each field, shows where the key goes, and never shows a secret", async () => {
@@ -110,14 +110,19 @@ test("anything but yes saves nothing", async () => {
 test("reads a JSON key from its file", async () => {
   const [, , , ...none] = FORM.fields;
   const account = { ...FORM.fields[1], name: "account", kind: "json" };
-  const { host, type } = await shop({
+  const { host, type, home } = await shop({
     ...FORM,
     hosts: ["googleapis.com"],
     fields: [account, ...none],
   });
-  const file = join(await mkdtemp(join(tmpdir(), "dipper-key-")), "key.json");
+  const file = join(home, "my key.json");
   await writeFile(file, '{"private_key":"k"}');
-  expect((await type([file, "y"])).code).toBe(0);
+  for (const path of [file, `'${file}'`, '"~/my key.json"', "~/my\\ key.json"]) {
+    expect((await type([path, "y"])).code).toBe(0);
+  }
+  const pasted = await type(['{"private_key":"never-print-this"}']);
+  expect(pasted.code).toBe(1);
+  expect(pasted.err + pasted.shown + pasted.out).not.toContain("never-print-this");
   expect(host.got.at(-1)?.body).toMatchObject({ values: { account: '{"private_key":"k"}' } });
 });
 
