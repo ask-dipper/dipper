@@ -10,6 +10,7 @@ import pytest
 import requests
 from analytics_client_config import CONNECTORS
 from dlt.extract.exceptions import ResourceExtractionError
+from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.ga4 import source as ga4
 from analytics_ingestion.google_ads import source as google
@@ -26,6 +27,7 @@ from tests.source_environment import (
     VERACORE_HOST,
     write_settings,
 )
+from tests.test_northbeam import FakeNorthbeam, sale
 from tests.veracore_fakes import environment
 
 VALUE = "made+up/for-tests=="
@@ -49,8 +51,25 @@ def _reply(body: object, status: int = 400) -> requests.Response:
 def _safe(problem: Exception) -> None:
     text = str(problem)
     assert "Denied" in text
-    assert VALUE not in text
-    assert quote_plus(VALUE) not in text
+    _safe_chain(problem)
+
+
+def _safe_chain(problem: BaseException) -> None:
+    pending = [problem]
+    seen: set[BaseException] = set()
+    while pending:
+        error = pending.pop()
+        if error in seen:
+            continue
+        seen.add(error)
+        assert VALUE not in str(error)
+        assert VALUE.replace("/", r"\/") not in str(error)
+        assert quote_plus(VALUE) not in str(error)
+        pending.extend(
+            linked
+            for linked in (error.__context__, error.__cause__)
+            if linked is not None
+        )
 
 
 def test_meta_error_keeps_its_code_and_masks_a_bearer_token() -> None:
@@ -136,16 +155,86 @@ def test_ga4_masks_a_bearer_token() -> None:
     _safe(caught.value)
 
 
+def test_klaviyo_hides_the_key_in_the_http_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def send(
+        _: HTTPAdapter, request: requests.PreparedRequest, **__: object
+    ) -> requests.Response:
+        response = _reply({}, 403)
+        response.request = request
+        response.reason = ECHO
+        return response
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+    with pytest.raises(requests.HTTPError, match="403") as caught:
+        _ = list(klaviyo.documents(klaviyo.rest_client(VALUE), "events"))
+    _safe(caught.value)
+
+
+def _northbeam_failure(tmp_path: Path, match: str) -> ResourceExtractionError:
+    settings = {**SETTINGS["northbeam"], "api_key": VALUE}
+    env = write_settings(tmp_path, {"northbeam": settings})
+    day = date(2026, 1, 1)
+    with pytest.raises(ResourceExtractionError, match=match) as caught:
+        _ = list(northbeam.read(env, (day, day)))
+    return caught.value
+
+
 def test_northbeam_masks_its_api_key(
     throttled_adapter: ThrottledAdapter, tmp_path: Path
 ) -> None:
-    settings = {**SETTINGS["northbeam"], "api_key": VALUE}
-    env = write_settings(tmp_path, {"northbeam": settings})
-    _ = throttled_adapter("api.northbeam.io", json.dumps({"detail": ECHO}), [401])
-    day = date(2026, 1, 1)
-    with pytest.raises(ResourceExtractionError, match="HTTP 401") as caught:
-        _ = list(northbeam.read(env, (day, day)))
-    _safe(caught.value)
+    body = json.dumps({"detail": ECHO}).replace("/", r"\/")
+    _ = throttled_adapter("api.northbeam.io", body, [401])
+    _safe(_northbeam_failure(tmp_path, "HTTP 401"))
+
+
+def test_northbeam_masks_the_key_in_a_failed_poll(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ = FakeNorthbeam([[]], status={"error": ECHO}, pending=0).install(monkeypatch)
+    _safe(_northbeam_failure(tmp_path, "export-1 ended"))
+
+
+def test_northbeam_masks_the_export_id_on_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(northbeam, "EXPORT_TIMEOUT_SECONDS", -1)
+    _ = FakeNorthbeam([[]], export_id=quote_plus(VALUE)).install(monkeypatch)
+    _safe_chain(_northbeam_failure(tmp_path, "not ready"))
+
+
+@pytest.mark.parametrize("status", [200, 403])
+def test_northbeam_never_echoes_a_signed_query(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, status: int
+) -> None:
+    _ = FakeNorthbeam(
+        [[]], file_status=status, signature=quote_plus(VALUE), header=[ECHO], pending=0
+    ).install(monkeypatch)
+    error = _northbeam_failure(tmp_path, "sales-0.csv")
+    _safe_chain(error)
+    assert f"HTTP {status}" in str(error)
+
+
+@pytest.mark.parametrize("field", ["date", "attribution_model"])
+def test_northbeam_never_echoes_invalid_file_data(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, field: str
+) -> None:
+    row = sale("2026-01-01")
+    row[field] = ECHO
+    _ = FakeNorthbeam([[row]], signature=quote_plus(VALUE), pending=0).install(
+        monkeypatch
+    )
+    _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
+
+
+def test_northbeam_hides_the_signed_query_on_transport_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ = FakeNorthbeam(
+        [[]], signature=quote_plus(VALUE), transport_error=True, pending=0
+    ).install(monkeypatch)
+    _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
 
 
 def test_every_connector_accounts_for_provider_diagnostics() -> None:
@@ -158,6 +247,8 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "tiktok_ads": test_tiktok_masks_its_access_token_header_on_a_200_error,
         "veracore": test_veracore_masks_an_issued_token_in_api_and_report_errors,
     }
+    # Exemptions cover error bodies only. A default dlt/requests HTTP error
+    # hides the body but can still include the HTTP reason and request URL.
     without_diagnostics = {
         # SQL drivers, not HTTP responses.
         "bigquery",

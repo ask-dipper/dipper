@@ -14,8 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
-- GA4 and Northbeam mask credentials repeated in provider error messages.
-  No upgrade step.
+- Fix: GA4 and Northbeam mask credentials repeated in provider errors.
+  Northbeam, Klaviyo and TikTok Ads no longer retain unmasked HTTP errors
+  in exception chains. Upgrade step: none.
 
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands

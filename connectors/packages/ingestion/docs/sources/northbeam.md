@@ -63,7 +63,8 @@ skips the deduplicating window function, which a long reread of these
 wide rows may not fit in memory for. Any caller loads it with
 `kit.windowed.load(windowed(zone), env, (start, end), tables)`; it imports no
 orchestrator and keeps no cursor. Errors name a file's path, never its
-signed query.
+signed query. If a file has an unexpected header, date or attribution model,
+the error says what the source expected without quoting the file contents.
 
 ## Restatements and deletes
 

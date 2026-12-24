@@ -156,7 +156,8 @@ tables, such as segment membership once a week and events every hour.
 ## Settings
 
 A Klaviyo error can include details about the request. Ingestion masks the
-private API key in those details and omits it when displaying settings.
+private API key in those details and in the HTTP reason, without chaining
+the original HTTP error. It also omits the key when displaying settings.
 
 In `client.yaml`, under `sources.klaviyo`:
 

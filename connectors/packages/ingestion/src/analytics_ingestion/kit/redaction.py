@@ -4,7 +4,7 @@ import json
 from collections.abc import Sequence
 from urllib.parse import quote, quote_plus
 
-from requests import PreparedRequest, Request
+from requests import HTTPError, PreparedRequest, Request
 
 
 def _spellings(secrets: Sequence[str]) -> list[str]:
@@ -16,6 +16,7 @@ def _spellings(secrets: Sequence[str]) -> list[str]:
         for spelling in (
             secret,
             json.dumps(secret)[1:-1],
+            json.dumps(secret)[1:-1].replace("/", r"\/"),
             json.dumps(secret, ensure_ascii=False)[1:-1],
             quote(secret),
             quote(secret, safe=""),
@@ -53,3 +54,9 @@ def redact_request(message: str, request: PreparedRequest | Request | None) -> s
         if name.lower() == "authorization":
             hidden.append(text.partition(" ")[2].strip())
     return redact(message, hidden)
+
+
+def redacted_http_error(error: HTTPError, message: str) -> HTTPError:
+    """Raise the result *after* the except block: even ``from None`` keeps
+    the unmasked original as ``__context__``. Retain the response for retries."""
+    return HTTPError(redact_request(message, error.request), response=error.response)

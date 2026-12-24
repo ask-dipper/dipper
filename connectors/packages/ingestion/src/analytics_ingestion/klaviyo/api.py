@@ -26,7 +26,7 @@ from requests import HTTPError
 
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.parse import json_object
-from analytics_ingestion.kit.redaction import redact_request
+from analytics_ingestion.kit.redaction import redacted_http_error
 from analytics_ingestion.kit.runtime import read_settings
 from analytics_ingestion.kit.schema import DECLARED_ONLY
 from analytics_ingestion.kit.settings_file import text_value
@@ -131,8 +131,10 @@ def documents(
         if unfinished:
             raise ValueError("Klaviyo pagination ended before the last page")
     except HTTPError as error:
-        message = redact_request(_explained(error), error.request)
-        raise HTTPError(message, response=error.response) from None
+        problem = redacted_http_error(error, _explained(error))
+    else:
+        return
+    raise problem
 
 
 def more_pages(document: Mapping[str, object]) -> bool:
