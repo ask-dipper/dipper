@@ -31,8 +31,8 @@ snapshots, exactly as a [BigQuery connection's](bigquery.md#connections):
 
 - **Windowed**: it names a `window_column` and a `primary_key`. A load of
   `[start, end)` reads `where <window_column> >= start and <window_column> <
-  end` and merges the rows on the primary key, so reading a window twice is
-  harmless. Its `<table>_keys` snapshot reads each distinct primary key,
+  end` and merges the rows on the primary key.
+  Its `<table>_keys` snapshot reads each distinct primary key,
   once, and prunes the windowed table (`kit.prune`), so a row deleted at the
   source leaves raw at the next read of its keys, unless its window column
   is at or after that read's start. A keys read scans every key the table
@@ -66,12 +66,14 @@ sources:
         pageviews: {window_column: time, primary_key: [event_id]}
 ```
 
-A windowed table keeps one row per primary key, so the key must name each
-row, or rows that share it collapse into one. Check it in Snowflake first:
-`count(*)` should equal `count(distinct <key columns>)`. Heap's
-`shopify_events_placed_order`, for one, records an order under two sessions
-about one time in ten, so its key is `[session_id, event_id]`, not
-`event_id` alone.
+Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
+windows. Group by the candidate key and inspect repeated groups. If a line
+can ship in parts, `[order_id, line_id]` can collapse distinct shipments;
+include `shipment_id` when it identifies each shipment of that line. A row
+number can change on replay, and taking the latest row can lose a shipment.
+
+In the Heap share, `shopify_events_placed_order` can record an order under
+two sessions. Use `[session_id, event_id]`, not `event_id` alone.
 
 Table names are lowercase, as `client.yaml` requires; Snowflake stores
 unquoted names uppercase, and the driver matches either. A table created with
@@ -88,8 +90,6 @@ connector. It names everything the connection owns:
 | Raw schema | `raw_snowflake_<name>`; each table loads under its source name |
 | Local raw file | `<state root>/snowflake_<name>/local/snowflake_<name>.duckdb` ([ADR 0029](../../../../docs/adrs/0029-load-every-source-into-local-duckdb.md)) |
 | Dagster | one asset per table, `raw/snowflake/<name>/<table>`; job `snowflake_<name>_load`; schedule `snowflake_<name>_refresh_schedule` |
-
-Check the [actual row identity](../sql-keys.md) before enabling merge or pruning.
 
 ## Windows
 

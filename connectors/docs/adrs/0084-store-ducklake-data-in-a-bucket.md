@@ -65,6 +65,12 @@ dbt project. Elapsed times include the run launch and status polling.
 | Operator workstation | Local Docker volume | 15 s | 20 s |
 | Operator workstation | rclone S3 fixture on the Docker network | 22 s | 23 s |
 
-The stand-in exercises protocol compatibility. Regional provider timings
-and enforcement of the provider's read-only policy are tracked in
-[Pipelines #298](https://github.com/ask-dipper/pipelines/issues/298).
+The rclone fixture tests S3 protocol compatibility only.
+
+## Addendum: 2026-12-23
+
+We did not run the timing trials or reader and writer permission checks
+against a regional S3 bucket and do not plan to run them. We do not know how
+load and dbt build times there compare with local disk. We also have not
+verified that the reader can list and read objects but cannot put or delete
+them, or that the writer can create and delete objects under the test prefix.

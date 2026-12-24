@@ -14,8 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- The BigQuery and Snowflake guides show how to [check a merge key](packages/ingestion/docs/sql-keys.md)
+  before it collapses distinct shipments into one row. Upgrade step: none.
+
 - Fix: Dagster now passes `DAGSTER_HOME` and `ANALYTICS_MIGRATION_STATUS_FILE` only
   through the launcher, without copying them into run metadata. Upgrade step: none.
+
 - The standard connector library is now Dipper Connectors. Upgrade step:
   [Move local settings](docs/development.md#update-an-existing-checkout) and run commands
   in `connectors/` instead of `pipelines/`. Update automation to use `connectors.yml`,
@@ -27,6 +31,10 @@ first whether an upgrade needs any step.
   (`startable_jobs.role_values`), every role a schedule can have
   (`schedule_tags.role_values`), and the metadata labels that a run of
   `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
+
+- Fix: the guides name the host tools that `scripts/platform` already needed.
+  Contributors who run `check` need Python 3.12 or newer (the guides said
+  3.10, where `check` fails) and `uv` or `pipx`. Upgrade step: none.
 
 ## 8.2.0
 
