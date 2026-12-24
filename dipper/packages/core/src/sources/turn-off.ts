@@ -13,10 +13,11 @@ import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach, reloadUntilGone, type FindLoad } from "../loads/reload.ts";
+import { stripComments } from "../dbt/sql.ts";
 import { declaredRelations } from "../dbt/watched.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { mapModelSql } from "../marts/dbt.ts";
-import { readsOf, withoutComments } from "../marts/feeds.ts";
+import { readsOf } from "../marts/feeds.ts";
 import { declaredFile, declaredNameOf } from "./dbt-source.ts";
 import {
   blockText,
@@ -70,7 +71,7 @@ export async function readModels(repoDir: string, label: string): Promise<Model[
       name: model,
       reads: [...models, ...sources.map((each) => each.split(".").at(-1) ?? "")],
       sources: sources.map((each) => each.split(".")[0] ?? ""),
-      guarded: guard.test(withoutComments(sql)),
+      guarded: guard.test(stripComments(sql)),
     };
   });
 }
