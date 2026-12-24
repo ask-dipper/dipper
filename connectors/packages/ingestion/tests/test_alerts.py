@@ -19,6 +19,7 @@ from dagster._core.remote_origin import (
 )
 
 from analytics_ingestion.client import ClientConfig
+from analytics_ingestion.defs import alerts
 from analytics_ingestion.defs.alerts import (
     SENSOR_NAME,
     RunFailure,
@@ -183,14 +184,19 @@ def test_sensor_alerts_on_runs_in_other_code_locations(
 
 
 class Webhook(BaseHTTPRequestHandler):
-    status = 200
+    # One answer per request; the last one repeats.
+    statuses: tuple[int, ...] = (200,)
+    retry_after: str | None = None
     received: list[object] = []
 
     def do_POST(self) -> None:
         length = int(self.headers["Content-Length"])
         body = cast(object, json.loads(self.rfile.read(length)))
+        answer = min(len(Webhook.received), len(Webhook.statuses) - 1)
         Webhook.received.append(body)
-        self.send_response(Webhook.status)
+        self.send_response(Webhook.statuses[answer])
+        if Webhook.retry_after is not None:
+            self.send_header("Retry-After", Webhook.retry_after)
         self.end_headers()
 
     def log_message(self, format: str, *args: object) -> None:
@@ -198,8 +204,9 @@ class Webhook(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def local_webhook(status: int) -> Generator[str]:
-    Webhook.status, Webhook.received = status, []
+def local_webhook(*statuses: int, retry_after: str | None = None) -> Generator[str]:
+    Webhook.statuses, Webhook.received = statuses, []
+    Webhook.retry_after = retry_after
     server = HTTPServer(("127.0.0.1", 0), Webhook)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -208,6 +215,42 @@ def local_webhook(status: int) -> Generator[str]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The waits between attempts, which no test sits out."""
+    asked: list[float] = []
+    monkeypatch.setattr(alerts, "sleep", asked.append)
+    return asked
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_post_tries_again_after_a_passing_failure(
+    waits: list[float], status: int
+) -> None:
+    with local_webhook(status, 200, retry_after="2") as url:
+        post_to_slack(url, "Dagster run failed: x")
+    assert len(Webhook.received) == 2
+    assert waits == [2]
+
+
+def test_post_gives_up_after_three_attempts(waits: list[float]) -> None:
+    with local_webhook(503) as url, pytest.raises(RuntimeError, match="HTTP 503"):
+        post_to_slack(url, "Dagster run failed: x")
+    assert len(Webhook.received) == 3
+    assert len(waits) == 2
+
+
+def test_post_does_not_wait_longer_than_a_sensor_tick_allows(
+    waits: list[float],
+) -> None:
+    with (
+        local_webhook(429, 200, retry_after="60") as url,
+        pytest.raises(RuntimeError, match="HTTP 429"),
+    ):
+        post_to_slack(url, "Dagster run failed: x")
+    assert waits == []
 
 
 def test_post_sends_the_message_as_slack_json() -> None:
@@ -222,6 +265,7 @@ def test_post_raises_on_a_rejected_message_without_the_url() -> None:
         pytest.raises(RuntimeError, match="HTTP 404") as error,
     ):
         post_to_slack(url, "Dagster run failed: x")
+    assert len(Webhook.received) == 1, "Slack would refuse it again"
     assert "fixture-secret" not in str(error.value)
 
 
@@ -231,4 +275,5 @@ def test_post_raises_when_slack_is_unreachable_without_the_url() -> None:
     with pytest.raises(RuntimeError, match="request failed") as error:
         post_to_slack(url, "Dagster run failed: x")
     assert "fixture-secret" not in str(error.value)
-    assert error.value.__cause__ is None and error.value.__suppress_context__
+    # The original error names the URL, so nothing may chain to it.
+    assert error.value.__cause__ is None and error.value.__context__ is None
