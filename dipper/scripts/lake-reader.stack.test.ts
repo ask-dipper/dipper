@@ -11,7 +11,8 @@ import { expect, it, onTestFinished } from "bun:test";
 import { tempFolder } from "./test/temp-folder.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const CUBE = "cubejs/cube:v1.8.15";
+const CUBE =
+  "cubejs/cube:v1.8.15@sha256:b2161ee2b24623a9867af34961cbed01d21ac2059f053dc1aa6d758540459603";
 // The one compose.yaml runs.
 const POSTGRES =
   "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328";
