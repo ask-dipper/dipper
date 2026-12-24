@@ -3,8 +3,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { DraftView, type AppDraftStore } from "../apps/drafts/schema.ts";
+import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
@@ -101,5 +103,33 @@ describe("a draft its own publish left behind", () => {
     expect((await repo.drafts.get("crm")).draft?.sent).toBeDefined();
     expect((await view()).changes).toHaveLength(1);
     expect(await run("app.publish")).toMatchObject({ ok: true });
+  });
+});
+
+describe("scratch rows that can't be cleared", () => {
+  const away: CustomAppStateStore = {
+    ...memoryCustomState(),
+    clearDraftScope: async () => Promise.reject(new Error("db away")),
+  };
+  const whileAway = async (name: string) =>
+    runCommand(name, { app: "crm" }, { ...repo.as(OMAR), customState: away });
+
+  it("leave a publish done, with a warning, and the draft clears later", async () => {
+    await published();
+    await edit("two");
+    expect(await whileAway("app.publish")).toMatchObject({
+      ok: true,
+      result: { warning: "Published, but the draft remains: db away" },
+    });
+    expect(await git(repo.repoDir, ["show", "HEAD:apps/crm/src/App.tsx"])).toContain("two");
+    expect(await run("app.draft.get")).toEqual(NO_DRAFT);
+  });
+
+  it("leave a discarded draft to discard again", async () => {
+    await published();
+    await edit("two");
+    expect(await whileAway("app.discard").catch(String)).toBe("Error: db away");
+    expect((await view()).changes).toHaveLength(1);
+    expect(await run("app.discard")).toMatchObject({ ok: true });
   });
 });

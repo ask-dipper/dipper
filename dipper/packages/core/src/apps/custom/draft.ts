@@ -370,11 +370,12 @@ async function changeCustomDraft(
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
-      if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
+      const version =
+        body === null
+          ? await deleteDraft(context, id, stored.version)
+          : await storeOf(context.drafts).update(id, stored.version, body);
+      if (version === undefined) {
         throw stale(id);
-      }
-      if (body === null) {
-        await context.customState?.clearDraftScope(id);
       }
     },
     { signal: context.signal },
@@ -788,7 +789,7 @@ async function clearPublishedDraft(
   marked: number,
 ): Promise<string | undefined> {
   try {
-    const cleared = await storeOf(context.drafts).update(id, marked, null);
+    const cleared = await deleteDraft(context, id, marked);
     return cleared === undefined ? "Published, but the draft remains." : undefined;
   } catch (error) {
     if (!(error instanceof Error)) {
@@ -900,7 +901,6 @@ async function commitCustomPublish(
         await applyRepoChanges(context, changes, message, gitRoot, false);
       }
       const warning = await clearPublishedDraft(context, id, marked);
-      await context.customState?.clearDraftScope(id);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },
