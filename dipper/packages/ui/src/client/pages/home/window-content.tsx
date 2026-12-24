@@ -1,4 +1,5 @@
-// Keep filters local to a Home window. Full screen passes the same URL values as an app or hub.
+// Keep filters local to a Home window. Full screen passes the same URL values as an app or hub,
+// and the query results the window already has (data/dataset-cache.ts).
 import {
   inputsFromSearch,
   inputsToSearch,
