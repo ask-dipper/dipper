@@ -689,11 +689,11 @@ async function exchange(
   request: CallRequest,
   deadline: number,
 ): Promise<Reply> {
-  let response: Response;
   try {
-    response = await send(cube, request, deadline).catch(async (error: unknown) => {
+    return await send(cube, request, deadline).catch(async (error: unknown) => {
       // A server closes a connection that sat idle, such as between a download's pages while the
-      // browser catches up, and fetch can pick it just as it closes. Reads are safe to ask again.
+      // browser catches up, and fetch can pick it just as it closes. A reply can also break off
+      // partway. Reads are safe to ask again.
       if (isTimeout(error) || request.signal?.aborted === true) {
         throw error;
       }
@@ -702,18 +702,11 @@ async function exchange(
   } catch (error) {
     throw noReply(cubeUpstream(cube), error, request.signal);
   }
-  const bytes = await response.arrayBuffer().catch((error: unknown): never => {
-    throw invalidJson(response.status, error);
-  });
-  return new Reply(bytes, response);
 }
 
-async function send(
-  cube: CubeConnection,
-  request: CallRequest,
-  deadline: number,
-): Promise<Response> {
-  return fetch(`${cube.apiUrl}${request.path}`, {
+/** Asks once, and reads the whole reply. */
+async function send(cube: CubeConnection, request: CallRequest, deadline: number): Promise<Reply> {
+  const response = await fetch(`${cube.apiUrl}${request.path}`, {
     method: request.body === undefined ? "GET" : "POST",
     headers: {
       authorization: token(cube, request),
@@ -722,6 +715,7 @@ async function send(
     body: request.body === undefined ? null : JSON.stringify(request.body),
     signal: within(Math.max(deadline - Date.now(), 1), request.signal),
   });
+  return new Reply(await response.arrayBuffer(), response);
 }
 
 /** How Cube's failures to answer read. */
