@@ -10,12 +10,15 @@ import { Between, Counted, OneDate, UnitChoice, type FieldsProps } from "./date-
 import { Periods } from "./date-range-periods.tsx";
 import { datesText, ruleText } from "./date-range-text.ts";
 import {
+  ALL_DATES_ICON,
   COMPARES,
   formOf,
   KINDS,
   RULE_GROUPS,
+  RULE_ICONS,
   RULE_LABELS,
   ruleOf,
+  withCompare,
   type DateRangeForm,
 } from "./date-range.ts";
 import { Choice, PILL, PillName } from "./fields.tsx";
@@ -152,15 +155,20 @@ function RuleChoice({ form, onChange }: ChoiceProps) {
       className="min-w-32 grow"
       value={form.operator ?? ALL}
       options={[
-        { value: ALL, label: "All dates" },
+        { value: ALL, label: "All dates", icon: ALL_DATES_ICON },
         ...RULE_GROUPS.map(({ title, rules }) => ({
           label: title,
-          options: rules.map((rule) => ({ value: rule, label: RULE_LABELS[rule] })),
+          options: rules.map((rule) => ({
+            value: rule,
+            label: RULE_LABELS[rule],
+            icon: RULE_ICONS[rule],
+          })),
         })),
       ]}
       onChange={(value) => {
         const operator = RULE_GROUPS.flatMap((group) => group.rules).find((rule) => rule === value);
-        onChange({ ...form, operator: operator ?? null });
+        // Only "in the last" shows whether it includes today, so another rule doesn't keep it unseen.
+        onChange({ ...form, operator: operator ?? null, includeToday: false });
       }}
     />
   );
@@ -179,7 +187,7 @@ function CompareChoice({ form, onChange }: ChoiceProps) {
         options={[{ value: NONE, label: "No comparison" }, ...COMPARES]}
         onChange={(next) => {
           const compare = COMPARES.find((c) => c.value === next)?.value ?? null;
-          onChange({ ...form, compare });
+          onChange(withCompare(form, compare));
         }}
       />
     </div>

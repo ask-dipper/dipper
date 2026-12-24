@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
+import { startHandoff } from "../../data/dataset-cache.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { titleOf, useDesk } from "./desk.ts";
 import { follow } from "./drag.ts";
@@ -120,6 +121,7 @@ function WindowBar({ source, start, path }: BarProps): ReactNode {
         disabled={path === undefined}
         onClick={() => {
           if (path !== undefined) {
+            startHandoff();
             navigate(path);
           }
         }}

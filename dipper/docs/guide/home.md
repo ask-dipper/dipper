@@ -64,7 +64,8 @@ the refresh button beside it when the workspace has a Home mirror.
 
 Select an app or hub to open it in a window. Drag the title to move it and
 the edges to resize it. Home remembers where you left it. **Full screen**
-opens the page with your filters. Use it to edit a spreadsheet. Press
+opens the page with your filters and the numbers already loaded. Use it to
+edit a spreadsheet. Press
 **Escape** to close the window.
 
 Choose **Add → Charts** to bring a published component onto Home. Select its
