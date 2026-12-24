@@ -1,5 +1,6 @@
-// Whether Dipper finds what it reads in the reports of Dipper Connectors' jobs. Each report is built from
-// the labels the contract publishes, then read as Dipper reads a real run's.
+// Whether Dipper finds what it reads in the reports of Dipper Connectors' jobs. A check's report and a
+// tab are built from what the contract publishes, then read as Dipper reads a real run's. A trim's labels
+// are compared by name.
 import { latestCheck } from "../dagster/checks.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
 import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
