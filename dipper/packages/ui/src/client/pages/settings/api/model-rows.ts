@@ -1,8 +1,7 @@
 // What a model picker lists: each provider that can be asked with its models, narrowed by what the
 // person typed, then the providers that still need a key.
-import type { AiModel, AiModelList, AiProvider } from "@dipper/core/browser";
+import { isReady, type AiModel, type AiModelList, type AiProvider } from "@dipper/core/browser";
 import type { Load } from "../../../data/load.ts";
-import { isReady } from "./names.ts";
 
 /** How many of a provider's models show before "Show all", and at most while searching. */
 const FEW = 8;

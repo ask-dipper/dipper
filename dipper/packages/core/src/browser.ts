@@ -2,6 +2,7 @@
 // Node's built-in modules. Everything in @dipper/contracts comes with it, so a new contract needs
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
 export * from "@dipper/contracts";
+export { isReady, providerIdOf } from "./ai/ready.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export {
   AiApi,

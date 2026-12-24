@@ -21,15 +21,8 @@ import { PUBLIC_ONLY } from "./network.ts";
 import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "./presets.ts";
 import { resolveProvider } from "./providers.ts";
 import type { AiModelDetails, AiModelsInput, AiProviderInput, AiRole } from "./schemas.ts";
-import {
-  isReady,
-  keyStatusOf,
-  modelIdOf,
-  providerIdOf,
-  roleModels,
-  rolesOf,
-  type AiConfig,
-} from "./settings.ts";
+import { isReady, providerIdOf } from "./ready.ts";
+import { keyStatusOf, modelIdOf, roleModels, rolesOf, type AiConfig } from "./settings.ts";
 import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL, routingChosen } from "./settings-file.ts";
 
 function refuse(message: string): never {

@@ -1,6 +1,12 @@
 // What an admin does next to get chat answering, or nothing when it does.
-import { listed, type AiProvider, type AiSettings, type UsageStatus } from "@dipper/core/browser";
-import { isReady, onHostKey, providerOf } from "./names.ts";
+import {
+  isReady,
+  listed,
+  type AiProvider,
+  type AiSettings,
+  type UsageStatus,
+} from "@dipper/core/browser";
+import { onHostKey, providerOf } from "./names.ts";
 
 export type NextStep =
   | { readonly kind: "key"; readonly text: string; readonly provider: AiProvider }

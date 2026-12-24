@@ -1,11 +1,10 @@
 // Each provider's models, asked for when a picker opens and kept while the page shows. A new key or
 // address asks again, and so does opening a picker after a provider gave no list or a model's
 // details were saved.
-import type { AiModelList, AiProvider } from "@dipper/core/browser";
+import { isReady, type AiModelList, type AiProvider } from "@dipper/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOADING, settle, type Load } from "../../../data/load.ts";
 import type { ModelLists } from "./model-rows.ts";
-import { isReady } from "./names.ts";
 import type { ApiSettingsApi } from "./page-state.ts";
 
 /** What a provider's list depends on. */

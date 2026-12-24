@@ -1,5 +1,12 @@
 // The words the page uses for models, providers, and where a key comes from.
-import type { AiKeyStatus, AiProvider, AiRole, AiSettings, KeyStatus } from "@dipper/core/browser";
+import {
+  providerIdOf,
+  type AiKeyStatus,
+  type AiProvider,
+  type AiRole,
+  type AiSettings,
+  type KeyStatus,
+} from "@dipper/core/browser";
 import type { Clock } from "../../../data/clock.ts";
 import { dayOf } from "../../../data/when.ts";
 
@@ -15,22 +22,15 @@ export const ROLE_NAMES: Readonly<Record<AiRole, string>> = {
 /** Where people make a TypeSafe key (https://docs.typesafe.ai/introduction/quickstart). */
 export const TYPESAFE_KEYS_URL = "https://console.typesafe.ai/keys";
 
-/** The provider half of provider/model. */
-export const providerId = (model: string): string => model.slice(0, model.indexOf("/"));
-
 export const providerOf = (
   settings: Pick<AiSettings, "providers">,
   model: string,
-): AiProvider | undefined => settings.providers.find(({ id }) => id === providerId(model));
+): AiProvider | undefined => settings.providers.find(({ id }) => id === providerIdOf(model));
 
 /** The host an address points to, which is where a key goes. */
 export function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).host : url;
 }
-
-/** Whether a provider can be asked: it has a key that still opens, or takes none. */
-export const isReady = ({ keyless, key }: Pick<AiProvider, "keyless" | "key">): boolean =>
-  keyless || key.source === "saved" || key.source === "server";
 
 /**
  * The provider of a model in use that runs on the host's key, which an admin's own key would take
