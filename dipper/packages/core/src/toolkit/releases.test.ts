@@ -42,6 +42,8 @@ it.each([
     false,
     true,
   ],
+  ["- Reads a setting. Upgrade step: none, unless a model names it.", false, true],
+  ["- Moves state. Upgrade step: none beyond letting\n  its loads finish.", false, true],
   ["- Names no step.", false, true],
   ["- Breaking: `orders_load` is gone. Upgrade step: none.", true, true],
   ["", false, false],
