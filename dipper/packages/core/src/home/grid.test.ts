@@ -49,6 +49,18 @@ it("refuses an addition to a full desk and never drops anything while tidying or
   expect(folded.items.every(({ x, y, w, h }) => x + w <= 3 && y + h <= folded.rows)).toBe(true);
 });
 
+it("keeps shortcuts in column order while tidying, and leaves a tidy desk alone", () => {
+  const packed = Array.from({ length: 12 }, (_, i) => ({
+    ...icon,
+    id: String(i),
+    x: Math.floor(i / 6),
+    y: i % 6,
+  }));
+  expect(tidyDesk(packed)).toEqual(packed);
+  const gap = packed.filter(({ id }) => id !== "2");
+  expect(tidyDesk(gap).map(({ x, y }) => x * 6 + y)).toEqual(gap.map((_, i) => i));
+});
+
 it("uses the largest open space for a new widget and respects an explicit size", () => {
   const items = Array.from({ length: 48 }, (_, i) => ({
     ...icon,
