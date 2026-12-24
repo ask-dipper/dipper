@@ -193,8 +193,9 @@ async function commitOnce(
   commit: Commit,
 ): Promise<void> {
   const env = commit.index === undefined ? {} : { GIT_INDEX_FILE: commit.index };
-  // A file git has never seen can't be named in a commit until it is in the index.
-  await git(repoDir, ["add", "--intent-to-add", "--", ...files], env);
+  // A file git has never seen can't be named in a commit until it is in the index. A removed file
+  // can, and adding it would stage its removal, which stays staged if the commit is refused.
+  await git(repoDir, ["add", "--intent-to-add", "--ignore-removal", "--", ...files], env);
   await git(
     repoDir,
     [
@@ -317,6 +318,19 @@ export async function fileAt(
     }
     throw error;
   }
+}
+
+/** Which of the files the last commit doesn't hold: untracked, only staged, or in a repo with no commits. */
+export async function uncommittedFiles(
+  repoDir: string,
+  files: readonly string[],
+): Promise<string[]> {
+  if (files.length === 0 || !(await hasCommits(repoDir))) {
+    return [...files];
+  }
+  const listed = await git(repoDir, ["ls-tree", "-z", "--name-only", "HEAD", "--", ...files]);
+  const committed = new Set(listed.split("\0"));
+  return files.filter((file) => !committed.has(file));
 }
 
 /** False in a repo made a moment ago, where git log fails instead of listing nothing. */

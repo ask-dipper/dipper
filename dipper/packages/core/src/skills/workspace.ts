@@ -1,10 +1,12 @@
 import { parseDocument, stringify } from "yaml";
 import { withRepoChange } from "../change-repo.ts";
+import { checkConfig, CONFIG_FILE } from "../client-config.ts";
 import type { Context } from "../command.ts";
 import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { MARKDOWN_PARTS } from "../parse.ts";
+import { printYaml } from "../repo/yaml-print.ts";
 import { skillFile } from "./file.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
 import { inspectSkill, selectedSkill, unavailable } from "./inspect.ts";
@@ -78,15 +80,14 @@ async function presetConfig(
   if (enabled && (await readSkills(ctx.repoDir)).skills.length >= MAX_SKILLS) {
     throw new CommandError("conflict", "Switch another preset off before enabling this one.");
   }
-  const doc = parseDocument(before ?? "{}");
-  if (doc.errors.length > 0) {
-    throw new CommandError(
-      "invalid_file",
-      "Check the workspace configuration before switching presets.",
-    );
+  if (before !== undefined) {
+    await checkConfig(ctx.repoDir, before, `Fix ${CONFIG_FILE} first.`);
   }
+  const doc = parseDocument(before ?? "");
   doc.setIn(["skills", "off"], enabled ? off.filter((n) => n !== name) : [...off, name]);
-  return doc.toString();
+  const text = printYaml(doc);
+  await checkConfig(ctx.repoDir, text, "This can't be saved.");
+  return text;
 }
 
 function permissions(s: SkillDetail, input: EditSkill | SwitchSkill) {
@@ -111,7 +112,7 @@ export async function updateSkill(
         revisePersonal(ctx, input, { ...checkedMethod(input), pending: false });
       }
     } else if (s.kind === "built-in" && "enabled" in input) {
-      await change("dipper.config.yaml", async (before) => ({
+      await change(CONFIG_FILE, async (before) => ({
         text: await presetConfig(ctx, before, s.name, input.enabled),
         message: `${input.enabled ? "Enable" : "Disable"} preset ${s.name}`,
         result: undefined,

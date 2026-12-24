@@ -18,7 +18,7 @@ import {
   type RoutineRun,
   type RoutineView,
 } from "./schema.ts";
-import type { RoutineStore } from "./store.ts";
+import { nextRoutineRevision, type RoutineStore } from "./store.ts";
 
 /** A new one-off always reports. Only a recurring routine can go quiet. */
 type ScheduleChoice =
@@ -317,16 +317,40 @@ interface FinishedRoutineRun {
   readonly runner?: RoutineRunner | undefined;
 }
 
+/** Whether a one-off's time had come when a run began, so that run was the one it is for. */
+export function ranOnTime({ runAt }: Routine, ranAt: string): boolean {
+  return runAt !== null && Date.parse(ranAt) >= Date.parse(runAt);
+}
+
+/** How many times finishing a one-off tries again after an edit. The next pass finishes the rest. */
+const FINISH_TRIES = 3;
+
+/**
+ * Completes a one-off that ran, or pauses one that couldn't. The owner may have edited it since the
+ * run began: it still finishes, unless they gave it a later time to run at or paused it.
+ */
 async function finishOneOff(store: RoutineStore, routine: Routine, run: RoutineRun): Promise<void> {
   const change =
     run.outcome === "ran"
-      ? { state: "completed" as const, pausedReason: null, updatedAt: run.at }
-      : {
-          state: "paused" as const,
-          pausedReason: run.error ?? "The routine couldn't run.",
-          updatedAt: run.at,
-        };
-  await store.setState(routine.id, change, routine.updatedAt);
+      ? { state: "completed" as const, pausedReason: null }
+      : { state: "paused" as const, pausedReason: run.error ?? "The routine couldn't run." };
+  let latest: Routine | undefined = routine;
+  for (let attempt = 0; attempt < FINISH_TRIES && latest !== undefined; attempt += 1) {
+    const updatedAt = nextRoutineRevision(latest.updatedAt, new Date(run.at));
+    if (await store.setState(routine.id, { ...change, updatedAt }, latest.updatedAt)) {
+      return;
+    }
+    const edited = await store.get(routine.id);
+    latest = edited?.state === "active" && ranOnTime(edited, run.at) ? edited : undefined;
+  }
+}
+
+/** Finishes a one-off whose run was recorded, where a crash or an edit left it active. */
+export async function finishRecordedOneOff(store: RoutineStore, routine: Routine): Promise<void> {
+  const [run] = await store.runs(routine.id, { limit: 1 });
+  if (run !== undefined) {
+    await finishOneOff(store, routine, run);
+  }
 }
 
 async function finishRecurring(

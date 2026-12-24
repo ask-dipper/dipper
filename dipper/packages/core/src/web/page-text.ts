@@ -1,6 +1,7 @@
 // A fetched page as the text web.read returns (concept/agent-runtime.md#untrusted-content): an HTML page's words
 // without its markup, scripts, or styles, and a text file, such as an OpenAPI description, as is.
-import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, Parser, type DefaultTreeAdapterMap } from "parse5";
+import { CommandError } from "../errors.ts";
 
 type Node = DefaultTreeAdapterMap["node"];
 
@@ -17,6 +18,13 @@ const BLOCKS = new Set(
 /** Text file types besides text/*: JSON, XML, and YAML, alone or as a suffix such as +json. */
 const TEXT_TYPE = /^(?:text\/.+|application\/(?:.+\+)?(?:json|xml|yaml|x-yaml|javascript))$/u;
 const HTML_TYPES = new Set(["", "text/html", "application/xhtml+xml"]);
+
+/** Far deeper than any real page. The parser slows with depth, and walk recurses. */
+const MAX_DEPTH = 500;
+/** How long a page may hold up the server while it is parsed. A real one of 2 MB takes about 0.1 s. */
+const MAX_PARSE_MS = 2000;
+/** How much is parsed between looks at the clock, in characters. */
+const PIECE = 16_384;
 
 /** Collects a page's paragraphs: text runs together until an element ends the paragraph. */
 class Paragraphs {
@@ -35,7 +43,7 @@ class Paragraphs {
   /** Ends the open paragraph and adds one as written, for code samples. */
   verbatim(text: string): void {
     this.end();
-    this.#keep(text.replaceAll(/^\n+|\s+$/gu, ""));
+    this.#keep(text.trimEnd().replace(/^\n+/u, ""));
   }
 
   text(): string {
@@ -105,6 +113,40 @@ function cellGap(name: string): string {
   return name === "td" || name === "th" ? " " : "";
 }
 
+function tooTangled(at: URL): CommandError {
+  return new CommandError("upstream", `Dipper can't read ${at.href}: its HTML is too tangled.`);
+}
+
+/**
+ * The page as a tree. The page is anyone's, and parsing runs on the thread that serves everyone, so
+ * one built to be slow is refused: by its depth, and by the time it takes.
+ */
+function treeOf(body: string, at: URL): Node {
+  let depth = 0;
+  const treeAdapter = {
+    ...defaultTreeAdapter,
+    onItemPush: () => {
+      depth += 1;
+      if (depth > MAX_DEPTH) {
+        throw tooTangled(at);
+      }
+    },
+    onItemPop: () => {
+      depth -= 1;
+    },
+  };
+  const parser = new Parser<DefaultTreeAdapterMap>({ treeAdapter });
+  const until = performance.now() + MAX_PARSE_MS;
+  for (let from = 0; from < body.length; from += PIECE) {
+    if (performance.now() > until) {
+      throw tooTangled(at);
+    }
+    parser.tokenizer.write(body.slice(from, from + PIECE), false);
+  }
+  parser.tokenizer.write("", true);
+  return parser.document;
+}
+
 /**
  * The text of a page fetched from `at`, or undefined for a file that isn't text, such as a PDF or
  * an image. A reply with no content type is read as HTML.
@@ -113,7 +155,7 @@ export function pageText(body: string, contentType: string, at: URL): string | u
   const type = (contentType.split(";")[0] ?? "").trim().toLowerCase();
   if (HTML_TYPES.has(type)) {
     const paragraphs = new Paragraphs();
-    walk(parse(body), at, paragraphs);
+    walk(treeOf(body, at), at, paragraphs);
     return paragraphs.text();
   }
   return TEXT_TYPE.test(type) ? body.trim() : undefined;

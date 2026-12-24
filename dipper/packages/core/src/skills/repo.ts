@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { ifMissing, type FileReport } from "../repo/files.ts";
+import { isAside } from "../repo/replace.ts";
 import { builtInSkills, inAudience, skillHandoff } from "./built-in.ts";
 import { checkSkill, skillFile, type CheckedSkill, type Skill } from "./file.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
@@ -107,7 +108,7 @@ async function readFolder(root: string, folder: string): Promise<FolderRead> {
 async function readFiles(root: string, folder: string): Promise<FolderRead> {
   const names = await readdir(join(root, folder));
   const extra = names
-    .filter((name) => name !== "SKILL.md")
+    .filter((name) => name !== "SKILL.md" && !isAside(name))
     .map((name) => ({
       file: `${SKILLS_DIR}/${folder}/${name}`,
       problems: [

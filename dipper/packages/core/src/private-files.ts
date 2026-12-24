@@ -5,6 +5,7 @@ import {
   constants,
   fchmodSync,
   fstatSync,
+  lstatSync,
   mkdirSync,
   openSync,
   type Stats,
@@ -104,6 +105,12 @@ export function preparePrivateSqlite(path: string): void {
     closeSync(directory);
   }
   for (const { suffix, flags } of sqliteFiles) {
+    // Closing any descriptor on a database drops every lock this process holds on it, so one that
+    // is already private is never opened here.
+    const found = lstatSync(path + suffix, { throwIfNoEntry: false });
+    if (found !== undefined && !needsRestriction(found)) {
+      continue;
+    }
     const file = openPrivate(path + suffix, flags, suffix !== "");
     if (file !== undefined) {
       try {

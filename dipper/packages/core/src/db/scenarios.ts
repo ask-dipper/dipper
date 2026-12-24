@@ -129,11 +129,14 @@ export async function playMcpVault(vault: McpVault): Promise<unknown> {
     await vault.set(row, `sealed-${String(index)}`);
   }
   await vault.set({ server: "gorgias", owner: SAM, kind: "tokens" }, "sealed-again");
+  await vault.replace({ server: "gmail", owner: SAM, kind: "tokens" }, "sealed-anew");
   const kept = await read();
   // The workspace's owner is an empty name, which must not match everyone.
   await vault.remove({ server: "gorgias", owner: "" });
   const withoutClient = await read();
   await vault.remove({ owner: SAM });
+  // Only a row that is still there takes new text.
+  await vault.replace({ server: "gmail", owner: SAM, kind: "tokens" }, "sealed-late");
   const withoutSam = await read();
   await vault.remove({ server: "gorgias" });
   return { kept, withoutClient, withoutSam, withoutServer: await read() };

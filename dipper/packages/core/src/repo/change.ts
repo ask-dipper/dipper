@@ -1,10 +1,11 @@
 // Writes and rolls back changes to a client repo. The caller holds its write lock.
-import { mkdir, open, rmdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, rmdir, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "./files.ts";
-import { commitFiles, git, withCleanIndex } from "./git.ts";
+import { commitFiles, git, uncommittedFiles, withCleanIndex } from "./git.ts";
+import { replaceFile } from "./replace.ts";
 
 /** The file's previous and next contents, relative to the repo. */
 export interface FileChange {
@@ -20,6 +21,19 @@ function requireInside(file: string): void {
   }
 }
 
+/** Refuses to remove a file no commit holds: git couldn't record it, or bring the file back. */
+async function requireCommitted(repoDir: string, changes: readonly FileChange[]): Promise<void> {
+  const removed = changes.filter((each) => each.text === undefined).map((each) => each.file);
+  const never = await uncommittedFiles(repoDir, removed);
+  if (never.length > 0) {
+    const [has, it] = never.length === 1 ? ["has", "it"] : ["have", "them"];
+    throw new CommandError(
+      "conflict",
+      `${never.join(" and ")} ${has} never been committed to git, so Dipper can't remove ${it}: nothing could bring ${it} back. Commit ${it} first, then try again.`,
+    );
+  }
+}
+
 /** Applies the prepared changes under the caller's lock and commits them when in a git repo. */
 export async function applyRepoChanges(
   context: Pick<Context, "repoDir" | "person">,
@@ -30,6 +44,9 @@ export async function applyRepoChanges(
 ): Promise<void> {
   for (const { file } of changes) {
     requireInside(file);
+  }
+  if (gitRoot) {
+    await requireCommitted(context.repoDir, changes);
   }
   async function save(index?: string) {
     await writeAllOrUndo(context.repoDir, changes);
@@ -56,7 +73,7 @@ async function restoreFile(path: string, before: string | undefined): Promise<vo
     await unlink(path).catch(ifMissing(undefined));
   } else {
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, before);
+    await replaceFile(path, before);
   }
 }
 
@@ -93,7 +110,7 @@ async function removedOrGone(folder: string): Promise<boolean> {
 
 type Undo = () => Promise<void>;
 
-/** Records only changes made under this lock, including a file truncated by open before a failed write. */
+/** Records only changes made under this lock: a write that fails leaves the file as it was. */
 async function put(repoDir: string, change: FileChange, undo: Undo[]): Promise<void> {
   const path = join(repoDir, change.file);
   const restore = async () => restoreFile(path, change.before);
@@ -113,9 +130,8 @@ async function put(repoDir: string, change: FileChange, undo: Undo[]): Promise<v
       await rmdir(firstCreated);
     });
   }
-  await using handle = await open(path, "w");
+  await replaceFile(path, change.text);
   undo.push(restore);
-  await handle.writeFile(change.text);
 }
 
 async function writeAllOrUndo(repoDir: string, changes: readonly FileChange[]): Promise<void> {

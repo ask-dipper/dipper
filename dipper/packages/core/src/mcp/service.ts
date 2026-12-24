@@ -514,10 +514,7 @@ class LiveMcpServers implements McpServers {
       return;
     }
     const tokens = await this.#renewed(server, person, signIn);
-    // The person may have lost access while the provider answered.
-    if ((await this.#records.signIn(server, person)) !== undefined) {
-      await this.#records.saveSignIn(server, person, { ...signIn, tokens });
-    }
+    await this.#records.renewSignIn(server, person, { ...signIn, tokens });
   }
 
   async #renewed(

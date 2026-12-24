@@ -13,11 +13,18 @@ describe("redacted", () => {
     ["Authorization: Bearer eyJhbGciOi.payload.sig", "Authorization: (masked) (masked)"],
     ["sent Bearer eyJhbGciOi.payload.sig to it", "sent Bearer (masked) to it"],
     ["postgres://loader:hunter2@db:5432/lake", "postgres://(masked)@db:5432/lake"],
+    ["redis://:hunter2@redis:6379/0", "redis://(masked)@redis:6379/0"],
+    ["https://madeuptoken9@host.example/x", "https://(masked)@host.example/x"],
+    ["https://loader:hun@ter2@host/x", "https://(masked)@host/x"],
+    [`id ${["ASIA", "MADE0UP0KEY0ID00"].join("")} used`, "id (masked) used"],
     ["GET /orders?password=hunter2&page=3", "GET /orders?password=(masked)&page=3"],
     ["key sk-live_0123456789abcdefXYZ used", "key (masked) used"],
     ["row for jane.doe+x@example.com failed", "row for (masked) failed"],
     ["hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "hash (masked)"],
     ["-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY----- after", "(masked) after"],
+    ["error: password=hunter2", "error: password=(masked)"],
+    ["--db-password hidden --db-password=hunter2", "--db-password hidden --db-password=(masked)"],
+    ["to a@b.example+c@d.example now", "to (masked)(masked) now"],
   ])("masks %s", (text, masked) => {
     expect(redacted(text)).toBe(masked);
   });
@@ -29,5 +36,16 @@ describe("redacted", () => {
     "Table raw__shopify__orders_raw__line_items__discount_allocations merged",
   ])("leaves %s as it is", (text) => {
     expect(redacted(text)).toBe(text);
+  });
+
+  // Each took from seconds to hours when a search started again inside the word.
+  it.each([
+    ["hex", "0123456789abcdef".repeat(12_500), "(masked)"],
+    ["a secret's name", "token-".repeat(33_000), "token-".repeat(33_000)],
+    ["hyphenated words", "abcde-".repeat(33_000), "abcde-".repeat(33_000)],
+  ])("reads one long word of %s without slowing down", (_, text, masked) => {
+    const from = performance.now();
+    expect(redacted(text)).toBe(masked);
+    expect(performance.now() - from).toBeLessThan(3000);
   });
 });
