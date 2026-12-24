@@ -58,6 +58,23 @@ def test_a_sign_in_header_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
+    "change",
+    [
+        ("path: tickets,", "path: tickets, auth: {type: bearer, token: pasted},"),
+        ("path: tickets,", "path: tickets, headers: {authorization: Bearer x},"),
+        (
+            "{primary_key: id}",
+            "{endpoint: {auth: {type: bearer, token: pasted}}}",
+        ),
+        ("{primary_key: id}", "{endpoint: {headers: {Cookie: pasted}}}"),
+    ],
+)
+def test_an_endpoint_may_not_sign_in_by_itself(change: tuple[str, str]) -> None:
+    with pytest.raises(PipeError, match="use client.auth"):
+        _ = parse_pipe("helpdesk", PIPE.replace(*change))
+
+
+@pytest.mark.parametrize(
     "name", ["klaviyo", "shopify", "google_sheets_catalog", "veracore_east"]
 )
 def test_a_pipe_may_not_take_a_source_connector_or_connection_name(name: str) -> None:

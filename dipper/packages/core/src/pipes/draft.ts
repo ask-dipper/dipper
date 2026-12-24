@@ -1,5 +1,6 @@
 // Dipper Connectors' rules for a pipe's draft (schema.ts) that a schema can't say, and the pipe's files.
 import { Document } from "yaml";
+import { isRecord } from "../json.ts";
 import { codeProblems } from "./code.ts";
 import { secretsOf, type PipeDraft } from "./schema.ts";
 
@@ -60,13 +61,23 @@ function keysProblem(draft: PipeDraft): string | undefined {
     : undefined;
 }
 
-function headersProblem({ client }: PipeDraft): string | undefined {
-  const signIn = Object.keys(client.headers ?? {}).find((name) =>
+function headersProblem(headers: unknown, where: string): string | undefined {
+  const signIn = Object.keys(isRecord(headers) ? headers : {}).find((name) =>
     SIGN_IN_HEADERS.has(name.toLowerCase()),
   );
   return signIn === undefined
     ? undefined
-    : `client.headers may not set ${signIn}: sign in with client.auth and a setting.`;
+    : `${where} may not set ${signIn}: sign in with client.auth and a setting.`;
+}
+
+/** Where an endpoint signs in by itself, as dlt allows and a pipe doesn't, or undefined. */
+function endpointProblem(endpoint: unknown, where: string): string | undefined {
+  if (!isRecord(endpoint)) {
+    return undefined;
+  }
+  return "auth" in endpoint
+    ? `${where}.endpoint may not set auth: sign in with client.auth and a setting.`
+    : headersProblem(endpoint.headers, `${where}.endpoint.headers`);
 }
 
 /** What breaks Dipper Connectors' rules for a pipe, in words, or none. */
@@ -76,7 +87,9 @@ export function pipeProblems(draft: PipeDraft): string[] {
   return [
     baseUrlProblem(draft),
     keysProblem(draft),
-    headersProblem(draft),
+    headersProblem(draft.client.headers, "client.headers"),
+    endpointProblem(draft.resource_defaults?.endpoint, "resource_defaults"),
+    ...draft.resources.map(({ name, endpoint }) => endpointProblem(endpoint, name)),
     strayIn(draft.client.headers, "client.headers"),
     strayIn(draft.client.paginator, "client.paginator"),
     strayIn(draft.resource_defaults, "resource_defaults"),
