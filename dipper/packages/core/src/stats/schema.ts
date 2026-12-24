@@ -59,7 +59,11 @@ export const CompareInput = Type.Object(
 );
 const customers = {
   query: CubeQuery,
-  key: Type.Literal("customers.customer_key"),
+  key: {
+    ...Member,
+    description:
+      "The hashed key of a cube with one row per customer, such as customers.customer_key. The query's fields all come from that cube.",
+  },
   traits: Type.Array(Member, { minItems: 1, maxItems: 20, uniqueItems: true }),
 };
 export const ClusterInput = Type.Object(customers, strict);

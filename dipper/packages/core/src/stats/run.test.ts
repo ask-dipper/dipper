@@ -9,6 +9,7 @@ import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import * as upstream from "../upstream.ts";
 import * as native from "../cube/native-reader.ts";
 import { runCommand } from "../registry.ts";
+import { matching } from "../test/matching.ts";
 import * as customers from "./customers.ts";
 import { analysisFixture, statisticsSandbox } from "./fixtures.ts";
 import { AnalysisResult } from "./schema.ts";
@@ -392,6 +393,38 @@ it("pages customer traits, reports a deterministic sample, and strips hashed key
   expect(cube.queries).toHaveLength(4);
   expect(cube.queries[3]).toMatchObject({ offset: 1_500, order: [[key, "asc"]] });
   expect(JSON.stringify(received)).not.toContain("customer_key");
+});
+
+it("reads one row per hashed key from a cube of any name, and only that cube", async () => {
+  reply = cases.drivers.response;
+  const id = "shoppers.shopper_key";
+  const [orders, channel] = ["shoppers.order_count", "shoppers.first_channel"];
+  const other = "customers.order_count";
+  const fields = { [id]: "string", [channel]: "string", [orders]: "number" } as const;
+  allow({ ...fields, [other]: "number" });
+  const row = (letter: string, web: string) => ({
+    [id]: letter.repeat(64),
+    [channel]: web,
+    [orders]: 2,
+  });
+  const common = { key: id, traits: [orders] };
+  const drivers = { ...common, group: channel, groupValue: "web" };
+  for (const [name, input] of [
+    ["stats.cluster", common],
+    ["stats.drivers", drivers],
+  ] as const) {
+    cube.replies.push(customersReply(fields, [row("a", "web"), row("b", "store")]));
+    const own = { dimensions: Object.keys(fields) };
+    expect(await runCommand(name, { ...input, query: own }, context)).toMatchObject({ ok: true });
+    const asked = cube.queries.length;
+    const mixed = { dimensions: [...own.dimensions, other] };
+    const refused = await runCommand(name, { ...input, query: mixed }, context);
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: matching(/from the shoppers cube only/u) },
+    });
+    expect(cube.queries).toHaveLength(asked);
+  }
 });
 
 it("keeps the customer total and missing traits when reading a page as columns", async () => {
