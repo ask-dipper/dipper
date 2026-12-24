@@ -1,0 +1,1207 @@
+{
+  "coverage": {
+    "schema": "pipelines",
+    "relation": "coverage",
+    "columns": [
+      {
+        "name": "source",
+        "type": "varchar"
+      },
+      {
+        "name": "complete_until",
+        "type": "timestamp with time zone"
+      },
+      {
+        "name": "recorded_at",
+        "type": "timestamp with time zone"
+      }
+    ]
+  },
+  "startable_jobs": {
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "role_tag": "analytics/job-role",
+    "role_values": [
+      "load",
+      "build",
+      "lookup",
+      "check",
+      "maintenance"
+    ],
+    "dataset_tag": "analytics/dataset",
+    "by_source": {
+      "bigquery": {
+        "bigquery_<connection>_<table>_load": {}
+      },
+      "extensiv": {
+        "extensiv_<connection>_load": {}
+      },
+      "fairing": {
+        "fairing_load": {}
+      },
+      "ga4": {
+        "ga4_load": {}
+      },
+      "google_ads": {
+        "google_ads_load": {}
+      },
+      "google_search_console": {
+        "google_search_console_load": {}
+      },
+      "google_sheets": {
+        "google_sheets_<connection>_<table>_load": {}
+      },
+      "gorgias": {
+        "gorgias_load": {}
+      },
+      "impact_radius": {
+        "impact_radius_load": {}
+      },
+      "klaviyo": {
+        "klaviyo_load": {}
+      },
+      "loop_returns": {
+        "loop_returns_load": {}
+      },
+      "meta_ads_breakdowns": {
+        "meta_ads_breakdowns_load": {}
+      },
+      "meta_ads_hourly": {
+        "meta_ads_hourly_load": {}
+      },
+      "meta_ads_insights": {
+        "meta_ads_insights_load": {}
+      },
+      "meta_ads_objects": {
+        "meta_ads_objects_load": {}
+      },
+      "northbeam": {
+        "northbeam_load": {}
+      },
+      "okendo": {
+        "okendo_load": {}
+      },
+      "postscript": {
+        "postscript_load": {}
+      },
+      "rivo": {
+        "rivo_load": {}
+      },
+      "roster": {
+        "roster_load": {}
+      },
+      "shopify_costs": {
+        "shopify_costs_load": {}
+      },
+      "shopify_customers": {
+        "shopify_customers_load": {}
+      },
+      "shopify_discounts": {
+        "shopify_discounts_load": {}
+      },
+      "shopify_gift_cards": {
+        "shopify_gift_cards_load": {}
+      },
+      "shopify_inventory": {
+        "shopify_inventory_load": {}
+      },
+      "shopify_inventory_history": {
+        "shopify_inventory_history_load": {}
+      },
+      "shopify_landing_pages": {
+        "shopify_landing_pages_load": {}
+      },
+      "shopify_orders": {
+        "shopify_orders_load": {}
+      },
+      "shopify_products": {
+        "shopify_products_load": {}
+      },
+      "shopify_sessions": {
+        "shopify_sessions_load": {}
+      },
+      "shopify_store_credit_summaries": {
+        "shopify_store_credit_summaries_load": {}
+      },
+      "shopify_store_credit_transactions": {
+        "shopify_store_credit_transactions_load": {}
+      },
+      "shopify_subscriptions": {
+        "shopify_subscriptions_load": {}
+      },
+      "snowflake": {
+        "snowflake_<connection>_load": {}
+      },
+      "tiktok_ads": {
+        "tiktok_ads_load": {}
+      },
+      "veracore": {
+        "veracore_<connection>_load": {}
+      }
+    },
+    "history": {
+      "partitions": "daily",
+      "key_format": "%Y-%m-%d",
+      "by_job": {
+        "bigquery_<connection>_<table>_load": {
+          "days_per_run": 7
+        },
+        "extensiv_<connection>_load": {
+          "days_per_run": 7
+        },
+        "fairing_load": {
+          "days_per_run": 7
+        },
+        "ga4_load": {
+          "days_per_run": 7
+        },
+        "google_ads_load": {
+          "days_per_run": 14
+        },
+        "google_search_console_load": {
+          "days_per_run": 7
+        },
+        "gorgias_load": {
+          "days_per_run": 7
+        },
+        "impact_radius_load": {
+          "days_per_run": 7
+        },
+        "klaviyo_load": {
+          "days_per_run": 1
+        },
+        "loop_returns_load": {
+          "days_per_run": 2
+        },
+        "meta_ads_breakdowns_load": {
+          "days_per_run": 2
+        },
+        "meta_ads_hourly_load": {
+          "days_per_run": 7
+        },
+        "meta_ads_insights_load": {
+          "days_per_run": 7
+        },
+        "meta_ads_objects_load": {
+          "days_per_run": 14
+        },
+        "northbeam_load": {
+          "days_per_run": 7
+        },
+        "postscript_load": {
+          "days_per_run": 7
+        },
+        "rivo_load": {
+          "days_per_run": 7
+        },
+        "roster_load": {
+          "days_per_run": 3
+        },
+        "shopify_costs_load": {
+          "days_per_run": 7
+        },
+        "shopify_customers_load": {
+          "days_per_run": 7
+        },
+        "shopify_discounts_load": {
+          "days_per_run": 7
+        },
+        "shopify_gift_cards_load": {
+          "days_per_run": 30
+        },
+        "shopify_inventory_history_load": {
+          "days_per_run": 3
+        },
+        "shopify_landing_pages_load": {
+          "days_per_run": 14
+        },
+        "shopify_orders_load": {
+          "days_per_run": 1
+        },
+        "shopify_sessions_load": {
+          "days_per_run": 14
+        },
+        "shopify_store_credit_summaries_load": {
+          "days_per_run": 30
+        },
+        "shopify_store_credit_transactions_load": {
+          "days_per_run": 7
+        },
+        "shopify_subscriptions_load": {
+          "days_per_run": 30
+        },
+        "snowflake_<connection>_load": {
+          "days_per_run": 7
+        },
+        "tiktok_ads_load": {
+          "days_per_run": 7
+        },
+        "veracore_<connection>_load": {
+          "days_per_run": 7
+        }
+      }
+    }
+  },
+  "schedule_tags": {
+    "role": "analytics/schedule-role",
+    "role_values": [
+      "refresh",
+      "daily_audit",
+      "weekly_audit"
+    ],
+    "setting": "analytics/cadence-setting",
+    "cadences": "analytics/cadences",
+    "time_setting": "analytics/time-setting",
+    "calendar": "analytics/calendar"
+  },
+  "client_pipes": {
+    "repository_variable": "ANALYTICS_CLIENT_REPO",
+    "folder_variable": "ANALYTICS_CLIENT_PIPES_FOLDER",
+    "folder_default": "pipes",
+    "file": "<folder>/<pipe>.yaml",
+    "settings_file": "<pipe>.json",
+    "python": {
+      "file": "<folder>/<pipe>.py",
+      "resource": {
+        "python": "<function>"
+      },
+      "function": "def <function>(http, since=None)",
+      "settings": "python.settings",
+      "imports": [
+        "base64",
+        "collections",
+        "csv",
+        "datetime",
+        "decimal",
+        "gzip",
+        "hashlib",
+        "hmac",
+        "io",
+        "itertools",
+        "json",
+        "math",
+        "re",
+        "time",
+        "urllib.parse",
+        "uuid",
+        "zlib"
+      ],
+      "max_seconds": 600,
+      "max_requests": 5000
+    },
+    "check_job": {
+      "name": "source_check",
+      "tag": {
+        "analytics/startable": "true"
+      },
+      "settings": {
+        "check_source_draft": {
+          "ref": {
+            "type": "String",
+            "required": true
+          },
+          "name": {
+            "type": "String",
+            "required": true
+          }
+        }
+      },
+      "dataset": "check_<pipe>",
+      "max_rows_per_resource": 1000,
+      "max_seconds": 600,
+      "sample_rows": 5,
+      "metadata": [
+        "commit",
+        "dataset",
+        "hosts",
+        "tables"
+      ],
+      "failure_metadata": [
+        "step",
+        "resource",
+        "status",
+        "url",
+        "response",
+        "error"
+      ]
+    },
+    "load_job": {
+      "listing": "pipes.<pipe>",
+      "name": "pipe_<pipe>_load",
+      "tag": {
+        "analytics/startable": "true"
+      },
+      "schedule": "pipe_<pipe>_refresh_schedule",
+      "cadence_setting": "pipes.<pipe>.schedule.refresh",
+      "time_setting": "pipes.<pipe>.schedule.at",
+      "cadences": [
+        "hourly",
+        "daily",
+        "weekly"
+      ],
+      "ref": "HEAD",
+      "dataset": "raw_<pipe>",
+      "metadata": [
+        "commit",
+        "dataset",
+        "hosts",
+        "tables",
+        "rows"
+      ],
+      "failure_metadata": [
+        "step",
+        "resource",
+        "status",
+        "url",
+        "response",
+        "error"
+      ]
+    }
+  },
+  "raw_look": {
+    "name": "raw_look",
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "settings": {
+      "look_at_raw_dataset": {
+        "dataset": {
+          "type": "String",
+          "required": true
+        },
+        "table": {
+          "type": "String",
+          "required": false
+        }
+      }
+    },
+    "max_tables": 300,
+    "sample_rows": 5,
+    "max_seconds": 300,
+    "metadata": [
+      "dataset",
+      "tables"
+    ]
+  },
+  "google_sheets_tabs": {
+    "name": "google_sheets_tabs",
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "settings": {
+      "list_tabs": {
+        "connection": {
+          "type": "String",
+          "required": true
+        },
+        "spreadsheet_id": {
+          "type": "String",
+          "required": true
+        }
+      }
+    },
+    "max_seconds": 120,
+    "metadata": [
+      "connection",
+      "spreadsheet_id",
+      "tabs"
+    ],
+    "tab": [
+      "tab_id",
+      "title"
+    ]
+  },
+  "drop_jobs": {
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "jobs": {
+      "source_table_drop": {
+        "settings": {
+          "drop_source_table": {
+            "table": {
+              "type": "String",
+              "required": true
+            }
+          }
+        },
+        "lane": "work",
+        "metadata": [
+          "source",
+          "dataset",
+          "table",
+          "dropped",
+          "assets"
+        ]
+      },
+      "source_check_drop": {
+        "settings": {
+          "drop_source_check": {
+            "name": {
+              "type": "String",
+              "required": true
+            }
+          }
+        },
+        "lane": "check",
+        "metadata": [
+          "dataset",
+          "dropped"
+        ]
+      },
+      "source_drop": {
+        "settings": {
+          "drop_source": {
+            "source": {
+              "type": "String",
+              "required": true
+            }
+          }
+        },
+        "lane": "work",
+        "metadata": [
+          "source",
+          "datasets",
+          "staging",
+          "coverage",
+          "state",
+          "assets"
+        ]
+      },
+      "source_history_trim": {
+        "settings": {
+          "trim_history": {
+            "source": {
+              "type": "String",
+              "required": true
+            },
+            "cutoff": {
+              "type": "String",
+              "required": true
+            },
+            "mode": {
+              "type": "Literal['preview', 'apply']",
+              "required": true
+            },
+            "preview_run_id": {
+              "type": "String",
+              "required": false
+            },
+            "project_check_run_id": {
+              "type": "String",
+              "required": false
+            }
+          }
+        },
+        "lane": "work",
+        "metadata": [
+          "source",
+          "cutoff",
+          "mode",
+          "reporting_time_zone",
+          "revision",
+          "build_revision",
+          "rows",
+          "receipt_run"
+        ],
+        "sources": [
+          "shopify_inventory_history",
+          "shopify_landing_pages",
+          "shopify_orders",
+          "shopify_sessions"
+        ],
+        "failure_metadata": [
+          "refusal_kind"
+        ],
+        "warnings": {
+          "shopify_inventory_history": [],
+          "shopify_landing_pages": [],
+          "shopify_orders": [
+            "An earlier order and its details go even if the order was refunded in the retained period.",
+            "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported."
+          ],
+          "shopify_sessions": []
+        }
+      }
+    }
+  },
+  "secrets_folder": {
+    "variable": "ANALYTICS_SOURCE_SECRETS_ROOT",
+    "default": "/run/secrets/sources",
+    "encryption": {
+      "format": "compact-jwe-v1",
+      "public_key": "source-settings.pub",
+      "rsa_bits": [
+        3072,
+        4096
+      ],
+      "protected": {
+        "typ": "source-settings-v1+jwe",
+        "alg": "RSA-OAEP-256",
+        "enc": "A256GCM"
+      },
+      "max_payload_bytes": 49152,
+      "pipe_hosts": "required-for-client-pipes"
+    },
+    "files": {
+      "bigquery": "bigquery_<connection>.json",
+      "extensiv": "extensiv_<connection>.json",
+      "fairing": "fairing.json",
+      "ga4": "ga4.json",
+      "google_ads": "google_ads.json",
+      "google_search_console": "google_search_console.json",
+      "google_sheets": "google_sheets_<connection>.json",
+      "gorgias": "gorgias.json",
+      "impact_radius": "impact_radius.json",
+      "klaviyo": "klaviyo.json",
+      "loop_returns": "loop_returns.json",
+      "meta_ads_breakdowns": "meta_ads.json",
+      "meta_ads_hourly": "meta_ads.json",
+      "meta_ads_insights": "meta_ads.json",
+      "meta_ads_objects": "meta_ads.json",
+      "northbeam": "northbeam.json",
+      "okendo": "okendo.json",
+      "postscript": "postscript.json",
+      "rivo": "rivo.json",
+      "roster": "roster.json",
+      "shopify_costs": "shopify.json",
+      "shopify_customers": "shopify.json",
+      "shopify_discounts": "shopify.json",
+      "shopify_gift_cards": "shopify.json",
+      "shopify_inventory": "shopify.json",
+      "shopify_inventory_history": "shopify.json",
+      "shopify_landing_pages": "shopify.json",
+      "shopify_orders": "shopify.json",
+      "shopify_products": "shopify.json",
+      "shopify_sessions": "shopify.json",
+      "shopify_store_credit_summaries": "shopify.json",
+      "shopify_store_credit_transactions": "shopify.json",
+      "shopify_subscriptions": "shopify.json",
+      "snowflake": "snowflake_<connection>.json",
+      "tiktok_ads": "tiktok_ads.json",
+      "veracore": "veracore_<connection>.json"
+    },
+    "forms": {
+      "bigquery_<connection>.json": {
+        "hosts": [
+          "bigquery.googleapis.com",
+          "oauth2.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "service_account",
+            "label": "Service account key",
+            "description": "The JSON key of a Google service account that may read the connection's dataset and run query jobs.",
+            "secret": true,
+            "kind": "json",
+            "required": true
+          }
+        ]
+      },
+      "extensiv_<connection>.json": {
+        "hosts": [
+          "secure-wms.com"
+        ],
+        "fields": [
+          {
+            "name": "client_id",
+            "label": "Client ID",
+            "description": "The REST API client ID (a GUID) the warehouse gave for this account.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}",
+            "rule": "a GUID, such as 1a2b3c4d-0000-1111-2222-333344445555"
+          },
+          {
+            "name": "client_secret",
+            "label": "Client secret",
+            "description": "The REST API client secret that goes with the client ID.",
+            "secret": true,
+            "kind": "text",
+            "required": true,
+            "pattern": "[^\\s\\\"']+",
+            "rule": "the secret without spaces or quotes"
+          },
+          {
+            "name": "user_login_id",
+            "label": "User login ID",
+            "description": "The login ID of the warehouse user the API acts as.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9A-Za-z]+",
+            "rule": "letters and digits only"
+          }
+        ]
+      },
+      "fairing.json": {
+        "hosts": [
+          "app.fairing.co"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A Fairing API key, from Settings > API.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "ga4.json": {
+        "hosts": [
+          "analyticsdata.googleapis.com",
+          "oauth2.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "property_id",
+            "label": "Property ID",
+            "description": "The GA4 property's numeric ID, from Admin > Property details.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9]+",
+            "rule": "the numeric property ID, not a measurement ID such as G-XXXX"
+          },
+          {
+            "name": "service_account",
+            "label": "Service account key",
+            "description": "The JSON key of a Google service account that may read the property's reports.",
+            "secret": true,
+            "kind": "json",
+            "required": true
+          }
+        ]
+      },
+      "google_ads.json": {
+        "hosts": [
+          "googleads.googleapis.com",
+          "oauth2.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "customer_id",
+            "label": "Account ID",
+            "description": "The Ads account to load, 10 digits without dashes.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9]{10}",
+            "rule": "the 10-digit account ID without dashes"
+          },
+          {
+            "name": "login_customer_id",
+            "label": "Manager account ID",
+            "description": "The manager account the service account signs in through, when it reaches the account that way. 10 digits without dashes.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[0-9]{10}",
+            "rule": "the 10-digit account ID without dashes"
+          },
+          {
+            "name": "service_account",
+            "label": "Service account key",
+            "description": "The JSON key of a Google service account that may read the Ads account.",
+            "secret": true,
+            "kind": "json",
+            "required": true
+          }
+        ]
+      },
+      "google_search_console.json": {
+        "hosts": [
+          "www.googleapis.com",
+          "oauth2.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "site_url",
+            "label": "Property",
+            "description": "The Search Console property: sc-domain:example.com for a domain property, or a URL prefix ending in /, such as https://www.example.com/.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "sc-domain:[a-z0-9.-]+|https?://\\S+/",
+            "rule": "sc-domain:<domain> or a URL prefix ending in /"
+          },
+          {
+            "name": "service_account",
+            "label": "Service account key",
+            "description": "The JSON key of a Google service account that may read the property, added as a user in Search Console.",
+            "secret": true,
+            "kind": "json",
+            "required": true
+          }
+        ]
+      },
+      "google_sheets_<connection>.json": {
+        "hosts": [
+          "sheets.googleapis.com",
+          "oauth2.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "service_account",
+            "label": "Service account key",
+            "description": "The JSON key of a Google service account that may read the spreadsheets, shared with its email address.",
+            "secret": true,
+            "kind": "json",
+            "required": true
+          }
+        ]
+      },
+      "gorgias.json": {
+        "hosts": [
+          "{domain}"
+        ],
+        "fields": [
+          {
+            "name": "domain",
+            "label": "Helpdesk domain",
+            "description": "The helpdesk's gorgias.com domain, such as example.gorgias.com.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[a-z0-9][a-z0-9-]*\\.gorgias\\.com",
+            "rule": "<account>.gorgias.com"
+          },
+          {
+            "name": "email",
+            "label": "Account email",
+            "description": "The email address of the Gorgias user the API key belongs to.",
+            "secret": false,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A REST API key, from Settings > REST API in Gorgias.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "impact_radius.json": {
+        "hosts": [
+          "api.impact.com"
+        ],
+        "fields": [
+          {
+            "name": "account_sid",
+            "label": "Account SID",
+            "description": "The advertiser account SID, from Settings > API.",
+            "secret": false,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "auth_token",
+            "label": "Auth token",
+            "description": "The account's API auth token.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "campaign_id",
+            "label": "Campaign ID",
+            "description": "The numeric ID of the campaign (program) to load actions for.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9]+",
+            "rule": "a numeric string"
+          }
+        ]
+      },
+      "klaviyo.json": {
+        "hosts": [
+          "a.klaviyo.com"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "Private API key",
+            "description": "A private API key with read access, from Settings > API keys.",
+            "secret": true,
+            "kind": "text",
+            "required": true,
+            "pattern": "pk_.+",
+            "rule": "a private API key (pk_...)"
+          },
+          {
+            "name": "conversion_metric_id",
+            "label": "Conversion metric ID",
+            "description": "The metric campaign and flow reports count as a conversion, and whose events' profiles load. Leave it out to use the account's one metric named Placed Order.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[A-Za-z0-9]+",
+            "rule": "a Klaviyo metric id"
+          },
+          {
+            "name": "included_metric_ids",
+            "label": "Included metric IDs",
+            "description": "Metrics whose events are loaded, comma-separated. Cannot be combined with excluded_metric_ids. Leave both out to load every event.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[A-Za-z0-9]+(,[A-Za-z0-9]+)*",
+            "rule": "Klaviyo metric ids separated by commas"
+          },
+          {
+            "name": "excluded_metric_ids",
+            "label": "Excluded metric IDs",
+            "description": "Metrics whose events are not loaded, comma-separated, such as a bulk sync. Cannot be combined with included_metric_ids. Leave both out to load every event.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[A-Za-z0-9]+(,[A-Za-z0-9]+)*",
+            "rule": "Klaviyo metric ids separated by commas"
+          },
+          {
+            "name": "excluded_list_ids",
+            "label": "Excluded list IDs",
+            "description": "Lists whose members are not loaded, comma-separated, such as a list of every subscriber. The lists themselves still load. Leave it out to load every list's members.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[A-Za-z0-9]+(,[A-Za-z0-9]+)*",
+            "rule": "Klaviyo list ids separated by commas"
+          },
+          {
+            "name": "profile_readers",
+            "label": "Profile ID readers",
+            "description": "One (default) or two concurrent readers for a full profile ID snapshot. Both scans must meet before the snapshot can be used for deletion checks.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[12]",
+            "rule": "1 or 2"
+          },
+          {
+            "name": "event_readers",
+            "label": "Event readers",
+            "description": "One (default), two or three concurrent readers for larger event windows. Does not change the time range, the selected metrics or the number of writers.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[123]",
+            "rule": "1, 2 or 3"
+          }
+        ]
+      },
+      "loop_returns.json": {
+        "hosts": [
+          "api.loopreturns.com"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A Loop API key with the Returns scope, from Developers > API keys.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "meta_ads.json": {
+        "hosts": [
+          "graph.facebook.com"
+        ],
+        "fields": [
+          {
+            "name": "access_token",
+            "label": "Access token",
+            "description": "A system user's access token with ads_read on the ad account.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "ad_account_id",
+            "label": "Ad account ID",
+            "description": "The ad account to load, such as act_1234.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "act_[0-9]+",
+            "rule": "an ad account ID like act_1234"
+          }
+        ]
+      },
+      "northbeam.json": {
+        "hosts": [
+          "api.northbeam.io",
+          "storage.googleapis.com"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A Northbeam API key, from Settings > API Keys.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "client_id",
+            "label": "Client ID",
+            "description": "The account's Data-Client-ID, shown beside the API key.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "okendo.json": {
+        "hosts": [
+          "api.okendo.io"
+        ],
+        "fields": [
+          {
+            "name": "user_id",
+            "label": "Okendo user ID",
+            "description": "The store's Okendo user ID, from Settings > Integrations > API in Okendo.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+            "rule": "a UUID such as 123e4567-e89b-12d3-a456-426614174000"
+          },
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "The 32-character Merchant REST API key from the same page.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "postscript.json": {
+        "hosts": [
+          "api.postscript.io"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "Private API key",
+            "description": "The shop's Postscript private API key, sk_..., from Settings > API.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "rivo.json": {
+        "hosts": [
+          "developer-api.rivo.io"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "REST API key",
+            "description": "The shop's Rivo REST API key, from Rivo's Integrations page.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "roster.json": {
+        "hosts": [
+          "api.getroster.com"
+        ],
+        "fields": [
+          {
+            "name": "api_token",
+            "label": "API token",
+            "description": "A Roster API token.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          }
+        ]
+      },
+      "shopify.json": {
+        "hosts": [
+          "{shop_domain}"
+        ],
+        "fields": [
+          {
+            "name": "shop_domain",
+            "label": "Store domain",
+            "description": "The store's myshopify.com domain, such as example.myshopify.com.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[a-z0-9][a-z0-9-]*\\.myshopify\\.com",
+            "rule": "<shop>.myshopify.com"
+          },
+          {
+            "name": "access_token",
+            "label": "Admin API access token",
+            "description": "The Admin API access token of a custom app with read scopes.",
+            "secret": true,
+            "kind": "text",
+            "required": true,
+            "pattern": ".{20,}",
+            "rule": "an Admin API access token"
+          }
+        ]
+      },
+      "snowflake_<connection>.json": {
+        "hosts": [
+          "{account}.snowflakecomputing.com"
+        ],
+        "fields": [
+          {
+            "name": "account",
+            "label": "Account identifier",
+            "description": "The account that holds the database or share, such as myorg-myaccount.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]*",
+            "rule": "an account identifier such as myorg-myaccount, not a URL"
+          },
+          {
+            "name": "user",
+            "label": "User",
+            "description": "The service user that reads.",
+            "secret": false,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "role",
+            "label": "Role",
+            "description": "The role that may read the tables and use the warehouse.",
+            "secret": false,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "private_key",
+            "label": "Private key",
+            "description": "The user's private key in PEM, from -----BEGIN to -----END.",
+            "secret": true,
+            "kind": "text",
+            "required": true,
+            "pattern": "(?s)\\s*-----BEGIN [A-Z ]*PRIVATE KEY-----.+-----END [A-Z ]*PRIVATE KEY-----\\s*",
+            "rule": "a PEM private key"
+          },
+          {
+            "name": "private_key_passphrase",
+            "label": "Private key passphrase",
+            "description": "The passphrase of an encrypted private key; leave it out otherwise.",
+            "secret": true,
+            "kind": "text",
+            "required": false
+          }
+        ]
+      },
+      "tiktok_ads.json": {
+        "hosts": [
+          "business-api.tiktok.com"
+        ],
+        "fields": [
+          {
+            "name": "access_token",
+            "label": "Access token",
+            "description": "A TikTok for Business access token that may read the advertiser.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "advertiser_id",
+            "label": "Advertiser ID",
+            "description": "The numeric advertiser account ID.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[0-9]+",
+            "rule": "a numeric string"
+          }
+        ]
+      },
+      "veracore_<connection>.json": {
+        "hosts": [
+          "{host}"
+        ],
+        "fields": [
+          {
+            "name": "host",
+            "label": "VeraCore host",
+            "description": "The VeraCore system's host name, such as rhu123.veracore.com.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[a-z0-9][a-z0-9-]*\\.veracore\\.com",
+            "rule": "<system>.veracore.com"
+          },
+          {
+            "name": "username",
+            "label": "Web service user",
+            "description": "A VeraCore web service user, from PMA Web Service User Setup.",
+            "secret": false,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "password",
+            "label": "Password",
+            "description": "The web service user's password.",
+            "secret": true,
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "system_id",
+            "label": "OMS system ID",
+            "description": "The six-character ID of the OMS the user signs in to.",
+            "secret": false,
+            "kind": "text",
+            "required": true,
+            "pattern": "[A-Za-z0-9]{6}",
+            "rule": "a six-character system ID"
+          },
+          {
+            "name": "inventory_report",
+            "label": "Inventory report",
+            "description": "The Dynamic Reporting report read for stock balances by warehouse, when it is not Inventory (By Warehouse).",
+            "secret": false,
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "backorders_report",
+            "label": "Backorders report",
+            "description": "The Dynamic Reporting report read for open backorders, when it is not Backorders Detail.",
+            "secret": false,
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "receipts_report",
+            "label": "Receipts report",
+            "description": "The Dynamic Reporting report read for inventory receipts. Receipts load only when it is set.",
+            "secret": false,
+            "kind": "text",
+            "required": false
+          }
+        ]
+      }
+    }
+  }
+}

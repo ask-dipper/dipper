@@ -1,0 +1,179 @@
+// A workspace can pin the connector library separately, so Dipper reads each contract from
+// OLDEST_TOOLKIT to NEWEST_CHECKED, and refuses an older one with the way to fix it.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { parse } from "yaml";
+import { OLDEST_TOOLKIT } from "../toolkit/releases.ts";
+import { contractProblems } from "./contract.ts";
+import { releasedVersions, sortReleases, takeOutContract } from "./released-contracts.ts";
+
+const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
+/** A release whose contract the tests below change. */
+const KNOWN = "8.1.0";
+
+let work: string;
+let checked: readonly string[];
+let tooOld: string;
+
+const contractOf = (version: string): string => join(work, version, "contract.json");
+
+beforeAll(async () => {
+  work = mkdtempSync(join(tmpdir(), "dipper-contracts-"));
+  ({ checked, tooOld } = sortReleases(await releasedVersions()));
+  for (const version of [tooOld, ...checked]) {
+    takeOutContract(version, work);
+  }
+}, 60_000);
+
+afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+test("every release Dipper supports has all it uses", async () => {
+  const problems = await Promise.all(
+    checked.map(async (version) => [version, await contractProblems(contractOf(version), version)]),
+  );
+  expect(problems).toEqual(checked.map((version) => [version, []]));
+}, 30_000);
+
+describe("the releases these tests cover", () => {
+  const RELEASES = ["7.2.0", "7.3.0", "8.0.0", "10.0.0", "9.0.0"];
+
+  test("end at the newest one checked, so a new release can't fail them", () => {
+    expect(sortReleases(RELEASES, "7.3.0", "8.0.0")).toEqual({
+      tooOld: "7.2.0",
+      checked: ["7.3.0", "8.0.0"],
+      newer: ["9.0.0", "10.0.0"],
+    });
+  });
+
+  test("need this clone's tags", () => {
+    expect(() => sortReleases(["7.2.0", "7.3.0"], "7.3.0", "8.0.0")).toThrow(
+      "lacks Dipper Connectors'",
+    );
+    expect(() => sortReleases([], "7.3.0", "8.0.0")).toThrow("lacks Dipper Connectors'");
+  });
+
+  test("start at a release", () => {
+    expect(() => sortReleases(RELEASES, "7.4.0", "8.0.0")).toThrow(
+      "OLDEST_TOOLKIT is 7.4.0, which Dipper Connectors hasn't released.",
+    );
+    expect(() => sortReleases(RELEASES, "11.0.0", "10.0.0")).toThrow(
+      "OLDEST_TOOLKIT is 11.0.0, which Dipper Connectors hasn't released.",
+    );
+  });
+});
+
+test("only a toolkit from before a job was added may lack it", async () => {
+  const path = join(work, "without-job.json");
+  const text = readFileSync(contractOf(KNOWN), "utf8");
+  writeFileSync(path, text.replaceAll('"source_drop": {', '"source_remove": {'));
+  const since = { source_drop: "8.3.0" };
+  const missing = "It has no source_drop job.";
+  expect(await contractProblems(path, "8.2.0", since)).toEqual([]);
+  expect(await contractProblems(path, "8.3.0", since)).toContain(missing);
+  expect(await contractProblems(path, undefined, since)).toContain(missing);
+});
+
+test("the release before it is refused, naming the client's version and the oldest that works", async () => {
+  const contract = contractOf(tooOld);
+  writeFileSync(join(dirname(contract), "toolkit.env"), `TOOLKIT_VERSION=${tooOld}\n`);
+  expect((await contractProblems(contract)).join("\n")).toContain(
+    `Dipper Connectors ${tooOld}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later`,
+  );
+});
+
+describe("the names Dipper uses", () => {
+  test.each([
+    ["a removed job", '"source_drop": {', '"source_remove": {', "It has no source_drop job."],
+    [
+      "a renamed setting",
+      '"spreadsheet_id": {',
+      '"sheet": {',
+      "google_sheets_tabs takes no setting named spreadsheet_id.",
+    ],
+    [
+      "a renamed startable tag",
+      '"analytics/startable"',
+      '"analytics/start"',
+      "Dipper doesn't know the tag of a startable job, analytics/start.",
+    ],
+    ...["dataset", "schedule-role", "time-setting", "calendar"].map(
+      (tag) =>
+        [
+          `a renamed ${tag} tag`,
+          `"analytics/${tag}"`,
+          `"analytics/new"`,
+          "Dipper doesn't know the tag analytics/new.",
+        ] as const,
+    ),
+    [
+      "a renamed cadence tag",
+      '"analytics/cadences"',
+      '"analytics/new"',
+      "Dipper doesn't know the tag analytics/cadence-setting or analytics/new.",
+    ],
+    [
+      "a renamed load of a pipe",
+      '"pipe_<pipe>_load"',
+      '"<pipe>_load"',
+      "It says <pipe>_load where Dipper says pipe_<pipe>_load.",
+    ],
+    [
+      "a renamed role tag",
+      '"analytics/job-role"',
+      '"analytics/new"',
+      "Dipper Connectors' contract.json lacks the sources Dipper reads.",
+    ],
+    [
+      "a renamed job role",
+      '"role_tag": "analytics/job-role",',
+      '"role_tag": "analytics/job-role", "role_values": ["ingest", "build"],',
+      "Dipper Connectors' contract.json lacks the sources Dipper reads.",
+    ],
+    [
+      "a renamed schedule role",
+      '"role": "analytics/schedule-role",',
+      '"role": "analytics/schedule-role", "role_values": ["refresh", "daily", "weekly_audit"],',
+      "It has no schedule role daily_audit.",
+    ],
+    [
+      "a renamed label in a check's report",
+      '"dbt_jobs": {',
+      '"dbt_jobs": { "metadata": { "dbt_check": ["errors"], "dbt_rules": [] },',
+      "Dipper finds no failed in what dbt_check reports.",
+    ],
+  ])("differ from a contract with %s", async (_, from, to, problem) => {
+    const text = readFileSync(contractOf(KNOWN), "utf8");
+    expect(text).toContain(from);
+    const path = join(work, "changed.json");
+    writeFileSync(path, text.replaceAll(from, to));
+    expect(await contractProblems(path)).toContain(problem);
+  });
+});
+
+/** What the checkers import that names nothing of Dipper Connectors'. */
+const NAMELESS = ["packages/core/src/errors.ts", "packages/core/src/repo/git.ts"];
+
+test("contract.yml runs for each module the check reads names from", () => {
+  const checkers = ["contract", "released-contracts"].map(
+    (name) => `packages/core/src/test/${name}.ts`,
+  );
+  const modules = checkers
+    .flatMap((path) => [...readFileSync(join(ROOT, path), "utf8").matchAll(/from "\.\.\/(.+)";/g)])
+    .map(([, path]) => `packages/core/src/${path ?? ""}`)
+    .filter((path) => !NAMELESS.includes(path));
+  const { on } = Value.Parse(
+    Type.Object({ on: Type.Object({ push: Type.Object({ paths: Type.Array(Type.String()) }) }) }),
+    parse(readFileSync(join(ROOT, "../.github/workflows/contract.yml"), "utf8")),
+  );
+  const missing = [...checkers, ...modules].filter(
+    (path) => !on.push.paths.includes(`dipper/${path}`),
+  );
+  expect(missing).toEqual([]);
+});

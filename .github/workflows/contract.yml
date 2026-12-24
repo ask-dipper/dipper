@@ -1,0 +1,71 @@
+# Check that the app can read the connector library's contract at main and on every release
+# newer than NEWEST_CHECKED (dipper/packages/core/src/test/released-contracts.ts). Neither
+# release workflow waits for this check. Fix the reader or the contract before the next release.
+# dipper.yml tests Dipper on the releases up to NEWEST_CHECKED, and connectors.yml compares this
+# contract with the last release's.
+#
+# It also checks the links in Dipper's docs and the root's, those into connectors/ included, so a file or heading
+# renamed there shows here and not in dipper.yml. Fix the link, or the name, in a follow-up.
+name: contract
+
+on:
+  push:
+    branches: [main]
+    # contract.test.ts holds this list to the modules the check imports.
+    paths:
+      # What Dipper's docs link to, and the docs. The contract is one of these.
+      - connectors/**
+      - "**/*.md"
+      - .github/workflows/contract.yml
+      - dipper/packages/core/src/test/contract.ts
+      - dipper/packages/core/src/test/released-contracts.ts
+      - dipper/packages/core/src/dagster/checks.ts
+      - dipper/packages/core/src/dagster/jobs.ts
+      - dipper/packages/core/src/dagster/schedules.ts
+      - dipper/packages/core/src/dbt/checks.ts
+      - dipper/packages/core/src/loads/drop-runner.ts
+      - dipper/packages/core/src/loads/connector-jobs.ts
+      - dipper/packages/core/src/loads/runner.ts
+      - dipper/packages/core/src/pipes/checks.ts
+      - dipper/packages/core/src/pipes/turn-on.ts
+      - dipper/packages/core/src/sources/encrypt.ts
+      - dipper/packages/core/src/sources/library.ts
+      - dipper/packages/core/src/sources/schemas.ts
+      - dipper/packages/core/src/sources/sheet-tabs.ts
+      - dipper/packages/core/src/toolkit/releases.ts
+  workflow_dispatch:
+
+concurrency:
+  # The whole repo shares group names, so this one says whose it is.
+  group: contract-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: dipper
+
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
+      - run: pnpm check:links
+
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: >-
+          git fetch --quiet --no-tags --depth=1 origin
+          'refs/tags/connectors-v*:refs/tags/connectors-v*'
+          'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
+      - run: node packages/core/src/test/contract.ts ../connectors/contract.json
+      - if: "!cancelled()"
+        run: node packages/core/src/test/released-contracts.ts

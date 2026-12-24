@@ -1,0 +1,77 @@
+// app.check (concept/agent-runtime.md#checking-an-edit): what each component of an app would show,
+// so whoever changed the app sees a component that stopped drawing, and how its numbers are written.
+import Type from "typebox";
+import { AppCheck, Expected, TreeSplit } from "../apps/check-result.ts";
+import { drawComponents } from "../apps/drawn.ts";
+import { InputValues } from "../apps/inputs.ts";
+import { AppId, inlineMetricDatasets, Name } from "@dipper/contracts";
+import { defineCommand } from "../command.ts";
+import { InHub, inputsIn } from "../hubs/app-inputs.ts";
+import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
+
+export const appCheck = defineCommand({
+  name: "app.check",
+  description:
+    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. Run it with draft: true after changing an app. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
+  input: Type.Object(
+    {
+      app: AppId,
+      components: Type.Optional(
+        Type.Array(Name, {
+          minItems: 1,
+          description: "The ids of the components to check. All of them when left out.",
+        }),
+      ),
+      expected: Type.Optional(
+        Type.Array(Expected, {
+          minItems: 1,
+          description:
+            "Independent unrounded values to check against numeric KPIs or visible driver nodes, including comparison when displayed. Use the same dates, time zone and filters.",
+        }),
+      ),
+      inputs: Type.Optional(InputValues),
+      hub: InHub,
+      detail: Type.Optional(
+        Type.Boolean({
+          description:
+            "true adds what the page works out over the rows: every driver tree node's contribution and share with the waterfall, the level of each reference line, a scatter plot's trendline, and the rows and cells a table highlights. Name components with it, since it takes more words.",
+        }),
+      ),
+      expand: Type.Optional(
+        Type.Boolean({
+          description: "true opens every collapsed branch of a driver tree, which reads more data.",
+        }),
+      ),
+      splits: Type.Optional(
+        Type.Array(TreeSplit, {
+          minItems: 1,
+          maxItems: 6,
+          description:
+            "Driver tree nodes to split by a dimension without changing the app, in order: the largest slices, ranked by their change, with the rest rolled into Other. Use it with detail.",
+        }),
+      ),
+      draft: FromDraft,
+    },
+    { additionalProperties: false },
+  ),
+  output: AppCheck,
+  example: { app: "revenue-tree", components: ["rev_tree"], detail: true, expand: true },
+  effects: "read",
+  role: "viewer",
+  run: async (input, context) => {
+    const { app, files } = await appWithCode(context, input.app, input.draft);
+    const inputs = await inputsIn(context, app, input);
+    const { components, expected, detail, expand, splits } = input;
+    const request = { app, files, inputs, components, expected, detail, expand, splits };
+    const checked = await drawComponents(context, request);
+    return {
+      result: {
+        ...checked,
+        ...(input.hub === undefined ? {} : { inputs: { ...inputs } }),
+        ...(detail === true && app.document !== undefined
+          ? { inlineDatasets: inlineMetricDatasets(app.document.blocks) }
+          : {}),
+      },
+    };
+  },
+});

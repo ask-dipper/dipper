@@ -1,0 +1,113 @@
+// Every command that asks first is classified for standing routine grants (concept/routines.md),
+// and each target keeps its saved form, since a stored grant matches only by that text.
+import { describe, expect, it } from "bun:test";
+import { asksFirst } from "../asks.ts";
+import { commands } from "../registry.ts";
+import { grantMatches, grantTargetOf, ROUTINE_GRANT_POLICY } from "./grants.ts";
+
+it("classifies every command that asks first", () => {
+  const missing = commands
+    .filter((each) => asksFirst(each, {}) || asksFirst(each, { replace: true }))
+    .map(({ name }) => name)
+    .filter((name) => ROUTINE_GRANT_POLICY[name] === undefined);
+  expect(missing).toEqual([]);
+});
+
+describe("grantTargetOf", () => {
+  it.each([
+    [
+      "web.read",
+      { url: "https://Docs.example.test/" },
+      "https://docs.example.test/",
+      "Read pages on docs.example.test",
+    ],
+    [
+      "web.read",
+      { url: "https://docs.example.test/a/#b" },
+      "https://docs.example.test/a",
+      "Read docs.example.test/a",
+    ],
+    ["draft.publish", { kind: "metric", name: "aov" }, "metric:aov", "Publish metric aov"],
+    [
+      "cube.join.add",
+      { cube: "orders", to: "items" },
+      "cube:orders->items",
+      "Add join from orders to items",
+    ],
+    ["cube.change", { cube: "orders" }, "cube:orders", "Change cube orders"],
+    ["app.set", { app: "weekly", title: "Weekly" }, "app:weekly", "Update settings for app weekly"],
+    ["home.mirror.refresh", {}, "*", "Refresh Home numbers"],
+    ["pin.add", { app: "weekly", hub: "ops" }, "app:weekly", "Pin app weekly"],
+    ["pin.add", { hub: "ops" }, "hub:ops", "Pin hub ops"],
+    [
+      "load.schedule",
+      { load: "meta", schedule: "daily" },
+      "load:meta:daily",
+      "Switch schedule daily for load meta",
+    ],
+    [
+      "load.cadence.set",
+      { load: "meta", schedule: "daily" },
+      "load:meta:daily",
+      "Change cadence for load meta (daily)",
+    ],
+    ["source.add", { source: "meta" }, "source:meta", "Turn on source meta"],
+    [
+      "source.add",
+      { source: "meta", connection: "eu" },
+      "source:meta:eu",
+      "Turn on source meta (eu)",
+    ],
+    [
+      "source.table.add",
+      { source: "meta", table: "ads" },
+      "source:meta:ads",
+      "Add table ads to meta",
+    ],
+    [
+      "source.table.add",
+      { source: "meta", table: "ads", connection: "eu" },
+      "source:meta:eu:ads",
+      "Add table ads to meta (eu)",
+    ],
+  ])("scopes %s %j to one target", (command, input, target, label) => {
+    expect(grantTargetOf(command, input)).toEqual({ target, label });
+    expect(grantMatches({ command, target }, command, input)).toBe(true);
+    expect(grantMatches({ command, target: `${target}-other` }, command, input)).toBe(false);
+  });
+
+  it.each([
+    ["web.read", { url: "https://docs.example.test/?q=secret" }],
+    ["draft.publish", { kind: "metric" }],
+    ["draft.publish", { kind: "", name: "aov" }],
+    ["draft.publish", { kind: "cube.access", name: "orders" }],
+    ["cube.join.add", { cube: "orders", to: "" }],
+    ["cube.change", { cube: 3 }],
+    ["app.set", { app: "weekly", archived: true }],
+    ["app.set", { app: "weekly", visibility: "everyone" }],
+    ["home.mirror.refresh", null],
+    ["home.mirror.refresh", []],
+    ["pin.add", {}],
+    ["load.schedule", { load: "meta" }],
+    ["source.add", { source: "meta", connection: "" }],
+    ["source.table.add", { source: "meta", table: "ads", connection: "" }],
+    ["source.table.add", { source: "meta" }],
+    ["access.edit", { ops: [] }],
+    ["alert.run", { id: "low-sales" }],
+    ["schedule.run", { pass: "alerts" }],
+    ["stack.migrate", {}],
+    ["new.thing", {}],
+  ])("never grants %s %j", (command, input) => {
+    expect(grantTargetOf(command, input)).toBeUndefined();
+    expect(grantMatches({ command, target: "*" }, command, input)).toBe(false);
+  });
+});
+
+it("lets a web grant cover the pages under its path, not a path that only starts alike", () => {
+  const covers = (target: string, url: string) =>
+    grantMatches({ command: "web.read", target }, "web.read", { url });
+  expect(covers("https://a.test/", "https://a.test/notes")).toBe(true);
+  expect(covers("https://a.test/notes", "https://a.test/notes/1")).toBe(true);
+  expect(covers("https://a.test/notes", "https://a.test/notes-private")).toBe(false);
+  expect(covers("not a url/", "https://a.test/notes")).toBe(false);
+});

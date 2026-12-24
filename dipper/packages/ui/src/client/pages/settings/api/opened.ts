@@ -1,0 +1,31 @@
+// Which one thing on the page is open: a key's form, a model picker, or a new connection. Opening
+// one closes the other, so there is one main button at a time.
+import { useCallback, useMemo, useState } from "react";
+
+export interface Opened {
+  readonly id: string | undefined;
+  readonly open: (id: string) => void;
+  readonly close: () => void;
+  /** Opens this one, or closes it when it is the open one. */
+  readonly toggle: (id: string, on: boolean) => void;
+}
+
+export function useOpened(): Opened {
+  const [id, setId] = useState<string>();
+  const open = useCallback((next: string): void => {
+    setId(next);
+  }, []);
+  const close = useCallback((): void => {
+    setId(undefined);
+  }, []);
+  const toggle = useCallback((which: string, on: boolean): void => {
+    setId((now) => (on ? which : now === which ? undefined : now));
+  }, []);
+  return useMemo(() => ({ id, open, close, toggle }), [id, open, close, toggle]);
+}
+
+/** The names of the things that open. */
+export const keyForm = (provider: string): string => `key:${provider}`;
+export const picker = (role: string): string => `picker:${role}`;
+export const connectionForm = (file: string): string => `connection:${file}`;
+export const NEW_CONNECTION = "new-connection";

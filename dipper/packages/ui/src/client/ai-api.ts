@@ -1,0 +1,67 @@
+// Commands for Settings' AI and API keys page (concept/settings.md#workspace) and the limits on the
+// Usage page. api.ts passes its own `run` here so fetch stays in api.ts alone. A key goes to the
+// server in a command's body and never comes back.
+import {
+  AiKeySaved,
+  AiModelList,
+  type AiModelsInput,
+  AiModelTested,
+  type AiProviderInput,
+  AiSettings,
+  KeyForm,
+  SourceKeyList,
+  type UsageLimitsInput,
+  UsageStatus,
+} from "@dipper/core/browser";
+import Type from "typebox";
+import type { Run } from "./stack-api.ts";
+
+/** A key for one provider, with the address the form showed. */
+interface NewAiKey {
+  readonly provider: string;
+  readonly key: string;
+  readonly baseUrl: string;
+}
+
+/** A source's key by the source's name, and by the connection's when it has named ones. */
+const keyOf = (source: string, connection: string | undefined): object => ({
+  source,
+  ...(connection === undefined ? {} : { connection }),
+});
+
+function buildAiCommands(run: Run) {
+  return {
+    /** The models, providers, and where each key comes from. Never a key. */
+    getAiSettings: async (): Promise<AiSettings> => run("ai.settings.get", {}, AiSettings),
+    /** What a provider offers, asked with its key. */
+    listAiModels: async (provider: string): Promise<AiModelList> =>
+      run("ai.model.list", { provider }, AiModelList),
+    /** Checks the key with the provider, then keeps it. */
+    setAiKey: async (key: NewAiKey): Promise<AiKeySaved> => run("ai.key.set", key, AiKeySaved),
+    removeAiKey: async (provider: string): Promise<unknown> =>
+      run("ai.key.remove", { provider }, Type.Unknown()),
+    saveAiProvider: async (provider: AiProviderInput): Promise<unknown> =>
+      run("ai.provider.save", provider, Type.Unknown()),
+    removeAiProvider: async (id: string): Promise<unknown> =>
+      run("ai.provider.remove", { id }, Type.Unknown()),
+    setAiModels: async (change: AiModelsInput): Promise<AiSettings> =>
+      run("ai.models.set", change, AiSettings),
+    /** Asks the model one tiny question, and says how long it took and what it cost. */
+    testAiModel: async (model: string): Promise<AiModelTested> =>
+      run("ai.model.test", { model }, AiModelTested),
+    setUsageLimits: async (change: UsageLimitsInput): Promise<UsageStatus> =>
+      run("usage.limits.set", change, UsageStatus),
+    /** Every connection with where its key stands, and the sources a key can be added for. */
+    listSourceKeys: async (): Promise<SourceKeyList> => run("source.key.list", {}, SourceKeyList),
+    /** The fields of a source's key and the hosts it goes to. */
+    getSourceKeyForm: async (source: string, connection?: string): Promise<KeyForm> =>
+      run("source.key.form", keyOf(source, connection), KeyForm),
+    removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
+      run("source.key.remove", keyOf(source, connection), Type.Unknown()),
+  };
+}
+
+export type AiCommands = ReturnType<typeof buildAiCommands>;
+
+/** Builds the commands over api.ts's `run`. */
+export const aiCommands = (run: Run): AiCommands => buildAiCommands(run);
