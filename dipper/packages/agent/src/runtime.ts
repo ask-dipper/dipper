@@ -120,7 +120,7 @@ export interface Runtime {
 }
 
 /** The run to stop, by the task that holds it, and whether it stops for a question it asked. */
-export type Stopping = Pick<HookApi, "conversationId" | "taskId"> & { readonly asked: boolean };
+type Stopping = Pick<HookApi, "conversationId" | "taskId"> & { readonly asked: boolean };
 
 /** Throws the error on its own, as an uncaught error the host's process handler sees. */
 export function throwLater(error: unknown): void {
