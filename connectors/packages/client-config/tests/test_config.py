@@ -338,6 +338,8 @@ def test_source_without_schedule_registers_none() -> None:
             r"sources\.ga4\.history_start must be a date",
         ),
         ("sources:\n  ga4: {history_start: '2024-13-01'}\n", r"must be a date"),
+        ("sources:\n  ga4: {history_start: '20240101'}\n", r"must be a date"),
+        ("sources:\n  ga4: {history_start: 2024-W01-1}\n", r"must be a date"),
         ("alerts:\n  slack: {dagster_url: dagster}\n", r"dagster_url must match"),
         ("alerts:\n  email: {}\n", r"alerts\.email is not a setting"),
     ],
