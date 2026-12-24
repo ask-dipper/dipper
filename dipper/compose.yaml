@@ -71,8 +71,12 @@ services:
           fetch("http://localhost:4000/cubejs-api/v1/" + path, { headers: { Authorization: body + "." + sig } })
             .then((r) => r.json())
             .then((r) => process.exit(ready(r) ? 0 : 1), () => process.exit(1));
-      interval: 2s
-      retries: 60
+      # Each probe starts Node and asks Cube, so probe often only until the first answer. A Cube
+      # that never answers turns unhealthy within about three minutes.
+      start_period: 120s
+      start_interval: 2s
+      interval: 30s
+      retries: 2
 
 volumes:
   postgres:
