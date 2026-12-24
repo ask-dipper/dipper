@@ -2,12 +2,13 @@
 // server, signed in by a person or with a personal token. Also the CLI on the server's own machine.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeServerAddress } from "@dipper/core";
-import { afterEach, beforeAll, expect, it } from "bun:test";
+import { scriptedAgent } from "@dipper/agent/testing";
+import { afterEach, beforeAll, expect, it, onTestFinished } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { answerCode, openRequest } from "../test/device-harness.ts";
 import { closeServers, repoDir, startTestServer, testConfig } from "../test/server-harness.ts";
@@ -112,14 +113,24 @@ it("runs commands, help and status on a real server with a personal token", asyn
 }, 60_000);
 
 /** Sam's laptop, with the installed CLI and a signed-in browser at a real server. */
-async function laptop() {
+async function laptop(withChat = false) {
   // Sign-in names the address the server has, so the port is chosen before either starts.
   const spare = await startTestServer();
   const { origin, port } = spare;
   await closeServers();
   const signIn = await start({ baseUrl: origin });
-  const config = testConfig({ webUrl: origin });
-  await startTestServer({ signIn: signIn.signIn }, config);
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-laptop-data-"));
+  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+  const config = testConfig({ webUrl: origin, dataDir });
+  const agent = withChat
+    ? await scriptedAgent({
+        repoDir,
+        dataDir,
+        apiUrl: config.cube.apiUrl,
+        replies: ["Four orders."],
+      })
+    : undefined;
+  await startTestServer({ signIn: signIn.signIn, agent }, config);
   const site = { ...signIn, port };
   const cookie = await signInAs(site, "sam@acme.com");
   const home = await mkdtemp(join(tmpdir(), "dipper-laptop-"));
@@ -149,13 +160,22 @@ async function laptop() {
 const resultOf = ({ out }: Ran): unknown => JSON.parse(out);
 
 it("signs in through the browser, works as the person, and signs out", async () => {
-  const { origin, dipper, login } = await laptop();
+  const { origin, dipper, login } = await laptop(true);
   const signedIn = await login("--name", "acme");
   expect(signedIn.err).toContain("Check that the page shows this code");
   expect(resultOf(signedIn)).toMatchObject({
     ok: true,
-    result: { url: origin, name: "acme", scope: "write", current: true },
+    result: { url: origin, name: "acme", scope: "write", current: true, email: "sam@acme.com" },
   });
+  expect(resultOf(await dipper(["status"]))).toMatchObject({ result: { email: "sam@acme.com" } });
+  expect(resultOf(await dipper(["person.name.set", '{"name":"Sam River"}']))).toMatchObject({
+    ok: true,
+    result: { name: "Sam River" },
+  });
+  expect(resultOf(await dipper(["whoami"]))).toMatchObject({ result: { name: "Sam River" } });
+  const asked = await dipper(["ask", "How many orders?"]);
+  expect(asked.code).toBe(0);
+  expect(asked.out).toContain("Four orders.");
   expect(resultOf(await dipper(["calendar.get"]))).toMatchObject({ ok: true });
   // A sign-in that may write reaches the tokens, as the person does in Settings.
   expect(resultOf(await dipper(["token.list"]))).toMatchObject({ ok: true });
@@ -187,6 +207,8 @@ it("--read-only gives a sign-in the server never lets write, and removal ends it
   const { origin, dipper, login, listed } = await laptop();
   expect(resultOf(await login("--read-only"))).toMatchObject({ result: { scope: "read" } });
   expect(resultOf(await dipper(["calendar.get"]))).toMatchObject({ ok: true });
+  const rename = await dipper(["person.name.set", '{"name":"Sam River"}']);
+  expect(resultOf(rename)).toMatchObject({ ok: false, error: { code: "forbidden" } });
   const refused = await dipper(["app.discard", '{"app":"weekly-sales"}']);
   expect(resultOf(refused)).toMatchObject({ ok: false, error: { code: "forbidden" } });
   listed.delete("sam@acme.com");
