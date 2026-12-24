@@ -77,4 +77,3 @@ what blocks a merge and how to report. Keep it a regular file: review tools reje
   Each owning folder has an `AGENTS.md` symlink to its guide and a `CLAUDE.md`
   symlink beside it, since Claude Code reads only `CLAUDE.md`.
   `scripts/agents_md.py` holds every guide to 80 lines and checks the links.
-- Apply `engineering-standards.md`'s work-tracking policy before making changes.

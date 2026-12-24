@@ -404,10 +404,8 @@ that deferred gate.
   presence; review checks accuracy.
 - Architectural decisions go in numbered ADRs; superseded decisions are marked,
   not edited away.
-- Meaningful engineering changes (features, fixes, substantive refactors,
-  infrastructure, and policy) have an issue in the project's tracker before
-  work starts. Typos, formatting, and brief read-only exploration do not.
-- One outcome per issue. The PR and the final handoff cite the issue.
+- Work can start without an issue. When an issue helps coordinate work,
+  keep it to one outcome and link it in the pull request.
 - Do not put tracker identifiers in code, test names, environment variables or
   durable documentation. Describe the behavior instead; the tracker and pull
   requests hold the history.

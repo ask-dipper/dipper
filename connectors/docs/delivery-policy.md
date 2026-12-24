@@ -9,8 +9,8 @@ those on top. About 20 reliable sources is a coverage target, not the
 definition of success.
 
 This policy owns delivery and acceptance. [Engineering standards](../engineering-standards.md)
-own technical requirements. Use whichever issue tracker your team prefers;
-GitHub Issues works well. "Issue" below means an item in that tracker.
+own technical requirements. Issues are optional. The guidance below on issues
+applies when the team uses a tracker to coordinate a delivery.
 
 ## Current focus: raw reliable and staged
 
@@ -44,8 +44,8 @@ Set by the owner on 2026-11-12 and widened on 2026-11-16; the
   shows what is needed. When an issue asks for comprehensive raw coverage,
   list every entity the API offers and record a reason for each one left out.
   Otherwise start with the entities common D2C questions use.
-- Keep fixes and necessary platform work as concrete issues. State the
-  reliability problem or risk they address.
+- For fixes and platform work, state the reliability problem or risk in
+  the pull request or a linked issue.
 
 Use this outline for a source issue:
 
@@ -60,7 +60,7 @@ Sub-issues:
 
 Fill in what is known and mark the rest "Not yet agreed". Work can start before
 every field is settled; settle them before acceptance. Record acceptance
-results in the issue, including the environment and any known coverage limits.
+results in the pull request or issue, including the environment and any known coverage limits.
 
 ## Schedules, not freshness targets
 
@@ -80,7 +80,7 @@ a particular freshness promise.
 | Raw reliable | Required history and entities load; keys, updates, deletions, and coverage limits are defined; failed loads can recover; offline fixtures cover pagination, nested data and recovery. |
 | Staged | Staging models rename, type and key the raw data, with descriptions and personal-data classification; required tests pass on DuckDB and Snowflake. |
 | Running | The source runs on its schedule in a client's warehouse, and failed runs alert the operator. |
-| Accepted | The operator confirms the source meets its issue's scope, with evidence linked in the issue. |
+| Accepted | The operator confirms the source meets the agreed scope, with evidence in the pull request or issue. |
 
 Apply the technical checks in engineering standards; these stages do not
 replace or weaken them. A merged connector is not a running source.
@@ -112,7 +112,7 @@ checked but unmerged work remains In Review.
 
 ## Keep the implementation simple
 
-- Load only the entities a source issue names. Record a reason for exceptions,
+- Load only the entities in the agreed scope. Record a reason for exceptions,
   such as preserving history before a source removes it.
 - Reuse the stage checklist and established source patterns. Keep
   source-specific exceptions local.
@@ -124,7 +124,7 @@ checked but unmerged work remains In Review.
 
 ## Track progress once
 
-The issue tracker owns priorities, progress, blockers, and acceptance evidence.
+When using a tracker, keep priorities, progress, blockers and acceptance evidence there.
 Repository documentation owns durable behavior, contracts, and procedures. Do
 not maintain parallel status reports in repository files or a spreadsheet.
 

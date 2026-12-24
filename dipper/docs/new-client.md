@@ -1,13 +1,11 @@
 # Set up and smoke test a new client
 
 The steps we follow to take a new client from an empty repo to a source loading through Dipper.
-Keep each real client's checklist in a private issue. This page says how to get through each part
-of it. Add general lessons here without including client details.
+Keep each real client's checklist private. Add general lessons here without including client details.
 
 Part 1 is hosting: work for whoever runs the client's machine. Every step after it is done by the
 client's developer in Dipper's chat or app, never from the CLI, Dagster, or by editing the
-client's files. A step that works only outside Dipper is a gap: note it in the issue and open an
-issue for it.
+client's files. If a step works only outside Dipper, flag it as a product gap.
 
 ## 1. Hosting
 
