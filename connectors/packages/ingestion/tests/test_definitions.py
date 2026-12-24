@@ -29,11 +29,10 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
     }
 
 
-def test_every_job_but_the_diagnostic_queues_in_a_lane(
+def load_all_definitions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A client with every source, a pipe, and lake backup and moves on, so a
-    job that only some clients have needs a lane too (ADR 0060)."""
+) -> Definitions:
+    """A client with every source, a pipe, lake backup and lake moves enabled."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
     env = {
         **ducklake(tmp_path),
@@ -52,12 +51,18 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
     _ = config.write_text(
         config.read_text().replace("warehouse: snowflake", "warehouse: ducklake")
     )
+    return defs()
 
+
+def test_every_job_but_the_diagnostic_queues_in_a_lane(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    loaded = load_all_definitions(monkeypatch, tmp_path)
     # A lane and whether the run opens the warehouse are declared together.
     keys = WORK_LANE.keys()
     lanes = {
         job.name: {k: v for k, v in (job.tags or {}).items() if k in keys}
-        for job in defs().jobs or []
+        for job in loaded.jobs or []
     }
 
     assert lanes.pop("scaffold_check") == {}

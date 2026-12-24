@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Dagster now describes the DuckLake backup and backup freshness schedules.
+  Upgrade step: none.
+
 - Fix: Published pipe loads recover pending packages before reading fresh data,
   count only the new read and remove completed job files. An append pipe
   without a cursor can now add two full copies on retry: the pending read
