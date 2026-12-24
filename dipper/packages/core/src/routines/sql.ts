@@ -51,8 +51,7 @@ const ADD_RUN = `INSERT INTO routine_run (routine, at, outcome, summary, error, 
   ON CONFLICT (routine, request_id) DO UPDATE SET outcome = excluded.outcome,
     summary = excluded.summary, error = excluded.error, cost_usd = excluded.cost_usd, continuation = excluded.continuation
   WHERE routine_run.outcome = 'waiting' AND (excluded.outcome <> 'waiting'
-    OR (excluded.continuation->>'questionId' IS NOT NULL
-      AND excluded.continuation->>'questionId' IS DISTINCT FROM routine_run.continuation->>'questionId'))
+    OR excluded.continuation->>'questionId' IS DISTINCT FROM routine_run.continuation->>'questionId')
   RETURNING id`;
 
 const WAITING = `SELECT routine AS "routineId", request_id AS "requestId", ${instant("at")} AS at, continuation

@@ -236,11 +236,11 @@ it("late questions and reports cannot replace later outcomes, even on two connec
     inbox: InboxStore = first.inbox,
   ) => recordRoutineOutcome({ ...first.routines, inbox }, routine, { at, requestId, result });
   const base = { conversation: "orders", error: null, costUsd: 0 };
-  const question = (questionId: string): RoutineTurnResult => ({
+  const question = (questionId?: string): RoutineTurnResult => ({
     ...base,
     outcome: "waiting",
     summary: null,
-    questionId,
+    ...(questionId !== undefined ? { questionId } : {}),
     continuation: {
       beforeCost: 0,
       delivery: "always",
@@ -287,6 +287,24 @@ it("late questions and reports cannot replace later outcomes, even on two connec
     messages: [{ id: "c", questionId: "four" }],
   });
   expect(await second.routines.runs(id, { limit: 10 })).toHaveLength(3);
+  // A slow acknowledgement for one approval cannot retire the next question of that run.
+  await record("c", question(), {
+    ...first.inbox,
+    get: async (...args) => {
+      await record("c", question("new"), second.inbox);
+      return first.inbox.get(...args);
+    },
+  });
+  expect(await first.inbox.get(recipient, thread)).toMatchObject({
+    needsAnswer: true,
+    messages: [{ id: "c", questionId: "new" }],
+  });
+  await record("c", question());
+  expect(await first.inbox.get(recipient, thread)).toMatchObject({
+    needsAnswer: false,
+    done: true,
+  });
+  expect(await second.routines.waiting("orders")).toHaveLength(1);
   await record("c", { ...report, outcome: "quiet" });
   const retired = await second.inbox.get(recipient, thread);
   expect(retired).toMatchObject({ done: true, needsAnswer: false });

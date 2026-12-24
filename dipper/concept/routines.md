@@ -69,7 +69,7 @@ For a routine on a timer, reads and draft edits normally require no approval in 
 ## Interface and commands
 
 - Manage routines in chat or through the CLI. Inbox settings also creates, pauses and resumes message-triggered routines and changes their senders. `routine.create` and `routine.update` take a list of `senders` in place of `schedule`.
-- Inbox opens the routine's existing conversation. Answering a pending request there continues the run. A quiet completion clears its question and leaves unrelated reports alone.
+- Inbox opens the routine's existing conversation. Answering a pending request there continues the run. A quiet completion clears its question and leaves unrelated reports alone. Waiting for a background job after approval keeps the run open without showing another question in Inbox.
 - **In-chat controls:**
   - **Routine conversation header strip:** schedule in plain words and next run, an Active/Paused toggle, **Run now**, and a **Permissions** popover listing active routine grants with one-click revoke.
   - **Pending one-off follow-up bar:** shown in an existing conversation with an armed one-off (`Follow-up scheduled for Tomorrow, 9:00 AM · Cancel`), alongside the pattern of a [followed run](chat.md#a-followed-run).

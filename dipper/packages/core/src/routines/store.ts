@@ -141,11 +141,19 @@ type RunMethods = Pick<
   "waiting" | "addRun" | "runs" | "forgetRuns" | "latestNotice"
 >;
 
+function hasNotice({ run, continuation }: StoredRun): boolean {
+  return (
+    run.outcome !== "skipped" &&
+    run.outcome !== "quiet" &&
+    (run.outcome !== "waiting" || continuation?.questionId !== undefined)
+  );
+}
+
 function latestNotice(runs: StoredRun[]): LatestNotice | undefined {
   // On equal timestamps, the last inserted row wins, as in Postgres.
   let latest: StoredRun | undefined;
   for (const row of runs) {
-    if (row.run.outcome === "skipped" || row.run.outcome === "quiet") {
+    if (!hasNotice(row)) {
       continue;
     }
     if (!latest || row.run.at >= latest.run.at) {
@@ -165,8 +173,7 @@ function mayRecord(existing: StoredRun | undefined, run: RoutineRun, next?: Rout
   if (!existing) {
     return true;
   }
-  const another =
-    next?.questionId !== undefined && next.questionId !== existing.continuation?.questionId;
+  const another = next?.questionId !== existing.continuation?.questionId;
   return existing.run.outcome === "waiting" && (run.outcome !== "waiting" || another);
 }
 

@@ -238,9 +238,7 @@ export async function finishWaiting(
       beforeCost,
       timezone,
     });
-    if (result.outcome !== "waiting" || result.questionId !== undefined) {
-      await recordRoutineOutcome(routines, routine, { ...options, result, runner });
-    }
+    await recordRoutineOutcome(routines, routine, { ...options, result, runner });
     handled = true;
   }
   return handled;

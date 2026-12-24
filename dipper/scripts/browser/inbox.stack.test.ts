@@ -1,7 +1,7 @@
 // The real app, chat stream and commands on Acme. Only model replies are scripted.
 import { expect, test } from "bun:test";
 import { memoryStores } from "@dipper/core";
-import { type BrowserSession, openBrowser } from "../test/browser.ts";
+import { type BrowserSession, openBrowser, openChat } from "../test/browser.ts";
 
 const maya = "maya@acme.com";
 const dev = "dev@acme.com";
@@ -306,4 +306,93 @@ test("two real alert checks share one chat without a model turn, then quiet and 
     .waitFor();
   expect(await stores.inbox.list(maya)).toHaveLength(2);
   expect(browser.errors).toEqual([]);
+}, 120_000);
+
+test("a coworker mention in ordinary chat is styled and stays private", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const reply = "It's still a private chat.";
+  const browser = await openBrowser({ email: maya, stores, replies: [reply] });
+  const { page } = browser;
+  await browser.goto("/");
+  const chat = await openChat(page);
+  await chat.getByRole("textbox").first().click();
+  await page.keyboard.type("Can I discuss this with @dev");
+  await page
+    .getByRole("option")
+    .filter({ hasText: "Coworker" })
+    .filter({ hasText: /dev/ })
+    .first()
+    .click();
+  await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await chat.getByText(reply).waitFor();
+  expect(await chat.locator('[data-mention="person:dev"]').first().textContent()).toContain("@dev");
+  expect(await stores.inbox.list(dev)).toHaveLength(0);
+  expect(browser.errors).toEqual([]);
+}, 120_000);
+
+test("only the chosen sender starts a run, which links back and asks even for a granted write", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const pin = { command: "pin.add", input: { app: "weekly-sales" } };
+  const browser = await openBrowser({
+    email: maya,
+    stores,
+    replies: [
+      { tool: "run_command", args: { command: "command.describe", input: { name: pin.command } } },
+      { tool: "run_command", args: pin },
+      "Pinned. <routine-summary>Follow weekly sales</routine-summary>",
+    ],
+  });
+  const { page, errors } = browser;
+  await command(browser, "routine.create", {
+    name: "Watch weekend orders",
+    prompt: "Check the weekend and pin the app.",
+    senders: ["@sam"],
+  });
+  const [routine] = await stores.routines.list({ owner: maya });
+  if (!routine) {
+    throw new Error("Missing weekend routine");
+  }
+  await command(browser, "routine.grant.add", { id: routine.id, ...pin });
+  const other = await openBrowser({ email: dev, stores });
+  await command(other, "inbox.send", { to: ["@maya"], text: "Should not trigger" });
+  await command(browser, "schedule.run", { pass: "routines" });
+  expect(await stores.routines.runs(routine.id, { limit: 10 })).toHaveLength(0);
+  const sam = "sam@acme.com";
+  const sender = await openBrowser({ email: sam, stores });
+  await command(sender, "inbox.send", {
+    to: ["@maya"],
+    subject: "Saturday orders",
+    text: "Please check the results.",
+  });
+  const [source] = await stores.inbox.list(sam);
+  const message = source && (await stores.inbox.get(sam, source.id))?.messages[0];
+  if (!source || !message) {
+    throw new Error("Missing source message");
+  }
+  await command(browser, "schedule.run", { pass: "routines" });
+  await command(browser, "conversation.wait", { conversation: routine.conversation });
+  await browser.goto(`/inbox/routine-${routine.id}`);
+  const chat = page.getByRole("region", { name: "Private conversation" });
+  const form = chat.getByRole("form", { name: "The agent's questions" });
+  await form.waitFor();
+  expect(await stores.pins.list(maya)).toHaveLength(0);
+  expect(await form.innerText()).not.toContain("Allow always");
+  await form
+    .getByRole("radio", { name: /^Allow\b/ })
+    .first()
+    .click();
+  await chat
+    .getByText(/Pinned\./)
+    .first()
+    .waitFor();
+  expect(await stores.pins.list(maya)).toMatchObject([{ id: pin.input.app }]);
+  expect(await stores.routines.runs(routine.id, { limit: 10 })).toHaveLength(1);
+  await chat.locator(`a[href="/inbox/${source.id}#${message.id}"]`).first().click();
+  await page.locator(`article[id="${message.id}"]`).waitFor();
+  expect(await page.getByRole("textbox", { name: "Reply" }).count()).toBe(1);
+  expect(errors).toEqual([]);
 }, 120_000);

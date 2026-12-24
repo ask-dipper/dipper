@@ -8,7 +8,10 @@ export interface Arrival {
 }
 
 /** A receipt must not mark a new arrival read. Mail status changes leave all flags alone. */
-export type Delivery = string | { readonly preserve: string | true } | { readonly routine: string };
+export type Delivery =
+  | string
+  | { readonly preserve: string | true }
+  | { readonly routine: string; readonly retire?: true };
 
 export interface LatestNotice {
   readonly requestId: string | null;
@@ -18,8 +21,16 @@ export interface LatestNotice {
 
 /** A delayed delivery may only publish the latest recorded report, failure or question.
  * Check this inside the write, even on a retry and when no inbox item exists yet. */
-export function currentNotice(thread: InboxThread, latest: LatestNotice | undefined): boolean {
+export function currentNotice(
+  thread: InboxThread,
+  latest: LatestNotice | undefined,
+  retire = false,
+): boolean {
   const notice = thread.messages.at(-1);
+  if (retire) {
+    // A job can already have prompted again or finished since we recorded the wait.
+    return latest?.requestId !== notice?.id;
+  }
   return (
     latest !== undefined &&
     notice !== undefined &&
@@ -80,10 +91,11 @@ export function rowOf(item: InboxItem): InboxRow {
 }
 
 export function delivered(thread: InboxThread, person: string, readBy?: Delivery): InboxItem {
+  const done = typeof readBy === "object" && "retire" in readBy && readBy.retire;
   return {
     ...thread,
-    unread: person !== readBy,
-    done: false,
+    unread: !done && person !== readBy,
+    done,
     needsAnswer:
       thread.messages.at(-1)?.question === true ||
       thread.messages.some(
@@ -236,7 +248,7 @@ export function memoryInbox(latest: (routine: string) => LatestNotice | undefine
       if (
         typeof readBy === "object" &&
         "routine" in readBy &&
-        !currentNotice(thread, latest(readBy.routine))
+        !currentNotice(thread, latest(readBy.routine), readBy.retire)
       ) {
         return Promise.resolve(true);
       }

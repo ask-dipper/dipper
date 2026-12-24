@@ -24,11 +24,11 @@ const UPDATE = `UPDATE inbox_thread SET version = $2, body = $3::jsonb
   WHERE id = $1 AND version = $2 - 1 RETURNING id`;
 const MEMBER = `INSERT INTO inbox_member
   (thread, person, version, updated_at, summary, unread, done, needs_answer)
-  VALUES ($1,$2,$3,$4,$5::jsonb,$6,false,$7)
+  VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
   ON CONFLICT (thread, person) DO UPDATE SET version = EXCLUDED.version,
     updated_at = EXCLUDED.updated_at, summary = EXCLUDED.summary,
-    unread = CASE WHEN $8 THEN inbox_member.unread ELSE EXCLUDED.unread END,
-    done = CASE WHEN $8 THEN inbox_member.done ELSE false END,
+    unread = CASE WHEN $9 THEN inbox_member.unread ELSE EXCLUDED.unread END,
+    done = CASE WHEN $9 THEN inbox_member.done ELSE EXCLUDED.done END,
     needs_answer = EXCLUDED.needs_answer`;
 const MARK = `UPDATE inbox_member SET done = coalesce($3,done),
   unread = coalesce($4, CASE WHEN coalesce($3,done) THEN false ELSE unread END)
@@ -44,6 +44,7 @@ const ENQUEUE = `INSERT INTO inbox_trigger (routine,thread,message,sender)
 const LATEST = `SELECT request_id AS "requestId", outcome = 'waiting' AS waiting,
     continuation->>'questionId' AS "questionId"
   FROM routine_run WHERE routine=$1 AND outcome NOT IN ('quiet', 'skipped')
+    AND (outcome <> 'waiting' OR continuation->>'questionId' IS NOT NULL)
   ORDER BY at DESC, id DESC LIMIT 1 FOR SHARE`;
 
 const Latest = Type.Object({
@@ -61,7 +62,7 @@ async function save(
   return sql.transaction(async (tx) => {
     if (typeof readBy === "object" && "routine" in readBy) {
       const { rows } = await tx.query(LATEST, [readBy.routine]);
-      if (!currentNotice(thread, rowsOf(Latest, rows)[0])) {
+      if (!currentNotice(thread, rowsOf(Latest, rows)[0], readBy.retire)) {
         return true;
       }
     }
@@ -79,6 +80,7 @@ async function save(
         thread.updatedAt,
         JSON.stringify(summary),
         unread,
+        done,
         needsAnswer,
         preserve(person, readBy),
       ]);

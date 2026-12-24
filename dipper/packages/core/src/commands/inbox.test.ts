@@ -99,13 +99,14 @@ test("routine questions, news and failures share the run's conversation, while a
   const list = async () => answer(InboxList, await runCommand("inbox.list", {}, sam));
   await record("1", "quiet");
   expect((await list()).unread).toBe(0);
-  const wait = async (requestId: string) =>
+  const wait = async (requestId: string, question = true) =>
     recordRoutineOutcome(store, routine, {
       at,
       requestId,
       result: {
         ...result,
         outcome: "waiting",
+        ...(question ? { questionId: "approval" } : {}),
         summary: null,
         continuation: {
           beforeCost: 0,
@@ -115,9 +116,14 @@ test("routine questions, news and failures share the run's conversation, while a
         },
       },
     });
+  await wait("2", false);
+  expect((await list()).items).toEqual([]);
   await wait("2");
   const [question] = (await list()).items;
   expect(question).toMatchObject({ source: "routine", needsAnswer: true, conversation: "own" });
+  await wait("2", false);
+  expect((await list()).items).toEqual([]);
+  expect(await store.waiting("own")).toHaveLength(1);
   await record("2", "ran");
   expect((await list()).items).toMatchObject([
     { id: question?.id, needsAnswer: false, preview: "Six orders" },

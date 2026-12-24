@@ -52,10 +52,9 @@ async function answeredQuietly(store: InboxStore, { id, owner }: Routine, reques
   }
   const { unread, done, needsAnswer, ...thread } = old;
   const version = thread.version + 1;
-  const messages = [{ ...question, question: false, text: "Answered." }];
-  if (await store.save({ ...thread, version, messages }, owner)) {
-    await store.mark(owner, { id: thread.id, version, done: true });
-  }
+  const { questionId, ...answered } = question;
+  const messages = [{ ...answered, question: false, text: "Answered." }];
+  await store.save({ ...thread, version, messages }, { routine: id, retire: true });
 }
 
 export async function routineNotice(
@@ -68,7 +67,9 @@ export async function routineNotice(
   if (run.outcome === "skipped") {
     return;
   }
-  if (run.outcome === "quiet") {
+  // Waiting for a followed job is not a question. Retire any question that started
+  // that job without reopening an earlier report or dropping the run's continuation.
+  if (run.outcome === "quiet" || (run.outcome === "waiting" && questionId === undefined)) {
     return answeredQuietly(store, routine, requestId);
   }
   const question = run.outcome === "waiting";
