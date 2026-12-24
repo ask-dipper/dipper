@@ -1,6 +1,6 @@
 // The app's input controls, above its layout. Each change goes into the URL, and the datasets
 // that read the input run again.
-import { FilterChoice, type App, type Input } from "@dipper/core/browser";
+import { FilterChoice, type App, type Input, inputLabel } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Value } from "typebox/value";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
@@ -13,7 +13,6 @@ import { dateOf, summary } from "./filter-state.ts";
 import { FilterControl, useInputOptions } from "./filter-control.tsx";
 import { MappingBar } from "./card-mapping.tsx";
 import { MultipleChoice } from "./multiple-choice.tsx";
-import { inputLabel } from "./label.ts";
 
 interface InputBarProps {
   readonly app: App;

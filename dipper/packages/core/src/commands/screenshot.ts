@@ -10,6 +10,7 @@ import { InputValues, inputValues } from "../apps/inputs.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
 import { defineCommand, failure, type Context, type Envelope } from "../command.ts";
+import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage, MAX_SCREENSHOT_BYTES } from "../apps/render.ts";
 import { appCaptureTarget, checkPlaced, pageTarget } from "../apps/capture-target.ts";
@@ -61,6 +62,7 @@ export const viewScreenshot = defineCommand({
         }),
       ),
       inputs: Type.Optional(InputValues),
+      hub: InHub,
       component: Type.Optional(Name),
     },
     { additionalProperties: false },
@@ -71,7 +73,7 @@ export const viewScreenshot = defineCommand({
   run: async (input, context) => {
     const draft = input.draft === true;
     const app = draft ? await draftToDraw(context, input.app) : await openApp(context, input.app);
-    const inputs = input.inputs ?? {};
+    const inputs = await inputsIn(context, app, input);
     // Checked here so a bad value fails now, not as an error drawn inside the page.
     inputValues(app, inputs, context.weekStart);
     const { component } = input;

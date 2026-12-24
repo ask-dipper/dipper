@@ -2,17 +2,12 @@
 // input it replaces: the tab's filter bar shows the hub's control, and the app's datasets read its
 // value. The URL holds each filter by the hub's name for it, so the values carry across tabs,
 // beside the values of the app's own inputs.
-import {
-  ALL,
-  parseInput,
-  type Weekday,
-  type App,
-  type HubFilter,
-  type HubTab,
-  type Input,
-} from "@dipper/core/browser";
-import type { Inputs } from "../api.ts";
-import { inputLabel } from "../inputs/label.ts";
+import type { App, Input, Weekday } from "@dipper/contracts";
+import { inputLabel } from "../apps/input-label.ts";
+import { parseInput } from "../apps/inputs.ts";
+import { ALL, type HubFilter, type HubTab } from "./schema.ts";
+
+type Inputs = Readonly<Record<string, unknown>>;
 
 export type Filters = Readonly<Record<string, HubFilter>>;
 

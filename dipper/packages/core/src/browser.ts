@@ -44,7 +44,7 @@ export {
 } from "./access/result.ts";
 export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
 export { AppCheck } from "./apps/check-result.ts";
-export { ANSWER, CHART_CELL_LIMIT, CHART_SERIES_LIMIT, type AnswerParts } from "./apps/answer.ts";
+export { ANSWER, type AnswerParts } from "./apps/answer.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
@@ -56,7 +56,6 @@ export {
   type InteractionTrace,
 } from "./apps/custom/interaction-read.ts";
 export {
-  reconcilingLeafImpacts,
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,
@@ -67,6 +66,46 @@ export {
   type DriverNodeSplitSpec,
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
+export { inputLabel } from "./apps/input-label.ts";
+export { tabInputs, type Filters } from "./hubs/tab-inputs.ts";
+export { matchScore, nameScore } from "./library/name-score.ts";
+export {
+  chartData,
+  colorOf,
+  COMPARISON,
+  hasTimeAxis,
+  measuresOf,
+  seriesLegendId,
+  seriesName,
+  type ChartData,
+  type ChartSeries,
+  type SeriesColors,
+} from "./apps/charts/series.ts";
+export { stackOf, stackTotals } from "./apps/charts/stack.ts";
+export {
+  LEVEL_NAMES,
+  referenceMarks,
+  themeColor,
+  type ReferenceMark,
+} from "./apps/charts/reference-lines.ts";
+export {
+  scatterData,
+  type ScatterAxis,
+  type ScatterData,
+  type ScatterSpec,
+} from "./apps/charts/scatter.ts";
+export {
+  NO_OVERLAYS,
+  scatterOverlays,
+  type ScatterOverlays,
+  type ScatterOverlaySpec,
+} from "./apps/charts/scatter-overlays.ts";
+export type { XY } from "./apps/charts/trendline.ts";
+export {
+  driverNodeTitle,
+  waterfallSteps,
+  type WaterfallStep,
+} from "./apps/kinds/driver-tree-waterfall.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
 export { unbucketable } from "./apps/sparkline.ts";
@@ -91,7 +130,7 @@ export {
   type DbtColumn,
 } from "./dbt/draft.ts";
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
-export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
+export { HubSummary, HubTab, LiveHub } from "./hubs/schema.ts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";

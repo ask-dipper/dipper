@@ -1,7 +1,7 @@
 ---
 title: Load history for missing days
 for: developers
-commands: [load.list, load.history, load.history.extend, load.history.start, load.history.cancel, run.list, run.get]
+commands: [load.list, load.history, load.history.extend, load.history.preview, load.history.start, load.history.cancel, run.list, run.get]
 ---
 
 # Load history for missing days

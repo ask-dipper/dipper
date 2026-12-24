@@ -1,11 +1,10 @@
 // A split chart's series keep their order and colors from load to load, whatever order Cube
 // returns tied rows in: Acme's "Monthly spend by platform", from the dataset to the chart.
 import { runCommand, startFakeCube, fixtureRepo } from "@dipper/core";
-import { DatasetResult } from "@dipper/core/browser";
+import { chartData, DatasetResult } from "@dipper/core/browser";
 import { expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { chartData } from "./client/data/series.ts";
 
 const DATE = "paid_ads.report_date";
 const PLATFORM = "paid_ads.platform";

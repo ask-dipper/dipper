@@ -13,7 +13,13 @@
 // The value counts up to itself once (count-up.tsx). A value that isn't a number, such as the
 // latest order's time, shows as it is, with no change (kpi-single.tsx).
 import type { ReactNode } from "react";
-import type { Column, DatasetResult, NumberFormat } from "@dipper/core/browser";
+import {
+  changeOf,
+  columnAsSet,
+  type Column,
+  type DatasetResult,
+  type NumberFormat,
+} from "@dipper/core/browser";
 import { columnLabel, formatNumber } from "../data/format.ts";
 import { datesLabel } from "../data/periods.ts";
 import { COMPARES } from "../inputs/date-range.ts";
@@ -71,7 +77,7 @@ export function kpiTitle(field: string, result: DatasetResult | undefined): stri
 export function Kpi(props: KpiProps): ReactNode {
   const { field, result } = props;
   const found = result.columns.find((c) => c.name === field);
-  const column = found === undefined ? undefined : asSet(found, props);
+  const column = found === undefined ? undefined : columnAsSet(found, props);
   if (column === undefined) {
     return <p className="text-sm text-fg-2">The dataset has no {field}.</p>;
   }
@@ -106,7 +112,7 @@ function KpiNumber({
         >
           {value === null ? "–" : <CountUp id={id} value={value} written={written} />}
         </FitValue>
-        {row ? <ChangeRow column={column} change={change} /> : null}
+        {row ? <ChangeRow change={change} /> : null}
       </div>
       {under === "" ? null : <p className="text-xs text-fg-2">{under}</p>}
     </div>
@@ -149,18 +155,6 @@ function compactFormat(set: NumberFormat | undefined): NumberFormat {
 }
 
 /**
- * The column as the component sets it: its direction, and a percent where its format says so, so
- * that its change is in points, as a percent metric's is.
- */
-function asSet(column: Column, { better, format }: KpiProps): Column {
-  return {
-    ...column,
-    ...(better === undefined ? {} : { better }),
-    ...(format?.style === "percent" ? { format: "percent" } : {}),
-  };
-}
-
-/**
  * The pill's figures, the line under it, and whether the pill's row is kept: whenever there is a
  * change to show or a line beneath it.
  */
@@ -189,7 +183,7 @@ function beneath(props: KpiProps, shown: Shown, value: number | null) {
       );
     return { change, under, row: true };
   }
-  const change = changeOf(shown, value);
+  const change = periodChange(shown, value);
   const pill = change !== null;
   const under = underLine({ ...shown, pill, dates, named: props.compareNamed !== false });
   return { change, under, row: pill || under !== "" };
@@ -199,31 +193,34 @@ function beneath(props: KpiProps, shown: Shown, value: number | null) {
  * The pill's figures against a value the component names, and the line's words for it: its name
  * under a pill, and its value too when there is no change to show, as from 0.
  */
-function against({ label, value: other }: Compared, { written }: Shown, value: number | null) {
+function against(
+  { label, value: other }: Compared,
+  { column, written }: Shown,
+  value: number | null,
+) {
   if (other === undefined) {
     return { change: null, said: null };
   }
   if (other === null) {
     return { change: null, said: `No data for ${label}` };
   }
-  if (value === null || other === 0) {
+  const change = changeOf(column, value, other);
+  if (change === null) {
     return { change: null, said: `vs. ${written(other)} ${label}` };
   }
   const name = `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
-  const change = { value, previous: other, previousText: `${name}: ${written(other)}` };
-  return { change, said: `vs. ${label}` };
+  return { change: { change, previousText: `${name}: ${written(other)}` }, said: `vs. ${label}` };
 }
 
 interface ChangeRowProps {
-  readonly column: Column;
-  readonly change: ReturnType<typeof changeOf>;
+  readonly change: ReturnType<typeof periodChange>;
 }
 
 /** The pill's row, which is kept, empty, when the line beneath has no pill to sit under. */
-function ChangeRow({ column, change }: ChangeRowProps): ReactNode {
+function ChangeRow({ change }: ChangeRowProps): ReactNode {
   return (
     <div data-slot="change" className="flex h-6 items-center">
-      {change === null ? null : <ChangePill column={column} {...change} />}
+      {change === null ? null : <ChangePill {...change} />}
     </div>
   );
 }
@@ -265,17 +262,18 @@ function comparedWith(props: Omit<UnderProps, "dates">): string | null {
 }
 
 /** The pill's figures, or null when there is no change to show, as from 0 or without data. */
-function changeOf({ column, result, written }: Shown, value: number | null) {
+function periodChange({ column, result, written }: Shown, value: number | null) {
   if (result.comparison === null) {
     return null;
   }
   const { compare, dates, rows } = result.comparison;
   const previous = numberAt(rows, column.name);
-  if (value === null || previous === null || previous === 0) {
+  const change = changeOf(column, value, previous);
+  if (change === null || previous === null) {
     return null;
   }
   const previousText = `${nameOf(compare)}: ${written(previous)} · ${datesLabel(dates)}`;
-  return { value, previous, previousText };
+  return { change, previousText };
 }
 
 /** Such as "Previous period", as the date filter names it. */

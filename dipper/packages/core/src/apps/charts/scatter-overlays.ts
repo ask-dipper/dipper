@@ -1,13 +1,14 @@
 // What a scatter plot draws over its points (concept/apps.md#reference-lines, #trendlines): each
 // axis's reference lines, and its trendline. An average, a median, and the trendline are worked
 // out from every point the plot draws, whatever its group.
-import type {
-  AxisReferenceLine,
-  ScatterReferenceLines,
-  Trendline,
-  TrendlineKind,
-} from "@dipper/core/browser";
-import { columnLabel, formatNumber } from "./format.ts";
+import {
+  columnLabel,
+  formatNumber,
+  type AxisReferenceLine,
+  type ScatterReferenceLines,
+  type Trendline,
+  type TrendlineKind,
+} from "@dipper/contracts";
 import { computedMark, presetMark, type ReferenceMark } from "./reference-lines.ts";
 import type { ScatterAxis, ScatterData } from "./scatter.ts";
 import { trendOf, type LogAxes, type XY } from "./trendline.ts";

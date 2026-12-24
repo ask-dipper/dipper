@@ -48,6 +48,10 @@ rules apply here too.
   schemas, types, and pure functions that reach no Node module.
 - App file and edit schemas come from `@dipper/contracts`. `apps/` owns their execution,
   permissions, drafts, and reads.
+- What a page works out over an app's rows lives here, so the page and `app.check` share one copy:
+  `apps/charts/` (series, stacks, reference lines, trendlines), `apps/check-figures.ts`, and
+  `apps/drawn-tree.ts` for driver trees. `hubs/app-inputs.ts` gives a command the inputs an app has
+  in a hub, and `library/` scores names for search and `discover`.
 - `src/config.ts` is the one place that reads environment variables.
 - `src/skills/built-in/` holds the skills every client gets. A plugin is one of them: a skill folder
   that sets one thing up. It may hold a `reference/` folder of standard dbt models and cubes,

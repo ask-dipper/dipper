@@ -8,8 +8,8 @@ import {
   type Metric,
   type Named,
   type NameIndex,
+  nameScore,
 } from "@dipper/core/browser";
-import { nameScore } from "../data/name-score.ts";
 import { skillNameLength } from "./skills.ts";
 
 /** A metric or dimension a word may mean, with its one-line definition. */

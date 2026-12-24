@@ -10,11 +10,11 @@ import {
   type Component,
   type DatasetResult,
   type SeriesComponent,
+  chartData,
 } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { comboData } from "../../data/combo.ts";
-import { chartData } from "../../data/series.ts";
 import {
   CUMULATIVE,
   PARETO,

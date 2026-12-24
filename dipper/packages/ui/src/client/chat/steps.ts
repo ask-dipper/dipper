@@ -193,6 +193,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "load.schedule.preview": ["Reviewed load schedules", "Reviewing load schedules"],
   "load.schedule.apply": ["Updated load schedules", "Updating load schedules"],
   "load.history": ["Checked a load's past days", "Checking a load's past days"],
+  "load.history.preview": ["Sized a history load", "Sizing a history load"],
   "load.history.extend": ["Extended the history start", "Extending the history start"],
   "load.history.start": ["Started loading history", "Starting to load history"],
   "load.history.cancel": ["Stopped loading history", "Stopping the history load"],

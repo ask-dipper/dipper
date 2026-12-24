@@ -35,7 +35,8 @@ that was the cause until the aligned results reproduce it.
 
 For a KPI or visible driver run `app.check` with the same inputs and independent,
 unrounded expected values, including the comparison when shown. Name the component
-and, for a driver, the node. For other charts check the bound fields in the dataset
+and, for a driver, the node. Set expand: true for a node in a collapsed branch, and hub
+when the person reads the app in a hub. For other charts check the bound fields in the dataset
 and inspect the component result. A successful render doesn't verify a number.
 
 Report both figures, their difference, the smallest scope where they diverge

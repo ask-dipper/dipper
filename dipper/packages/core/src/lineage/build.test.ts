@@ -21,7 +21,12 @@ import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
 import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
 import { buildLineage } from "./build.ts";
-import { extractNeighborhood, propagateStaleness, resolveLineageNodeId } from "./graph.ts";
+import {
+  extractNeighborhood,
+  markAffected,
+  propagateStaleness,
+  resolveLineageNodeId,
+} from "./graph.ts";
 
 const fake = fakeCube();
 let acmeDir: string;
@@ -524,6 +529,12 @@ groups: { finance: Finance, marketing: Marketing }
     expect(stale.nodeIds.has("cube:overview")).toBe(true);
     expect(stale.nodeIds.has("consumer:app:exec")).toBe(true);
     expect(stale.edgeIds.has("cube:overview->consumer:app:exec")).toBe(true);
+
+    // A node keeps its mark when the graph is narrowed to it.
+    const { nodes } = markAffected(graph);
+    const affected = new Map(nodes.map((node) => [node.id, node.affected]));
+    expect(affected.get("consumer:app:exec")).toBe(true);
+    expect(affected.get("model:dim_customers")).toBeUndefined();
 
     // An admin developer sees everyone's alerts (including private-alert).
     const adminGraph = await buildLineage({

@@ -97,6 +97,34 @@ export const LoadHistory = Type.Object({
   }),
 });
 
+/** What load.history.preview returns. */
+export const HistoryPreview = Type.Object(
+  {
+    load: Type.String({ description: "The load's name." }),
+    ...Span.properties,
+    days: Type.Integer({ description: "How many days it would load." }),
+    runs: Type.Integer({ description: "How many runs Dagster would make." }),
+    perRun: Type.Integer({ description: "The most days one run loads." }),
+    skipped: Type.Optional(
+      Type.Integer({ description: "How many days are loaded already, and would be left out." }),
+    ),
+    again: Type.Optional(
+      Type.Integer({ description: "With reload, how many loaded days would be loaded again." }),
+    ),
+    approximate: Type.Boolean({
+      description:
+        "true when days and runs are at least this many, since load.history doesn't list every missing span.",
+    }),
+    blockedBy: Type.Optional(
+      Type.String({
+        description:
+          "The id of a history load of the same load that still runs. load.history.start is refused until it ends.",
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 /** What load.history.start returns. */
 export const HistoryStarted = Type.Object({
   historyLoad: Type.Optional({

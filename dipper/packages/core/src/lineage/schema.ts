@@ -75,6 +75,11 @@ export const LineageNode = Type.Object({
   rawTables: Type.Optional(Type.Array(Type.String())),
   dagster: Type.Optional(LineageDagsterMeta),
   freshness: Type.Optional(LineageFreshness),
+  affected: Type.Optional(
+    Type.Literal(true, {
+      description: "It is a stale or failed source, or data from one reaches it.",
+    }),
+  ),
 });
 export type LineageNode = Static<typeof LineageNode>;
 

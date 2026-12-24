@@ -1,7 +1,7 @@
 // A scatter plot's trendline (concept/apps.md#trendlines): the line through its points, as the
 // places it passes, or why there is none. A straight line is fitted by least squares. A
 // logarithmic or exponential curve is the straight line fitted to the logarithm of x or of y.
-import { DEFAULT_WINDOW, type Trendline } from "@dipper/core/browser";
+import { DEFAULT_WINDOW, type Trendline } from "@dipper/contracts";
 
 export interface XY {
   readonly x: number;

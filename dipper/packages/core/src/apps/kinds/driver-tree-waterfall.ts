@@ -1,8 +1,12 @@
 // The steps of a driver tree's waterfall (concept/apps.md#driver-trees): what each visible leaf
 // added to or took from the root's change, largest increase first and largest decrease last,
 // ending on the net change. Plain arithmetic over the resolved tree, so it follows every filter.
-import { reconcilingLeafImpacts, type ResolvedDriverNode } from "@dipper/core/browser";
-import { nodeTitle } from "./format.ts";
+import { columnLabel } from "@dipper/contracts";
+import { reconcilingLeafImpacts, type ResolvedDriverNode } from "./driver-tree-math.ts";
+
+/** What a node is called: its own label, its column's, or its id. */
+export const driverNodeTitle = (node: ResolvedDriverNode): string =>
+  node.node.label ?? (node.column ? columnLabel(node.column) : node.id);
 
 export interface WaterfallStep {
   readonly id: string;
@@ -24,7 +28,7 @@ const MOST_BARS = 8;
 const GAP_TOLERANCE = 0.005;
 
 function collectTitles(node: ResolvedDriverNode, out: Map<string, string>): void {
-  out.set(node.id, nodeTitle(node));
+  out.set(node.id, driverNodeTitle(node));
   for (const child of node.children) {
     collectTitles(child, out);
   }
