@@ -2,6 +2,7 @@ from pathlib import Path
 
 import dagster as dg
 import dlt
+import duckdb as duck
 import pytest
 from analytics_client_config.run_tags import (
     CHECK_LANE,
@@ -62,6 +63,23 @@ def test_a_look_at_one_table_reads_at_most_five_rows(tmp_path: Path) -> None:
 def test_a_look_names_the_tables_when_asked_for_one_there_isnt(tmp_path: Path) -> None:
     with pytest.raises(LookFailed, match="no table named orders. It has tickets"):
         _ = look(_warehouse(tmp_path), DATASET, "orders")
+
+
+def test_a_look_leaves_out_other_attached_databases(tmp_path: Path) -> None:
+    # MotherDuck attaches every database of the account beside the one named.
+    development = tmp_path / "development.duckdb"
+    with duck.connect(str(development)) as db:
+        _ = db.execute(f"create schema {DATASET}")
+        _ = db.execute(f"create table {DATASET}.tickets (draft_column int)")
+        _ = db.execute(f"create table {DATASET}.drafts (id int)")
+    _ = _warehouse(tmp_path)
+    with duck.connect(str(tmp_path / "warehouse.duckdb")) as db:
+        _ = db.execute(f"attach '{development}' as development")
+
+        report = look(dlt.destinations.duckdb(db), DATASET)
+
+    assert [table.name for table in report.tables] == ["tickets", "tickets__tags"]
+    assert "draft_column" not in report.tables[0].columns
 
 
 def test_a_look_at_a_dataset_with_no_tables_says_so(tmp_path: Path) -> None:
