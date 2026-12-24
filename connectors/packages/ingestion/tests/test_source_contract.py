@@ -160,15 +160,18 @@ def test_exactly_the_jobs_that_write_raw_assets_carry_both_load_tags(
     asset_job = jobs.pop(IMPLICIT_ASSET_JOB_NAME)
     writes = {name for name, job in jobs.items() if job.asset_layer.selected_asset_keys}
     roles = {name for name, job in jobs.items() if job.tags.get(JOB_ROLE) == "load"}
-    # The sensor reads the tag off the run, a history load's runs included.
-    raw = {n for n, job in jobs.items() if LOADS_RAW.items() <= job.run_tags.items()}
+    # Schedule dependencies read the tag off the job. The sensor reads it off the
+    # run, a history load's runs included. Dagster can hold the two apart.
+    raw = {n for n, job in jobs.items() if LOADS_RAW.items() <= job.tags.items()}
+    runs = {n for n, job in jobs.items() if LOADS_RAW.items() <= job.run_tags.items()}
 
     assert {"pipe_helpdesk_load", "shopify_orders_load"} <= writes
     assert any(jobs[name].partitions_def is not None for name in writes)
     assert ("lake_move" in jobs) == (warehouse == "ducklake")
     assert roles == writes
     assert raw == writes
-    assert not {JOB_ROLE, *LOADS_RAW} & asset_job.tags.keys()
+    assert runs == writes
+    assert not {JOB_ROLE, *LOADS_RAW} & {*asset_job.tags, *asset_job.run_tags}
 
 
 def test_every_source_has_a_lane_and_registers_a_schedule(

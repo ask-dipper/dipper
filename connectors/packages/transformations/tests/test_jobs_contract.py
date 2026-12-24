@@ -94,7 +94,8 @@ def test_no_job_here_says_it_loads_raw_data() -> None:
     assert {
         job.name
         for job in defs().resolve_all_job_defs()
-        if job.tags.get(JOB_ROLE) == "load" or LOADS_RAW.keys() & job.tags.keys()
+        for tags in (job.tags, job.run_tags)
+        if tags.get(JOB_ROLE) == "load" or LOADS_RAW.keys() & tags.keys()
     } == set()
 
 
