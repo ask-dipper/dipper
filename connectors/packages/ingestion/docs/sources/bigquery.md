@@ -22,8 +22,8 @@ read with one service account. Each table is one of two kinds:
 
 - **Windowed**: it names a `window_column` and a `primary_key`. A load of
   `[start, end)` reads `where <window_column> >= start and <window_column> <
-  end` and merges the rows on the primary key, so reading a window twice is
-  harmless. It comes with a snapshot table, `<table>_keys`: a query of each
+  end` and merges the rows on the primary key.
+  It comes with a snapshot table, `<table>_keys`: a query of each
   distinct primary key, once, replaced by each read, which prunes
   the windowed table (`kit.prune`). A row deleted at the source is deleted
   from raw at the next read of its keys, unless its window column is at or
@@ -38,6 +38,12 @@ read with one service account. Each table is one of two kinds:
   window (the run's start in the reference consumer). The table merges on
   `_snapshot_at`, so a retried read replaces only itself, and earlier reads
   stay. A read with no rows adds nothing.
+
+Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
+windows. Group by the candidate key and inspect repeated groups. If a line
+can ship in parts, `[order_id, line_id]` can collapse distinct shipments;
+include `shipment_id` when it identifies each shipment of that line. A row
+number can change on replay, and taking the latest row can lose a shipment.
 
 For example, a vendor export connection named `vendor_export`:
 
@@ -85,8 +91,7 @@ they compare:
 
 Any other type fails the load, as does a window column the table lacks. Each
 read is one BigQuery query with the query cache off. A keys read projects only
-the key columns but scans all dates. See [choosing a merge key](../sql-keys.md)
-before enabling merge or pruning.
+the key columns but scans all dates.
 
 ## Reference Dagster consumer
 
