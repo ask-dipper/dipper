@@ -1,5 +1,5 @@
 // Changes one exact series label while holding the client repo's write lock.
-import { parseDocument } from "yaml";
+import { isMap, isScalar, parseDocument, type Document } from "yaml";
 import { changeRepoFile } from "../change-repo.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -34,6 +34,18 @@ function refuseOccupied(colors: SlotMap[string], slot: number | null): void {
   }
 }
 
+/**
+ * The value's key as the file holds it. One written by hand without quotes, such as 2024 or true,
+ * isn't text there, so looking for the text finds nothing.
+ */
+function keyOf(doc: Document, dimension: string, value: string): unknown {
+  const values = doc.get(dimension);
+  const pair = isMap(values)
+    ? values.items.find(({ key }) => isScalar(key) && key.toString() === value)
+    : undefined;
+  return pair?.key ?? value;
+}
+
 export async function setSeriesColor(
   context: Context,
   { dimension, value, slot }: SeriesColor,
@@ -53,10 +65,11 @@ export async function setSeriesColor(
     }
     refuseOccupied(colors, slot);
     const doc = parseDocument(before ?? "");
+    const path = [dimension, keyOf(doc, dimension, value)];
     if (slot === null) {
-      doc.deleteIn([dimension, value]);
+      doc.deleteIn(path);
     } else {
-      doc.setIn([dimension, value], slot);
+      doc.setIn(path, slot);
     }
     const text = printYaml(doc);
     colorsIn(text);
