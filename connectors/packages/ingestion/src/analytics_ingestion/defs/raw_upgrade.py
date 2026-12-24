@@ -13,7 +13,8 @@ The ``raw_upgrade_after_release`` sensor starts it. It records, per enabled
 source, a fingerprint of the renames and columns the source declares once a
 run for that fingerprint succeeded, so it asks again only when a release
 changes them or a source is turned on. A failed run is asked for again, up
-to ``ATTEMPTS`` runs per fingerprint. Each run holds its source's exclusive
+to ``ATTEMPTS`` runs per fingerprint; then each tick says that a person must
+re-execute one. Each run holds its source's exclusive
 resource (``kit.dagster.hold``), so it never runs beside that source's load.
 The sensor starts it with the tag, so it waits for a running load. A run
 whose fingerprint tag no longer matches what the source declares, such as
@@ -181,10 +182,12 @@ job = dg.JobDefinition(
 
 @dataclass(frozen=True)
 class Decision:
-    """Run requests to issue and source fingerprints to save in the cursor."""
+    """Run requests to issue, source fingerprints to save in the cursor and
+    the sources whose runs all failed, which get no more."""
 
     requests: list[dg.RunRequest]
     cursor: dict[str, str]
+    exhausted: list[str]
 
 
 def decide(
@@ -197,6 +200,7 @@ def decide(
     runs for each ``<source>:<fingerprint>``."""
     cursor = {s: f for s, f in recorded.items() if s in fingerprints}
     requests: list[dg.RunRequest] = []
+    exhausted: list[str] = []
     for source, current in sorted(fingerprints.items()):
         if recorded.get(source) == current:
             continue
@@ -217,13 +221,28 @@ def decide(
                     },
                 )
             )
-    return Decision(requests, cursor)
+        else:
+            exhausted.append(source)
+    return Decision(requests, cursor, exhausted)
 
 
 def fingerprints(config: ClientConfig) -> dict[str, str]:
     """Each enabled source that has something to upgrade, with its fingerprint."""
     found = {source: fingerprint(config, source) for source in config.sources.enabled}
     return {source: value for source, value in found.items() if value is not None}
+
+
+def _stopped(exhausted: Sequence[str]) -> str | None:
+    """What a person does about the sources the sensor stopped asking for. A
+    re-executed run keeps the fingerprint tag, so its success is recorded; a
+    run launched anew has none."""
+    if not exhausted:
+        return None
+    return (
+        f"Stopped after {ATTEMPTS} failed {JOB_NAME} runs for "
+        f"{', '.join(exhausted)}. Fix the cause, then re-execute the last "
+        "failed run in Dagster."
+    )
 
 
 def _tick(context: dg.SensorEvaluationContext) -> dg.SensorResult:
@@ -241,8 +260,13 @@ def _tick(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         )
         runs[key] = [run.status for run in found]
     decision = decide(current, recorded, runs)
+    stopped = _stopped(decision.exhausted)
+    if stopped is not None:
+        context.log.warning(stopped)
     return dg.SensorResult(
         run_requests=decision.requests,
+        # Dagster takes a skip reason only from a tick that asks for no run.
+        skip_reason=None if decision.requests else stopped,
         cursor=json.dumps(decision.cursor, sort_keys=True),
     )
 

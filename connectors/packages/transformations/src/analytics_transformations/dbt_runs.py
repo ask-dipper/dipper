@@ -264,7 +264,8 @@ def unloaded(env: Mapping[str, str], where: Where, *, views: bool = False) -> Un
     if pending:
         raise PendingMigrationError(
             f"Unmigrated legacy raw data blocks dbt ({_pending_details(pending)}). "
-            "Run raw_upgrade or wait for raw_upgrade_after_release."
+            "Wait for raw_upgrade_after_release to run raw_upgrade. If its last "
+            "runs failed, fix the cause and re-execute the last one."
         )
     return Unloaded(
         _marked(output, MISSING_RAW),

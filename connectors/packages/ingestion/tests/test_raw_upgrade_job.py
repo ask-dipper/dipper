@@ -348,7 +348,8 @@ def test_a_failed_run_is_retried_up_to_three_times() -> None:
     assert _requested(once) == {"shopify_orders": "shopify_orders:aaa:2"}
 
     thrice = {"shopify_orders:aaa": [FAILURE, FAILURE, FAILURE]}
-    assert module.decide(FPS, {"klaviyo": "bbb"}, thrice).requests == []
+    spent = module.decide(FPS, {"klaviyo": "bbb"}, thrice)
+    assert (spent.requests, spent.exhausted) == ([], ["shopify_orders"])
 
 
 def test_a_waiting_run_is_left_to_finish() -> None:
@@ -473,6 +474,29 @@ def test_a_successful_run_stops_the_sensor_asking(
     assert list(after.run_requests or []) == []
     recorded = cast(dict[str, str], json.loads(after.cursor or "{}"))
     assert set(recorded) == {"shopify_orders"}
+
+
+@pytest.mark.parametrize("body", [ORDERS, TWO], ids=["alone", "beside another"])
+def test_the_sensor_says_when_it_stops_asking(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    body: str,
+) -> None:
+    _ = _environment(tmp_path, monkeypatch, body)
+    key = f"shopify_orders:{module.fingerprint(client_config(), 'shopify_orders')}"
+    tags = {FINGERPRINT_TAG: key}
+    with dg.instance_for_test() as instance:
+        for run_id in ("first", "second", "third"):
+            run = dg.DagsterRun(module.JOB_NAME, run_id, status=FAILURE, tags=tags)
+            _ = instance.add_run(run)
+        context = dg.build_sensor_context(instance=instance)
+        context.log.addHandler(caplog.handler)
+        tick = module.after_release.evaluate_tick(context)
+
+    assert "3 failed raw_upgrade runs for shopify_orders" in caplog.text
+    # A tick that asks for Klaviyo's run can't be skipped.
+    assert (tick.skip_message is None) == (body == TWO) == bool(tick.run_requests)
 
 
 def test_definitions_omit_job_and_sensor_without_a_step(

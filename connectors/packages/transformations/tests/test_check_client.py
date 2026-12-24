@@ -10,6 +10,7 @@ from typing import cast
 
 import duckdb
 import pytest
+import yaml
 
 from analytics_transformations import check_client as check_client_module
 from analytics_transformations.check_client import (
@@ -18,7 +19,12 @@ from analytics_transformations.check_client import (
     create_raw,
 )
 from analytics_transformations.client_dbt import executable
-from analytics_transformations.manifest_values import mapping, read_json, sequence
+from analytics_transformations.manifest_values import (
+    mapping,
+    read_json,
+    sequence,
+    text,
+)
 
 ROOT = Path(__file__).parents[1]
 SAMPLE = ROOT.parents[1] / "examples" / "sample-client"
@@ -70,6 +76,25 @@ def test_empty_raw_relations_follow_source_declarations(tmp_path: Path) -> None:
         ("processed_at", "TIMESTAMP"),
     ]
     assert _columns(warehouse, "sheets.Targets") == [("target", "BIGINT")]
+
+
+def test_toolkit_sources_declare_the_types_their_loads_write() -> None:
+    """Loads write timestamps with a time zone and decimals with 9 places. The
+    bare names mean other types, and the check would build raw tables no
+    warehouse holds."""
+    bare: list[str] = []
+    files = sorted((ROOT / "dbt/models/staging").glob("**/*__sources.yml"))
+    for path in files:
+        declared = mapping(cast(object, yaml.safe_load(path.read_text())))
+        bare += [
+            f"{text(table['name'])}.{text(column['name'])}"
+            for source in map(mapping, sequence(declared["sources"]))
+            for table in map(mapping, sequence(source["tables"]))
+            for column in map(mapping, sequence(table["columns"]))
+            if column["data_type"] in ("timestamp", "decimal")
+        ]
+    assert files
+    assert bare == []
 
 
 def test_untyped_source_columns_fail(tmp_path: Path) -> None:

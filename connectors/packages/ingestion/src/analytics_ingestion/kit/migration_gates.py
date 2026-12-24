@@ -89,9 +89,10 @@ def pending_packages_message(source: str, roots: Sequence[Path]) -> str:
 def _pending_message(source: str, pending: Sequence[tuple[str, str]]) -> str:
     details = ", ".join(f"{old} -> {new}" for old, new in pending)
     return (
-        f"{source} has unmigrated legacy raw data ({details}). Run "
-        "raw_upgrade or wait for raw_upgrade_after_release before "
-        "loading or transforming."
+        f"{source} has unmigrated legacy raw data ({details}). Wait for "
+        "raw_upgrade_after_release to run raw_upgrade before loading or "
+        "transforming. If its last runs failed, fix the cause and re-execute "
+        "the last one."
     )
 
 

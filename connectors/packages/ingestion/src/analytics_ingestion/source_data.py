@@ -29,7 +29,12 @@ from analytics_ingestion.client_pipes.check import dataset_name as check_dataset
 from analytics_ingestion.client_pipes.load import dataset_name as pipe_dataset
 from analytics_ingestion.declared_columns import declared
 from analytics_ingestion.kit.add_columns import add_columns
-from analytics_ingestion.kit.drop import drop_coverage, drop_dataset, drop_staging
+from analytics_ingestion.kit.drop import (
+    drop_coverage,
+    drop_dataset,
+    drop_receipts,
+    drop_staging,
+)
 from analytics_ingestion.kit.migration_gates import sync_pending_status
 from analytics_ingestion.kit.migrations import MigrationResult, migrate_target
 from analytics_ingestion.kit.raw_assets import pipe_path, source_prefix
@@ -163,6 +168,7 @@ def drop_source(env: Mapping[str, str], what: Owned) -> Dropped:
     if destination is not None:
         datasets = [d for d in what.datasets if drop_dataset(destination, d)]
         coverage = drop_coverage(destination, what.source)
+        drop_receipts(destination, what.source)
     state = where.root.is_dir()
     if state:
         shutil.rmtree(where.root)

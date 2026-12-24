@@ -11,6 +11,7 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic, sleep
 
 import dagster as dg
 import requests
@@ -20,7 +21,12 @@ from analytics_ingestion.client import ClientConfig, client_config
 PATH_VARIABLE = "SLACK_WEBHOOK_PATH"
 WEBHOOK_PREFIX = "https://hooks.slack.com/"
 SENSOR_NAME = "slack_run_failure_alert"
-TIMEOUT_SECONDS = 10
+# Dagster gives a sensor tick 60 seconds for up to five failed runs, so a
+# message's attempts and the waits between them share ten.
+MESSAGE_SECONDS = 10
+ATTEMPTS = 3
+TIMEOUT_SECONDS = 3
+WAIT_SECONDS = 1
 
 # Delivers one message to the webhook URL; raises when delivery fails.
 Post = Callable[[str, str], None]
@@ -70,16 +76,51 @@ def webhook_url(env: Mapping[str, str]) -> str:
     return url
 
 
-def post_to_slack(url: str, text: str) -> None:
-    """Raise on failed delivery; the error never includes the secret URL."""
+@dataclass(frozen=True)
+class Refused:
+    """Why an attempt failed, and the seconds to wait before another one;
+    None when another would fail too."""
+
+    reason: str
+    wait: int | None
+
+
+def _attempt(url: str, text: str, timeout: float) -> Refused | None:
     try:
-        response = requests.post(url, json={"text": text}, timeout=TIMEOUT_SECONDS)
+        response = requests.post(url, json={"text": text}, timeout=timeout)
     except requests.RequestException as error:
-        raise RuntimeError(
-            f"Slack webhook request failed: {type(error).__name__}"
-        ) from None
-    if not 200 <= response.status_code < 300:
-        raise RuntimeError(f"Slack webhook returned HTTP {response.status_code}")
+        passing = isinstance(error, (requests.ConnectionError, requests.Timeout))
+        reason = f"Slack webhook request failed: {type(error).__name__}"
+        return Refused(reason, WAIT_SECONDS if passing else None)
+    status = response.status_code
+    if 200 <= status < 300:
+        return None
+    reason = f"Slack webhook returned HTTP {status}"
+    if status != 429 and status < 500:
+        return Refused(reason, None)
+    asked = response.headers.get("Retry-After", "")
+    return Refused(reason, int(asked) if asked.isdecimal() else WAIT_SECONDS)
+
+
+def post_to_slack(url: str, text: str) -> None:
+    """Raise on failed delivery; the error never includes the secret URL.
+
+    Dagster offers a failed run to the sensor once, even when this raises, so a
+    passing failure is tried again here, within ``MESSAGE_SECONDS``. An alert
+    is still lost when Slack stays down, or asks for a longer wait, and one
+    whose answer never came can arrive twice."""
+    deadline = monotonic() + MESSAGE_SECONDS
+    for left in reversed(range(ATTEMPTS)):
+        # requests applies its timeout to connecting and to reading in turn.
+        timeout = min(TIMEOUT_SECONDS, (deadline - monotonic()) / 2)
+        refused = _attempt(url, text, timeout)
+        if refused is None:
+            return
+        wait = refused.wait
+        # A wait must leave a second for the attempt after it.
+        if not left or wait is None or monotonic() + wait > deadline - 1:
+            raise RuntimeError(refused.reason)
+        sleep(wait)
 
 
 def run_failure(context: dg.RunFailureSensorContext) -> RunFailure:

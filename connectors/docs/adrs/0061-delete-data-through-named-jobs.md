@@ -51,7 +51,7 @@ name owns, and deletes nothing else.
 
 | Job | Setting | It deletes | It refuses while |
 | --- | --- | --- | --- |
-| `source_drop` | `source` | The source's raw dataset, its staging views, dlt's state for it, its coverage records, and its assets' materializations in Dagster | `client.yaml` turns the source on, or a run of its jobs is queued or running |
+| `source_drop` | `source` | The source's raw dataset, its staging views, dlt's state for it, its coverage records, its history trim receipts, and its assets' materializations in Dagster | `client.yaml` turns the source on, or a run of its jobs is queued or running |
 | `source_check_drop` | `name` | The scratch dataset `check_<name>` | A `source_check` run of that name is queued or running |
 | `dbt_check_drop` | `name` | The scratch namespace a `dbt_check` of that name built in, every schema of it | A `dbt_check` run of that name is queued or running |
 | `dbt_model_drop` | `model` | The model's relation in the client's namespace | The project at the client repo's latest commit still has the model |

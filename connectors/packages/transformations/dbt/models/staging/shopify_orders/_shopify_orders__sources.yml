@@ -525,7 +525,7 @@ sources:
       config:
         meta: {pii: false}
       description: "UTC instant the first visit started."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: first_visit_source
       config:
         meta: {pii: false}
@@ -590,7 +590,7 @@ sources:
       config:
         meta: {pii: false}
       description: "UTC instant the last visit started."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: last_visit_source
       config:
         meta: {pii: false}
@@ -2033,12 +2033,12 @@ sources:
       config:
         meta: {pii: false}
       description: "UTC instant the metafield was created."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: updated_at
       config:
         meta: {pii: false}
       description: "UTC instant the metafield last changed."
-      data_type: timestamp
+      data_type: timestamp with time zone
   - name: orders__fulfillment_orders
     description: "One row per fulfillment order: a group of lines to fulfill from one location."
     columns:
@@ -2071,22 +2071,22 @@ sources:
       config:
         meta: {pii: false}
       description: "UTC instant the fulfillment order was created."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: updated_at
       config:
         meta: {pii: false}
       description: "UTC instant the fulfillment order last changed."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: fulfill_at
       config:
         meta: {pii: false}
       description: "UTC instant the fulfillment order is ready to fulfill."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: fulfill_by
       config:
         meta: {pii: false}
       description: "UTC instant by which it must be fulfilled."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: assigned_location_id
       config:
         meta: {pii: false}
@@ -2220,27 +2220,27 @@ sources:
       config:
         meta: {pii: false}
       description: "UTC instant the fulfillment was created."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: updated_at
       config:
         meta: {pii: false}
       description: "UTC instant the fulfillment last changed."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: delivered_at
       config:
         meta: {pii: false}
       description: "UTC instant of delivery."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: estimated_delivery_at
       config:
         meta: {pii: false}
       description: "UTC instant of expected delivery."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: in_transit_at
       config:
         meta: {pii: false}
       description: "UTC instant the shipment left."
-      data_type: timestamp
+      data_type: timestamp with time zone
     - name: total_quantity
       config:
         meta: {pii: false}

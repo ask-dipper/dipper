@@ -81,21 +81,23 @@ def publish(
     row = (source, complete_until.astimezone(UTC), datetime.now(UTC))
     with pipeline.sql_client() as client, client.with_alternative_dataset_name(schema):
         records = client.make_qualified_table_name(RECORDS)
+        view = client.make_qualified_table_name(TABLE)
         insert = f"insert into {records} ({', '.join(COLUMNS)}) values (%s, %s, %s)"
         try:
+            # A first publish cut short leaves the records without their view.
+            _ = client.execute_sql(f"select 1 from {view} limit 0")
             _ = client.execute_sql(insert, *row)
         except DestinationUndefinedEntity:
-            _create(client, records)
+            _create(client, records, view)
             _ = client.execute_sql(insert, *row)
 
 
-def _create(client: SqlClientBase[object], records: str) -> None:
-    """The schema, the records table and the view, on a warehouse's first
-    publish. Every statement tolerates another source creating it first."""
+def _create(client: SqlClientBase[object], records: str, view: str) -> None:
+    """The schema, the records table and the view, whichever a warehouse still
+    lacks. Every statement tolerates another source creating it first."""
     declared = ", ".join(
         f"{name} {kind} not null" for name, (kind, _) in COLUMNS.items()
     )
-    view = client.make_qualified_table_name(TABLE)
     for statement in (
         f"create schema if not exists {client.fully_qualified_dataset_name()}",
         f"create table if not exists {records} ({declared})",
