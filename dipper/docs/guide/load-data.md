@@ -1,7 +1,7 @@
 ---
 title: Load data
 for: developers
-commands: [load.list, load.start, load.history, run.wait, run.logs, run.list, warehouse.get, lake.move.preview, lake.move.start]
+commands: [load.list, load.start, load.history, run.wait, run.logs, run.list, warehouse.get]
 ---
 
 # Load data
@@ -42,19 +42,6 @@ your metric definitions or any dashboard.
 
 Loading never deletes old data. Removing old rows is a separate, permanent
 operation: see [Trim older data from a source](trim-history.md).
-
-## Prepare a copy of the lake
-
-If your workspace uses DuckLake and your host has set up moves, ask in chat
-“Prepare a copy of the lake in the bucket” or “Prepare a rollback to disk.”
-Wait for other moves and loads to finish. Check the destination in the preview
-and confirm within 15 minutes. If the preview expires, ask for a new one.
-
-Watch the copy in **Runs**. When it succeeds, the files have been copied and
-checked. Your reports still use the original lake. Arrange the switch with
-your host. They pause new work and hold writes until readers have switched
-and been checked. A rollback to disk includes retained changes since the
-switch to the bucket.
 
 ## Troubleshooting
 

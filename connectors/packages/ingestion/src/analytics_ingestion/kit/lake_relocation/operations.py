@@ -37,15 +37,13 @@ from analytics_ingestion.kit.lake_relocation.transfer import copy_inventory
 LOG = logging.getLogger(__name__)
 
 
-def selection(
-    settings: Settings, old: Move | None, desired: Side, recover: bool
-) -> Move:
+def selection(settings: Settings, old: Move | None, desired: Side) -> Move:
     if old:
         settings.check(old)
         if old.desired == desired:
             return old
         if old.stage != "complete":
-            if desired != "disk" or (old.resume_daemon is not None and not recover):
+            if desired != "disk":
                 raise ValueError("complete the outstanding rollback first")
             # The same owner can recover an interrupted move in either direction.
             old.origin = (
@@ -95,7 +93,6 @@ def prepare(
     env: Mapping[str, str],
     desired: Side,
     *,
-    recover: bool = False,
     deployment: str | None = None,
 ) -> Move:
     settings = Settings(env)
@@ -103,7 +100,7 @@ def prepare(
         old = previous(admin)
         if old:
             old.check_deployment(deployment)
-        move = selection(settings, old, desired, recover)
+        move = selection(settings, old, desired)
         if move.stage in (
             "prepared",
             "switching",

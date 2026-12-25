@@ -82,7 +82,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
-    lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
       "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
@@ -197,7 +196,6 @@ export type CatalogContext = Pick<
   | "runs"
   | "histories"
   | "dagster"
-  | "lakeMoves"
   | "warehouse"
   | "sandbox"
   | "dbtChecks"
@@ -205,15 +203,6 @@ export type CatalogContext = Pick<
   | "drops"
   | "webUrl"
 >;
-
-function offersLakeMoves(context: CatalogContext): boolean {
-  return (
-    context.warehouse?.kind === "ducklake" &&
-    context.sources !== undefined &&
-    context.lakeMoves !== undefined &&
-    context.runs !== undefined
-  );
-}
 
 type Ready = (context: CatalogContext) => boolean;
 
@@ -245,7 +234,6 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["load", offersLoads],
   ["run", ({ runs }) => runs !== undefined],
   ["dagster", ({ dagster }) => dagster !== undefined],
-  ["lake", offersLakeMoves],
   ["view.screenshot", browser],
   ["app.custom.interact", browser],
   ["app.custom.test", browser],

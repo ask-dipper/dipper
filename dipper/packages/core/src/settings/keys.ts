@@ -191,7 +191,7 @@ export const SAID: Readonly<Record<string, Said>> = {
     about: "The kind of warehouse Dipper Connectors loads into.",
     by: "developer",
     fixed:
-      "Everything loaded is in this warehouse, and another one would start empty. lake.move.preview prepares a DuckLake's move to a bucket or back.",
+      "Everything loaded is in this warehouse, and another one would start empty. A host moves a DuckLake to a bucket or back with Dipper Connectors' lake-cutover.",
   },
   reporting_time_zone: {
     about: "The time zone of every date and schedule in the workspace.",

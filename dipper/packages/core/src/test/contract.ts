@@ -24,7 +24,7 @@ import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
+import { readLibrary, trimWarnings } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
@@ -101,10 +101,9 @@ function stepProblems(jobs: Jobs): string[] {
 }
 
 function jobProblems(contract: Published, named: readonly string[]): string[] {
-  const lake = contract.ducklake_relocation;
   const { check_job: check, load_job: load } = contract.client_pipes;
   const jobs = jobsOf(contract);
-  const names = new Set([...jobs.keys(), lake.move_job, lake.rollback_job]);
+  const names = new Set(jobs.keys());
   const missing = named.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);
   const started = STARTS.filter(([job]) => names.has(job)).flatMap(([job, given]) => {
     const settings = Object.values(jobs.get(job) ?? {}).flatMap((step) => Object.entries(step));
@@ -256,7 +255,6 @@ async function missingParts(setup: SourceSetup): Promise<string[]> {
         ({ settings, cadences }) => !settings.includes("schedule") || cadences.length > 0,
       ),
     ],
-    ["the lake move jobs", await canMoveLake(setup)],
     [
       "the trim of Shopify's orders",
       (await trimWarnings(setup, TRIM_JOB, "shopify_orders")) !== undefined,

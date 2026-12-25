@@ -39,8 +39,8 @@ what 0078 and 0090 prevent on the brand's own lake.
 - **Two steps stay with the brand's own catalog**: the Postgres vacuum, and the
   flush that turns off DuckLake's commit retry, which works around a fault of a
   Postgres catalog. MotherDuck commits for its clients.
-- **`lake_backup`, `lake_move` and `lake_rollback` stay with `ducklake`.** They
-  copy files and a catalog that MotherDuck holds.
+- **`lake_backup` and `lake-cutover` stay with `ducklake`.** They copy files
+  and a catalog that MotherDuck holds.
 - **A history trim runs on MotherDuck.** It counts, deletes and writes its
   receipt in one transaction, so a statement MotherDuck refuses leaves the data
   as it was. The cutoff that a receipt records is then enforced there as well.

@@ -102,20 +102,8 @@ function declareWording(input: unknown): Wording {
   };
 }
 
-function lakeWording(input: unknown): Wording {
-  const disk = fieldsOf(input).get("direction") === "disk";
-  return {
-    question: disk
-      ? "Prepare a lake rollback to disk?"
-      : "Prepare a copy of the lake in the bucket?",
-    allowing:
-      "Copy and verify retained files while the current lake stays live. The host later pauses launches and holds writes until readers have switched and been checked. To roll back, prepare a disk copy including retained bucket writes and have the host switch back.",
-  };
-}
-
 /** The wording of each command that changes a load or a source, by its name. */
 export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
-  "lake.move.start": lakeWording,
   "load.schedule": switchWording,
   "load.schedule.apply": calendarWording,
   "load.history.extend": always(

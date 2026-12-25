@@ -80,7 +80,8 @@ a lake's files at the other storage location. They change nothing a reader or
 a load uses, repeat safely, and refuse to run until their `confirm` setting is
 true. A client has them only when it sets `DUCKLAKE_MOVE_BUCKET`, so the
 contract's fixture client does not load them; a test of their own holds them
-to a description and described run settings.
+to a description and described run settings. Both jobs are now removed
+([ADR 0087](0087-relocate-ducklake-files-under-a-writer-hold.md#addendum-2026-12-25)).
 
 ## Addendum: 2026-12-23
 

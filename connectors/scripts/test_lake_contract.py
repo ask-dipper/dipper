@@ -1,8 +1,8 @@
-"""The host side of the DuckLake contract records equals Compose and the commands.
+"""The host side of the DuckLake contract records equals Compose.
 
 Each package's own test holds its record to the Python that reads a variable.
-A host variable is read only by ``deploy/compose/ducklake.yaml`` and a host
-command only by ``scripts/platform``; no package's check sees either file.
+A host variable is read only by ``deploy/compose/ducklake.yaml``, which no
+package's check sees.
 """
 
 import json
@@ -61,15 +61,8 @@ class LakeContract(unittest.TestCase):
         )
         self.assert_passed_through(storage["location_env"])
 
-    def test_the_move_has_its_bucket_and_host_command(self) -> None:
-        move = section("ducklake_relocation")
-        self.assert_passed_through(move["bucket_env"])
-        command = ROOT / "scripts/platform.d" / f"{move['host_command']}.sh"
-        (targets,) = cast(
-            list[str],
-            re.findall(r"^# targets: (.+)$", command.read_text(), re.MULTILINE),
-        )
-        self.assertIn("development", targets.split())
+    def test_the_move_bucket_reaches_the_containers(self) -> None:
+        self.assert_passed_through("DUCKLAKE_MOVE_BUCKET")
 
     def test_postgres_raises_max_locks_per_transaction(self) -> None:
         self.assertIn("max_locks_per_transaction=", COMPOSE)

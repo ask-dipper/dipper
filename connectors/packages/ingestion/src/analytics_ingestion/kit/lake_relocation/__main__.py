@@ -74,7 +74,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         result = prepare(
             env,
             "disk" if args["side"] == "disk" else "bucket",
-            recover=True,
             deployment=cast(str | None, args.get("deployment")),
         )
     elif action == "status":

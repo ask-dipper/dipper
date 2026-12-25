@@ -45,7 +45,7 @@ export async function loadListing(context: Context): Promise<LoadList> {
 }
 
 /** Use the same source origins and inclusion rule for discovery, single jobs and batches. */
-export async function listedLoads(
+async function listedLoads(
   context: Context,
   only?: string,
   failed?: (failure: LocationFailure) => void,

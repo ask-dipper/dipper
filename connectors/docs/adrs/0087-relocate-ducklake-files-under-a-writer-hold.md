@@ -4,7 +4,8 @@ Date: 2026-12-06
 
 ## Status
 
-Accepted for ask-dipper/pipelines#295.
+Accepted for ask-dipper/pipelines#295. The developer's preparation jobs are
+removed by the [addendum of 2026-12-25](#addendum-2026-12-25).
 
 ## Context
 
@@ -18,9 +19,8 @@ Keep the catalog database. Pre-copy all referenced immutable files, pause
 launches, fence the standard writer and verify the final inventory under that
 hold. Change the global data path and clear the previous root's expiration
 queue in a transaction. Persist the operation ID and stage for host retries.
-A configured developer action can prepare the copy. Only the deployment host
-activates the new location and restores launches after checking the readers
-and writer. Use the current catalog and the same verification for rollback.
+The deployment host prepares the copy, activates the new location and restores
+launches after checking the readers and writer. Use the current catalog and the same verification for rollback.
 
 ## Consequences
 
@@ -28,3 +28,12 @@ Verification and query time contribute to the final maintenance window.
 Relocation supports relative catalog entries and dedicated storage roots.
 Retaining the old volume makes rollback cheaper. Rollback after bucket writes
 also needs space for any new retained files. See the [runbook](../lake-move.md).
+
+## Addendum: 2026-12-25
+
+The owner decided to keep one way to move a lake, the host's `lake-cutover`. Two
+jobs, `lake_move` and `lake_rollback`, let a developer prepare the copy from
+Dagster or Dipper first. `lake-cutover` always did the same preparation itself,
+while the lake was still live, and only the host could finish the move, so the
+jobs saved no step. They are removed, with the `ducklake_relocation` section of
+`contract.json` that listed them.
