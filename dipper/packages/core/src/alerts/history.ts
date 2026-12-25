@@ -51,6 +51,23 @@ export const withAlertRuns = (table: AlertTable, work: WorkStore): AlertStore =>
       .slice(0, limit),
 });
 
+/** How many runs to look back over for one that told its owner: a day of an hourly alert. */
+const DAY = 24;
+
+/** Whether a run found the check true and had that to tell its owner, for the first time or again. */
+const toldTrue = ({ result }: Run): boolean =>
+  Value.Check(AlertResult, result) && result.message && result.run?.outcome === "true";
+
+/** The newest run since then that found something to tell its owner of, if there is one. */
+export async function turnedTrue(
+  work: WorkStore,
+  alert: string,
+  since: Date,
+): Promise<Run | undefined> {
+  const runs = await work.newest([originOf(alert)], DAY);
+  return runs.find((run) => run.ended !== null && new Date(run.ended) > since && toldTrue(run));
+}
+
 /** The runs of the alert's check that are still going, newest first. */
 export async function going(work: WorkStore, alert: string): Promise<Run[]> {
   const runs = await work.newest([originOf(alert)], SILENT);

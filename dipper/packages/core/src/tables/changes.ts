@@ -414,4 +414,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       ON CONFLICT (id) DO NOTHING`,
     "CREATE INDEX IF NOT EXISTS run_needs ON run (seq) WHERE stuck OR state = 'unknown'",
   ],
+  // An alert that turns true can start a routine (concept/routines.md#schedule-and-guardrails).
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS alert text"],
 ];

@@ -1,6 +1,8 @@
 // Starts the routines that are due (concept/routines.md#schedule-and-guardrails): one look at every
 // active routine each minute. Each start is a run of the kernel's with a key made from the
 // routine and the time it was due, so a restart or a second process can't start one twice.
+import { turnedTrue } from "../alerts/history.ts";
+import type { AlertStore } from "../alerts/store.ts";
 import { nextTrigger } from "../inbox/triggers.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import { runId, start } from "../kernel/runs.ts";
@@ -14,6 +16,7 @@ import type { RoutineStore } from "./store.ts";
 export interface DueParts {
   readonly kernel: Kernel;
   readonly store: RoutineStore;
+  readonly alerts: Pick<AlertStore, "get">;
   readonly timezone: string;
   /** Whether chat is on. While it is off, only a routine that runs a task without one starts. */
   readonly chat: boolean;
@@ -50,7 +53,24 @@ function planRecurring(routine: Routine, timezone: string, at: Date): Plan {
   return due && { key: `routine:${id}:${due.toISOString()}` };
 }
 
-async function planFor({ store, timezone }: DueParts, routine: Routine, at: Date): Promise<Plan> {
+/** An alert that turned true more than once meanwhile starts it once, for the newest time. */
+async function planOnAlert(
+  { kernel, alerts }: DueParts,
+  routine: Routine,
+  alert: string,
+): Promise<Plan> {
+  if ((await alerts.get(alert)) === undefined) {
+    return { pause: "The alert that starts it was removed." };
+  }
+  const run = await turnedTrue(kernel.store, alert, dueSince(routine));
+  return run && { key: `routine:${routine.id}:${run.id}` };
+}
+
+async function planFor(parts: DueParts, routine: Routine, at: Date): Promise<Plan> {
+  const { store, timezone } = parts;
+  if (typeof routine.alert === "string") {
+    return planOnAlert(parts, routine, routine.alert);
+  }
   if (routine.senders) {
     if (store.inbox === undefined || routine.lastRun?.outcome === "waiting") {
       return undefined;

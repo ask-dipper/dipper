@@ -73,6 +73,8 @@ export const StoredRoutine = Type.Object({
   name: Type.String(),
   kind: RoutineKind,
   senders: Type.Optional(Type.Union([Type.Array(Type.String()), Type.Null()])),
+  /** Its owner's alert that starts it by turning true, in place of a schedule. */
+  alert: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   schedule: Type.Union([Type.String(), Type.Null()]),
   runAt: Type.Union([Type.String(), Type.Null()]),
   prompt: Type.Union([Type.String(), Type.Null()]),
@@ -101,6 +103,7 @@ export type Routine = Static<typeof Routine>;
 /** What only a routine's owner reads. */
 const OwnerFields = Type.Pick(Routine, [
   "senders",
+  "alert",
   "prompt",
   "skill",
   "skillInputs",
@@ -251,11 +254,18 @@ const MessageSenders = Type.Array(Type.String({ minLength: 1 }), {
     "Instead of schedule or runAt, run when you receive a message from these coworker handles or emails (inbox.people). Every write will ask.",
 });
 
+const StartingAlert = Type.String({
+  minLength: 1,
+  description:
+    "Instead of schedule, runAt or senders, run each time this alert of yours turns true, by its ID from alert.list. It runs whenever the alert would send its message that it is true, so the alert's own options say how often.",
+});
+
 export const RoutineCreateInput = Type.Object(
   {
     name: RoutineName,
     schedule: Type.Optional(RoutineSchedule),
     senders: Type.Optional(MessageSenders),
+    alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(RoutinePrompt),
     skill: Type.Optional(RoutineSkill),
@@ -280,6 +290,7 @@ export const RoutineUpdateInput = Type.Object(
     name: Type.Optional(RoutineName),
     schedule: Type.Optional(RoutineSchedule),
     senders: Type.Optional(MessageSenders),
+    alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(Type.Union([RoutinePrompt, Type.Null()])),
     skill: Type.Optional(Type.Union([RoutineSkill, Type.Null()])),

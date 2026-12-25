@@ -1,5 +1,6 @@
 // When a routine runs, and what follows when it doesn't go well (concept/routines.md#schedule-and-guardrails).
 import { describe, expect, it } from "bun:test";
+import { addAlertRun, alert } from "../alerts/scenario.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -235,4 +236,80 @@ it("takes what its runs said with it when its owner removes it", async () => {
   expect(await runCommand("routine.remove", { id }, sam)).toMatchObject({ ok: true });
   const left = await stores.work.from(`routine:${id}`);
   expect(left).toMatchObject([{ state: "done", result: null, input: null }]);
+});
+
+describe("a routine that an alert starts", () => {
+  const SAM = "sam@acme.com";
+  const at = (hours: number): string => new Date(START + hours * HOUR).toISOString();
+
+  async function watching() {
+    const kit = await setup();
+    const { stores, create } = kit;
+    await stores.alerts.create(alert("low", SAM, at(-1)));
+    const found = async (hours: number, outcome: "true" | "false", sent: boolean) =>
+      addAlertRun(stores.work, "low", {
+        ...{ at: at(hours), outcome, sent },
+        ...{ row: null, asOf: null, error: null },
+      });
+    const id = await create({ name: "Look into it", prompt: "Why did sales drop?", alert: "low" });
+    return { ...kit, id, found };
+  }
+
+  it("runs once each time the alert has that to tell, and not while it stays true", async () => {
+    const { after, found, id, outcomes, read } = await watching();
+    expect(await read(id)).toMatchObject({ alert: "low", schedule: null });
+    expect(await after(1)).toBe(0);
+    await found(1.1, "false", false);
+    expect(await after(0.5)).toBe(0);
+    await found(2, "true", true);
+    expect([await after(1), await after(0.1), await after(0.1)]).toEqual([1, 0, 0]);
+    await found(3, "true", false);
+    expect(await after(1)).toBe(0);
+    await found(5, "true", true);
+    expect(await after(2)).toBe(1);
+    expect(await outcomes(id)).toEqual(["ran", "ran"]);
+  });
+
+  it("doesn't run for what the alert found before it was made", async () => {
+    const { after, found } = await watching();
+    await found(-0.5, "true", true);
+    expect(await after(1)).toBe(0);
+  });
+
+  it("pauses when the alert is removed", async () => {
+    const { after, id, read, stores } = await watching();
+    await stores.alerts.remove("low");
+    expect(await after(1)).toBe(0);
+    expect(await read(id)).toMatchObject({
+      state: "paused",
+      pausedReason: "The alert that starts it was removed.",
+    });
+  });
+
+  it("takes only its owner's own alert, and one way to start", async () => {
+    const { sam, stores, id } = await watching();
+    await stores.alerts.create(alert("theirs", "maya@acme.com", at(-1)));
+    const refused = async (name: string, input: object) => {
+      const reply = await runCommand(name, input, sam);
+      return reply.ok ? "" : reply.error.message;
+    };
+    const made = { name: "Look", prompt: "Why?" };
+    expect(await refused("routine.create", { ...made, alert: "theirs" })).toBe(
+      "You have no alert theirs.",
+    );
+    expect(await refused("routine.create", { ...DAILY, alert: "low" })).toMatch(/only one of/u);
+    expect(await refused("routine.update", { id, alert: "theirs" })).toMatch(/no alert theirs/u);
+  });
+
+  it("goes back to a schedule, and to the alert again", async () => {
+    const { sam, id } = await watching();
+    const change = async (input: object) =>
+      answer(RoutineView, await runCommand("routine.update", { id, ...input }, sam));
+    const timed = await change({ schedule: "0 9 * * *" });
+    expect([timed.alert, timed.schedule]).toEqual([undefined, "0 9 * * *"]);
+    const again = await change({ alert: "low" });
+    expect([again.alert, again.schedule, again.scheduleInWords, again.nextRunAt]).toEqual([
+      ...["low", null, "When an alert turns true", null],
+    ]);
+  });
 });

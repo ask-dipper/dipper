@@ -151,7 +151,21 @@ async function taskEdits(store: RoutineStore) {
   ];
   const latest = await store.get(saved.id);
   await store.remove(saved.id);
-  return { done, task: latest?.task };
+  return { done, task: latest?.task, startedBy: await startedBy(store) };
+}
+
+/** The alert that starts a routine: as it was made, set by an edit, and cleared by another. */
+async function startedBy(store: RoutineStore) {
+  const saved = routine("watching", SAM, B_MADE, { schedule: null, alert: "low" });
+  await store.create(saved);
+  const read = async () => (await store.get(saved.id))?.alert;
+  const seen = [await read()];
+  await store.setSettings(saved.id, { ...saved, alert: "high", updatedAt: DONE_AT }, B_MADE);
+  seen.push(await read());
+  await store.setSettings(saved.id, { ...saved, alert: null, updatedAt: DONE_AT }, DONE_AT);
+  seen.push((await read()) ?? undefined);
+  await store.remove(saved.id);
+  return seen;
 }
 
 async function concurrentEdits(store: RoutineStore) {
@@ -276,6 +290,7 @@ export const ROUTINE_ANSWERS = {
   taskEdits: {
     done: [true, false, true],
     task: { ...TASK, input: { measures: ["orders.count"], limit: 1 } },
+    startedBy: ["low", "high", undefined],
   },
   concurrentEdits: {
     configuration: [true, false],

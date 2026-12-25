@@ -30,7 +30,7 @@ export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
   };
 }
 
-type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone">;
+type Place = Pick<Context, "repoDir" | "routines" | "alerts" | "work" | "now" | "timezone">;
 
 /**
  * Looks for what is due, as each minute does, then moves it until it waits: once to start the turn,
@@ -55,7 +55,9 @@ export async function dueRoutines(
   const report = (error: unknown): never => {
     throw error;
   };
-  const started = await startDue({ kernel, store, timezone: place.timezone, chat, report });
+  const alerts = kept(place.alerts, "Alerts are");
+  const { timezone } = place;
+  const started = await startDue({ kernel, store, alerts, timezone, chat, report });
   await drain(kernel);
   later = 30_000;
   await drain(kernel);

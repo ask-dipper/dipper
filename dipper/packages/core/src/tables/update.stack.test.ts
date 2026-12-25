@@ -81,7 +81,10 @@ it("lets two servers start at once, one after the other", async () => {
 
 it("keeps what an alert's owner was told when the kernel takes over its runs", async () => {
   const sql = connect(ALERTS);
-  await updateSchema(sql, CHANGES.slice(0, -1));
+  const copies = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("FROM alert_run")),
+  );
+  await updateSchema(sql, CHANGES.slice(0, copies));
   await sql.query(`INSERT INTO alert (id, owner, name, query, check_sql, schedule, channel, options,
       state, created_at, updated_at)
     VALUES ('a', 'sam@acme.com', 'Low', '{"measures":["orders.count"]}', 'SELECT 1', '0 9 * * *',

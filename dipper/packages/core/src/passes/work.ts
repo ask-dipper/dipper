@@ -81,7 +81,10 @@ function routinesPass(setting: Setting): Pass {
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
       const store = stores.routines;
-      const started = await startDue({ kernel, store, timezone, chat, report, signal });
+      const started = await startDue({
+        ...{ kernel, store, timezone, chat, report, signal },
+        alerts: stores.alerts,
+      });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
       return started.length;
     },

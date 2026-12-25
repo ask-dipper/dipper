@@ -88,44 +88,64 @@ async function messageSenders(context: Context, names: string[] | undefined) {
   return { senders };
 }
 
-function messageTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">) {
-  if (
-    existing.kind !== "recurring" ||
-    changes.schedule !== undefined ||
-    changes.runAt !== undefined
-  ) {
+/** The alert that starts it, which must be its owner's own. */
+async function startingAlert(context: Context, id: string | undefined) {
+  if (id === undefined) {
+    return {};
+  }
+  const alert = await kept(context.alerts, "Alerts are").get(id);
+  if (alert?.owner !== personKey(context.person.email)) {
+    throw new CommandError("not_found", `You have no alert ${id}.`);
+  }
+  return { alert: id };
+}
+
+/** One that a message or an alert starts keeps no times. */
+function eventTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">) {
+  const { senders, alert, schedule, runAt } = changes;
+  const given = [senders, alert, schedule, runAt].filter((each) => each !== undefined);
+  if (existing.kind !== "recurring" || given.length > 1) {
     throw new CommandError(
       "invalid_input",
-      "Use senders on a recurring routine in place of a schedule.",
+      "Use senders or alert, one of them, on a recurring routine in place of a schedule.",
     );
   }
   return { schedule: null, runAt: null, delivery: changes.delivery ?? existing.delivery };
+}
+
+type Timing = Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "senders" | "alert">;
+
+/** A new schedule takes the place of whatever started it before. */
+function recurringTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">): Timing {
+  if (changes.runAt !== undefined) {
+    throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
+  }
+  const delivery = changes.delivery ?? existing.delivery;
+  if (changes.schedule !== undefined) {
+    const schedule = parseCron(changes.schedule).source;
+    return { schedule, runAt: null, delivery, senders: null, alert: null };
+  }
+  const { schedule, senders = null, alert = null } = existing;
+  return { schedule, runAt: null, delivery, senders, alert };
 }
 
 function updatedTiming(
   existing: Routine,
   changes: Omit<RoutineUpdateInput, "id">,
   now: Date,
-): Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "senders"> {
-  if (changes.senders) {
-    return messageTiming(existing, changes);
+): Timing {
+  if (changes.senders !== undefined || changes.alert !== undefined) {
+    return { ...eventTiming(existing, changes), senders: null, alert: null };
   }
-  const delivery = changes.delivery ?? existing.delivery;
   if (existing.kind === "recurring") {
-    if (changes.runAt !== undefined) {
-      throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
-    }
-    const schedule =
-      changes.schedule === undefined ? existing.schedule : parseCron(changes.schedule).source;
-    const senders = changes.schedule === undefined ? existing.senders : null;
-    return { schedule, runAt: null, delivery, ...(senders !== undefined ? { senders } : {}) };
+    return recurringTiming(existing, changes);
   }
   if (changes.schedule !== undefined) {
     throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
   }
   const runAt =
     changes.runAt === undefined ? existing.runAt : validateFutureInstant(changes.runAt, now);
-  return { schedule: null, runAt, delivery: oneOffDelivery(delivery) };
+  return { schedule: null, runAt, delivery: oneOffDelivery(changes.delivery ?? existing.delivery) };
 }
 
 const changedRoutine = (): CommandError =>
@@ -161,6 +181,7 @@ export async function updateRoutine(
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...(await messageSenders(context, changes.senders)),
+    ...(await startingAlert(context, changes.alert)),
     ...content,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
@@ -243,7 +264,10 @@ export async function createRoutine(
   await checkActiveLimit(context, owner, input);
   const now = context.now();
   const timing = validateTiming(input, now);
-  const trigger = await messageSenders(context, input.senders);
+  const trigger = {
+    ...(await messageSenders(context, input.senders)),
+    ...(await startingAlert(context, input.alert)),
+  };
   const content = await (input.task === undefined
     ? validateContent(context, input)
     : validateTask(context, commands, { ...input, ...timing, ...trigger }));

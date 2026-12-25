@@ -12,6 +12,7 @@ export type RoutineSettings = Pick<
   StoredRoutine,
   | "name"
   | "senders"
+  | "alert"
   | "schedule"
   | "runAt"
   | "prompt"

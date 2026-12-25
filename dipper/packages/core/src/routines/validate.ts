@@ -41,13 +41,17 @@ export function validateTiming(
     schedule,
     runAt,
     senders,
+    alert,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "alert" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  if (senders !== undefined) {
-    if (schedule !== undefined || runAt !== undefined) {
-      throw new CommandError("invalid_input", "Give only one of senders, schedule or runAt.");
+  if (senders !== undefined || alert !== undefined) {
+    if ([senders, alert, schedule, runAt].filter((each) => each !== undefined).length > 1) {
+      throw new CommandError(
+        "invalid_input",
+        "Give only one of senders, alert, schedule or runAt.",
+      );
     }
     return { kind: "recurring", schedule: null, runAt: null, delivery };
   }
@@ -309,6 +313,9 @@ function nextRunFor(routine: Routine, context: Context): string | null {
 }
 
 function recurringSchedule(routine: Routine, isOwner: boolean): string {
+  if (typeof routine.alert === "string") {
+    return "When an alert turns true";
+  }
   if (!routine.senders) {
     return scheduleInWords(routine.schedule ?? "");
   }
@@ -328,6 +335,7 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
   const ownerFields = isOwner
     ? {
         ...(routine.senders ? { senders: routine.senders } : {}),
+        ...(typeof routine.alert === "string" ? { alert: routine.alert } : {}),
         ...(routine.task ? { task: routine.task } : {}),
         ...(needs === undefined ? {} : { needs }),
         prompt: routine.prompt,

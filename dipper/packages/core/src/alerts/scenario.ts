@@ -10,7 +10,7 @@ const MAYA = "maya@acme.com";
 const B_MADE = "2026-11-18T12:00:01.000Z";
 const EXPIRED_AT = "2026-11-19T16:00:00.000Z";
 
-function alert(id: string, owner: string, createdAt: string): StoredAlert {
+export function alert(id: string, owner: string, createdAt: string): StoredAlert {
   return {
     id,
     owner,
