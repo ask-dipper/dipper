@@ -7,7 +7,7 @@ import { CommandError } from "../errors.ts";
 import type { App, AppCan } from "@dipper/contracts";
 
 /** The settings of an app that decide who sees and changes it. */
-export type Shared = Pick<App, "owner" | "locked" | "archived" | "access">;
+export type Shared = Pick<App, "owner" | "locked" | "archived" | "access" | "notebook">;
 
 function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
@@ -16,9 +16,13 @@ function isOwner(app: Shared, person: Person): boolean {
 /**
  * Everyone who can sign in sees a workspace app. A restricted app, the default, is for its groups,
  * its owner, and admins (concept/access.md). A scope the person holds never opens one, even where
- * an old file names it.
+ * an old file names it. Only developers see a notebook, since one can read the warehouse's own
+ * tables, which no access rule covers (concept/notebooks.md#who-can-use-one).
  */
 export function canSee(app: Shared, person: Person): boolean {
+  if (app.notebook === true && !hasRole(person, "developer")) {
+    return false;
+  }
   const { visibility = "restricted", groups = [] } = app.access ?? {};
   return (
     visibility === "workspace" ||

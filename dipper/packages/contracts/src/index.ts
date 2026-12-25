@@ -19,6 +19,7 @@ export type { FormatCell, Formats } from "./apps/format.ts";
 export {
   boundsOf,
   compares,
+  comparesItself,
   derivedProblems,
   functionParams,
   isAnalysis,
@@ -185,6 +186,8 @@ export {
   Dataset,
   type DerivedDataset,
   FunctionDataset,
+  PythonDataset,
+  WarehouseDataset,
   SqlDataset,
   DraftInfo,
   FoundApp,
@@ -197,6 +200,7 @@ export {
   Visibility,
   inputRefProblem,
   isDerived,
+  isPython,
   parseRef,
   writeRef,
 } from "./apps/schema.ts";

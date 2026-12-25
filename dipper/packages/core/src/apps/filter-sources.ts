@@ -10,6 +10,7 @@ import {
   namedReads,
   mapChart,
   isDateInputRef,
+  comparesItself,
   isDerived,
   segmentOptions,
   type App,
@@ -165,7 +166,7 @@ function dateProtection(
     time?.dateRange !== undefined &&
     sourceNames(app, component).some(
       (other) =>
-        app.datasets?.[other]?.compare === true &&
+        comparesItself(app.datasets?.[other]) &&
         (source === other || datasetsRead(app.datasets ?? {}, other).includes(source)),
     )
   ) {

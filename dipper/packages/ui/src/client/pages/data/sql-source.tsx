@@ -2,36 +2,11 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { copy } from "../../components/copy.ts";
+import { SqlText } from "../../components/sql-text.tsx";
 import type { Load } from "../../data/load.ts";
 import type { ModelSql } from "@dipper/core/browser";
 import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { sqlTokens, type SqlTokenKind } from "./sql-highlight.ts";
-
-// The series colors, which have a light and a dark value, so the code reads in both modes.
-const TOKEN_CLASS: Record<SqlTokenKind, string | undefined> = {
-  plain: undefined,
-  keyword: "text-look-sky",
-  function: "text-look-teal",
-  string: "text-look-sage",
-  number: "text-look-honey",
-  comment: "text-fg-3 italic",
-  jinja: "text-look-plum",
-};
-
-function Highlighted({ sql }: { readonly sql: string }): ReactNode {
-  return sqlTokens(sql).map((token, index) => {
-    const className = TOKEN_CLASS[token.kind];
-    return className === undefined ? (
-      token.text
-    ) : (
-      // The pieces never move, so their place is a stable key.
-      <span key={String(index)} className={className}>
-        {token.text}
-      </span>
-    );
-  });
-}
 
 function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
   const [status, setStatus] = useState("");
@@ -74,7 +49,7 @@ function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
         </pre>
         <pre>
           <code>
-            <Highlighted sql={sql} />
+            <SqlText sql={sql} />
           </code>
         </pre>
       </div>

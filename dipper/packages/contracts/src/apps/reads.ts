@@ -5,7 +5,7 @@ import { functionInputs, sqlInputs, walkDatasets } from "./derived.ts";
 import { custom } from "./kinds/custom.ts";
 import type { Component, DataComponent } from "./kinds/index.ts";
 import type { Grouped } from "./kinds/parts.ts";
-import { isDerived, parseRef, type CubeDataset, type Dataset } from "./schema.ts";
+import { isDerived, isPython, parseRef, type CubeDataset, type Dataset } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 
@@ -81,7 +81,10 @@ export function datasetMembers(dataset: Dataset): string[] {
  */
 export function datasetInputs(dataset: Dataset): string[] {
   if (isDerived(dataset)) {
-    return dataset.source === "function" ? functionInputs(dataset) : sqlInputs(dataset.sql);
+    if (dataset.source === "warehouse") {
+      return [];
+    }
+    return isPython(dataset) ? functionInputs(dataset) : sqlInputs(dataset.sql);
   }
   const refs = [
     dataset.timeDimension?.dateRange,

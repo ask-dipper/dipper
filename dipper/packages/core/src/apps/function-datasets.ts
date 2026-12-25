@@ -9,6 +9,37 @@ import { cardReads } from "./filter-sources.ts";
 /** With comparisons they make 16 runs, which one person's line holds (sandbox/turns.ts). */
 const MOST = 8;
 
+/** Components that ask Cube or an AI model for more than a step's kept rows. */
+const LIVE = new Set(["custom", "driver_tree", "dynamic_summary"]);
+
+/** What an app may hold only as a notebook, or not as one (concept/notebooks.md#steps). */
+export function notebookProblems(app: App, components: readonly Component[]): string[] {
+  if (app.notebook !== true) {
+    return Object.entries(app.datasets ?? {}).flatMap(([name, { source }]) =>
+      source === "python" || source === "warehouse"
+        ? [`Dataset ${name} has source: ${source}, which only a notebook can have.`]
+        : [],
+    );
+  }
+  const whole = [
+    ...(Object.keys(app.inputs ?? {}).length > 0
+      ? ["has no inputs. Write values in its steps"]
+      : []),
+    ...(app.workbook !== undefined || app.custom !== undefined
+      ? ["can't also be a spreadsheet or a custom app"]
+      : []),
+    ...(Array.isArray(app.layout) ? [] : ["lists its steps in order, so nothing fills the page"]),
+  ];
+  const cards = components.flatMap((component) =>
+    LIVE.has(component.type)
+      ? [`${component.id} is a ${component.type}, which a notebook can't show.`]
+      : kpi.is(component) && (component.sparkline === true || component.homeBadge !== undefined)
+        ? [`${component.id} is in a notebook, so it takes no sparkline or homeBadge.`]
+        : [],
+  );
+  return [...whole.map((why) => `A notebook ${why}.`), ...cards];
+}
+
 /** The app's function datasets, with their names. */
 export const functionDatasets = (app: App): [string, FunctionDataset][] =>
   Object.entries(app.datasets ?? {}).flatMap(([name, dataset]): [string, FunctionDataset][] =>

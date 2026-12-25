@@ -1,0 +1,110 @@
+// Runs a notebook's steps (concept/notebooks.md#running-steps), as the person, and keeps what each
+// returned. A step reads the rows the steps above it returned, not their queries again, so what it
+// was worked out from is what the page shows.
+import {
+  isDerived,
+  comparesItself,
+  datasetsRead,
+  type DatasetResult,
+  type WarehouseDataset,
+} from "@dipper/contracts";
+import type { Ran } from "../derived-run.ts";
+import { derivedRunner, runCube } from "../run.ts";
+import { findDataset } from "../run-find.ts";
+import type { Context } from "../../command.ts";
+import { ROW_LIMIT } from "../../cube/schema.ts";
+import { CommandError } from "../../errors.ts";
+import { requireCubeDrafts } from "../../model/cube-draft.ts";
+import { queryWarehouse } from "../../warehouse/query.ts";
+import { keepResult, keptRows, runsOf, type Notebook } from "./kept.ts";
+import { warehouseTable } from "./warehouse-table.ts";
+
+/** The steps to run, in order: every one, or this one after those it reads that changed. */
+async function toRun(
+  context: Context,
+  notebook: Notebook,
+  step: string | undefined,
+): Promise<string[]> {
+  const datasets = notebook.app.datasets ?? {};
+  const names = Object.keys(datasets);
+  if (step === undefined) {
+    return names;
+  }
+  findDataset(notebook.app, step);
+  const { changed } = await runsOf(context, notebook, [step]);
+  return [...datasetsRead(datasets, step).filter(changed), step];
+}
+
+async function runWarehouse(context: Context, { sql }: WarehouseDataset): Promise<DatasetResult> {
+  requireCubeDrafts(context, "Querying the warehouse");
+  const { rows, truncated } = await queryWarehouse(context, sql, ROW_LIMIT);
+  const table = warehouseTable(rows);
+  return {
+    columns: table.columns,
+    current: { dates: null, rows: table.rows, truncated },
+    comparison: null,
+    note: null,
+    analysis: { label: "Analysis", warnings: [] },
+  };
+}
+
+/** Runs one step, given how to read the rows of those above it. */
+function stepRunner(context: Context, notebook: Notebook) {
+  const request = { ...notebook, inputs: {} };
+  const derived = derivedRunner(context, request);
+  return async (name: string, above: (name: string) => Promise<Ran>): Promise<DatasetResult> => {
+    const dataset = findDataset(notebook.app, name);
+    if (dataset.source === "warehouse") {
+      return runWarehouse(context, dataset);
+    }
+    const ran = isDerived(dataset)
+      ? await derived(name, dataset, above)
+      : await runCube(
+          context,
+          { ...request, dataset: name },
+          dataset,
+          "page",
+          comparesItself(dataset),
+        );
+    return ran.result;
+  };
+}
+
+/** Why a step stopped, naming it, since a run of one step may run others first. */
+function named(name: string, error: unknown): unknown {
+  return error instanceof CommandError
+    ? new CommandError(error.code, `Step ${name}: ${error.message}`)
+    : error;
+}
+
+/**
+ * Runs the notebook's steps in order, or one step after the changed ones it reads. Returns those it
+ * ran. The first that fails stops the run, and those before it keep what they returned.
+ */
+export async function runNotebook(
+  context: Context,
+  notebook: Notebook,
+  step?: string,
+): Promise<string[]> {
+  const names = await toRun(context, notebook, step);
+  const run = stepRunner(context, notebook);
+  const returned = new Map<string, DatasetResult>();
+  const above = async (name: string): Promise<Ran> => {
+    const result = returned.get(name) ?? (await keptRows(context, notebook, name));
+    if (result === undefined) {
+      throw new CommandError("conflict", `Step ${name} has no rows yet. Run it first.`);
+    }
+    return { result };
+  };
+  for (const name of names) {
+    const at = context.now().toISOString();
+    try {
+      const result = await run(name, above);
+      await keepResult(context, notebook, { name, at, result });
+      returned.set(name, result);
+    } catch (error) {
+      throw named(name, error);
+    }
+  }
+  return names;
+}
