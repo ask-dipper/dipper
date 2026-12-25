@@ -14,6 +14,7 @@ import {
   sampleLayout,
 } from "../../../../stories/sample-desktop.ts";
 import { SAMPLE_HOME_METRICS, sampleHomeMetric } from "../../../../stories/sample-home-metrics.ts";
+import { personalSteps, setupSteps } from "../../../../stories/sample-steps.ts";
 import { appSummary, failing, never } from "../../../../test/client/fake-api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { HomePage } from "./home.tsx";
@@ -38,7 +39,8 @@ function chartDesk(): HomeLayout {
     component: "rev_trend",
     id: "trend",
   } as const;
-  return arrange(labeled, { op: "add", item, x: 4, y: 4, w: 4, h: 2 });
+  const roomy = arrange(labeled, { op: "remove", id: "chats" });
+  return arrange(roomy, { op: "add", item, x: 4, y: 4, w: 4, h: 2 });
 }
 const MANY_APPS = [
   appSummary("shopify", "Shopify Intraday", { icon: "chart-column", color: "sky" }),
@@ -100,13 +102,12 @@ export const HillsDesktop: Story = {
   decorators: [chat],
   args: { api: desktopApi({ layout: chartDesk(), welcome: true }) },
 };
-const fresh = { welcome: true, gettingStarted: true } as const;
 const quiet = async () => Promise.resolve({ items: [], unavailable: [], total: 0 });
 export const FirstVisitTeam: Story = {
   decorators: [empty],
   args: {
     api: desktopApi(
-      { ...fresh, source: "team" },
+      { welcome: true, source: "team", steps: personalSteps() },
       { homeAttention: quiet, getHomeGreeting: async () => Promise.resolve({ unavailable: 0 }) },
     ),
   },
@@ -115,7 +116,12 @@ export const FirstVisitEmpty: Story = {
   decorators: [empty],
   args: {
     api: desktopApi(
-      { ...fresh, source: "default", layout: initialLayout([], []) },
+      {
+        welcome: true,
+        source: "default",
+        layout: initialLayout([], []),
+        steps: setupSteps("chat"),
+      },
       { homeAttention: quiet },
     ),
   },
@@ -176,14 +182,23 @@ export const FullDesk: Story = {
 export const AllCaughtUp: Story = {
   decorators: [empty],
   args: {
-    api: desktopApi(
-      {},
-      {
-        homeAttention: quiet,
-        listHomeOffers: async () =>
-          Promise.resolve({ things: [], startHidden: true, canMark: true }),
+    api: desktopApi({ steps: { news: [] } }, { homeAttention: quiet }),
+  },
+};
+/** The shortest and narrowest the first steps can be. */
+export const SmallSteps: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi({
+      layout: {
+        ...sampleLayout(),
+        items: [
+          homeTileAt({ kind: "tips", id: "short" }, { x: 4, y: 0, w: 4, h: 1 }),
+          homeTileAt({ kind: "tips", id: "narrow" }, { x: 8, y: 0, w: 3, h: 4 }),
+        ],
       },
-    ),
+      steps: personalSteps("ask"),
+    }),
   },
 };
 export const WithRecentApps: Story = {

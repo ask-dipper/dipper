@@ -18,7 +18,7 @@ Nobody edits a settings file to change how the workspace runs. `settings.list` g
 - **Profile.** Name, email, and avatar. The name can be changed here. The picture is the Google account's, and without one the avatar shows initials. The email comes from sign-in and can't be changed here. Role and groups are shown read-only, with the admin who can change them.
 - **Appearance.** Light, Dark, or System, and an accent color from tested presets. Both apply to this browser only. Chart palettes are the workspace's, set by admins.
 - **Tokens.** Personal API tokens ([external MCP](external-mcp.md)): create with a lifetime of 7, 30, or 90 days, see each once, see when each was last used, and revoke.
-- **Apps and devices.** The apps the person lets act as them, each with its website, what it may do, and a Disconnect button, and the browsers and CLIs they are signed in on, each with Sign out ([access](access.md#sign-ins-and-connected-apps)).
+- **Apps and devices.** The address that connects Dipper to Claude or ChatGPT ([external MCP](external-mcp.md)), the apps the person lets act as them, each with its website, what it may do, and a Disconnect button, and the browsers and CLIs they are signed in on, each with Sign out ([access](access.md#sign-ins-and-connected-apps)).
 - **MCP sign-ins.** The outside [MCP servers](mcp-servers.md) the workspace added. A person signs in to each as themselves, signs out, and tightens what its tools may do for them. A choice looser than the workspace's limit isn't possible.
 
 ## Workspace

@@ -7,6 +7,7 @@ import {
   desktopApi,
   sampleLayout,
 } from "../../../../stories/sample-desktop.ts";
+import { personalSteps, setupSteps } from "../../../../stories/sample-steps.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { HomePage } from "./home.tsx";
@@ -41,7 +42,7 @@ it("orders conversations, reads only unread previews and keeps the chosen one as
     },
   });
   await screen.findByText(/Mostly trail socks/);
-  const list = within(screen.getByRole("list"));
+  const list = within(screen.getByRole("group", { name: "Conversations widget" }));
   expect(list.getAllByRole("listitem")[0]?.textContent).toContain("Current");
   expect(screen.queryByText("Already read")).toBeNull();
   expect(list.getByText("Still running")).toBeDefined();
@@ -80,20 +81,42 @@ it("offers the actual comparison to chat and leaves the metric link usable witho
   expect(screen.queryByText("Recent apps")).toBeNull();
 });
 
-it("hides a single tip or the remaining first list and keeps release notes behind What’s new", async () => {
-  const api = desktopApi({ gettingStarted: true });
-  show(api, { ...DESK_CHAT, conversations: [] });
-  await screen.findByText("Get to know Dipper, 0 of 4 done");
-  expect(screen.queryByText("Make Home your own")).toBeNull();
-  fireEvent.click(button("Hide this tip"));
-  await screen.findByText("Get to know Dipper, 0 of 3 done");
-  fireEvent.click(button("Hide list"));
-  await screen.findByText("Did you know?");
-  expect((await api.listHomeOffers()).startHidden).toBe(true);
-  expect(screen.queryByText(/Ask a question about your data/)).toBeNull();
-  fireEvent.click(button("What’s new"));
-  const news = await screen.findByRole("dialog", { name: "What’s new" });
-  expect(within(news).getByText("Make Home your own")).toBeDefined();
+it("starts each step in the chat or on its page, and names who does the ones the person can't", async () => {
+  const requests: string[] = [];
+  const chat: PageChat = {
+    ...DESK_CHAT,
+    ask: ({ text }) => {
+      requests.push(text);
+    },
+  };
+  const { unmount } = show(desktopApi({ steps: personalSteps("pin") }), chat);
+  const mine = within(await screen.findByRole("region", { name: "Get to know Dipper" }));
+  expect(mine.getByText("1 of 5")).toBeDefined();
+  expect(mine.queryByRole("link", { name: "Browse apps" })).toBeNull();
+  fireEvent.click(mine.getByRole("button", { name: "Ask it" }));
+  expect(requests).toEqual(["Anything unusual this week?"]);
+  unmount();
+  show(desktopApi({ steps: setupSteps("chat") }));
+  const setup = within(await screen.findByRole("region", { name: "Set up Dipper" }));
+  expect(setup.getAllByText("Ask dev@acme.com")).toHaveLength(2);
+  expect(setup.getByRole("link", { name: "Invite people" }).getAttribute("href")).toBe(
+    "/settings/people",
+  );
+  fireEvent.click(setup.getByRole("button", { name: "Set team Home" }));
+  await screen.findByRole("dialog", { name: "Set the team’s starting Home?" });
+});
+
+it("shows what's new after the steps, and only the next step where a tile is one row high", async () => {
+  const { unmount } = show(desktopApi({ steps: personalSteps() }), DESK_CHAT);
+  const news = within(await screen.findByRole("region", { name: "New in Dipper" }));
+  expect(news.getByRole("link", { name: "Read the docs" }).getAttribute("target")).toBe("_blank");
+  unmount();
+  const layout = sampleLayout();
+  const items = layout.items.map((item) => (item.kind === "tips" ? { ...item, h: 1 } : item));
+  show(desktopApi({ layout: { ...layout, items }, steps: personalSteps("ask") }), DESK_CHAT);
+  await screen.findByText("Keep an app on Home");
+  expect(screen.queryByText("Hear when a number moves")).toBeNull();
+  expect(screen.queryByRole("region", { name: "New in Dipper" })).toBeNull();
 });
 
 it("lets people without a database open apps without offering to save changes", async () => {
@@ -103,7 +126,6 @@ it("lets people without a database open apps without offering to save changes", 
   expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Choose metrics/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Options for/ })).toBeNull();
-  expect(screen.queryByText("Hide this tip")).toBeNull();
 });
 
 it("keeps typed text separate from the saved note and asks before removing a note with text", async () => {
@@ -179,27 +201,6 @@ it("rolls back only pending changes when a queued save fails and the refresh is 
   expect(icon?.getAttribute("style")).toContain("left: 8.33");
 });
 
-it("previews real suggestions on an empty first visit and adds only the ones selected", async () => {
-  const api = desktopApi({ layout: initialLayout([], []), source: "default" });
-  show(api);
-  const bird = await screen.findByRole("button", { name: "Ask the bird what changed" });
-  fireEvent.click(bird);
-  fireEvent.click(await screen.findByRole("button", { name: "Start me off" }));
-  const choices = within(await screen.findByRole("dialog", { name: "Start me off" }));
-  const excluded = await choices.findByRole("checkbox", { name: /Weekly sales/ });
-  fireEvent.click(excluded);
-  expect((await api.getHomeLayout()).version).toBe(0);
-  fireEvent.click(choices.getByRole("button", { name: "Add selected" }));
-  await waitFor(async () => {
-    expect((await api.getHomeLayout()).version).toBe(1);
-  });
-  const items = await stored(api);
-  expect(items.some((item) => item.kind === "app" && item.target === "weekly-sales")).toBe(false);
-  expect(items.some((item) => item.kind === "app")).toBe(true);
-  expect(items.some((item) => item.kind === "number")).toBe(true);
-  expect(items.some((item) => item.kind === "recents")).toBe(false);
-});
-
 it("loads the widget controls and resets one channel to Home’s choice", async () => {
   const layout = arrange(
     { ...sampleLayout(), filters: { channel: "pos" } },
@@ -212,9 +213,9 @@ it("loads the widget controls and resets one channel to Home’s choice", async 
         component: "rev_trend",
         inputs: { channel: "web" },
       },
-      x: 4,
-      y: 4,
-      w: 4,
+      x: 1,
+      y: 0,
+      w: 3,
       h: 2,
     },
   );
@@ -237,9 +238,9 @@ it("opens the app page’s own filter on a widget, with its operators", async ()
   const layout = arrange(sampleLayout(), {
     op: "add",
     item: { id: "trend", kind: "component", app: "weekly-sales", component: "rev_trend" },
-    x: 4,
-    y: 4,
-    w: 4,
+    x: 1,
+    y: 0,
+    w: 3,
     h: 2,
   });
   const api = desktopApi({ layout });

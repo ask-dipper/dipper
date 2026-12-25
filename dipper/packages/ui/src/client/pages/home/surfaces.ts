@@ -15,7 +15,7 @@ export type Surface =
   | { kind: "folder"; id: string }
   | { kind: "file" | "rename" | "remove" | "inputs"; id: string }
   | { kind: "app"; source: Destination; inputs?: Inputs | undefined; face?: string | undefined }
-  | { kind: "news" | "reset" | "publish" | "help" | "start" }
+  | { kind: "reset" | "publish" }
   | { kind: "skill"; skill: SkillSummary };
 export interface Surfaces {
   readonly open: Surface | undefined;

@@ -19,7 +19,7 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 - Both show commands the person's role and connection allow. Check workspace setup and access to the particular item before acting.
 - Both are read commands for everyone, on every surface: the in-app agent, the CLI, and external MCP.
 - **The agent reads before it explains.** Its rules tell it to load a step's page before it says how the step is done or who can do it, so its account of the path is the one written down.
-- **The docs site** draws the same files as a website. Each Dipper server serves the copy built with its own version at `/docs`, so the articles describe the Dipper that client runs. The [avatar menu](interface.md#avatar-menu) opens it. It holds no client data and needs no sign-in.
+- **The docs site** draws the same files as a website. Each Dipper server serves the copy built with its own version at `/docs`, so the articles describe the Dipper that client runs. The [Help page](interface.md#help) opens it. It holds no client data and needs no sign-in.
 - Proposed: one hosted site where a reader picks the version.
 
 ## Agent guides

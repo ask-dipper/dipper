@@ -285,7 +285,7 @@ generate just the static files in `packages/ui/docs/dist/`. Each article has an
 HTML address. Search runs in the browser.
 
 `pnpm --filter @dipper/ui build` builds the docs too, and the Dipper server serves
-them at `/docs`. The Docs link in the avatar menu opens that copy, which matches
+them at `/docs`. The Help page opens that copy, which matches
 the version the client runs. In development, run `pnpm docs:build` once first.
 
 The site and Dipper read the same Markdown files in [docs/guide](docs/guide/).

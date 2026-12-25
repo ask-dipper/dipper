@@ -54,9 +54,6 @@
   .desk-number [data-slot="change"]:empty {
     display: none;
   }
-  .desk-tip-about {
-    -webkit-line-clamp: 1;
-  }
 }
 @container desk-cell (width < 185px) {
   .desk-trend,
@@ -70,19 +67,6 @@
   }
   .desk-progress > span {
     display: none;
-  }
-}
-@container desk-cell (width < 310px) {
-  .desk-tip-icon {
-    display: none;
-  }
-}
-@container desk-cell (width < 375px) {
-  .desk-tip-intro {
-    display: none;
-  }
-  .desk-tip-progress {
-    display: block;
   }
 }
 

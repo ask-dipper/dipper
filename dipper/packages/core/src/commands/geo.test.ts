@@ -254,14 +254,6 @@ it("protects state and county keys even on the first automatic installation", as
   }
 });
 
-it("offers the metro readiness check to developers, not viewers without a join", async () => {
-  const repo = await repoWithModel();
-  const list = async (email: string) =>
-    JSON.stringify(resultOf(await runCommand("home.offer.list", {}, authorIn(fake, email, repo))));
-  expect(await list("sam@acme.com")).not.toContain("metro-map");
-  expect(await list("omar@acme.com")).toContain("metro-map");
-});
-
 it("does not take over an occupied geo model path", async () => {
   const repo = await repoWithModel();
   const target = join(repo, file);

@@ -112,9 +112,9 @@ it("keeps a filter that isn’t the default, and its results", async () => {
       component: "rev_trend",
       inputs: { channel: "web" },
     },
-    x: 4,
-    y: 4,
-    w: 4,
+    x: 1,
+    y: 0,
+    w: 3,
     h: 2,
   });
   const { api, reads } = recorded(layout);

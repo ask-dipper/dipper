@@ -5,15 +5,15 @@ import {
   initialLayout,
   type HomeDesktop,
   type HomeLayout,
-  type HomeOffers,
-  type HomeThingId,
   type HomeMetrics,
   type HomeBinding,
+  type HomeSteps,
 } from "@dipper/core/browser";
 import type { Api } from "../src/client/api.ts";
 import type { PageChat } from "../src/client/page-chat.ts";
 import { appSummary, liveApp, THEME } from "../test/client/fake-api.ts";
 import { SAMPLE_APPS, sampleApi, WEEKLY_SALES } from "./sample.ts";
+import { SAMPLE_NEWS } from "./sample-steps.ts";
 import { SAMPLE_HUBS } from "./sample-hubs.ts";
 import { SAMPLE_HOME_METRICS, sampleHome, tileOf } from "./sample-home-metrics.ts";
 
@@ -64,7 +64,8 @@ interface Options {
   readonly source?: HomeDesktop["source"];
   readonly canSave?: boolean;
   readonly welcome?: boolean;
-  readonly gettingStarted?: boolean;
+  /** The first steps and the news. Without them, only news. */
+  readonly steps?: HomeSteps;
 }
 
 function binding(layout: HomeLayout): HomeBinding[] {
@@ -157,40 +158,6 @@ function layoutCommands({
   };
 }
 
-function tips({ gettingStarted = false, canSave = true }: Options): Partial<Api> {
-  const first: HomeThingId[] = ["ask", "pin", "skill", "alert"];
-  let offers: HomeOffers = {
-    startHidden: false,
-    canMark: canSave,
-    things: [
-      ...first.map((id) => ({ id, tier: "start" as const, hidden: false, done: !gettingStarted })),
-      { id: "home-layout", tier: "more", done: false, hidden: false, added: "2026-11-01" },
-      { id: "repeat", tier: "more", done: false, hidden: false },
-    ],
-  };
-  return {
-    listHomeOffers: async () => Promise.resolve(offers),
-    markHomeThing: async (id, state) => {
-      offers = {
-        ...offers,
-        startHidden: offers.startHidden || id === "start",
-        things: offers.things.map((item) => (item.id === id ? { ...item, [state]: true } : item)),
-      };
-      return Promise.resolve(offers);
-    },
-    listHomeNews: async () =>
-      Promise.resolve([
-        {
-          release: "Latest",
-          title: "Make Home your own",
-          lines: [
-            "Drag shortcuts together to make a folder. Use Add to bring a chart from an app onto Home.",
-          ],
-        },
-      ]),
-  };
-}
-
 function sampleApps(): Partial<Api> {
   return {
     listApps: async () => Promise.resolve(PEOPLE_APPS),
@@ -238,7 +205,7 @@ export function desktopApi(options: Options = {}, commands: Partial<Api> = {}): 
   return sampleApi({
     ...sampleApps(),
     ...layoutCommands(options),
-    ...tips(options),
+    getHomeSteps: async () => Promise.resolve(options.steps ?? { news: SAMPLE_NEWS }),
     refreshHome: async () => Promise.resolve(),
     getHomeGreeting: async () =>
       Promise.resolve({

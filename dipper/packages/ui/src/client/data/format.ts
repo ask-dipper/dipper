@@ -26,6 +26,11 @@ export const formatCount = (n: number): string => n.toLocaleString(LOCALE);
 export const counted = (n: number, one: string, many = `${one}s`): string =>
   `${formatCount(n)} ${n === 1 ? one : many}`;
 
+const USD = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "USD" });
+
+/** An amount of US dollars spent or allowed, such as $62.50. */
+export const usd = (amount: number): string => USD.format(amount);
+
 /**
  * A day, or the day of an ISO instant, as midnight UTC, only to write it in words with a formatter
  * set to UTC, so it reads as the same day in any time zone. A calendar that picks days uses local

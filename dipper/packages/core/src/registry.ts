@@ -154,15 +154,10 @@ import {
   homeWidgetList,
   homeWidgetGet,
 } from "./commands/home-layout.ts";
-import {
-  homeGreetingGet,
-  homeGreetingMark,
-  homeNewsList,
-  homeAttentionList,
-} from "./commands/home-updates.ts";
+import { homeGreetingGet, homeGreetingMark, homeAttentionList } from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
-import { homeOfferList, homeOfferMark } from "./commands/home-offers.ts";
+import { homeStepsGet } from "./commands/home-steps.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
@@ -442,14 +437,12 @@ export const commands: readonly Command[] = [
   homeWidgetGet,
   homeGreetingGet,
   homeGreetingMark,
-  homeNewsList,
   homeAttentionList,
   homeMetricList,
   homeMetricRun,
   homeSet,
   homeMirrorRefresh,
-  homeOfferList,
-  homeOfferMark,
+  homeStepsGet,
   whoami,
   personNameSet,
   connectionList,
