@@ -1,0 +1,1 @@
+- Breaking: Chat now offers Manual and Auto. New conversations start in Auto when Jev is configured and Manual otherwise. Conversations saved in Approve all now use Manual. Upgrade step: Omit `approval` from `conversation.create` to use the default. Replace `approval: "all"` in scripts with `"manual"` or, where available, `"auto"`.

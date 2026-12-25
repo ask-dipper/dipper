@@ -352,7 +352,9 @@ export class ChatSession {
     const defaults = this.approvalDefaults;
     const mode = approval ?? (conversation === undefined ? defaults?.default : undefined);
     const modes = (conversation === undefined ? undefined : approvals) ?? defaults?.modes;
-    return mode === undefined || modes === undefined ? undefined : { mode, modes };
+    return mode === undefined || modes === undefined || modes.length < 2
+      ? undefined
+      : { mode, modes };
   }
 
   private loadCapabilities(): void {

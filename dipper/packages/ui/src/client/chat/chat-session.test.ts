@@ -85,12 +85,24 @@ async function opened(calls: Partial<ChatApi> = {}) {
 
 const settled = async (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+it("hides the approval picker when only Manual is available", async () => {
+  const { shown, disconnect } = await opened({
+    status: async () =>
+      Promise.resolve({
+        available: true,
+        images: false,
+        approvals: { default: "manual", modes: ["manual"] },
+      }),
+  });
+  expect(shown().approval).toBeUndefined();
+  disconnect();
+});
+
 it("holds approval changes while a save runs", async () => {
   const { session, saves, shown, disconnect } = await opened();
   session.select("c1");
   await settled();
-  // Not offered here, already chosen, or being saved: none of these is sent.
-  shown().approval?.select("all");
+  // Already chosen or being saved.
   shown().approval?.select("manual");
   shown().approval?.select("auto");
   shown().approval?.select("auto");

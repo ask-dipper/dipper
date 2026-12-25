@@ -138,7 +138,7 @@ A new server starts with reading on **Always allow** and changes on
   instead of its group’s, until you put it back to the group’s.
 
 These are the limits for everyone, and they apply straight away. The chat’s own
-**Auto** and **Approve all** modes never skip a tool set to **Ask first**.
+**Auto** never skips a tool set to **Ask first**.
 
 ## Sign in and out as yourself
 

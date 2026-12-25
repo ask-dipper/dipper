@@ -147,8 +147,9 @@ it("chats, answers, and rates through the page's routes", async () => {
   expect((await maya(`${path}/feedback/x`, { body: { rating: "up" } })).status).toBe(400);
   expect((await maya(`${path}/feedback`)).json?.result).toMatchObject([{ rating: "up" }]);
 
-  expect((await maya(path, { method: "PATCH", body: { approval: "all" } })).status).toBe(200);
-  expect((await sam(path, { method: "PATCH", body: { approval: "all" } })).status).toBe(404);
+  expect((await maya(path, { method: "PATCH", body: { approval: "all" } })).status).toBe(400);
+  expect((await maya(path, { method: "PATCH", body: { approval: "manual" } })).status).toBe(200);
+  expect((await sam(path, { method: "PATCH", body: { approval: "manual" } })).status).toBe(404);
   expect((await sam(path)).status).toBe(404);
   expect((await sam(path, { method: "DELETE" })).status).toBe(404);
   expect((await maya(path, { method: "DELETE" })).status).toBe(200);

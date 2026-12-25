@@ -13,7 +13,7 @@ describe("the approval menu", () => {
     render(
       <ApprovalMenu
         mode="auto"
-        modes={["manual", "auto", "all"]}
+        modes={["manual", "auto"]}
         disabled={false}
         select={() => undefined}
       />,
@@ -22,11 +22,7 @@ describe("the approval menu", () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
 
     const icons = screen.getAllByRole("menuitemradio").map(iconIn);
-    expect(icons).toEqual([
-      "lucide-shield-question-mark",
-      "lucide-shield-check",
-      "lucide-shield-alert",
-    ]);
+    expect(icons).toEqual(["lucide-shield-question-mark", "lucide-shield-check"]);
     expect(iconIn(trigger)).toBe("lucide-shield-check");
   });
 });

@@ -9,25 +9,21 @@ commands: [conversation.options, conversation.set]
 Choose when Dipper should check with you before making a change. Your choice
 stays with the conversation when you reopen it.
 
-**Who can do this:** Anyone using chat can choose an approval mode for their own conversation.
+**Who can do this:** Anyone can choose a mode for their own conversation when an admin has added
+[a key for Jev](workspace-settings.md#choose-ai-models-and-enter-keys).
 
 ## Choose when Dipper asks before a change
 
-Before Dipper makes a change that takes effect straight away, such as publishing
-an app, it can ask you first. The shield icon at the top of the conversation
-sets when:
+With Jev configured, new conversations start in **Auto**. Use the shield at
+the top of the conversation to switch modes, even before your first message.
 
-- **Manual:** Dipper asks before each change.
-- **Auto:** Dipper makes a change without asking when your messages in this
-  conversation already asked for it, and asks when it isn’t sure. To decide,
-  Dipper sends your recent messages and the proposed change to TypeSafe. Your
-  workspace offers Auto only once an admin has added
-  [a key for Jev](workspace-settings.md#choose-ai-models-and-enter-keys).
-- **Approve all:** Dipper makes changes without asking. The shield turns orange
-  while this is on.
+- **Manual** asks before each change that takes effect straight away.
+- **Auto** lets Dipper make an eligible change when you’ve already asked for
+  it. Dipper sends your recent messages and the proposed change to Jev,
+  TypeSafe’s decision model. If Jev is unsure, Dipper asks you first.
 
-A new conversation starts in **Auto** when your workspace offers it, and in
-**Manual** when it doesn’t.
+Without Jev, every chat uses **Manual** and the shield menu is hidden.
+A chat saved in Auto returns to Auto when Jev becomes available again.
 
 In every mode, Dipper still asks before:
 
@@ -41,7 +37,7 @@ In every mode, Dipper still asks before:
 - changing a routine
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can
-name the groups that see it, so in Auto or Approve all a publish you asked for
+name the groups that see it, so in Auto a publish you asked for
 can change that without a second question. Choose **Manual** when you want to
 confirm every publish.
 

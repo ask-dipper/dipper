@@ -1,6 +1,6 @@
 // A conversation's approval mode (concept/commands.md): how it settles a write
 // that asks first. Manual asks the person, Auto asks a decision model whether the person's own
-// messages already asked for the write, and Approve all runs every write that may run unasked.
+// messages already asked for the write.
 // Auto needs the decision model, so a workspace without one doesn't offer it.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
@@ -13,7 +13,7 @@ const context = BACKGROUND_CONTEXT;
 
 /** The modes a workspace offers, most careful first. */
 function offeredApprovals(hasJudge: boolean): readonly ApprovalMode[] {
-  return hasJudge ? ["manual", "auto", "all"] : ["manual", "all"];
+  return hasJudge ? ["manual", "auto"] : ["manual"];
 }
 
 /** The mode a new conversation starts in. */
@@ -27,13 +27,14 @@ export function defaultApproval(hasJudge: boolean): ApprovalMode {
  * and Auto again once there is one.
  */
 export function effectiveApproval(
-  saved: ApprovalMode | undefined,
+  saved: ApprovalMode | "all" | undefined,
   hasJudge: boolean,
 ): ApprovalMode {
   if (saved === undefined) {
     return defaultApproval(hasJudge);
   }
-  return saved === "auto" && !hasJudge ? "manual" : saved;
+  // Old "all" chats never sent writes to Jev. Keep them private until the owner opts in.
+  return saved === "auto" && hasJudge ? "auto" : "manual";
 }
 
 /** Refuses a mode the workspace doesn't offer. */

@@ -386,10 +386,7 @@ function ActivityCards({
 
 const UNASKED = "Ran without asking";
 
-/**
- * The mark on a change Dipper made without asking first: the person had asked for it, or the
- * conversation is in Approve all. The opened list says which.
- */
+/** Marks a change Dipper ran without asking first. */
 function Unasked(): ReactNode {
   return (
     <span title={UNASKED} className="inline-flex shrink-0 text-brand">
