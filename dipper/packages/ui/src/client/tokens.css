@@ -1,7 +1,6 @@
 /*
   Dipper's look (concept/interface.md, concept/themes.md): one set of --theme-* tokens for the
-  interface and the charts. The values are the look-and-feel prototype's default theme, "soft
-  modern". This is the only file that writes a color; colors.test.ts fails on one anywhere else,
+  interface and the charts. This is the only file that writes a color; colors.test.ts fails on one anywhere else,
   and on one here outside a --theme-* token.
 
   Rules the values keep:

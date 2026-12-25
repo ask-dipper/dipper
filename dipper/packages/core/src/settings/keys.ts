@@ -111,7 +111,6 @@ export const SAID: Readonly<Record<string, Said>> = {
   "models.fallback": model(
     "The backup AI model. No run moves to it yet, and its provider can't be removed while it is named.",
   ),
-  "models.overview": model("An older setting.", { fixed: "Nothing in Dipper reads it." }),
   "models.thinking": model("How long the regular model thinks until a person chooses.", MODELS),
   "models.fast_thinking": model("How long the fast model thinks until a person chooses.", MODELS),
   "models.router.sample_rate": model(

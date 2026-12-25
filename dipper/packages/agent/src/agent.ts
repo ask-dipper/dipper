@@ -92,8 +92,6 @@ import {
   withdrawMessage,
   type Message,
 } from "./conversations/messages.ts";
-import { settlePhrase } from "./phrases/phrase-run.ts";
-import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
@@ -353,8 +351,6 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   const live = setup.live ?? fixedSettings(setup);
   const { models } = setup;
   const current = currentModels(live, models, { onAlert: setup.onAlert, report: onError });
-  // A phrase that could write stops Dipper here, before any message is settled.
-  checkPhrases();
   const routingByConversation = new Map<string, RoutingRecord>();
   const late: Late = {};
   const keeper = modelKeeper({
@@ -694,20 +690,14 @@ async function sendChatMessage(
   const files = checkAttachments(args.message, readsImages(accounts.models, model ?? store.model));
   await checkLimits(accounts.spending, args.email, model);
   await startsRun(store, accounts, args.id);
-  if (
-    args.message.bar !== undefined ||
-    args.message.node !== undefined ||
-    !(await settlePhrase(runtime, store, args))
-  ) {
-    const sending = await outgoing(runtime, store, {
-      email: args.email,
-      id: args.id,
-      message: args.message,
-      files,
-    });
-    await prepareTurn(store, runtime, accounts, { ...args, onlyFast });
-    await sendMessage(store, args.email, args.id, sending, args.approvals);
-  }
+  const sending = await outgoing(runtime, store, {
+    email: args.email,
+    id: args.id,
+    message: args.message,
+    files,
+  });
+  await prepareTurn(store, runtime, accounts, { ...args, onlyFast });
+  await sendMessage(store, args.email, args.id, sending, args.approvals);
   await args.afterRun(args.email, args.id);
 }
 

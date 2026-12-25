@@ -1,4 +1,4 @@
-// The box for asking Dipper (prototypes/look-and-feel/src/chat/AskBox.tsx). Enter sends and
+// The box for asking Dipper. Enter sends and
 // Shift+Enter starts a new line. The box grows with its text up to six lines, then scrolls. While
 // the agent works, the round button stops it instead. As the person types, words that name a
 // metric or dimension are tagged, and a word that names several opens a "Did you mean" menu
