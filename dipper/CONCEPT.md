@@ -4,13 +4,46 @@ This file is the overview and index. Details live in the files listed under [Spe
 
 The spec describes Dipper as it is built today. New work is one self-contained feature at a time, added here when it is designed ([how Dipper grows](#how-dipper-grows)).
 
+## What Dipper is for
+
+Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
+
+Every use of Dipper is that one job, in three steps:
+
+1. **Bring in.** Load data from the tools a company uses, or connect tables it already has.
+2. **Shape.** Turn it into tables, metrics, forecasts, and scores that mean the same thing everywhere.
+3. **Send out.** Put the result where someone, or something, acts on it: a dashboard, a spreadsheet, an alert, an answer in chat, or another tool.
+
+Business intelligence is one use: orders come in, become models and metrics, and go out as charts. Another is churn: customer history comes in, becomes a score for each customer, and goes out to the email tool. The two differ only in what they shape and where it goes. They share the loads, definitions, schedules, access rules, approvals, and history. That makes Dipper closer to an operating system for a company than to a BI tool, and those shared parts are the product.
+
+### Where each step stands
+
+| Step | Built | Not built |
+|---|---|---|
+| Bring in | [Connectors](concept/connectors.md), a client's own pipes, and [tables a client already has](concept/data-stack.md#who-runs-the-stack) | Files from chat as data, and pushed data |
+| Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
+| Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets | Sending a table's rows to a tool on a schedule |
+
+So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
+
+### Three questions before you build
+
+Ask these of every feature, command, and refactor:
+
+1. **Which step is it part of?** If it is part of none, and isn't something all three share, such as access or history, question whether Dipper needs it.
+2. **Would it work for a use with no dashboard in it?** Try it on the churn example. When a rule, name, or type assumes the result is a chart, keep that assumption in the chart code and out of the shared part.
+3. **Does that step already have a way to do this?** Extend it rather than adding a second one for a new source, result, or destination.
+
+These questions keep the shared parts general. They aren't a reason to build a general version before a second use needs it.
+
 ## Overview
 
-Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
+Dipper is a text-native, agent-first data platform for small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
 
-Two modalities:
+People work with it in two ways:
 
-- **Analyze:** conversational analytics through a chat panel available on every page, plus Claude, ChatGPT, or any other MCP client. Every answer produces a dataset and a visual. There is no separate Analyze view.
+- **Chat:** asking questions and getting work done in a panel available on every page, plus Claude, ChatGPT, or any other MCP client. An answer about data produces a dataset and a visual.
 - **Apps:** dashboards and any other interface connected to the warehouse, laid out on a 12-column grid. Apps can optionally be grouped into **hubs**, shown as tabs with shared filters.
 
 Expected usage: client staff open Dipper on a laptop or desktop for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
@@ -110,11 +143,22 @@ Guides for people who use Dipper or feed it data live in [`docs/`](docs/), start
 
 Each new feature is one self-contained piece of work: it is designed in the spec, built, and finished before the next one starts. The spec describes what is built, and a new feature joins it when it is designed.
 
-### Roadmap: BI on an existing stack
+### Roadmap
+
+The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) holds the features and their order. Each one should say which of the [three steps](#what-dipper-is-for) it improves. This section holds what the spec itself still owes.
+
+#### Finish the send-out step
+
+Two gaps stop a use like churn scores from working from end to end. Neither is designed or scheduled yet.
+
+- **Keep a function's result in the warehouse,** on a schedule, so a score is a table like any other ([functions](concept/functions.md#later)).
+- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. Two plans cover this today: a load in reverse, run by Dipper Connectors ([ADR 0035](../connectors/docs/adrs/0035-send-data-to-operational-tools-with-dlt.md), paused as Phase 7 of [its roadmap](../connectors/ROADMAP.md)), and a workflow step that calls a connector's tool ([#926](https://github.com/ask-dipper/dipper/issues/926), [#935](https://github.com/ask-dipper/dipper/issues/935)). Settle which one does what before building either.
+
+#### Work with an existing stack
 
 These are planned checks and improvements, not prerequisites for using Dipper.
 
-1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Dipper Connectors, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
+1. **Prove Dipper on tables a client already has.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Dipper Connectors, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
 2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Dipper Connectors stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Dipper Connectors. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
@@ -141,6 +185,5 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
 - **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.
 - **Other store platforms and marketplaces.**
-- **Sending data back to tools:** segments to Klaviyo, conversions to Meta, and tags to Shopify.
 - **Command result envelope:** the shape of results and errors, and how changes to existing tools stay compatible with ChatGPT's fixed tool list.
 - **App file migrations:** how older app files are rewritten when a schema change breaks them.

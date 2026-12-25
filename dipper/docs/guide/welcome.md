@@ -6,10 +6,13 @@ commands: [docs.search, docs.get, discover, query.run, app.list, metric.list, vi
 
 # Welcome to Dipper
 
-Dipper is where your team asks questions about your data, without needing
-a data team to answer them. Type “Did we get more orders last week?”, check how
-Dipper worked it out, then turn the answer into a chart your team opens every
-Monday.
+Dipper brings your company’s data together, turns it into something useful and
+sends it where it’s needed, without needing a data team. That might be a dashboard,
+a spreadsheet, an alert in your inbox or an answer in chat.
+
+Asking a question is the quickest way to start. Type “Did we get more orders last
+week?”, check how Dipper worked it out, then turn the answer into a chart your
+team opens every Monday.
 
 You don’t need to write a query or know how the data is stored. Dipper loads your
 orders, ad spend and other numbers from the tools you already use, such as Shopify.

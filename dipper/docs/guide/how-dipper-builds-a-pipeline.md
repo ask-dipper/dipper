@@ -26,7 +26,8 @@ understand where a number comes from and what to check when one looks off.
    them down, such as order count by day and by channel.
 
 After that, anyone can [ask about the number](ask-a-question.md) or
-[put it on a dashboard](build-an-app.md).
+[put it on a dashboard](build-an-app.md),
+[plan with it in a spreadsheet](spreadsheets.md) or [set an alert on it](alerts.md).
 
 Developers build pipelines (mostly by describing what they want in chat), and
 admins decide who sees the resulting metrics — an admin who also builds needs

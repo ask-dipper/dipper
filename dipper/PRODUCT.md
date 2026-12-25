@@ -23,9 +23,11 @@ viewers read, editors change apps through drafts, and admins manage people and s
 
 ## Product Purpose
 
-Dipper is a hosted BI platform for Shopify brands: dashboards and a chat agent on the
-brand's own data ([overview](CONCEPT.md#overview)). Success is a brand's staff trusting the numbers
-enough to stop rebuilding them in spreadsheets.
+Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
+It does this for Shopify brands. Dashboards are one place data goes, beside alerts, spreadsheets,
+chat and other tools ([what Dipper is for](CONCEPT.md#what-dipper-is-for), with what is built and
+what isn't). Success is a brand's staff trusting the data enough to act on it, without rebuilding
+it in a spreadsheet or copying it from one tool to another.
 
 ## Positioning
 
@@ -39,8 +41,8 @@ Three claims, held equally. The combination is the position; none leads.
 
 ## Operating Context
 
-- Two modalities: Apps (dashboards on a 12-column grid, optionally grouped into
-  hubs) and Analyze (chat on every page) ([apps](concept/apps.md), [chat](concept/chat.md)).
+- Two ways to work: apps (dashboards on a 12-column grid, documents, spreadsheets and custom
+  apps, optionally grouped into hubs) and chat on every page ([apps](concept/apps.md), [chat](concept/chat.md)).
 - The web app's frame, pages, and shared states are in [interface](concept/interface.md).
 - Design for laptops and desktops. Tablets and narrow desktop windows use the same workspace.
   Phones aren't supported for now: the [bird at the pond](concept/interface.md#shared-states)

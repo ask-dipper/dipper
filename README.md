@@ -6,11 +6,12 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Ask a question about your business. Turn the answer into a dashboard, an alert or a plan.</strong></p>
+<p align="center"><strong>Dipper brings your company’s data together, turns it into something useful and sends it where it’s needed.</strong></p>
 
 <p align="center">
   Dipper is an open-source data platform you can self-host.<br>
-  Connect your tools, explore your data in chat and share what you find with your team.
+  Load data from the tools you use, shape it into tables and metrics your team agrees on,
+  then use it in dashboards, spreadsheets, alerts and chat.
 </p>
 
 <p align="center">
@@ -22,6 +23,17 @@
 <!-- Storybook: Shell / App Shell / On an App, 1320 × 800 at 2x. -->
 
 ![Dipper’s Weekly sales dashboard showing net revenue, order count, sales by channel and how each metric is calculated.](dipper/docs/weekly-sales.png)
+
+## One job, many uses
+
+Bring data in, shape it, send it out. A sales dashboard works that way: orders come in from
+Shopify, become a table and a few metrics, and go out as charts. Scoring which customers might
+leave and sending those scores to your email tool is the same job with a different ending.
+
+Dipper does the first two steps today, and sends results to people through dashboards,
+spreadsheets, alerts and chat. Chat can also use tools in services you connect, such as a helpdesk.
+Sending a whole table to another tool on a schedule isn’t built yet. See
+[what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for).
 
 ## “Why is revenue up when orders are down?”
 

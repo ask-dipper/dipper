@@ -28,6 +28,9 @@ tasks, their parent issues, assignees, labels and linked pull requests.
 
 ## Maintain the roadmap
 
+Every feature helps with one job: bringing data in, shaping it or sending it out. Say which step
+it improves, and answer the [three questions](../dipper/CONCEPT.md#three-questions-before-you-build).
+
 Use the [issue forms](https://github.com/ask-dipper/dipper/issues/new/choose) for a feature
 or a task. Check that the feature has the `epic` label and belongs to the project. Link
 each task as a GitHub sub-issue so the project adds it and tracks progress on the parent.

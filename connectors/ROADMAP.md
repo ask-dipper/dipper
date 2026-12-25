@@ -8,8 +8,9 @@ A reliable, reusable set of data pipelines for common direct-to-consumer (D2C)
 sources. It runs in Docker on one server per brand and uses open-source tools,
 so a brand pays only for compute and, if it chooses Snowflake, warehouse usage.
 
-The toolkit loads each source, cleans it into staging models, schedules the
-work and checks its quality. It does not build metrics, dashboards or
+The toolkit is how data gets into Dipper, and later how it gets out to other
+tools ([Phase 7](#phase-7-reverse-etl-paused)). It loads each source, cleans it
+into staging models, schedules the work and checks its quality. It does not build metrics, dashboards or
 business-question marts
 ([ADR 0039](docs/adrs/0039-focus-the-toolkit-on-source-pipelines.md)). Each
 brand or project that uses it has a small **client repository** that pins a
@@ -268,6 +269,9 @@ passing load into local DuckDB, and staging models that pass on DuckDB.
 adapters, and is switched on for at least one client.
 
 ### Phase 7: Reverse ETL (paused)
+
+Sends modeled data to the tools people work in, such as churn scores to an email
+tool. It completes the job Dipper is for: bring data in, shape it, send it out.
 
 - dlt custom destinations run as Dagster assets, with dry-run mode and recorded
   API responses for offline tests.
