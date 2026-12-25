@@ -182,6 +182,9 @@ if [[ -n $web_service ]]; then
 fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
+# Compose mounts this socket into Dagster's containers.
+socket_group=$(toolkit_socket_group "$env_file" /var/run/docker.sock)
+if [[ -n $socket_group ]]; then export DOCKER_SOCKET_GID=$socket_group; fi
 client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
 TRANSFORMATIONS_IMAGE=$("${client_compose[@]}" config --images transformations-check)
 export TRANSFORMATIONS_IMAGE
