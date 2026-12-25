@@ -110,6 +110,24 @@ describe("model.rename and Python", () => {
     });
   });
 
+  it("follows in what an app gives a function", async () => {
+    const yaml = (cogs: string): string => `id: outlook
+title: Outlook
+owner: li@acme.com
+datasets:
+  totals: { measures: [${cogs}] }
+  outlook:
+    source: function
+    function: workspace.outlook
+    tables: { data: totals }
+    params: { value: ${cogs} }
+layout: []
+`;
+    await commit({ "apps/outlook/app.yaml": yaml("orders.cogs") });
+    expect(await renameCogs()).toMatchObject({ ok: true });
+    expect(await inRepo("apps/outlook/app.yaml")).toBe(yaml("orders.cost"));
+  });
+
   it("leaves code alone in a custom app's Python, published or drafted", async () => {
     const file = "functions/cost.py";
     await commit({ [`apps/sales/${file}`]: ltv("orders.cogs") });

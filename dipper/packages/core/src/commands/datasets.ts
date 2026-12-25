@@ -5,6 +5,7 @@ import {
   DatasetResult,
   DatasetSlice,
   SplitDimensionsResult,
+  isAnalysis,
   membersRead,
   AppId,
   Name,
@@ -56,7 +57,7 @@ const Slice = Type.Optional(
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
-    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true.",
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with analysis: say they are Analysis, never governed.",
   guidance:
     "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
   input: Type.Object(
@@ -83,6 +84,7 @@ export const datasetRun = defineCommand({
       app,
       dataset: input.dataset,
       inputs: await inputsIn(context, app, input),
+      draft: input.draft,
       ...(input.slice === undefined ? {} : { slice: input.slice }),
     };
     const result =
@@ -168,11 +170,13 @@ async function openExport(
   const app = await appToRead(context, input.app, input.draft);
   const asOf = await datasetCoverage(context, app, input.dataset);
   const inputs = await inputsIn(context, app, input);
-  const request = { app, dataset: input.dataset, inputs };
+  const { dataset, draft } = input;
+  const request = { app, dataset, inputs, draft };
   const read = afterCoverage(context, asOf);
   const pieces = await openDatasetCsv(read.context, request);
   return {
-    filename: `${input.app}-${input.dataset}.csv`,
+    // Whoever opens the file later still sees that its numbers aren't governed.
+    filename: `${input.app}-${dataset}${isAnalysis(app.datasets ?? {}, dataset) ? "-analysis" : ""}.csv`,
     pieces,
     get asOf() {
       return read.asOf;

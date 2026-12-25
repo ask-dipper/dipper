@@ -128,7 +128,7 @@ export function protection(
 ): string | undefined {
   const dataset = app.datasets?.[source];
   if (!dataset || isDerived(dataset)) {
-    return "The calculation reads this filter directly in SQL.";
+    return "The calculation reads this filter directly.";
   }
   if (protectedRule(dataset, name)) {
     return "Part of a grouped or mixed restriction.";

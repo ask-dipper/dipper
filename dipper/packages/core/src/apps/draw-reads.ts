@@ -1,6 +1,6 @@
 // What drawing an app's components for a check reads through: each dataset once, and an expected
 // failure as its message, so one component's problem doesn't stop the others.
-import type { App, DatasetResult } from "@dipper/contracts";
+import type { AnalysisMark, App, DatasetResult } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 
@@ -11,6 +11,18 @@ export interface DrawReads {
   readonly context: Context;
   readonly app: App;
   readonly inputs: Readonly<Record<string, unknown>>;
+}
+
+/** The mark on what a component shows when a function worked any of it out, or undefined. */
+export async function analysisOf(
+  names: readonly string[],
+  load: DrawReads["load"],
+): Promise<AnalysisMark | undefined> {
+  const loaded = await Promise.all([...new Set(names)].map(load));
+  const marks = loaded.flatMap((each) => ("result" in each ? (each.result.analysis ?? []) : []));
+  return marks.length === 0
+    ? undefined
+    : { label: "Analysis", warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))] };
 }
 
 /** An expected failure's message. Anything else is a bug, and is thrown on. */

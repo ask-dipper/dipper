@@ -13,7 +13,7 @@ _Today_ line says how it works now and which issue changes it. Each issue delete
 Rows with known columns, and what produces them. It may have no rows. Inside an app it has a name that components use.
 _Not_: a warehouse table, or the schema a load writes to, which is always a "raw dataset"
 _Avoid_: data source, bare "model"
-_Today_: a Cube query, or SQL over other datasets, inside one app (#922)
+_Today_: a Cube query, or a result worked out from other datasets with SQL or Python, inside one app
 
 **Metric**:
 A governed Cube measure: one agreed definition of a number, written beside its calculation. People read it for the dates, filters, and dimensions its cube allows.

@@ -32,7 +32,7 @@ import {
 } from "./model/refs.ts";
 import { repoText, type RepoFile } from "./repo/files.ts";
 import { hashOf } from "./drafts/text-edit.ts";
-import { functionFile, workspaceFunctions } from "./functions/library.ts";
+import { functionFile, workspaceFunctions } from "./functions/shared.ts";
 import { changeText, textMatches } from "./functions/source.ts";
 import { functionDrafts, rewriteFunctionDrafts } from "./functions/stored.ts";
 import {

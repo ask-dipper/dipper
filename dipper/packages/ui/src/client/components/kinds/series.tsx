@@ -8,6 +8,7 @@ import {
   chartData,
   measuresOf,
   type ChartData,
+  isDerived,
 } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useReadingChat } from "../../page-chat.ts";
@@ -91,8 +92,7 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
     if (cube === undefined || !chartCanSelect(cube)) {
       return undefined;
     }
-    const inputs =
-      cube.source === "derived" ? derivedInputs(app, dataset, current, result) : current;
+    const inputs = isDerived(cube) ? derivedInputs(app, dataset, current, result) : current;
     return inputs === undefined ? undefined : { cube, inputs };
   }, [app, cube, dataset, current, result]);
   const select = component.type === "line" ? pointSelection : barSelection;
@@ -111,9 +111,7 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
       askAbout({ bar, question });
     },
     selectionFor,
-    dated:
-      selection.cube.source === "derived" ||
-      selection.cube.timeDimension?.granularity !== undefined,
+    dated: isDerived(selection.cube) || selection.cube.timeDimension?.granularity !== undefined,
   };
 }
 

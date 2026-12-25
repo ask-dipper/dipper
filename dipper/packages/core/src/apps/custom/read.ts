@@ -35,6 +35,7 @@ export async function runCustomAppDataset(
     app,
     dataset: input.dataset,
     inputs: input.inputs ?? {},
+    draft: input.draft,
   });
   return { result, asOf: read.asOf };
 }

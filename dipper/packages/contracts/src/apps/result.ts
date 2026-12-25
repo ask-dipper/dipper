@@ -22,6 +22,17 @@ export type Dates = Static<typeof Dates>;
 
 const { rows: Rows, truncated: Truncated } = QueryResult.properties;
 
+/** On rows a Python function worked out, wherever they are shown. */
+export const AnalysisMark = Type.Object(
+  { label: Type.Literal("Analysis"), warnings: Type.Array(Type.String()) },
+  {
+    additionalProperties: false,
+    description:
+      "Set when a Python function worked out any of the rows. They are Analysis, never governed figures.",
+  },
+);
+export type AnalysisMark = Static<typeof AnalysisMark>;
+
 export const DatasetResult = Type.Object({
   columns: QueryResult.properties.columns,
   current: Type.Object({
@@ -36,6 +47,7 @@ export const DatasetResult = Type.Object({
   note: Type.Union([Type.String(), Type.Null()], {
     description: "Why there is no comparison, when the viewer asked for one.",
   }),
+  analysis: Type.Optional(AnalysisMark),
   totals: Type.Optional(
     Type.Record(Type.String(), Cell, {
       description:

@@ -28,7 +28,7 @@ function cubeOf(member: string): string {
 /** Why a dataset can't be split ad hoc by a dimension, or undefined when it can. */
 export function unsplittable(name: string, dataset: Dataset): string | undefined {
   if (isDerived(dataset)) {
-    return `dataset ${name} is derived, and Dipper can't split custom SQL by a dimension.`;
+    return `dataset ${name} is worked out from other datasets, and Dipper can't split it by a dimension.`;
   }
   if ((dataset.measures ?? []).length === 0) {
     return `dataset ${name} has no measure to split.`;

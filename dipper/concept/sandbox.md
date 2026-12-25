@@ -59,5 +59,4 @@ The sandbox runs code an AI model wrote, possibly after reading text someone out
 
 ## Open questions
 
-- **Saving a script's result.** Can an app keep a script as a dataset that runs again, or are script results only ever chat answers?
 - **The kernel sandbox.** gVisor in Docker, or Firecracker microVMs, on a hosted stack?

@@ -1,10 +1,12 @@
 // The box every component draws in: its title, hover actions menu, a notice when its dataset has
 // rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
 // the rest of the page working (concept/interface.md#shared-states).
-import { ROW_LIMIT } from "@dipper/core/browser";
+import { placedComponents, ROW_LIMIT } from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
+import { cardDatasets } from "../data/use-datasets.ts";
+import { AnalysisLabel } from "./analysis-label.tsx";
 import { MetricTitle } from "./metric-card.tsx";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
@@ -147,6 +149,21 @@ function CutNotices({ dataset, also = [] }: Pick<FrameProps, "dataset" | "also">
   );
 }
 
+/** Says that a Python function worked out any of what the card shows, and what it warned of. */
+function AnalysisNote({ id }: Pick<FrameProps, "id">): ReactNode {
+  const { app, datasets } = usePage();
+  const card = placedComponents(app).find(({ component }) => component.id === id)?.component;
+  const marks = (card === undefined ? [] : cardDatasets(card)).flatMap((name) => {
+    const load = datasets.get(name);
+    return load?.state === "loaded" ? (load.value.analysis ?? []) : [];
+  });
+  if (marks.length === 0) {
+    return null;
+  }
+  const warnings = [...new Set(marks.flatMap((mark) => mark.warnings))];
+  return <AnalysisLabel note={warnings.length === 0 ? null : warnings.join(" ")} />;
+}
+
 function menuTitle({ title, bare, id }: FrameProps): string {
   return title ?? (bare === true ? "note" : id);
 }
@@ -169,6 +186,7 @@ export function Frame(props: FrameProps): ReactNode {
         {status}
         <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         <CutNotices dataset={dataset} also={props.also} />
+        <AnalysisNote id={id} />
       </section>
     );
   }
@@ -199,6 +217,7 @@ export function Frame(props: FrameProps): ReactNode {
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
         <CutNotices dataset={dataset} also={props.also} />
+        <AnalysisNote id={id} />
       </div>
     </section>
   );

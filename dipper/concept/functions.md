@@ -30,7 +30,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 
 ## Time series
 
-The one check every table gets. Unfinished periods are left out, by the client's calendar and by how far the data is known to be complete, since a half-finished week looks like a drop. A series with a missing period is refused, with the periods named, instead of a gap being read as zero. In a table split by groups, a group may start late or stop early, so the function decides what a gap means. `includeIncomplete` turns the check off, and the result says so.
+The one check every table gets. Unfinished periods are left out, by the client's calendar and by how far the data is known to be complete, since a half-finished week looks like a drop. A series with a missing period is refused, with the periods named, instead of a gap being read as zero. In a table split by groups, a group may start late or stop early, so the function decides what a gap means. `includeIncomplete` turns the check off, and the result says so. An [app dataset a function reads](datasets.md#function-datasets) gets the same check.
 
 ## Result
 
@@ -53,9 +53,8 @@ Every run returns the same shape: a summary in plain words when the function giv
 - Any editor drafts a workspace function with `function.draft`, which loads the file in the sandbox before it saves. An editor sees and changes only their own drafts. Developers and admins see them all.
 - `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses.
 - A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
-- `function.remove` refuses while another function or an app uses it.
+- `function.remove` refuses while another function or an app uses it, one of its datasets included. It counts the apps the person can't open, and never names them.
 
 ## Later
 
-- An app dataset that is a function's result, refreshed like any other.
 - A function's result written to the warehouse on a schedule.

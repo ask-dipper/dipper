@@ -43,21 +43,8 @@ export async function readTables(
   );
   const times = read.map(({ asOf }) => asOf);
   return {
-    sent: Object.fromEntries(
-      read.map(({ name, columns, rows }) => [
-        name,
-        {
-          columns: columns.map((column) => ({
-            name: column.name,
-            title: column.title,
-            type: column.type === "geo" ? "string" : column.type,
-          })),
-          // A function's answer reaches the AI model, so what the model may not see never goes in.
-          values: columns.map((column) => rows.map((row) => maskedCell(mask, row[column.name]))),
-        },
-      ]),
-    ),
-    columns: new Map(read.flatMap(({ columns }) => columns.map((each) => [each.name, each]))),
+    sent: Object.fromEntries(read.map((table) => [table.name, sentTable(table, mask)])),
+    columns: columnsOf(read),
     warnings: [...new Set(read.flatMap(({ warnings }) => warnings))],
     asOf: times.includes(null)
       ? null
@@ -65,27 +52,50 @@ export async function readTables(
   };
 }
 
+/**
+ * The rows as the sandbox takes them. `mask` is maskFor's: a function's answer may reach the AI
+ * model, so what the model may not see never goes in.
+ */
+export function sentTable(
+  { columns, rows }: Pick<QueryResult, "columns" | "rows">,
+  mask: (value: string) => string,
+): Sent {
+  return {
+    columns: columns.map(({ name, title, type }) => ({
+      name,
+      title,
+      type: type === "geo" ? "string" : type,
+    })),
+    values: columns.map((column) => rows.map((row) => maskedCell(mask, row[column.name]))),
+  };
+}
+
+/** Every column of the tables by its name, for a result that hands one back. */
+export const columnsOf = (tables: readonly Pick<QueryResult, "columns">[]): ReadTables["columns"] =>
+  new Map(tables.flatMap(({ columns }) => columns.map((each) => [each.name, each])));
+
 function maskedCell(mask: (value: string) => string, value: Row[string] | undefined): Row[string] {
   return typeof value === "string" ? mask(value) : (value ?? null);
 }
 
-async function readTable(context: Context, name: string, table: FunctionTable) {
+/**
+ * One table's rows, up to `most`: every one, without added zeros or unfinished periods. A caller that
+ * wants to know whether its rows came from a rollup is told (query/coverage.ts).
+ */
+export async function readTable(
+  context: Context,
+  name: string,
+  table: FunctionTable,
+  most = TABLE_ROWS,
+): Promise<Pick<ReadTables, "warnings" | "asOf"> & Pick<QueryResult, "columns" | "rows">> {
   const { query } = table;
   const asOf = await coverageOf(context, membersOf(query));
   const read = afterCoverage(context, asOf);
   // A rollup has its own build, so which of its periods are finished isn't known.
   const freshRows = read.context.cube.freshRows ?? { usedRollup: false };
-  const ranges = await everyRow(
-    query,
-    { ...read.context, cube: { ...read.context.cube, freshRows } },
-    TABLE_ROWS,
-  );
-  if (ranges.some(({ result }) => result.truncated)) {
-    throw new CommandError(
-      "invalid_input",
-      `${name} has more than ${TABLE_ROWS.toLocaleString("en-US")} rows. Group it more coarsely, filter it, or give the query a limit.`,
-    );
-  }
+  const cube = { ...read.context.cube, freshRows };
+  const ranges = await wholeRanges(name, query, { ...read.context, cube }, most);
+  tellRollup(context, freshRows.usedRollup);
   const until = asOf === null ? context.now() : new Date(asOf);
   const checked = ranges.map((range) =>
     checkedRange(range, {
@@ -108,6 +118,29 @@ async function readTable(context: Context, name: string, table: FunctionTable) {
     warnings: [...checked.flatMap(({ warnings }) => warnings), ...limited],
     asOf: freshRows.usedRollup ? null : read.asOf,
   };
+}
+
+/** The caller's connection may be waiting to hear of a rollup too, and this read used its own. */
+function tellRollup({ cube: { freshRows } }: Context, used: boolean): void {
+  if (used && freshRows !== undefined) {
+    freshRows.usedRollup = true;
+  }
+}
+
+async function wholeRanges(
+  name: string,
+  query: FunctionTable["query"],
+  context: Context,
+  most: number,
+): Promise<RangeRows[]> {
+  const ranges = await everyRow(query, context, most);
+  if (ranges.some(({ result }) => result.truncated)) {
+    throw new CommandError(
+      "invalid_input",
+      `${name} has more than ${most.toLocaleString("en-US")} rows. Group it more coarsely, filter it, or give the query a limit.`,
+    );
+  }
+  return ranges;
 }
 
 function checkedRange(

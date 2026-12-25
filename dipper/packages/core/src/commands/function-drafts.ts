@@ -22,7 +22,8 @@ import {
 } from "../drafts/versioned.ts";
 import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
-import { bundleOf, functionFile, functionsUsedBy, usersOf } from "../functions/library.ts";
+import { bundleOf, functionsUsedBy } from "../apps/functions.ts";
+import { functionFile } from "../functions/shared.ts";
 import { checkFunction } from "../functions/run.ts";
 import {
   FunctionDraft,
@@ -32,6 +33,7 @@ import {
 } from "../functions/schema.ts";
 import { describeSource, usesOf, type Described } from "../functions/source.ts";
 import { FUNCTION_DRAFTS, FUNCTION_PUBLISHERS, seesDraft } from "../functions/stored.ts";
+import { functionUserNames } from "../model-use-names.ts";
 import { repoText } from "../repo/files.ts";
 
 const { Drafted, Named, Kept } = draftShapes(
@@ -62,7 +64,7 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
   const { signature } = described(source);
   const [published, usedBy] = await Promise.all([
     repoText(context.repoDir, functionFile(name)),
-    usersOf(context.repoDir, name),
+    functionUserNames(context, name),
   ]);
   return { name, signature, uses: usesOf(source), usedBy, changes: published !== undefined };
 }
@@ -208,11 +210,11 @@ export const functionRemove = defineCommand({
         `There is no published function named ${name}. See them with function.list.`,
       );
     const unused = async (): Promise<void> => {
-      const users = await usersOf(context.repoDir, name);
+      const users = await functionUserNames(context, name);
       if (users.length > 0) {
         throw new CommandError(
           "invalid_input",
-          `${name} is used by ${users.join(", ")}. Change those first, with function.draft or app.custom.edit.`,
+          `${name} is used by ${users.join(", ")}. Change those first, with function.draft, app.edit or app.custom.edit.`,
         );
       }
     };

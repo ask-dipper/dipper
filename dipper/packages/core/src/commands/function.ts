@@ -4,17 +4,12 @@ import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import type { Envelope } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
-import {
-  appFunctions,
-  builtInFunctions,
-  findFunction,
-  usersOf,
-  workspaceFunctions,
-  type Found,
-} from "../functions/library.ts";
+import { appFunctions, finder, findFunction } from "../apps/functions.ts";
 import { runFunction } from "../functions/run.ts";
 import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
+import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
 import { describeSource, usesOf } from "../functions/source.ts";
+import { functionUserNames } from "../model-use-names.ts";
 import type { Talk } from "../sandbox/converse.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
 
@@ -81,7 +76,7 @@ const functionGet = defineCommand({
     const problems = "problems" in found ? { problems: found.problems } : {};
     const { description, signature } =
       "problems" in found ? { description: "", signature: "" } : found;
-    const usedBy = await usersOf(context.repoDir, name);
+    const usedBy = await functionUserNames(context, name);
     return {
       result: { name, description, signature, source, uses: usesOf(source), usedBy, ...problems },
     };
@@ -137,7 +132,10 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
         params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
       },
       run: async (input, context) =>
-        runFunction(context, input, (name) => readerFor(run, context, name)),
+        runFunction(context, input, {
+          find: finder(context, input.draft ?? false),
+          readsFor: (name) => readerFor(run, context, name),
+        }),
     }),
     functionDraft,
     functionRemove,

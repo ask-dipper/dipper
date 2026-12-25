@@ -17,7 +17,7 @@ import {
   type Component,
   type MapComponent,
 } from "@dipper/contracts";
-import { freeName, renameInputs } from "../rename-inputs.ts";
+import { freeName, renameFunctionReads, renameInputs } from "../rename-inputs.ts";
 import { placedComponents } from "../tree.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
@@ -85,6 +85,9 @@ function rewriteDataset(
 ): Dataset {
   if (inputRenames.size === 0 && datasetRenames.size === 0) {
     return dataset;
+  }
+  if (dataset.source === "function") {
+    return renameFunctionReads(dataset, inputRenames, datasetRenames);
   }
   if (isDerived(dataset)) {
     return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, datasetRenames) };

@@ -1,5 +1,5 @@
-// What a derived dataset's SQL reads (concept/datasets.md#derived-datasets): the datasets declared
-// above it, as tables, and the app's inputs, as parameters. No DuckDB and no Node modules here, so
+// What a derived dataset reads (concept/datasets.md#derived-datasets): the datasets declared above it,
+// as the tables of its SQL or its function, and the app's inputs, as parameters. No DuckDB and no Node modules here, so
 // the browser's DuckDB can share it.
 import { pieceAt } from "../sql/scan.ts";
 import type { SqlParameter, SqlParameters } from "../sql/parameter.ts";
@@ -9,7 +9,9 @@ import {
   inputRefProblem,
   isDerived,
   writeRef,
+  parseRef,
   type Dataset,
+  type FunctionDataset,
   type Input,
 } from "./schema.ts";
 
@@ -71,16 +73,12 @@ function derivedAt(datasets: Datasets, name: string) {
   const dataset = datasetAt(datasets, name);
   return dataset === undefined || !isDerived(dataset)
     ? undefined
-    : {
-        sql: dataset.sql,
-        sources: dataset.sources ?? {},
-        index: Object.keys(datasets).indexOf(name),
-      };
+    : { dataset, index: Object.keys(datasets).indexOf(name) };
 }
 
 /**
- * The datasets a derived dataset reads as tables: those declared above it that its SQL names.
- * None for a Cube dataset. Only these are loaded, so the graph of datasets has no cycle.
+ * The datasets a derived dataset reads as tables: those declared above it that its SQL names, or
+ * that its function gets. None for a Cube dataset. Only these are loaded, so the graph of datasets has no cycle.
  */
 export function upstreamsOf(datasets: Datasets, name: string): string[] {
   return upstreamTables(datasets, name).map((table) => table.source);
@@ -93,9 +91,15 @@ export function upstreamTables(
   if (derived === undefined) {
     return [];
   }
-  const { sources } = derived;
-  const { names } = sqlReads(derived.sql);
-  const earlier = Object.keys(datasets).slice(0, derived.index);
+  const { dataset, index } = derived;
+  const earlier = Object.keys(datasets).slice(0, index);
+  if (dataset.source === "function") {
+    return Object.entries(dataset.tables)
+      .filter(([, source]) => earlier.includes(source))
+      .map(([alias, source]) => ({ alias, source }));
+  }
+  const { sources = {} } = dataset;
+  const { names } = sqlReads(dataset.sql);
   return earlier
     .filter((above) => names.has(above.toLowerCase()))
     .map((alias) => ({
@@ -135,11 +139,21 @@ export function* walkDatasets(
 /**
  * Whether a dataset run by itself fetches the comparison period: it says `compare: true`, or it is
  * derived and a dataset it reads compares. A derived dataset that compares has every dataset it
- * reads fetch the comparison too, so its SQL never joins one period with another.
+ * reads fetch the comparison too, so one period is never joined with another.
  */
 export function compares(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
     if (dataset.compare === true) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a Python function worked out any of its rows, so they are Analysis and never governed. */
+export function isAnalysis(datasets: Datasets, name: string): boolean {
+  for (const [, dataset] of walkDatasets(datasets, name)) {
+    if (dataset.source === "function") {
       return true;
     }
   }
@@ -161,6 +175,72 @@ export function sqlInputs(sql: string): string[] {
   return [...new Set(sqlReads(sql).inputs.map((input) => input.name))];
 }
 
+/** Each argument that is an input, such as $horizon, with the input it names. */
+function paramRefs({ params = {} }: FunctionDataset) {
+  return Object.entries(params).flatMap(([argument, value]) => {
+    const ref = parseRef(value);
+    return ref === undefined ? [] : [{ argument, ref }];
+  });
+}
+
+/** The app's inputs a function dataset's own arguments read, each once. */
+export function functionInputs(dataset: FunctionDataset): string[] {
+  return [...new Set(paramRefs(dataset).map(({ ref }) => ref.name))];
+}
+
+/**
+ * The function's arguments besides its tables, with each input's value in place of its name. An
+ * input without a value is left out, so the function's own default holds.
+ */
+export function functionParams(
+  dataset: FunctionDataset,
+  inputs: Inputs,
+  values: Readonly<Record<string, Value>>,
+): Record<string, unknown> {
+  const read = new Map(
+    paramRefs(dataset).map(({ argument, ref }) => {
+      const value = Object.hasOwn(values, ref.name) ? (values[ref.name] ?? null) : null;
+      return [argument, parameterOf(inputOf(inputs, ref.name)?.type, ref.bound, value)?.value];
+    }),
+  );
+  return Object.fromEntries(
+    Object.entries(dataset.params ?? {}).flatMap(([argument, value]) => {
+      const given = read.has(argument) ? (read.get(argument) ?? undefined) : value;
+      return given === undefined ? [] : [[argument, given]];
+    }),
+  );
+}
+
+function functionProblems(
+  name: string,
+  { dataset, index }: { readonly dataset: FunctionDataset; readonly index: number },
+  datasets: Datasets,
+  inputs: Inputs,
+): string[] {
+  const earlier = Object.keys(datasets).slice(0, index);
+  const tables = Object.entries(dataset.tables)
+    .filter(([, source]) => !earlier.includes(source))
+    .map(
+      ([argument, source]) =>
+        `Dataset ${name} gives its function ${source} as ${argument}, and no dataset above it has that name. In tables, name a dataset declared above ${name}.`,
+    );
+  const refs = paramRefs(dataset).flatMap(({ argument, ref }) => {
+    const problem = refProblem(ref, inputs);
+    return problem === undefined
+      ? []
+      : [`Dataset ${name}'s ${argument} is ${writeRef(ref)}, which ${problem}.`];
+  });
+  return [...tables, ...refs];
+}
+
+/** What is wrong with an input that SQL or a function reads, as the end of a sentence about it. */
+function refProblem(ref: Pick<InputRef, "name" | "bound">, inputs: Inputs): string | undefined {
+  const input = inputOf(inputs, ref.name);
+  return input?.type === "select" && input.multiple === true
+    ? "takes several values and can only be used in a Cube dataset filter"
+    : inputRefProblem(ref, inputs);
+}
+
 function sourceProblems(
   name: string,
   sources: Readonly<Record<string, string>>,
@@ -180,7 +260,11 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
   if (derived === undefined) {
     return [];
   }
-  const reads = sqlReads(derived.sql);
+  const { dataset } = derived;
+  if (dataset.source === "function") {
+    return functionProblems(name, { dataset, index: derived.index }, datasets, inputs);
+  }
+  const reads = sqlReads(dataset.sql);
   const declared = Object.keys(datasets);
   const earlier = declared.slice(0, derived.index);
   const below = declared
@@ -196,14 +280,10 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
       `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it, by its name.`,
     );
   }
-  problems.push(...sourceProblems(name, derived.sources, reads.names, earlier));
+  problems.push(...sourceProblems(name, dataset.sources ?? {}, reads.names, earlier));
   const refs = new Map(reads.inputs.map((ref) => [writeRef(ref), ref]));
   for (const [text, ref] of refs) {
-    const input = inputOf(inputs, ref.name);
-    const problem =
-      input?.type === "select" && input.multiple === true
-        ? "takes several values and can only be used in a Cube dataset filter"
-        : inputRefProblem(ref, inputs);
+    const problem = refProblem(ref, inputs);
     if (problem !== undefined) {
       problems.push(`Dataset ${name}'s SQL reads ${text}, which ${problem}.`);
     }

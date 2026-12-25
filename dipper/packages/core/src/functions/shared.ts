@@ -1,9 +1,9 @@
-// Finds functions by name, and gathers what a run needs: its source and the source of every
-// workspace or app function it uses. The ones Dipper ships are already in the sandbox's image.
+// The functions everyone here shares: the ones Dipper ships, which are already in the sandbox's image,
+// and the workspace's. And what a run needs: a function's source and the source of all it uses. An
+// app's own functions are in apps/functions.ts, since apps are built on this.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readCustomPackage } from "../apps/custom/draft.ts";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
@@ -12,7 +12,7 @@ import { visibleDraft } from "./stored.ts";
 
 const BUILT_IN = "builtins.";
 const WORKSPACE = "workspace.";
-const FOLDER = "functions";
+export const FOLDER = "functions";
 
 /** The Python package the sandbox's image installs, which holds the built-in functions. */
 const SHIPPED = fileURLToPath(
@@ -75,18 +75,34 @@ export async function workspaceFunctions(repoDir: string): Promise<Found[]> {
   );
 }
 
-/** The functions an app declares. Throws when the person can't open the app. */
-export async function appFunctions(context: Context, app: string, draft = false): Promise<Found[]> {
-  const pkg = await readCustomPackage(context, app, draft);
-  return (pkg.app.custom?.capabilities.functions ?? []).flatMap((name) => {
-    const source = pkg.files[`functions/${name}.py`];
-    return source === undefined ? [] : [{ name: `apps.${app}.${name}`, source }];
-  });
+/**
+ * A shared function of this name, or undefined. With draft, a draft the person may see comes first.
+ */
+export async function sharedFunction(
+  context: Context,
+  name: string,
+  draft = false,
+): Promise<Found | undefined> {
+  const drafted =
+    draft && name.startsWith(WORKSPACE) ? await visibleDraft(context, name) : undefined;
+  return drafted === undefined
+    ? publishedFunction(context.repoDir, name)
+    : { name, source: drafted.definition.source, draftVersion: drafted.version };
 }
 
-/** Finds the function, or throws not_found. With draft, a draft the person may see comes first. */
-export async function findFunction(context: Context, name: string, draft = false): Promise<Found> {
-  const found = await lookUp(context, name, draft);
+/** The published function of this name that everyone here shares, or undefined. */
+export async function publishedFunction(repoDir: string, name: string): Promise<Found | undefined> {
+  if (name.startsWith(BUILT_IN)) {
+    return (await builtInFunctions()).find((each) => each.name === name);
+  }
+  const source = name.startsWith(WORKSPACE)
+    ? await repoText(repoDir, functionFile(name))
+    : undefined;
+  return source === undefined ? undefined : { name, source };
+}
+
+/** The function, or the refusal when there is none of this name. */
+export function foundFunction(found: Found | undefined, name: string): Found {
   if (found === undefined) {
     throw new CommandError(
       "not_found",
@@ -96,25 +112,10 @@ export async function findFunction(context: Context, name: string, draft = false
   return found;
 }
 
-async function lookUp(context: Context, name: string, draft: boolean): Promise<Found | undefined> {
-  if (name.startsWith(BUILT_IN)) {
-    return (await builtInFunctions()).find((each) => each.name === name);
-  }
-  if (name.startsWith(WORKSPACE)) {
-    const drafted = draft ? await visibleDraft(context, name) : undefined;
-    if (drafted !== undefined) {
-      return { name, source: drafted.definition.source, draftVersion: drafted.version };
-    }
-    const source = await repoText(context.repoDir, functionFile(name));
-    return source === undefined ? undefined : { name, source };
-  }
-  const app = appOf(name);
-  return app === undefined
-    ? undefined
-    : (await appFunctions(context, app, draft)).find((each) => each.name === name);
-}
+/** Finds a function by name, or throws not_found. */
+export type Find = (name: string) => Promise<Found>;
 
-const appOf = (name: string): string | undefined => /^apps\.([^.]+)\.[^.]+$/.exec(name)?.[1];
+export const appOf = (name: string): string | undefined => /^apps\.([^.]+)\.[^.]+$/.exec(name)?.[1];
 
 /** Why one function can't use another: what everyone shares can't rest on one app's own code. */
 function refuseUse(from: string, name: string): void {
@@ -136,8 +137,8 @@ export interface Bundle {
 
 /** Everything these sources use, and what those use in turn. */
 async function gather(
-  context: Context,
-  { source, from, draft }: { source: string; from: readonly string[]; draft: boolean },
+  find: Find,
+  { source, from }: { readonly source: string; readonly from: readonly string[] },
   sources: Record<string, string>,
 ): Promise<void> {
   const here = from.at(-1);
@@ -151,63 +152,28 @@ async function gather(
     if (here !== undefined) {
       refuseUse(here, name);
     }
-    const found = await findFunction(context, name, draft);
+    const found = await find(name);
     if (!name.startsWith(BUILT_IN)) {
       sources[name] = found.source;
-      await gather(context, { source: found.source, from: [...from, name], draft }, sources);
+      await gather(find, { source: found.source, from: [...from, name] }, sources);
     }
   }
 }
 
-/** What a script or an app's function needs to run, by the names its source writes out. */
-export async function functionsUsedBy(
-  context: Context,
-  source: string,
-  { from, draft = false }: { readonly from?: string; readonly draft?: boolean } = {},
-): Promise<Bundle> {
+/** Everything the source uses, by the names it writes out. `from` is the function it belongs to. */
+export async function usedBundle(find: Find, source: string, from?: string): Promise<Bundle> {
   const sources: Record<string, string> = {};
-  await gather(context, { source, from: from === undefined ? [] : [from], draft }, sources);
+  await gather(find, { source, from: from === undefined ? [] : [from] }, sources);
   return { sources, reads: Object.values(sources).some(readsCommands) };
 }
 
 /** The function itself with everything it uses. */
-export async function bundleOf(context: Context, found: Found, draft = false): Promise<Bundle> {
-  const { name, source } = found;
-  const used = await functionsUsedBy(context, source, { from: name, draft });
+export async function wholeBundle(find: Find, { name, source }: Found): Promise<Bundle> {
+  const used = await usedBundle(find, source, name);
   return name.startsWith(BUILT_IN)
     ? used
     : {
         sources: { ...used.sources, [name]: source },
         reads: used.reads || readsCommands(source),
       };
-}
-
-/** The published workspace functions, and the apps' own files, that use this one. */
-export async function usersOf(repoDir: string, name: string): Promise<string[]> {
-  const apps = await readdir(join(repoDir, "apps")).catch(ifMissing<string[]>([]));
-  const own = await Promise.all(
-    apps.map(async (app) => {
-      const folder = join(repoDir, "apps", app, FOLDER);
-      const files = (await readdir(folder).catch(ifMissingFolder)).filter((file) =>
-        file.endsWith(".py"),
-      );
-      return Promise.all(
-        files.map(async (file) => ({
-          name: `apps.${app}.${file.slice(0, -".py".length)}`,
-          source: await readFile(join(folder, file), "utf8"),
-        })),
-      );
-    }),
-  );
-  return [...(await workspaceFunctions(repoDir)), ...own.flat()]
-    .filter(({ source }) => usesOf(source).includes(name))
-    .map((each) => each.name);
-}
-
-/** apps/ also holds files, which have no functions. */
-function ifMissingFolder(error: unknown): string[] {
-  if (error instanceof Error && "code" in error && error.code === "ENOTDIR") {
-    return [];
-  }
-  return ifMissing<string[]>([])(error);
 }

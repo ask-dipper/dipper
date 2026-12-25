@@ -4,6 +4,7 @@ import {
   type CubeDataset,
   type DatasetDateRange,
   DatasetFilter,
+  type FunctionDataset,
   mapFilterLeaves,
   parseRef,
   writeRef,
@@ -57,6 +58,28 @@ export function renameInputs(
             filter.values === undefined
               ? filter
               : { ...filter, values: filter.values.map((value) => renamed(value, names)) },
+          ),
+        }),
+  };
+}
+
+/** The function dataset reading its inputs, and the datasets it is given, under their new names. */
+export function renameFunctionReads(
+  dataset: FunctionDataset,
+  inputs: ReadonlyMap<string, string>,
+  datasets: ReadonlyMap<string, string>,
+): FunctionDataset {
+  const { tables, params } = dataset;
+  return {
+    ...dataset,
+    tables: Object.fromEntries(
+      Object.entries(tables).map(([argument, name]) => [argument, datasets.get(name) ?? name]),
+    ),
+    ...(params === undefined
+      ? {}
+      : {
+          params: Object.fromEntries(
+            Object.entries(params).map(([argument, value]) => [argument, renamed(value, inputs)]),
           ),
         }),
   };

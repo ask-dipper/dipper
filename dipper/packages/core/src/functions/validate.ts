@@ -2,7 +2,7 @@
 // defines run, and uses only functions that are there. Python itself checks a file when it is
 // drafted (function.draft).
 import type { FileReport } from "../repo/files.ts";
-import { builtInFunctions, functionFile, workspaceFunctions } from "./library.ts";
+import { builtInFunctions, functionFile, workspaceFunctions } from "./shared.ts";
 import { describeSource, usesOf } from "./source.ts";
 
 export async function validateFunctions(repoDir: string): Promise<FileReport[]> {

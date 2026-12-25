@@ -1,6 +1,6 @@
 // The function.* commands and a function's draft (concept/functions.md#who-writes-them): who may
 // write one, who sees it, and what publishing and removing it checks.
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -197,6 +197,32 @@ describe("publishing a function", () => {
       refused("not_found", "function.list"),
     );
   });
+});
+
+it("isn't removed while an app's dataset uses it, and names only an app the person can open", async () => {
+  await draft("omar", "workspace.ltv", LTV);
+  await publish("omar", "workspace.ltv");
+  const app = async (id: string, owner: string) => {
+    await mkdir(join(repoDir, "apps", id), { recursive: true });
+    await writeFile(
+      join(repoDir, "apps", id, "app.yaml"),
+      `id: ${id}
+title: Lifetimes
+owner: ${owner}
+datasets:
+  buyers: { dimensions: [orders.channel] }
+  worth: { source: function, function: workspace.ltv, tables: { data: buyers } }
+layout: []
+`,
+    );
+  };
+  await app("lifetimes", "omar@acme.com");
+  await app("secret-lifetimes", "ana@acme.com");
+  const removed = await run("omar", "function.remove", { name: "workspace.ltv" });
+  expect(removed).toMatchObject(
+    refused("invalid_input", "used by the app lifetimes, one app you can't open."),
+  );
+  expect(JSON.stringify(removed)).not.toContain("secret");
 });
 
 it("lists the functions anyone can run, and shows the source of each", async () => {
