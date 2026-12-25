@@ -10,9 +10,6 @@ inputs:
   dates: { type: date_range, default: { operator: in_last, count: 6, unit: month, completed: true } }
 datasets:
   kpis: { measures: [orders.revenue, orders.count], timeDimension: { dimension: orders.date, dateRange: $dates } }
-callouts:
-  - { id: on_rev, on: rev, text: Check with finance. }
-  - { id: page, text: Draft. }
 layout:
   - { id: top, type: section, title: Numbers, at: { x: 0, y: 0, w: 12, h: 6 } }
   - { id: rev, type: kpi, title: Revenue, at: { x: 0, y: 6, w: 4, h: 7 }, dataset: kpis, field: orders.revenue }
@@ -33,9 +30,6 @@ const OPS: readonly AppOp[] = [
   { op: "component.remove", id: "top" },
   { op: "layout.move", id: "ord", x: 0, y: 0 },
   { op: "layout.resize", id: "rev", w: 6, h: 10 },
-  { op: "callout.add", callout: { id: "added", text: "Restated." } },
-  { op: "callout.update", callout: "page", set: { text: "Final." } },
-  { op: "callout.remove", callout: "page" },
 ];
 
 it.each(OPS.map((op): [string, AppOp] => [JSON.stringify(op), op]))(

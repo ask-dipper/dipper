@@ -1,12 +1,6 @@
 // What the Edit menu holds for a component (concept/apps.md#hand-edits): its title, and whatever
 // else its kind takes by hand. Each change is the component.update op the agent sends.
-import {
-  placeholder,
-  scatter,
-  type AxisEnds,
-  type Component,
-  type DatasetResult,
-} from "@dipper/core/browser";
+import { scatter, type AxisEnds, type Component, type DatasetResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
 import type { SendOp } from "../../data/app-edit.ts";
@@ -79,7 +73,7 @@ function KindForm({
   if (component.type === "custom") {
     return <ComponentSettings component={component} result={result} edit={edit} />;
   }
-  return component.type === "kpi" && !placeholder.is(component) ? (
+  return component.type === "kpi" ? (
     <>
       <MenuSection title="Format">
         <KpiFormat component={component} result={result} edit={edit} />

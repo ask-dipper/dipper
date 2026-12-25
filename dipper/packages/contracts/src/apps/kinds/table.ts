@@ -105,7 +105,6 @@ export const table = {
   schema,
   answer,
   types,
-  is: (component: { readonly type: string }): component is Table =>
-    component.type === TYPE && !("placeholder" in component),
+  is: (component: { readonly type: string }): component is Table => component.type === TYPE,
   bind,
 };

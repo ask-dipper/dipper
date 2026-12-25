@@ -19,7 +19,6 @@ export function draftReads(reads: AppApi): AppApi {
     listApps,
     getApp,
     listMetrics,
-    listGaps,
     listEvents,
     listSplitDimensions,
     bundleComponent,
@@ -37,9 +36,6 @@ export function draftReads(reads: AppApi): AppApi {
     ...(listApps === undefined ? {} : { listApps }),
     ...(getApp === undefined ? {} : { getApp }),
     ...(listMetrics === undefined ? {} : { listMetrics }),
-    ...(listGaps === undefined
-      ? {}
-      : { listGaps: async (app, components) => listGaps(app, components, true) }),
     ...(listEvents === undefined ? {} : { listEvents }),
     ...draftCode(bundleComponent),
     ...(listSplitDimensions === undefined

@@ -271,23 +271,6 @@ _Avoid_: trend, trendline (for this line)
 The copy of Home's number tiles the web server keeps, each as Cube last answered it, so opening Home doesn't query the warehouse. It refreshes on the schedule `home.refresh` names.
 _Avoid_: cache, pre-aggregation, snapshot
 
-**Sketch**:
-An app that shows the shape of a page without its data: components bound to placeholders, with callouts, under a Sketch badge. It becomes the real app as its components are promoted.
-_Avoid_: mockup, wireframe, prototype (for the app)
-
-**Placeholder**:
-What a sketch's component draws in place of data: its kind's shape in a faint hatch, with labels and no numbers. `wants` names the metrics it will show.
-
-**Gap**:
-A placeholder whose wanted metric the model doesn't have yet. It can't be promoted until the metric exists.
-
-**Callout**:
-A note pinned to a sketch's component or page. Callouts leave when the sketch is promoted.
-_Avoid_: annotation, comment (for the note itself)
-
-**Promote**:
-Turn a placeholder into a real component, with a dataset and a query.
-
 **Section**:
 A component that heads the components below it: a title over a line across the page.
 _Avoid_: divider, heading, separator (for the component)

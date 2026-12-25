@@ -1,6 +1,6 @@
 // The fields a component shows that an editor can name and format by hand
 // (concept/apps.md#hand-edits): a chart's measures, a scatter plot's two axes, and a table's columns.
-import { placeholder, type Column, type Component, type DatasetResult } from "@dipper/core/browser";
+import type { Column, Component, DatasetResult } from "@dipper/core/browser";
 import { columnLabel } from "../../data/format.ts";
 
 /** A field a component shows, with the dataset's column for it once that has loaded. */
@@ -21,10 +21,6 @@ function valueFields(component: Extract<Component, { value: string }>): string[]
 
 /** The names of the fields the component shows, or none for a kind that names none. */
 function namesOf(component: Component, result: DatasetResult | undefined): readonly string[] {
-  // A sketch's placeholder shows no fields until it is promoted.
-  if (placeholder.is(component)) {
-    return [];
-  }
   if (component.type === "combo") {
     return [...component.bars, ...component.lines];
   }

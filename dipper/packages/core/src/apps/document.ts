@@ -71,12 +71,7 @@ function blockProblems(app: App, blocks: readonly DocumentBlock[]): string[] {
 }
 
 function hasGridConflict(app: App): boolean {
-  return (
-    !Array.isArray(app.layout) ||
-    app.layout.length !== 0 ||
-    app.sketch !== undefined ||
-    app.callouts !== undefined
-  );
+  return !Array.isArray(app.layout) || app.layout.length !== 0;
 }
 
 /** Checks that a document app has no conflicting modes, duplicate block ids, or grid placements. */
@@ -91,7 +86,7 @@ export function documentProblems(app: App): string[] {
     return ["A document cannot also be a custom app."];
   }
   if (hasGridConflict(app)) {
-    return ["A document needs an empty layout and no sketches or callouts."];
+    return ["A document needs an empty layout."];
   }
   return blockProblems(app, app.document.blocks);
 }

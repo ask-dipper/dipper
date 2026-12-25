@@ -167,13 +167,7 @@ function needsPicker(op: AppOp): boolean {
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
-function newAppText(
-  id: string,
-  title: string,
-  owner: string,
-  sketch: boolean,
-  document: boolean,
-): string {
+function newAppText(id: string, title: string, owner: string, document: boolean): string {
   const app = document
     ? {
         id,
@@ -183,7 +177,7 @@ function newAppText(
         document: { blocks: [] },
         layout: [],
       }
-    : { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
+    : { id, title, owner, layout: [] };
   return stringify(app, { lineWidth: 100 });
 }
 
@@ -192,28 +186,18 @@ export async function createApp(
   context: Context,
   id: string,
   title: string,
-  sketch = false,
   document = false,
 ): Promise<void> {
-  if (sketch && document) {
-    throw new CommandError("invalid_input", "A document app cannot also be a sketch.");
-  }
-  await createAppDraft(context, id, newAppText(id, title, context.person.email, sketch, document));
+  await createAppDraft(context, id, newAppText(id, title, context.person.email, document));
 }
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard, sketch, or document app in a draft, owned by the person, with no components yet (or a document with no blocks yet when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard or document app in a draft, owned by the person, with no components yet (or a document with no blocks yet when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
       title: AppTitle,
-      sketch: Type.Optional(
-        Type.Boolean({
-          description:
-            "Starts the app as a sketch: its components take a placeholder in place of a dataset, so nothing is queried until each is promoted.",
-        }),
-      ),
       document: Type.Optional(
         Type.Boolean({
           description: "Starts the app as a document with no blocks yet.",
@@ -227,8 +211,8 @@ export const appCreate = defineCommand({
   mcp: "analyst",
   draft: true,
   role: "editor",
-  run: async ({ app: id, title, sketch, document }, context) => {
-    await createApp(context, id, title, sketch, document);
+  run: async ({ app: id, title, document }, context) => {
+    await createApp(context, id, title, document);
     return { result: asCreated(context, await readDraftView(context, id)) };
   },
 });

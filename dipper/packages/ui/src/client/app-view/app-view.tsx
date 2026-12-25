@@ -12,7 +12,6 @@ import { DrawnProvider } from "../components/draw-in.tsx";
 import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
 import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
-import { useGaps } from "../data/use-gaps.ts";
 import { useInputs, type ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
@@ -32,7 +31,6 @@ import { AppActions } from "./app-actions.tsx";
 import { EmptyApp } from "./empty-app.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { PinnedBar } from "./pinned-bar.tsx";
-import { PageSketchBar } from "./sketch-bar.tsx";
 
 export interface AppViewProps {
   readonly app: App;
@@ -83,7 +81,6 @@ export function useAppPage(
   const saved = props.saved ?? app;
   const datasets = useDatasets(saved, inputs, api, { handsOver: props.inWindow === true });
   const events = useEvents(saved, datasets, api);
-  const gaps = useGaps(saved, api);
   const slotMap = theme.colors;
   return useMemo<Page>(
     () => ({
@@ -95,11 +92,10 @@ export function useAppPage(
       weekStart,
       timezone,
       events,
-      gaps,
       changed,
       canEdit,
     }),
-    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, gaps, changed, canEdit],
+    [app, inputs, api, slotMap, datasets, weekStart, timezone, events, changed, canEdit],
   );
 }
 
@@ -179,22 +175,9 @@ function Body({
   );
 }
 
-type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription" | "edit"> & {
+type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription"> & {
   readonly titleInTopBar: boolean;
 };
-
-/**
- * The app's title, with a sketch's bar under it (sketch-bar.tsx). A heading of the app's own page
- * says the sketch's label in its row (sketch-status.tsx), so the bar keeps only the page's callouts.
- */
-function Header(props: HeaderProps): ReactNode {
-  return (
-    <>
-      <Title {...props} />
-      <PageSketchBar app={props.app} edit={props.edit} inHeading={props.heading !== undefined} />
-    </>
-  );
-}
 
 /**
  * The app's title and description. On its own web page the heading names it; on a hub's tab the
@@ -309,7 +292,7 @@ export function AppBody(props: AppBodyProps): ReactNode {
             className={`flex flex-col gap-4 bg-background ${fill ? "flex-1" : ""}`}
             style={colors}
           >
-            <Header {...props} titleInTopBar={titleInTopBar} />
+            <Title {...props} titleInTopBar={titleInTopBar} />
             <CoverageProvider app={app} enabled={hub === undefined}>
               <PinnedBar on={titleInTopBar || heading !== undefined /* a web page */}>
                 <EditProvider value={edit}>

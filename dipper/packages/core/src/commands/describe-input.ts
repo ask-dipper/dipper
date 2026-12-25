@@ -110,18 +110,9 @@ export function opsShown(name: string, input: Schema, op: string | undefined): S
   return withItems(input, found, schema, ops["description"]);
 }
 
-/** The real component and its sketch can share a type. List both sets of fields, preferring the real component's description where they overlap. */
 function componentFields(type: string): Map<string, TSchema> {
-  const fields = new Map<string, TSchema>();
-  for (const variant of Component.anyOf
-    .filter((each) => Value.Check(each.properties.type, type))
-    .toReversed()) {
-    const properties: Readonly<Record<string, TSchema>> = variant.properties;
-    for (const [key, schema] of Object.entries(properties)) {
-      fields.set(key, schema);
-    }
-  }
-  return fields;
+  const variant = Component.anyOf.find((each) => Value.Check(each.properties.type, type));
+  return new Map(Object.entries<TSchema>(variant?.properties ?? {}));
 }
 
 /** Focused, read-only reference for a component op. */

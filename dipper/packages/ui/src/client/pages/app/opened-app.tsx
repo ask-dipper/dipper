@@ -32,7 +32,6 @@ import type { Setting } from "../../states/opening.tsx";
 import { AppHeading } from "./app-heading.tsx";
 import { AppMenuProvider } from "../../app-menu/context.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
-import { SketchStatus } from "../../app-view/sketch-status.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
 import { menuOf, type MenuApi, type MenuApp } from "../../app-menu/types.ts";
 import type { SandboxApi } from "../../custom-app/sandbox-frame.tsx";
@@ -368,8 +367,6 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
       timezone={page.timezone}
       actions={actions}
       heading={heading}
-      // The sketch's label reads the drawn app, so only a page that draws one has it.
-      status={shown === undefined ? null : <SketchStatus edit={editProps.edit} />}
       toggle={toggle}
     />
   );

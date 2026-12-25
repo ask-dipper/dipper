@@ -29,10 +29,7 @@ interface FrameProps {
   readonly also?: readonly string[] | undefined;
   /** The Cube member of the one metric the component shows, whose card its title opens. */
   readonly metric?: string | undefined;
-  /** What the card says about itself beside its actions, such as a sketch's "Ready". */
   readonly status?: ReactNode;
-  /** A sketch's placeholder whose metric doesn't exist yet, which a dashed border marks. */
-  readonly gap?: boolean | undefined;
   /** Untitled notes keep no title row, even while editing. Add a title in the Edit menu. */
   readonly bare?: boolean | undefined;
   /** A summary has a tinted card, a stronger title and a visible refresh action, even at rest. */
@@ -199,7 +196,7 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
   return bare === true ? LOOK.bare : briefing === true ? LOOK.briefing : LOOK.titled;
 }
 export function Frame(props: FrameProps): ReactNode {
-  const { id, title, dataset, metric, status, gap, custom, children } = props;
+  const { id, title, dataset, metric, status, custom, children } = props;
   const { datasets, changed, embedded } = usePage();
   const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
@@ -225,11 +222,10 @@ export function Frame(props: FrameProps): ReactNode {
       // A component the draft on the page changed draws a ring, and nothing inside the card, so
       // the card lays out as it will once published.
       data-changed={changed?.has(id) === true ? true : undefined}
-      data-gap={gap === true ? true : undefined}
       aria-busy={load?.state === "loading" ? true : undefined}
       // The chat marks the component the agent points at (chat/point.tsx), which draws a ring.
       // Nothing is wider than the box: a long title wraps, and a wide table scrolls inside it.
-      className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card ${look.surface} p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
+      className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card ${look.surface} p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand`}
     >
       <Bar
         id={id}

@@ -21,7 +21,6 @@ interface DraftHeadingProps {
   readonly actions: DraftActions;
   /** The app's heading, with its icon, name, and menu, which the Draft mark follows. */
   readonly heading: ReactNode;
-  /** What follows the Draft mark, such as a sketch's label (sketch-status.tsx). */
   readonly status?: ReactNode;
   /** The button that turns editing on and off (mode.tsx), just before Publish. */
   readonly toggle?: ReactNode;

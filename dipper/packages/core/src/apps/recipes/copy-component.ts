@@ -8,7 +8,6 @@ import {
   isDerived,
   namedReads,
   mapChart,
-  placeholder,
   readsDataset,
   renameNamedReads,
   rewriteDerivedSql,
@@ -41,7 +40,7 @@ const NOT_COPYABLE: ReadonlySet<Component["type"]> = new Set([
 
 /** Whether another app can take a live copy of the component. */
 export const isCopyableComponent = (component: Component): component is CopyableComponent =>
-  !NOT_COPYABLE.has(component.type) && !placeholder.is(component);
+  !NOT_COPYABLE.has(component.type);
 
 export function rootDatasetsOf(component: Component): string[] {
   if (!readsDataset(component)) {
@@ -147,7 +146,7 @@ function renameMap(component: MapComponent, id: string, rename: Rename): Compone
 
 function renameComponentDatasets(copied: Component, id: string, rename: Rename): Component {
   const component = renameNamedReads(copied, rename);
-  if (component.type === "kpi" && !placeholder.is(component)) {
+  if (component.type === "kpi") {
     return renameKpi(component, id, rename);
   }
   if (mapChart.is(component)) {
