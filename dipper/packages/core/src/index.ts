@@ -212,6 +212,7 @@ export { fixtureRepo } from "./test/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";
+export { dagsterAsk } from "./dagster/client.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";

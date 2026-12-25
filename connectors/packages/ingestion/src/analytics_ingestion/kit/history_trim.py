@@ -5,7 +5,8 @@ A source supports a trim by declaring a ``HistoryTrim``: which rows lie
 before a cutoff, table by table, and how to confirm its calendar. Everything
 else is shared: counting those rows, deleting them together with a receipt
 in one transaction, and refusing to lower or remove a cutoff a receipt
-records. Trims run only on DuckDB and DuckLake.
+records. Trims run only on DuckDB, DuckLake and MotherDuck
+(ADR 0105).
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -83,12 +84,13 @@ def _supported(pipeline: Pipeline) -> bool:
     return pipeline.destination.destination_type.rsplit(".", 1)[-1] in (
         "duckdb",
         "ducklake",
+        "motherduck",
     )
 
 
 def _client(pipeline: Pipeline) -> SqlClientBase[object]:
     if not _supported(pipeline):
-        raise ValueError("History trim requires DuckDB or DuckLake")
+        raise ValueError("History trim requires DuckDB, DuckLake or MotherDuck")
     return pipeline.sql_client()
 
 
