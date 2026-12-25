@@ -29,13 +29,11 @@ import { instant, ListedRun, runOf, taggedRuns } from "./job-runs.ts";
 import { BACKFILL_TAG, factsOf, queueOf, type QueueLimits, type TagLimit } from "./queue.ts";
 import type { Ask } from "./ask.ts";
 import { ENTRY, EventPage, FIRST_EVENTS, reportPages, type ReportEvent } from "./run-events.ts";
+import { RUN, runsOfEach, windowRuns } from "./run-lists.ts";
 import { emptiedIn } from "../loads/emptied.ts";
 import { detailsOf } from "./overview.ts";
 import { oneLine, raisedLine, runLog } from "./run-logs.ts";
 import { Nullable, tagValue } from "./reply.ts";
-
-const RUN =
-  "runId status jobName creationTime startTime endTime hasTerminatePermission tags { key value }";
 
 const FLIGHT_SIZE = 200;
 const FLIGHT = `query Flight($cursor: String, $limit: Int!) {
@@ -47,13 +45,6 @@ const FLIGHT = `query Flight($cursor: String, $limit: Int!) {
     ... on Runs { results { ${RUN} } }
   }
   instance { runQueueConfig { maxConcurrentRuns tagConcurrencyLimitsYaml } }
-}`;
-
-const USUAL = `query Usual($job: String!) {
-  succeeded: runsOrError(filter: { pipelineName: $job, statuses: [SUCCESS] }, limit: 1) {
-    __typename
-    ... on Runs { results { startTime endTime } }
-  }
 }`;
 
 const PEEK = `query RunStatus($id: ID!) {
@@ -77,13 +68,6 @@ ${ENTRY}`;
 /** How many runs one window lists. */
 const WINDOW_LIMIT = 500;
 
-const WINDOW = `query Window($filter: RunsFilter!, $limit: Int!, $cursor: String) {
-  runsOrError(filter: $filter, limit: $limit, cursor: $cursor) {
-    __typename
-    ... on Runs { results { ${RUN} } }
-  }
-}`;
-
 const CANCEL = `mutation Cancel($id: String!) {
   terminateRun(runId: $id) {
     __typename
@@ -92,17 +76,6 @@ const CANCEL = `mutation Cancel($id: String!) {
     ... on PythonError { message }
   }
 }`;
-
-const Succeeded = Type.Object({
-  succeeded: Type.Object({
-    __typename: Type.String(),
-    results: Type.Optional(
-      Type.Array(
-        Type.Object({ startTime: Nullable(Type.Number()), endTime: Nullable(Type.Number()) }),
-      ),
-    ),
-  }),
-});
 
 const Flight = Type.Object({
   flight: Type.Object({
@@ -116,13 +89,6 @@ const Flight = Type.Object({
         tagConcurrencyLimitsYaml: Nullable(Type.String()),
       }),
     ),
-  }),
-});
-
-const Window = Type.Object({
-  runsOrError: Type.Object({
-    __typename: Type.String(),
-    results: Type.Optional(Type.Array(ListedRun)),
   }),
 });
 
@@ -186,18 +152,23 @@ function limitsOf(config: Static<typeof Flight>["instance"]["runQueueConfig"]): 
   };
 }
 
-async function usualSeconds(ask: Ask, job: string, signal: AbortSignal | undefined) {
-  const { succeeded } = await ask({ query: USUAL, variables: { job }, signal }, Succeeded);
-  if (succeeded.results === undefined) {
-    throw new CommandError(
-      "upstream",
-      `Dagster couldn't list successes for ${job} (${succeeded.__typename}).`,
-    );
-  }
-  const [last] = succeeded.results;
-  return typeof last?.startTime === "number" && typeof last.endTime === "number"
-    ? last.endTime - last.startTime
-    : undefined;
+/** How long the last run of each job that succeeded took, in seconds, by job name. */
+async function usualSeconds(
+  ask: Ask,
+  jobs: Iterable<string>,
+  signal: AbortSignal | undefined,
+): Promise<Map<string, number>> {
+  const filters = new Map(
+    [...jobs].map((job) => [job, { pipelineName: job, statuses: ["SUCCESS"] }]),
+  );
+  const succeeded = await runsOfEach(ask, filters, 1, signal);
+  return new Map(
+    [...succeeded].flatMap(([job, [last]]) =>
+      typeof last?.startTime === "number" && typeof last.endTime === "number"
+        ? [[job, last.endTime - last.startTime] as const]
+        : [],
+    ),
+  );
 }
 
 function nextCursor(runs: readonly Static<typeof ListedRun>[], cursor: string | undefined) {
@@ -224,13 +195,8 @@ async function active(ask: Ask, signal: AbortSignal | undefined): Promise<RunLis
     cursor = nextCursor(results, cursor);
   } while (cursor !== undefined);
 
-  const usual = new Map<string, number>();
-  for (const job of new Set(runs.map((run) => run.jobName))) {
-    const seconds = await usualSeconds(ask, job, signal);
-    if (seconds !== undefined) {
-      usual.set(job, seconds);
-    }
-  }
+  const jobs = new Set(runs.map((run) => run.jobName));
+  const usual = await usualSeconds(ask, jobs, signal);
   return queueOf({ runs, limits, usual, now: Date.now() / 1000 });
 }
 
@@ -317,12 +283,12 @@ async function peek(ask: Ask, id: string, signal: AbortSignal | undefined) {
   return run === undefined ? undefined : runDetails(run);
 }
 
-async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
-  const { runOrError } = await ask({ query: ONE, variables: { id }, signal }, One);
-  const run = foundRun(runOrError);
-  if (run === undefined) {
-    return undefined;
-  }
+/** What the run reported and where it failed, and whether it reported more than Dipper reads. */
+async function reportsOf(
+  ask: Ask,
+  run: Parameters<typeof reportPages>[1],
+  signal: AbortSignal | undefined,
+) {
   const events: ReportEvent[] = [];
   let truncated = false;
   for await (const page of reportPages(ask, run, signal)) {
@@ -331,7 +297,20 @@ async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
     );
     truncated = page.hasMore;
   }
-  const takes = await usualSeconds(ask, run.jobName, signal);
+  return { events, truncated };
+}
+
+async function get(ask: Ask, id: string, signal: AbortSignal | undefined) {
+  const { runOrError } = await ask({ query: ONE, variables: { id }, signal }, One);
+  const run = foundRun(runOrError);
+  if (run === undefined) {
+    return undefined;
+  }
+  const [{ events, truncated }, usual] = await Promise.all([
+    reportsOf(ask, run, signal),
+    usualSeconds(ask, [run.jobName], signal),
+  ]);
+  const takes = usual.get(run.jobName);
   const failed = run.status === "FAILURE" ? failureOf(events) : {};
   const reported = reportedOf(events);
   const one: OneRun = {
@@ -354,24 +333,6 @@ function historyRunOf(run: Static<typeof ListedRun>): RunHistory["runs"][number]
     ...(backfillId === undefined ? {} : { backfillId }),
     ...(partitionRange === undefined ? {} : { partitionRange }),
   };
-}
-
-/** The runs WINDOW finds, newest first. `failure` says what a refusal means, from Dagster's name for it. */
-async function windowRuns(
-  ask: Ask,
-  variables: {
-    readonly filter: unknown;
-    readonly limit: number;
-    readonly cursor?: string | undefined;
-  },
-  failure: (typename: string) => string,
-  signal: AbortSignal | undefined,
-): Promise<Static<typeof ListedRun>[]> {
-  const { runsOrError } = await ask({ query: WINDOW, variables, signal }, Window);
-  if (runsOrError.results === undefined) {
-    throw new CommandError("upstream", failure(runsOrError.__typename));
-  }
-  return runsOrError.results;
 }
 
 /** The runs that changed since the window opened and were asked for before it closed. */

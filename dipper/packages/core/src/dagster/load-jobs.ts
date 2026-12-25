@@ -15,7 +15,15 @@ import type {
 } from "../loads/runner.ts";
 import type { Ask } from "./ask.ts";
 import { scheduleIdOf } from "./as-schedule.ts";
-import { findJob, launch, launchAs, listJobs, listLocations, noLoad } from "./job-operations.ts";
+import {
+  findJob,
+  launch,
+  launchAs,
+  listJobs,
+  listLocations,
+  noLoad,
+  type Lister,
+} from "./job-operations.ts";
 import type { Startable } from "./jobs.ts";
 import { LocationResult } from "./reply.ts";
 import { reasonOf } from "./run-logs.ts";
@@ -130,16 +138,16 @@ async function reload(
  * client.yaml again, so the check catches a change that didn't take.
  */
 async function reloadUntil(
-  ask: Ask,
+  dagster: Lister,
   { location, settled, only }: ReloadUntil,
   jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
 ): Promise<ReloadOutcome> {
-  const outcome = await reload(ask, location, signal);
+  const outcome = await reload(dagster.ask, location, signal);
   if (!outcome.ok) {
     return outcome;
   }
-  const loads = await readLoads(ask, jobs, signal, only);
+  const loads = await readLoads(dagster, jobs, signal, only);
   if (settled(loads)) {
     return only === undefined || !loads[0] ? outcome : { ok: true, load: loads[0] };
   }
@@ -151,7 +159,7 @@ async function reloadUntil(
 }
 
 async function readLoads(
-  ask: Ask,
+  dagster: Lister,
   jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
   only: string | undefined,
@@ -159,21 +167,23 @@ async function readLoads(
 ): Promise<Load[]> {
   if (only === undefined) {
     return listableLoads(
-      (await listJobs(ask, signal, failed)).map(({ load }) => load),
+      (await listJobs(dagster, signal, failed)).map(({ load }) => load),
       jobs,
     );
   }
-  const job = await findLoadJob(ask, only, jobs, signal);
+  const job = await findLoadJob(dagster.ask, only, jobs, signal);
   return job === undefined ? [] : [job.load];
 }
 
 /**
- * The loads of the Dagster reached by `ask`. Failures name the load and the setting,
+ * The loads of one Dagster. Failures name the load and the setting,
  * never a setting's value.
  */
-export function loadsThrough(ask: Ask, readJobs?: ReadJobs): LoadRunner {
+export function loadsThrough(dagster: Lister, readJobs?: ReadJobs): LoadRunner {
+  const { ask } = dagster;
   return {
-    list: async (signal, only, failed) => readLoads(ask, await readJobs?.(), signal, only, failed),
+    list: async (signal, only, failed) =>
+      readLoads(dagster, await readJobs?.(), signal, only, failed),
     locations: async (signal) => listLocations(ask, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {
       const job = await startableLoad(ask, load, await readJobs?.(), signal);
@@ -183,6 +193,6 @@ export function loadsThrough(ask: Ask, readJobs?: ReadJobs): LoadRunner {
     },
     switchSchedule: async (change, signal) =>
       switchSchedule(ask, change, await readJobs?.(), signal),
-    reload: async (until, signal) => reloadUntil(ask, until, await readJobs?.(), signal),
+    reload: async (until, signal) => reloadUntil(dagster, until, await readJobs?.(), signal),
   };
 }

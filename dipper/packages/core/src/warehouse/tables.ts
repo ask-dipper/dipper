@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
-import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
+import { withStandaloneCube, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { quotedName as quoted, textLiteral } from "./sql-text.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
@@ -114,7 +114,7 @@ async function read(
 
 /** The tables listed, each with its columns, as the warehouse has them now. */
 async function readTables(context: Context, listing: Listing): Promise<FoundTable[]> {
-  const found = await withCubeDraft(context, columnsCube(listing), async (cube) =>
+  const found = await withStandaloneCube(context, columnsCube(listing), async (cube) =>
     read(context, cube, { dimensions: LISTED.map(([name]) => `${CUBE}.${name}`) }),
   );
   return tablesOf(found.rows);
@@ -154,7 +154,7 @@ export async function existingDbtModels(
   const catalog = database === undefined ? "" : `${quoted(database)}.`;
   const sql = `select distinct lower(table_name) as table_name from ${catalog}information_schema.tables where lower(table_schema) in (${literals(MODEL_SCHEMAS)}) and lower(table_name) in (${literals(candidates)})`;
   const member = `${CUBE}.table_name`;
-  const found = await withCubeDraft(
+  const found = await withStandaloneCube(
     context,
     probeCube(CUBE, sql, [{ name: "table_name", sql: "table_name", type: "string" }]),
     async (cube) => read(context, cube, { dimensions: [member] }),
@@ -265,7 +265,7 @@ export async function readSample(
   if (dimensions.length === 0) {
     return { columns, rows: [] };
   }
-  const found = await withCubeDraft(context, draft, async (cube) =>
+  const found = await withStandaloneCube(context, draft, async (cube) =>
     read(context, cube, { dimensions, limit: query.rows }),
   );
   return { columns, rows: found.rows.map(mapRow) };

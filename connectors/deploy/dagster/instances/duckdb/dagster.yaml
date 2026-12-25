@@ -33,6 +33,9 @@ run_coordinator:
     # The runs that open the warehouse at once, and one rules check of a
     # draft beside them, which opens none (ADR 0057, ADR 0059, ADR 0060).
     max_concurrent_runs: 2
+    # Dagster's default of 5 seconds is most of what a person waits for after
+    # they start a run.
+    dequeue_interval_seconds: 1
     tag_concurrency_limits:
       # Every run but a rules check and the diagnostic opens the warehouse.
       - key: analytics/uses-warehouse

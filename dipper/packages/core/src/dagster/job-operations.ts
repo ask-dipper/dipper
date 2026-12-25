@@ -13,10 +13,12 @@ import {
   isStartable,
   placeOf,
   runConfigOf,
+  runnersOf,
   startableOf,
   startables,
   type Startable,
 } from "./jobs.ts";
+import { newestRuns, recentRuns, type RunMemory } from "./recent-runs.ts";
 import { oneLine, reasonOf } from "./run-logs.ts";
 import { LocationResult, tagList } from "./reply.ts";
 import { LIST, NAMES, ONE_JOB, START } from "./queries.ts";
@@ -54,12 +56,21 @@ const Started = Type.Object({
   }),
 });
 
+/** The Dagster whose loads are listed, and what the last list of them found. */
+export interface Lister {
+  readonly ask: Ask;
+  readonly memory: RunMemory;
+}
+
 export async function listJobs(
-  ask: Ask,
+  { ask, memory }: Lister,
   signal: AbortSignal | undefined,
   failed?: (failure: LocationFailure) => void,
 ): Promise<Startable[]> {
-  const { repositoriesOrError, workspaceOrError } = await ask({ query: LIST, signal }, Listed);
+  const [{ repositoriesOrError, workspaceOrError }, newest] = await Promise.all([
+    ask({ query: LIST, signal }, Listed),
+    newestRuns(ask, signal),
+  ]);
   if (repositoriesOrError.nodes === undefined) {
     throw new CommandError("upstream", "Dagster couldn't list its jobs.");
   }
@@ -77,7 +88,8 @@ export async function listJobs(
       });
     }
   }
-  return startables(repositoriesOrError.nodes);
+  const { nodes } = repositoriesOrError;
+  return startables(nodes, await recentRuns(ask, runnersOf(nodes), { newest, memory }, signal));
 }
 
 /** Every repository's jobs by name and tags. `what` names what was asked for, for the refusal. */

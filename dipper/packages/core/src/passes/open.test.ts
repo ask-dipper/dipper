@@ -196,7 +196,7 @@ describe("a timer's pass", () => {
     const runs = (...results: object[]) => ({ runsOrError: { __typename: "Runs", results } });
     const read = [
       { runOrError: { __typename: "Run", ...trim, eventConnection } },
-      { succeeded: { __typename: "Runs", results: [] } },
+      { f0: { __typename: "Runs", results: [] } },
     ];
     // The pass finds no build. By the time the command holds the repo's lock, there is one.
     const build = { ...trim, runId: "build", jobName: "dbt_build" };

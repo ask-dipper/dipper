@@ -1,28 +1,28 @@
 // The GraphQL Dipper sends Dagster (dagster/client.ts). Dagster calls a job a pipeline and an op a
 // solid in this API.
+import { RECENT } from "./recent-runs.ts";
 
 // hasStartPermission and hasStopPermission say whether this connection may switch the schedule
 // (docs/dagster-conventions.md#a-start-only-connection).
-// What Dipper reads of a job: its tags, its last run, its schedules' next ticks, and what its ops
-// can be configured with.
-// The newest runs of a job or of one schedule: the last one, and enough to say how long they take.
-const RUNS = `runs(limit: 20) { runId status startTime endTime }`;
+const SCHEDULE = `
+  name
+  cronSchedule
+  executionTimezone
+  description
+  tags { key value }
+  futureTicks(limit: 1) { results { timestamp } }
+`;
+const STATE = "id status hasStartPermission hasStopPermission";
 
+// The newest runs of a job or of one schedule: the last one, and enough to say how long they take.
+const RUNS = `runs(limit: ${String(RECENT)}) { runId status startTime endTime }`;
+
+// What Dipper reads of a job: its tags, its sensors, and what its ops can be configured with.
 const JOB = `
     name
     description
     tags { key value }
-    ${RUNS}
     sensors { name sensorState { status } }
-    schedules {
-      name
-      cronSchedule
-      executionTimezone
-      description
-      tags { key value }
-      scheduleState { id status hasStartPermission hasStopPermission ${RUNS} }
-      futureTicks(limit: 1) { results { timestamp } }
-    }
     solidHandles {
       solid {
         name
@@ -46,7 +46,11 @@ const JOB = `
 // sources start on different days.
 const BY_DAY = `partitionSets { pipelineName }`;
 
-/** Every repository's jobs, with all Dipper reads of each, for the list of loads. */
+/**
+ * Every repository's jobs and schedules, for the list of loads. A job's own schedules and runs take
+ * Dagster a lookup for each job, so this reads the schedules once from the repository, and
+ * recent-runs.ts reads the runs.
+ */
 export const LIST = `query Loads {
   workspaceOrError {
     ... on Workspace {
@@ -67,6 +71,7 @@ export const LIST = `query Loads {
         location { name }
         ${BY_DAY}
         pipelines { ${JOB} }
+        schedules { pipelineName ${SCHEDULE} scheduleState { ${STATE} } }
       }
     }
   }
@@ -91,7 +96,11 @@ export const NAMES = `query Names {
 export const ONE_JOB = `query Job($selector: PipelineSelector!) {
   pipelineOrError(params: $selector) {
     __typename
-    ... on Pipeline { ${JOB} }
+    ... on Pipeline {
+      ${JOB}
+      ${RUNS}
+      schedules { ${SCHEDULE} scheduleState { ${STATE} ${RUNS} } }
+    }
     ... on PipelineNotFoundError { message }
     ... on PythonError { message }
   }

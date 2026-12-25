@@ -26,6 +26,7 @@ import { startJob } from "./job-operations.ts";
 import { taggedRuns } from "./job-runs.ts";
 import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
 import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
+import { runMemoryOf } from "./recent-runs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
 import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
@@ -219,7 +220,7 @@ export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
   const ask = dagsterAsk(url);
   return {
     lakeMoves: lakeMovesThrough(ask),
-    loads: loadsThrough(ask, readJobs),
+    loads: loadsThrough({ ask, memory: runMemoryOf(url) }, readJobs),
     histories: historiesThrough(url, ask, async (load, signal) =>
       startableLoad(ask, load, await readJobs?.(), signal),
     ),

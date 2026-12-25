@@ -36,6 +36,11 @@ first whether an upgrade needs any step.
   A model that calls `run_query()` can keep doing so when its SQL is written out
   as one `select`.
 
+- A run you start now leaves the queue in about half a second instead of about
+  three: the Dagster daemon looks at the queue every second. A load into a local
+  DuckDB file is about three times as fast, since dlt now hands DuckDB Parquet
+  files, as it already did for DuckLake and MotherDuck. Upgrade step: none.
+
 - New source: `squarespace` loads one Squarespace site's orders, transactions,
   products, inventory, contacts, discounts and store pages, with a staging model
   for each and for order lines, payments, refunds and processing fees. Orders
