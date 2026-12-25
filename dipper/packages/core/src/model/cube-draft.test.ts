@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { withCubeDraft, withSavedDraft } from "./cube-draft.ts";
+import { withCubeDraft, withSavedDraft, withStandaloneCube } from "./cube-draft.ts";
 
 const fake = fakeCube(resetCube);
 const FILE = "model/cubes/orders.yml";
@@ -57,6 +57,17 @@ describe("a draft Cube runs", () => {
 
   it("is removed as soon as it has run when Cube runs it once", async () => {
     const once = await withCubeDraft(context, { file: FILE, text: "cubes: []" }, idOf("cubes: []"));
+    expect(existsSync(join(context.cubeDrafts, once))).toBe(false);
+  });
+
+  it("holds only its own cube, under an id Cube compiles alone, when it reads just the warehouse", async () => {
+    const edited = { ...context, modelEdits: new Map([["model/cubes/refunds.yml", "cubes: []"]]) };
+    const probe = { file: "model/cubes/probe.yml", text: "cubes: [] # probe" };
+    const once = await withStandaloneCube(edited, probe, async ({ draft = "" }) => {
+      expect(await readdir(join(context.cubeDrafts, draft, "cubes"))).toEqual(["probe.yml"]);
+      return draft;
+    });
+    expect(once).toStartWith("standalone-");
     expect(existsSync(join(context.cubeDrafts, once))).toBe(false);
   });
 

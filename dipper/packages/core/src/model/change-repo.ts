@@ -2,6 +2,7 @@
 // (concept/edit-lifecycle.md).
 import type { Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
+import { compileAhead } from "../cube/compile-ahead.ts";
 import { CommandError } from "../errors.ts";
 import { refuseBrokenViews } from "./view-check.ts";
 import { applyRepoChanges } from "../repo/change.ts";
@@ -56,7 +57,8 @@ export async function withRepoChange<T>(
   context: Context,
   prepare: (change: ChangeFile, held: Held) => Promise<T>,
 ): Promise<T> {
-  return withWriteLock(
+  const written: string[] = [];
+  const done = await withWriteLock(
     context.repoDir,
     async (held) =>
       prepare(async (file, edit) => {
@@ -79,10 +81,15 @@ export async function withRepoChange<T>(
           new Map(changes.map((change) => [change.file, change.text])),
         );
         await applyRepoChanges(context, changes, message, held.gitRoot, requireClean);
+        written.push(...changes.map((change) => change.file));
         return result;
       }, held),
     { signal: context.signal },
   );
+  if (written.some((file) => file.startsWith("model/"))) {
+    void compileAhead(context, context.cube);
+  }
+  return done;
 }
 
 /** What `removeById` needs to know about one kind of item in a repo file. */

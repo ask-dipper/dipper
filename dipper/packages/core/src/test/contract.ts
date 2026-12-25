@@ -119,41 +119,41 @@ function jobProblems(contract: Published, named: readonly string[]): string[] {
 function tagProblems({ startable_jobs: job, schedule_tags: schedule }: Published): string[] {
   const tagsOf = (tags: Readonly<Record<string, string>>) =>
     Object.entries(tags).map(([key, value]) => ({ key, value }));
-  const [found] = startables([
-    {
-      name: "repository",
-      location: { name: "location" },
-      partitionSets: [],
-      pipelines: [
-        {
-          name: "orders_load",
-          tags: tagsOf({ ...job.tag, [job.role_tag]: "load", [job.dataset_tag]: "raw_orders" }),
-          runs: [],
-          solidHandles: [],
-          schedules: [
-            {
-              name: "orders_refresh_schedule",
-              cronSchedule: "0 * * * *",
-              tags: tagsOf({
-                [schedule.role]: "refresh",
-                [schedule.setting]: "sources.orders.schedule.refresh",
-                [schedule.cadences]: "hourly daily",
-                [schedule.time_setting]: "sources.orders.schedule.at",
-                [schedule.calendar]: "{}",
-              }),
-              scheduleState: {
-                id: "id",
-                status: "STOPPED",
-                hasStartPermission: true,
-                hasStopPermission: true,
-              },
-              futureTicks: { results: [] },
-            },
-          ],
+  const name = "orders_load";
+  const repository = {
+    name: "repository",
+    location: { name: "location" },
+    partitionSets: [],
+    pipelines: [
+      {
+        name,
+        tags: tagsOf({ ...job.tag, [job.role_tag]: "load", [job.dataset_tag]: "raw_orders" }),
+        solidHandles: [],
+      },
+    ],
+    schedules: [
+      {
+        name: "orders_refresh_schedule",
+        pipelineName: name,
+        cronSchedule: "0 * * * *",
+        tags: tagsOf({
+          [schedule.role]: "refresh",
+          [schedule.setting]: "sources.orders.schedule.refresh",
+          [schedule.cadences]: "hourly daily",
+          [schedule.time_setting]: "sources.orders.schedule.at",
+          [schedule.calendar]: "{}",
+        }),
+        scheduleState: {
+          id: "id",
+          status: "STOPPED",
+          hasStartPermission: true,
+          hasStopPermission: true,
         },
-      ],
-    },
-  ]);
+        futureTicks: { results: [] },
+      },
+    ],
+  };
+  const [found] = startables([repository], () => []);
   if (found === undefined) {
     return [`Dipper doesn't know the tag of a startable job, ${Object.keys(job.tag).join(", ")}.`];
   }

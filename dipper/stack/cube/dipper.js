@@ -15,6 +15,8 @@ const { join, relative } = process.getBuiltinModule("node:path");
 const DRAFTS = "/cube/conf/drafts";
 // Dipper names a draft with a random id. Anything else in a token names no draft.
 const DRAFT_ID = /^[a-z0-9-]{8,64}$/;
+// Starts the id of a draft that Cube compiles without the model's files.
+const STANDALONE = "standalone-";
 
 // Dipper stores a self-contained SQL lookup in the model. Give Cube an
 // optional path through it instead, so queries on ordinary measures never
@@ -242,14 +244,21 @@ const draftOf = (context) => {
   return folder;
 };
 
-/** The model's files, and after them the draft's, which replace the model's of the same name. */
+/**
+ * The model's files, and after them the draft's, which replace the model's of the same name. A
+ * standalone draft gets its own files only: it reads the warehouse and nothing of the model, which
+ * would take Cube a second or more to compile beside it.
+ */
 const sourcesIn = (model) => (context) => {
   const draft = draftOf(context);
-  const drafted = draft === undefined ? [] : filesIn(draft);
-  return [
-    ...filesIn(model).map((path) => ({ path, name: relative(model, path) })),
-    ...drafted.map((path) => ({ path, name: relative(draft, path) })),
-  ];
+  const drafted =
+    draft === undefined
+      ? []
+      : filesIn(draft).map((path) => ({ path, name: relative(draft, path) }));
+  if (draft !== undefined && relative(DRAFTS, draft).startsWith(STANDALONE)) {
+    return drafted;
+  }
+  return [...filesIn(model).map((path) => ({ path, name: relative(model, path) })), ...drafted];
 };
 
 /**

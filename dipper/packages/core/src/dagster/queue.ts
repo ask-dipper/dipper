@@ -41,12 +41,15 @@ export const BACKFILL_TAG = "dagster/backfill";
 /** Says who started a run or a history load in Dipper. */
 export const STARTED_BY_TAG = "dipper/started-by";
 
+/** Names the schedule that started a run. */
+export const SCHEDULE_TAG = "dagster/schedule_name";
+
 const WAITING = new Set(["QUEUED", "NOT_STARTED", "MANAGED"]);
 const TAGS = {
   priority: "dagster/priority",
   partition: "dagster/partition",
   backfill: BACKFILL_TAG,
-  schedule: "dagster/schedule_name",
+  schedule: SCHEDULE_TAG,
   sensor: "dagster/sensor_name",
   startedBy: STARTED_BY_TAG,
   model: "dipper/dbt-draft",
