@@ -4,7 +4,7 @@ import Type from "typebox";
 import { personOf } from "../access/person.ts";
 import { answerPicture } from "../apps/answer-picture.ts";
 import { AnswerFile, answerFile } from "../apps/saved-answer.ts";
-import { ShownAnswer } from "../chat/conversation-schema.ts";
+import { ShownAnswer } from "../apps/answer.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Rated } from "../feedback/feedback.ts";

@@ -9,8 +9,8 @@ import { tablesOf } from "../model/reads.ts";
 import { readRelations } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
 import { MODEL_NAME } from "../model/names.ts";
-import { ModelRows } from "../marts/results.ts";
-import { MartFilter, MartOrder, runMartRowsQuery } from "../marts/rows-query.ts";
+import { ModelRows } from "../warehouse/mart-rows-result.ts";
+import { MartFilter, MartOrder, runMartRowsQuery } from "../warehouse/mart-rows.ts";
 import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
 import { readTablesNamed, type FoundTable } from "../warehouse/tables.ts";
 

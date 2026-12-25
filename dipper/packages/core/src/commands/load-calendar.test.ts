@@ -9,7 +9,7 @@ import { calendarPlan } from "../loads/calendar-plan.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepoWith, contextIn } from "./client-repo.ts";
+import { clientRepoWith, contextIn } from "../test/client-repo.ts";
 
 const cube = fakeCube();
 const target = { load: "orders_load", schedule: "orders_daily_audit" };
@@ -109,11 +109,10 @@ const healthy = {
     {
       name: "pipe_report_load",
       tags: [{ key: "analytics/startable", value: "true" }],
-      runs: [],
-      schedules: [],
       solidHandles: [],
     },
   ],
+  schedules: [],
 };
 
 it.each([true, false])(
@@ -131,7 +130,11 @@ it.each([true, false])(
       workspaceOrError: { locationEntries: [other, issue] },
     };
     try {
-      fake.replyTo = () => ({ body: { data } });
+      const none = { __typename: "Runs", results: [] };
+      fake.replyTo = (query) => {
+        const lookups = query.includes("RunsOfEach") ? { f0: none } : { runsOrError: none };
+        return { body: { data: query.includes("query Loads") ? data : lookups } };
+      };
       const as = { ...context, ...dagsterPorts(fake.url) };
       const viewer = { ...contextIn(context.repoDir, "sam@acme.com", cube.cube), loads: as.loads };
       const list = await runCommand("load.list", {}, viewer);

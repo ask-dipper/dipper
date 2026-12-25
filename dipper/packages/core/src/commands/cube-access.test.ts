@@ -4,10 +4,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import type { Context, Envelope } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf } from "../test/client-repo.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
@@ -80,7 +81,7 @@ describe("cube.access.draft", () => {
       },
     });
     expect(text(drafted)).toContain(
-      "Publishing hides orders from everyone who isn't in finance or marketing. It is used by the app sales, which shows them nothing from it after.",
+      "Publishing hides orders from everyone who isn't in finance or marketing. It is used by the app sales, where they will see nothing from it.",
     );
     // A draft changes nothing.
     expect(text(drafted)).not.toContain("Publishing shows");

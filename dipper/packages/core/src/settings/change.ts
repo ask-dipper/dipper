@@ -7,10 +7,10 @@ import type { Document } from "yaml";
 import { Value } from "typebox/value";
 import { accessNames, DIPPER_GROUP } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { aroundModels, checkBackup } from "../ai/edit-settings.ts";
-import { CONFIG_FILE, editClientConfig } from "../client-config.ts";
+import { aroundModels, checkBackup } from "./ai.ts";
+import { CONFIG_FILE, editClientConfig } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
-import { clientSettingsOf, isTimeZone, type ClientConfig } from "../context.ts";
+import { clientSettingsOf, isTimeZone, type ClientConfig } from "../client-config/file.ts";
 import { loadMeta } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
 import { homeMetricProblems } from "../home/tile.ts";
@@ -22,8 +22,8 @@ import { listed } from "../listed.ts";
 import { repoText } from "../repo/files.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { switchedOffReports } from "../skills/switch.ts";
-import { clientBlocks, type ClientBlocks } from "../sources/client-yaml.ts";
-import { readClientSettings } from "../sources/library.ts";
+import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { readClientSettings } from "../toolkit/library.ts";
 import { validateTheme } from "../theme/load.ts";
 import {
   clientYamlSettings,
@@ -33,7 +33,7 @@ import {
   type SettingRole,
   type SettingsFile,
 } from "./keys.ts";
-import { setValues, withValues } from "./yaml.ts";
+import { setValues, withValues } from "../repo/yaml-edit.ts";
 
 /** Both files as they are, and every setting they may hold. */
 export interface Settings {
@@ -60,6 +60,8 @@ export async function readSettings(context: Context): Promise<Settings> {
 const loadsAnything = (blocks: ClientBlocks): boolean =>
   ["sources", "pipes"].some((path) => blocks.namesUnder([path]).length > 0);
 
+const KEEPS_SNAPSHOTS: readonly unknown[] = ["ducklake", "motherduck"];
+
 const FIXED: Readonly<Record<string, (files: Settings["files"]) => string | undefined>> = {
   timezone: (files) =>
     files[CLIENT_YAML] === undefined
@@ -70,9 +72,9 @@ const FIXED: Readonly<Record<string, (files: Settings["files"]) => string | unde
       ? "Sources that are on have loaded their days in this time zone, and another one would split those days. It can change only while no source or pipe is on."
       : undefined,
   "ducklake.time_travel_days": (files) =>
-    clientBlocks(files[CLIENT_YAML]).value(["warehouse"]) === "ducklake"
+    KEEPS_SNAPSHOTS.includes(clientBlocks(files[CLIENT_YAML]).value(["warehouse"]))
       ? undefined
-      : "Only a DuckLake keeps snapshots, and this workspace's warehouse isn't one.",
+      : "Only DuckLake and MotherDuck keep snapshots, and this workspace's warehouse is neither.",
 };
 
 /** Why nobody can change the setting now, or undefined. */

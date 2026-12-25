@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
-import type { Envelope } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";

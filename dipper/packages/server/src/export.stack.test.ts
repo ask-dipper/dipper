@@ -19,9 +19,10 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { resultOf } from "../test/envelope.ts";
-import { portOf } from "../test/http-harness.ts";
+import { call, portOf } from "../test/http-harness.ts";
 import { copyRepoSnapshot } from "../test/repo-copy.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
+import { onFreePort } from "./free-port.ts";
 import { startServer } from "./server.ts";
 
 const settings = readTestStack();
@@ -172,6 +173,56 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
     expect(calls[0]?.images).toHaveLength(1);
     expect(calls[0]?.images[0]).toStartWith("/9j/");
     expect(await runCommand("app.summary.get", target, ctx)).toEqual(result);
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
+/** Draws one bar for each of the answer's rows. It throws when it isn't given its column. */
+const SHARED = `// Horizontal bars, one for each row.
+import type { ComponentProps } from "@dipper/component-sdk";
+export default function Bars({ data, options, size }: ComponentProps) {
+  if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
+  const values = (data?.rows ?? []).map((row) => Number(row[String(options.value)] ?? 0));
+  if (values.length === 0 || values.some(Number.isNaN)) throw new Error("No values.");
+  const most = Math.max(...values);
+  return <div>{values.map((value, i) => (
+    <p key={i} style={{ background: "var(--theme-good)", height: 24, width: 100 * value / most + "%" }}>{value}</p>
+  ))}</div>;
+}`;
+
+it("draws a chat answer with a component everyone here shares", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "shared-answer-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const folder = join(repoDir, "components/bars");
+  await mkdir(folder, { recursive: true });
+  writeFileSync(join(folder, "index.tsx"), SHARED);
+  const value = { type: "field", title: "Value", required: true };
+  writeFileSync(join(folder, "options.json"), JSON.stringify({ value }));
+  // The server draws the answer on its own page, so its settings name the port it gets.
+  const webUrl = await onFreePort("http://127.0.0.1:5790");
+  const local = { ...settings, dataDir, repoDir, webUrl };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const measure = "sales.net_revenue";
+    const asked = await call(portOf(preview), "/api/commands/answer.export?as=maya@acme.com", {
+      method: "POST",
+      body: {
+        format: "png",
+        line: "Net revenue by channel",
+        dataset: { measures: [measure], dimensions: ["sales.sales_channel"] },
+        component: {
+          type: "custom",
+          source: "workspace.bars",
+          title: "Net revenue",
+          options: { value: measure },
+        },
+      },
+    });
+    expect(asked.body).toStartWith('{"ok":true');
+    const Answer = Type.Object({ ok: Type.Literal(true), result: ExportedFile });
+    const { result } = Value.Parse(Answer, JSON.parse(asked.body));
+    expect(result.type).toBe("image/png");
   } finally {
     preview.close();
   }

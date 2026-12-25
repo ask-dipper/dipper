@@ -1,6 +1,13 @@
 // The app.check result as seen in the browser and by the agent.
 import Type, { type Static } from "typebox";
-import { Change, DatasetResult, Name, COMPONENT_TYPES, THEME_COLORS } from "@dipper/contracts";
+import {
+  AnalysisMark,
+  Change,
+  DatasetResult,
+  Name,
+  COMPONENT_TYPES,
+  THEME_COLORS,
+} from "@dipper/contracts";
 import { Member } from "../cube/schema.ts";
 import { InputValues } from "./inputs.ts";
 
@@ -160,10 +167,11 @@ const Drawn = Type.Object(
       }),
     ),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
+    analysis: Type.Optional(AnalysisMark),
     note: Type.Optional(
       Type.String({
         description:
-          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked, or why a scatter plot has no trendline or logarithmic axis. For a driver tree, which nodes' children don't add up to them or show no contribution amounts, and the relation that would fix it.",
+          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked, why a scatter plot has no trendline or logarithmic axis, or which line, axis end or highlight has no value in the data it reads. For a driver tree, which nodes' children don't add up to them or show no contribution amounts, and the relation that would fix it.",
       }),
     ),
     rows: Type.Optional(Type.Integer({ description: "How many rows its dataset returned." })),
@@ -208,6 +216,24 @@ const Drawn = Type.Object(
           description:
             "With detail, the level of each reference line it draws. An average or a median is left out when rows are missing past the row limit.",
         },
+      ),
+    ),
+    layers: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            label: Type.String(),
+            source: Type.Enum(["governed", "analysis"], {
+              description: "analysis when a Python function worked it out.",
+            }),
+            points: Type.Optional(
+              Type.Integer({ description: "How many of the chart's x its line or band has." }),
+            ),
+            markers: Type.Optional(Type.Integer({ description: "How many rows it marks." })),
+          },
+          { additionalProperties: false },
+        ),
+        { description: "Each layer the chart draws. note says why one is left out." },
       ),
     ),
     trend: Type.Optional(

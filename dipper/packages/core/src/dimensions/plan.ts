@@ -27,7 +27,7 @@ import {
 } from "../model/visibility.ts";
 import { isPersonal } from "../model/policy.ts";
 import { aliasWarnings } from "../model/wording-check.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { dimensionRefs } from "./refs.ts";
 import { printMeasure, type Measure } from "../model/write.ts";
 import { fullName, shortName, type DimensionDraft } from "./draft.ts";

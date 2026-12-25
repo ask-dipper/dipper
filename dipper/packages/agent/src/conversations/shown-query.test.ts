@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { QueryResult } from "@dipper/core";
+import { AI_NOTE, type QueryResult } from "@dipper/core";
 import { chartTableOf, shownOf } from "./shown.ts";
 
 const label = '<tool-result source="query.run" name="q7abc">';
@@ -64,4 +64,13 @@ test("a script's shown queries are named after the run, and a chart can draw one
   expect(chartTableOf("code", blocks, 2)).toMatchObject({ table: { rows: [{ amount: 2 }] }, asOf });
   expect(chartTableOf("code", blocks, 3)).toBeUndefined();
   expect(chartTableOf("query", blocks, 1)).toBeUndefined();
+});
+
+test("a chart of a script's table says when AI wrote part of it", () => {
+  const table = { columns, rows: [{ amount: 1, product: "Quilt" }] };
+  const run = { label: "Analysis", printed: "", table, calls: [], ms: 5 };
+  const noteOf = (result: object) =>
+    chartTableOf("code", [label, JSON.stringify({ result })])?.note;
+  expect(noteOf({ ...run, ai: true })).toBe(AI_NOTE);
+  expect(noteOf(run)).toBeUndefined();
 });

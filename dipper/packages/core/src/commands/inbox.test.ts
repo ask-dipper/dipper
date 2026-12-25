@@ -1,13 +1,17 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Context } from "../command.ts";
+import { addressed } from "../inbox/access.ts";
 import { InboxItem, InboxList } from "../inbox/schema.ts";
 import { RoutineView } from "../routines/schema.ts";
-import { recordRoutineOutcome } from "../routines/validate.ts";
+import type { RoutineTurnResult } from "../routines/runner.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 
 const fake = salesCube();
 let sam: Context;
@@ -74,6 +78,11 @@ test("an API token, MCP and a render token cannot read a private inbox", async (
   }
 });
 
+const REPORT = {
+  ...{ outcome: "ran", summary: "Six orders", error: null },
+  ...{ conversation: "own", costUsd: 0 },
+} as const;
+
 test("routine questions, news and failures share the run's conversation, while a quiet run leaves Done alone", async () => {
   const { id } = answer(
     RoutineView,
@@ -83,51 +92,54 @@ test("routine questions, news and failures share the run's conversation, while a
       sam,
     ),
   );
-  const store = sam.routines;
-  const routine = await store?.get(id);
-  if (!store || !routine) {
-    throw new Error("Routine wasn't saved");
-  }
-  const at = sam.now();
-  const result = { conversation: "own", costUsd: 0, error: null };
-  const record = async (requestId: string, outcome: "ran" | "quiet") =>
-    recordRoutineOutcome(store, routine, {
-      at,
-      requestId,
-      result: { ...result, outcome, summary: "Six orders" },
-    });
+  // Each run's looks at its turn, in order.
+  const looks: Partial<RoutineTurnResult>[] = [];
+  const runner = fakeRunner({
+    start: async ({ delivery, updatedAt }) =>
+      Promise.resolve({
+        conversation: "own",
+        turn: { beforeCost: 0, timezone: sam.timezone, delivery, updatedAt },
+      }),
+    look: async () => {
+      const next = looks.shift();
+      return Promise.resolve(next && Object.assign({ ...REPORT }, next));
+    },
+  });
+  let minutes = 0;
+  const clock = (): Context => ({
+    ...sam,
+    now: () => new Date(sam.now().getTime() + minutes * 60_000),
+    routineRunner: runner,
+  });
+  const next = async (look: Partial<RoutineTurnResult>) => {
+    looks.push(look);
+    minutes += 2;
+    await dueRoutines(clock(), runner);
+  };
+  const run = async (look: Partial<RoutineTurnResult>) => {
+    await runCommand("routine.run", { id }, clock());
+    await next(look);
+  };
   const list = async () => answer(InboxList, await runCommand("inbox.list", {}, sam));
-  await record("1", "quiet");
+  const waits = { outcome: "waiting", summary: null } as const;
+  await run({ outcome: "quiet" });
   expect((await list()).unread).toBe(0);
-  const wait = async (requestId: string, question = true) =>
-    recordRoutineOutcome(store, routine, {
-      at,
-      requestId,
-      result: {
-        ...result,
-        outcome: "waiting",
-        ...(question ? { questionId: "approval" } : {}),
-        summary: null,
-        continuation: {
-          beforeCost: 0,
-          timezone: sam.timezone,
-          delivery: "always",
-          updatedAt: routine.updatedAt,
-        },
-      },
-    });
-  await wait("2", false);
+  await run(waits);
   expect((await list()).items).toEqual([]);
-  await wait("2");
+  await next({ ...waits, questionId: "approval" });
   const [question] = (await list()).items;
   expect(question).toMatchObject({ source: "routine", needsAnswer: true, conversation: "own" });
-  await wait("2", false);
+  // The same question again is no news.
+  await runCommand("inbox.mark", { id: question?.id, unread: false }, sam);
+  await next({ ...waits, questionId: "approval" });
+  expect((await list()).unread).toBe(0);
+  await next(waits);
   expect((await list()).items).toEqual([]);
-  expect(await store.waiting("own")).toHaveLength(1);
-  await record("2", "ran");
-  expect((await list()).items).toMatchObject([
-    { id: question?.id, needsAnswer: false, preview: "Six orders" },
-  ]);
+  expect((await sam.routines?.get(id))?.lastRun).toMatchObject({ outcome: "waiting" });
+  await next({});
+  const { items } = await list();
+  expect(items).toMatchObject([{ needsAnswer: false, preview: "Six orders" }]);
+  expect(await sam.routines?.runs(id, { limit: 10 })).toHaveLength(2);
   expect(
     await runCommand(
       "inbox.mark",
@@ -136,19 +148,15 @@ test("routine questions, news and failures share the run's conversation, while a
     ),
   ).toMatchObject({ ok: false, error: { code: "conflict" } });
   await runCommand("inbox.mark", { id: question?.id, done: true }, sam);
-  await record("3", "quiet");
+  await run({ outcome: "quiet" });
   expect((await list()).items).toEqual([]);
-  await wait("later");
+  await run({ ...waits, questionId: "later" });
   expect((await list()).items[0]?.needsAnswer).toBe(true);
-  await record("later", "quiet");
+  await next({ outcome: "quiet" });
   expect((await list()).items).toEqual([]);
-  const answered = await store.inbox?.get("sam@acme.com", `routine-${id}`);
+  const answered = await sam.inbox?.get("sam@acme.com", `routine-${id}`);
   expect(answered).toMatchObject({ needsAnswer: false, done: true, unread: false });
-  await recordRoutineOutcome(store, routine, {
-    at,
-    requestId: "4",
-    result: { ...result, outcome: "failed", summary: null, error: "Load failed" },
-  });
+  await run({ outcome: "failed", summary: null, error: "Load failed" });
   expect((await list()).items).toMatchObject([{ unread: true, preview: "Load failed" }]);
 });
 
@@ -194,4 +202,40 @@ test("a routine whose record disappeared never falls back to an ordinary chat gr
     result: false,
   });
   expect((await runCommand("inbox.send", input, removed)).ok).toBe(false);
+});
+
+describe("a support account", () => {
+  let support: Context;
+
+  beforeEach(async () => {
+    const file = join(sam.repoDir, "access.yaml");
+    const access = await readFile(file, "utf8");
+    const row = "  - { email: help@dipper.dev, role: developer, support: true }\n";
+    await writeFile(file, access.replace("groups: {", `${row}groups: {`));
+    const person = { email: "help@dipper.dev", groups: [], admin: false, support: true } as const;
+    support = { ...sam, person: { ...person, role: "developer" } };
+  });
+
+  test.each([
+    { text: "Orders look low" },
+    { text: "Can you check?", request: { to: "@sam", investigation: "Orders?" } },
+    { text: "@dipper what sold?" },
+  ])("can't write to a coworker, who couldn't reply: $text", async (message) => {
+    const input = { ...message, to: ["@sam"] };
+    const refused = { ok: false, error: { code: "forbidden" } };
+    expect(await runCommand("inbox.send", input, support)).toMatchObject(refused);
+    const asked = await addressed(support, input).catch((error: unknown) => error);
+    expect(asked).toMatchObject({ code: "forbidden" });
+    for (const reader of [sam, support]) {
+      const inbox = await runCommand("inbox.list", {}, reader);
+      expect(answer(InboxList, inbox).items).toEqual([]);
+    }
+  });
+
+  test("keeps notes to itself, and @dipper answers them", async () => {
+    const note = await runCommand("inbox.send", { text: "@dipper what sold?" }, support);
+    const { id, messages } = answer(InboxItem, note);
+    expect(messages.map(({ author }) => author)).toEqual(["help@dipper.dev", "Dipper"]);
+    expect(await runCommand("inbox.get", { id }, support)).toMatchObject({ ok: true });
+  });
 });

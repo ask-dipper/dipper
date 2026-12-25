@@ -3,7 +3,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
-import type { Context, Envelope } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithMarts } from "../test/cube-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";

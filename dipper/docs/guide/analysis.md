@@ -62,13 +62,17 @@ Ask “Which functions can I run?” to see yours beside the nine that come with
 
 ## Turning a finding into a dashboard chart
 
-An analysis stays inside your chat conversation and doesn’t create a new metric.
 If you say “Show that as a chart,” Dipper charts the rows it already calculated
-without rerunning the statistics or fetching newer data.
+without rerunning the statistics or fetching newer data. That chart stays in
+your conversation, and it doesn’t create a new metric.
 
-Because analysis charts live only in chat, you can’t pin them directly to a
-dashboard. Once you know what you want to keep watching, ask for a chart of a
-defined metric instead and [add that to an app](build-an-app.md).
+To keep watching the finding, put one of these on a dashboard:
+
+- **A chart of a defined metric.** Ask for one, then [add it to an app](build-an-app.md).
+- **The calculation itself.** If you can edit the dashboard, ask “Save that as a
+  function and add it to the Sales dashboard.” It runs again on the dashboard’s own data and
+  follows its filters. The card keeps its **Analysis** label. A developer or an
+  admin publishes the function before the dashboard can be published.
 
 ## Troubleshooting
 

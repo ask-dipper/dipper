@@ -1,5 +1,8 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
-import type { Command, Context, Envelope, Failure, Surface } from "./command.ts";
+import { componentCommands } from "./commands/component.ts";
+import type { Command, Commands, Context } from "./command.ts";
+import type { Envelope, Failure } from "./kernel/command.ts";
+import type { Surface } from "./kernel/caller.ts";
 import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
 import { accessPersonInvite } from "./commands/access-invite.ts";
@@ -55,6 +58,7 @@ import {
   aiProviderRemove,
   aiProviderSave,
 } from "./commands/ai-providers.ts";
+import { aiAsk } from "./commands/ai-ask.ts";
 import { answerChart } from "./commands/answer-chart.ts";
 import { answerExport } from "./commands/answer-export.ts";
 import { answerShow } from "./commands/answer.ts";
@@ -256,10 +260,17 @@ import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
+import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
-import { recorded } from "./usage/record.ts";
+import { recorded } from "./usage-record.ts";
+
+/** Every command, for one that runs others, and for work that runs them later. */
+export const everyCommand: Commands = {
+  run: async (name, input, context) => runCommand(name, input, context),
+  find: (name) => byName.get(name),
+};
 
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
@@ -268,8 +279,10 @@ export const commands: readonly Command[] = [
   queryRun,
   answerShow,
   answerExport,
+  aiAsk,
   answerChart,
   appAddAnswer,
+  ...componentCommands,
   ...functionCommands({ run: async (...input) => runCommand(...input) }),
   metricList,
   ...draftKeptCommands,
@@ -501,6 +514,7 @@ export const commands: readonly Command[] = [
   loadCadenceSet,
   loadTimeSet,
   ...runCommands,
+  ...workCommands(everyCommand),
   ...dagsterCommands,
   sourceList,
   sourceTables,
@@ -524,7 +538,7 @@ export const commands: readonly Command[] = [
   sourceRemove,
   sourceDataRemove,
   sourceScheduleAdd,
-  ...inboxCommands({ run: runCommand, find: (name) => byName.get(name) }),
+  ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   guideList,
   guideGet,
@@ -613,7 +627,7 @@ export async function downloadDataset(
 /**
  * Every command call on every surface passes through here once, so the surface's rules apply to
  * each, and each is recorded as a usage event: its command, person, surface, app, time taken, and
- * outcome (usage/record.ts). A name that isn't a command is whatever the caller typed, so it
+ * outcome (usage-record.ts). A name that isn't a command is whatever the caller typed, so it
  * isn't recorded, and neither is the app of a call that failed, for the same reason.
  */
 async function call<T extends { readonly ok: boolean }>(

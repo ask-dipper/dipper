@@ -4,7 +4,7 @@
 import type { ThemeResult, Weekday } from "@dipper/core/browser";
 import { createContext, useContext } from "react";
 import type { Load } from "../data/load.ts";
-import type { AddTo } from "../api.ts";
+import type { AddTo, Api } from "../api.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 /** How the client's charts look and how its calendar runs. */
@@ -29,6 +29,8 @@ export interface AddToApp {
 
 export interface AnswerTools {
   readonly look: Load<Look>;
+  /** Compiles the shared component an answer is drawn by. Left out, the card says to open Dipper. */
+  readonly bundleShared?: Api["bundleShared"] | undefined;
   /** Downloads a PNG of the answer a call made. Left out, the card offers the CSV alone. */
   readonly png?: ((callId: string) => Promise<void>) | undefined;
   /** Left out for a viewer, and where there is no app to go to, as on an answer's own page. */

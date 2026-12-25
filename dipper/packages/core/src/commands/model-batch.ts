@@ -2,7 +2,7 @@
 // dimension drafts.
 import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";

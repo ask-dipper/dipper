@@ -37,7 +37,7 @@ import { unbucketable } from "./sparkline.ts";
 import { operatorProtected } from "./filter-sources.ts";
 import { settingProblems } from "./filter-rule.ts";
 import { placedComponents } from "./tree.ts";
-import { compareProblems } from "./kpi-compare.ts";
+import { compareProblems, namedReadProblems } from "./cell-problems.ts";
 import { sparklineProblems } from "./sparkline.ts";
 
 export function bindingProblems(app: App, weekStart: Weekday): string[] {
@@ -47,7 +47,7 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     ...Object.entries(inputs).flatMap(([name, input]) => [
       ...inputProblems(name, input, weekStart),
       ...(input.rule && operatorProtected(app, name)
-        ? [`Input ${name} cannot change operators inside SQL or grouped restrictions.`]
+        ? [`Input ${name} cannot change operators inside a calculation or grouped restrictions.`]
         : []),
     ]),
     ...Object.entries(datasets).flatMap(([name, dataset]) => [
@@ -88,6 +88,7 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     }),
     ...sparklineProblems(app),
     ...compareProblems(app),
+    ...namedReadProblems(app),
   ];
 }
 
@@ -292,7 +293,7 @@ function componentProblems(
   if (dataset === undefined) {
     return [`${component.id} reads dataset ${component.dataset}, which the app doesn't declare.`];
   }
-  // A derived dataset's columns are whatever its SQL returns, known only once it runs.
+  // A derived dataset's columns are whatever its SQL or function returns, known only once it runs.
   if (isDerived(dataset)) {
     return bound.derivedProblems;
   }

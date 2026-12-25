@@ -11,7 +11,7 @@ import type {
 } from "./conversation-schema.ts";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
-import type { ThinkingLevel } from "./thinking.ts";
+import type { ThinkingLevel } from "../ai/thinking.ts";
 
 /** What a new conversation starts with. Left out, the workspace's defaults. */
 export interface NewConversation {

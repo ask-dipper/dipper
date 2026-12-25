@@ -7,10 +7,11 @@ import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
-import type { Context, Surface } from "./command.ts";
+import type { Context } from "./command.ts";
+import type { Surface } from "./kernel/caller.ts";
 import { commands, commandsOn, downloadDataset, runCommand } from "./registry.ts";
 import { contactsMaskedFor, offers } from "./surface.ts";
-import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./commands/client-repo.ts";
+import { clientRepo, contextIn, fixtureRepo, LOCKED, SALES } from "./test/client-repo.ts";
 import { testContext } from "./test/context.ts";
 import { memoryStore } from "./test/tokens.ts";
 

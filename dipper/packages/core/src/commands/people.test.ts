@@ -1,10 +1,11 @@
 // whoami, a person's own name, and their connected apps and sign-ins.
 import { describe, expect, it } from "bun:test";
 import type { AccountStore } from "../access/accounts.ts";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { runCommand } from "../registry.ts";
 import { memoryAccounts, SAMS_BROWSER, SAMS_CLAUDE } from "../test/accounts.ts";
-import { clientRepo, contextIn, failed } from "./client-repo.ts";
+import { clientRepo, contextIn, failed } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const SESSION: Surface = { name: "web", via: "session" };

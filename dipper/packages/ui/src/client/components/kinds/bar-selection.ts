@@ -9,6 +9,7 @@ import {
   COMPARISON,
   type ChartData,
   type ChartSeries,
+  isDerived,
 } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Inputs } from "../../api.ts";
@@ -25,7 +26,7 @@ type Rows = Readonly<DatasetResult["current"]["rows"]>;
 /** Dataset results do not report concrete dates for filter values from date input bounds. */
 export function chartCanSelect(cube: Dataset): boolean {
   return (
-    cube.source === "derived" ||
+    isDerived(cube) ||
     !filterLeaves(cube.filters).some(
       ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
     )
@@ -115,7 +116,7 @@ export function periodFields(
   cube: Dataset,
   previous: boolean,
 ): Pick<BarSelection, "derivedPeriod" | "dateMember"> {
-  if (cube.source === "derived") {
+  if (isDerived(cube)) {
     return { derivedPeriod: previous ? "comparison" : "current" };
   }
   const dateMember = cube.timeDimension?.dimension;
@@ -205,7 +206,7 @@ function markOf({ data, cube }: BarContext, index: number, key: string) {
   const row = data.rows[index];
   return series !== undefined &&
     typeof row?.[key] === "number" &&
-    (cube.source === "derived" || cube.measures?.includes(series.column.name) === true)
+    (isDerived(cube) || cube.measures?.includes(series.column.name) === true)
     ? { series, row }
     : undefined;
 }
@@ -217,7 +218,7 @@ function labelOf(
   cube: Dataset,
 ): string {
   const period =
-    dates === null && (cube.source === "derived" || (cube.filters?.length ?? 0) > 0)
+    dates === null && (isDerived(cube) || (cube.filters?.length ?? 0) > 0)
       ? undefined
       : datesLabel(dates);
   return [label, series.splitValue, columnLabel(series.column), period]
@@ -271,7 +272,7 @@ function splitCut(
   if (matches.length !== 1 || value === undefined) {
     return undefined;
   }
-  return cube.source === "derived"
+  return isDerived(cube)
     ? { categories: [{ member: column.name, value }] }
     : axisCut(cube, column, value);
 }
@@ -291,7 +292,7 @@ function axisCut(
   x: DatasetResult["columns"][number],
   value: Category["value"],
 ): { categories: Category[]; bucket?: Bucket } | undefined {
-  if (cube.source === "derived") {
+  if (isDerived(cube)) {
     return derivedAxis(x, value);
   }
   const date = cube.timeDimension;

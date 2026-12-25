@@ -259,6 +259,22 @@ it("gives a table's highlights and a chart's reference lines", async () => {
   });
 });
 
+it("draws a line and a layer where their datasets put them, and says when it can't", async () => {
+  fake.replies.push(byChannel(), byChannel());
+  expect(await check(["goal_bars"], { detail: true })).toMatchObject({
+    result: {
+      components: [
+        {
+          state: "drawn",
+          lines: [{ value: 200, text: "Target 200" }],
+          layers: [{ label: "Orders", source: "governed", points: 3 }],
+          note: "The line Stretch has no value: dataset goals has no number for unset. Goal isn't drawn: its data has no column to line up with the chart's x.",
+        },
+      ],
+    },
+  });
+});
+
 it("gives a trendline's place, and says why one isn't drawn without being asked", async () => {
   fake.replies.push(byChannel());
   expect(await check(["dots"], { detail: true })).toMatchObject({

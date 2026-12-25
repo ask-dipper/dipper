@@ -75,6 +75,7 @@ it("gives Cube only the client's DuckLake reader, signing and readiness settings
     "CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY=unused",
     "CUBEJS_DB_TYPE=duckdb",
     "CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres",
+    "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=unused",
     "DIPPER_LAKE_VOLUME=sample_lake",
     "DIPPER_LAKE_NETWORK=sample_network",
     "PGHOST=sample-catalog",
@@ -86,6 +87,7 @@ it("gives Cube only the client's DuckLake reader, signing and readiness settings
   ]);
   expect(settings).toEqual({
     CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "duckdb",
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake,postgres",
@@ -108,10 +110,32 @@ it("keeps Snowflake's signing key with Cube and the web app's credentials out", 
   ]);
   expect(settings).toEqual({
     CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "snowflake",
     CUBEJS_DB_SNOWFLAKE_WAREHOUSE: "reporting",
     CUBEJS_DB_SNOWFLAKE_ROLE: "reader",
     SNOWFLAKE_PRIVATE_KEY_BASE64: "Zml4dHVyZQ==",
+  });
+});
+
+it("gives Cube only MotherDuck's reader, and no login of a lake left behind", async () => {
+  const settings = await cubeSettings([
+    "PGHOST=unused",
+    "PGPASSWORD=unused",
+    "SNOWFLAKE_PRIVATE_KEY_BASE64=unused",
+    "CUBEJS_DB_TYPE=duckdb",
+    "CUBEJS_DB_DUCKDB_EXTENSIONS=motherduck",
+    "CUBEJS_DB_NAME=sample",
+    "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=made-up-reader",
+  ]);
+  expect(settings).toEqual({
+    CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
+    CUBEJS_API_SECRET: "signing",
+    CUBEJS_DB_TYPE: "duckdb",
+    CUBEJS_DB_DUCKDB_EXTENSIONS: "motherduck",
+    CUBEJS_DB_NAME: "sample",
+    CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN: "made-up-reader",
   });
 });

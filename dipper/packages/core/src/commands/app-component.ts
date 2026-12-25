@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { AppId, CodeName, CodePath, Name } from "@dipper/contracts";
 import { bundleComponent } from "../apps/components/bundle.ts";
-import { customCards, filesIn } from "../apps/components/code.ts";
+import { customCards, filesIn, ownFolders } from "../apps/components/code.ts";
 import { codeNotes } from "../apps/components/review.ts";
 import { ComponentBundleResult } from "../apps/components/schema.ts";
 import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
@@ -13,10 +13,10 @@ import { strict } from "../strict.ts";
 
 export const appComponentGet = defineCommand({
   name: "app.component.get",
-  summary: "Returns the code of a dashboard's custom components.",
+  summary: "Returns the code of a dashboard's own custom components.",
   example: { app: "weekly-sales", draft: true },
   description:
-    "Returns the files of a dashboard's custom components, by component folder, with the cards each one draws and notes such as hard-coded colors. Reads the published app, or its draft with draft: true for editors. Change the code with app.edit's component.code op.",
+    "Returns the files of a dashboard's own custom components, by component folder, with the cards each one draws and notes such as hard-coded colors. Reads the published app, or its draft with draft: true for editors. Change the code with app.edit's component.code op. app.component.shared returns a shared one's.",
   input: Type.Object({ app: AppId, name: Type.Optional(CodeName), draft: FromDraft }, strict),
   output: Type.Object(
     {
@@ -41,9 +41,7 @@ export const appComponentGet = defineCommand({
   run: async ({ app: id, name, draft }, context) => {
     const { app, files } = await appWithCode(context, id, draft);
     const cards = customCards(app);
-    const folders = [...new Set(cards.map(({ folder }) => folder))].filter(
-      (folder) => name === undefined || folder === name,
-    );
+    const folders = ownFolders(app).filter((folder) => name === undefined || folder === name);
     if (name !== undefined && folders.length === 0) {
       throw new CommandError("not_found", `No card of ${id} uses the code ${name}.`);
     }

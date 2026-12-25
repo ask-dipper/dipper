@@ -8,8 +8,8 @@ import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
-import { clientBlocks, withoutSource, withSource } from "../sources/client-yaml.ts";
-import { FIRST_CADENCE } from "./checks.ts";
+import { clientBlocks, withoutSource, withSource } from "../toolkit/client-yaml.ts";
+import { FIRST_CADENCE } from "../loads/pipe-checks.ts";
 import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor } from "./keys.ts";
 

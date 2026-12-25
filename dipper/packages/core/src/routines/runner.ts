@@ -1,5 +1,6 @@
 // Port between core routine commands/scheduler and @dipper/agent so core stays Pi-free.
-import type { Routine, RoutineContinuation } from "./schema.ts";
+import type { InboxTrigger } from "../inbox/triggers.ts";
+import type { RoutineTurn, StoredRoutine } from "./schema.ts";
 
 /** Latest non-empty summary from this recurring routine's earlier runs, passed strictly as data. */
 export interface PreviousRoutineRun {
@@ -39,7 +40,7 @@ export interface RoutineHeld {
   readonly error: string;
 }
 
-/** A turn that started can wait, report, stay quiet or fail. It cannot be skipped. */
+/** How a turn that started stands once it is idle: it waits, or it is over. */
 export type RoutineTurnResult = {
   readonly conversation: string;
   readonly costUsd: number;
@@ -48,45 +49,52 @@ export type RoutineTurnResult = {
       readonly outcome: "waiting";
       readonly summary: null;
       readonly error: null;
-      readonly continuation: RoutineContinuation;
       readonly questionId?: string;
     }
   | { readonly outcome: "ran" | "quiet"; readonly summary: string | null; readonly error: null }
   | { readonly outcome: "failed"; readonly summary: null; readonly error: string }
 );
 
-export type RoutineRunResult = RoutineNotStarted | RoutineTurnResult;
+/** How a run ended, whether or not its turn started. */
+export type RoutineEnd = RoutineNotStarted | Exclude<RoutineTurnResult, { outcome: "waiting" }>;
 
 /** Only a turn that started has a result still to come. */
 export type RoutineStart =
-  | RoutineNotStarted
-  | RoutineHeld
-  | { readonly conversation: string; readonly settled: Promise<RoutineTurnResult> };
-
-export interface RoutineTrigger {
-  readonly thread: string;
-  readonly message: string;
-  readonly sender: string;
-  readonly subject: string;
-  readonly text: string;
-}
+  RoutineNotStarted | RoutineHeld | { readonly conversation: string; readonly turn: RoutineTurn };
 
 export interface RoutineRunOptions {
-  readonly trigger?: RoutineTrigger | undefined;
+  readonly trigger?: InboxTrigger | undefined;
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;
-  /** Optional callback invoked when a background-started run finishes (used by routine.run). */
-  readonly onSettled?: (result: RoutineTurnResult) => Promise<void>;
+}
+
+/** A turn that started, as the run that started it kept it. */
+export interface StartedTurn extends Pick<RoutineRunOptions, "requestId" | "at"> {
+  readonly conversation: string;
+  readonly turn: RoutineTurn;
 }
 
 export interface RoutineRunner {
   readonly createConversation: (owner: string, title: string) => Promise<string>;
   readonly hasConversation: (owner: string, conversationId: string) => Promise<boolean>;
-  readonly start: (routine: Routine, options: RoutineRunOptions) => Promise<RoutineStart>;
+  /** Why chat is off now, so no routine starts, or undefined while it is on. */
+  readonly off: () => Promise<string | undefined>;
+  /** Starts the turn. The same request twice starts it once. */
+  readonly start: (routine: StoredRoutine, options: RoutineRunOptions) => Promise<RoutineStart>;
+  /** How a turn that started stands, or undefined while it goes on. */
+  readonly look: (
+    routine: StoredRoutine,
+    started: StartedTurn,
+  ) => Promise<RoutineTurnResult | undefined>;
+  /**
+   * Resolves once the turn going on in this conversation ends, or the next one there does. It can
+   * be lost, as when the server stops, so nothing may count on it alone.
+   */
+  readonly turnEnds: (conversation: string) => Promise<void>;
   /** Posts a Dipper note into the routine's conversation (for example when Dipper pauses it). */
   readonly postNote?: (
-    routine: Routine,
+    routine: StoredRoutine,
     note: { readonly at: Date; readonly requestId: string; readonly reason: string },
   ) => Promise<void>;
 }

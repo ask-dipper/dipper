@@ -3,10 +3,11 @@
 // as it is, and a time can say how long ago it was (`ago`). For a number: how it changed against the
 // comparison, and with `sparkline`, a small line of it over its dates (../sparkline.ts). The
 // comparison is the date filter's period, or with `compare`, any other value: another column,
-// another row, another dataset's number, or a fixed number (../kpi-compare.ts).
+// another row, another dataset's number, or a fixed number (core/src/apps/cell-problems.ts).
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { BETTER, Member } from "../../cube/schema.ts";
+import { LAST_CELL_ROW } from "./number-from.ts";
 import {
   answerTitle,
   common,
@@ -22,9 +23,6 @@ const TYPE = "kpi";
 
 /** The longest name a comparison takes: it shares a line under the number. */
 const LONGEST_COMPARE_LABEL = 60;
-
-/** The most rows down a dataset a comparison reads. */
-const LAST_COMPARE_ROW = 1000;
 
 const Compare = Type.Object(
   {
@@ -46,7 +44,7 @@ const Compare = Type.Object(
     row: Type.Optional(
       Type.Integer({
         minimum: 1,
-        maximum: LAST_COMPARE_ROW,
+        maximum: LAST_CELL_ROW,
         description:
           "The row the comparison value comes from, counted from 1 in the dataset's order. The KPI's number is row 1, so row: 2 compares with the next row, such as the week before in a dataset ordered newest first. Left out, row 1.",
       }),

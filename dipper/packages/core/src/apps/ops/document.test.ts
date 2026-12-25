@@ -95,7 +95,7 @@ describe("document apps and block ops", () => {
       component: { id: "ring", type: "custom", source: "components/ring/index.tsx" },
     });
     expect(JSON.stringify(checkApp(withCode.toJS(), "monday"))).toContain(
-      "Custom components aren't supported inside documents",
+      "Share it with app.component.share",
     );
   });
 

@@ -24,7 +24,7 @@ interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
 
 /**
  * Opens a dataset's download: every row its query produces, up to 1,000,000 across its periods.
- * A derived dataset's download is the rows its SQL returns, which dataset.run returns too.
+ * A derived dataset's download is the rows its SQL or function returns, which dataset.run returns too.
  * With a comparison, a period column marks each row current or comparison. Throws a CommandError
  * for a failure before the first line, and the pieces throw one for a failure after it.
  */
@@ -103,7 +103,7 @@ async function* csvPieces(
 }
 
 /**
- * A derived dataset's CSV: the rows its SQL returned, and the comparison's after them. Refuses a
+ * A derived dataset's CSV: the rows it returned, and the comparison's after them. Refuses a
  * result past the row limit, since the file couldn't say that rows are missing.
  */
 function derivedCsv(name: string, result: DatasetResult): AsyncIterable<string> {
@@ -122,7 +122,7 @@ function derivedCsv(name: string, result: DatasetResult): AsyncIterable<string> 
       yield* csvChunks(columns, comparison.rows, "comparison");
     }
   }
-  // The SQL is finished. Format each piece only when the download asks for it.
+  // The rows are worked out. Format each piece only when the download asks for it.
   return {
     [Symbol.asyncIterator]() {
       const each = pieces();

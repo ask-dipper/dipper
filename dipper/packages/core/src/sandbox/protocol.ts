@@ -78,6 +78,8 @@ export const CodeResult = Type.Object(
     /** The script's answer, from dipper.answer. */
     answer: Type.Optional(Type.String()),
     table: Type.Optional(RunTable),
+    /** Whether an AI model wrote part of what it worked with, through ai.ask. */
+    ai: Type.Optional(Type.Literal(true)),
     /** The queries it showed, in order. */
     shown: Type.Optional(Type.Array(ShownQuery)),
     /** Each command the script called, in order, and whether it worked. */

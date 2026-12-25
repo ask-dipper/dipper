@@ -6,6 +6,7 @@
 // before it wrote anything, and of a stopped summary of a long conversation.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { limitMessage, needsOwnKey, type LedgerTotals } from "@dipper/core";
+import type { ModelRef } from "@earendil-works/pi-durable";
 import { combine, uncounted, type Rows } from "./spending.ts";
 
 /** A piece of work whose requests may use a host's key, inside any it is part of. */
@@ -74,6 +75,16 @@ export interface HostUse {
    * `idle`, all that was `noted`. A model used again since keeps its own.
    */
   readonly booked: (session: string, now: Booking) => void;
+}
+
+/** The host's AI keys, the ones set on the server. */
+export interface HostKeys {
+  /** Whether the model's next request would go out on one, by the settings last read. */
+  readonly on: (model: ModelRef) => boolean;
+  /** Whether the server has one for the provider, whatever key is saved over it. */
+  readonly held: (provider: string) => boolean;
+  /** The use that ran on one. */
+  readonly use: HostUse;
 }
 
 interface Booking {

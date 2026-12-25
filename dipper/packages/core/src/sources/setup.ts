@@ -1,10 +1,9 @@
 // Where source.* finds the connector library and settings folder.
 import { realpath } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing, CommandError, required } from "../errors.ts";
 import type { Context } from "../command.ts";
-import { CommandError, required } from "../errors.ts";
-import type { SourceSetup } from "./library.ts";
+import type { SourceSetup } from "../config.ts";
 
 /** The library and settings folder, or not_set_up where there are none. */
 export function sourcesOf(context: Context): SourceSetup {

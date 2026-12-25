@@ -12,7 +12,7 @@
 
 ## Two kinds of agent
 
-- **In-app agent** (client staff in the UI). Edits apps through ops, creates derived SQL datasets, and publishes what the person can publish ([edit lifecycle](edit-lifecycle.md#who-can-edit-and-publish)). It can't change dbt or extensions, and all it changes in the Cube model is to add a metric, a segment, or a cube, for a developer or the support account, through the `metric.*`, `segment.*`, and `cube.*` commands ([metrics](metrics.md#adding-a-metric)).
+- **In-app agent** (client staff in the UI). Edits apps through ops, creates derived SQL datasets, and publishes what the person can publish ([edit lifecycle](edit-lifecycle.md#who-can-edit-and-publish)). It can't change dbt or Dipper itself, and all it changes in the Cube model is to add a metric, a segment, or a cube, for a developer or the support account, through the `metric.*`, `segment.*`, and `cube.*` commands ([metrics](metrics.md#adding-a-metric)).
 - **Repo agent** (me, in a client repo). Any coding agent, such as Claude Code or Pi, using the CLI. It edits YAML, dbt, and Cube directly, then runs `dipper validate`.
 
 Pi runs the agent, so Dipper doesn't use the Vercel AI SDK. The chat's AI Elements patterns are copied code that doesn't need it. Which AI models it runs on, and how their use is capped, is in [AI models and usage](models-and-usage.md).

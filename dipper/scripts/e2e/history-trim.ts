@@ -1,9 +1,11 @@
 // Verify the trim through the real Dipper commands, the synthetic Shopify API, DuckLake, and Cube.
 import { readConfig } from "@dipper/core";
 import { git } from "../checks/files.ts";
+import { catalog } from "./config.ts";
 import { DEVELOPER } from "./dipper.ts";
 import { listAt, numberAt, textAt } from "./read.ts";
 import { finished, runLoad } from "./shared.ts";
+import { upkeepSteps } from "./upkeep.ts";
 import { need, StepFailed, type Kit, type Step } from "./steps.ts";
 
 const SOURCE = "shopify_orders";
@@ -129,7 +131,7 @@ async function verifySnapshot(kit: Kit): Promise<void> {
   const snapshot = await kit.ok({
     command: "warehouse.query",
     input: {
-      sql: "select count(*) as rows_kept, sum(value) as value_kept from lake.raw_trim_fixture.current_snapshot",
+      sql: `select count(*) as rows_kept, sum(value) as value_kept from ${catalog()}.raw_trim_fixture.current_snapshot`,
     },
   });
   const [row] = listAt(snapshot, "rows");
@@ -151,6 +153,7 @@ export function historyTrimPath(): Step[] {
       },
     },
     { name: "Preview, confirm, and rebuild the trim", run: reviewAndTrim },
+    ...upkeepSteps(SOURCE),
     {
       name: "Verify the reports and model definitions",
       run: async (kit) => {

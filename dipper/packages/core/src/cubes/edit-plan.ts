@@ -36,7 +36,7 @@ import {
   type Side,
 } from "./edit-diff.ts";
 import type { CubeEditDraft } from "./edit-draft.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { readExpression } from "../metrics/expression.ts";
 import { recordedFacts, sameColumn } from "../model/column-facts.ts";

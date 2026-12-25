@@ -1,10 +1,13 @@
 // The box every component draws in: its title, hover actions menu, a notice when its dataset has
 // rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
 // the rest of the page working (concept/interface.md#shared-states).
-import { ROW_LIMIT } from "@dipper/core/browser";
+import { placedComponents, ROW_LIMIT, type Component } from "@dipper/core/browser";
 import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
+import { cardDatasets } from "../data/use-datasets.ts";
+import { AnalysisLabel, AnalysisTag } from "./analysis-label.tsx";
+import { useLevels } from "./dataset.ts";
 import { MetricTitle } from "./metric-card.tsx";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
@@ -112,6 +115,7 @@ type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status
 /** The card's title bar: its title, unless the card is bare, and its actions. */
 function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): ReactNode {
   const editing = useEdit() !== undefined;
+  const analysis = useAnalysis(id);
   return (
     <header
       // Editors drag titled cards by the bar, not its actions. Untitled notes move by the grip.
@@ -123,6 +127,7 @@ function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): Re
       ) : null}
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
+        {analysis === undefined || look === LOOK.bare ? null : <AnalysisTag warnings={analysis} />}
         {status}
         <CardFilters id={id} title={title ?? id} />
         {editing ? null : <CardActions id={id} title={title} dataset={dataset} custom={custom} />}
@@ -131,9 +136,29 @@ function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): Re
   );
 }
 
-/** Says which of the card's datasets were cut at the row limit. */
-function CutNotices({ dataset, also = [] }: Pick<FrameProps, "dataset" | "also">): ReactNode {
+/** The component a frame draws, as the app has it. */
+function useCard(id: string): Component | undefined {
+  const { app } = usePage();
+  return placedComponents(app).find(({ component }) => component.id === id)?.component;
+}
+
+/** Says which of the card's lines, scales and highlights have no number in the data they read. */
+function LevelGaps({ card }: { readonly card: Component }): ReactNode {
+  return useLevels(card).gaps.map((gap) => (
+    <p key={gap} className="text-xs text-fg-2">
+      {gap}
+    </p>
+  ));
+}
+
+/** Says what the card leaves out: rows past the limit, and what it has no number for. */
+function Notices({
+  id,
+  dataset,
+  also = [],
+}: Pick<FrameProps, "id" | "dataset" | "also">): ReactNode {
   const { datasets } = usePage();
+  const card = useCard(id);
   const cut = (name: string): boolean => isCut(datasets.get(name));
   return (
     <>
@@ -143,7 +168,27 @@ function CutNotices({ dataset, also = [] }: Pick<FrameProps, "dataset" | "also">
         .map((name) => (
           <p key={name}>{cutNotice(name)}</p>
         ))}
+      {card === undefined ? null : <LevelGaps card={card} />}
     </>
+  );
+}
+
+/** What the Python functions behind the card warned of, or undefined when none worked it out. */
+function useAnalysis(id: string): readonly string[] | undefined {
+  const { datasets } = usePage();
+  const card = useCard(id);
+  const marks = (card === undefined ? [] : cardDatasets(card)).flatMap((name) => {
+    const load = datasets.get(name);
+    return load?.state === "loaded" ? (load.value.analysis ?? []) : [];
+  });
+  return marks.length === 0 ? undefined : [...new Set(marks.flatMap((mark) => mark.warnings))];
+}
+
+/** Marks a card that has no title bar to hold the mark. */
+function AnalysisNote({ id }: Pick<FrameProps, "id">): ReactNode {
+  const warnings = useAnalysis(id);
+  return warnings === undefined ? null : (
+    <AnalysisLabel note={warnings.length === 0 ? null : warnings.join(" ")} />
   );
 }
 
@@ -168,7 +213,8 @@ export function Frame(props: FrameProps): ReactNode {
       >
         {status}
         <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
-        <CutNotices dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} />
+        <AnalysisNote id={id} />
       </section>
     );
   }
@@ -198,7 +244,8 @@ export function Frame(props: FrameProps): ReactNode {
         <CardMapping id={id} title={menuTitle(props)}>
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
-        <CutNotices dataset={dataset} also={props.also} />
+        <Notices id={id} dataset={dataset} also={props.also} />
+        {look === LOOK.bare ? <AnalysisNote id={id} /> : null}
       </div>
     </section>
   );

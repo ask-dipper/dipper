@@ -1,9 +1,9 @@
 // app.edit's recipes: copying a component from another app, and a live metric in a document.
 import { beforeEach, describe, expect, it } from "bun:test";
-import { failed } from "./client-repo.ts";
+import { failed } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
-import type { Envelope } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;

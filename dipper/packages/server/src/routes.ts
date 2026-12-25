@@ -31,6 +31,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "POST /api/downloads/dataset": { runs: ["export.dataset"] },
   "GET /api/custom-apps/:id/frame": { runs: ["app.custom.bundle"] },
   "GET /api/app-components/:app/:component/frame": { runs: ["app.component.bundle"] },
+  "GET /api/app-components/:name/frame": { runs: ["app.component.shared.bundle"] },
   "GET /api/session": { runs: ["whoami"] },
 
   "GET /api/chat": { runs: ["conversation.options"] },
@@ -57,6 +58,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "POST /api/support/:name": { runs: "any" },
   "POST /api/support/__files": { why: "Reads the body of the support window's larger requests." },
   "POST /api/support/__png": { why: "Reads the body of the support window's larger requests." },
+  "POST /api/support/ai.ask": { runs: ["ai.ask"] },
   "POST /api/support/answer.chart": { runs: ["answer.chart"] },
 
   "ALL /api/auth/{*rest}": { why: SIGN_IN },

@@ -2,7 +2,76 @@
 
 The words Dipper uses for its own concepts, one word per concept. Use these in the spec, code,
 and conversation. The [spec](CONCEPT.md) says how each thing works; this file only says what it
-is.
+is. Code may keep a library's own word, such as Pi Durable's "task", inside the package that uses it.
+
+## Concepts
+
+The eleven things everything else in Dipper is made of. Where Dipper doesn't work this way yet, a
+_Today_ line says how it works now and which issue changes it. Each issue deletes its own part.
+
+**Dataset**:
+Rows with known columns, and what produces them. It may have no rows. Inside an app it has a name that components use.
+_Not_: a warehouse table, or the schema a load writes to, which is always a "raw dataset"
+_Avoid_: data source, bare "model"
+_Today_: a Cube query, or a result worked out from other datasets with SQL or Python, inside one app
+
+**Metric**:
+A governed Cube measure: one agreed definition of a number, written beside its calculation. People read it for the dates, filters, and dimensions its cube allows.
+_Not_: one number, which is the metric's value, or a task
+_Avoid_: KPI; using "metric" for a dimension
+
+**Task**:
+One thing Dipper can do, with set inputs and a set output: a command, a function, a tool a connector offers, or a request to an agent and its answer. A query is a command, and a skill is a saved request.
+_Not_: one time it was done, which is a run, or several steps, which are a workflow
+_Avoid_: job (the data stack's word), bare "tool" (what an AI model calls), action
+_Today_: each kind describes itself in its own way (#926). A connector's tools all go through one command, `mcp.call` (#935)
+
+**Workflow**:
+Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
+_Not_: when it runs, which is a routine; a chat's plan; a GitHub Actions workflow, which is always named
+_Avoid_: pipeline, automation, playbook
+_Today_: not built (#926)
+
+**Run**:
+One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
+_Not_: what was run, which is the task, workflow, or job
+_Avoid_: job (for one time it ran), execution
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), and Inbox requests are the first to use it. Dagster keeps the data stack's runs, which the `run.*` commands read, and routines and alerts each keep their own (#947, #929). Only a chat's question or an Inbox request can wait for a yes (#927)
+
+**Routine**:
+A person's task or workflow with its inputs and a **trigger**: a time, a coworker's message, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
+_Not_: always an agent, or always on a clock. A load's schedule belongs to the load
+_Avoid_: cron job, scheduled task, automation (as a noun)
+_Today_: a prompt or skill in a private chat, on a time or a message (#929)
+
+**Connector**:
+An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
+_Not_: its pipe or its MCP server alone, which are parts of it; the warehouse, Cube, or Dagster; an AI provider
+_Avoid_: integration, app
+_Today_: those that load data are on the Data health page, those with tools are MCP servers in Settings, and a pipe of the client's own belongs to no connector (#935)
+
+**Component**:
+One block in an app's layout. Most show a dataset, and one can start a run. Governed components ship with Dipper.
+_Not_: where a calculation lives, which is a dataset or a metric
+_Avoid_: widget, tile, card (for the block itself)
+_Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands (#934)
+
+**App**:
+A page people open to read and work with data: a dashboard, document, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
+_Not_: Home, which is each person's own page, or a workflow
+_Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
+
+**Conversation**:
+Where people and Dipper talk, start runs, and approve them. A **chat** is private to one person. A thread is shared with the people in it.
+_Not_: a run, though one can start or wait there
+_Avoid_: session; "thread" for a chat, in anything people read in Dipper
+_Today_: the `conversation.*` commands cover chats, and `inbox.*` covers threads (#936)
+
+**Context**:
+What Dipper knows and reads before it acts: terms, events, the brand context, and Dipper's own agent guides.
+_Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
+_Avoid_: memory, knowledge base, profile
+_Today_: each has its own commands, and `context.*` covers only the brand context (#937)
 
 ## Customers and people
 
@@ -62,10 +131,6 @@ _Avoid_: sharing, privacy
 
 ## Definitions
 
-**Metric**:
-A governed Cube measure: a number with its meaning written beside its calculation.
-_Avoid_: KPI; using "metric" for a dimension
-
 **Dimension**:
 A governed Cube attribute that groups or filters metrics, such as channel or order date.
 _Avoid_: calling it a metric
@@ -97,7 +162,7 @@ _Avoid_: bare "model"
 
 **Mart**:
 A dbt model built for reporting, which a cube can read. Dipper knows a mart from the dbt project's YAML, never from the warehouse.
-_Avoid_: table (for what Dipper lists), dataset
+_Avoid_: table (for what Dipper lists), dataset (for the model itself)
 
 **Calendar cube**:
 The cube named `calendar` in every client's Cube model, with one row per day. Dipper writes it, and joins each cube that has a date to it, so two cubes counted by day can be read together and people can group by day of week.
@@ -129,12 +194,8 @@ _Avoid_: database, warehouse (for a single lake)
 Dipper’s standard library of **pipes** and staging models for bringing data from outside tools into a warehouse.
 
 **Pipe**:
-A loader that brings data from one outside tool into the warehouse. It can come from **Dipper Connectors** or be specific to one client.
+The part of a connector that loads its data into the warehouse: code from **Dipper Connectors**, or one client's own. People who aren't developers don't need this word. They build, test, and turn on a connector.
 _Avoid_: pipeline, integration, sync
-
-**Connector**:
-An outside tool Dipper loads from, such as Shopify, with its key and its sources, as the Data health page shows it. Each source loads only when it is turned on.
-_Avoid_: integration, app
 
 **Load**:
 A job for bringing source data into the warehouse. When external job control is connected, Dipper can list and start jobs marked as safe to run by hand.
@@ -161,15 +222,11 @@ A result computed by code beyond a query, labeled Analysis: a function, or a scr
 _Avoid_: calling a function's results governed
 
 **Function**:
-Saved Python that takes data and returns data in a known shape: one Dipper ships, one the workspace shares, or one app's own.
+A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.
 _Avoid_: statistic, method, stats command
+_Today_: described apart from commands (#926)
 
 ## Apps
-
-**App**:
-A Dipper page connected to the warehouse, such as a dashboard. Bare "app" always
-means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
-_Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Workbook**:
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
@@ -192,25 +249,17 @@ _Avoid_: hub (a page with tabs and shared filters), collection
 A component whose text an AI model writes from an app's other components, on a schedule or when the data changes. The app keeps its instructions, not the text.
 _Avoid_: AI summary, briefing, insight
 
-**Dataset**:
-Named, reusable data inside an app: a Cube or derived dataset.
-_Avoid_: query (for a named dataset), data source
-
 **Query**:
 An unnamed, one-off request for governed data, from chat, the CLI, or MCP.
 _Avoid_: using "query" for a dataset
 
 **Input**:
-A typed control in an app, such as a date filter or a growth rate, that datasets read.
-_Avoid_: parameter, variable
-
-**Component**:
-One block in an app's layout. Governed components ship with Dipper.
+A typed value something needs before it runs. An app's input is a control on the page, such as a date filter. A skill's input is a question it asks first.
+_Avoid_: argument, parameter, variable
 
 **Custom component**:
 A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. The data it receives is governed; what its code works out from that data isn't.
 _Avoid_: widget, plugin, custom app (which fills the whole page)
-_Avoid_: widget, tile, card (for the block itself)
 
 **Reference line**:
 A line across a chart at a preset value, or at the average or median of what it draws. It is horizontal, or on a scatter plot's x axis, vertical.
@@ -255,7 +304,8 @@ _Avoid_: divider, heading, separator (for the component)
 Where a person receives routine reports and questions, alerts and messages from coworkers. Read and Done states belong to each reader.
 
 **Thread**
-A message and its replies, shared with the people named in it. A private chat stays with its owner.
+A conversation shared with the people named in it. A mention of **@Dipper** asks for a reply that everyone in it can see.
+_Avoid_: chat, which is private
 
 **Request**
 A question or exact action for one person in a thread. They can take a question themselves or ask Dipper privately. A command needs their explicit approval. They can decline either kind of request.
@@ -263,22 +313,17 @@ A question or exact action for one person in a thread. They can take a question 
 **Permission to send**
 A person's choice to let Dipper message particular coworkers without asking in their chats or in one routine.
 
-**Message-triggered routine**
-A recurring routine that runs when a chosen coworker sends a message. Each change needs the owner's answer.
-
-**Group thread**
-One shared history for several people. A mention of **@Dipper** asks for a reply that everyone in the thread can see.
-
 ## Alerts
 
 **Alert**:
-A person's scheduled check on data that sends them a message when it turns true. Active, paused,
+The everyday word for a routine that sends its owner a message when a condition turns true. Active, paused,
 or expired. A warning about Dipper's own health is a line in the server's log, never an Alert.
-_Avoid_: notification, monitor, routine, subscription
+_Avoid_: notification, monitor, subscription
+_Today_: separate from routines, with its own schedule, runs, and `alert.*` commands (#929)
 
 **Check**:
-An alert's SQL and its `triggered` result.
-_Avoid_: condition, rule, trigger
+An alert's SQL and its `triggered` result. It is how an alert works out its condition.
+_Avoid_: rule
 
 **Threshold**:
 A number a person types into an alert. A target is always a measure in the Cube model.
@@ -294,10 +339,6 @@ _Avoid_: quiet hours, snooze, do not disturb
 
 ## Routines
 
-**Routine**:
-A person's prompt or skill that Dipper runs in chat. A recurring routine runs on a schedule or on messages from chosen coworkers in its own conversation. A one-off runs once at a chosen time in an existing or new conversation. Active, paused, or completed.
-_Avoid_: cron job, scheduled task, automation (as a noun)
-
 **Approval mode**:
 A conversation's setting for writes that ask first: Manual asks every time, Auto skips the question when the person's own messages already asked for the change, and Approve all runs them without asking. Commands that always ask still ask in every mode.
 _Avoid_: auto-approve, YOLO mode, trust level
@@ -312,7 +353,7 @@ A recurring routine run that found nothing noteworthy to report, recorded with i
 ## Changes
 
 **Draft**:
-An unpublished change in the client repo. An **app draft** is an op log shared by every editor who can edit the app; a **versioned draft** holds a candidate definition for a metric, segment, dimension, cube, Cube view, cube access, dbt model, or pipe.
+An unpublished change in the client repo. An **app draft** is an op log shared by every editor who can edit the app; a **versioned draft** holds a candidate definition for a metric, segment, dimension, cube, Cube view, cube access, dbt model, pipe, or function.
 _Avoid_: work in progress, unsaved changes
 
 **Publish**:
@@ -382,42 +423,30 @@ A question an empty chat offers to press instead of typing, which shows one thin
 _Avoid_: suggestion, tip, prompt
 
 **Plan**:
-The steps of a longer job, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person.
-_Avoid_: task list, to-do list, checklist as a name
+The steps of a longer piece of work, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person. It belongs to one chat and can't be run again.
+_Avoid_: workflow, task list, to-do list, checklist as a name
 
 **Agent guide**:
-Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
-_Avoid_: hidden skill, system skill
+Dipper's instructions for how to do a kind of work well across brands. The agent consults them as needed, including while running a **skill**.
+_Avoid_: task guide, hidden skill, system skill
 
 **MCP server**:
-An outside service whose tools Dipper's chat can use, such as a helpdesk or a mailbox, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
-_Avoid_: connector, integration, plugin, app
+The part of a connector that offers its tools to Dipper's chat, such as a helpdesk's or a mailbox's, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
+_Avoid_: integration, plugin, app
 
 **External MCP**:
 Dipper's own MCP server, at `/mcp`, through which Claude, ChatGPT, and other MCP clients use Dipper.
 _Avoid_: MCP server (as a name for it)
 
 **Skill**:
-A written method the agent follows when someone asks for a job the brand repeats.
+A task written in plain English: a method the agent follows when someone asks for a job the brand repeats.
 _Avoid_: playbook, template, recipe
 
 **Built-in skill**:
-A skill that ships with Dipper. Most work on any brand's model; a plugin is a built-in skill that sets one thing up for the brand. A client can switch one off, or replace it with a skill of its own by the same name. The other kind is a client skill, in the client repo.
-_Avoid_: starter skill, default skill, system skill
-
-**Plugin**:
-A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing.
-_Avoid_: pack, template, starter template, preset, blueprint
-
-**Extension**:
-Something that adds a place to send numbers, such as Slack, or a kind of chart. None is built yet. Not the agent runtime's extensions, which are parts of the agent.
-_Avoid_: add-on, integration
+A skill that ships with Dipper and works on any brand's model. A client can switch one off, or replace it with a skill of its own by the same name. The other kind is a client skill, in the client repo.
+_Avoid_: starter skill, default skill, system skill, plugin
 
 **Sandbox**:
 A shut-in place where code the agent writes runs once, with no network or secrets, and changes the workspace only by calling commands as the person.
 _Avoid_: code interpreter, runtime, VM
-
-**Skill input**:
-A question a skill asks the person before it runs. Always "skill input" or "a skill's inputs", since an input alone is an app's control.
-_Avoid_: argument, parameter
 

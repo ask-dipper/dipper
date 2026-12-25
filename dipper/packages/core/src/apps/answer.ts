@@ -4,6 +4,7 @@
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { QueryResult, ROW_LIMIT } from "../cube/schema.ts";
+import { SkillName } from "../skills/summary.ts";
 import {
   DatasetResult,
   type Dates,
@@ -12,6 +13,7 @@ import {
   AnswerComponent,
   App,
   AppId,
+  custom,
   CubeDataset,
   Input,
   Name,
@@ -48,10 +50,8 @@ export type AnswerParts = Static<typeof AnswerParts>;
 export const AnswerRequest = Type.Object({ line, ...parts }, strict);
 export type AnswerRequest = Static<typeof AnswerRequest>;
 
-const ChartAnalysis = Type.Object(
-  { grouping: Type.Array(Field, { minItems: 1, maxItems: 2 }) },
-  strict,
-);
+/** The columns a chart groups by. A table has none. */
+const ChartAnalysis = Type.Object({ grouping: Type.Array(Field, { maxItems: 2 }) }, strict);
 
 /** What the chat keeps to draw the answer again. */
 export const Answer = Type.Object({
@@ -65,6 +65,17 @@ export const Answer = Type.Object({
   result: DatasetResult,
 });
 export type Answer = Static<typeof Answer>;
+
+/**
+ * A chart or table the agent showed as an answer: the drawing as a one-component app,
+ * its source if published or grouping if computed, its rows as they were then, and the
+ * time up to which they were complete, or null when that isn't known.
+ */
+export const ShownAnswer = Type.Object({
+  ...Answer.properties,
+  asOf: Type.Union([Type.String(), Type.Null()]),
+});
+export type ShownAnswer = Static<typeof ShownAnswer>;
 
 export const CHART_SERIES_LIMIT = 32;
 export const CHART_CELL_LIMIT = 50_000;
@@ -80,22 +91,36 @@ const ChartPresentation = Type.Object(
   strict,
 );
 
+const TablePresentation = Type.Object(
+  {
+    type: Type.Literal("table"),
+    title: Type.Optional(Title),
+    skill: Type.Optional({
+      ...SkillName,
+      description:
+        "The skill whose closing table this is. Its values are checked against the skill's output.",
+    }),
+  },
+  { ...strict, description: "Every row of a named result, as a table. Typed rows can't be one." },
+);
+
+/** A shared component over a named result, which it draws as it would a dataset. */
+const SharedPresentation = custom.answer;
+
 const Cohort = Type.String({ minLength: 1, maxLength: 200 });
+
+/** An earlier result in the conversation, by the name its label gave it. */
+export const ResultRef = Type.String({
+  pattern: "^q[0-9a-f]{5}(-[1-9][0-9]?)?$",
+  description:
+    "The existing result's name in this conversation, such as q3f9a1, or q3f9a1-2 for the second query a code run showed.",
+});
 
 export const ChartRequest = Type.Object(
   {
     line,
     source: Type.Union([
-      Type.Object(
-        {
-          ref: Type.String({
-            pattern: "^q[0-9a-f]{5}(-[1-9][0-9]?)?$",
-            description:
-              "The existing result's name in this conversation, such as q3f9a1, or q3f9a1-2 for the second query a code run showed.",
-          }),
-        },
-        strict,
-      ),
+      Type.Object({ ref: ResultRef }, strict),
       Type.Object(
         {
           table: Type.Object(
@@ -109,7 +134,7 @@ export const ChartRequest = Type.Object(
         strict,
       ),
     ]),
-    chart: ChartPresentation,
+    chart: Type.Union([ChartPresentation, TablePresentation, SharedPresentation]),
     cohorts: Type.Optional(
       Type.Object(
         { selected: Cohort, population: Cohort },
@@ -124,6 +149,9 @@ export const ChartRequest = Type.Object(
   strict,
 );
 export type ChartRequest = Static<typeof ChartRequest>;
+export type ChartPresentation = Static<typeof ChartPresentation>;
+export type TablePresentation = Static<typeof TablePresentation>;
+export type SharedPresentation = Static<typeof SharedPresentation>;
 
 /** A result the current conversation already has, with scope metadata when known. */
 export interface ChartResult {

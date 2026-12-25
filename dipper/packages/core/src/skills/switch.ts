@@ -3,6 +3,7 @@
 import Type from "typebox";
 import { repoText, type FileReport } from "../repo/files.ts";
 import { parseYaml } from "../parse.ts";
+import { SkillsSettings } from "../client-config/file.ts";
 import { BUILT_IN_NAMES } from "./built-in.ts";
 
 const CONFIG_FILE = "dipper.config.yaml";
@@ -19,16 +20,6 @@ export const RETIRED_SKILLS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The part of dipper.config.yaml this module reads. Other keys are allowed and ignored. */
-export const SkillsSettings = Type.Object(
-  {
-    off: Type.Array(Type.String(), {
-      uniqueItems: true,
-      description: "The built-in skills this client doesn't want, such as set-up-dipper.",
-    }),
-  },
-  { additionalProperties: false },
-);
-
 const ConfigFile = Type.Object({ skills: Type.Optional(SkillsSettings) });
 
 /** The names dipper.config.yaml switches off. None when it has no such list, or no file. */

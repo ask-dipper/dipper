@@ -1,7 +1,7 @@
 // Keeping a thumbs up or down (concept/chat.md#feedback). What is kept names the conversation and
 // the answer, with the person's comment, and none of the conversation's words.
 import Type, { type Static } from "typebox";
-import { personKey } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import { Rating, type FeedbackStore } from "./feedback.ts";
 
 export const NewRating = Type.Object({

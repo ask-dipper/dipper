@@ -36,7 +36,11 @@ create a second app to make a small change to an existing one.
    12 by 22 for a chart or table. For a custom row, set at on each component.add op,
    alongside component. Count columns and rows from zero. Left at their usual size, charts
    stack at full width: set at to pair them as the checklist's layout rows describe. Before designing a driver tree,
-   use `guide.get` with name build-a-driver-tree. For filter connections or segment
+   use `guide.get` with name build-a-driver-tree. For numbers only Python can work out, such as a
+   forecast, use a saved function's rows as a dataset, when `function.run` is available: describe
+   dataset.add with source function. Draft the function with `function.draft` first if none fits.
+   Its author sees the app's draft work, and a developer or an admin publishes the function before
+   the app. Call what it shows Analysis, an estimate, never a reported figure. For filter connections or segment
    controls use name work-with-filters.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
@@ -85,6 +89,12 @@ create a second app to make a small change to an existing one.
 - Test a shared filter with a value that changes the results. Read `app.filters` on
   the draft and identify the cards it leaves unchanged. Don't assume every dataset
   accepts the same field. A missing value is not a zero.
+- When a target, a limit or a threshold is in the data, read it from there: a KPI's compare, a
+  reference line's or a highlight's value, and an axis end take { dataset, field }. Type a number
+  only when nothing holds it.
+- To show a forecast with its range, unusual periods, or dates such as stockouts on a chart, add
+  the chart's layers, each from its own dataset, rather than a second chart. A forecast's first
+  row is the chart's last date, so the two lines meet.
 - If a metric is missing, explain what's unavailable rather than silently substituting
   another definition. Building a new data source is a separate decision.
 

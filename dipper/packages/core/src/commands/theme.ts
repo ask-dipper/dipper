@@ -4,7 +4,7 @@ import { Member } from "../cube/schema.ts";
 import { setSeriesColor } from "../theme/edit-colors.ts";
 import { setPalette } from "../theme/edit-palette.ts";
 import { defineCommand } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { loadTheme } from "../theme/load.ts";
 import { chartVariables } from "../theme/palette.ts";
 import { ThemeResult } from "../theme/result.ts";

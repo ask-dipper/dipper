@@ -21,7 +21,7 @@ function checkable(app: App, name: string): CubeDataset {
   if (isDerived(dataset)) {
     throw new CommandError(
       "invalid_input",
-      `Dataset ${name} is worked out with SQL from other datasets, and an alert can't start from one yet. Ask Dipper in the chat for an alert on what it shows.`,
+      `Dataset ${name} is worked out from other datasets, and an alert can't start from one yet. Ask Dipper in the chat for an alert on what it shows.`,
     );
   }
   if ((dataset.measures ?? []).length === 0) {

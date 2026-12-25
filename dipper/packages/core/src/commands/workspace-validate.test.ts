@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { salesCube } from "../test/drafts-repo.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 
 const fake = salesCube();
 

@@ -92,31 +92,30 @@ function memberFilter(dataset: CubeDataset, ref: string, field: string | null): 
   return kept.length ? { ...rest, filters: kept } : rest;
 }
 
+/** The dataset reading what `replace` gives for each dataset above, or itself when nothing moved. */
 function redirect(
   app: App,
   name: string,
   dataset: DerivedDataset,
   replace: (name: string) => string,
 ): Dataset {
-  const sources = new Map(Object.entries(dataset.sources ?? {}));
-  let changed = false;
-  for (const { alias, source: before } of upstreamTables(app.datasets ?? {}, name)) {
-    const after = replace(before);
-    if (before !== after) {
-      if (alias === after) {
-        sources.delete(alias);
-      } else {
-        sources.set(alias, after);
-      }
-      changed = true;
-    }
-  }
-  if (!changed) {
+  const moved = upstreamTables(app.datasets ?? {}, name)
+    .map(({ alias, source }) => ({ alias, before: source, after: replace(source) }))
+    .filter(({ before, after }) => before !== after);
+  if (moved.length === 0) {
     return dataset;
   }
-  const { sources: _previous, ...rest } = dataset;
-  return sources.size ? { ...rest, sources: Object.fromEntries(sources) } : rest;
+  const now = Object.fromEntries(moved.map(({ alias, after }) => [alias, after]));
+  if (dataset.source === "function") {
+    return { ...dataset, tables: { ...dataset.tables, ...now } };
+  }
+  const { sources: previous, ...rest } = dataset;
+  const sources = Object.entries({ ...previous, ...now }).filter(([alias, to]) => alias !== to);
+  return sources.length > 0 ? { ...rest, sources: Object.fromEntries(sources) } : rest;
 }
+/** The datasets a derived dataset names itself, rather than through its SQL. */
+const namedSources = (dataset: DerivedDataset): string[] =>
+  Object.values(dataset.source === "function" ? dataset.tables : (dataset.sources ?? {}));
 // Only the top-level conjunction is unordered. Keep nested predicates intact.
 function comparable(dataset: Dataset) {
   if (isDerived(dataset) || !dataset.filters) {
@@ -142,8 +141,7 @@ function savePath(
   }
   const order = Object.keys(all);
   const forward =
-    isDerived(next) &&
-    Object.values(next.sources ?? {}).some((s) => order.indexOf(s) >= order.indexOf(name));
+    isDerived(next) && namedSources(next).some((s) => order.indexOf(s) >= order.indexOf(name));
   const key = shared || forward ? variantName(all, name) : name;
   all[key] = next;
   pending.delete(key);

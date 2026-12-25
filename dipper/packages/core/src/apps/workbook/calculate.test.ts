@@ -5,7 +5,7 @@ import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:t
 import { stringify } from "yaml";
 import { rejectionOf } from "../../../../../scripts/test/rejection.ts";
 import { findPerson } from "../../access/access.ts";
-import { ACCESS } from "../../commands/client-repo.ts";
+import { ACCESS } from "../../test/client-repo.ts";
 import { draftsRepo, type DraftsRepo } from "../../test/drafts-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
 import { answer } from "../../test/result.ts";

@@ -22,6 +22,7 @@ const unexpected = async (): Promise<never> =>
 
 export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
   return {
+    bundleShared: unexpected,
     getRun: unexpected,
     loadHistory: unexpected,
     setSourceKey: unexpected,

@@ -7,7 +7,7 @@ import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { memoryCheckRuns } from "../apps/custom/check-runs.ts";
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn } from "../commands/client-repo.ts";
+import { clientRepo, contextIn } from "./client-repo.ts";
 import { fakeCube, type StartedCube } from "./fake-cube.ts";
 
 /** The sales app li owns, with orders and margin side by side. */

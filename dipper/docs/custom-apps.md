@@ -74,7 +74,7 @@ These test different needs: bespoke visualization, expensive computation, shared
 | [Apps and hubs](../concept/apps.md) and [spreadsheets](../concept/spreadsheets.md) describe app files, access, drafts and a full-page alternative to the grid. | A custom app package, preview, renderer, version checks and lifecycle. Decide how hub filters, exports and headless rendering apply. |
 | [Datasets and inputs](../concept/datasets.md) and [commands](../concept/commands.md) provide governed reads and checked operations. | A small app-facing interface, scoped to each app and viewer. An existing command is not automatically safe to expose. |
 | [Sandbox design](../concept/sandbox.md), [TypeScript runtime](../packages/core/src/sandbox/) and [Python bridge](../packages/data-core/src/dipper_data_core/sandbox/) cover isolated computations and command exchange. | Interactive function calls, structured results for an app rather than a chat answer, cancellation, latency and browser isolation. The spec defers custom **components**; a whole stateful app is a larger proposal. |
-| [Data stack](../concept/data-stack.md) describes Cube's read-only path, DuckLake and Snowflake. Dipper already uses Postgres for sign-ins. | Durable operational storage with its own ownership, backup and privacy rules. Existing Postgres availability does not establish that sign-in storage should hold app records. |
+| [Data stack](../concept/data-stack.md) describes Cube's read-only path, DuckLake, MotherDuck and Snowflake. Dipper already uses Postgres for sign-ins. | Durable operational storage with its own ownership, backup and privacy rules. Existing Postgres availability does not establish that sign-in storage should hold app records. |
 | [Dagster conventions](dagster-conventions.md) and [connectors](../concept/connectors.md) separate Dipper commands from Dipper Connectors jobs. Dipper Connectors already ingests Klaviyo profiles and membership. | Managed warehouse publication is new. Inbound ingestion is not an outbound connector. Preserve standalone BI for clients without Dipper Connectors. |
 
 The existing sandbox design gives a useful baseline: a fresh restricted container, scratch space, no credentials or network, a command bridge and bounded resources. Its proposed starting limits (2 CPUs, 2 GB, 60 seconds, 100 commands, 10 MB of input rows and 1 MB back to the model) are **not** measured interactive app limits. Don't assume the deployed runtime implements every design goal or that a chat-oriented response format fits an interactive app.
@@ -128,7 +128,7 @@ Prefer one underlying command per operation shared by chat and the app. The SDK 
 | Ephemeral | Selected customer, open modal, zoom | Browser memory |
 | Personal | Saved filters, layout, bookmarks | Dipper-managed per-user preferences |
 | Shared operational | Notes, assignments, budgets, segment rules | Dipper-managed transactional tables, with Postgres as the leading candidate |
-| Analytical | Forecasts, historical membership, scenario snapshots | Selected outputs in a dedicated DuckLake or Snowflake schema |
+| Analytical | Forecasts, historical membership, scenario snapshots | Selected outputs in a dedicated DuckLake, MotherDuck or Snowflake schema |
 
 The recommendation is to make small interactive edits durable independently of warehouse compute. Notes and kanban updates need fast feedback, concurrent editing and conflict detection. A warehouse-only implementation is an alternative worth measuring, not a requirement. Avoid two writable sources of truth: start with operational records as authoritative and publish a one-way analytical copy with visible freshness and recovery status.
 
@@ -212,14 +212,14 @@ Build the full-page preview and publish loop, a broad curated runtime, governed 
 
 Prove managed warehouse publication, app-generated data in reporting, background computation, reviewed scheduled models and reusable audiences. Test a report on outreach and subsequent purchases. Decide how much of this belongs in the first release after the storage experiments; don't silently equate postponing reverse ETL with abandoning writeback.
 
-Longer term, explore templates, plugin-distributed apps, reusable components and functions, app-specific agent guidance and richer automation. A useful test is installing the same retention tool for another made-up Shopify brand and adapting it conversationally without carrying over the original records.
+Longer term, explore templates, apps that can be copied between brands, reusable components and functions, app-specific agent guidance and richer automation. A useful test is installing the same retention tool for another made-up Shopify brand and adapting it conversationally without carrying over the original records.
 
 ### Experiments before committing to the design
 
 1. **Browser runtime:** render a chart-heavy app with multiple dependencies. Check the preview and published version, compile errors, isolation from the host session, blocked external requests and unauthorized command attempts.
 2. **Python interaction:** measure cold and warm response times for a parameter change, result sizes, cancellation and simultaneous viewers. Decide what can feel interactive and what needs a background job.
 3. **Shared storage:** exercise simultaneous edits, role changes, draft isolation, adding a field, rolling back code and restoring records. Deliberately test the privileged-author/restricted-reader case.
-4. **Warehouse publication:** on approved synthetic environments, publish the same table to DuckLake and Snowflake, interrupt and rerun, compare counts and keys, check isolation and query the result from a report. Record costs and freshness. Keep live checks opt-in.
+4. **Warehouse publication:** on approved synthetic environments, publish the same table to DuckLake, MotherDuck and Snowflake, interrupt and rerun, compare counts and keys, check isolation and query the result from a report. Record costs and freshness. Keep live checks opt-in.
 5. **Later only:** simulate an audience destination, including removals and partial failure. This was part of the original exploration, not the v1 experiment list.
 
 ## Deferred context: audiences and Klaviyo

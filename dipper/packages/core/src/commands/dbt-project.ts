@@ -19,15 +19,15 @@ import {
 import { previewed, publishStep } from "../dbt/publish.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import { PROJECT_DRAFTS } from "../dbt/stored.ts";
-import { developerKept } from "../drafts/checks.ts";
-import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
+import type { DraftStep } from "../drafts/kind.ts";
 import { Replacements } from "../drafts/replacement.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, mustStillBe, replaced } from "../drafts/text-edit.ts";
 import { PREVIEWED, readDraft, summaryOf } from "../drafts/versioned.ts";
-import { CommandError } from "../errors.ts";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { CommandError, ifMissing } from "../errors.ts";
+import { repoText } from "../repo/files.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const READER = { name: "the dbt project's files", readCommand: "dbt.project.get" };
@@ -194,7 +194,7 @@ const projectPreview: DraftStep = {
 };
 
 /** The dbt project's own files, as the draft.* commands take their one draft. */
-export const dbtProjectKind: KeptKind = {
+export const dbtProjectKind: CheckedKind = {
   ...developerKept({
     approval: {
       guidance: PREVIEWED,

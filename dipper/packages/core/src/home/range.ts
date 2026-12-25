@@ -6,7 +6,7 @@ import { addDays, startOf, addUnits, type Weekday } from "../dates/calendar.ts";
 import { resolveComparison } from "../dates/compare.ts";
 import type { DateRangeValue } from "../dates/expression.ts";
 import { periodOf } from "@dipper/contracts";
-import type { HomeMetrics, HomeRange } from "../metrics/result.ts";
+import type { HomeMetrics, HomeRange } from "../model/metric-result.ts";
 
 const COMPARE = "previous_period";
 

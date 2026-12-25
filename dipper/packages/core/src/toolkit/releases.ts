@@ -3,7 +3,8 @@
 // refuses a version without a "## <version>" section there, so each release has one. A client may
 // pin "nightly" instead, which carries the changes under "## Unreleased" beyond the newest release.
 import { readFile } from "node:fs/promises";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import type { ConnectorsVersion, ToolkitRelease } from "./schema.ts";
 
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;

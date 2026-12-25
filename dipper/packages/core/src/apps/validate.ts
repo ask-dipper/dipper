@@ -16,7 +16,10 @@ import type { Weekday } from "../dates/calendar.ts";
 import { customMinutes, missingGranularity } from "../dates/grain.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
-import { reportEach, type Repo } from "../repo/validation.ts";
+import { reportEach, type Repo } from "../repo-validation.ts";
+import { publishedComponentProblems } from "./components/shared.ts";
+import { functionDatasets, publishedFunctionProblems } from "./function-datasets.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
 import {
   segmentOptions,
@@ -39,7 +42,10 @@ export async function validateApps(repo: Repo): Promise<FileReport[]> {
 export async function appCubeProblems(context: Context, app: App): Promise<string[]> {
   const { repoDir, cube, weekStart } = context;
   const names = accessNames(await readAccessFile(repoDir));
-  return cubeProblems(app, { repoDir, cube, weekStart, ...names }, lookupFor(cube));
+  const problems = await cubeProblems(app, { repoDir, cube, weekStart, ...names }, lookupFor(cube));
+  return functionDatasets(app).length > 0 && context.sandbox === undefined
+    ? [...problems, sandboxUnavailableError(context, "Function datasets").message]
+    : problems;
 }
 
 /** What the app checks read from Cube, each read once for all the apps they check. */
@@ -79,6 +85,8 @@ async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<strin
     ...problems,
     ...shared.problems,
     ...segments,
+    ...(await publishedFunctionProblems(app, repo.repoDir)),
+    ...(await publishedComponentProblems(app, repo.repoDir)),
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
     ...multiFactProblems(app, model, reach),

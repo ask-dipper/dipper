@@ -162,7 +162,10 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
   return undefined;
 }
 
-export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
+export function appRoutes(
+  session: Session,
+  chat?: Pick<ChatApi, "bundleShared" | "getAnswer" | "look">,
+): Route[] {
   return [
     page("/inbox", () => <InboxPage me={session.current ?? ""} />, "inbox"),
     page("/inbox/:id", ({ id }) => <InboxPage me={session.current ?? ""} open={id} />, "inbox"),

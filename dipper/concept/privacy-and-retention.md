@@ -51,6 +51,8 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | An MCP server's shared key or client secret, sealed | Until someone removes it or the server | Deleted |
 | A person's own settings for MCP servers' tools | Until the server is removed | Deleted |
 | What an MCP server's tools were sent and answered | With its conversation | As the conversation. The service keeps its own copy |
+| Finished [work](work.md), with its input and result | 365 days | Deleted by the retention pass |
+| The log of work: what was asked, who said yes, and how it ended | The contract term | A line is never changed. Its words are cleared when a person deletes what the work came from |
 | Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days. Any other provider an admin chooses: as long as that provider's terms say | Deleted by the provider |
 | Keys admins enter for AI providers and TypeSafe | Until an admin replaces or removes them ([below](#keys)) | Deleted |

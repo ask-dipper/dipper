@@ -7,7 +7,7 @@ import { vi } from "bun:test";
 import { ENCRYPTION, prepareSettings } from "./source-encryption.ts";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
-import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
+import { clientRepoWith, contextIn } from "./client-repo.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };

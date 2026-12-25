@@ -1,6 +1,6 @@
 // What the stores for MCP servers keep and forget. sql.stack.test.ts holds Postgres to the same.
 import { expect, it } from "bun:test";
-import { playMcpChoices, playMcpVault } from "../db/scenarios.ts";
+import { playMcpChoices, playMcpVault } from "../test/store-scenarios.ts";
 import { memoryMcpChoices } from "./choices.ts";
 import { memoryMcpVault } from "./vault.ts";
 

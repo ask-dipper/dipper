@@ -3,7 +3,7 @@ import { readTestStack } from "../config.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
-import { geoCubeText } from "../cubes/geo-file.ts";
+import { geoCubeText } from "../geo/geo-file.ts";
 import { planJoinIn } from "../cubes/join.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { cubesIn } from "../model/model.ts";

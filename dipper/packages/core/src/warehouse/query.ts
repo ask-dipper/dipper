@@ -7,11 +7,11 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withStandaloneCube } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 import { checkSelect } from "./select.ts";
-import { dbtSqlOf } from "./settings.ts";
+import { dbtSqlOf } from "../warehouse-settings.ts";
 import { snowflakeSelect } from "./snowflake-select.ts";
 import { probeCube } from "./tables.ts";
 
@@ -100,13 +100,16 @@ function cut(value: unknown): unknown {
 export async function queryWarehouse(context: Context, sql: string): Promise<Queried> {
   const checked = await checkedSql(context, sql);
   const n = `${CUBE}.dipper_n`;
-  const found = await withCubeDraft(context, probeCube(CUBE, checked, DIMENSIONS), async (cube) =>
-    loadAsEveryGroup(
-      context,
-      cube,
-      { dimensions: [n, `${CUBE}.dipper_row`], order: [[n, "asc"]], limit: MOST_ROWS + 1 },
-      (message) => `The warehouse couldn't run the query. ${message}`,
-    ),
+  const found = await withStandaloneCube(
+    context,
+    probeCube(CUBE, checked, DIMENSIONS),
+    async (cube) =>
+      loadAsEveryGroup(
+        context,
+        cube,
+        { dimensions: [n, `${CUBE}.dipper_row`], order: [[n, "asc"]], limit: MOST_ROWS + 1 },
+        (message) => `The warehouse couldn't run the query. ${message}`,
+      ),
   );
   const rows = found.rows.slice(0, MOST_ROWS).map((row) => {
     const values = Object.entries(unpack(row[`${CUBE}.dipper_row`]));

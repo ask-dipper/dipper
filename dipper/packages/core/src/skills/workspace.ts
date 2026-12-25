@@ -1,5 +1,5 @@
 import { parseDocument, stringify } from "yaml";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
 import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";

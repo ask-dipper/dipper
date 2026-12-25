@@ -1,6 +1,7 @@
 // Ask Dipper floats over the page or expands to fill it below the top bar.
 import {
   memo,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
@@ -356,6 +357,25 @@ const EntryRow = memo(function EntryRow({
 
 const NO_STEPS: readonly NextStep[] = [];
 
+/** How many rows a conversation opens with, enough to fill a tall window. */
+const FIRST_ROWS = 12;
+
+/**
+ * The rows to draw. A conversation opens at its end, so its latest rows show first, and the ones
+ * above them, out of sight, are drawn right after without holding up the page. A routine's runs are
+ * grouped and paged already, and need all of their rows.
+ */
+function useLatestFirst(entries: readonly TranscriptEntry[]): readonly TranscriptEntry[] {
+  const whole = useDeferredValue(true, false);
+  return useMemo(
+    () =>
+      whole || entries.some(({ row }) => row.kind === "divider")
+        ? entries
+        : entries.slice(-FIRST_ROWS),
+    [whole, entries],
+  );
+}
+
 function Transcript({ api, chat, rows }: TranscriptProps) {
   const { view, current } = chat;
   const rated = ratedRows(rows, view.running);
@@ -368,6 +388,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   );
   const entries = useMemo(() => keyedRows(rows, current), [rows, current]);
   const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));
+  const drawn = useLatestFirst(entries);
   const renderEntry = (entry: TranscriptEntry, quiet: boolean): ReactNode => (
     <EntryRow
       row={entry.row}
@@ -385,7 +406,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   );
   return (
     <ReplyScroller conversation={view.conversation}>
-      <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
+      <RoutineTranscriptBlocks conversation={current} entries={drawn} renderEntry={renderEntry} />
       {view.questions.map((open) => (
         <QuestionsForm
           key={open.id}
@@ -646,6 +667,9 @@ function Greeting({
   chat,
   starters = NO_STARTERS,
 }: Pick<ChatPanelProps, "workbook" | "chat" | "starters">) {
+  if (chat.view.opening === true) {
+    return <Opening />;
+  }
   if (workbook) {
     return <SheetWelcome />;
   }
@@ -656,6 +680,15 @@ function Greeting({
         chat.send({ text });
       }}
     />
+  );
+}
+
+/** A conversation on its way, in place of the greeting, which would say it is a new one. */
+function Opening(): ReactNode {
+  return (
+    <div className="min-h-0 flex-1">
+      <LoadingLine />
+    </div>
   );
 }
 
@@ -792,7 +825,7 @@ function ConversationColumn({
         activePlan={dockedPlan}
         onDismissPlan={dismissPlan}
         getRun={api.getRun}
-        empty={empty}
+        empty={empty && chat.view.opening !== true}
         about={about}
         expanded={expanded}
         hasPreview={hasPreview}

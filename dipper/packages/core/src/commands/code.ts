@@ -8,18 +8,11 @@ import Type from "typebox";
 import { asksFirst } from "../asks.ts";
 import { runsAlone } from "../chat-steps.ts";
 import { unreadVersion } from "./approvals.ts";
-import {
-  checkedCall,
-  defineCommand,
-  failure,
-  type Command,
-  type Commands,
-  type Context,
-  type Envelope,
-} from "../command.ts";
+import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
+import { checkedCall, failure, type Envelope } from "../kernel/command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { functionsUsedBy } from "../functions/library.ts";
+import { functionsUsedBy } from "../apps/functions.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
@@ -170,6 +163,7 @@ function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeRes
     printed,
     ...(answer === undefined ? {} : { answer }),
     ...(table === undefined ? {} : { table }),
+    ...(calls.some(({ command, ok }) => ok && command === "ai.ask") ? { ai: true } : {}),
     ...(shown.length === 0 ? {} : { shown }),
     calls: [...calls],
     ...(asks.length === 0 ? {} : { asks: [...asks] }),
@@ -186,7 +180,7 @@ const CodeInput = Type.Object(
 const MODULE =
   "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
 const RUN_LIMITS =
-  "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
+  "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn or for an AI answer, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 
 async function runScript(
   commands: Commands,

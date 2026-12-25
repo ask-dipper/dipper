@@ -59,6 +59,22 @@ const listedOf = (run: FakeRun, allowed: boolean) => ({
   tags: [],
 });
 
+const scheduleOf = (allowed: boolean) => ({
+  name: REFRESH.schedule,
+  pipelineName: REFRESH.job,
+  cronSchedule: "0 6 * * *",
+  executionTimezone: "America/New_York",
+  tags: [],
+  scheduleState: {
+    id: "schedule-state",
+    status: "RUNNING",
+    hasStartPermission: allowed,
+    hasStopPermission: allowed,
+    runs: [],
+  },
+  futureTicks: { results: [{ timestamp: STARTED_AT + 86_400 }] },
+});
+
 const jobOf = (runs: readonly FakeRun[], allowed: boolean) => ({
   __typename: "Pipeline",
   name: REFRESH.job,
@@ -66,22 +82,7 @@ const jobOf = (runs: readonly FakeRun[], allowed: boolean) => ({
   tags: [{ key: "analytics/startable", value: "true" }],
   runs: runs.map(summaryOf),
   sensors: [],
-  schedules: [
-    {
-      name: REFRESH.schedule,
-      cronSchedule: "0 6 * * *",
-      executionTimezone: "America/New_York",
-      tags: [],
-      scheduleState: {
-        id: "schedule-state",
-        status: "RUNNING",
-        hasStartPermission: allowed,
-        hasStopPermission: allowed,
-        runs: [],
-      },
-      futureTicks: { results: [{ timestamp: STARTED_AT + 86_400 }] },
-    },
-  ],
+  schedules: [scheduleOf(allowed)],
   solidHandles: [],
 });
 
@@ -91,6 +92,7 @@ function repositoriesOf(job: ReturnType<typeof jobOf>) {
     location: { name: "customer" },
     partitionSets: [],
     pipelines: [job],
+    schedules: job.schedules,
   };
   return { repositoriesOrError: { __typename: "RepositoryConnection", nodes: [repository] } };
 }
@@ -121,7 +123,13 @@ const listOf = (runs: readonly FakeRun[], allowed: boolean) => ({
   results: runs.map((run) => listedOf(run, allowed)),
 });
 
-type Answers = Readonly<Record<string, (id: unknown) => unknown>>;
+type Variables = Readonly<Record<string, unknown>>;
+
+/** No runs for each lookup asked for at once: the lists above have them all. */
+const noneOfEach = (variables: Variables) =>
+  Object.fromEntries(Object.keys(variables).map((name) => [name, listOf([], true)]));
+
+type Answers = Readonly<Record<string, (variables: Variables) => unknown>>;
 
 /** What it answers each request with, by the name Dipper gives the request. */
 function answersFor(runs: FakeRun[], allowed: boolean): Answers {
@@ -136,17 +144,15 @@ function answersFor(runs: FakeRun[], allowed: boolean): Answers {
     Off: () => ({ switched: REFUSED }),
     Cancel: () => ({ terminateRun: REFUSED }),
     Flight: () => ({ flight: listOf(running(), allowed), instance: { runQueueConfig: null } }),
-    Usual: () => ({ succeeded: { __typename: "Runs", results: [] } }),
+    RunsOfEach: noneOfEach,
     Window: () => ({ runsOrError: listOf(runs, allowed) }),
-    Run: (id) => runById(runs, id, allowed),
-    RunStatus: (id) => runById(runs, id, allowed),
+    Run: ({ id }) => runById(runs, id, allowed),
+    RunStatus: ({ id }) => runById(runs, id, allowed),
   };
 }
 
-const idIn = (variables: unknown): unknown =>
-  typeof variables === "object" && variables !== null && "id" in variables
-    ? variables.id
-    : undefined;
+const asVariables = (variables: unknown): Variables =>
+  typeof variables === "object" && variables !== null ? { ...variables } : {};
 
 export async function startOnlyDagster({
   claimsAll = false,
@@ -161,7 +167,7 @@ export async function startOnlyDagster({
       mutations.push(name);
     }
     const answer = answers[name];
-    return answer === undefined ? undefined : { body: { data: answer(idIn(variables)) } };
+    return answer === undefined ? undefined : { body: { data: answer(asVariables(variables)) } };
   };
   return {
     url: fake.url,

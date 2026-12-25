@@ -81,6 +81,19 @@ async function trend(card: DataComponent, reads: Reads) {
   };
 }
 
+/** What a KPI's own comparison holds, which overrides any date comparison on its dataset. */
+async function comparedWith(card: DataComponent, run: Reads["run"]) {
+  const compare = compareSource(card);
+  if (compare === undefined) {
+    return undefined;
+  }
+  const prior = "dataset" in compare ? await run(compare.dataset) : undefined;
+  return {
+    baseline: comparedValue(compare, prior?.current.rows ?? []),
+    analysis: prior?.analysis,
+  };
+}
+
 async function cardData(card: DataComponent, reads: Reads) {
   const { run } = reads;
   const result = await run(card.dataset);
@@ -89,9 +102,7 @@ async function cardData(card: DataComponent, reads: Reads) {
     ({ name }) => shown.includes(name),
   );
   const fields = columns.map(({ name }) => name);
-  const compare = compareSource(card);
-  const prior = compare && "dataset" in compare ? await run(compare.dataset) : undefined;
-  const baseline = compare ? comparedValue(compare, prior?.current.rows ?? []) : undefined;
+  const compare = await comparedWith(card, run);
   const sample = kpi.is(card) ? { limit: 1 } : reads;
   return {
     id: card.id,
@@ -103,11 +114,12 @@ async function cardData(card: DataComponent, reads: Reads) {
       format: numberFormatOf(card, name) ?? format,
     })),
     current: period(result.current, fields, sample),
-    baseline,
+    baseline: compare?.baseline,
     trend: await trend(card, reads),
     comparison:
       compare || !result.comparison ? undefined : period(result.comparison, fields, sample),
     note: result.note,
+    analysis: result.analysis ?? compare?.analysis,
   };
 }
 
@@ -116,10 +128,10 @@ export async function summaryData(
   view: SummaryView,
   asOf: string | null,
 ): Promise<{ data: string; fingerprint: string; covered: boolean }> {
-  const { app, inputs, sources } = view;
+  const { app, inputs, sources, draft } = view;
   const read = afterCoverage(ctx, asOf);
   const reads: Reads = {
-    run: datasetRunner(read.context, { app, inputs }),
+    run: datasetRunner(read.context, { app, inputs, draft }),
     split: async (dataset) => runSparkline(read.context, { app, inputs, dataset }),
     limit: Math.max(1, Math.floor(200 / sources.length)),
     overflow: createHash("sha256"),

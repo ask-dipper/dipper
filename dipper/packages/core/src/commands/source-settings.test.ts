@@ -9,7 +9,7 @@ import { git } from "../repo/git.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { contractWithSheets, setUp } from "../test/sources.ts";
-import { contextIn, logOf } from "./client-repo.ts";
+import { contextIn, logOf } from "../test/client-repo.ts";
 
 const COLUMNS = [
   "table_catalog",

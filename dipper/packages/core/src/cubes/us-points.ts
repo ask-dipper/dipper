@@ -1,7 +1,7 @@
 // Conservative interiors certified against full TIGER/Line polygons by scripts/us_points.py.
 // No geospatial extension, warehouse writes, outbound calls or raw point members.
 import { readFileSync } from "node:fs";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { quotedName } from "../warehouse/sql-text.ts";
 
 interface Pair {

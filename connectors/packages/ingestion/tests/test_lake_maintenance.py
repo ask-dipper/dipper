@@ -9,6 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from analytics_ingestion.kit.lake_maintenance import (
     CATALOG_TABLES,
+    Keep,
     Maintained,
     Vacuumed,
     expire_snapshots,
@@ -68,7 +69,7 @@ def test_snapshots_inside_the_time_travel_window_stay(tmp_path: Path) -> None:
     before, files = _snapshots(pipeline), _files(tmp_path)
 
     done = maintain(
-        pipeline.destination, 7, datetime.now(UTC) + timedelta(days=6), SETTLE
+        pipeline.destination, Keep(7, SETTLE), datetime.now(UTC) + timedelta(days=6)
     )
 
     assert done == Maintained(snapshots=0, files=0, orphans=0)
@@ -81,7 +82,7 @@ def test_older_snapshots_expire_and_their_files_are_deleted(tmp_path: Path) -> N
     before, files = _snapshots(pipeline), _files(tmp_path)
 
     done = maintain(
-        pipeline.destination, 7, datetime.now(UTC) + timedelta(days=8), SETTLE
+        pipeline.destination, Keep(7, SETTLE), datetime.now(UTC) + timedelta(days=8)
     )
 
     assert _snapshots(pipeline) == 1, "the current snapshot always stays"
@@ -98,7 +99,7 @@ def test_the_lake_as_it_was_a_window_ago_still_reads(tmp_path: Path) -> None:
     # The window starts between two commits.
     start = times[middle] + (times[middle + 1] - times[middle]) / 2
 
-    done = maintain(pipeline.destination, 7, start + timedelta(days=7), SETTLE)
+    done = maintain(pipeline.destination, Keep(7, SETTLE), start + timedelta(days=7))
 
     assert _snapshot_times(pipeline) == times[middle:], (
         "the newest snapshot at or before the window's start stays"
@@ -119,7 +120,7 @@ def test_a_file_no_snapshot_lists_is_deleted_once_no_run_can_be_writing_it(
     ).timestamp()
     os.utime(old, (an_hour_past_settling, an_hour_past_settling))
 
-    done = maintain(pipeline.destination, 7, datetime.now(UTC), SETTLE)
+    done = maintain(pipeline.destination, Keep(7, SETTLE), datetime.now(UTC))
 
     assert done.orphans == 1
     assert not old.exists()

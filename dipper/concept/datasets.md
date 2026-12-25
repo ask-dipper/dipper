@@ -35,6 +35,30 @@ SQL over upstream datasets, run in DuckDB, so every surface computes the same nu
 - Their calculations are app-local.
 - Native DuckDB (`@duckdb/node-api`) runs each derived query in its own in-memory database with no storage keys, `enable_external_access = false`, and `lock_configuration = true`. The SQL can't read files on the server, fetch URLs, or turn those settings back off. It stops after 30 seconds and returns at most 10,000 rows.
 
+## Function datasets
+
+A dataset can also be the rows of a saved [Python function](functions.md), such as a six-week forecast beside weekly sales. It follows the page's filters and stays up to date like any other.
+
+```yaml
+datasets:
+  weekly:
+    measures: [orders.net_revenue]
+    timeDimension: { dimension: orders.ordered_at, granularity: week, dateRange: $range }
+  forecast:
+    source: function
+    function: workspace.forecast
+    tables: { data: weekly }
+    params: { value: orders.net_revenue, time: orders.ordered_at.week, weeks: $horizon }
+```
+
+`tables` gives each table argument a dataset declared above. `params` gives the other arguments, where a whole value may be an input. An input with no value is left out, so the function's own default holds. `table` picks one when the function returns several. `compare: true` works as for SQL.
+
+- **It never queries Cube itself.** Access, filters, and dates keep one path. A function that reads for itself with `dipper.query` or `dipper.call` is refused, and so is one that isn't published. An app's draft may use function drafts its reader can see.
+- **It gets rows as `function.run` reads them:** every row up to 200,000, masked the same way, with no added zeros, no unfinished periods, and a refusal for a missing one ([time series](functions.md#time-series)). That holds when SQL sits in between too, though the page's own copy of that SQL keeps its zeros and its unfinished week.
+- **Its rows are Analysis, never governed,** and so are those of SQL over them. The card says so in its title bar, which opens the function's warnings, as do AI summaries, `dataset.run`, `app.check`, and the CSV's file name. A card pinned to Home keeps the label. A Home badge and a number inside a document's text have no room for it, so neither may read one.
+- **An app has at most 8,** so what one page starts fits in one person's line. Opening a page with rows and arguments that already ran starts nothing ([a run](functions.md#a-run)).
+- **It needs the [code sandbox](sandbox.md).** Without one, the app can't be published.
+
 ## Inputs
 
 An input’s default is shared. A required input needs a saved value and cannot be cleared. A locked input uses its saved value, not an override from a link, hub, query or export. Neither setting grants access to data. A conflicting hub binding does not replace a protected input.

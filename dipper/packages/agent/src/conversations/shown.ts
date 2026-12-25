@@ -1,12 +1,13 @@
 // What the chat shows of a successful call's result, read back out of the tool result's text
-// blocks (command-runtime/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
+// blocks (content/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
 // (history.ts) both read it here, so they always show the same things:
-// - what a function worked out (function.run);
+// - what a function worked out (function.run), or an AI model filled in (ai.ask);
 // - a chart or table the agent showed as an answer (concept/chat.md#answers);
 // - a query.run result (concept/chat.md#numbers): the rows a number tag in the agent's text points
 //   into, under the name the result's label gave it, so the chat can check each quoted number
 //   against the stored value and show where it came from.
 import {
+  AI_NOTE,
   FunctionResult,
   Answer,
   CodeResult,
@@ -19,13 +20,8 @@ import {
   type ChatStep,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
-import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
-import {
-  resultNameIn,
-  shownName,
-  tableKindOf,
-  type TableKind,
-} from "../command-runtime/result-label.ts";
+import { CODE_RUN, PLAN, QUERY } from "../content/command-names.ts";
+import { resultNameIn, shownName, tableKindOf, type TableKind } from "../content/result-label.ts";
 import { fits, resultIn } from "../content/blocks.ts";
 import {
   Plan,
@@ -91,7 +87,12 @@ function codeTable(blocks: readonly string[], shown?: number): ChartResult | und
     const query = run?.shown?.[shown - 1];
     return query === undefined ? undefined : { table: query.result, asOf: query.asOf };
   }
-  return run?.table === undefined ? undefined : { table: { ...run.table, truncated: false } };
+  return run?.table === undefined
+    ? undefined
+    : {
+        table: { ...run.table, truncated: false },
+        ...(run.ai === true ? { note: AI_NOTE } : {}),
+      };
 }
 
 /** A function's nth table, or its first. */

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
-import { parseDbtFile } from "./declarations.ts";
+import { parseDbtFile } from "../marts/declarations.ts";
 import { projectFiles, YAML } from "../marts/dbt.ts";
 import { CommandError } from "../errors.ts";
 import type { Watched } from "./snapshot.ts";

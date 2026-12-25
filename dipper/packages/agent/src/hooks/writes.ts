@@ -17,7 +17,7 @@ import {
   grantMatches,
   mayRun,
   type Command,
-  type Routine,
+  type StoredRoutine,
   type RunAsk,
   fieldsOf,
 } from "@dipper/core";
@@ -38,7 +38,7 @@ import {
   type Runtime,
   type WritePreview,
 } from "../runtime.ts";
-import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import { CODE_RUN, inputOf, sourceOf } from "../content/command-names.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
 
@@ -122,7 +122,7 @@ function writeOpenSpec(
   key: CommandCall,
   input: unknown,
   shown: WritePreview,
-  routine: Routine | undefined,
+  routine: StoredRoutine | undefined,
 ): WriteSpec | { block: string } {
   if (shown.refusal !== undefined) {
     return { block: shown.refusal };

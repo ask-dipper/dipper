@@ -5,9 +5,10 @@
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Value } from "typebox/value";
-import { COVERAGE_COLUMNS, COVERAGE_RELATION } from "../cubes/coverage-file.ts";
+import { COVERAGE_COLUMNS } from "../cubes/coverage-file.ts";
+import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { startables } from "../dagster/jobs.ts";
-import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
+import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
 import { intervalOf, minutesBetween } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
@@ -19,12 +20,13 @@ import {
   TRIM_JOB,
   TRIM_REPORT_STEP,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
-import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
+import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { canMoveLake, readLibrary, type SourceSetup, trimWarnings } from "../sources/library.ts";
-import { runsAt } from "../sources/schedule-observation.ts";
+import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
+import type { SourceSetup } from "../config.ts";
+import { runsAt } from "../loads/schedule-observation.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
 import { Published, type Settings } from "./contract-published.ts";
@@ -117,41 +119,41 @@ function jobProblems(contract: Published, named: readonly string[]): string[] {
 function tagProblems({ startable_jobs: job, schedule_tags: schedule }: Published): string[] {
   const tagsOf = (tags: Readonly<Record<string, string>>) =>
     Object.entries(tags).map(([key, value]) => ({ key, value }));
-  const [found] = startables([
-    {
-      name: "repository",
-      location: { name: "location" },
-      partitionSets: [],
-      pipelines: [
-        {
-          name: "orders_load",
-          tags: tagsOf({ ...job.tag, [job.role_tag]: "load", [job.dataset_tag]: "raw_orders" }),
-          runs: [],
-          solidHandles: [],
-          schedules: [
-            {
-              name: "orders_refresh_schedule",
-              cronSchedule: "0 * * * *",
-              tags: tagsOf({
-                [schedule.role]: "refresh",
-                [schedule.setting]: "sources.orders.schedule.refresh",
-                [schedule.cadences]: "hourly daily",
-                [schedule.time_setting]: "sources.orders.schedule.at",
-                [schedule.calendar]: "{}",
-              }),
-              scheduleState: {
-                id: "id",
-                status: "STOPPED",
-                hasStartPermission: true,
-                hasStopPermission: true,
-              },
-              futureTicks: { results: [] },
-            },
-          ],
+  const name = "orders_load";
+  const repository = {
+    name: "repository",
+    location: { name: "location" },
+    partitionSets: [],
+    pipelines: [
+      {
+        name,
+        tags: tagsOf({ ...job.tag, [job.role_tag]: "load", [job.dataset_tag]: "raw_orders" }),
+        solidHandles: [],
+      },
+    ],
+    schedules: [
+      {
+        name: "orders_refresh_schedule",
+        pipelineName: name,
+        cronSchedule: "0 * * * *",
+        tags: tagsOf({
+          [schedule.role]: "refresh",
+          [schedule.setting]: "sources.orders.schedule.refresh",
+          [schedule.cadences]: "hourly daily",
+          [schedule.time_setting]: "sources.orders.schedule.at",
+          [schedule.calendar]: "{}",
+        }),
+        scheduleState: {
+          id: "id",
+          status: "STOPPED",
+          hasStartPermission: true,
+          hasStopPermission: true,
         },
-      ],
-    },
-  ]);
+        futureTicks: { results: [] },
+      },
+    ],
+  };
+  const [found] = startables([repository], () => []);
   if (found === undefined) {
     return [`Dipper doesn't know the tag of a startable job, ${Object.keys(job.tag).join(", ")}.`];
   }

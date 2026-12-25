@@ -3,23 +3,55 @@
 // packages/agent/src/chat/conversation-commands.test.ts.
 import { expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
-import type { Context, Surface } from "../command.ts";
+import type { ConversationDetail } from "../chat/conversation-schema.ts";
+import type { Conversations } from "../chat/conversations.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
+import { withRuns } from "../routines/history.ts";
+import { memoryWork } from "../work/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
-import { ACCESS } from "./client-repo.ts";
+import { ACCESS } from "../test/client-repo.ts";
 
 function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Context {
   return testContext({
     person: findPerson(ACCESS, email),
     cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
     repoDir: "fixtures/client",
-    routines: memoryRoutines(),
+    routines: withRuns(memoryRoutines(), memoryWork()),
     ...parts,
   });
 }
+
+const unexpected = (): never => {
+  throw new Error("The test didn't expect this call.");
+};
+
+/** A server's conversations, which only reads this one. */
+const holding = (detail: ConversationDetail): Conversations => ({
+  offReason: () => undefined,
+  get: async () => Promise.resolve(detail),
+  list: unexpected,
+  create: unexpected,
+  send: unexpected,
+  settled: unexpected,
+  answer: unexpected,
+  withdraw: unexpected,
+  abort: unexpected,
+  read: unexpected,
+  remove: unexpected,
+  setSpeed: unexpected,
+  setThinking: unexpected,
+  setApproval: unexpected,
+  image: unexpected,
+  speeds: unexpected,
+  thinking: unexpected,
+  approvals: unexpected,
+  seesImages: unexpected,
+});
 
 const chatting = commands.filter(
   ({ name }) => name.startsWith("conversation.") || name === "routine.grant.add",
@@ -49,6 +81,39 @@ it("says it needs the running web server where there is none", async () => {
   const error = await errorOf("conversation.list", {}, contextOf());
   expect(error?.code).toBe("not_set_up");
   expect(error?.message).toContain("running web server");
+});
+
+it("leaves out the rows no answer quotes only when asked to", async () => {
+  const rows = [{ "orders.count": 1 }, { "orders.count": 2 }];
+  const columns = [{ name: "orders.count", title: "Orders", type: "number" as const }];
+  const detail: ConversationDetail = {
+    id: "1",
+    title: "Orders",
+    createdAt: "2026-11-06T19:00:00.000Z",
+    updatedAt: "2026-11-06T19:00:00.000Z",
+    unread: false,
+    questions: [],
+    history: [
+      { type: "person", text: "Orders?" },
+      {
+        type: "tool_result",
+        callId: "a",
+        ok: true,
+        query: { name: "q1", columns, rows, asOf: null },
+      },
+      { type: "agent", text: "[1](value:q1/0/orders.count)" },
+      { type: "person", text: "Thanks" },
+    ],
+  };
+  const context = contextOf({ conversations: holding(detail) });
+  const rowsFor = async (input: object) =>
+    runCommand("conversation.get", { conversation: "1", ...input }, context);
+  expect(await rowsFor({})).toMatchObject({
+    result: { history: [{}, { query: { rows } }, {}, {}] },
+  });
+  expect(await rowsFor({ quoted_rows: true })).toMatchObject({
+    result: { history: [{}, { query: { rows: rows.slice(0, 1) } }, {}, {}] },
+  });
 });
 
 it("refuses a personal API token and a render token", async () => {
@@ -92,7 +157,7 @@ const grantsOf = async (context: Context, id: string): Promise<Routine["grants"]
   (await context.routines?.get(id))?.grants ?? [];
 
 it("adds one standing permission, for its owner alone", async () => {
-  const routines = memoryRoutines();
+  const routines = withRuns(memoryRoutines(), memoryWork());
   const context = contextOf({ routines });
   const id = await recurring(context);
   const grant = { id, command: "app.publish", input: { app: "sales" } };

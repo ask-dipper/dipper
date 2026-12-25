@@ -20,7 +20,7 @@ import {
   type HomeTile,
 } from "./layout.ts";
 import { numbers, shortcuts } from "./references.ts";
-import { HOME_METRICS } from "../metrics/result.ts";
+import { HOME_METRICS } from "../model/metric-result.ts";
 import { CommandError } from "../errors.ts";
 
 function refuse(message: string): never {

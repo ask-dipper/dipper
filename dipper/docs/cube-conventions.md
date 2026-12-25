@@ -29,7 +29,7 @@ Dipper calls Cube's REST API and signs each request with Cube's API secret. The 
   ```
 
 - **Reload when the model changes.** Cube compiles the model once and keeps it. Dipper adds metrics to the model's files while Cube runs ([below](#metrics-added-from-dipper)), so the configuration must tell Cube when a file changed. Cube calls `schemaVersion` on each request and compiles again when its answer differs. Cube must read the folder Dipper writes: the `model/` of the client repo, not a copy of it.
-- **Drafts.** Before Dipper adds a metric, Cube runs it from a draft, so a metric that doesn't compile never reaches the model everyone queries. Dipper writes the changed cube file into a folder named by an id, inside the `cube-drafts` folder of its data folder, and signs its request with that id as `draft` in the security context. The stack mounts `cube-drafts` at `/cube/conf/drafts`, read-only. For a request that names a draft, the configuration must give Cube the model's files with the draft's laid over them (`repositoryFactory`), compile it apart from the live model (`contextToAppId`), and count the draft's files in `schemaVersion`. A draft someone saved is named for what it holds and stays for an hour after its last use, so a publish reuses the model Cube compiled for the preview. One Cube runs once has a random id and is removed right after.
+- **Drafts.** Before Dipper adds a metric, Cube runs it from a draft, so a metric that doesn't compile never reaches the model everyone queries. Dipper writes the changed cube file into a folder named by an id, inside the `cube-drafts` folder of its data folder, and signs its request with that id as `draft` in the security context. The stack mounts `cube-drafts` at `/cube/conf/drafts`, read-only. For a request that names a draft, the configuration must give Cube the model's files with the draft's laid over them (`repositoryFactory`), compile it apart from the live model (`contextToAppId`), and count the draft's files in `schemaVersion`. A draft someone saved is named for what it holds and stays for an hour after its last use, so a publish reuses the model Cube compiled for the preview. One Cube runs once has a random id and is removed right after. A look at the warehouse, such as `warehouse.query`, reads nothing of the model, so its id starts with `standalone-` and Cube gets the draft's files alone. Compiling the whole model for each look would take a second or more.
 
   Dipper ships all three, with the reload, as one file, [`stack/cube/dipper.js`](../stack/cube/dipper.js), which the stack mounts at `/stack/cube/dipper.js`. Spread it into the exported settings, with the folder Cube reads the model from:
 
@@ -412,7 +412,7 @@ For January 2026 grouped by `shift_view.day` by month, the result is 23 current 
 
 ## Coverage
 
-A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using cached results for either when reporting a time. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
+A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using Cube's cached results for either when reporting a time. On DuckLake a [repeated query](#repeated-queries) can still skip the lake's files. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
 
 ```yaml
 # model/cubes/coverage.yml
@@ -457,6 +457,15 @@ A function's time series cannot use the report's publication time to decide whic
 | New inputs through 10:00 and 09:50, build delayed then failed before replacing orders | 12 | 08:40 |
 | Retry succeeds while another load advances both inputs by an hour | 21 | 09:50 |
 | Refund evidence missing | Allowed rows | Unknown |
+
+## Repeated queries
+
+Dashboards ask the same questions again and again, and most tables change a few times a day. What an unchanged question costs depends on the warehouse:
+
+- **DuckLake.** [`stack/cube/lake-results.js`](../stack/cube/lake-results.js) keeps the rows each query returned, in Cube's memory, and answers the same SQL with them until a table it reads changes. Every query first asks the lake's catalog what changed since the last one, so a kept answer is never older than the question, and coverage dates it as it would a new one. It follows views to their tables. A query always runs when its answer can change by itself, as with `now()` or `random()`, or when it reads anything outside the lake. After a catalog change it doesn't know, everything is read again. `dipper.lakeDriver()` turns it on. A `cube.js` that attaches the lake by itself runs every query.
+- **Snowflake.** Snowflake keeps results itself, for a day, and [decides when to use them](https://docs.snowflake.com/en/user-guide/querying-persisted-results). It runs a query again when the SQL calls a function such as `current_timestamp()`, so keep those out of cubes.
+
+A small statement can wake a warehouse that bills by the second. Cube therefore reads its own clock to tell when a cached result is due (`CUBEJS_REFRESH_KEY_LOCAL_TIME`), and the stack stops asking `DIPPER_READY_QUERY` once it has passed.
 
 ## Personal data
 

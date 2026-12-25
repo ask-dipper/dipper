@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { withCubeBatch } from "./hooks/cube-batch.ts";
 import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
-import { labeled } from "./command-runtime/result-label.ts";
+import { labeled } from "./content/result-label.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
 import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
 import { askBatch, checkWrite } from "./hooks/writes.ts";

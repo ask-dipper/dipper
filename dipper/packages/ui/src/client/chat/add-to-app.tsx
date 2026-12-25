@@ -2,7 +2,15 @@
 // one, copies the answer's dataset and component into that app's draft, and opens the draft with
 // the new component highlighted. It isn't called pinning, which is for apps on the home page.
 import { Problem } from "../states/problem.tsx";
-import { ANSWER, boundOf, readsDataset, type AnswerParts } from "@dipper/core/browser";
+import {
+  ANSWER,
+  boundOf,
+  custom,
+  isDerived,
+  readsDataset,
+  type AnswerParts,
+  type Component,
+} from "@dipper/core/browser";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
@@ -14,19 +22,27 @@ import type { AddTo } from "../api.ts";
 import type { AddToApp, EditableApp } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
+/** The component as an answer has it, or undefined for one an answer can't be. */
+function answerIn(component: Component): AnswerParts["component"] | undefined {
+  if (custom.is(component)) {
+    return custom.answerOf(component);
+  }
+  return readsDataset(component) ? boundOf(component).answer : undefined;
+}
+
 /** The answer's inputs, dataset, and component, which Add to app copies. */
 export function partsOf(answer: ShownAnswer): AnswerParts | undefined {
   const { inputs, datasets, layout } = answer.app;
   const dataset = datasets?.[ANSWER];
   const fill = Array.isArray(layout) ? undefined : layout.fill;
   // An answer's dataset is a Cube dataset: answer.show takes no other kind yet.
-  if (dataset === undefined || dataset.source === "derived") {
+  if (dataset === undefined || isDerived(dataset)) {
     return undefined;
   }
-  if (fill === undefined || !readsDataset(fill)) {
-    return undefined;
-  }
-  return { ...(inputs === undefined ? {} : { inputs }), dataset, component: boundOf(fill).answer };
+  const component = fill === undefined ? undefined : answerIn(fill);
+  return component === undefined
+    ? undefined
+    : { ...(inputs === undefined ? {} : { inputs }), dataset, component };
 }
 
 interface PickerProps {

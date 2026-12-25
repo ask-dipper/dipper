@@ -1,12 +1,12 @@
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { clientRepo } from "../commands/client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import type { RoutineRunOptions } from "../routines/runner.ts";
-import { runDueRoutines } from "../routines/scheduler.ts";
 import { RoutineView } from "../routines/schema.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { answer } from "../test/result.ts";
 import { InboxItem } from "./schema.ts";
 
@@ -22,30 +22,14 @@ async function setup() {
     sam = as("sam"),
     omar = as("omar");
   const calls: RoutineRunOptions[] = [];
+  const runner = fakeRunner();
   const pass = async () =>
-    runDueRoutines({
-      store: stores.routines,
-      report,
-      contextOf: async () => Promise.resolve(maya),
-      settings: async () => Promise.resolve({ timezone: maya.timezone }),
-      now: maya.now,
-      runner: {
-        createConversation: async () => Promise.resolve("chat"),
-        hasConversation: async () => Promise.resolve(true),
-        start: async (routine, options) => {
-          expect(routine.owner).toBe("maya@acme.com");
-          calls.push(options);
-          return Promise.resolve({
-            conversation: "owned",
-            settled: Promise.resolve({
-              outcome: "ran" as const,
-              conversation: "owned",
-              costUsd: 0.02,
-              summary: "Checked",
-              error: null,
-            }),
-          });
-        },
+    dueRoutines(maya, {
+      ...runner,
+      start: async (routine, options) => {
+        expect(routine.owner).toBe("maya@acme.com");
+        calls.push(options);
+        return runner.start(routine, options);
       },
     });
   const create = async () =>

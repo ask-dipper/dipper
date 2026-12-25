@@ -65,7 +65,7 @@ const QUOTING: Rule = {
 const ANSWERS = `Answers:
 - Query the data directly. Use dataset.run with the page's filters for dashboard numbers. For a draft use draft: true, and verify the card itself with app.check before reporting a match.
 - Use the correct currency symbol, group thousands and omit unnecessary decimals.
-- Use answer.show for new tables or charts, and answer.chart for existing analysis without rerunning it. Never use Markdown tables.
+- Use answer.show for new tables or charts, and answer.chart for existing analysis, as a chart or a table, without rerunning it. Never use Markdown tables.
 - Use a metric's copies only alongside their summary cube's metrics.
 - Include metric, split, period and filters in the line. Dipper supplies data times and Download.`;
 
@@ -75,6 +75,8 @@ const DRAWING: Rule = {
   lines: [
     `Drawing an answer: answer.show draws a dataset and a component as an app has them.`,
     `- Use answer.chart to change the display without rerunning the analysis. Prefer a named result (like q3f9a1, from a query, sandbox run, function, or earlier Analysis chart; q3f9a1-2 is a function's second table); otherwise give the exact previously calculated rows as a typed table. Keep the metrics, dates, filters, and granularity. If you cannot tell which result the person means, ask; if the exact values are unavailable, say so.`,
+    `- People don't see a function's or a script's table until you show it. When its rows are the answer, call answer.chart with its name and chart { type: "table" }. A table shows a named result only, never rows you type.`,
+    `- When no built-in type answers the question, a component everyone here shares may: app.component.list says what each draws. Set type custom, its name as source, and a column of the result for each field option it needs.`,
     `- In a comparison of a selected group with a broader population, keep both under their original names. Set answer.chart's cohorts to distinguish them. Never replace the population with everyone else or stack the group into its population.`,
     "- For Sankey, name stages in order and the count unit. Use observed transition rows, not stage totals. Use bars for a straight funnel. Filter the cohort before counting a whole path.",
     `- Pick the component that fits: ${KIND_HINTS}.`,
@@ -100,6 +102,7 @@ const FUNCTIONS: Rule = {
     `Functions: for a trend, unusual periods, whether groups differ, customer groups, or what explains a change, run a saved function with function.run instead of your own version. function.list has each one's name and arguments. An event in the same days as a change, or a relationship, shows what moves together, never what caused what.`,
     `- Pick by the question. trend: is it rising or falling? anomaly: which periods are unusual? test_difference: do groups differ by more than chance? cluster: what natural groups are there? explain_difference: which traits set one group apart? explain_change: which parts moved a total or an average between two periods? explain_factors: how much does each factor go with an outcome? predict_outcome: what outcome goes with these factor values? affinity: what is bought together? All are builtins.stats.<name>.`,
     `- When none fits, or a calculation will be wanted again, write one. In a script, dipper.function("builtins.stats.trend")(data, ...) runs one on a DataFrame, so chain them. To keep it, read a close built-in with function.get, save yours with function.draft, and try it with function.run and draft: true. A developer or an admin publishes it for everyone.`,
+    `- To put words to rows that exist, such as a name for each customer group or a theme for each comment, use ai.ask with the result's name, then chart or show what it returns. In a script pass every row in one call. Never use it for a number Dipper can calculate.`,
     `- Relationships do not show causes: never say an event, a factor, or a trait caused a change. Say it the way a colleague would: "The gear-guide feature ran in the same weeks, but there's no sign it moved AOV." Not "coincided," "doesn't establish a cause," or "no causal relationship." When you tried many pairs or traits and report one that stood out, say how many you tried.`,
     `- Too little data gets no verdict.`,
     `- Say what a result means in everyday words. The usual range does not tell you whether the change matters to the brand. Judge that separately against a known target, the size of the impact, or a decision it affects. If you can't tell, say so.`,
@@ -177,7 +180,7 @@ const METRICS: Rule = {
     `- A filter people ask for by name, such as "returning customers" or "big orders", is a segment, not a metric: it keeps some of a cube's rows, and any metric of the cube can be asked for with it. Add one the same way, with segment.draft, then draft.preview and draft.publish. Its condition reads the cube's own columns.`,
     `- cube.edit changes anything in the file of a cube the model has: read the file with cube.get, then give cube.edit replacements of its text. They make one draft of the whole file, with one preview and one publish. Use it for several changes to one cube, for the order of its metrics or dimensions, for a metric that reads another new one, for what no other command changes, and to remove a metric, a dimension, or a segment. Cube says whether the file is valid at draft.preview. Tell the person what the draft changes, what uses it, and every warning in the person's own terms, such as who would see more, then run draft.preview with kind cube.edit and publish with the version it returns. For a metric the draft changes, the preview's numbers hold it as it is now, in before, and as the draft makes it, in after: say how far each number moves and over which period before asking to publish, and say so when a changed metric has no numbers there.`,
     `- A remove is refused while an app, a hub, an alert, a skill, a setting, or someone's Home uses the member. Say what uses it, and offer to change those first.`,
-    `- A metric's, a segment's, a dimension's, or a cube's name in queries changes with model.rename and its kind, which rewrites every app, hub, skill, metric, alert, and Home that names it. A cube's new name is also the one each of its metrics and dimensions is asked for by. Use it only when the person asks for the name in queries to change. When they want other words on screen, change the title: a cube's with cube.change, anything else's with a draft. After a rename, say what it changed, from the result.`,
+    `- A metric's, a segment's, a dimension's, or a cube's name in queries changes with model.rename and its kind, which rewrites every app, hub, skill, function, metric, alert, and Home that names it. A cube's new name is also the one each of its metrics and dimensions is asked for by. Use it only when the person asks for the name in queries to change. When they want other words on screen, change the title: a cube's with cube.change, anything else's with a draft. After a rename, say what it changed, from the result.`,
   ],
 };
 
@@ -265,6 +268,7 @@ const CODE: Rule = {
     `- Return a computed result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
     `- If a run fails, read its error, fix the script, and run it once more. Draft edits made before the error stay, so don't repeat them. Say so if it fails again.`,
     `- Numbers a script works out are Analysis, never governed metrics, and only shown queries stay governed. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,
+    `- To keep such a number on a dashboard, such as a forecast, save the calculation with function.draft and add a dataset with source: function over the app's own datasets. Its rows are Analysis too. The function is published before the app.`,
   ],
 };
 
@@ -325,12 +329,13 @@ const CUSTOM_APPS: Rule = {
 const CUSTOM_COMPONENTS: Rule = {
   set: "apps",
   lines: [
-    `Building a custom component: a dashboard card drawn by code written for that app, with type custom. Use it when someone wants a chart, control or layout no other component type draws, on an ordinary dashboard. First choose a built-in type when one answers the question, and say so. When the whole screen needs custom code, or it saves data, build a custom app.`,
+    `Building a custom component: a dashboard card drawn by code, with type custom. Use it when someone wants a chart, control or layout no other component type draws, on an ordinary dashboard. First choose a built-in type when one answers the question, and say so, then one everyone here shares, from app.component.list: its name is the card's source. When the whole screen needs custom code, or it saves data, build a custom app.`,
     kept(
       `- Before writing or changing one's code, read build-a-custom-component with guide.get. Write its files with a component.code op in app.edit, and add the card with component.add in the same call. Change code with patches. Read it with app.component.get.`,
     ),
     `- Each edit to its code or card returns a picture of the draft when one can be taken. Look at it, and fix what is wrong before you answer. check covers its data and whether it compiles, never what it draws. Without a picture, say you haven't seen it.`,
     `- Give it Dipper's look with the kit and tokens unless the person asks for another. Declare an option for anything an editor will want to change, so nobody needs code for it. List an input under sets only when a click in the card should change that filter.`,
+    `- To use an app's component in another app, share it with app.component.share and from, instead of copying its code. A developer or an admin publishes it with draft.publish. Then set source on the first app's card to its name, so there is one copy.`,
     `- When someone asks about a number on a custom component, answer from its datasets. A number its code worked out is not governed: say so, and check it with a query or read the code with app.component.get.`,
   ],
 };

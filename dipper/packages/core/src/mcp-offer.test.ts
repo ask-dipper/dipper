@@ -1,7 +1,7 @@
-// Which commands each external MCP profile offers (concept/external-mcp.md#profiles). A command with
-// no `mcp` field reaches both profiles, so these lists make someone decide about each new one.
+// Which commands each external MCP profile offers (concept/external-mcp.md#profiles), so a changed
+// `mcp` field shows up here as a changed list.
 import { expect, test } from "bun:test";
-import type { McpProfile } from "./command.ts";
+import type { McpProfile } from "./kernel/caller.ts";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 
@@ -19,6 +19,7 @@ const ANALYST: readonly string[] = [
   "alert.runs",
   "alert.update",
   "app.check",
+  "app.component.list",
   "app.create",
   "app.discard",
   "app.draft.get",
@@ -99,6 +100,9 @@ const DEVELOPER_ONLY: readonly string[] = [
   "ai.models.set",
   "ai.settings.get",
   "app.component.get",
+  "app.component.share",
+  "app.component.shared",
+  "app.component.unshare",
   "app.copy",
   "app.custom.check",
   "app.custom.create",

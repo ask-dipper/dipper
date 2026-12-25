@@ -12,7 +12,10 @@ import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
 import { sqlRoutines } from "./routines/sql.ts";
-import { memoryRoutines } from "./routines/store.ts";
+import { withRuns } from "./routines/history.ts";
+import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
+import { sqlWork } from "./work/sql.ts";
+import { memoryWork } from "./work/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -20,9 +23,9 @@ import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
-import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
+import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
-import { readClientConfig } from "./context.ts";
+import { readClientConfig } from "./client-config/file.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
@@ -30,7 +33,10 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "homeMirror"> & { readonly usage: UsageStore };
+type DomainStores = Omit<Stores, "usage" | "homeMirror" | "routines"> & {
+  readonly usage: UsageStore;
+  readonly routines: RoutineTable;
+};
 
 function opened(
   { usage, ...rest }: DomainStores,
@@ -40,7 +46,7 @@ function opened(
   return {
     usage: log,
     ...rest,
-    routines: { ...rest.routines, inbox: rest.inbox },
+    routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: usage.rollUp,
     settled: log.settled,
     close: async () => {
@@ -52,8 +58,7 @@ function opened(
 
 /** Stores that last as long as the process, for a web server with no database, and for tests. */
 export function memoryStores(report: Report): OpenStores {
-  const inbox = memoryInbox((id) => routines.latestNotice(id));
-  const routines = memoryRoutines(inbox.keepSenders);
+  const inbox = memoryInbox();
   return opened(
     {
       usage: memoryUsage(),
@@ -63,8 +68,9 @@ export function memoryStores(report: Report): OpenStores {
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       inbox,
-      routines,
+      routines: memoryRoutines(inbox.keepSenders),
       passes: memoryPasses(),
+      work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
       mcpVault: memoryMcpVault(),
       customState: memoryCustomState(),
@@ -76,7 +82,7 @@ export function memoryStores(report: Report): OpenStores {
 /** How a process opens the stores over a database. */
 export interface DatabaseOptions {
   /**
-   * Whether to apply the schema changes the database lacks (changes.ts). The web server does,
+   * Whether to apply the schema changes the database lacks (tables/changes.ts). The web server does,
    * once as it starts. The CLI opens the stores for each command, so it only checks that the
    * database isn't behind, and stack.migrate applies them (storeMigration).
    */
@@ -120,6 +126,7 @@ async function sqlStores(
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
+      work: sqlWork(sql),
       mcpChoices: sqlMcpChoices(sql),
       mcpVault: sqlMcpVault(sql),
       customState: sqlCustomState(sql),

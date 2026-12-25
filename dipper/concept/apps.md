@@ -145,7 +145,7 @@ A Sankey shows observed transitions between two to six named stages in a fixed o
 - A note (`type: markdown`) shows its `text` as Markdown. The text sits in `app.yaml`, so the agent and a [hand edit](#hand-edits) change it with `component.update`, and a draft stays one file. It draws no images: an image shows as its alt text, as in a chat reply, since the agent writes notes into drafts and an image's address could carry data out as soon as the draft draws ([untrusted content](agent-runtime.md#untrusted-content)).
 - A component writes each number in its column's format from the model, unless it sets its own ([number formats](#number-formats)).
 - Metric names on governed components (KPI labels, chart axes and legends, table headers) show the same definition card as metric names in the [chat](chat.md#metric-definitions).
-- A [custom component](custom-components.md) (`type: custom`) draws its card with code written for the app.
+- A [custom component](custom-components.md) (`type: custom`) draws its card with code: the app's own, or a component [everyone here shares](custom-components.md#sharing-one).
 - Governed components render directly in the page with no iframe. That makes them faster and lighter, and lets them share hover, cross-component highlights, drag and resize, and theming.
 
 ## Number formats
@@ -212,7 +212,7 @@ A line, bar, stacked bar, area, stacked area, combo, or scatter chart can set th
     - { how: median }                                # the chart's own median
 ```
 
-- **A preset value** is a level someone sets, such as a target. `color` is one of the theme's: `good`, `bad`, `warning`, `neutral`, or `accent`. Left out, it is `neutral`.
+- **A preset value** is a level someone sets, such as a target, typed or [read from data](#numbers-from-data). `color` is one of the theme's: `good`, `bad`, `warning`, `neutral`, or `accent`. Left out, it is `neutral`.
 - **An average or a median** (`how: average` or `how: median`) is worked out from the values the chart draws for the current period, skipping buckets with no value. The comparison period has no line. It draws in its series' color.
 - **`of`** names the measure, one of the chart's `y`. A chart that draws one measure needn't name it.
 - **Several series.** A chart split into several series draws one average or median for each, in its color. A stacked bar or a stacked area draws one, of its buckets' totals, since a segment's own level sits nowhere on the axis.
@@ -223,6 +223,45 @@ A line, bar, stacked bar, area, stacked area, combo, or scatter chart can set th
 - A chart takes at most 4 entries.
 - **A scatter plot** sets its lines for each axis on its own, under `x` and `y`: `reference_lines: { x: [{ how: median }], y: [{ value: 50, label: Target }] }`. A `y` line runs across the plot and an `x` line up it, with its text at its top. Either axis can be left out, and each takes at most 4 entries. An average or a median is of every point's value on that axis, whatever its group, drawn in `neutral`, and takes no `of`, since an axis draws one field. Each line's value is written in its axis's number format, and both axes grow to keep their lines in view.
 - For now only charts in apps take `reference_lines`. A chart in a chat answer and a combo chart draw none, and a bar chart with `horizontal: true` is refused them.
+
+## Numbers from data
+
+A preset reference line, either end of an axis, a heatmap's or a bar's `min`, `max`, and `center`, and a highlight's `value` each take a typed number or one read from data, so a target moves when the target does.
+
+```yaml
+reference_lines:
+  - { value: { dataset: goals, field: goals.target }, label: Target }
+highlight:
+  - { when: { field: stock.units, op: lt, value: { dataset: goals, field: reorder_point } }, color: bad }
+```
+
+- **It names one cell** the way a KPI's [`compare`](#components) does: a `field`, a `dataset` (the component's own when left out), and a `row` from 1 (the first when left out). It reads the current period's rows, and follows the page's filters as its dataset does.
+- **A missing value draws nothing in its place.** The line or highlight is left out, or the axis or scale fits its values, and the card says which has no value and why. `app.check` says the same in `note`.
+- A target that changes along the chart, such as one for each week, is a measure in the chart's own dataset, not a reference line.
+- **By hand,** the Edit menu says where such a number comes from. Typing a number takes its place, and reading one from data stays with the agent.
+
+## Chart layers
+
+`layers` draws a line, a shaded range, or marked dates over a line, bar, stacked bar, area, or stacked area chart from any dataset in the app. A forecast, a stretch of unusual weeks, stockouts and app releases are all layers, so none needs an option of its own.
+
+```yaml
+- id: rev_trend
+  type: line
+  dataset: revenue_weekly
+  y: [sales.net_revenue]
+  layers:
+    - { dataset: forecast, label: Forecast, line: revenue, band: { low: low, high: high } }
+    - { dataset: stockouts, label: Stockouts, markers: product }
+```
+
+- **What it draws.** `line` names a number column, drawn dashed. `band` names two, shaded between. `markers` names a column whose text says what happened on each row's date, marked above the chart as [events](business-context.md#what-uses-them) are, with a flag. A layer has at least one of them. `label` is required, and `color` is one of the theme's: left out, a layer takes the chart's one series' color, or `neutral` over several.
+- **Lining up.** `x` names the column that matches the chart's x. Left out, it is the one with the same name, or else the first date column (the first column that isn't a number, over categories). A line or a band has one row for each x, in the chart's own buckets.
+- **Past the end.** A line or a band can hold dates after the chart's last, as a forecast does, and the chart grows to show them. It never adds dates before the chart's first, so the chart keeps the dates its page asks for.
+- **Governed or Analysis.** Each layer says which it is after its name, in the legend and the tooltip: Analysis when a [Python function](functions.md) worked any of it out, and Governed otherwise.
+- **Left out.** A layer that can't be drawn, or has rows the chart has no place for, says so in a note under the chart, and the chart draws without it. `app.check` lists each layer it draws and gives the same note.
+- The legend leaves a layer's line and band out of the chart and puts them back, as it does a series. The value axis grows to keep them in view.
+- A chart takes at most 4 layers. A horizontal chart, one with `percent`, and one with `right` take none, and for now neither does a combo chart, a scatter plot or a chart in a chat answer. Its Edit menu doesn't change them: the agent does.
+- The built-in [trendlines](#trendlines) stay as they are, a quick option that runs no Python.
 
 ## Trendlines
 

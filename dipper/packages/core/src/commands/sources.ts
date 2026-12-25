@@ -12,11 +12,11 @@ import {
   type ClientBlocks,
   neededSettings,
   settingsForSourceAdd,
-} from "../sources/client-yaml.ts";
+} from "../toolkit/client-yaml.ts";
 import { hostsOf, keyStatus, noKeyForm } from "../sources/keys.ts";
-import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
+import { readLibrary, unknownSource, type Preset } from "../toolkit/library.ts";
 import { findKeyed, findPresetOrPipe } from "../pipes/keys.ts";
-import { placementOf, type Placement } from "../sources/placement.ts";
+import { placementOf, type Placement } from "../toolkit/placement.ts";
 import { addSchedule } from "../sources/schedule.ts";
 import { AddedSchedule, AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
 import { addSource } from "../sources/turn-on.ts";

@@ -25,7 +25,7 @@ from analytics_ingestion.kit.lake_compaction import (
     compact,
     flush_inlined_table,
 )
-from analytics_ingestion.kit.runtime import resource_tag
+from analytics_ingestion.kit.runtime import OWN_LAKE, Catalog, resource_tag
 from tests.test_kit import DUCKLAKE
 from tests.test_kit_coverage import ducklake
 
@@ -305,7 +305,8 @@ def test_compaction_job_holds_the_source_tag_and_reports_counts(
 
     seen: list[tuple[str, ...]] = []
 
-    def fake_compact(_: object, schemas: Sequence[str]) -> Compacted:
+    def fake_compact(_: object, schemas: Sequence[str], lake: Catalog) -> Compacted:
+        assert lake == OWN_LAKE
         seen.append(tuple(schemas))
         return Compacted(flushed=2, rewritten=3, merged=4)
 

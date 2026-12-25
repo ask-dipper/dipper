@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { AnswerFile } from "../apps/saved-answer.ts";
-import type { ShownAnswer } from "../chat/conversation-schema.ts";
+import type { ShownAnswer } from "../apps/answer.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 

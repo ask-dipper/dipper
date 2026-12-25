@@ -7,7 +7,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { itemsToChange, repoText } from "../repo/files.ts";
-import { changeRepoFile, removeById, type Removal } from "../change-repo.ts";
+import { changeRepoFile, removeById, type Removal } from "../model/change-repo.ts";
 import { Term } from "../terms/term.ts";
 import { dropTerm, putTerm } from "../terms/edit.ts";
 import { checkTerms, clashesWithCubeModel, readTerms, TERMS_FILE } from "../terms/file.ts";

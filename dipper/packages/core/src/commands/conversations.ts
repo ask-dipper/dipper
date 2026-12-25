@@ -19,7 +19,8 @@ import {
 } from "../chat/conversation-schema.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Conversations } from "../chat/conversations.ts";
-import { ThinkingLevel } from "../chat/thinking.ts";
+import { withQuotedRows } from "../chat/quoted-rows.ts";
+import { ThinkingLevel } from "../ai/thinking.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
@@ -139,14 +140,28 @@ export const conversationGet = defineCommand({
   name: "conversation.get",
   description:
     "Reads one of your conversations: its messages, steps, and shown answers, its settings, and the questions waiting for you.",
-  input: One,
+  input: Type.Object(
+    {
+      conversation: id,
+      quoted_rows: Type.Optional(
+        Type.Boolean({
+          description:
+            "True to leave out the query rows no answer quotes, as the chat page does, which makes a long conversation much smaller. Each row left out before a quoted one is an empty object, and the last reply keeps all of its rows.",
+        }),
+      ),
+    },
+    strict,
+  ),
   output: ConversationDetail,
   effects: "read",
   role: "viewer",
   ...peopleOnly,
-  run: async ({ conversation }, context) => ({
-    result: await ownConversation(context, conversation),
-  }),
+  run: async ({ conversation, quoted_rows: quotedRows = false }, context) => {
+    const detail = await ownConversation(context, conversation);
+    return {
+      result: quotedRows ? { ...detail, history: withQuotedRows(detail.history) } : detail,
+    };
+  },
 });
 
 export const conversationCreate = defineCommand({

@@ -2,7 +2,8 @@
 // person, which they have done, and which they hid. Done comes from what Dipper already keeps,
 // such as a pin, an alert, or a routine, or from the person's own mark where it keeps nothing.
 import Type from "typebox";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { START_LIST, type HomeMark } from "../home/offer-store.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { pinsShown } from "./pins.ts";

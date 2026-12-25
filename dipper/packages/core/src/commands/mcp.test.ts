@@ -4,7 +4,9 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
-import type { Context, Envelope, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { memoryMcpChoices } from "../mcp/choices.ts";
 import { readMcpServers, serverNamed } from "../mcp/file.ts";
 import { mcpAddresses } from "../mcp/oauth.ts";
@@ -728,10 +730,14 @@ describe("a call as things change", () => {
   };
   /** Changes mcp.yaml while the call waits for the server's tools. */
   const changing = async (desk: Workspace, from: string, to: string) => {
+    const asked = Promise.withResolvers<undefined>();
     const { promise, resolve } = Promise.withResolvers<undefined>();
-    desk.desk.listing = promise;
+    desk.desk.listing = async () => {
+      asked.resolve(undefined);
+      await promise;
+    };
     const calling = call(desk, "sam@acme.com", "reply_ticket", { confirmed: SEEN });
-    await until(() => desk.desk.requests.length > 0);
+    await asked.promise;
     const file = join(repoDir, "mcp.yaml");
     await writeFile(file, (await readFile(file, "utf8")).replace(from, to));
     resolve(undefined);

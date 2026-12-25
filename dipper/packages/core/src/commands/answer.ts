@@ -1,4 +1,5 @@
 import { ANSWER, ANSWER_ROWS, Answer, AnswerRequest } from "../apps/answer.ts";
+import { publishedComponentProblems } from "../apps/components/shared.ts";
 import { checkApp } from "../apps/check.ts";
 import { type App, datasetMembers } from "@dipper/contracts";
 import { runDataset } from "../apps/run.ts";
@@ -28,6 +29,10 @@ export async function showAnswer(
   context: Context,
 ): Promise<{ readonly answer: Answer; readonly asOf: string | null }> {
   const app = answerApp(input, context);
+  const wrong = await publishedComponentProblems(app, context.repoDir);
+  if (wrong.length > 0) {
+    throw new CommandError("invalid_input", wrong.join(" "));
+  }
   const dataset = app.datasets?.[ANSWER] ?? {};
   const read = afterCoverage(context, await coverageOf(context, datasetMembers(dataset)));
   const result = await runDataset(read.context, {

@@ -179,6 +179,12 @@ export interface AlertRunNow {
   readonly message: boolean;
 }
 
+/** Runs one alert outside its schedule, for alert.run. The process that opens the passes has it. */
+export interface AlertRunner {
+  /** Runs the alert's check now as its owner. Resolves with "running" when one is going. */
+  readonly runAlert: (alert: Alert) => Promise<AlertRunNow | "running">;
+}
+
 /**
  * The check's values as the app writes them, each with its column's name, without the column
  * that says true or false. A missing value is a dash.

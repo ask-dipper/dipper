@@ -6,6 +6,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { AskBox } from "../../chat/ask-box-lazy.tsx";
 import { ChatCatalogProvider, placesOf, useChatCatalog } from "../../chat/chat-catalog.ts";
 import { listOf, useLoad } from "../../data/load.ts";
+import type { PageChat } from "../../page-chat.ts";
 import { sinceText } from "../../data/when.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { LoadingLine } from "../../states/skeleton.tsx";
@@ -34,6 +35,14 @@ function Ask(): ReactNode {
   ) : null;
 }
 
+/** Reads a conversation while the person points at it, so it opens at once. */
+function readsAhead(chat: PageChat | undefined, id: string) {
+  const read = () => {
+    chat?.readAhead?.(id);
+  };
+  return { onPointerEnter: read, onFocus: read };
+}
+
 function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode {
   const { chat, calendar, now, desktop, edit, narrow } = useDesk();
   const { begin } = useDrag();
@@ -47,6 +56,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
           "flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
           !narrow && "touch-pan-y",
         )}
+        {...readsAhead(chat, id)}
         onClick={() => {
           chat?.open(id);
         }}

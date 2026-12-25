@@ -24,6 +24,12 @@ const PUNCT = new Set(["(", ")", "[", "]", "{", "}", ",", ":", "=", "."]);
 const LITERALS = new Set(["true", "false", "True", "False", "none", "None"]);
 const SAFE_NAME = /^[A-Za-z0-9_]+$/;
 
+/**
+ * A semicolon in Jinja, written out or as an escape such as \x3b. A macro can put the text it is
+ * given in its SQL, where a semicolon ends the statement and starts another.
+ */
+export const ENDS_STATEMENT = /;|(?<!\\)(?:\\\\)*\\[xuUN0-7]/u;
+
 export const FORBIDDEN_CONFIG_KEYS = new Set([
   "pre_hook",
   "post_hook",
@@ -374,6 +380,12 @@ export function readExpression(expr: string): JinjaExpr {
   const tokens = tokenize(expr);
   if (tokens === undefined || tokens.length === 0) {
     return refused(expr);
+  }
+  if (ENDS_STATEMENT.test(expr)) {
+    return refused(
+      expr,
+      "Text given to a macro must have no semicolon, or an escape that could be one, since it could start a second statement.",
+    );
   }
   if (isThis(tokens)) {
     return { kind: "relation", refs: [], sources: [] };

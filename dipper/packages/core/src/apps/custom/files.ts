@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CustomFilePath, type App } from "@dipper/contracts";
 import { Value } from "typebox/value";
-import { ifMissing } from "../../repo/files.ts";
+import { ifMissing } from "../../errors.ts";
 import { exitedWith, fileAt, git, GIT_FATAL, isGitRoot } from "../../repo/git.ts";
 
 const PACKAGE_DIRS = ["src", "functions", "tables", "tests"] as const;
@@ -28,16 +28,15 @@ async function collectDir(
   }
 }
 
-/** The files in these folders of the app that are part of it, by their paths in its folder. */
+/** The files in these folders of `root` that are part of it, by their paths there. */
 export async function filesUnder(
-  repoDir: string,
-  id: string,
+  root: string,
   folders: readonly string[],
   isPart: IsPart,
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const folder of folders) {
-    await collectDir(join(repoDir, "apps", id), folder, isPart, out);
+    await collectDir(root, folder, isPart, out);
   }
   return out;
 }
@@ -49,7 +48,7 @@ export async function readCustomFiles(
   repoDir: string,
   id: string,
 ): Promise<Record<string, string>> {
-  return filesUnder(repoDir, id, PACKAGE_DIRS, isPackageFile);
+  return filesUnder(join(repoDir, "apps", id), PACKAGE_DIRS, isPackageFile);
 }
 
 /** Deterministic content hash of a custom app's package files, for drift detection. */

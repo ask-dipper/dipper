@@ -8,7 +8,7 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
   everyone` or `developers`, `commands`), then its title and an opening paragraph with no heading.
   After that, use `##` headings that name the page's own tasks, and end with Troubleshooting only
   when there are genuine failures or fixes to offer. A paragraph that starts `**Who can do this:**`
-  or `**Warning:**` becomes a callout card on the website (task guides include `**Who can do this:**`
+  or `**Warning:**` becomes a callout card on the website (how-to guides include `**Who can do this:**`
   after their opening; overview and triage pages may omit it). A test fails a page that breaks this,
   or that names a command it doesn't list.
 - Guide pages are in plain words for someone who has never built a data pipeline, and cover only
@@ -18,7 +18,8 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
 - `cube-conventions.md` and `dagster-conventions.md` say what a Cube model or a Dagster must do
   for Dipper to work with it. Code comments link to their headings, so keep heading names.
 - `end-to-end-check.md` explains `pnpm e2e`, and `snowflake-check.md` the separate, opt-in
-  `pnpm e2e:snowflake` drill against an approved development Snowflake account.
+  `pnpm e2e:snowflake` drill against an approved development Snowflake account. `motherduck-check.md`
+  explains `pnpm e2e --motherduck`, which needs a MotherDuck token.
 - `eval-experiments.md` explains `pnpm eval:experiment`, which compares agent configurations on
   Acme.
 - `publish-safely.md` says how to keep client names and credentials out of this public repo.

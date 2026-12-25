@@ -8,7 +8,7 @@ import type { Context } from "../../command.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { CommandError } from "../../errors.ts";
 import { datedMetrics, dayOf, readTile } from "../tile.ts";
-import type { HomeRange } from "../../metrics/result.ts";
+import type { HomeRange } from "../../model/metric-result.ts";
 import { daysKey, type HomeMirror } from "./store.ts";
 
 /** What a refresh needs of a context: the client, its Cube, and where choices and tiles live. */

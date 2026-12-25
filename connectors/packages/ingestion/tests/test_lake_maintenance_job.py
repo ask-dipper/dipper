@@ -19,11 +19,13 @@ from analytics_ingestion.defs.lake_maintenance import (
 from analytics_ingestion.kit.dagster import BACKGROUND_PRIORITY, NIGHTLY_HOUR
 from analytics_ingestion.kit.lake_maintenance import (
     MARGIN,
+    Keep,
     Maintained,
     Vacuumed,
     settle_period,
 )
 from analytics_ingestion.kit.partitioned_schedules import WEEKLY_MAX_RUNTIME
+from analytics_ingestion.kit.runtime import OWN_LAKE, Catalog
 from tests.test_kit import DUCKLAKE
 
 LAKE = """\
@@ -130,9 +132,10 @@ def test_a_run_keeps_the_days_client_yaml_names_and_reports_what_it_deleted(
     monkeypatch.delenv("PGPASSWORD", raising=False)
     kept: list[tuple[int, timedelta]] = []
 
-    def maintain(_: object, days: int, now: datetime, settle: timedelta) -> Maintained:
+    def maintain(_: object, keep: Keep, now: datetime, lake: Catalog) -> Maintained:
         assert now.tzinfo is not None
-        kept.append((days, settle))
+        assert lake == OWN_LAKE
+        kept.append((keep.time_travel_days, keep.settle))
         return Maintained(snapshots=120, files=7, orphans=1)
 
     loaded = build_definitions(parse(LAKE), PRODUCTION)

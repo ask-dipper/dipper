@@ -24,6 +24,7 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
+import { publishedCode, visibleCode } from "../components/shared.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
@@ -89,6 +90,8 @@ export interface OpenedAppDraft {
   readonly text: string | undefined;
   /** The published code of the app's custom components. */
   readonly code: CodeFiles;
+  /** The code of the shared components, with the person's drafts of them. */
+  readonly shared: CodeFiles;
   readonly stored: StoredDraft;
 }
 
@@ -222,6 +225,7 @@ async function openedAs(
     app,
     text,
     code,
+    shared: await visibleCode(context),
     stored: held ? await unlessSent(draftsOf(context), id, stored, text, code) : stored,
   };
 }
@@ -261,7 +265,8 @@ function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): Dr
   }
   const own = folderProblems(draft.app, state.app);
   const small = shrunkTooFar(state.published?.layout ?? [], state.app.layout);
-  const more = [...own, ...small, ...codeProblems(state.app, state.files)];
+  const code = codeProblems(state.app, { ...opened.shared, ...state.files });
+  const more = [...own, ...small, ...code];
   return more.length === 0 ? state : { ...state, problems: [...state.problems, ...more] };
 }
 
@@ -303,7 +308,7 @@ function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string
   const changed = new Set(changedComponents(state.published, state.app, placedBy(draft)));
   const folders = changedFolders(code, state.files);
   for (const { card, folder } of state.app === undefined ? [] : customCards(state.app)) {
-    if (folders.has(folder)) {
+    if (folder !== undefined && folders.has(folder)) {
       changed.add(card.id);
     }
   }
@@ -360,15 +365,21 @@ export async function appToRead(context: Context, id: string, draft = false): Pr
   return draft ? (await draftToRead(context, id)).app : openApp(context, id);
 }
 
-/** An app with the code of its custom components, from its draft or as published. */
+/** An app with the code of its custom components, shared ones too, from its draft or as published. */
 export async function appWithCode(
   context: Context,
   id: string,
   draft = false,
 ): Promise<{ readonly app: App; readonly files: CodeFiles }> {
-  return draft
-    ? draftToRead(context, id)
-    : { app: await openApp(context, id), files: await readCode(context.repoDir, id) };
+  if (draft) {
+    return draftToRead(context, id);
+  }
+  const { repoDir } = context;
+  const app = await openApp(context, id);
+  return {
+    app,
+    files: { ...(await publishedCode(repoDir, app)), ...(await readCode(repoDir, id)) },
+  };
 }
 
 async function draftToRead(
@@ -386,7 +397,7 @@ async function draftToRead(
       `The draft of ${opened.app.title} can't be drawn yet: ${problems.join(" ")}`,
     );
   }
-  return { app, files };
+  return { app, files: { ...opened.shared, ...files } };
 }
 
 /** A draft with no changes yet, on this base. */
@@ -668,7 +679,8 @@ export async function publishAppDraft(
   const draft = draftIn(checked);
   const { state, app, text, files } = await checkedState(context, checked, draft);
   requireUse(draft, state.files, files, checked.code);
-  const undrawn = await drawProblems(context, app, files, {
+  const all = { ...(await publishedCode(context.repoDir, app)), ...files };
+  const undrawn = await drawProblems(context, app, all, {
     draft: true,
     only: toDraw(draft, state, app, checked.code),
   });

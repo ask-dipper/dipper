@@ -1,6 +1,6 @@
 // The function.* commands and a function's draft (concept/functions.md#who-writes-them): who may
 // write one, who sees it, and what publishing and removing it checks.
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -8,7 +8,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn } from "./client-repo.ts";
+import { clientRepo, commitAll, contextIn, SALES } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
 
 /** Text that holds these words. */
@@ -24,10 +24,9 @@ import dipper
 def run(data):
     return dipper.function("builtins.stats.trend")(data)
 `;
-const TOP = LTV.replace("Lifetime value", "Top customers").replace(
-  "builtins.stats.trend",
-  "workspace.ltv",
-);
+const TOP = LTV.replace("Lifetime value", "Top customers")
+  .replace("builtins.stats.trend", "workspace.ltv")
+  .replace("run(data)", "run(data=None)");
 
 let cube: FakeCube;
 let repoDir: string;
@@ -200,6 +199,32 @@ describe("publishing a function", () => {
   });
 });
 
+it("isn't removed while an app's dataset uses it, and names only an app the person can open", async () => {
+  await draft("omar", "workspace.ltv", LTV);
+  await publish("omar", "workspace.ltv");
+  const app = async (id: string, owner: string) => {
+    await mkdir(join(repoDir, "apps", id), { recursive: true });
+    await writeFile(
+      join(repoDir, "apps", id, "app.yaml"),
+      `id: ${id}
+title: Lifetimes
+owner: ${owner}
+datasets:
+  buyers: { dimensions: [orders.channel] }
+  worth: { source: function, function: workspace.ltv, tables: { data: buyers } }
+layout: []
+`,
+    );
+  };
+  await app("lifetimes", "omar@acme.com");
+  await app("secret-lifetimes", "ana@acme.com");
+  const removed = await run("omar", "function.remove", { name: "workspace.ltv" });
+  expect(removed).toMatchObject(
+    refused("invalid_input", "used by the app lifetimes, one app you can't open."),
+  );
+  expect(JSON.stringify(removed)).not.toContain("secret");
+});
+
 it("lists the functions anyone can run, and shows the source of each", async () => {
   await draft("omar", "workspace.ltv", LTV);
   await publish("omar", "workspace.ltv");
@@ -213,4 +238,27 @@ it("lists the functions anyone can run, and shows the source of each", async () 
     ok: true,
     result: { source: saying("def run("), usedBy: ["workspace.ltv"] },
   });
+});
+
+it("counts an app the person can't open, and names it only to someone who can", async () => {
+  await draft("omar", "workspace.ltv", LTV);
+  await publish("omar", "workspace.ltv");
+  const app = join(repoDir, "apps/board-pay");
+  await mkdir(join(app, "functions"), { recursive: true });
+  const yaml = SALES.replace("id: sales", "id: board-pay").replace("[finance]", "[owners]");
+  await writeFile(join(app, "app.yaml"), yaml.replace("li@acme.com", "maya@acme.com"));
+  await writeFile(join(app, "functions/bonus.py"), TOP);
+  await writeFile(join(app, "functions/salary.py"), TOP);
+  await commitAll(repoDir, "Add a private app");
+
+  const ltv = { name: "workspace.ltv" };
+  const hidden = ["one app you can't open"];
+  expect(await run("sam", "function.get", ltv)).toMatchObject({ result: { usedBy: hidden } });
+  expect(await run("maya", "function.get", ltv)).toMatchObject({
+    result: { usedBy: ["apps.board-pay.bonus", "apps.board-pay.salary"] },
+  });
+  expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({ result: { usedBy: hidden } });
+  expect(await run("omar", "function.remove", ltv)).toMatchObject(
+    refused("invalid_input", "workspace.ltv is used by one app you can't open. Change those first"),
+  );
 });

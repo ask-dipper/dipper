@@ -4,11 +4,10 @@ import type { App } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { appCaptureTarget } from "../capture-target.ts";
+import type { CustomBundleInput } from "../custom/bundler.ts";
 import { withRenderedPage } from "../render.ts";
 import type { DrawCheck } from "./checks.ts";
-import { customCards, filesIn, type CodeFiles } from "./code.ts";
-
-type Card = ReturnType<typeof customCards>[number];
+import { codeOf, customCards, type CodeFiles, type CustomCard } from "./code.ts";
 
 const drawnInChromium: DrawCheck = async (target) =>
   withRenderedPage(target, async (page) => {
@@ -20,32 +19,41 @@ const drawnInChromium: DrawCheck = async (target) =>
     return failures;
   });
 
-/** Why the code doesn't compile, or undefined when it does or nothing here can compile it. */
-export async function compileProblem(
-  context: Context,
-  app: App,
-  { card, folder, entry }: Card,
-  files: CodeFiles,
+/** Why a component's code doesn't compile, or undefined when it does or nothing here can compile it. */
+export async function uncompiled(
+  { bundleCustomApp }: Pick<Context, "bundleCustomApp">,
+  code: Pick<CustomBundleInput, "id" | "entry" | "files">,
 ): Promise<string | undefined> {
-  if (context.bundleCustomApp === undefined) {
+  if (bundleCustomApp === undefined) {
     return undefined;
   }
   try {
-    const own = filesIn(files, folder);
-    await context.bundleCustomApp({ kind: "component", id: app.id, entry, files: own });
+    await bundleCustomApp({ kind: "component", ...code });
     return undefined;
   } catch (error) {
     if (error instanceof CommandError) {
-      return `${card.id}: ${error.message}`;
+      return error.message;
     }
     throw error;
   }
 }
 
+/** Why the code that draws a card doesn't compile. */
+export async function compileProblem(
+  context: Context,
+  app: App,
+  custom: CustomCard,
+  files: CodeFiles,
+): Promise<string | undefined> {
+  const { card, entry } = custom;
+  const problem = await uncompiled(context, { id: app.id, entry, files: codeOf(files, custom) });
+  return problem === undefined ? undefined : `${card.id}: ${problem}`;
+}
+
 async function undrawn(
   context: Context,
   app: App,
-  cards: readonly Card[],
+  cards: readonly CustomCard[],
   draft: boolean,
 ): Promise<string[]> {
   if (context.webUrl === undefined) {

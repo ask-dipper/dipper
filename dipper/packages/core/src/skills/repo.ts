@@ -7,7 +7,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { ifMissing, type FileReport } from "../repo/files.ts";
+import type { FileReport } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import { builtInSkills, inAudience, skillHandoff } from "./built-in.ts";
 import { checkSkill, skillFile, type CheckedSkill, type Skill } from "./file.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
@@ -158,13 +159,17 @@ export function canRun(
   skill: Pick<Skill, "disabled" | "groups" | "audience">,
   person: Person,
 ): boolean {
-  const { groups } = skill;
-  const allowed =
-    groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
+  return skill.disabled !== true && isFor(skill, person);
+}
+
+/** Whether the skill is for the person, switched on or not. */
+export function isFor(
+  { groups, audience }: Pick<Skill, "groups" | "audience">,
+  person: Person,
+): boolean {
   return (
-    skill.disabled !== true &&
-    allowed &&
-    (skill.audience === undefined || inAudience(skill.audience, person))
+    (groups === undefined || policyNamesOf(person).some((name) => groups.includes(name))) &&
+    (audience === undefined || inAudience(audience, person))
   );
 }
 

@@ -1,7 +1,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRunner, Reloaded } from "./runner.ts";
-import { changeRepoFile, type Edited } from "../change-repo.ts";
+import { changeRepoFile, type Edited } from "../model/change-repo.ts";
 import { CLIENT_YAML } from "./client-yaml.ts";
 
 interface Recovery {

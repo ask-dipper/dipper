@@ -7,9 +7,10 @@ A routine runs a person's prompt or [skill](skills.md) in a private chat, once a
 - **Two shapes:**
   - **Recurring routine:** runs on [incoming messages](inbox.md#messages-that-start-routines) from selected coworkers or on a five-field cron schedule in the client's time zone (at most once an hour, sharing the cron format of [alerts](alerts.md#schedule)). Owns one dedicated routine conversation, shown once in `Recent` with a recurring mark.
   - **One-off routine:** runs once at a chosen time (`run_at`, in the client's time zone) and becomes **completed** after it runs. Targets either an **existing conversation** (carrying its full context, as a deferred follow-up) or a **new conversation**. Recurring routines never target an ordinary conversation.
-- **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. Routines live in the stack's Postgres (`routine` and `routine_run`), not the client repo, since viewers create them and they are personal, like alerts and conversations.
+- **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. Routines live in the stack's Postgres (the `routine` table, with their runs kept as [work](work.md)), not the client repo, since viewers create them and they are personal, like alerts and conversations.
 - **States:** **active**, **paused** (with a reason when Dipper pauses it), or **completed** (for one-offs that have run).
 - **What it runs:** a prompt, a named [skill](skills.md) (with fixed answers to any required [skill inputs](skills.md#inputs) captured at creation, plus optional extra instructions), or both. Binding to a skill by name means updates to the skill apply automatically to later runs.
+- **Names in its text:** renaming a metric changes its name in every routine's prompt and skill inputs, without showing them to the person renaming, and leaves its schedule and grants alone. A routine that names a metric stops it from being removed. An admin can learn that someone's routine names a metric, and still not read its prompt.
 - **Delivery mode** (for recurring routines; one-offs always report):
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.
@@ -28,7 +29,7 @@ A routine runs a person's prompt or [skill](skills.md) in a private chat, once a
 
 ## Permissions and grants
 
-For a routine on a timer, reads and draft edits normally require no approval in Dipper ([commands](commands.md)), so read-only briefings and workflows such as finding broken apps and drafting a fix work unattended with no grants.
+For a routine on a timer, reads and draft edits normally require no approval in Dipper ([commands](commands.md)), so read-only briefings and work such as finding broken apps and drafting a fix work unattended with no grants.
 
 - **Message-triggered runs** treat the incoming text as untrusted data and link back to the original message. They require permission for every write, even after an earlier approval or a restart. Draft edits and tools of outside MCP servers ask too. Scripts run with read access only. A message sent by a routine never starts another routine.
 - **Permission to send** is managed in [Inbox settings](inbox.md#permission-to-send), separately for each routine.
@@ -44,13 +45,14 @@ For a routine on a timer, reads and draft edits normally require no approval in 
   - **Access, visibility, lock, and ownership changes:** `access.edit`, `access.person.invite`, `draft.publish` with `kind: "cube.access"`, `kind: "cube.edit"`, `kind: "cube.review"`, or `kind: "cube.view.edit"`, `event.publish` and `skill.publish`, whose text carries the groups that see them, and `app.set` setting `visibility`, `groups`, `owner`, or `locked`.
   - **External and recurring outbound sends:** any command with `effects: "external"` (such as `feedback.file`), and `alert.create`, `alert.update`, and `alert.resume`. A tool of an outside [MCP server](mcp-servers.md#what-may-run) follows its own setting instead of a grant: on Always allow it runs unasked in an unattended run too, and on Ask first it opens a card and waits, each time.
   - **Routine self-modification:** any write `routine.*` command, preventing a routine from creating or editing routines or expanding its own grants.
-- **Exhaustive enforcement:** grantability and target-key extraction are declared alongside the command registry and checked by a test over every command that asks first, mirroring `starts: "run"` ([commands](commands.md)), so a new destructive command can never accidentally become auto-allowable.
+- **Only listed commands:** `packages/core/src/routines/grants.ts` lists the commands a routine may hold permission for, each with the one thing a permission covers. One that isn't there can't be granted, so a new destructive command can never become auto-allowable by accident.
 - **Sandbox code runs:** `code.run` stays read- and draft-only unattended; any `asks` a script lists still pause for confirmation.
 
 ## Schedule and guardrails
 
 - **Schedule:** timed recurring routines reuse the five-field cron parser and lookback rules of [alerts](alerts.md#schedule): one minute number so a routine runs at most once an hour, read in the client's time zone, with 7-day downtime catch-up and the same clock-change handling. One-off routines fire once at or after `run_at` (within the 7-day lookback).
 - **Minute pass:** the app server makes one [pass](hosting.md#work-that-starts-by-itself) each minute alongside alerts and logs a ten-minute liveness line ([logs and measurement](measurement.md#uptime-and-missed-schedules)).
+- **One record:** each run is a piece of [work](work.md), named after the routine and the time it was due, so a restart or a second server can't start it twice. A run that was under way when Dipper stopped carries on, and Dipper looks at how it went when it is back.
 - **Skip while busy or waiting:** if a timed recurring routine's conversation has an active turn, an open confirmation card, or an in-flight [followed run](chat.md#a-followed-run), a due trigger is skipped and recorded as `skipped` so runs never pile up.
 - **Message queue.** A recurring routine with `senders` has no cron or next scheduled time. The minute pass reads pending messages in arrival order. A busy conversation or an outstanding question keeps the next message waiting.
 - **No `ask` interruptions:** unattended runs take the likely reading and state their assumptions rather than calling `ask`, reserving pauses for unapproved actions and followed runs.

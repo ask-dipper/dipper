@@ -1,7 +1,13 @@
 // Skills in a conversation (concept/skills.md#how-they-run). The prompt section lists the skills
 // the person can run; a message that starts with /name runs one, its steps sent after the message
 // in a labeled block that the chat's history leaves out.
-import { escapeAttribute, escapeClosingTag, firstSentence, type Skill } from "@dipper/core";
+import {
+  escapeAttribute,
+  escapeClosingTag,
+  firstSentence,
+  stepsOf,
+  type Skill,
+} from "@dipper/core";
 import { dipperNote } from "../content/notes.ts";
 import type { Runtime } from "../runtime.ts";
 
@@ -51,7 +57,7 @@ export function skillBlock(skill: Skill, hasText = true): string {
     ...(inputs.length === 0 ? [] : [`Declared inputs: ${JSON.stringify(inputs)}`]),
     waiting
       ? "Ask for the missing required inputs and wait. When the person has answered them all, load the steps with skill.get."
-      : skill.instructions,
+      : stepsOf(skill, { name: "chat" }),
   ].join("\n\n");
   return `<skill name="${name}" file="${file}">\n${escapeClosingTag(body, "skill")}\n</skill>`;
 }

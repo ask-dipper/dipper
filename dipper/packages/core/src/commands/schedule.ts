@@ -1,6 +1,7 @@
 // The work Dipper starts by itself (concept/hosting.md#work-that-starts-by-itself): how each
 // scheduled pass is doing, and making one now. The web server's timers make the same passes.
 import Type from "typebox";
+import type { AlertRunner } from "../alerts/schema.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
@@ -10,7 +11,7 @@ import { NOTHING } from "../strict.ts";
 /** Who runs the stack: developers, and admins whatever their role. */
 const OPERATORS = { role: "developer", orAdmin: true, mcp: "developer" } as const;
 
-export const scheduleOf = (context: Context): Schedule =>
+export const scheduleOf = (context: Context): Schedule & AlertRunner =>
   kept(context.schedule, "Alerts and Dipper's schedules are");
 
 export const scheduleStatus = defineCommand({

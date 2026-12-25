@@ -1,18 +1,12 @@
 // The rules that differ by surface. They run inside the command layer, on every call, so an
 // adapter only says who is calling and from where (concept/commands.md).
-import {
-  failure,
-  type Command,
-  type Context,
-  type Envelope,
-  type Failure,
-  type McpProfile,
-  type Surface,
-} from "./command.ts";
+import type { Command, Context } from "./command.ts";
+import { failure, type Envelope, type Failure } from "./kernel/command.ts";
+import type { McpProfile, Surface } from "./kernel/caller.ts";
 import { hasRole, parseAccess } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { asksFirst } from "./asks.ts";
-import { ifMissing } from "./repo/files.ts";
+import { ifMissing } from "./errors.ts";
 import { maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
@@ -216,7 +210,17 @@ interface Mask {
  * longer looks like one.
  */
 export async function maskFor(context: Context): Promise<Mask> {
-  const keep = contactsMaskedFor(context) ? await workspaceEmails(context) : undefined;
+  return contactsMaskedFor(context) ? maskForModel(context) : maskKeeping(undefined);
+}
+
+/** The same for what a command itself sends to a model, whatever surface it was called on. */
+export async function maskForModel(context: Context): Promise<Mask> {
+  const seen = seesContacts(context.person.scopes);
+  return maskKeeping(seen ? undefined : await workspaceEmails(context));
+}
+
+/** Masks every contact but these. With none given, it changes nothing. */
+function maskKeeping(keep: ReadonlySet<string> | undefined): Mask {
   function mask(value: string): string;
   function mask(value: unknown): unknown;
   function mask(value: unknown): unknown {

@@ -2,13 +2,14 @@ import { afterEach, expect, test, vi } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { git } from "../repo/git.ts";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import type { ErrorCode } from "../errors.ts";
 import { commands, runCommand } from "../registry.ts";
 import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
 import { setUp } from "../test/sources.ts";
-import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
+import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
@@ -262,13 +263,13 @@ test("Settings that would break what is loaded can't be changed, and the refusal
   await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
   await writeFile(
     join(repoDir, "client.yaml"),
-    `reporting_time_zone: UTC\nwarehouse: motherduck\n${await clientYaml()}`,
+    `reporting_time_zone: UTC\nwarehouse: snowflake\n${await clientYaml()}`,
   );
   const plain = { ...context, sources: undefined };
   const refused: [Record<string, unknown>, string][] = [
     [{ reporting_time_zone: "Europe/Paris" }, "would split those days"],
-    [{ warehouse: "snowflake" }, "another one would start empty"],
-    [{ "ducklake.time_travel_days": 3 }, "Only a DuckLake"],
+    [{ warehouse: "motherduck" }, "another one would start empty"],
+    [{ "ducklake.time_travel_days": 3 }, "Only DuckLake and MotherDuck"],
     [{ timezone: "Europe/Paris" }, "reporting_time_zone"],
   ];
   for (const [settings, message] of refused) {
@@ -277,6 +278,18 @@ test("Settings that would break what is loaded can't be changed, and the refusal
   expect(await set(plain, { week_start: "sunday", "dbt.build_after_loads": true })).toMatchObject(
     refusal("in two files"),
   );
+});
+
+test("A MotherDuck workspace sets how many days of snapshots it keeps, as a DuckLake one does.", async () => {
+  const { context, repoDir, clientYaml } = await setUp();
+  await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
+  await writeFile(
+    join(repoDir, "client.yaml"),
+    `reporting_time_zone: UTC\nwarehouse: motherduck\n${await clientYaml()}`,
+  );
+  const answer = await set({ ...context, sources: undefined }, { "ducklake.time_travel_days": 14 });
+  expect(answer).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("time_travel_days: 14");
 });
 
 test("A setting only Dipper Connectors knows is listed at once, and set once Dagster can check it.", () => {

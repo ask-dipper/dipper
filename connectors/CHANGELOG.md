@@ -14,6 +14,33 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- A MotherDuck client now keeps its lake as a DuckLake client does. MotherDuck
+  keeps, and bills for, every snapshot until told to expire it, so the nightly
+  `lake_maintenance` and `lake_compaction` jobs now run there too.
+  `ducklake.time_travel_days` sets how many days of history stay, 7 by default,
+  and a history trim is no longer refused
+  ([ADR 0105](docs/adrs/0105-keep-a-motherduck-lake-as-the-brands-own.md)).
+  Upgrade step: on a MotherDuck client, set `ducklake.time_travel_days` before
+  upgrading to keep more than 7 days; older snapshots go for good on the first
+  night.
+
+- Breaking: `dbt_rules`, `dbt_check` and `analytics-check-client` now refuse a dbt
+  project in which rendering a model, test or snapshot could write to the
+  warehouse. dbt renders with the write login, so a macro from an added package
+  could drop a live table while a draft was only being checked. The new model
+  check, `rendered_writes`, follows every macro each node calls, before dbt runs
+  anything ([guide](packages/transformations/README.md#writes-as-sql-renders)).
+  It also refuses the `external` materialization and an added package's own
+  hooks, custom materializations and Python models. `dbt_build` is unchanged.
+  Upgrade step: run `analytics-check-client`, and rewrite each model it names.
+  A model that calls `run_query()` can keep doing so when its SQL is written out
+  as one `select`.
+
+- A run you start now leaves the queue in about half a second instead of about
+  three: the Dagster daemon looks at the queue every second. A load into a local
+  DuckDB file is about three times as fast, since dlt now hands DuckDB Parquet
+  files, as it already did for DuckLake and MotherDuck. Upgrade step: none.
+
 - New source: `squarespace` loads one Squarespace site's orders, transactions,
   products, inventory, contacts, discounts and store pages, with a staging model
   for each and for order lines, payments, refunds and processing fees. Orders

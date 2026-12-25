@@ -4,10 +4,9 @@
 // columns.
 import Type, { type Static } from "typebox";
 import { draftBody } from "../drafts/schemas.ts";
-import { FILE_ID } from "../chat/attached-files.ts";
+import { FILE_ID, PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 import { MODEL_NAME } from "../model/names.ts";
 import { COLUMN_TYPE, ColumnName } from "./draft.ts";
-import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 
 /** A seed's name, which is its table's name, its files', and its draft's. */
 export const SeedName = Type.String({

@@ -138,7 +138,7 @@ const AXES = ["x", "y"] as const;
 function logProblems(component: ScatterComponent): string[] {
   return AXES.flatMap((axis) => {
     const below = (component.reference_lines?.[axis] ?? []).flatMap((line) =>
-      "value" in line && line.value <= 0 ? [line.value] : [],
+      "value" in line && typeof line.value === "number" && line.value <= 0 ? [line.value] : [],
     );
     return component[`${axis}_scale`] !== "log" || below.length === 0
       ? []

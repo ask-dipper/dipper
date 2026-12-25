@@ -3,7 +3,6 @@
     "packages/agent/src/agent.ts RoutineStore.setState": "stays: pauses a routine when conversation.remove removes the conversation it runs in.",
     "packages/agent/src/agent.ts saveRoutineGrant": "stays: stores the owner’s explicit Always allow answer during conversation.answer, just as routine.grant.add does.",
     "packages/agent/src/attachments/csv-files.ts AttachedFiles.keep": "stays: keeps a message's own files beside its conversation, in the agent's folder. The message is conversation.send's.",
-    "packages/agent/src/routines/settled.ts recordRoutineOutcome": "stays: records how an asynchronous routine turn ended, which only its running agent knows. routine.runs reads it.",
     "packages/agent/src/tools/gap.ts FeedbackStore.reportGap": "stays: the agent notes what it couldn't do while it answers. feedback-review reads the notes.",
     "packages/agent/src/usage/spending.ts UsageLedger.book": "stays: records what an agent run cost while it runs. usage.totals reads it.",
     "packages/server/src/custom-bundler.ts node:fs rm": "stays: compiles a custom app in a temporary folder for app.custom.bundle.",

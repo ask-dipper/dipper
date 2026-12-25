@@ -9,9 +9,9 @@ import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { personSection } from "./person.ts";
-import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
-import { toolGuidance } from "../tools/commands.ts";
+import { TYPED_COMMANDS } from "../content/command-names.ts";
 import { setOf, setSections, sharedRules } from "./sets.ts";
+import { toolGuidance } from "./tool-guidance.ts";
 
 type Render = (input: PromptInput, context: PiContext) => Promise<string | undefined>;
 

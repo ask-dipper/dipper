@@ -2,7 +2,7 @@ import { it, expect } from "bun:test";
 import { stringify } from "yaml";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { clientRepo } from "../commands/client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 it("checks a saved Sankey over Acme and reads its derived rows in chat", async () => {
   const context = await contextFor(readTestStack(), "sam@acme.com", {

@@ -2,9 +2,10 @@
 // this release, and see which features its settings turn on.
 import Type from "typebox";
 import { keyStatusOf } from "../ai/settings.ts";
-import { TYPESAFE, TYPESAFE_ORIGIN } from "../ai/schemas.ts";
+import { TYPESAFE_ORIGIN } from "../ai/schemas.ts";
+import { TYPESAFE } from "../ai-presets.ts";
 import { defineCommand } from "../command.ts";
-import { SchemaUpdate } from "../db/tables.ts";
+import { SchemaUpdate } from "../tables/update.ts";
 import { CommandError } from "../errors.ts";
 import { Feature } from "../features.ts";
 import { NOTHING } from "../strict.ts";

@@ -21,27 +21,40 @@ One Python file. Its docstring says what it answers, the first line as a summary
 ## A run
 
 - `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
+- Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
 - The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person. Any other can call nothing. None can change anything.
+- An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
 - `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
 
 ## Time series
 
-The one check every table gets. Unfinished periods are left out, by the client's calendar and by how far the data is known to be complete, since a half-finished week looks like a drop. A series with a missing period is refused, with the periods named, instead of a gap being read as zero. In a table split by groups, a group may start late or stop early, so the function decides what a gap means. `includeIncomplete` turns the check off, and the result says so.
+The one check every table gets. Unfinished periods are left out, by the client's calendar and by how far the data is known to be complete, since a half-finished week looks like a drop. A series with a missing period is refused, with the periods named, instead of a gap being read as zero. In a table split by groups, a group may start late or stop early, so the function decides what a gap means. `includeIncomplete` turns the check off, and the result says so. An [app dataset a function reads](datasets.md#function-datasets) gets the same check.
 
 ## Result
 
 Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Analysis, never governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
+
+## AI columns
+
+`ai.ask` adds columns an AI model fills in to rows that already exist, such as a name for each customer group. Ask "group our customers and name each group" and the names are a real column to chart by.
+
+- The caller names an earlier result, says what to work out, and declares each new column: its name, its kind, what it holds, and any fixed choices. A script passes the rows instead.
+- The fast model sees only the numbered rows and the request, and can use nothing in Dipper. It returns each row's number and the new values, so it never repeats a figure. An instruction hidden in a row can at worst get a silly value written.
+- Every row comes back exactly once, with each value of the declared kind, or the model is asked once more and then the call fails.
+- One question takes up to 200 rows and 48,000 characters. Text is at most 120 characters a cell, so free text fits about 100 rows. A bigger question is refused before it costs anything.
+- Contact details are hidden from the model unless the person may see them, in the CLI too.
+- The result is Analysis, and says that AI wrote part of it. So do a script that used it and any chart or table made from them. New columns end in "(AI)", in a download too.
+- It counts toward the [AI limits](models-and-usage.md#caps). It changes nothing, so chat doesn't stop to ask, but it spends money, so a sign-in that only reads, a personal token, and a saved function can't use it.
 
 ## Who writes them
 
 - Any editor drafts a workspace function with `function.draft`, which loads the file in the sandbox before it saves. An editor sees and changes only their own drafts. Developers and admins see them all.
 - `function.run` with `draft: true` runs the drafts the person can see, of the function and of those it uses.
 - A developer or an admin publishes with `draft.publish`, as for any [versioned draft](edit-lifecycle.md). The functions it uses have to be published first. The question before a publish names what else uses the function and changes with it.
-- `function.remove` refuses while another function or an app uses it.
+- `function.remove` refuses while another function or an app uses it, one of its datasets included. It counts the apps the person can't open, and never names them.
 
 ## Later
 
-- An app dataset that is a function's result, refreshed like any other.
 - A function's result written to the warehouse on a schedule.

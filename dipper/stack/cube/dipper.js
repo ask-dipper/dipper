@@ -15,6 +15,8 @@ const { join, relative } = process.getBuiltinModule("node:path");
 const DRAFTS = "/cube/conf/drafts";
 // Dipper names a draft with a random id. Anything else in a token names no draft.
 const DRAFT_ID = /^[a-z0-9-]{8,64}$/;
+// Starts the id of a draft that Cube compiles without the model's files.
+const STANDALONE = "standalone-";
 
 // Dipper stores a self-contained SQL lookup in the model. Give Cube an
 // optional path through it instead, so queries on ordinary measures never
@@ -242,14 +244,21 @@ const draftOf = (context) => {
   return folder;
 };
 
-/** The model's files, and after them the draft's, which replace the model's of the same name. */
+/**
+ * The model's files, and after them the draft's, which replace the model's of the same name. A
+ * standalone draft gets its own files only: it reads the warehouse and nothing of the model, which
+ * would take Cube a second or more to compile beside it.
+ */
 const sourcesIn = (model) => (context) => {
   const draft = draftOf(context);
-  const drafted = draft === undefined ? [] : filesIn(draft);
-  return [
-    ...filesIn(model).map((path) => ({ path, name: relative(model, path) })),
-    ...drafted.map((path) => ({ path, name: relative(draft, path) })),
-  ];
+  const drafted =
+    draft === undefined
+      ? []
+      : filesIn(draft).map((path) => ({ path, name: relative(draft, path) }));
+  if (draft !== undefined && relative(DRAFTS, draft).startsWith(STANDALONE)) {
+    return drafted;
+  }
+  return [...filesIn(model).map((path) => ({ path, name: relative(model, path) })), ...drafted];
 };
 
 /**
@@ -299,6 +308,7 @@ const { createRequire } = process.getBuiltinModule("node:module");
 const { Readable } = process.getBuiltinModule("node:stream");
 
 const { URL } = process.getBuiltinModule("node:url");
+const { lakeDriverOn } = require("./lake-results.js");
 const BUCKET_ROOT_FILE = "/run/dipper-lake-root";
 const BUCKET_SETTINGS = "/run/secrets/ducklake-reader.json";
 
@@ -375,9 +385,13 @@ async function createReaderSecret(connection, root) {
   );
 }
 
+// DuckLake's own tables, which DuckDB attaches beside a lake named `lake`.
+const CATALOG = "__ducklake_metadata_lake";
+
+const duckdbDriver = () => createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
+
 function bucketDriver() {
-  const DuckDBDriver = createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
-  class BucketDriver extends DuckDBDriver {
+  class BucketDriver extends duckdbDriver() {
     // The image contains signed extensions for this DuckDB ABI. The parent loads
     // them after calling this hook. Never fetch extensions on a client connection.
     installExtensions() {
@@ -391,6 +405,8 @@ function bucketDriver() {
         }
         await connection.run("SET autoinstall_known_extensions = false");
         await super.configureConnection(connection);
+        // Each new connection to a bucket costs several round trips before its first byte.
+        await connection.run("SET GLOBAL httpfs_connection_caching = true");
         await createReaderSecret(connection, root);
         await connection.run(
           `ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '${root}', READ_ONLY, METADATA_SCHEMA 'lake')`,
@@ -426,18 +442,48 @@ function bucketDriver() {
       return true;
     }
   }
-  return new BucketDriver();
+  return new (lakeDriverOn(BucketDriver, `${CATALOG}.lake`))();
 }
 
 function lakeDriver() {
+  // Cube reads a driver object's SQL dialect from here, and a client may leave it out for DuckDB.
+  process.env.CUBEJS_DB_TYPE ??= "duckdb";
   if (existsSync(BUCKET_ROOT_FILE) || existsSync(BUCKET_SETTINGS)) {
     return bucketDriver();
   }
   const options = "DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY";
-  const initSql = existsSync("/lake/catalog.duckdb")
+  const inFile = existsSync("/lake/catalog.duckdb");
+  const initSql = inFile
     ? `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options})`
     : `ATTACH 'ducklake:postgres:' AS lake (${options}, METADATA_SCHEMA 'lake')`;
-  return { type: "duckdb", initSql };
+  const Driver = lakeDriverOn(duckdbDriver(), `${CATALOG}.${inFile ? "main" : "lake"}`);
+  return new Driver({ initSql });
 }
 
-module.exports = Object.assign(dipper, { lakeDriver });
+const { mkdtempSync, writeFileSync } = process.getBuiltinModule("node:fs");
+const { tmpdir } = process.getBuiltinModule("node:os");
+const { rootCertificates } = process.getBuiltinModule("node:tls");
+
+const DATABASE = /^[A-Za-z_][A-Za-z0-9_$-]*$/u;
+
+/**
+ * Cube's own DuckDB driver attaches every database the token's account can read, and puts the token
+ * in the connection string, which DuckDB repeats in errors. This connects to the client's database
+ * alone, and MotherDuck reads the token from its own variable, set in `env`, Cube's process.env.
+ */
+function motherDuckDriver(env) {
+  const { CUBEJS_DB_NAME: database = "", CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN: token = "" } = env;
+  if (!DATABASE.test(database) || token === "") {
+    throw new Error("Set CUBEJS_DB_NAME and CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN for MotherDuck.");
+  }
+  env.MOTHERDUCK_TOKEN = token;
+  if (env.GRPC_DEFAULT_SSL_ROOTS_FILE_PATH === undefined) {
+    // Cube's image has no certificate store, without which MotherDuck can't be reached. Node carries one.
+    const roots = join(mkdtempSync(join(tmpdir(), "dipper-roots-")), "roots.pem");
+    writeFileSync(roots, rootCertificates.join("\n"));
+    env.GRPC_DEFAULT_SSL_ROOTS_FILE_PATH = roots;
+  }
+  return { type: "duckdb", databasePath: `md:${database}?attach_mode=single` };
+}
+
+module.exports = Object.assign(dipper, { lakeDriver, motherDuckDriver });

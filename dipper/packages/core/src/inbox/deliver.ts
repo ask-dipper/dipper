@@ -1,5 +1,4 @@
 import { CommandError } from "../errors.ts";
-import type { Routine, RoutineRun } from "../routines/schema.ts";
 import type { InboxItem, InboxMessage, InboxThread } from "./schema.ts";
 import type { InboxStore } from "./store.ts";
 
@@ -34,60 +33,13 @@ export async function deliverNotice(store: InboxStore, notice: Notice): Promise<
   const id = `${notice.source}-${notice.id}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     const old = await store.get(owner, id);
-    const thread = noticeThread(notice, id, old);
-    const guard = notice.source === "routine" ? { routine: notice.id } : undefined;
-    if (await store.save(thread, guard)) {
+    // A routine's thread holds its newest report, so one that comes late says nothing.
+    if (notice.source === "routine" && (old?.messages.at(-1)?.at ?? "") > notice.message.at) {
+      return;
+    }
+    if (await store.save(noticeThread(notice, id, old))) {
       return;
     }
   }
   throw new CommandError("conflict", "The inbox changed during delivery.");
-}
-
-// Only the same question can be retired. A different run may already have posted news.
-async function answeredQuietly(store: InboxStore, { id, owner }: Routine, requestId: string) {
-  const old = await store.get(owner, `routine-${id}`);
-  const question = old?.messages.at(-1);
-  if (!old || question?.id !== requestId || question.question !== true) {
-    return;
-  }
-  const { unread, done, needsAnswer, ...thread } = old;
-  const version = thread.version + 1;
-  const { questionId, ...answered } = question;
-  const messages = [{ ...answered, question: false, text: "Answered." }];
-  await store.save({ ...thread, version, messages }, { routine: id, retire: true });
-}
-
-export async function routineNotice(
-  store: InboxStore,
-  routine: Routine,
-  run: RoutineRun,
-  requestId: string,
-  questionId?: string,
-): Promise<void> {
-  if (run.outcome === "skipped") {
-    return;
-  }
-  // Waiting for a followed job is not a question. Retire any question that started
-  // that job without reopening an earlier report or dropping the run's continuation.
-  if (run.outcome === "quiet" || (run.outcome === "waiting" && questionId === undefined)) {
-    return answeredQuietly(store, routine, requestId);
-  }
-  const question = run.outcome === "waiting";
-  const text =
-    run.error ?? run.summary ?? (question ? "Waiting for an answer" : "Your report is ready.");
-  await deliverNotice(store, {
-    source: "routine",
-    id: routine.id,
-    subject: routine.name,
-    owner: routine.owner,
-    conversation: run.conversation ?? routine.conversation,
-    message: {
-      id: requestId,
-      at: run.at,
-      author: "Dipper",
-      text,
-      question,
-      ...(questionId !== undefined ? { questionId } : {}),
-    },
-  });
 }

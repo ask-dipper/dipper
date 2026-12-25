@@ -17,6 +17,9 @@ export const PASTE_CAP = 20_000;
  */
 export const SEED_FILE_CAP = 2_000_000;
 
+/** What an attached file's ID looks like. Nothing else is read as one, so it can't name a path. */
+export const FILE_ID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+
 /** How many rows a summary of a table shows. */
 export const SEED_PREVIEW_ROWS = 10;
 

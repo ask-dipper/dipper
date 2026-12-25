@@ -23,8 +23,8 @@ import {
   saidFor,
   stillFollowed,
   type FollowedIn,
-} from "./follow.ts";
-import { FOLLOWED_ENTRY, type FollowedData } from "./followed-entry-data.ts";
+} from "../conversations/followed-runs.ts";
+import { FOLLOWED_ENTRY, type FollowedData } from "../conversations/followed-entry-data.ts";
 import { followedNote, type Told } from "./followed-entry.ts";
 
 import { markUnrecorded } from "../conversations/usage-marks.ts";

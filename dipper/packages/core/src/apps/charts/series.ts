@@ -41,6 +41,29 @@ export interface ChartSeries {
   readonly fills?: readonly string[];
 }
 
+/** A date a layer marks, and what happened then. */
+export interface LayerMarker {
+  /** YYYY-MM-DD. */
+  readonly day: string;
+  readonly text: string;
+}
+
+/** A line, a band or marked dates that a chart draws over its series (layers.ts). */
+export interface ChartLayer {
+  /** The key of the line's values in each chart row, and the start of its band's keys. */
+  readonly key: string;
+  readonly label: string;
+  /** Whether a Python function worked it out, so it isn't governed. */
+  readonly analysis: boolean;
+  readonly color: string;
+  /** What its numbers are written as. */
+  readonly column: Column;
+  readonly format?: ChartSeries["format"];
+  readonly line: boolean;
+  readonly band: boolean;
+  readonly markers: readonly LayerMarker[];
+}
+
 export interface ChartData {
   /**
    * One row per bucket: `label`, each series' values, and on a time axis the bucket's `date`.
@@ -63,6 +86,10 @@ export interface ChartData {
    * column, such as sales.happened_at.week.
    */
   readonly granularity?: string;
+  /** What it draws over its series from other data (layers.ts), when it has any. */
+  readonly layers?: readonly ChartLayer[];
+  /** What it leaves out of what it was asked to draw, each as a sentence. */
+  readonly gaps?: readonly string[];
 }
 
 /** The suffix of a comparison value's key, and of its bucket label's key. */

@@ -2,27 +2,21 @@
 // (concept/functions.md#who-writes-them). An editor drafts their own. A developer or an admin
 // publishes one, which commits functions/<name>.py as them.
 import Type from "typebox";
-import { changeRepoFile, removeRepoFile } from "../change-repo.ts";
+import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
+import { CODE_PUBLISHERS } from "../drafts/authored.ts";
 import {
+  authoredKind,
   draftShapes,
-  keptKind,
   namedVersion,
   type DraftStep,
   type KeptKind,
 } from "../drafts/kind.ts";
-import {
-  clearPublished,
-  listDrafts,
-  missingDraft,
-  mustBeVersion,
-  readDraft,
-  saveDraft,
-  summaryOf,
-} from "../drafts/versioned.ts";
+import { clearPublished, mustBeVersion, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
-import { bundleOf, functionFile, functionsUsedBy, usersOf } from "../functions/library.ts";
+import { bundleOf, functionsUsedBy } from "../apps/functions.ts";
+import { functionFile } from "../functions/shared.ts";
 import { checkFunction } from "../functions/run.ts";
 import {
   FunctionDraft,
@@ -31,8 +25,11 @@ import {
   WorkspaceFunction,
 } from "../functions/schema.ts";
 import { describeSource, usesOf, type Described } from "../functions/source.ts";
-import { FUNCTION_DRAFTS, FUNCTION_PUBLISHERS, seesDraft } from "../functions/stored.ts";
+import { functionDrafts } from "../functions/stored.ts";
+import { functionUserNames } from "../model-use-names.ts";
 import { repoText } from "../repo/files.ts";
+
+const DRAFTS = functionDrafts.drafts;
 
 const { Drafted, Named, Kept } = draftShapes(
   { function: Type.String({ pattern: WORKSPACE_NAME }) },
@@ -62,7 +59,7 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
   const { signature } = described(source);
   const [published, usedBy] = await Promise.all([
     repoText(context.repoDir, functionFile(name)),
-    usersOf(context.repoDir, name),
+    functionUserNames(context, name),
   ]);
   return { name, signature, uses: usesOf(source), usedBy, changes: published !== undefined };
 }
@@ -88,7 +85,7 @@ export const functionDraft = defineCommand({
     if (problem !== undefined) {
       throw new CommandError("invalid_input", `${definition.name} doesn't load: ${problem}`);
     }
-    const version = await saveDraft(FUNCTION_DRAFTS, context, { definition, expected });
+    const version = await saveDraft(DRAFTS, context, { definition, expected });
     return { result: { ...plan, version } };
   },
 });
@@ -113,7 +110,7 @@ async function checkPublishedUses(context: Context, { name, source }: FunctionDr
 const publish: DraftStep = {
   output: Type.Object({ ...Planned, file: Type.String() }),
   run: async (call, context) => {
-    const kept = await readDraft(FUNCTION_DRAFTS, context, call.name);
+    const kept = await readDraft(DRAFTS, context, call.name);
     mustBeVersion(kept, namedVersion(call));
     const { definition } = kept;
     const file = functionFile(definition.name);
@@ -121,7 +118,7 @@ const publish: DraftStep = {
       context,
       file,
       async (before) => {
-        mustBeVersion(await readDraft(FUNCTION_DRAFTS, context, call.name), kept.version);
+        mustBeVersion(await readDraft(DRAFTS, context, call.name), kept.version);
         await checkPublishedUses(context, definition);
         return {
           text: withEnding(definition.source),
@@ -130,66 +127,28 @@ const publish: DraftStep = {
         };
       },
       async (held) => {
-        await clearPublished(FUNCTION_DRAFTS, context, kept, held);
+        await clearPublished(DRAFTS, context, kept, held);
       },
     );
   },
 };
 
-const summaryIn = ({ source }: FunctionDraft) => ({ summary: described(source).summary });
-
-const base = keptKind<FunctionDraft>({
-  approval: {
-    guidance:
-      "Read the draft with draft.get, tell the person what it does, then run draft.publish with that version.",
-    summary: summaryOf(FUNCTION_DRAFTS, async ({ definition }, context) => {
-      const { changes, usedBy } = await planned(context, definition);
-      const reach = usedBy.length === 0 ? "" : ` It changes ${usedBy.join(", ")} too.`;
-      return `${changes ? "Changes" : "Adds"} the function ${definition.name} for everyone.${reach}`;
-    }),
-  },
-  drafts: FUNCTION_DRAFTS,
-  unpreviewed: "try it with function.run and draft: true, and read it with draft.get",
-  Named,
-  Kept,
-  orAdmin: true,
-  listed: {
-    fields: { summary: Type.String() },
-    of: summaryIn,
-  },
-});
-
 /** The kind for draft.*, which shows an editor only the drafts they made. */
 export const functionKind: KeptKind = {
-  ...base,
-  editors: true,
+  ...authoredKind({
+    guidance:
+      "Read the draft with draft.get, tell the person what it does, then run draft.publish with that version.",
+    reach: planned,
+    drafts: DRAFTS,
+    unpreviewed: "try it with function.run and draft: true, and read it with draft.get",
+    Named,
+    Kept,
+    listed: {
+      fields: { summary: Type.String() },
+      of: ({ source }) => ({ summary: described(source).summary }),
+    },
+  }),
   publish,
-  get: async (context, name) => {
-    const kept = await readDraft(FUNCTION_DRAFTS, context, name);
-    if (!seesDraft(context, kept)) {
-      throw missingDraft(FUNCTION_DRAFTS, name);
-    }
-    return kept;
-  },
-  list: async (context) => {
-    const seen = (await listDrafts(FUNCTION_DRAFTS, context)).filter((each) =>
-      seesDraft(context, each),
-    );
-    return seen.map(({ name, definition, by, at, version }) => ({
-      kind: "function",
-      name,
-      ...summaryIn(definition),
-      by,
-      at,
-      version,
-    }));
-  },
-  discard: async (context, named) => {
-    if (!seesDraft(context, await readDraft(FUNCTION_DRAFTS, context, named.name))) {
-      throw missingDraft(FUNCTION_DRAFTS, named.name);
-    }
-    return base.discard(context, named);
-  },
 };
 
 export const functionRemove = defineCommand({
@@ -199,7 +158,7 @@ export const functionRemove = defineCommand({
   input: Type.Object({ name: WorkspaceFunction }, { additionalProperties: false }),
   output: Type.Object({ file: Type.String() }),
   effects: "write",
-  ...FUNCTION_PUBLISHERS,
+  ...CODE_PUBLISHERS,
   mcp: "developer",
   run: async ({ name }, context) => {
     const gone = (): CommandError =>
@@ -208,11 +167,11 @@ export const functionRemove = defineCommand({
         `There is no published function named ${name}. See them with function.list.`,
       );
     const unused = async (): Promise<void> => {
-      const users = await usersOf(context.repoDir, name);
+      const users = await functionUserNames(context, name);
       if (users.length > 0) {
         throw new CommandError(
           "invalid_input",
-          `${name} is used by ${users.join(", ")}. Change those first, with function.draft or app.custom.edit.`,
+          `${name} is used by ${users.join(", ")}. Change those first, with function.draft, app.edit or app.custom.edit.`,
         );
       }
     };

@@ -5,8 +5,8 @@ import { FunctionResult, type ScriptCall } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CODE_RUN } from "../command-runtime/command-names.ts";
-import { tableKindOf } from "../command-runtime/result-label.ts";
+import { CODE_RUN } from "../content/command-names.ts";
+import { tableKindOf } from "../content/result-label.ts";
 import { objectOf } from "./message-entry.ts";
 import { withText } from "../content/blocks.ts";
 

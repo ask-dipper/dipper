@@ -55,6 +55,18 @@ Asking for a different chart of the same answer doesn’t re-query your warehous
 when Dipper already has the rows it needs — it just redraws them. If you want
 orders placed since your first question, ask Dipper to pull fresh data.
 
+## Add a target, a forecast or marked dates
+
+On a dashboard, an editor can ask Dipper to draw more on a chart:
+
+- **A target or a limit that moves with your data:** “Draw the target line from
+  our goals table.” It also works for a table’s highlights and the ends of a
+  chart’s axis. If the data has no value, the card says so.
+- **A forecast or marked dates:** “Add the forecast to this chart” or “Mark our
+  stockouts on this chart.” These go on line, bar and area charts. The legend
+  says whether each one is **Governed** or **Analysis**, which means
+  [Python worked it out](analysis.md).
+
 ## Troubleshooting
 
 - **A driver tree asks for one total per period.** Ask Dipper to keep the date

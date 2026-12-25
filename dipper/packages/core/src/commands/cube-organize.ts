@@ -1,4 +1,4 @@
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 import { defineCommand } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CubeOrganization, CubeOrganizationEdit } from "../cubes/listed.ts";

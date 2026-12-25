@@ -15,20 +15,22 @@ import {
   type DataComponent,
   type Dataset,
   type DatasetResult,
-  type Highlight,
   type ScatterComponent,
+  type RuleAt,
   type SeriesComponent,
+  type Settled,
 } from "@dipper/contracts";
 import type { Actual, Drawn } from "./check-result.ts";
 import { referenceMarks, type ReferenceMark } from "./charts/reference-lines.ts";
 import { scatterOverlays } from "./charts/scatter-overlays.ts";
 import { scatterData } from "./charts/scatter.ts";
-import { chartData } from "./charts/series.ts";
+import { LOW, withLayers, type LoadedLayer } from "./charts/layers.ts";
+import { chartData, type ChartData } from "./charts/series.ts";
 import { stackOf } from "./charts/stack.ts";
 import type { XY } from "./charts/trendline.ts";
 
 type Figures = Partial<
-  Pick<Drawn, "change" | "lines" | "trend" | "note" | "highlights" | "highlighted">
+  Pick<Drawn, "change" | "lines" | "layers" | "trend" | "note" | "highlights" | "highlighted">
 >;
 
 /** The most highlighted rows, and places a trendline passes, that a check writes out. */
@@ -51,23 +53,55 @@ export function kpiChange(
 
 const lineOf = ({ text, value }: ReferenceMark) => ({ text, value });
 
+/** What a component is drawn with besides its rows, and whether to write out every figure. */
+interface Asked {
+  readonly detail: boolean;
+  readonly levels: Settled;
+  readonly layers: readonly LoadedLayer[];
+}
+
+/** Each of the chart's layers as the page draws it, and why it leaves any out. */
+function layersDrawn(data: ChartData | null, loaded: readonly LoadedLayer[]): Figures {
+  const { layers = [], gaps = [], rows = [] } = withLayers(data, loaded) ?? {};
+  return {
+    ...(layers.length === 0
+      ? {}
+      : {
+          layers: layers.map(({ key, label, analysis, line, band, markers }) => ({
+            label,
+            source: analysis ? ("analysis" as const) : ("governed" as const),
+            ...(line || band
+              ? {
+                  points: rows.filter((row) => typeof row[line ? key : `${key}${LOW}`] === "number")
+                    .length,
+                }
+              : {}),
+            ...(markers.length === 0 ? {} : { markers: markers.length }),
+          })),
+        }),
+    ...(gaps.length === 0 ? {} : { note: gaps.join(" ") }),
+  };
+}
+
 function seriesFigures(
   component: SeriesComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,
+  { detail, layers, levels: { reference_lines: lines } }: Asked,
 ): Figures {
   const grouping = dataset === undefined ? undefined : datasetGrouping(dataset);
   const data = chartData(component, result, {}, grouping);
-  if (component.reference_lines === undefined || data === null) {
-    return {};
+  const layered = layersDrawn(data, layers);
+  if (lines === undefined || data === null || !detail) {
+    return layered;
   }
   const stacks = component.type === "stacked_bar" || component.type === "stacked_area";
-  const marks = referenceMarks(component.reference_lines, data, {
+  const marks = referenceMarks(lines, data, {
     truncated: result.current.truncated,
     stacked: stacks && stackOf(data.series).stacked,
   });
   // A split chart's lines each say only their value on the page, where their color says the rest.
-  return { lines: marks.map((mark) => ({ ...lineOf(mark), hint: mark.hint })) };
+  return { ...layered, lines: marks.map((mark) => ({ ...lineOf(mark), hint: mark.hint })) };
 }
 
 /** Places evenly spread along the line, its two ends among them. */
@@ -85,12 +119,17 @@ function scatterFigures(
   component: ScatterComponent,
   result: DatasetResult,
   detail: boolean,
+  { axisLines }: Settled,
 ): Figures {
   const data = scatterData(component, result, {});
   if (data === null) {
     return {};
   }
-  const { x, y, trend, note } = scatterOverlays(component, data, result.current.truncated);
+  const { x, y, trend, note } = scatterOverlays(
+    { lines: axisLines, trendline: component.trendline },
+    data,
+    result.current.truncated,
+  );
   const notes = [data.note, note].filter((each) => each !== undefined);
   const said = notes.length === 0 ? {} : { note: notes.join(" ") };
   if (!detail) {
@@ -109,7 +148,7 @@ function scatterFigures(
 
 function tableFigures(
   component: DataComponent,
-  highlight: Highlight,
+  highlight: readonly RuleAt<number>[],
   result: DatasetResult,
 ): Figures {
   const [first] = boundOf(component).shown(result.columns);
@@ -131,24 +170,22 @@ function tableFigures(
 
 /**
  * What the page works out over a chart's or a table's rows. Without `detail`, only what a chart
- * says it left out, such as a trendline its points don't have.
+ * draws from other data, and what it says it left out, such as a trendline its points don't have.
  */
 export function figuresOf(
   component: DataComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,
-  detail: boolean,
+  asked: Asked,
 ): Figures {
+  const { detail, levels } = asked;
   if (scatter.is(component)) {
-    return scatterFigures(component, result, detail);
-  }
-  if (!detail) {
-    return {};
+    return scatterFigures(component, result, detail, levels);
   }
   if (series.is(component)) {
-    return seriesFigures(component, result, dataset);
+    return seriesFigures(component, result, dataset, asked);
   }
-  return table.is(component) && component.highlight !== undefined
-    ? tableFigures(component, component.highlight, result)
+  return detail && table.is(component) && levels.highlight !== undefined
+    ? tableFigures(component, levels.highlight, result)
     : {};
 }

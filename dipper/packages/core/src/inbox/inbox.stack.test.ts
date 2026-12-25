@@ -1,17 +1,17 @@
 // Exercise actual transaction boundaries across separately opened servers. Only Dagster
 // and the model are doubles. Access, Postgres, Cube and the commands are Acme's.
 import { expect, it, onTestFinished } from "bun:test";
+import type { QuickWriter } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import type { Load, LoadRunner, LoadStart } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
-import { RoutineView } from "../routines/schema.ts";
-import { recordRoutineOutcome } from "../routines/validate.ts";
-import type { RoutineTurnResult } from "../routines/runner.ts";
-import type { InboxStore } from "./store.ts";
+import { RoutineView, type RoutineRun } from "../routines/schema.ts";
+import { routineNotice } from "../routines/notice.ts";
 import { postgresStores } from "../stores.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { answer } from "../test/result.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { stackConfig } from "../test/stack.ts";
 import { InboxPermission } from "./content.ts";
 import { InboxItem } from "./schema.ts";
@@ -20,6 +20,11 @@ const name = "dipper_inbox_test";
 const url = testDatabases(name).urlOf(name);
 const sender = "maya@acme.com";
 const recipient = "dev@acme.com";
+
+const REPORTED: Omit<RoutineRun, "at"> = {
+  ...{ outcome: "ran", summary: "Late", error: null },
+  ...{ conversation: "chat", costUsd: 0 },
+};
 
 async function open(email: string, loads?: LoadRunner) {
   const stores = await postgresStores(url, fail, { makeTables: true });
@@ -75,9 +80,11 @@ it("two processes racing for Dev's approval execute one exact load and share the
   const answers = await Promise.all([allow(dev, item), allow(second, item)]);
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
-  const receipt = await maya.inbox.get(sender, item.id);
-  expect(receipt?.messages[0]?.request?.state).toBe("succeeded");
-  expect(receipt?.messages).toEqual((await second.inbox.get(recipient, item.id))?.messages);
+  const seenBy = async (as: Context) =>
+    answer(InboxItem, await runCommand("inbox.get", { id: item.id }, as));
+  const receipt = await seenBy(maya);
+  expect(receipt.messages[0]?.request?.state).toBe("succeeded");
+  expect(receipt.messages).toEqual((await seenBy(second)).messages);
   expect(await maya.inbox.mark(sender, { id: item.id, version: item.version, done: true })).toBe(
     false,
   );
@@ -176,7 +183,7 @@ it("reruns a chart on its saved day as each reader, and withholds the same restr
   expect((await runCommand("inbox.chart", target, sam)).ok).toBe(false);
   const seen: string[] = [];
   const ask = async (metric: string) => {
-    const text = JSON.stringify({ kind: "query", query: { measures: [metric] } });
+    const value = { reply: { kind: "query", query: { measures: [metric] } } };
     const usage = {
       inputTokens: 18,
       outputTokens: 9,
@@ -184,17 +191,17 @@ it("reruns a chart on its saved day as each reader, and withholds the same restr
       cacheWriteTokens: 0,
       costUsd: 0.01,
     };
-    const inboxWriter = {
+    const quickWriter: QuickWriter = {
       model: "faux/one",
-      plan: async (data: string) => {
+      ask: async ({ data }) => {
         seen.push(data);
-        return Promise.resolve({ text, usage, hostKey: false });
+        return Promise.resolve({ value, usage, hostKey: false });
       },
     };
     const question = { id: sent.id, to: body.to, text: "@Dipper what was the total?" };
     const reply = answer(
       InboxItem,
-      await runCommand("inbox.send", question, { ...maya, inboxWriter }),
+      await runCommand("inbox.send", question, { ...maya, quickWriter }),
     );
     return reply.messages.at(-1)?.text;
   };
@@ -219,99 +226,49 @@ it("changing a routine's senders keeps only matching arrivals and a timed schedu
   expect(await dev.inbox.next(id)).toBeUndefined();
 });
 
-it("late questions and reports cannot replace later outcomes, even on two connections at the same instant", async () => {
+it("two servers that look at the same minute start a routine once, and an older report can't replace a newer one", async () => {
   const first = await open(recipient);
   const second = await open(recipient);
-  const options = { name: "Verify orders", prompt: "Investigate", senders: ["@maya"] };
-  const { id } = answer(RoutineView, await runCommand("routine.create", options, first));
+  const { id } = answer(
+    RoutineView,
+    await runCommand(
+      "routine.create",
+      { name: "Verify orders", prompt: "Investigate", schedule: "0 * * * *" },
+      first,
+    ),
+  );
+  let hours = 1;
+  const at = (as: Context): Context => ({
+    ...as,
+    now: () => new Date(first.now().getTime() + hours * 3_600_000),
+  });
+  const turns = new Set<string>();
+  const runner = fakeRunner();
+  const counted = {
+    ...runner,
+    start: async (...asked: Parameters<typeof runner.start>) => {
+      if (asked[0].id === id) {
+        turns.add(asked[1].requestId);
+      }
+      return runner.start(...asked);
+    },
+  };
+  const both = async () =>
+    Promise.all([first, second].map(async (as) => dueRoutines(at(as), counted)));
+  await both();
+  expect(turns.size).toBe(1);
+  hours = 3;
+  await both();
+  expect(turns.size).toBe(2);
+  expect(await second.routines.runs(id, { limit: 10 })).toHaveLength(2);
   const routine = await first.routines.get(id);
-  if (!routine) {
-    throw new Error("Expected a saved routine");
+  const newest = await first.inbox.get(recipient, `routine-${id}`);
+  if (routine === undefined || newest === undefined) {
+    throw new Error("Expected a routine that reported");
   }
-  const thread = `routine-${id}`;
-  const at = first.now();
-  const record = async (
-    requestId: string,
-    result: RoutineTurnResult,
-    inbox: InboxStore = first.inbox,
-  ) => recordRoutineOutcome({ ...first.routines, inbox }, routine, { at, requestId, result });
-  const base = { conversation: "orders", error: null, costUsd: 0 };
-  const question = (questionId?: string): RoutineTurnResult => ({
-    ...base,
-    outcome: "waiting",
-    summary: null,
-    ...(questionId !== undefined ? { questionId } : {}),
-    continuation: {
-      beforeCost: 0,
-      delivery: "always",
-      updatedAt: routine.updatedAt,
-      timezone: first.timezone,
-    },
-  });
-  const report = { ...base, outcome: "ran", summary: "Orders received" } as const;
-  const delay = (beforeWrite: () => Promise<void>): InboxStore => ({
-    ...first.inbox,
-    save: async (...write) => {
-      await beforeWrite();
-      return first.inbox.save(...write);
-    },
-  });
-
-  await record(
-    "a",
-    question("one"),
-    delay(async () => record("a", report, second.inbox)),
-  );
-  expect(await first.inbox.get(recipient, thread)).toMatchObject({
-    needsAnswer: false,
-    messages: [{ id: "a", text: report.summary }],
-  });
-  await record("b", question("two"));
-  await first.inbox.mark(recipient, { id: thread, done: true });
-  await record("b", question("three"), second.inbox);
-  expect(await first.inbox.get(recipient, thread)).toMatchObject({
-    needsAnswer: true,
-    done: false,
-    unread: true,
-    messages: [{ id: "b", questionId: "three" }],
-  });
-  await record(
-    "b",
-    report,
-    delay(async () => record("c", question("four"), second.inbox)),
-  );
-  expect(await first.inbox.get(recipient, thread)).toMatchObject({
-    needsAnswer: true,
-    done: false,
-    unread: true,
-    messages: [{ id: "c", questionId: "four" }],
-  });
-  expect(await second.routines.runs(id, { limit: 10 })).toHaveLength(3);
-  // A slow acknowledgement for one approval cannot retire the next question of that run.
-  await record("c", question(), {
-    ...first.inbox,
-    get: async (...args) => {
-      await record("c", question("new"), second.inbox);
-      return first.inbox.get(...args);
-    },
-  });
-  expect(await first.inbox.get(recipient, thread)).toMatchObject({
-    needsAnswer: true,
-    messages: [{ id: "c", questionId: "new" }],
-  });
-  await record("c", question());
-  expect(await first.inbox.get(recipient, thread)).toMatchObject({
-    needsAnswer: false,
-    done: true,
-  });
-  expect(await second.routines.waiting("orders")).toHaveLength(1);
-  await record("c", { ...report, outcome: "quiet" });
-  const retired = await second.inbox.get(recipient, thread);
-  expect(retired).toMatchObject({ done: true, needsAnswer: false });
-  await record(
-    "d",
-    question("five"),
-    delay(async () => record("d", { ...report, outcome: "quiet" }, second.inbox)),
-  );
-  expect(await first.inbox.get(recipient, thread)).toEqual(retired);
+  expect(newest.messages).toMatchObject([{ text: "Checked", question: false }]);
+  const [, older] = await first.routines.runs(id, { limit: 2 });
+  expect(older).toBeDefined();
+  await routineNotice(second.inbox, routine, { ...REPORTED, at: older?.at ?? "" }, "old");
+  expect(await first.inbox.get(recipient, newest.id)).toEqual(newest);
 });

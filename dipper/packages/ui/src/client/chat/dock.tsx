@@ -118,18 +118,18 @@ function useAddToApp(api: ChatApi, { conversation, editor }: ToolsFor): AddToApp
 function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
   const { conversation, writesSkills } = options;
   const look = useLoad(options.opened ? api.look : undefined);
-  const { answerPng } = api;
+  const { answerPng, bundleShared } = api;
   const addToApp = useAddToApp(api, options);
   return useMemo(() => {
     if (conversation === undefined) {
-      return { look, addToApp, writesSkills };
+      return { look, bundleShared, addToApp, writesSkills };
     }
     const png = async (callId: string): Promise<void> => {
       const file = await answerPng(conversation, callId);
       download(file.filename, file.type, fromBase64(file.base64));
     };
-    return { look, png, addToApp, writesSkills };
-  }, [look, answerPng, conversation, addToApp, writesSkills]);
+    return { look, bundleShared, png, addToApp, writesSkills };
+  }, [look, answerPng, bundleShared, conversation, addToApp, writesSkills]);
 }
 
 const NO_SKILLS: readonly SkillSummary[] = [];
@@ -408,9 +408,10 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       failed: list.failure,
       ask,
       open: pick,
+      readAhead: session.readAhead,
       askAbout,
     }),
-    [conversations, list.failure, ask, pick, askAbout],
+    [conversations, list.failure, ask, pick, session, askAbout],
   );
   if (!available && !open) {
     return { ...UNAVAILABLE, off, store, setPage, listMetrics: api.metrics };

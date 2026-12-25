@@ -45,13 +45,11 @@ export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export {
-  AiApi,
   AiKeySaved,
   AiModelList,
   AiModelTested,
   AiSettings,
   ChatOffReason,
-  TYPESAFE,
   TYPESAFE_ORIGIN,
   type AiChosenModel,
   type AiKeyStatus,
@@ -62,6 +60,7 @@ export {
   type AiProviderInput,
   type AiRole,
 } from "./ai/schemas.ts";
+export { AiApi, TYPESAFE } from "./ai-presets.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
 export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";
@@ -122,9 +121,11 @@ export {
   seriesLegendId,
   seriesName,
   type ChartData,
+  type ChartLayer,
   type ChartSeries,
   type SeriesColors,
 } from "./apps/charts/series.ts";
+export { HIGH, loadedLayers, LOW, withLayers, type LayerRead } from "./apps/charts/layers.ts";
 export { stackOf, stackTotals } from "./apps/charts/stack.ts";
 export {
   LEVEL_NAMES,
@@ -203,16 +204,15 @@ export {
   Metric,
   MetricList,
   MetricWording,
-} from "./metrics/result.ts";
-export { MetricPreviewResult } from "./metrics/preview-result.ts";
-export { CubePreviewResult } from "./cubes/preview-result.ts";
+} from "./model/metric-result.ts";
+export { MetricPreviewResult } from "./model/metric-preview-result.ts";
+export { CubePreviewResult } from "./model/cube-preview-result.ts";
 export { AudiencePreviewResult } from "./cubes/audience-preview.ts";
 export { ReviewPreviewResult } from "./cubes/review-draft.ts";
 export { CubeEditPreviewResult } from "./cubes/edit-told.ts";
 export { KeptDimensionDraft } from "./dimensions/draft.ts";
 export { CubeDetails } from "./cubes/change-result.ts";
 export {
-  Calculation,
   CubeColumn,
   CubeJoin,
   CubeList,
@@ -224,7 +224,8 @@ export {
   DEFAULT_CUBE_ICON,
   ListedCube,
 } from "./cubes/listed.ts";
-export { DraftPreview, SegmentPreviewResult } from "./metrics/segment-preview-result.ts";
+export { Calculation } from "./model/metric-result.ts";
+export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";
 export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.ts";
@@ -311,7 +312,7 @@ export {
   type Load as OneLoad,
   type LoadSchedule,
 } from "./loads/runner.ts";
-export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
+export { FIRST_CADENCE, PipeCheckNow } from "./loads/pipe-checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";
 export { historyGoing, type HistoryDays, type HistorySpan } from "./loads/history.ts";
 export {
@@ -327,16 +328,12 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
+export { WorkRun } from "./tasks/schema.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
-export { runsAt } from "./sources/schedule-observation.ts";
-export {
-  ModelDetail,
-  ModelRows,
-  ModelSql,
-  ModelSummary,
-  type ModelColumn,
-} from "./marts/results.ts";
+export { runsAt } from "./loads/schedule-observation.ts";
+export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
+export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
@@ -372,9 +369,9 @@ export {
   type MentionKind,
 } from "./chat/mentions.ts";
 
-export { FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
-export { ThinkingLevel } from "./chat/thinking.ts";
+export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";
 export { DriverNodeSelection } from "./chat/node-selection.ts";
 export { PlanStatus, statusFrom, type RunStatus } from "./chat/plan-status.ts";
@@ -406,12 +403,12 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  ShownAnswer,
   Speed,
   ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";
+export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,
   LineageEdge,

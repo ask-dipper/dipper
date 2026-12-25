@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { checkBaseUrl, parseBaseUrl } from "./base-url.ts";
-import { addressKind, PUBLIC_ONLY, type AiNetwork } from "./network.ts";
+import { addressKind, PUBLIC_ONLY } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 
 const LOCAL: AiNetwork = { privateHosts: [], local: true };
 const allowing = (...privateHosts: string[]): AiNetwork => ({ privateHosts, local: false });

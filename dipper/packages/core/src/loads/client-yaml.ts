@@ -4,7 +4,7 @@
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { canonical } from "../json.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks, parseClientYaml } from "../sources/client-yaml.ts";
+import { clientBlocks, parseClientYaml } from "../toolkit/client-yaml.ts";
 
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";

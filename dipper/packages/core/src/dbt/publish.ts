@@ -1,18 +1,18 @@
 // Previews and publishes a checked model, snapshot, or seed. The checked files are committed
 // as one change before the reporting build starts, and the draft's scratch build is cleared.
 import Type, { type Static } from "typebox";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
-import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../drafts/checks.ts";
+import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../loads/draft-checks.ts";
 import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts";
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
-import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Held } from "../repo/lock.ts";
-import type { DbtCheck as Check } from "./checks.ts";
+import type { DbtCheck as Check } from "../loads/dbt-checks.ts";
 import { checksOf, DBT_CHECKING } from "./draft-checks.ts";
 import type { Previewed } from "./previewed.ts";
 import { readersOf } from "./uses.ts";

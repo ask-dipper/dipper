@@ -25,7 +25,7 @@ export function analysisFixture(): FunctionResult {
   };
 }
 
-/** The same result as the sandbox sends it (dipper_data_core.functions.runtime.Returned). */
+/** The same result as the sandbox sends it (dipper_data_core.sandbox.function_run.Returned). */
 export function returnedFixture(
   result: FunctionResult = analysisFixture(),
 ): Record<string, unknown> {
@@ -42,7 +42,7 @@ export function returnedFixture(
   };
 }
 
-const Start = Type.Object({
+export const Start = Type.Object({
   code: Type.String(),
   functions: Type.Optional(Type.Record(Type.String(), Type.String())),
   given: Type.Optional(Type.Unknown()),

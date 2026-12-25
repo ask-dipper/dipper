@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { noReply, within, type Upstream } from "../upstream.ts";
 import type { LoadRunner } from "../loads/runner.ts";
-import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../dbt/checks.ts";
+import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
 import {
   AFTER_TRIM,
   EMPTY_JOB,
@@ -15,17 +15,18 @@ import {
   type Drops,
   type HistoryTrims,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
-import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../pipes/checks.ts";
+import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../loads/pipe-checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
-import type { Lookups } from "../sources/table-option.ts";
+import type { Lookups } from "../loads/lookups.ts";
 import { lookedUp } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { startJob } from "./job-operations.ts";
 import { taggedRuns } from "./job-runs.ts";
 import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
 import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
+import { runMemoryOf } from "./recent-runs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
 import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
@@ -74,7 +75,8 @@ async function fetchGraphQL<T extends TSchema>(
   return data;
 }
 
-function askAt(url: string): Ask {
+/** How to ask the Dagster at `url` a question. */
+export function dagsterAsk(url: string): Ask {
   return async (question, schema) => fetchGraphQL(url, question, schema);
 }
 
@@ -152,7 +154,7 @@ function drops(ask: Ask): Drops {
 
 /** Dipper Connectors' jobs on the Dagster at `url` that trim a source's history. */
 export function dagsterTrims(url: string): HistoryTrims {
-  const ask = askAt(url);
+  const ask = dagsterAsk(url);
   return {
     finishedTrimApplies: (signal) => finishedTrimApplies(ask, signal),
     trimRevisions: async (id, signal) => trimRevisions(ask, id, signal),
@@ -178,12 +180,12 @@ export function dagsterTrims(url: string): HistoryTrims {
 
 /** Every run in flight on the Dagster at `url`, one run by id, and cancelling one. */
 export function dagsterRuns(url: string): Runs {
-  return runsThrough(askAt(url));
+  return runsThrough(dagsterAsk(url));
 }
 
 /** Every job, schedule, sensor, and asset the Dagster at `url` lists. */
 export function dagsterReads(url: string): DagsterReads {
-  return readsThrough(askAt(url));
+  return readsThrough(dagsterAsk(url));
 }
 
 /**
@@ -215,10 +217,10 @@ export interface DagsterPorts {
 
 /** Every Dagster port for a stack whose Dagster webserver is at `url`. */
 export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
-  const ask = askAt(url);
+  const ask = dagsterAsk(url);
   return {
     lakeMoves: lakeMovesThrough(ask),
-    loads: loadsThrough(ask, readJobs),
+    loads: loadsThrough({ ask, memory: runMemoryOf(url) }, readJobs),
     histories: historiesThrough(url, ask, async (load, signal) =>
       startableLoad(ask, load, await readJobs?.(), signal),
     ),

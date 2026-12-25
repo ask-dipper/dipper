@@ -1,9 +1,9 @@
 import { expect, it } from "bun:test";
-import { resultOf } from "../command.ts";
+import { resultOf } from "../kernel/command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
-import { clientRepo, SALES } from "./client-repo.ts";
+import { clientRepo, SALES } from "../test/client-repo.ts";
 
 const cube = salesCube();
 const sam = "sam@acme.com";

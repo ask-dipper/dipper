@@ -1,21 +1,37 @@
-// Starts a routine on demand and records its run through the scheduler's outcome handling.
-import { chatOffNow } from "../ai/chat-off.ts";
+// Starts a routine on demand, as the same run of the kernel's that the scheduler starts.
+import { Value } from "typebox/value";
+import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { needsWebServer } from "../kept.ts";
-import { isLimit, skipMessage } from "./decide.ts";
+import { kept, needsWebServer } from "../kept.ts";
+import { callerOf, openWork, refusing } from "../tasks/open.ts";
+import { start } from "../work/runs.ts";
+import type { Run } from "../work/schema.ts";
+import { advance } from "../work/steps.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
-import type { RoutineNotStarted, RoutineRunner } from "./runner.ts";
-import type { RoutineRunStarted } from "./schema.ts";
-import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
+import { memoOf, originOf } from "./history.ts";
+import type { RoutineRunner } from "./runner.ts";
+import {
+  ROUTINE_TASK,
+  RoutineResult,
+  type Routine,
+  type RoutineRunStarted,
+  type RoutineWork,
+} from "./schema.ts";
+import { routineTask } from "./task.ts";
 
-function runFailure(result: RoutineNotStarted): CommandError {
-  if (result.outcome === "skipped") {
-    const code = isLimit(result.reason) ? "forbidden" : "conflict";
-    return new CommandError(code, result.error ?? skipMessage(result.reason));
+/** The conversation the run is in, or the refusal that says why it never started. */
+function startedIn(run: Run | undefined): string {
+  const memo = run === undefined ? undefined : memoOf(run);
+  if (memo !== undefined) {
+    return memo.conversation;
   }
-  return new CommandError(result.fatal ? "not_found" : "upstream", result.error);
+  const result: unknown = run?.result;
+  if (Value.Check(RoutineResult, result) && result.refused !== undefined) {
+    throw new CommandError(result.refused, result.error ?? "The routine didn't run.");
+  }
+  throw new CommandError("upstream", "The routine couldn't start. Try again in a minute.");
 }
 
 /** What runs a routine, or the refusal that says why nothing does. */
@@ -43,28 +59,29 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
     );
   }
   const runner = await runnerOf(context);
-  const store = routinesOf(context);
-  const at = context.now();
-  const requestId = `routine:${routine.id}:manual:${at.toISOString()}`;
-  const previousRun = await lastSummaryOf(store, routine);
-  let target = routine;
-  const start = await runner.start(routine, {
-    requestId,
-    at,
-    previousRun,
-    onSettled: async (result) =>
-      recordRoutineOutcome(store, target, { at, requestId, result, runner }),
-  });
-  if ("outcome" in start) {
-    if (start.outcome === "held") {
-      throw new CommandError("not_set_up", start.error);
-    }
-    await recordRoutineOutcome(store, routine, { at, requestId, result: start, runner });
-    throw runFailure(start);
+  const off = await runner.off();
+  if (off !== undefined) {
+    throw new CommandError("not_set_up", off);
   }
-  if (routine.conversation === null) {
-    await store.setConversation(routine.id, start.conversation);
-    target = { ...routine, conversation: start.conversation };
-  }
-  return { id: routine.id, conversation: start.conversation, status: "started" };
+  return { id, conversation: await startNow(context, routine, runner), status: "started" };
+}
+
+/** Starts the run the scheduler would, and moves it as far as its turn starting. */
+async function startNow(context: Context, { id }: Routine, runner: RoutineRunner): Promise<string> {
+  const at = context.now().toISOString();
+  const kernel = openWork(context, [
+    routineTask({
+      store: routinesOf(context),
+      work: kept(context.work, "Work that waits is"),
+      runner: async () => Promise.resolve(runner),
+    }),
+  ]);
+  const input: RoutineWork = { routine: id, at, manual: true };
+  const run = await refusing(
+    start(kernel, callerOf(context), {
+      ...{ task: ROUTINE_TASK, input, origin: originOf(id) },
+      key: `routine:${id}:manual:${at}`,
+    }),
+  );
+  return startedIn(await advance(kernel, run));
 }

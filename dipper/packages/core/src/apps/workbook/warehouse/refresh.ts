@@ -4,7 +4,7 @@ import {
   type WarehouseRefresh,
   type Workbook,
 } from "@dipper/contracts";
-import { changeRepoFile } from "../../../change-repo.ts";
+import { changeRepoFile } from "../../../model/change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";

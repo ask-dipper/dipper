@@ -1,8 +1,9 @@
 import { beforeEach, expect, it } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { QuickReply } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
-import { ACCESS, SALES, clientRepo } from "../commands/client-repo.ts";
+import { ACCESS, SALES, clientRepo } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -23,6 +24,10 @@ let sam: Context;
 let ana: Context;
 let plan: unknown;
 let seen: string[];
+/** What the model was told was wrong, one for each request. */
+let problems: (string | undefined)[];
+/** What the model answers first, before it answers with the plan. */
+let replies: (Partial<QuickReply> | { refused: string })[];
 const all = ["@omar", "@ana"];
 const query = { kind: "query", query: { measures: ["orders.count"] } };
 const table = (n: number) =>
@@ -34,16 +39,20 @@ beforeEach(async () => {
     throw error;
   });
   seen = [];
+  problems = [];
+  replies = [];
   plan = query;
   const as = (name: string): Context => ({
     ...cube.as(`${name}@acme.com`, repo),
     ...stores,
     libraryDir: repo,
-    inboxWriter: {
+    quickWriter: {
       model: "faux/one",
-      plan: async (data: string) => {
+      ask: async ({ data, problem }) => {
         seen.push(data);
-        return Promise.resolve({ text: JSON.stringify(plan), usage: cost, hostKey: false });
+        problems.push(problem);
+        const reply = replies.shift() ?? { value: { reply: plan } };
+        return Promise.resolve({ usage: cost, hostKey: false, ...reply });
       },
     },
   });
@@ -277,7 +286,7 @@ it("no chart for incompatible access, invalid dates, model-supplied labels or di
 
 it("a direct chart request works without a model, and adding someone rechecks the complete series", async () => {
   chartCatalog();
-  maya = { ...maya, inboxWriter: undefined };
+  maya = { ...maya, quickWriter: undefined };
   cube.replies.push(...[52, 52, 52].map(table));
   const item = await send("@Dipper chart orders for the last 7 days", ["@sam"]);
   expect(item.messages.at(-1)?.attachments).toMatchObject([
@@ -306,7 +315,7 @@ it("uses the workspace week start and a unique alias in the chart command, share
   ]);
   maya = {
     ...maya,
-    inboxWriter: undefined,
+    quickWriter: undefined,
     weekStart: "sunday",
     now: () => new Date("2026-12-24T14:00:00Z"),
   };
@@ -334,4 +343,38 @@ it("uses the workspace week start and a unique alias in the chart command, share
   }
   const clarification = await send("@Dipper chart an unknown metric");
   expect(clarification.messages.at(-1)?.text).toContain("metric");
+});
+
+it("asks once more when the answer has the wrong shape, and counts both requests", async () => {
+  replies = [{ value: { reply: { kind: "query", sql: "SELECT 1" } } }];
+  cube.replies.push(...[42, 42, 42].map(table));
+  const item = await send("@Dipper how many orders?", ["@sam"]);
+  expect(item.messages.at(-1)?.text).toContain("42");
+  expect(problems).toHaveLength(2);
+  expect(problems[0]).toBeUndefined();
+  expect(problems[1]).toContain("one of the objects");
+  expect(await maya.ledger?.spend("2026-11")).toMatchObject([{ person: "maya@acme.com", runs: 2 }]);
+});
+
+it("says it can't answer now when the model or a limit is why, never that the data is private", async () => {
+  const wrong = { value: { reply: "42" } };
+  const cases: { first: typeof replies; asked: number }[] = [
+    { first: [wrong, {}], asked: 2 },
+    { first: [{ failed: true }], asked: 1 },
+    { first: [{ refused: "The host's limit is reached." }], asked: 1 },
+  ];
+  for (const { first, asked } of cases) {
+    replies = first;
+    seen = [];
+    const item = await send("@Dipper how many orders?", ["@sam"]);
+    expect(item.messages.at(-1)?.text).toBe(
+      "I can’t answer here right now. Your message was delivered.",
+    );
+    expect(seen).toHaveLength(asked);
+  }
+  maya = { ...maya, caps: { ceilingUsd: 0.001, people: {} } };
+  seen = [];
+  const item = await send("@Dipper how many orders?", ["@sam"]);
+  expect(item.messages.at(-1)?.text).toContain("can’t answer here right now");
+  expect(seen).toEqual([]);
 });

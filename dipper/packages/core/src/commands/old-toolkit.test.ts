@@ -14,7 +14,7 @@ import { LineageGraph } from "../lineage/schema.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
-import { clientRepoWith } from "./client-repo.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
 
 /** The parts of an older toolkit's contract.json that Dipper read, whose jobs have no role tag. */
 const OLD = {

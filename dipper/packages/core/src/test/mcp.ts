@@ -211,8 +211,8 @@ export class Helpdesk {
   status = 200;
   /** Whether it stops answering once connected. */
   stalls = false;
-  /** What a listing of its tools waits for. */
-  listing: Promise<unknown> | undefined;
+  /** Runs as it's asked to list its tools, and holds the list until it's done. */
+  listing: (() => Promise<void>) | undefined;
   private readonly options: HelpdeskOptions;
 
   constructor(options: HelpdeskOptions) {
@@ -296,7 +296,7 @@ export class Helpdesk {
           serverInfo: { name: "helpdesk", version: "1" },
         });
       case "tools/list":
-        await this.listing;
+        await this.listing?.();
         return result({ tools: TOOLS });
       case "tools/call":
         this.calls.push({ tool: params?.name ?? "", input: params?.arguments, token });

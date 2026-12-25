@@ -5,6 +5,7 @@ import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
+import { sqlWork } from "../work/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
@@ -22,12 +23,12 @@ import {
   playOffers,
   playPins,
   playRanges,
-} from "./scenarios.ts";
+} from "../test/store-scenarios.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
-import { CHANGES } from "./changes.ts";
-import { updateSchema } from "./tables.ts";
+import { CHANGES } from "../tables/changes.ts";
+import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 
 const DATABASE = "dipper_usage_test";
@@ -341,7 +342,7 @@ it("keeps alerts and their runs as memory does", async () => {
 
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
-  expect(await playRoutines(sqlRoutines(sql))).toEqual(ROUTINE_ANSWERS);
+  expect(await playRoutines(sqlRoutines(sql), sqlWork(sql))).toEqual(ROUTINE_ANSWERS);
 });
 
 it("keeps the scheduled passes and their leases as memory does", async () => {

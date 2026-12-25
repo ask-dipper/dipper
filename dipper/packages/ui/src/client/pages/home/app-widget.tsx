@@ -13,7 +13,7 @@ import { memo, useCallback, useMemo, type CSSProperties, type ReactNode } from "
 import { useAppPage, type AppViewProps } from "../../app-view/app-view.tsx";
 import { DrawnProvider } from "../../components/draw-in.tsx";
 import { ComponentView } from "../../components/kinds/component.tsx";
-import { CustomCardsProvider } from "../../custom-component/context.ts";
+import { CustomCardsProvider } from "../../components/kinds/custom/context.ts";
 import { useLoad } from "../../data/load.ts";
 import type { ChangeInput } from "../../data/use-inputs.ts";
 import { summary } from "../../inputs/filter-state.ts";

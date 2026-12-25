@@ -13,13 +13,15 @@ import { planCube } from "../cubes/plan.ts";
 import { joinRepeats, runJoins } from "../cubes/join.ts";
 import { lookupRepeats, plannedOf, previewCube } from "../cubes/preview.ts";
 import { countKey } from "../cubes/key-count.ts";
-import { CubePreviewResult, PlannedCube } from "../cubes/preview-result.ts";
+import { CubePreviewResult, PlannedCube } from "../model/cube-preview-result.ts";
 import { CUBE_DRAFTS } from "../cubes/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { ADDED_CALENDAR, CALENDAR } from "../cubes/calendar-file.ts";
+import { ADDED_CALENDAR } from "../cubes/calendar-file.ts";
+import { CALENDAR } from "../cube/built-in.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "../cubes/coverage-file.ts";
+import { compileDraftAhead } from "../model/cube-draft.ts";
 import { publishChecked } from "../model/publish.ts";
 import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
@@ -49,6 +51,7 @@ export const cubeDraft = defineCommand({
   run: async ({ version: expected, ...draft }, context) => {
     const plan = await planCube(context, draft);
     const version = await saveDraft(CUBE_DRAFTS, context, { definition: draft, expected });
+    compileDraftAhead(context, [plan]);
     return { result: { ...plannedOf(plan), version } };
   },
 });

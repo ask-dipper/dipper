@@ -17,12 +17,12 @@ import {
   type DeclaredSource,
   type DeclaredTable,
 } from "../sources/dbt-source.ts";
-import { changeRepoFile } from "../change-repo.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
-import { connectionsIn, unchanged } from "../sources/load-owner.ts";
-import { presetOfLoad, readLibrary, readStaging } from "../sources/library.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
+import { connectionsIn, unchanged } from "../loads/load-owner.ts";
+import { presetOfLoad, readLibrary, readStaging } from "../toolkit/library.ts";
 import { readRawTables } from "../warehouse/tables.ts";
-import { placementOf } from "../sources/placement.ts";
+import { placementOf } from "../toolkit/placement.ts";
 import { listingOf, listedTables } from "../sources/tables.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { FOR_AUTHORS } from "./roles.ts";

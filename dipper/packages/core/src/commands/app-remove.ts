@@ -6,7 +6,7 @@ import { appFile, findApp } from "../apps/files.ts";
 import { listAppRepoFiles } from "../apps/custom/files.ts";
 import { consumers } from "../apps/workbook/links.ts";
 import { mustEdit } from "../apps/permissions.ts";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appsNamedIn, hubFile, listHubIds } from "../hubs/files.ts";

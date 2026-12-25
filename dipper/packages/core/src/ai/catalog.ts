@@ -5,7 +5,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { isTimeout, within } from "../upstream.ts";
 import { AddressRefused, guardedFetch } from "./guarded-fetch.ts";
-import type { AiNetwork } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 import type { ResolvedProvider } from "./providers.ts";
 import { AiModelName, type AiModel, type AiModelList, type AiPrice } from "./schemas.ts";
 

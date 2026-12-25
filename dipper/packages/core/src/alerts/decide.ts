@@ -1,17 +1,7 @@
 // What a run of an alert's check calls for (concept/alerts.md#sending, #failed-runs).
 // The scheduler records whether a requested message actually went out.
+import type { FailureSettings } from "../client-config/file.ts";
 import type { Alert, AlertRun, CheckResult } from "./schema.ts";
-
-/** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
-export interface FailureSettings {
-  /** For an alert that runs more than once a day. */
-  readonly intraday: number;
-  /** For a daily or slower alert. */
-  readonly daily: number;
-  readonly pauseAfterDays: number;
-}
-
-export const DEFAULT_FAILURES: FailureSettings = { intraday: 3, daily: 2, pauseAfterDays: 7 };
 
 export type CheckMessageKind = "triggered" | "still_true" | "cleared";
 export type ProblemMessageKind = "failing" | "paused";

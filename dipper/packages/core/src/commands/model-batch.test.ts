@@ -1,7 +1,8 @@
 // Publishing drafts that rely on each other in one commit, over a made-up client repo and a fake
 // Cube.
 import { expect, it } from "bun:test";
-import { resultOf, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
+import { resultOf } from "../kernel/command.ts";
 import { storeOf } from "../drafts/store.ts";
 import type { MetricDraft } from "../metrics/draft.ts";
 import { planMetric } from "../metrics/plan.ts";
@@ -16,7 +17,7 @@ import {
   resetCube,
   reviewed,
 } from "../test/metric-repo.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf } from "../test/client-repo.ts";
 import { planOptionsWithDrafts } from "./model-batch.ts";
 
 const fake = fakeCube(resetCube);

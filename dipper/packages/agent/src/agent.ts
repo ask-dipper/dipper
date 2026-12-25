@@ -65,7 +65,7 @@ import {
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
-import { applyTurnOneRouting, awaitsRouting } from "./conversations/router.ts";
+import { applyTurnOneRouting, awaitsRouting } from "./models/router.ts";
 import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
 import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";
@@ -89,8 +89,8 @@ import {
 import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
-import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
+import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
 import {
@@ -124,7 +124,7 @@ export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversa
   /** Why chat is off, or undefined while it is on. */
   offReason(): ChatOffReason | undefined;
   /** Writes app summaries on the fast model. Undefined while that model can't answer. */
-  readonly inboxWriter: Context["inboxWriter"];
+  readonly quickWriter: Context["quickWriter"];
   readonly summaryWriter: SummaryWriter | undefined;
   /** What Dipper knows of AI models. Left out by a chat with models of its own. */
   readonly aiCatalog?: AiCatalog;
@@ -261,7 +261,7 @@ function runtimeOf(
         : hostedBackend(
             async (email) => ({
               ...(await setup.contextOf(email)),
-              ...aiOf(current().summaryWriter, live.catalog),
+              ...aiOf(current(), live.catalog),
             }),
             deps.late,
           ),
@@ -275,10 +275,11 @@ function runtimeOf(
 
 /** What a command needs of the agent's models, as they are now. */
 function aiOf(
-  summaryWriter: SummaryWriter | undefined,
+  { quickWriter, summaryWriter }: Pick<CurrentModels, "quickWriter" | "summaryWriter">,
   aiCatalog: AiCatalog | undefined,
-): Pick<Context, "summaryWriter" | "aiCatalog"> {
+): Pick<Context, "aiCatalog" | "quickWriter" | "summaryWriter"> {
   return {
+    quickWriter,
     ...(summaryWriter === undefined ? {} : { summaryWriter }),
     ...(aiCatalog === undefined ? {} : { aiCatalog }),
   };
@@ -391,6 +392,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     beforeRun: before.take,
     routines: setup.routines,
     late,
+    turns: turnEnds(),
   });
 }
 
@@ -445,6 +447,8 @@ interface Accounts {
   readonly beforeRun: (id: string) => Promise<void>;
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
+  /** Told as each turn that a message, an answer or a followed run started ends. */
+  readonly turns: TurnEnds;
 }
 
 /** Starts following the runs the agent starts in chat (concept/chat.md#a-followed-run). */
@@ -506,7 +510,7 @@ async function startsRun(store: Store, accounts: Accounts, id: string): Promise<
 /** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
 function afterRunner(
   store: Store,
-  { recorder, onError, routines, late }: Accounts,
+  { recorder, onError, routines, turns }: Accounts,
   closed: () => boolean,
 ): (email: string, id: string, carries?: boolean) => Promise<void> {
   return async (email, id, carries = true) => {
@@ -516,14 +520,10 @@ function afterRunner(
     }
     // In the background, so send doesn't wait for the agent's answer. Failures go to onError.
     onceIdle(conversation, { onError, closed }, async () => {
-      if (
-        !(await finishWaiting(store, conversation, personKey(email), {
-          routines,
-          runner: late.runner,
-        }))
-      ) {
+      if ((await routines?.waiting(id)) !== true) {
         await markUnread(store, conversation.id, true, await finishedReply(conversation));
       }
+      turns.ended(id);
     });
   };
 }
@@ -578,6 +578,7 @@ function openRoutineRunner(
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
     },
+    turns: accounts.turns,
     onError: accounts.onError,
     closed,
   });
@@ -784,8 +785,8 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     refresh: live.refresh,
     available: () => live.now().off === undefined,
     offReason: () => live.now().off,
-    get inboxWriter() {
-      return current().inboxWriter;
+    get quickWriter() {
+      return current().quickWriter;
     },
     get summaryWriter() {
       return current().summaryWriter;

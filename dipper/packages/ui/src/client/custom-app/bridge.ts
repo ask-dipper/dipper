@@ -34,38 +34,6 @@ export const SandboxRequest = Type.Object({
 });
 export type SandboxRequest = Static<typeof SandboxRequest>;
 
-export const SandboxErrorEvent = Type.Object({
-  type: Type.Literal("dipper:error"),
-  message: Type.String(),
-});
-
-/**
- * A shortcut pressed while the app's frame holds the keyboard. A frame keeps its key presses to
- * itself, so the app hands over the ones that are Dipper's: ⌘ or Ctrl with K or J.
- */
-export const SandboxKeyEvent = Type.Object({
-  type: Type.Literal("dipper:key"),
-  key: Type.Union([Type.Literal("k"), Type.Literal("j")]),
-  metaKey: Type.Boolean(),
-  ctrlKey: Type.Boolean(),
-  shiftKey: Type.Boolean(),
-});
-export type SandboxKeyEvent = Static<typeof SandboxKeyEvent>;
-
-/** Presses the app's shortcut on the page, so search and the chat answer as they do elsewhere. */
-export function pressOnPage({ key, metaKey, ctrlKey, shiftKey }: SandboxKeyEvent): void {
-  window.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key,
-      metaKey,
-      ctrlKey,
-      shiftKey,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
-}
-
 const DatasetPayload = Type.Object({
   dataset: Type.String({ minLength: 1, maxLength: 64 }),
   inputs: Type.Optional(Type.Record(Type.String(), Type.Unknown())),

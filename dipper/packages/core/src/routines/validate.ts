@@ -1,22 +1,18 @@
-// Shared validation, view formatting, and run-outcome transitions for routines.
+// Shared validation and view formatting for routines.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { routineNotice } from "../inbox/deliver.ts";
 import { needsWebServer } from "../kept.ts";
-import { isIntraday, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
+import { nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
-import { personKey } from "../usage/ledger.ts";
-import { decideRoutinePause, skipMessage } from "./decide.ts";
+import { personKey } from "../access/person.ts";
 import { isGrantable } from "./grants.ts";
-import type { PreviousRoutineRun, RoutineRunner, RoutineRunResult } from "./runner.ts";
 import {
   MAX_ACTIVE_ROUTINES,
   type Routine,
   type RoutineCreateInput,
   type RoutineDelivery,
   type RoutineKind,
-  type RoutineRun,
   type RoutineView,
 } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
@@ -297,136 +293,4 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
     nextRunAt: nextRunFor(routine, context),
     ...ownerFields,
   };
-}
-
-const RECENT_SUMMARIES = 20;
-const PAUSE_HISTORY_LIMIT = 250;
-
-/** Returns the newest non-empty summary from this recurring routine's earlier runs. */
-export async function lastSummaryOf(
-  store: RoutineStore,
-  routine: Routine,
-): Promise<PreviousRoutineRun | undefined> {
-  if (routine.kind !== "recurring") {
-    return undefined;
-  }
-  const runs = await store.runs(routine.id, { limit: RECENT_SUMMARIES });
-  for (const run of runs) {
-    if ((run.outcome === "ran" || run.outcome === "quiet") && run.summary !== null) {
-      const summary = run.summary.trim();
-      if (summary !== "") {
-        return { at: run.at, outcome: run.outcome, summary };
-      }
-    }
-  }
-  return undefined;
-}
-
-function isRoutineIntraday(schedule: string | null): boolean {
-  const cron = readableCron(schedule ?? "");
-  return cron !== undefined && isIntraday(cron);
-}
-
-/** Finished run payload for recording outcomes and evaluating pause guardrails. */
-interface FinishedRoutineRun {
-  readonly at: Date;
-  readonly requestId: string;
-  readonly result: RoutineRunResult;
-  readonly runner?: RoutineRunner | undefined;
-}
-
-async function finishOneOff(store: RoutineStore, routine: Routine, run: RoutineRun): Promise<void> {
-  const change =
-    run.outcome === "ran"
-      ? { state: "completed" as const, pausedReason: null, updatedAt: run.at }
-      : {
-          state: "paused" as const,
-          pausedReason: run.error ?? "The routine couldn't run.",
-          updatedAt: run.at,
-        };
-  await store.setState(routine.id, change, routine.updatedAt);
-}
-
-async function finishRecurring(
-  store: RoutineStore,
-  routine: Routine,
-  finished: FinishedRoutineRun,
-  run: RoutineRun,
-  history: readonly RoutineRun[],
-): Promise<void> {
-  const { at, requestId, result, runner } = finished;
-  const pause = decideRoutinePause({
-    routine,
-    history,
-    run,
-    at,
-    intraday: isRoutineIntraday(routine.schedule),
-    fatal: "fatal" in result && result.fatal,
-  });
-  if (pause === undefined) {
-    return;
-  }
-  const paused = await store.setState(
-    routine.id,
-    { state: "paused", pausedReason: pause.reason, updatedAt: run.at },
-    routine.updatedAt,
-  );
-  if (!paused || !pause.postNote || runner?.postNote === undefined) {
-    return;
-  }
-  const target =
-    routine.conversation === null && result.conversation !== null
-      ? { ...routine, conversation: result.conversation }
-      : routine;
-  await runner.postNote(target, { at, requestId: `${requestId}:paused`, reason: pause.reason });
-}
-
-function completedRun({ at, result }: FinishedRoutineRun): RoutineRun {
-  return {
-    at: at.toISOString(),
-    outcome: result.outcome,
-    summary: "summary" in result ? result.summary : null,
-    error:
-      result.outcome === "skipped" ? (result.error ?? skipMessage(result.reason)) : result.error,
-    conversation: result.conversation,
-    costUsd: "costUsd" in result ? result.costUsd : null,
-  };
-}
-
-/** Records a finished run and applies one-off completion or recurring pause guardrails. */
-export async function recordRoutineOutcome(
-  store: RoutineStore,
-  routine: Routine,
-  finished: FinishedRoutineRun,
-): Promise<void> {
-  const { result } = finished;
-  const run = completedRun(finished);
-  const history =
-    routine.kind === "recurring"
-      ? await store.runs(routine.id, { limit: PAUSE_HISTORY_LIMIT })
-      : [];
-  const continuation =
-    result.outcome === "waiting"
-      ? {
-          ...result.continuation,
-          ...(result.questionId !== undefined ? { questionId: result.questionId } : {}),
-        }
-      : undefined;
-  const recorded = await store.addRun(routine.id, run, finished.requestId, continuation);
-  if (!recorded) {
-    return;
-  }
-  try {
-    if (result.outcome !== "waiting") {
-      if (routine.kind === "one_off") {
-        await finishOneOff(store, routine, run);
-      } else {
-        await finishRecurring(store, routine, finished, run, history);
-      }
-    }
-  } finally {
-    if (store.inbox) {
-      await routineNotice(store.inbox, routine, run, finished.requestId, continuation?.questionId);
-    }
-  }
 }

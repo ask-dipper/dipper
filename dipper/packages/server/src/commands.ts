@@ -1,6 +1,7 @@
 // The JSON API: one endpoint that runs a command as the viewing person and returns its envelope,
 // and one that sends a dataset's CSV as it is written.
 import { promisify } from "node:util";
+import { createHash } from "node:crypto";
 import { brotliCompress, constants, gzip as gzipBuffer } from "node:zlib";
 import {
   CommandError,
@@ -145,6 +146,7 @@ export function commandRoutes(
   router.post("/api/downloads/dataset", asPerson(sendDataset));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
   router.get("/api/app-components/:app/:component/frame", asPerson(sendComponentFrame));
+  router.get("/api/app-components/:name/frame", asPerson(sendSharedFrame));
   return router;
 }
 
@@ -190,7 +192,11 @@ export function refuseRenderCommand(
   return true;
 }
 
-const RENDER_SHARED_COMMANDS = new Set(["theme.get", "calendar.get"]);
+const RENDER_SHARED_COMMANDS = new Set([
+  "theme.get",
+  "calendar.get",
+  "app.component.shared.bundle",
+]);
 const RENDER_APP_COMMANDS = new Set([
   "app.get",
   "app.draft.get",
@@ -281,12 +287,24 @@ const sendCustomAppFrame: PersonHandler = async (asked, request, response) => {
   });
 };
 
+const componentPage: FrameRead["pageOf"] = (result) =>
+  Value.Check(ComponentBundleResult, result) ? result.page : undefined;
+
 const sendComponentFrame: PersonHandler = async (asked, request, response) => {
   const { app, component } = request.params;
   await sendFrame(asked, request, response, {
     name: "app.component.bundle",
     input: { app, component, page: true },
-    pageOf: (result) => (Value.Check(ComponentBundleResult, result) ? result.page : undefined),
+    pageOf: componentPage,
+  });
+};
+
+/** The frame of a shared component on a chat answer, which is in no app. */
+const sendSharedFrame: PersonHandler = async (asked, request, response) => {
+  await sendFrame(asked, request, response, {
+    name: "app.component.shared.bundle",
+    input: { name: request.params["name"], page: true },
+    pageOf: componentPage,
   });
 };
 
@@ -351,5 +369,13 @@ async function sendFrame(
   response.setHeader("x-frame-options", "SAMEORIGIN");
   response.set(sandboxHeaders(page.scriptHash));
   response.setHeader("content-type", "text/html; charset=utf-8");
+  // The browser keeps the page, about half a megabyte, but asks each time, so whoever loses the app
+  // loses the page too. The hash stands for the page in any encoding.
+  response.setHeader("cache-control", "private, no-cache");
+  response.setHeader("etag", `W/"${createHash("sha256").update(page.html).digest("base64url")}"`);
+  if (request.fresh) {
+    response.vary("Accept-Encoding").status(304).end();
+    return;
+  }
   response.send(await compressed(request, response, page.html));
 }

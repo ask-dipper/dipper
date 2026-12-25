@@ -6,11 +6,11 @@ import type { ReactNode } from "react";
 import { Choice } from "../../inputs/fields.tsx";
 import { columnLabel } from "../../data/format.ts";
 import type { ShownField } from "./fields.ts";
-import { parsed } from "./numbers.ts";
+import { fromWords, parsed } from "./numbers.ts";
 import { MENU_BOX, TitleBox } from "./title-box.tsx";
 
-type Target = Extract<ReferenceLine, { value: number }>;
-type Computed = Exclude<ReferenceLine, Target>;
+type Computed = Extract<ReferenceLine, { how: unknown }>;
+type Target = Exclude<ReferenceLine, Computed>;
 
 /** The line with a new label, or with none, so it shows only its value or its kind. */
 function withLabel(line: ReferenceLine, label: string | null): ReferenceLine {
@@ -57,7 +57,7 @@ function TargetParts({
   return (
     <div className="flex items-center gap-3">
       <TitleBox
-        title={String(line.value)}
+        title={typeof line.value === "number" ? String(line.value) : fromWords(line.value)}
         label="Value"
         className={MENU_BOX}
         onRename={async (typed) => {

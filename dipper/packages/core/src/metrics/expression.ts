@@ -9,7 +9,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { parseSql } from "../db/parse-sql.ts";
 import { CommandError } from "../errors.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 
 /** What an expression reads. */
 export interface Expression {

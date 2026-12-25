@@ -7,7 +7,8 @@ import { request as httpRequest, type IncomingMessage, type RequestOptions } fro
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { CommandError } from "../errors.ts";
-import { addressKind, hostOf, mayBePrivate, type AiNetwork } from "./network.ts";
+import { addressKind, hostOf, mayBePrivate } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 
 /** Dipper refused the address itself, so nothing was sent and asking again won't help. */
 export class AddressRefused extends CommandError {

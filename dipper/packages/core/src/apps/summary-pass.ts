@@ -1,6 +1,6 @@
 import { dynamicSummary, type Weekday } from "@dipper/contracts";
 import type { Context } from "../command.ts";
-import { atLimit } from "../usage/generation.ts";
+import { atLimit } from "../ai-calls/generation.ts";
 import { dynamicResult } from "./dynamic-result.ts";
 import type { DynamicSummaryResult } from "./summary-result.ts";
 import { listAppIds, readApp } from "./files.ts";

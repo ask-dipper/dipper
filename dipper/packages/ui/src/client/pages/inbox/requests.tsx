@@ -12,6 +12,9 @@ const STATUS: Record<InboxRequest["state"], (person: string) => string> = {
   changed: (person) => `Target changed · Needs another review from ${person}`,
   accepted: (person) => `Taken by ${person}`,
   declined: (person) => `Declined by ${person}`,
+  allowed: (person) => `Approved by ${person} · Running`,
+  stopped: () => "Cancelled",
+  stuck: (person) => `Approved by ${person} · Waiting for an admin`,
   uncertain: (person) => `Approved by ${person} · Check what ran`,
   failed: (person) => `Approved by ${person} · Failed`,
   succeeded: (person) => `Approved by ${person}`,
@@ -55,7 +58,7 @@ export function Receipt({
   const heading = privateChat
     ? `${to === reader.me ? "You" : person} asked Dipper privately`
     : STATUS[state](to === reader.me ? "you" : person);
-  const warn = ["failed", "uncertain", "changed"].includes(state);
+  const warn = ["failed", "uncertain", "changed", "stuck"].includes(state);
   return (
     <section aria-label="Request" className="grid gap-2 rounded-control bg-background px-4 py-3">
       <p className={cn("text-[13px] font-semibold", warn ? "text-warning" : "text-fg-2")}>
@@ -233,13 +236,66 @@ function ReviewChanges({
   );
 }
 
+/** The area under the conversation, for what only this person can answer. */
+function Panel({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="shrink-0 border-t bg-background px-4 py-3 sm:px-5 [@media(max-height:450px)]:py-1.5">
+      <div
+        className={`${COLUMN} flex max-h-[42dvh] flex-col gap-2 overflow-y-auto [@media(max-height:450px)]:gap-1`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Asks the person who allowed a change that was cut off whether it ran, once they have looked. */
+function Settle({ run, item, reader, update }: SharedProps & { readonly run: string }) {
+  const action = useAction({ again: true });
+  const settle = (happened: boolean) => {
+    action.run(async () => {
+      await reader.api.runSettle(run, happened);
+      update(await reader.api.inboxGet(item.id));
+    });
+  };
+  const choice = (label: string, happened: boolean) => (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={action.busy}
+      onClick={() => {
+        settle(happened);
+      }}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <Panel>
+      <h3 className="text-[14px] font-semibold">Dipper was cut off. Did it run?</h3>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {choice("It ran", true)}
+        {choice("It didn’t run", false)}
+        <span className="text-xs text-fg-2">Check first. Everyone here sees your answer.</span>
+      </div>
+      <Problem text={action.problem} />
+    </Panel>
+  );
+}
+
+/** The run of the latest request this person allowed whose outcome nobody knows. */
+const cutOff = (item: InboxItem, me: string): string | undefined =>
+  item.messages.findLast(({ request }) => request?.to === me && request.state === "uncertain")
+    ?.request?.run;
+
 export function Answer(props: SharedProps): ReactNode {
   const { item, reader } = props;
   const action = useAction({ again: true });
   const chat = usePageChat();
   const open = pendingFor(item, reader.me);
   if (!open?.request) {
-    return null;
+    const run = cutOff(item, reader.me);
+    return run === undefined ? null : <Settle {...props} run={run} />;
   }
   const answer = (decision: InboxAnswer["decision"]) => {
     action.run(async () => {
@@ -250,22 +306,18 @@ export function Answer(props: SharedProps): ReactNode {
     });
   };
   return (
-    <div className="shrink-0 border-t bg-background px-4 py-3 sm:px-5 [@media(max-height:450px)]:py-1.5">
-      <div
-        className={`${COLUMN} flex max-h-[42dvh] flex-col gap-2 overflow-y-auto [@media(max-height:450px)]:gap-1`}
-      >
-        {open.request.investigation !== undefined ? (
-          <TakeQuestion
-            asker={who(open.author, reader.me)}
-            source={open.id}
-            busy={action.busy}
-            answer={answer}
-          />
-        ) : (
-          <ReviewChanges request={open.request} busy={action.busy} answer={answer} />
-        )}
-        <Problem text={action.problem} />
-      </div>
-    </div>
+    <Panel>
+      {open.request.investigation !== undefined ? (
+        <TakeQuestion
+          asker={who(open.author, reader.me)}
+          source={open.id}
+          busy={action.busy}
+          answer={answer}
+        />
+      ) : (
+        <ReviewChanges request={open.request} busy={action.busy} answer={answer} />
+      )}
+      <Problem text={action.problem} />
+    </Panel>
   );
 }

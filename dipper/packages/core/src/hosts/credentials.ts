@@ -7,7 +7,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 
 const FILE = "credentials.json";
 

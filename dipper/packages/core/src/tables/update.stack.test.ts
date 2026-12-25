@@ -1,0 +1,118 @@
+// The numbered schema changes on this run's Postgres: a new database, one at an older version, and
+// one made before the changes were numbered all end with the same tables, columns, and indexes.
+import { expect, it } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { testDatabases } from "../test/databases.ts";
+import { CHANGES } from "./changes.ts";
+import { withRuns } from "../routines/history.ts";
+import { sqlRoutines } from "../routines/sql.ts";
+import { sqlWork } from "../work/sql.ts";
+import { applyChanges, checkSchema, updateSchema } from "./update.ts";
+
+const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
+const HISTORY = "schema_history";
+const { connect } = testDatabases(...STARTS, HISTORY);
+
+/**
+ * The database's shape: each column with its type, nullability, and default, and each index and
+ * constraint. Columns go by name, since a column a change added comes last in its table.
+ */
+async function shapeOf(database: string) {
+  const sql = connect(database);
+  const columns = await sql.query(
+    `SELECT table_name, column_name, data_type, is_nullable, column_default, is_identity
+     FROM information_schema.columns WHERE table_schema = 'public'
+     ORDER BY table_name, column_name`,
+  );
+  const indexes = await sql.query(
+    `SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
+     ORDER BY tablename, indexname`,
+  );
+  const constraints = await sql.query(
+    `SELECT conrelid::regclass::text AS on_table, conname, pg_get_constraintdef(oid) AS definition
+     FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+     ORDER BY on_table, conname`,
+  );
+  const { rows: version } = await sql.query("SELECT version FROM schema_version");
+  return { columns: columns.rows, indexes: indexes.rows, constraints: constraints.rows, version };
+}
+
+it("brings a new, an older, and an unnumbered database to the same shape", async () => {
+  const [empty, older, unnumbered] = STARTS;
+  expect(await updateSchema(connect(empty))).toEqual({ from: 0, to: CHANGES.length });
+  // An older database: one a server updated when change 1 was the last.
+  await updateSchema(connect(older), CHANGES.slice(0, 1));
+  expect((await rejectionOf(checkSchema(connect(older)))).message).toMatch(
+    new RegExp(`version 1 .* needs version ${String(CHANGES.length)}`),
+  );
+  expect(await updateSchema(connect(older))).toEqual({ from: 1, to: CHANGES.length });
+  // A database made before changes were numbered: every table as it was, with no version.
+  const before = connect(unnumbered);
+  await before.transaction(async (tx) => applyChanges(tx, CHANGES));
+  await updateSchema(before);
+
+  const shape = await shapeOf(empty);
+  expect(shape.version).toEqual([{ version: CHANGES.length }]);
+  expect(shape.columns).toContainEqual(
+    expect.objectContaining({ table_name: "alert_run", column_name: "as_of" }),
+  );
+  expect(shape.columns).toContainEqual(
+    expect.objectContaining({ table_name: "routine", column_name: "skill_inputs" }),
+  );
+  expect(shape.columns).toContainEqual(
+    expect.objectContaining({ table_name: "routine_run", column_name: "cost_usd" }),
+  );
+  expect(await shapeOf(older)).toEqual(shape);
+  expect(await shapeOf(unnumbered)).toEqual(shape);
+  const completion: Promise<unknown> = checkSchema(connect(empty));
+  expect(await completion).toBeUndefined();
+});
+
+it("lets two servers start at once, one after the other", async () => {
+  const [empty] = STARTS;
+  await connect(empty).query("DROP TABLE schema_version");
+  await Promise.all([updateSchema(connect(empty)), updateSchema(connect(empty))]);
+  const { rows } = await connect(empty).query("SELECT version FROM schema_version");
+  expect(rows).toEqual([{ version: CHANGES.length }]);
+});
+
+it("keeps routines' history when the kernel takes over their runs, and lets one that waits go on", async () => {
+  const sql = connect(HISTORY);
+  await updateSchema(sql, CHANGES.slice(0, 14));
+  await sql.query(`INSERT INTO routine (id, owner, name, kind, schedule, prompt, delivery,
+      conversation, state, created_at, updated_at)
+    VALUES ('r', 'sam@acme.com', 'Orders', 'recurring', '0 9 * * *', 'Orders?', 'always',
+      '7', 'active', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`);
+  await sql.query(`INSERT INTO routine_run (routine, at, outcome, summary, error, conversation,
+      cost_usd, request_id, continuation)
+    VALUES ('r', '2026-11-02T14:00:00Z', 'ran', 'Six orders', NULL, '7', 0.25, NULL, NULL),
+      ('r', '2026-11-03T14:00:00Z', 'skipped', NULL, 'Busy', '7', NULL, 'routine:r:3', NULL),
+      ('r', '2026-11-04T14:00:00Z', 'waiting', NULL, NULL, '7', 0.5, 'routine:r:4',
+        '{"questionId":"q","beforeCost":1,"timezone":"UTC","delivery":"always","updatedAt":"2026-11-01T00:00:00.000Z"}')`);
+  await updateSchema(sql);
+  const work = sqlWork(sql);
+  const routines = withRuns(sqlRoutines(sql), work);
+  const run = { summary: null, error: null, conversation: "7", costUsd: null };
+  expect(await routines.runs("r", { limit: 10 })).toEqual([
+    { ...run, at: "2026-11-04T14:00:00.000Z", outcome: "waiting", costUsd: 0.5 },
+    { ...run, at: "2026-11-03T14:00:00.000Z", outcome: "skipped", error: "Busy" },
+    {
+      ...run,
+      at: "2026-11-02T14:00:00.000Z",
+      outcome: "ran",
+      summary: "Six orders",
+      costUsd: 0.25,
+    },
+  ]);
+  expect(await routines.get("r")).toMatchObject({
+    lastRun: { at: "2026-11-04T14:00:00.000Z", outcome: "waiting" },
+    spendUsd: 0.75,
+  });
+  // Its request keeps its name, so the turn that already started isn't started again.
+  expect(await routines.waiting("7")).toBe(true);
+  expect(await work.read("r_routine:r:4")).toMatchObject({
+    state: "waiting",
+    person: "sam@acme.com",
+  });
+  expect(await routines.forgetCopied("2026-11-03T00:00:00Z")).toBe(1);
+});

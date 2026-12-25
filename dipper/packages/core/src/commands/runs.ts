@@ -8,8 +8,13 @@ import { CommandError } from "../errors.ts";
 import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { mustCancelRun } from "../loads/connection-allows.ts";
-import { OneRun, RunCanceled, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
+import { OneRun, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
+import { callerOf, openWork, refusing } from "../tasks/open.ts";
+import { isWork, WorkRun } from "../tasks/schema.ts";
+import { readWork } from "../tasks/view.ts";
+import { noteAnswer } from "../inbox/answer.ts";
+import { stop } from "../work/runs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -103,15 +108,17 @@ const runGet = defineCommand({
   summary: "Returns one run's status and why it is waiting or failed.",
   example: { run: "<id from run.list>" },
   description:
-    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported.",
+    "Returns one run by its id: its job, how it stands, when it was asked for, started, and ended, how long the job usually takes, and while it is queued, why it waits and behind which runs. A failed run includes the reason Dagster reported. An id that starts r_ is Dipper's own work, such as an Inbox request: its person sees all of it, whoever asked sees what was asked and how it went, and an admin sees only its state.",
   guidance:
     "Read it first for why a run failed, or for what one run reported. To wait for a run to end, call run.wait once instead of reading this again.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
-  output: OneRun,
+  output: Type.Union([OneRun, WorkRun]),
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async ({ run }, context) => ({ result: await readRun(context, run) }),
+  run: async ({ run }, context) => ({
+    result: isWork(run) ? await readWork(context, run) : await readRun(context, run),
+  }),
 });
 
 const runWait = defineCommand({
@@ -147,14 +154,20 @@ const runWait = defineCommand({
 const runCancel = defineCommand({
   name: "run.cancel",
   description:
-    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false.",
+    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false. An id that starts r_ is Dipper's own work: you can cancel yours, what you asked for, or any as an admin.",
   guidance:
     "Name the run's job and what it is for when you ask, and say that a running load stops partway. Never cancel a run to move another one along unless the person asked for that.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
-  output: RunCanceled,
+  output: Type.Object({ run: Type.Union([OneRun, WorkRun]) }),
   effects: "write",
   ...FOR_DEVELOPERS,
   run: async ({ run: id }, context) => {
+    if (isWork(id)) {
+      const k = openWork(context, []);
+      await refusing(stop(k, callerOf(context), id));
+      await noteAnswer(context, await k.store.read(id));
+      return { result: { run: await readWork(context, id) } };
+    }
     const before = await readRun(context, id);
     if (runEnded(before)) {
       throw new CommandError(

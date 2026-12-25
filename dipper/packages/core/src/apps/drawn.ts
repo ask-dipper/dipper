@@ -2,7 +2,7 @@
 // (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
-import { areaCodes } from "../cubes/geo-file.ts";
+import { areaCodes } from "../geo/geo-file.ts";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";
@@ -44,12 +44,16 @@ import {
   type Dataset,
   readsDataset,
   type DatasetResult,
+  type Settled,
+  isAnalysis,
 } from "@dipper/contracts";
 import { figuresOf, kpiChange } from "./check-figures.ts";
-import { problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
+import { analysisOf, extrasOf, problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
+import type { LoadedLayer } from "./charts/layers.ts";
 import { drawDriverTree } from "./drawn-tree.ts";
+import { cardReads } from "./filter-sources.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
-import { customCards, filesIn, type CodeFiles } from "./components/code.ts";
+import { codeOf, customCards, type CodeFiles } from "./components/code.ts";
 import { compileProblem } from "./components/draw.ts";
 import { cardProblems, codeNotes, unusedOptions } from "./components/review.ts";
 import { checkLayout } from "./layout-review.ts";
@@ -317,8 +321,10 @@ function withProblem(
 
 export interface DrawRequest {
   readonly app: App;
-  /** The code of its custom components, to check it too. */
+  /** The code of its custom components, shared ones too, to check it as well. */
   readonly files?: CodeFiles | undefined;
+  /** Whether the app is its draft, which may use function drafts. */
+  readonly draft?: boolean | undefined;
   /** The viewer's input values. Missing inputs take their defaults. */
   readonly inputs: Readonly<Record<string, unknown>>;
   /** The ids of the components to check. All of them when left out. */
@@ -345,20 +351,32 @@ interface Figured {
   readonly app: App;
   readonly detail: boolean;
   readonly actual: Actual | undefined;
+  readonly levels: Settled;
+  readonly layers: readonly LoadedLayer[];
 }
 
 /** What the component shows, with the figures the page works out over its rows. */
 function figured(
   component: DataComponent,
   result: DatasetResult,
-  { app, detail, actual }: Figured,
+  { app, detail, actual, levels, layers }: Figured,
 ): Omit<Drawn, "id" | "type"> {
   const dataset = app.datasets?.[component.dataset];
-  return withFigures(drawnFrom(component, result, dataset), {
-    ...figuresOf(component, result, dataset, detail),
+  const drawn = noted(drawnFrom(component, result, dataset), levels.gaps);
+  return withFigures(drawn, {
+    ...figuresOf(component, result, dataset, { detail, levels, layers }),
     ...kpiChange(component, result, actual),
   });
 }
+
+/** What isn't drawn for want of a number, after any note the component already has. */
+const noted = (
+  drawn: Omit<Drawn, "id" | "type">,
+  gaps: readonly string[],
+): Omit<Drawn, "id" | "type"> =>
+  gaps.length === 0
+    ? drawn
+    : { ...drawn, note: [...(drawn.note === undefined ? [] : [drawn.note]), ...gaps].join(" ") };
 
 /** The figures beside a drawn component's rows. A note about its rows comes before one of its own. */
 function withFigures(
@@ -420,7 +438,7 @@ async function reviewCode(
   if (files === undefined || card === undefined) {
     return { warnings: [] };
   }
-  const own = filesIn(files, card.folder);
+  const own = codeOf(files, card);
   const [setting] = cardProblems(app, card.card, own);
   const [uncompiled, types] = await Promise.all([
     compileProblem(context, app, card, files),
@@ -474,13 +492,26 @@ async function drawCustom(
   };
 }
 
+/** The component's check, marked when a function worked out any of what it shows. */
+async function marked(
+  component: Component,
+  drawn: Drawn,
+  { app, load }: DrawReads,
+): Promise<Drawn> {
+  const worked = cardReads(component)
+    .map(({ name }) => name)
+    .filter((name) => isAnalysis(app.datasets ?? {}, name));
+  const analysis = await analysisOf(worked, load);
+  return analysis === undefined ? drawn : { ...drawn, analysis };
+}
+
 /** What each component would show, in the order asked for. */
 export async function drawComponents(context: Context, request: DrawRequest): Promise<AppCheck> {
   const { app, inputs, expected, detail = false, expand = false, splits = [] } = request;
   const asked = chosen(app, request.components);
   checkSplits(asked, splits);
   const values = expected === undefined ? undefined : new Map<string, Actual[]>();
-  const run = datasetRunner(context, { app, inputs });
+  const run = datasetRunner(context, { app, inputs, draft: request.draft });
   const load = async (dataset: string): Promise<Loaded> =>
     problemOr(async () => ({ result: await run(dataset) }));
   const reads: DrawReads = { load, context, app, inputs };
@@ -488,11 +519,12 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const displays = new Map<string, { component: DataComponent; columns: readonly Column[] }>();
   const drawData = async (component: DataComponent): Promise<Drawn> => {
     const { id, type } = component;
-    const [loaded, sparkline, compare, geography] = await Promise.all([
+    const [loaded, sparkline, compare, geography, extras] = await Promise.all([
       load(component.dataset),
       sparklineOf(component, reads),
       compareOf(component, load),
       mapProblem(component, load),
+      extrasOf(component, reads),
     ]);
     if ("problem" in loaded) {
       return { id, type, state: "failed", problem: loaded.problem };
@@ -502,7 +534,10 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     if (actual !== undefined) {
       values?.set(id, actual);
     }
-    const drawn = figured(component, loaded.result, { app, detail, actual: actual?.[0] });
+    const drawn = figured(component, loaded.result, {
+      ...{ app, detail, ...extras },
+      actual: actual?.[0],
+    });
     return { id, type, ...withProblem(drawn, geography ?? sparkline ?? compare.problem) };
   };
   const draw = async (component: Component): Promise<Drawn> => {
@@ -526,10 +561,8 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     }
     return drawData(component);
   };
-  const components = checkLayout(
-    checkPresentation(await Promise.all(asked.map(draw)), displays),
-    app,
-  );
+  const drawn = await Promise.all(asked.map(async (each) => marked(each, await draw(each), reads)));
+  const components = checkLayout(checkPresentation(drawn, displays), app);
   return expected === undefined || values === undefined
     ? { components }
     : { components, verification: await verified(context, request, expected, components, values) };

@@ -9,7 +9,7 @@ import { batchProblem, selectionProblem, TogetherInput } from "../hooks/write-ch
 import { togetherQuestion } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type Runtime } from "../runtime.ts";
-import { ASK_TOGETHER } from "../command-runtime/command-names.ts";
+import { ASK_TOGETHER } from "../content/command-names.ts";
 
 const DESCRIPTION =
   "Request one approval for related changes. List exact commands and inputs in order. On Allow, Dipper runs them in sequence and reports each result. Get separate approvals for warehouse data deletion, access or visibility changes, external actions, warehouse tabs (show samples), and load.history.extend and load.history.start for the same load. Use publish_cube_drafts for multiple model drafts or joins.";

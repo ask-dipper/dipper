@@ -36,6 +36,7 @@ const CHAT: ChatController = {
   withdraw: none,
   retry: none,
   select: none,
+  readAhead: none,
   startNew: none,
   remove: async () => Promise.resolve(),
   refresh: none,

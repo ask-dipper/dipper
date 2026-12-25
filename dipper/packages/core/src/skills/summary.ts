@@ -2,6 +2,13 @@
 // and when to use it, and the inputs it asks for before it runs, when it declares any. The web app
 // lists them in the chat's / menu and in search.
 import Type, { type Static } from "typebox";
+import { OutputColumns } from "../ai-calls/output.ts";
+
+export const SkillName = Type.String({
+  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+  maxLength: 64,
+  description: "The skill's name, such as weekly-review.",
+});
 
 /** Something a skill asks the person before it runs (concept/skills.md#inputs). */
 export const SkillInput = Type.Object({
@@ -11,6 +18,8 @@ export const SkillInput = Type.Object({
 });
 export type SkillInput = Static<typeof SkillInput>;
 
+export type SkillOutput = Static<typeof OutputColumns>;
+
 export const SkillSummary = Type.Object({
   name: Type.String(),
   kind: Type.Union([Type.Literal("built-in"), Type.Literal("client"), Type.Literal("personal")], {
@@ -19,6 +28,7 @@ export const SkillSummary = Type.Object({
   }),
   description: Type.String(),
   inputs: Type.Optional(Type.Array(SkillInput)),
+  output: Type.Optional(OutputColumns),
   builds: Type.Optional(
     Type.Literal(true, {
       description:

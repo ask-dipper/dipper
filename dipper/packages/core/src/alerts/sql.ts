@@ -1,4 +1,4 @@
-// Alerts and their runs in the stack's Postgres (tables.ts), written against the one call the
+// Alerts and their runs in the stack's Postgres (tables/update.ts), written against the one call the
 // stores make of a database.
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";
@@ -32,8 +32,7 @@ const ADD_RUN = `INSERT INTO alert_run (alert, at, outcome, check_row, error, se
 const RUNS = `SELECT ${instant("at")} AS at, outcome, check_row AS row, as_of AS "asOf", error, sent
   FROM alert_run WHERE alert = $1 ORDER BY at DESC, id DESC LIMIT $2`;
 
-const FORGET_RUNS = `WITH gone AS (DELETE FROM alert_run WHERE at < $1::timestamptz RETURNING 1)
-  SELECT count(*)::int AS runs FROM gone`;
+const FORGET_RUNS = `DELETE FROM alert_run WHERE at < $1::timestamptz RETURNING id`;
 
 function valuesOf(alert: StoredAlert): unknown[] {
   return [
@@ -64,7 +63,6 @@ export function sqlAlerts(sql: Sql): AlertStore {
       get: GET,
       setState: SET_STATE,
       remove: REMOVE,
-      forgetRuns: FORGET_RUNS,
     },
   });
   return {
@@ -78,5 +76,6 @@ export function sqlAlerts(sql: Sql): AlertStore {
       await sql.query(ADD_RUN, [id, at, outcome, json, error, sent, asOf]);
     },
     runs: async (id, limit) => rowsOf(AlertRun, (await sql.query(RUNS, [id, limit])).rows),
+    forgetRuns: async (before) => (await sql.query(FORGET_RUNS, [before])).rows.length,
   };
 }

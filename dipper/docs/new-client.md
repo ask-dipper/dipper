@@ -40,10 +40,12 @@ every version from 7.4.0 on does: `pnpm client:restart` refuses one that doesn't
 `connectors.env`, set `MOTHERDUCK_DATABASE` and `MOTHERDUCK_TOKEN_HOST_PATH`, the file holding the
 token Dipper Connectors writes with, as its example file describes. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
 [read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
-which can't write, never to Dipper Connectors' own. Cube attaches every database the
-token's account can read, so each cube names its table in full, such as
+which can't write, never to Dipper Connectors' own. The generated `cube.js` uses
+`driverFactory: () => dipper.motherDuckDriver(process.env),`, which connects Cube to that database
+alone and gives it the certificates its image lacks. Each cube names its table in full, such as
 `<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
 client has run on MotherDuck yet, so check a known row after the first load.
+[Test MotherDuck](motherduck-check.md) runs every step on a disposable database first.
 
 ### Pin a toolkit version
 
@@ -232,7 +234,8 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 Use `pnpm stack` or `pnpm client:restart` to recreate Cube. The stack only forwards
 `CUBEJS_*` settings and `DIPPER_READY_QUERY` from the client's file, plus the
 `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` catalog settings for
-DuckLake or `SNOWFLAKE_PRIVATE_KEY_BASE64` for Snowflake. The stack sets the cache
+DuckLake or `SNOWFLAKE_PRIVATE_KEY_BASE64` for Snowflake. A MotherDuck client needs only
+`CUBEJS_*` settings, and Cube gets its token on no other warehouse. The stack sets the cache
 and queue driver to memory. Keep each assignment on one line and use literal values.
 The stack does not expand dollar signs.
 

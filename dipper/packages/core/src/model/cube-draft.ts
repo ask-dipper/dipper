@@ -9,8 +9,9 @@ import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/pro
 import { dirname, join, relative } from "node:path";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
-import { required } from "../errors.ts";
-import { ifMissing, type RepoFile } from "../repo/files.ts";
+import { compileAhead } from "../cube/compile-ahead.ts";
+import { required, ifMissing } from "../errors.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** The model folder in a client repo. Cube names a model file by its path inside it. */
 const MODEL = "model";
@@ -45,11 +46,34 @@ export async function withCubeDraft<T>(
   file: DraftFile,
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
-  const drafts = await draftsFolder(context);
-  const draft = randomUUID();
-  const folder = join(drafts, draft);
+  return withBriefDraft(context, randomUUID(), textsOf(context, [file]), run);
+}
+
+/** Starts the id of a draft that Cube compiles without the model (stack/cube/dipper.js). */
+const STANDALONE = "standalone-";
+
+/**
+ * As withCubeDraft, for a cube that reads the warehouse and names nothing in the model. Cube
+ * compiles it alone, which spares each look at the warehouse the time the whole model takes.
+ */
+export async function withStandaloneCube<T>(
+  context: Context,
+  { file, text }: DraftFile,
+  run: (cube: CubeConnection) => Promise<T>,
+): Promise<T> {
+  return withBriefDraft(context, `${STANDALONE}${randomUUID()}`, new Map([[file, text]]), run);
+}
+
+/** Keeps the files as the draft of that id only while `run` runs. */
+async function withBriefDraft<T>(
+  context: Context,
+  draft: string,
+  texts: ReadonlyMap<string, string>,
+  run: (cube: CubeConnection) => Promise<T>,
+): Promise<T> {
+  const folder = join(await draftsFolder(context), draft);
   try {
-    await writeDraft(folder, textsOf(context, [file]));
+    await writeDraft(folder, texts);
     return await run({ ...context.cube, draft });
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -77,6 +101,18 @@ export async function withSavedDraft<T>(
     await placeDraft(folder, texts);
   }
   return run({ ...context.cube, draft });
+}
+
+/**
+ * Has Cube compile the draft withSavedDraft would run for these files, so the preview of a draft
+ * someone just saved finds it compiled. Nothing waits for it, and a failure shows in the preview.
+ */
+export function compileDraftAhead(context: Context, files: readonly DraftFile[]): void {
+  if (context.served === true && context.cubeDrafts !== undefined) {
+    withSavedDraft(context, files, async (cube) => compileAhead(context, cube)).catch(
+      () => undefined,
+    );
+  }
 }
 
 /** The folder Cube reads drafts from, without those left behind. */

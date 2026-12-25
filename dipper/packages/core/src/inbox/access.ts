@@ -1,5 +1,4 @@
 import type { InboxStore } from "./store.ts";
-import type { Routine } from "../routines/schema.ts";
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
 import { parseAccess, type Access, type Person } from "../access/access.ts";
@@ -11,6 +10,7 @@ import { kept } from "../kept.ts";
 import { connectionOf, contactsMaskedFor } from "../surface.ts";
 import type { InboxGrant, InboxPeople, InboxPermission } from "./content.ts";
 import { InboxSend, type InboxItem, type InboxThread, type InboxRow } from "./schema.ts";
+import type { InboxRoutine, InboxRoutines } from "./triggers.ts";
 
 export function inboxOf(context: Context): InboxStore {
   const surface = connectionOf(context.surface);
@@ -70,6 +70,21 @@ export function recipient(access: Access, name: string): string {
   return listed.email;
 }
 
+/** Whom a message names. A support account has no address to reply to, so it can name nobody. */
+function named(access: Access, to: readonly string[], sender: string): string[] {
+  const people = to.map((name) => recipient(access, name));
+  if (
+    people.length > 0 &&
+    access.people.some((p) => p.support && p.email.toLowerCase() === sender)
+  ) {
+    throw new CommandError(
+      "forbidden",
+      "A support account can only write notes to itself. Coworkers couldn't reply.",
+    );
+  }
+  return people;
+}
+
 /** A reply must name exactly the audience the sender saw, including for a stored chat approval. */
 export function recipients(
   access: Access,
@@ -77,7 +92,7 @@ export function recipients(
   self: string,
   thread?: InboxItem,
 ): string[] {
-  const people = Array.from(new Set([self, ...to.map((name) => recipient(access, name))]));
+  const people = Array.from(new Set([self, ...named(access, to, self)]));
   if (!thread) {
     return people;
   }
@@ -110,9 +125,13 @@ function groupGrant(access: Access, group: string, self: string): string[] {
   return people;
 }
 
-async function checkRoutine(context: Context, routine: string | undefined, owner: string) {
+async function checkRoutine(
+  routines: InboxRoutines | undefined,
+  routine: string | undefined,
+  owner: string,
+) {
   if (routine !== undefined) {
-    const chosen = await context.routines?.get(routine);
+    const chosen = await routines?.get(routine);
     if (chosen?.owner !== owner || chosen.kind !== "recurring") {
       throw new CommandError("not_found", "Choose one of your recurring routines.");
     }
@@ -126,7 +145,7 @@ export async function givePermission(
   const store = inboxOf(context);
   const owner = personOf(context);
   const { routine, group } = input;
-  await checkRoutine(context, routine, owner);
+  await checkRoutine(context.routines, routine, owner);
   if ((group === undefined) === (input.people === undefined)) {
     throw new CommandError("invalid_input", "Choose people or a group.");
   }
@@ -153,12 +172,13 @@ function covers(grant: InboxPermission, person: Person, scope: string | undefine
   );
 }
 
-export async function sendingRoutine(context: Context): Promise<Routine | undefined> {
+export async function sendingRoutine(context: Context): Promise<InboxRoutine | undefined> {
   const conversation = context.origin?.conversation;
-  if (conversation === undefined || !context.routines) {
+  const routines: InboxRoutines | undefined = context.routines;
+  if (conversation === undefined || !routines) {
     return undefined;
   }
-  const matches = await context.routines.list({ conversation, owner: personOf(context) });
+  const matches = await routines.list({ conversation, owner: personOf(context) });
   if (context.origin?.routine !== undefined) {
     return matches.find((r) => r.id === context.origin?.routine);
   }
@@ -194,7 +214,7 @@ export async function addressed(context: Context, raw: unknown): Promise<InboxSe
     throw new CommandError("invalid_input", "Check the message with command.describe.");
   }
   const access = await workspace(context);
-  const to = raw.to?.map((name) => recipient(access, name)) ?? [];
+  const to = named(access, raw.to ?? [], personOf(context));
   const request = raw.request && { ...raw.request, to: recipient(access, raw.request.to) };
   return { ...raw, to, ...(request ? { request } : {}) };
 }

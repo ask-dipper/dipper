@@ -85,7 +85,7 @@ export const NoPoints: Story = plotOf({}, { ...ALL, current: { ...ALL.current, r
 /** A target on y and the median of x: each axis sets its own lines. */
 export const ReferenceLines: Story = plotOf({
   group: CHANNEL.name,
-  reference_lines: {
+  lines: {
     x: [{ how: "median" }],
     y: [{ value: 20_000, label: "Target", color: "good" }, { how: "average" }],
   },
@@ -93,7 +93,7 @@ export const ReferenceLines: Story = plotOf({
 
 /** A line past every point stretches its axis to stay in view. */
 export const ReferenceLinePastThePoints: Story = plotOf({
-  reference_lines: { x: [{ value: 1_500, label: "Goal", color: "accent" }] },
+  lines: { x: [{ value: 1_500, label: "Goal", color: "accent" }] },
 });
 
 export const LinearTrend: Story = plotOf({ trendline: { how: "linear" } });
@@ -114,7 +114,7 @@ export const NoTrendline: Story = plotOf({ trendline: { how: "exponential" } });
 export const TrendAndReferenceLines: Story = plotOf({
   group: CHANNEL.name,
   trendline: { how: "linear" },
-  reference_lines: { x: [{ how: "average" }], y: [{ how: "average" }] },
+  lines: { x: [{ how: "average" }], y: [{ how: "average" }] },
 });
 
 /** A few products sell hundreds of times what the rest do, and crowd them into the left edge. */
@@ -138,7 +138,7 @@ export const LogScaleOnBothAxes: Story = plotOf(
     x_scale: "log",
     y_scale: "log",
     trendline: { how: "linear" },
-    reference_lines: { y: [{ how: "median" }] },
+    lines: { y: [{ how: "median" }] },
   },
   SKEWED,
 );
@@ -149,7 +149,7 @@ export const LogScaleWithOverlays: Story = plotOf(
     group: CHANNEL.name,
     x_scale: "log",
     trendline: { how: "linear" },
-    reference_lines: { x: [{ how: "median" }] },
+    lines: { x: [{ how: "median" }] },
   },
   SKEWED,
 );

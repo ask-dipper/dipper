@@ -6,8 +6,8 @@ import { runCommand } from "../registry.ts";
 import { returnedFixture } from "../functions/fixtures.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
-import type { Envelope } from "../command.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import type { Sandbox } from "./sandbox.ts";
@@ -167,7 +167,7 @@ it("lets every code run finish a calculation it calls while code runs hold every
   const replies: unknown[] = [];
   const sandbox: Sandbox = fakeSandbox(async (run) => {
     const start = await run.read();
-    if (start?.includes("dipper_data_core.functions") === true) {
+    if (start?.includes("dipper_data_core.sandbox.function_run") === true) {
       run.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
       return;
     }

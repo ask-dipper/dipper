@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { clientRepo, contextIn, SALES } from "../commands/client-repo.ts";
+import { clientRepo, contextIn, SALES } from "../test/client-repo.ts";
 import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { runCommand } from "../registry.ts";
 import * as client from "../cube/client.ts";

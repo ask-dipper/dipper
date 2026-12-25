@@ -16,6 +16,7 @@ import {
   type DynamicSummary,
 } from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
+import { functionDatasetProblems } from "./function-datasets.ts";
 import { documentProblems } from "./document.ts";
 import { unsupportedParts } from "./unsupported.ts";
 import { customAppProblems } from "./custom/check.ts";
@@ -38,6 +39,7 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
   const badges = components.filter((component) => "homeBadge" in component);
   const problems = [
     ...(badges.length > 1 ? ["Choose only one KPI to count waiting work on Home."] : []),
+    ...functionDatasetProblems(value, components),
     ...accessProblems(value),
     ...workbookProblems(value),
     ...customAppProblems(value),

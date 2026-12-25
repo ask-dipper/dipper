@@ -9,7 +9,7 @@ import { Value } from "typebox/value";
 import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { MetricDraft, MetricDraftBody } from "../metrics/draft.ts";
 import { previewMetric } from "../metrics/preview.ts";
-import { MetricPreviewResult, MOST_COMPARED } from "../metrics/preview-result.ts";
+import { MetricPreviewResult, MOST_COMPARED } from "../model/metric-preview-result.ts";
 import { METRIC_DRAFTS } from "../metrics/stored.ts";
 import { draftShapes, type DraftStep } from "../drafts/kind.ts";
 import { MEMBERS, planOptionsWithDrafts } from "./model-batch.ts";

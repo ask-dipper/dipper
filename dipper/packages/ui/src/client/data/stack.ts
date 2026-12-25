@@ -22,7 +22,8 @@ type Row = Readonly<Record<string, unknown>>;
  * A chart's rows with each series' place in the stack beside its value, for a chart that draws
  * the stack itself: stacked the way a stacked bar's segments are. A bucket a series has no value
  * in counts as zero. The stack holds the series in `shown`, which settle onto zero when the
- * chart leaves others out, and each row keeps the ends of the whole stack of `series`.
+ * chart leaves others out, and each row keeps the ends of the whole stack of `series`. A row that
+ * only a layer has, past the chart's last date, holds no stack.
  */
 export function stackedRows(
   series: readonly ChartSeries[],
@@ -32,6 +33,9 @@ export function stackedRows(
   const keys = series.map((s) => s.key);
   const drawn = shown?.map((s) => s.key);
   return rows.map((row) => {
+    if (!keys.some((key) => key in row)) {
+      return { ...row };
+    }
     const stacked: Record<string, unknown> = { ...row };
     const visible = stackRow(row, drawn ?? keys, (key, base, top) => {
       stacked[`${key}${BASE}`] = base;

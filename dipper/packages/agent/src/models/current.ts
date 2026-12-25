@@ -9,10 +9,10 @@ import {
   DEFAULT_ROUTER_SAMPLE_RATE,
   DEFAULT_ROUTER_THRESHOLD,
   type ModelRouterConfig,
-} from "../conversations/router.ts";
+} from "./router.ts";
 import { defaultThinkingOf, thinkingOptionsOf } from "../conversations/thinking.ts";
 import type { Judge } from "../hooks/judge.ts";
-import { inboxWriter } from "../usage/inbox-writer.ts";
+import { quickWriter } from "../usage/quick-writer.ts";
 import { summaryWriter } from "../usage/summary-writer.ts";
 import type { LiveSettings, ModelSettings } from "./live-settings.ts";
 import { modelRef } from "./model-ref.ts";
@@ -31,7 +31,7 @@ export interface CurrentModels {
   /** Optional Turn-1 binary model router. */
   readonly router: ModelRouterConfig | undefined;
   readonly judge: Judge | undefined;
-  readonly inboxWriter: ReturnType<typeof inboxWriter>;
+  readonly quickWriter: ReturnType<typeof quickWriter>;
   readonly summaryWriter: SummaryWriter | undefined;
 }
 
@@ -82,7 +82,7 @@ export function currentModels(
       thinking: thinkingOptionsOf(models, model, primary),
       router: routerOf(settings, report),
       judge: settings.judge,
-      inboxWriter: inboxWriter(
+      quickWriter: quickWriter(
         models,
         settings.summaryModel ?? settings.model,
         onAlert,

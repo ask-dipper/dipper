@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import type { Mail } from "../email.ts";
 import { CommandError } from "../errors.ts";
 import type { HistoryStart, LoadHistories } from "../loads/history.ts";
@@ -13,6 +13,8 @@ import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
+import { WorkRun } from "../tasks/schema.ts";
+import type { WorkStore } from "../work/store.ts";
 import { InboxItem, InboxList } from "./schema.ts";
 
 const sender = "maya@acme.com";
@@ -71,6 +73,13 @@ beforeEach(async () => {
   maya = as(sender);
   dev = as(recipient);
 });
+
+function work(): WorkStore {
+  if (dev.work === undefined) {
+    throw new Error("No work is kept");
+  }
+  return dev.work;
+}
 
 async function send() {
   return answer(InboxItem, await runCommand("inbox.send", proposal, maya));
@@ -453,4 +462,142 @@ test("a coworker can take an investigation themselves without authorizing a comm
   expect((await take(exact, dev)).ok).toBe(false);
   expect((await get(exact.id, dev)).needsAnswer).toBe(true);
   expect(calls).toEqual([]);
+});
+
+const runIn = ({ messages }: InboxItem): string => messages[0]?.request?.run ?? "";
+const settle = async (id: string, happened: boolean, as: Context) =>
+  runCommand("run.settle", { run: id, happened }, as);
+const broken = (): Context => ({
+  ...dev,
+  loads: {
+    ...(dev.loads ?? missingLoads()),
+    start: async () => Promise.reject(new Error("Secret socket words")),
+  },
+});
+function missingLoads(): never {
+  throw new Error("No loads");
+}
+
+test("a sent request is work that waits for Dev, and the log keeps what he was shown and said", async () => {
+  const item = await send();
+  const id = runIn(item);
+  const asked = answer(WorkRun, await runCommand("run.get", { run: id }, dev));
+  expect(asked).toMatchObject({ state: "waiting", person: recipient });
+  expect(asked.asks).toBe(item.messages[0]?.request?.description ?? "");
+  await allow(item);
+  const lines = await work().lines(id);
+  expect(lines.map(({ what, by, via }) => [what, by, via])).toEqual([
+    ["started", sender, "person"],
+    ["asked", null, "clock"],
+    ["agreed", recipient, "person"],
+    ["began", null, "clock"],
+    ["done", null, "clock"],
+  ]);
+  const seenBy = async (as: Context) =>
+    answer(WorkRun, await runCommand("run.get", { run: id }, as));
+  expect(await seenBy(maya)).toMatchObject({ state: "done", outcome: "Load · run1 · running" });
+  expect(await seenBy(maya)).not.toHaveProperty("result");
+  expect(await seenBy(dev)).toHaveProperty("result");
+});
+
+test("a request from before Inbox used the kernel, and one cut off as it was sent, can still be answered", async () => {
+  const lost = { ...maya, work: { ...work(), add: async () => Promise.reject(new Error("Gone")) } };
+  await runCommand("inbox.send", proposal, lost).catch(() => undefined);
+  const [row] = answer(InboxList, await runCommand("inbox.list", {}, dev)).items;
+  const item = await get(row?.id ?? "", dev);
+  expect(await work().read(runIn(item))).toBeUndefined();
+  expect(item.needsAnswer).toBe(true);
+  const done = answer(InboxItem, await allow(item));
+  expect(done.messages[0]?.request?.state).toBe("succeeded");
+  expect(calls).toHaveLength(1);
+});
+
+test("if Dipper stops after the thread is saved and before the yes, it still asks", async () => {
+  const item = await send();
+  const stopping = {
+    ...dev,
+    work: { ...work(), change: async () => Promise.reject(new Error("Stopped")) },
+  };
+  await allow(item, stopping).catch(() => undefined);
+  const after = await get(item.id, dev);
+  expect(after).toMatchObject({ needsAnswer: true, version: item.version + 1 });
+  expect(calls).toEqual([]);
+  expect((await allow(after)).ok).toBe(true);
+  expect(calls).toHaveLength(1);
+});
+
+test("a change that was cut off says no private words, waits for Dev to look and never runs again", async () => {
+  const item = await send();
+  const cut = answer(InboxItem, await allow(item, broken()));
+  const id = runIn(cut);
+  expect(JSON.stringify(cut)).not.toContain("Secret");
+  const sam = findPerson(await readAccessFile(dev.repoDir), "sam@acme.com");
+  expect((await settle(id, true, { ...dev, person: sam })).ok).toBe(false);
+  expect((await settle(id, true, { ...dev, surface: { name: "chat" } })).ok).toBe(false);
+  expect((await settle(id, true, dev)).ok).toBe(true);
+  expect((await get(item.id, maya)).messages[0]?.request).toMatchObject({
+    state: "succeeded",
+    result: "Checked: it ran.",
+  });
+  const other = await send();
+  await allow(other, broken());
+  expect((await settle(runIn(other), false, dev)).ok).toBe(true);
+  expect((await get(other.id, maya)).messages[0]?.request?.state).toBe("failed");
+  expect(calls).toEqual([]);
+});
+
+test("a request that failed asks again when Dev tries it again, and does only what is left", async () => {
+  const commands = [...proposal.request.commands, ...proposal.request.commands];
+  const message = { ...proposal, request: { to: recipient, commands } };
+  const item = answer(InboxItem, await runCommand("inbox.send", message, maya));
+  let tries = 0;
+  const loads = {
+    ...(dev.loads ?? missingLoads()),
+    start: async () => {
+      tries += 1;
+      return tries === 2
+        ? Promise.reject(new CommandError("upstream", "No capacity"))
+        : Promise.resolve({ id: `load${String(tries)}`, status: "running" as const });
+    },
+  };
+  const failed = answer(InboxItem, await allow(item, { ...dev, loads }));
+  expect(failed.messages[0]?.request?.state).toBe("failed");
+  expect((await runCommand("run.retry", { run: runIn(item) }, maya)).ok).toBe(false);
+  expect((await runCommand("run.retry", { run: runIn(item) }, dev)).ok).toBe(true);
+  expect(tries).toBe(2);
+  const asked = await get(item.id, dev);
+  expect(asked.messages[0]?.request?.state).toBe("pending");
+  const done = answer(InboxItem, await allow(asked, { ...dev, loads }));
+  expect(done.messages[0]?.request?.result).toBe("Load · load1 · running\nLoad · load3 · running");
+  expect(tries).toBe(3);
+});
+
+test("deleting a thread stops its work and clears its words, and a cancelled request can't be allowed", async () => {
+  const item = await send();
+  const { id, version } = await get(item.id, maya);
+  expect((await runCommand("inbox.remove", { id, version, confirm: true }, maya)).ok).toBe(true);
+  expect(await work().read(runIn(item))).toMatchObject({ state: "stopped", input: null });
+  const lines = await work().lines(runIn(item));
+  expect(lines.every(({ shown, target }) => shown === null && target === null)).toBe(true);
+  const other = await send();
+  expect((await runCommand("run.cancel", { run: runIn(other) }, dev)).ok).toBe(true);
+  const stopped = await get(other.id, dev);
+  expect(stopped).toMatchObject({
+    needsAnswer: false,
+    messages: [{ request: { state: "stopped" } }],
+  });
+  expect((await allow(stopped)).ok).toBe(false);
+  expect(calls).toEqual([]);
+  const rows = answer(InboxList, await runCommand("inbox.list", {}, dev)).items;
+  expect(rows.map(({ needsAnswer }) => needsAnswer)).toEqual([false]);
+});
+
+test("the thread still says how a request ended once its work is deleted after a year", async () => {
+  const item = await send();
+  await allow(item);
+  expect(await work().forget("2100-01-01T00:00:00.000Z")).toBe(1);
+  expect((await get(item.id, maya)).messages[0]?.request).toMatchObject({
+    state: "succeeded",
+    result: "Load · run1 · running",
+  });
 });

@@ -15,6 +15,9 @@ datasets:
     timeDimension: { dimension: orders.ordered_at, dateRange: $range }
     compare: true
   channels: { measures: [orders.revenue, orders.count], dimensions: [orders.channel] }
+  goals:
+    source: derived
+    sql: SELECT 2 * min(orders_revenue) AS target, CAST(NULL AS DOUBLE) AS unset FROM channels
 layout:
   - type: kpi
     id: margin
@@ -54,6 +57,18 @@ layout:
     x: orders.channel
     y: [orders.revenue]
     reference_lines: [{ value: 200, label: Target }, { how: average }]
+  - type: bar
+    id: goal_bars
+    at: { x: 0, y: 50, w: 12, h: 10 }
+    dataset: channels
+    x: orders.channel
+    y: [orders.revenue]
+    reference_lines:
+      - { value: { dataset: goals, field: target }, label: Target }
+      - { value: { dataset: goals, field: unset }, label: Stretch }
+    layers:
+      - { label: Orders, line: orders.count }
+      - { dataset: goals, label: Goal, line: target }
   - type: scatter
     id: dots
     at: { x: 0, y: 40, w: 12, h: 10 }

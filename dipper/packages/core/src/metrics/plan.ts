@@ -19,7 +19,7 @@ import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
 import { factsIn, peersAround } from "../model/reads.ts";
 import { isColumnName, isModelName } from "../model/names.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 
 export interface Plan {
   /** The metric's name in queries, such as orders.big_orders. */

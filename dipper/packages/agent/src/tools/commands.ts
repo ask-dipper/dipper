@@ -14,18 +14,7 @@ import {
 import { chartResultIn } from "../conversations/chart-result.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 import { ranCommand, toolResult, type Call } from "../command-runtime/run.ts";
-import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
-
-/**
- * One line for each typed tool whose command says when to reach for it, such as "query_run: Use
- * it for…". The commands hold the text, so it changes only when Dipper is upgraded.
- */
-export function toolGuidance(): string {
-  return TYPED_COMMANDS.flatMap((name) => {
-    const guidance = commandDefinition(name)?.guidance;
-    return guidance === undefined ? [] : [`${toolName(name)}: ${guidance}`];
-  }).join("\n");
-}
+import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../content/command-names.ts";
 
 /**
  * Runs the command as the call, and names the call's step in the run's trace by the command, with
@@ -154,7 +143,7 @@ export function runCommandTool(runtime: Runtime): ToolRegistration {
         {
           name: command,
           input,
-          as: command === "answer.chart" ? { ...as, chartResult } : as,
+          as: { ...as, chartResult },
         },
         context,
       );

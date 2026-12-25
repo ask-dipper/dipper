@@ -1,14 +1,9 @@
 // One classification for Dagster reads and launches, command checks and Data health.
 // Browser code imports this module too.
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "./connector-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS, type PipelineJobs } from "../toolkit/connector-jobs.ts";
 import type { Load } from "./runner.ts";
 
 export type LoadPlace = "build" | "source";
-
-/** What Dipper Connectors' contract says of its jobs. Each of them carries a role. */
-export interface PipelineJobs {
-  readonly drops: ReadonlySet<string>;
-}
 
 type Placed = Pick<Load, "name" | "origin" | "dataset" | "byDay" | "jobRole"> & {
   readonly schedules: readonly unknown[];

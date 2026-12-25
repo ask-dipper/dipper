@@ -14,13 +14,13 @@ import { pipeFile } from "../pipes/draft.ts";
 import { PipeName } from "../pipes/schema.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { fileLog } from "../repo/git.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
-import { presetNamed, readLibrary } from "../sources/library.ts";
-import { placementOf } from "../sources/placement.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
+import { presetNamed, readLibrary } from "../toolkit/library.ts";
+import { placementOf } from "../toolkit/placement.ts";
 import { Connection } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { activeRunReasons } from "../sources/active-runs.ts";
-import { sourceLoads } from "../sources/load-owner.ts";
+import { sourceLoads } from "../loads/load-owner.ts";
 
 /** The source whose data goes, as Dipper Connectors' source_drop names it, and how to tell it's done. */
 interface Dropping {

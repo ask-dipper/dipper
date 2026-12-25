@@ -24,10 +24,10 @@ import {
   recordedRun,
   type CheckMessageKind,
   type Decision,
-  type FailureSettings,
   type Outcome,
   type ProblemMessageKind,
 } from "./decide.ts";
+import type { FailureSettings } from "../client-config/file.ts";
 import type { Alert, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
 import type { Alone } from "../schedule/lease.ts";
 import type { AlertStore } from "./store.ts";

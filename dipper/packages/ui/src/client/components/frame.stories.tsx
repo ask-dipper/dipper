@@ -78,3 +78,16 @@ export const RowsLeftOut: Story = {
     },
   },
 };
+
+/** A Python function worked its number out, so the tile says so, with what the function warned of. */
+export const WorkedOut: Story = {
+  args: {
+    load: {
+      state: "loaded",
+      value: {
+        ...TOTALS,
+        analysis: { label: "Analysis", warnings: ["Unfinished periods were left out."] },
+      },
+    },
+  },
+};

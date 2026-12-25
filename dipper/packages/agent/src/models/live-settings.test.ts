@@ -14,7 +14,7 @@ import {
   TYPESAFE_ORIGIN,
   type AiKeys,
   type Config,
-  type Routine,
+  type StoredRoutine,
 } from "@dipper/core";
 import { describe, expect, it, onTestFinished } from "bun:test";
 import { createModels, type Provider } from "@earendil-works/pi-ai/models";
@@ -92,7 +92,7 @@ ${more}    models:
 const chosen = (model: string) => `models: { primary: ${model} }\n`;
 
 /** A routine due once in the conversation. */
-function routineIn(conversation: string): Routine {
+function routineIn(conversation: string): StoredRoutine {
   const at = "2026-11-18T14:00:00.000Z";
   return {
     id: "r-1",
@@ -111,8 +111,6 @@ function routineIn(conversation: string): Routine {
     createdAt: at,
     updatedAt: at,
     grants: [],
-    lastRun: null,
-    spendUsd: 0,
   };
 }
 
@@ -173,9 +171,13 @@ describe("the next message, with no restart", () => {
     expect(agent.offReason()).toBeUndefined();
     // The one that was held left nothing behind, so the same request runs now.
     const started = await agent.routineRunner.start(routineIn(id), options);
-    expect("settled" in started ? await started.settled : started).toMatchObject({
-      outcome: "ran",
-    });
+    if (!("turn" in started)) {
+      throw new Error(started.outcome);
+    }
+    await agent.settled(SAM, id, { ms: 5000 });
+    expect(await agent.routineRunner.look(routineIn(id), { ...options, ...started })).toMatchObject(
+      { outcome: "ran" },
+    );
   });
 
   it("finishes the answer under way when chat is turned off", async () => {

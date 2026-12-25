@@ -11,6 +11,7 @@ import {
   type SplitDimension,
   MAX_SPLIT_DEPTH,
   waterfallSteps,
+  isDerived,
 } from "@dipper/core/browser";
 import {
   ChevronsLeftIcon,
@@ -323,7 +324,7 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
 }
 
 function isScalarCube(dataset: NonNullable<App["datasets"]>[string] | undefined): boolean {
-  if (dataset === undefined || dataset.source === "derived") {
+  if (dataset === undefined || isDerived(dataset)) {
     return false;
   }
   const ungrouped = (dataset.dimensions ?? []).length === 0;

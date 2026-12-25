@@ -1,8 +1,8 @@
 // Both channels use the same PII-safe message. A failure on one never prevents the other.
 import { randomUUID } from "node:crypto";
 import type { Conversations } from "../chat/conversations.ts";
-import type { Config } from "../config.ts";
-import { pagesUrlOf, readClientConfig } from "../context.ts";
+import { type Config, pagesUrlOf } from "../config.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import type { SendMail } from "../email.ts";
 import { deliverNotice } from "../inbox/deliver.ts";
 import type { InboxItem } from "../inbox/schema.ts";

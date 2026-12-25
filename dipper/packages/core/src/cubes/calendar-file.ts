@@ -7,13 +7,11 @@
 import type { Context } from "../command.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Located, ModelCube } from "../model/model.ts";
+import { CALENDAR } from "../cube/built-in.ts";
 import { dayStartSql, type DayZone } from "./day-sql.ts";
 
 /** Where the calendar cube goes. */
 const CALENDAR_FILE = "model/cubes/calendar.yml";
-
-/** The cube's name, which each dated cube's join names. */
-export const CALENDAR = "calendar";
 
 /** The calendar's hidden key: the day as a plain date, which a join matches by its raw column. */
 export const DATE_KEY = "date_key";

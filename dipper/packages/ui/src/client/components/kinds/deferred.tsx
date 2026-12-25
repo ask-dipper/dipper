@@ -48,12 +48,13 @@ export const drawDriverTree = (component: DriverTreeComponent): Drawing => ({
 });
 
 const { View: CustomView } = onDemand(
-  async () => (await import("../../custom-component/custom-view.tsx")).CustomView,
+  async () => (await import("./custom/custom-view.tsx")).CustomView,
   PendingTile,
 );
 
 export const drawCustom = (component: CustomComponent): Drawing => ({
   view: <CustomView component={component} />,
+  answerHeight: "h-72",
 });
 
 export const drawTable = (component: Extract<Component, { type: "table" }>): Drawing => ({

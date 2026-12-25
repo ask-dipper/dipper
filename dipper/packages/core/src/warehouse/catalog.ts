@@ -1,7 +1,8 @@
 // Discover tables through the same checked, read-only connection as warehouse.query.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { mayRun, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { queryWarehouse, type Queried, MOST_ROWS } from "./query.ts";
 import { quotedName, textLiteral } from "./sql-text.ts";

@@ -16,8 +16,8 @@ import type { MetricDraft } from "./draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planMetric, type Plan } from "./plan.ts";
-import type { MetricPreview, Span } from "./preview-result.ts";
-import { MOST_COMPARED } from "./preview-result.ts";
+import type { MetricPreview, Span } from "../model/metric-preview-result.ts";
+import { MOST_COMPARED } from "../model/metric-preview-result.ts";
 
 /** The periods a preview covers, by the client's days. */
 interface Periods {

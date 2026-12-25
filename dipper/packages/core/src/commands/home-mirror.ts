@@ -1,7 +1,8 @@
 // home.mirror.refresh (concept/interface.md#home-mirror): reads Home's tiles into the mirror now,
 // for an admin or a developer who doesn't want to wait for the schedule, as after a late load.
 import Type from "typebox";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { refreshHomeMirror } from "../home/mirror/refresh.ts";
 import { needsWebServer } from "../kept.ts";
 import { NOTHING } from "../strict.ts";

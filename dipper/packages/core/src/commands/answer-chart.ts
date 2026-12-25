@@ -4,21 +4,33 @@ import {
   CHART_CELL_LIMIT,
   CHART_SERIES_LIMIT,
   ChartRequest,
+  type ChartPresentation,
   type ChartResult,
+  type SharedPresentation,
+  type TablePresentation,
 } from "../apps/answer.ts";
-import type { SeriesComponent } from "@dipper/contracts";
+import { wrongRows } from "../ai-calls/output.ts";
+import { findSkill } from "./skills.ts";
+import type { CustomComponent, DataComponent, SeriesComponent } from "@dipper/contracts";
+import { optionsProblems } from "../apps/components/review.ts";
+import { findComponent } from "../apps/components/shared.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 
-type Chart = ChartRequest["chart"];
 type Cohorts = NonNullable<ChartRequest["cohorts"]>;
+
+/** How a result is drawn, and the columns the drawing groups by. */
+interface Drawing {
+  readonly component: DataComponent | CustomComponent;
+  readonly grouping: string[];
+}
 
 export const answerChart = defineCommand({
   name: "answer.chart",
   description:
-    "Shows an existing computed result as a line or bar chart in chat, without running a query or changing an app. Refer to a result from this conversation, or supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
+    "Shows an existing computed result as a line chart, bar chart, table, or shared component in chat, without running a query or changing an app. Refer to a result from this conversation, or for a chart supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
   input: ChartRequest,
   output: AnswerChart,
   effects: "read",
@@ -26,16 +38,14 @@ export const answerChart = defineCommand({
   role: "viewer",
   chatOnly: true,
   run: async (input, context) => {
-    const { table, asOf, dates, note } = await getTable(input.source, context);
-    const { chart, line, cohorts } = input;
-    const fields = chartFields(table.columns, chart);
-    const canSeeContacts = seesContacts(context.person.scopes);
-    const layout = seriesLayout(table, fields, canSeeContacts);
-    const component = chartComponent(chart, layout, fields.y, cohorts);
+    const { chart, line, source } = input;
+    const { table: saved, asOf, dates, note } = await getResult(source, context);
+    const table = chart.type === "table" ? await skillTable(chart, saved, context) : saved;
+    const { component, grouping } = await drawingOf(input, table, context);
     return {
       result: {
         line,
-        analysis: { grouping: [chart.x, ...(chart.by === undefined ? [] : [chart.by])] },
+        analysis: { grouping },
         app: { id: ANSWER, title: line, layout: { fill: component } },
         result: {
           columns: table.columns,
@@ -49,21 +59,123 @@ export const answerChart = defineCommand({
   },
 });
 
-async function getTable(source: ChartRequest["source"], context: Context): Promise<ChartResult> {
+async function drawingOf(
+  input: ChartRequest,
+  table: QueryResult,
+  context: Context,
+): Promise<Drawing> {
+  const { chart, cohorts } = input;
+  if (chart.type === "table" || chart.type === "custom") {
+    requireSaved(input);
+    return chart.type === "table" ? tableDrawing(chart) : sharedDrawing(chart, table, context);
+  }
+  const canSeeContacts = seesContacts(context.person.scopes);
+  return chartDrawing(chart, table, { cohorts, canSeeContacts });
+}
+
+async function getResult(source: ChartRequest["source"], context: Context): Promise<ChartResult> {
   const result = "ref" in source ? await context.chartResult?.(source.ref) : source;
   if (result === undefined) {
     throw new CommandError("not_found", "That result has no saved table in this conversation.");
   }
-  if (result.table.rows.length === 0 || result.table.rows.length > ROW_LIMIT) {
+  if (result.table.rows.length > ROW_LIMIT) {
     throw new CommandError(
       "invalid_input",
-      `A chart needs between 1 and ${String(ROW_LIMIT)} saved rows.`,
+      `A chart or table can have at most ${String(ROW_LIMIT)} saved rows.`,
     );
   }
   return result;
 }
 
-function chartFields(columns: readonly Column[], chart: Chart) {
+/** The table as the skill it closes declares it, or as it is when it closes none. */
+async function skillTable(
+  { skill }: TablePresentation,
+  table: QueryResult,
+  context: Context,
+): Promise<QueryResult> {
+  if (skill === undefined) {
+    return table;
+  }
+  const { output } = await findSkill(skill, context);
+  if (output === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${skill} declares no output, so leave skill out to show this table.`,
+    );
+  }
+  const found = new Map(table.columns.map((column) => [column.name, column]));
+  const absent = output.filter(({ name, optional }) => optional !== true && !found.has(name));
+  const problems =
+    absent.length > 0
+      ? absent.map(({ name }) => `The table has no column named ${name}.`)
+      : wrongRows(output, table.rows);
+  if (problems.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${problems.join(" ")} See the output ${skill} declares.`,
+    );
+  }
+  const columns = output.map(({ name, type }) => ({ title: name, ...found.get(name), name, type }));
+  const rows = table.rows.map((row) =>
+    Object.fromEntries(output.map(({ name }) => [name, row[name] ?? null])),
+  );
+  return { ...table, columns, rows };
+}
+
+/** Only a saved result, so no figure in a table or a component is one the agent typed. */
+function requireSaved({ source, cohorts }: ChartRequest): void {
+  if (!("ref" in source)) {
+    throw new CommandError(
+      "invalid_input",
+      "A table or a component shows a saved result. Name one with ref. For values you worked out yourself, run code that returns them first.",
+    );
+  }
+  if (cohorts !== undefined) {
+    throw new CommandError("invalid_input", "Cohorts are for line and bar charts.");
+  }
+}
+
+/** The shared component over the rows, once each column its options name is one of theirs. */
+async function sharedDrawing(
+  chart: SharedPresentation,
+  { columns }: QueryResult,
+  context: Context,
+): Promise<Drawing> {
+  const { files } = await findComponent(context, chart.source);
+  const component = { ...chart, id: ANSWER, dataset: ANSWER };
+  const problems = optionsProblems(component, files, (field) =>
+    columns.some(({ name }) => name === field)
+      ? undefined
+      : `names ${field}, and the result's columns are ${columns.map(({ name }) => name).join(", ")}`,
+  );
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
+  }
+  return { component, grouping: [] };
+}
+
+function tableDrawing({ type, title }: TablePresentation): Drawing {
+  const component = { type, id: ANSWER, dataset: ANSWER };
+  return { component: title === undefined ? component : { ...component, title }, grouping: [] };
+}
+
+function chartDrawing(
+  chart: ChartPresentation,
+  table: QueryResult,
+  { cohorts, canSeeContacts }: { cohorts: Cohorts | undefined; canSeeContacts: boolean },
+): Drawing {
+  if (table.rows.length === 0) {
+    throw new CommandError("invalid_input", "A chart needs at least one saved row.");
+  }
+  const fields = chartFields(table.columns, chart);
+  const layout = seriesLayout(table, fields, canSeeContacts);
+  return {
+    component: chartComponent(chart, layout, fields.y, cohorts),
+    grouping: [chart.x, ...(chart.by === undefined ? [] : [chart.by])],
+  };
+}
+
+function chartFields(columns: readonly Column[], chart: ChartPresentation) {
   const byName = new Map(columns.map((column) => [column.name, column]));
   if (byName.size !== columns.length) {
     throw new CommandError(
@@ -165,7 +277,7 @@ function checkValues(row: QueryResult["rows"][number], columns: readonly Column[
 }
 
 function chartComponent(
-  { by, ...chart }: Chart,
+  { by, ...chart }: ChartPresentation,
   series: ReadonlySet<string>,
   measures: readonly Column[],
   cohorts: Cohorts | undefined,

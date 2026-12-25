@@ -32,7 +32,7 @@ import {
   type DatedMetric,
   type HomeMetric,
   type HomeMetricResult,
-} from "../metrics/result.ts";
+} from "../model/metric-result.ts";
 import { NOTHING } from "../strict.ts";
 import { mayRefreshHome } from "./home-mirror.ts";
 import { personOf } from "../access/person.ts";

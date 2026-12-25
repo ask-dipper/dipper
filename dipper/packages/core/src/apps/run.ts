@@ -1,5 +1,6 @@
 // Runs one of an app's datasets, with the comparison period when the viewer picked one: a Cube
-// dataset in Cube, and a derived dataset over the datasets it reads (derived-run.ts).
+// dataset in Cube, and a derived dataset over the datasets it reads (derived-run.ts). A function gets
+// them as function.run would read them, whatever the page shows (concept/datasets.md#function-datasets).
 import type { Context } from "../command.ts";
 import { loadEveryRow } from "../cube/all-rows.ts";
 import { loadQuery, type LoadRequest } from "../cube/client.ts";
@@ -20,9 +21,11 @@ import {
   parseFixedDateRange,
   type App,
   type CubeDataset,
+  type DerivedDataset,
 } from "@dipper/contracts";
 import { sqlTurns } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
+import { readTable } from "../functions/tables.ts";
 import { fillBuckets, zeroEmptySums, type BucketCalendar } from "./buckets.ts";
 import { clockIn } from "../dates/grain.ts";
 import { inputValues, type InputValue } from "./inputs.ts";
@@ -34,7 +37,8 @@ import {
   isDates,
   type ResolvedValue,
 } from "./query.ts";
-import { runDerived, type Ran } from "./derived-run.ts";
+import { runDerived, sqlOver, type DerivedRun, type Ran } from "./derived-run.ts";
+import { functionOver } from "./function-over.ts";
 import { findDataset } from "./run-find.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
@@ -48,6 +52,8 @@ export interface DatasetRequest {
   readonly inputs: Readonly<Record<string, unknown>>;
   /** Literal dimension equality filters added for ad-hoc driver-tree exploration. */
   readonly slice?: readonly DatasetSlice[] | undefined;
+  /** Run the function drafts the person can see, as for an app's own draft. */
+  readonly draft?: boolean | undefined;
 }
 
 /** What a dataset reads for the viewer's inputs: the current period, and the comparison if any. */
@@ -114,12 +120,17 @@ export function asRead(
   fill: boolean,
 ): QueryResult {
   const { dataset, inputs } = plan;
-  const dimension = dataset.timeDimension?.dimension;
-  const named =
-    dimension === undefined ? result : renameWeekColumn(result, dimension, context.weekStart);
+  const read = named(context, dataset, result);
   return zeroEmptySums(
-    fill ? fillBuckets(dataset, datesOf(dataset, inputs), named, calendarOf(context)) : named,
+    fill ? fillBuckets(dataset, datesOf(dataset, inputs), read, calendarOf(context)) : read,
   );
+}
+
+/** The rows with a custom week's column named like Cube's own week. */
+function named(context: Context, { timeDimension }: CubeDataset, result: QueryResult): QueryResult {
+  return timeDimension === undefined
+    ? result
+    : renameWeekColumn(result, timeDimension.dimension, context.weekStart);
 }
 
 function calendarOf(context: Context): BucketCalendar {
@@ -134,6 +145,37 @@ export async function runDataset(
   return datasetRunner(context, request)(request.dataset);
 }
 
+/** Work shared by everyone who asks for it under the same key, even at the same time. */
+function sharedRuns() {
+  const runs = new Map<string, Promise<Ran>>();
+  return async (key: string, start: () => Promise<Ran>): Promise<Ran> => {
+    const running = runs.get(key) ?? start();
+    runs.set(key, running);
+    return running;
+  };
+}
+
+/** Runs derived datasets for one set of input values, given how to read the datasets above. */
+function derivedRunner(context: Context, request: Omit<DatasetRequest, "dataset">) {
+  const { app, draft } = request;
+  const { inputs } = app;
+  const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
+  return async (name: string, dataset: DerivedDataset, upstream: DerivedRun["upstream"]) => {
+    const values = inputValues(app, request.inputs, context.weekStart);
+    const analysis = dataset.source === "function";
+    return runDerived({
+      app,
+      name,
+      values: resolved(values, todayIn(context.timezone, context.now()), context),
+      upstream,
+      calculate: analysis
+        ? functionOver(context, { name, dataset, inputs, draft })
+        : sqlOver(dataset, inputs, runSql),
+      analysis,
+    });
+  };
+}
+
 /**
  * Runs an app's datasets for one set of input values. Components and derived datasets share
  * each read, keeping the current period alone separate from a read with a comparison.
@@ -143,15 +185,8 @@ export function datasetRunner(
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
-  const runs = new Map<string, Promise<Ran>>();
-  const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
-
-  // Share the work even when two components ask at the same time.
-  async function once(key: string, start: () => Promise<Ran>): Promise<Ran> {
-    const running = runs.get(key) ?? start();
-    runs.set(key, running);
-    return running;
-  }
+  const once = sharedRuns();
+  const derived = derivedRunner(context, request);
 
   async function page(name: string, compare: boolean): Promise<Ran> {
     return once(`${compare ? "compared" : "current"}:${name}`, async () => {
@@ -159,15 +194,11 @@ export function datasetRunner(
       if (!isDerived(dataset)) {
         return runCube(context, { ...request, dataset: name }, dataset, "page", compare);
       }
-      const values = inputValues(app, request.inputs, context.weekStart);
-      return runDerived({
-        app,
-        name,
-        dataset,
-        values: resolved(values, todayIn(context.timezone, context.now()), context),
-        upstream: async (upstream) => forSql(upstream, compare),
-        runSql,
-      });
+      return derived(name, dataset, async (upstream) =>
+        dataset.source === "function"
+          ? forFunction(upstream, compare, { includeIncomplete: dataset.includeIncomplete })
+          : forSql(upstream, compare),
+      );
     });
   }
 
@@ -184,6 +215,22 @@ export function datasetRunner(
     }
     return once(`sql:${compare ? "compared" : "current"}:${name}`, async () =>
       runCube(context, { ...request, dataset: name }, dataset, "sql", compare),
+    );
+  }
+
+  // A function gets every row, no added zeros, and no unfinished periods. SQL in between runs
+  // again over rows read this way.
+  async function forFunction(name: string, compare: boolean, read: FunctionRead): Promise<Ran> {
+    const dataset = findDataset(app, name);
+    if (dataset.source === "function") {
+      return page(name, compare);
+    }
+    return once(JSON.stringify(["function", compare, read, name]), async () =>
+      isDerived(dataset)
+        ? derived(name, dataset, async (upstream) =>
+            forFunction(upstream, compare, { ...read, most: SQL_ROW_LIMIT }),
+          )
+        : runForFunction(context, { ...request, dataset: name }, dataset, { ...read, compare }),
     );
   }
 
@@ -268,28 +315,69 @@ async function runCube(
     comparison && load(comparison.inputs),
     purpose === "page" ? loadTotals(context, request, dataset, plan.current) : undefined,
   ]);
-  const dates = datesOf(dataset, plan.current);
-  const result: DatasetResult = {
-    columns: main.columns,
-    current: {
-      dates: dates === null ? null : describe(dates),
-      rows: main.rows,
-      truncated: main.truncated,
-    },
-    comparison:
-      comparison === undefined || prior === undefined
-        ? null
-        : {
-            compare: comparison.compare,
-            dates: describe(comparison.dates),
-            rows: prior.rows,
-            truncated: prior.truncated,
-          },
-    note: plan.note,
-    ...(totals === undefined ? {} : { totals }),
+  const { result, compared } = ranOf(dataset, plan, main, prior);
+  return { result: { ...result, ...(totals === undefined ? {} : { totals }) }, compared };
+}
+
+interface FunctionRead {
+  /** Keep unfinished periods, and allow gaps between them. */
+  readonly includeIncomplete?: boolean | undefined;
+  /** The most rows to read. Unset, what one function's table may have. */
+  readonly most?: number;
+}
+
+/** A Cube dataset as function.run reads its own tables (functions/tables.ts). */
+async function runForFunction(
+  context: Context,
+  request: DatasetRequest,
+  dataset: CubeDataset,
+  { compare, includeIncomplete = false, most }: FunctionRead & { readonly compare: boolean },
+): Promise<Ran> {
+  const plan = planDataset(context, request, dataset, compare);
+  const { comparison } = plan;
+  const load = async (inputs: Readonly<Record<string, ResolvedValue>>) => {
+    const query = cubeQuery(dataset, inputs, context.weekStart, sliceFilters(request.slice));
+    const table = { query, includeIncomplete };
+    const read = await readTable(context, request.dataset, table, most);
+    return { ...named(context, dataset, { ...read, truncated: false }), warnings: read.warnings };
   };
+  const [main, prior] = await Promise.all([
+    load(plan.current),
+    comparison && load(comparison.inputs),
+  ]);
   return {
-    result,
+    ...ranOf(dataset, plan, main, prior),
+    warnings: [...main.warnings, ...(prior?.warnings ?? [])],
+  };
+}
+
+/** Both periods' rows as the dataset's result. */
+function ranOf(
+  dataset: CubeDataset,
+  { current, comparison, note }: DatasetPlan,
+  main: QueryResult,
+  prior: QueryResult | undefined,
+): Ran {
+  const dates = datesOf(dataset, current);
+  return {
+    result: {
+      columns: main.columns,
+      current: {
+        dates: dates === null ? null : describe(dates),
+        rows: main.rows,
+        truncated: main.truncated,
+      },
+      comparison:
+        comparison === undefined || prior === undefined
+          ? null
+          : {
+              compare: comparison.compare,
+              dates: describe(comparison.dates),
+              rows: prior.rows,
+              truncated: prior.truncated,
+            },
+      note,
+    },
     compared: comparison === undefined ? undefined : datesFor(dataset, comparison.dates),
   };
 }

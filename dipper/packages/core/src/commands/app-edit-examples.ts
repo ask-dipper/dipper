@@ -248,6 +248,16 @@ export const DATASET_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       sql: "SELECT orders_channel, orders_revenue / NULLIF(SUM(orders_revenue) OVER (), 0) AS share FROM by_channel",
     },
   }),
+  function: sales({
+    op: "dataset.add",
+    name: "trend",
+    dataset: {
+      source: "function",
+      function: "builtins.stats.trend",
+      tables: { data: "by_week" },
+      params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
+    },
+  }),
 };
 
 export const INPUT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {

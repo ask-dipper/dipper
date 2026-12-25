@@ -3,6 +3,7 @@
 import {
   custom,
   documentMetricRefs,
+  isAnalysis,
   isDerived,
   type App,
   type DocumentBlock,
@@ -20,9 +21,9 @@ function componentBlockProblems(block: Extract<DocumentBlock, { type: "component
       `Driver trees aren't supported inside documents (component ${block.component.id} in block ${block.id}). Use a standalone driver tree app instead.`,
     );
   }
-  if (custom.is(block.component)) {
+  if (custom.is(block.component) && custom.sharedOf(block.component) === undefined) {
     problems.push(
-      `Custom components aren't supported inside documents (component ${block.component.id} in block ${block.id}). Put it on a dashboard.`,
+      `A document draws only a component everyone here shares, and ${block.component.id} in block ${block.id} is drawn by the app's own code. Share it with app.component.share, then name it as source.`,
     );
   }
   return problems;
@@ -38,6 +39,11 @@ function inlineMetricProblems(app: App, blocks: readonly DocumentBlock[]): strin
         `Inline metric ${ref.token} in document block ${blockId} reads dataset ${ref.dataset}, which isn't declared in datasets.`,
       );
       continue;
+    }
+    if (isAnalysis(datasets, ref.dataset)) {
+      problems.push(
+        `Inline metric ${ref.token} in document block ${blockId} reads dataset ${ref.dataset}, which a Python function works out, and a number in text has no room to say it is Analysis. Show it in a component instead.`,
+      );
     }
     if (!isDerived(dataset) && !(dataset.measures ?? []).includes(ref.measure)) {
       problems.push(

@@ -3,7 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepo, SALES } from "./client-repo.ts";
+import { clientRepo, SALES } from "../test/client-repo.ts";
 
 const fake = fakeCube((cube) => {
   cube.members.set("everyone", [

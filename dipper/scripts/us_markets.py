@@ -36,7 +36,9 @@ CHECKS = {
     ZIPS: "406d2f1b11692a185e930e53f63a68951e5b64dbb7b0cf201a934a8e54aee27b",
     TOWNS: "5b9404979bdd978f6eaf6b37dc2bd995f9aedbdbfac1fe7c98c407bc1a337f75",
 }
-OUTPUT = Path(__file__).resolve().parents[1] / "packages/core/src/cubes"
+CORE = Path(__file__).resolve().parents[1] / "packages/core/src"
+OUTPUT = CORE / "cubes"
+COUNTIES = CORE / "geo/geo_counties.yml"
 type Candidates = dict[str, set[tuple[str, str]]]
 
 
@@ -142,10 +144,7 @@ def main(folder: Path) -> None:
     verify(folder, CHECKS)
     metros, towns = metro_by_county(folder), _towns(folder)
     counties = {
-        code: code
-        for code in re.findall(
-            r"\('(\d{5})',", (OUTPUT / "geo_counties.yml").read_text(encoding="utf-8")
-        )
+        code: code for code in re.findall(r"\('(\d{5})',", COUNTIES.read_text(encoding="utf-8"))
     }
     places, states = _places(folder, counties, towns)
     zips = _zips(folder, counties, towns, states)

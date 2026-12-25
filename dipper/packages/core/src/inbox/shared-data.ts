@@ -8,19 +8,21 @@ import { cubeForRequest, visibleMeta } from "../cube/request.ts";
 import { QueryResult, type CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
-import { metricDescriptions } from "../metrics/list.ts";
+import { metricDescriptions } from "../model/metric-list.ts";
 import { maskContacts } from "../privacy/mask.ts";
-import { availableChat } from "./store.ts";
+import { availableChat, needsAnswerFrom } from "./store.ts";
+import { asItStands } from "./progress.ts";
 import { canReadTargets } from "./requests.ts";
 import { personOf } from "../access/person.ts";
 import { addressedToModel, workspace } from "./access.ts";
 import { commonViewer, sharedRead } from "./audience.ts";
 import type { InboxItem, InboxMessage } from "./schema.ts";
 
+/** A support account counts only on its own, in its notes: nobody shares a thread with one. */
 export function audience(access: Access, participants: readonly string[]): Person[] {
   return participants.map((email) => {
-    const person = access.people.find((p) => !p.support && p.email.toLowerCase() === email);
-    if (!person) {
+    const person = access.people.find((p) => p.email.toLowerCase() === email);
+    if (!person || (person.support && participants.length > 1)) {
       throw new CommandError(
         "forbidden",
         "A participant no longer has access. Start a new thread.",
@@ -85,13 +87,14 @@ async function visibleMessage(
   stored: InboxMessage,
   allowed: Awaited<ReturnType<typeof permittedQueries>>,
 ): Promise<InboxMessage> {
-  const { proof, query, request, ...message } = stored;
+  const { proof, query, request: asked, ...message } = stored;
   if (proof !== undefined && !stillVisible(stored, allowed)) {
     return unavailable(message);
   }
-  if (!request) {
+  if (!asked) {
     return message;
   }
+  const request = await asItStands(context.work, asked);
   const owner = personOf(context) === request.to;
   if (!(await canReadTargets(context, request))) {
     if (!owner) {
@@ -127,7 +130,7 @@ async function rendered(context: Context, item: InboxItem): Promise<InboxItem> {
   const messages = await Promise.all(
     item.messages.map(async (stored) => visibleMessage({ ...context, person }, stored, proof)),
   );
-  return { ...item, messages };
+  return { ...item, messages, needsAnswer: needsAnswerFrom(messages, personOf(context)) };
 }
 
 interface ChartMetric {

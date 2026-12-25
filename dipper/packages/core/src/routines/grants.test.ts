@@ -1,16 +1,18 @@
-// Every command that asks first is classified for standing routine grants (concept/routines.md),
-// and each target keeps its saved form, since a stored grant matches only by that text.
+// Which commands a routine may hold permission for (concept/routines.md). One that isn't listed
+// can't be granted, and each target keeps its saved form, since a stored grant matches only by that text.
 import { describe, expect, it } from "bun:test";
 import { asksFirst } from "../asks.ts";
 import { commands } from "../registry.ts";
 import { grantMatches, grantTargetOf, ROUTINE_GRANT_POLICY } from "./grants.ts";
 
-it("classifies every command that asks first", () => {
-  const missing = commands
-    .filter((each) => asksFirst(each, {}) || asksFirst(each, { replace: true }))
-    .map(({ name }) => name)
-    .filter((name) => ROUTINE_GRANT_POLICY[name] === undefined);
-  expect(missing).toEqual([]);
+it("lists only commands that exist and ask first, and web.read", () => {
+  const asking = new Set(
+    commands
+      .filter((each) => asksFirst(each, {}) || asksFirst(each, { replace: true }))
+      .map(({ name }) => name),
+  );
+  const listed = Object.keys(ROUTINE_GRANT_POLICY);
+  expect(listed.filter((name) => !asking.has(name))).toEqual(["web.read"]);
 });
 
 describe("grantTargetOf", () => {

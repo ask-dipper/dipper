@@ -8,13 +8,13 @@ import type { UserMessage } from "@earendil-works/pi-ai";
 import { InboxDoc, LiveDoc, type Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, type Store } from "../conversations/conversations.ts";
-import { labeled } from "../command-runtime/result-label.ts";
+import { labeled } from "../content/result-label.ts";
 import { commitMessage, type Message } from "../conversations/messages.ts";
 import { dipperNote } from "../content/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";
 import type { Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
-import { RUN_COMMAND } from "../command-runtime/command-names.ts";
+import { RUN_COMMAND } from "../content/command-names.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 
 const context = BACKGROUND_CONTEXT;

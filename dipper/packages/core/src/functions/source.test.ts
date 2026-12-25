@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { builtInFunctions } from "./library.ts";
-import { describeSource, readsCommands, usesOf } from "./source.ts";
+import { builtInFunctions } from "./shared.ts";
+import { changeText, describeSource, readsCommands, usesOf } from "./source.ts";
 
 const SOURCE = `"""Orders per customer,
 by month.
@@ -30,6 +30,31 @@ describe("what a function's source says", () => {
     });
   });
 
+  it("reads the run Python keeps, not an example in the text, and the spaces inside quotes", () => {
+    const source = `"""Top customers.
+
+def run(data, days):
+    how a script might call it
+"""
+
+def run(old):
+    pass
+
+NOTE = """
+def run(noted):
+"""
+
+def run(
+    data: pd.DataFrame,
+    kind: Literal["new  customers", "all"] = "all",
+):
+    return data
+`;
+    expect(describeSource(source)).toMatchObject({
+      signature: 'run(data: pd.DataFrame, kind: Literal["new  customers", "all"] = "all")',
+    });
+  });
+
   it("says what is missing", () => {
     expect(describeSource("x = 1")).toEqual({
       problems: [
@@ -52,6 +77,32 @@ mine = function("not.one")
     expect(readsCommands(source)).toBe(false);
     expect(readsCommands("rows = dipper.query({})")).toBe(true);
     expect(readsCommands("from dipper import function, call\n")).toBe(true);
+  });
+});
+
+describe("changing a source's text", () => {
+  const upper = (source: string): string => changeText(source, (text) => text.toUpperCase());
+
+  it("changes strings and comments, and no code", () => {
+    expect(upper(`a = 'it\\'s' + "b" # c "d"\ne = f(r"g", if"h", b'')`)).toBe(
+      `a = 'IT\\'S' + "B" # C "D"\ne = f(R"G", if"H", B'')`,
+    );
+    expect(upper(`"""a "quoted" b\n# c\n""" + d + '''e'''`)).toBe(
+      `"""A "QUOTED" B\n# C\n""" + d + '''E'''`,
+    );
+  });
+
+  it("reads an f-string's fields as code, with the strings in them as text", () => {
+    expect(upper(`x = f"a {b["c"]:,} {{d}} {e({'g': 1})}"`)).toBe(
+      `x = F"A {b["C"]:,} {{D}} {e({'G': 1})}"`,
+    );
+    expect(upper(`f"""a\n{b}\n"""; c`)).toBe(`F"""A\n{b}\n"""; c`);
+  });
+
+  it("reads a string that never ends as code, without slowing down", () => {
+    const open = `f"""${"{a} {{b}} ".repeat(5000)}`;
+    // It starts with a whole empty string, f"", and the rest is code.
+    expect(upper(open)).toBe(open.replace('f""', 'F""'));
   });
 });
 

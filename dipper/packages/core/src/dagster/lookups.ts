@@ -1,7 +1,7 @@
 // Reads one run of a Dipper Connectors lookup job from Dagster's GraphQL API (sources/table-lookup.ts):
 // the run, and what its op leaves as metadata under one label, the same way as a check's report
 // (checks.ts).
-import type { Looked } from "../sources/table-option.ts";
+import type { Looked } from "../loads/lookups.ts";
 import { type CheckedRun, jsonOf, reported } from "./checks.ts";
 import { runOf } from "./job-runs.ts";
 

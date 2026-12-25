@@ -2,7 +2,7 @@
 // snapshot that watches one (concept/data-stack.md#snapshots).
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { readStaging, type Staging } from "../sources/library.ts";
+import { readStaging, type Staging } from "../toolkit/library.ts";
 
 /** The published staging tables, or undefined without a contract Dipper can read, such as an old one. */
 async function stagingOf({ sources }: Pick<Context, "sources">): Promise<Staging | undefined> {

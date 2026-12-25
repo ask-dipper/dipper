@@ -2,13 +2,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test } from "bun:test";
 import type { Context } from "../command.ts";
-import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
+import type { DbtCheck, DbtChecks } from "../loads/dbt-checks.ts";
 import type { ErrorCode } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn } from "../test/metric-repo.ts";
-import { clientRepo, logOf } from "./client-repo.ts";
+import { clientRepo, logOf } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 
@@ -183,6 +183,7 @@ test("A file that could reach past a check's scratch build is refused, with the 
     [macro("{{ function_execute_build_sql('drop table x', none, none) }}"), "execute_build_sql"],
     [macro("{{ dbt_utils.default__get_single_value('drop table x') }}"), "get_single_value"],
     [macro("select {{ '1; drop table x' }}"), "no semicolon"],
+    [macro(String.raw`select {{ '1\x3b drop table x' }}`), "no semicolon"],
     // dbt reads properties, hooks included, from any .yml in these folders.
     [patch("macros", 'pre_hook: "drop table x"'), "pre_hook"],
     [patch("tests", 'post-hook: ["drop table x"]'), "post-hook"],

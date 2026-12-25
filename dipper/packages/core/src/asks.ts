@@ -26,7 +26,7 @@ export function asksFirst(
   if (command.effects === "external") {
     return true;
   }
-  // A write that does nothing that would ask, such as code.run, runs unasked.
+  // A write that does nothing to ask about, such as code.run or ai.ask, runs unasked.
   if (command.effects !== "write" || command.unasked === true) {
     return false;
   }

@@ -3,14 +3,7 @@
 // unless whoever hosts Dipper allows that name. guarded-fetch.ts applies these rules to each
 // address as it connects, and base-url.ts to an address as a person types it.
 import { isIP } from "node:net";
-
-/** What the host lets AI requests reach beside the public internet (config.ts). */
-export interface AiNetwork {
-  /** Host names and IP addresses on the private network that a provider may have. */
-  readonly privateHosts: readonly string[];
-  /** Dipper runs on a developer's own machine, so loopback and private addresses are fine. */
-  readonly local: boolean;
-}
+import type { AiNetwork } from "../config.ts";
 
 /** Only the public internet, which is all a hosted Dipper reaches unless its host says more. */
 export const PUBLIC_ONLY: AiNetwork = { privateHosts: [], local: false };

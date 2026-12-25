@@ -35,12 +35,13 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   restored volume with the lake's catalog (`lake-check.sh`), then changes a client's three lake reader
   settings and recreates Cube.
 - `e2e.sh` is `pnpm e2e` ([docs/end-to-end-check.md](../docs/end-to-end-check.md)); `e2e/client`
-  is the scratch client repo it starts from, and `e2e-bucket.sh` runs its bucket-backed lake path.
+  is the scratch client repo it starts from, `e2e/motherduck.*` is for its `--motherduck` option
+  ([docs/motherduck-check.md](../docs/motherduck-check.md)), and `e2e-bucket.sh` runs its bucket-backed lake path.
 - `snowflake.sh` is the opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)),
   with `snowflake.compose.yaml`. It has no default client, connection, or database.
 - `portability.compose.yaml` runs a second Cube on the copied model in `fixtures/portability`
   for the Cube portability stack test only.
-- `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files.
+- `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files. `cube/` also holds Dipper's part of Cube's configuration.
   `lake.compose.yaml` lets a client's Cube read a lake another stack loads, and
   `lake-bucket.compose.yaml` one kept in a bucket.
 - After changing anything here, run `pnpm test:stack`. Shell scripts must pass ShellCheck

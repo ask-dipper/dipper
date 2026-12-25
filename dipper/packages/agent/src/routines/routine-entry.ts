@@ -9,15 +9,15 @@ import {
   formatScheduledTime,
   skillAnswers,
   type PreviousRoutineRun,
-  type Routine,
+  type StoredRoutine,
   type Skill,
 } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { labeledText } from "../command-runtime/result-label.ts";
+import { labeledText } from "../content/result-label.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
-import { ROUTINE_ENTRY, RoutineEntryData } from "./routine-entry-data.ts";
+import { ROUTINE_ENTRY, RoutineEntryData } from "../conversations/routine-entry-data.ts";
 
 /** Display-only receipt for a settled run. Quiet runs also update the divider. */
 export const ROUTINE_OUTCOME_ENTRY = "dipper.routine.outcome";
@@ -52,13 +52,13 @@ export function routineOutcomeOf(
 }
 
 /** The divider line shown in chat history when a routine starts. */
-export function routineLine(routine: Routine, timezone: string, at: Date): string {
+export function routineLine(routine: StoredRoutine, timezone: string, at: Date): string {
   return routine.kind === "recurring"
     ? formatRoutineDivider(at.toISOString(), timezone)
     : `Scheduled run: ${routine.name} (${formatScheduledTime(at.toISOString(), timezone)})`;
 }
 
-function recurringTurnNote(routine: Routine, hasPrevious: boolean): string {
+function recurringTurnNote(routine: StoredRoutine, hasPrevious: boolean): string {
   const safeName = escapeClosingTag(routine.name, "dipper-note");
   const safeId = escapeClosingTag(routine.id, "dipper-note");
   const lines = [
@@ -86,7 +86,7 @@ function previousRunBlock(previousRun: PreviousRoutineRun): string {
   return `<routine-previous-run at="${at}" outcome="${outcome}">\n${body}\n</routine-previous-run>`;
 }
 
-function routineSkillParts(routine: Routine, skill: Skill | undefined): string[] {
+function routineSkillParts(routine: StoredRoutine, skill: Skill | undefined): string[] {
   if (skill === undefined) {
     return [];
   }
@@ -101,7 +101,7 @@ function routineSkillParts(routine: Routine, skill: Skill | undefined): string[]
 
 /** The prompt sent to the AI model when Dipper starts a scheduled routine turn. */
 export function routineTurnPrompt(
-  routine: Routine,
+  routine: StoredRoutine,
   skill: Skill | undefined,
   options?: Pick<RoutineRunOptions, "previousRun" | "trigger">,
 ): string {

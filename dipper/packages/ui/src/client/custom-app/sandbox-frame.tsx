@@ -10,19 +10,12 @@ import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api } from "../api.ts";
+import { pressOnPage, SandboxErrorEvent, SandboxKeyEvent } from "../browser/sandbox-events.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 import { AppError } from "./app-error.tsx";
-import {
-  captureRead,
-  dispatchBridgeCall,
-  pressOnPage,
-  SandboxErrorEvent,
-  SandboxKeyEvent,
-  SandboxRequest,
-  type BridgeApi,
-} from "./bridge.ts";
+import { captureRead, dispatchBridgeCall, SandboxRequest, type BridgeApi } from "./bridge.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
 

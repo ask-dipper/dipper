@@ -63,7 +63,11 @@ export const appCheck = defineCommand({
     const { app, files } = await appWithCode(context, input.app, input.draft);
     const inputs = await inputsIn(context, app, input);
     const { components, expected, detail, expand, splits } = input;
-    const request = { app, files, inputs, components, expected, detail, expand, splits };
+    const { draft } = input;
+    const request = {
+      ...{ app, files, draft, inputs },
+      ...{ components, expected, detail, expand, splits },
+    };
     const checked = await drawComponents(context, request);
     return {
       result: {

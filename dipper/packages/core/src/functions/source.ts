@@ -1,6 +1,6 @@
 // What Dipper reads from a function's source without running it: what it says it does, how to call
 // it, which functions it uses, and whether it reads through commands. Python itself checks the rest
-// in the sandbox (dipper_data_core.functions.runtime).
+// in the sandbox (dipper_data_core.sandbox.function_run).
 
 /** What function.list says of a function. */
 export interface Described {
@@ -12,12 +12,59 @@ export interface Described {
 }
 
 const DOCSTRING = /^(?:\s|#[^\n]*\n)*[rR]?("""|''')([\s\S]*?)\1/;
-const RUN = /^def run\s*\(/m;
+const RUN = /^def run\s*\(/gm;
 
-/** One piece of Python at a time: a whole string, a comment, or a character. */
-const PIECE = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*|[^]/g;
+/** An f-string's {field}, which holds code, and may hold a dict or another field. */
+const FIELD = String.raw`\{(?!\{)(?:[^{}]|\{[^{}]*\})*\}`;
 
-/** What is inside the bracket before `start`, without its comments. */
+/** What an f-string holds beside plain characters. */
+const IN_FORMATTED = String.raw`\{\{|${FIELD}|\\[^]`;
+
+/** One piece of Python at a time: a whole string, a comment, a word, or a character. */
+export const PIECE = new RegExp(
+  [
+    String.raw`(?:[ft]r?|r[ft])(?:("""|''')(?:${IN_FORMATTED}|[^\\{])*?\1|"(?:${IN_FORMATTED}|[^"\\{\n])*"|'(?:${IN_FORMATTED}|[^'\\{\n])*')`,
+    String.raw`(?:br?|rb?|u)?(?:("""|''')(?:\\[^]|[^\\])*?\2|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*')`,
+    String.raw`#[^\n]*`,
+    String.raw`\w+`,
+    "[^]",
+  ].join("|"),
+  "gi",
+);
+
+/** An f-string's text and its fields, one at a time. */
+const FORMATTED_PART = new RegExp(String.raw`(?:\{\{|[^{])+|${FIELD}|\{`, "g");
+
+/**
+ * The source with its strings and comments changed, and its code as it was: in code,
+ * `orders.count()` calls a method of a variable, and only text can name the metric orders.count.
+ */
+export function changeText(source: string, change: (text: string) => string): string {
+  return source.replaceAll(PIECE, (piece) => {
+    if (/^(?:[ft]r?|r[ft])["']/i.test(piece)) {
+      return piece.replaceAll(FORMATTED_PART, (part) =>
+        /^\{(?!\{)/.test(part) ? changeText(part, change) : change(part),
+      );
+    }
+    return /^(?:#|[bru]{0,2}["'])/i.test(piece) ? change(piece) : piece;
+  });
+}
+
+/** Whether any of the source's strings or comments matches. */
+export function textMatches(source: string, matches: (text: string) => boolean): boolean {
+  let found = false;
+  changeText(source, (text) => {
+    found ||= matches(text);
+    return text;
+  });
+  return found;
+}
+
+/** The source with the characters of its strings and comments blanked, each piece where it was. */
+export const codeOf = (source: string): string =>
+  changeText(source, (text) => " ".repeat(text.length));
+
+/** What is inside the bracket before `start` on one line, without its comments. */
 function toClosing(source: string, start: number): string | undefined {
   let depth = 1;
   let inside = "";
@@ -30,7 +77,11 @@ function toClosing(source: string, start: number): string | undefined {
     if (depth === 0) {
       return inside;
     }
-    inside += piece.startsWith("#") ? "" : piece;
+    if (piece.trim() !== "" && !piece.startsWith("#")) {
+      inside += piece;
+    } else if (!piece.startsWith("#") && !inside.endsWith(" ")) {
+      inside += " ";
+    }
   }
   return undefined;
 }
@@ -38,8 +89,9 @@ function toClosing(source: string, start: number): string | undefined {
 /** What the source says of itself, or what it leaves out. */
 export function describeSource(source: string): Described | { readonly problems: string[] } {
   const text = DOCSTRING.exec(source)?.[2]?.trim() ?? "";
-  const run = RUN.exec(source);
-  const args = run === null ? undefined : toClosing(source, run.index + run[0].length);
+  // Python keeps the last definition of a name.
+  const run = [...codeOf(source).matchAll(RUN)].at(-1);
+  const args = run === undefined ? undefined : toClosing(source, run.index + run[0].length);
   const problems = [
     ...(text === "" ? ["Open the file with a docstring that says what the function does."] : []),
     ...(args === undefined ? ["Define the function as def run(...) at the top level."] : []),
@@ -47,11 +99,10 @@ export function describeSource(source: string): Described | { readonly problems:
   if (args === undefined || problems.length > 0) {
     return { problems };
   }
-  const inside = args.replaceAll(/\s+/g, " ").trim().replace(/,$/, "");
   return {
     summary: (text.split(/\n\s*\n/)[0] ?? text).replaceAll(/\s+/g, " "),
     description: text,
-    signature: `run(${inside})`,
+    signature: `run(${args.trim().replace(/,$/, "")})`,
   };
 }
 
