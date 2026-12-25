@@ -1,0 +1,1 @@
+- On Home, choose metrics under Add. Dates now changes or resets only the reporting period and keeps your metrics in place. Upgrade step: none.

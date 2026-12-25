@@ -14,7 +14,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { KpiSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";
 import { useDesk, type Desk } from "./desk.ts";
-import { HomeMetricPicker } from "./home-metric-picker.tsx";
+import { HomeDatePicker } from "./home-date-picker.tsx";
 import { HomeRefresh } from "./home-refresh.tsx";
 import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
@@ -153,7 +153,7 @@ function datesLabel(home: HomeMetrics): string {
 }
 
 export function HomeDates(): ReactNode {
-  const { api, home, onNumbers, desktop } = useDesk();
+  const { home, onNumbers, desktop } = useDesk();
   if (home.state === "loading") {
     return <span className="text-label text-fg-3">Loading dates…</span>;
   }
@@ -180,9 +180,9 @@ export function HomeDates(): ReactNode {
   return (
     <>
       {picker ? (
-        <HomeMetricPicker api={api} home={data} onChange={onNumbers} title={datesLabel(data)}>
+        <HomeDatePicker home={data} onChange={onNumbers} title={datesLabel(data)}>
           {label}
-        </HomeMetricPicker>
+        </HomeDatePicker>
       ) : (
         <span className="flex shrink-0 items-center gap-2 text-label" title={datesLabel(data)}>
           {label}

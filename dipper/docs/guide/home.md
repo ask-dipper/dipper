@@ -19,15 +19,14 @@ each with a button that starts it, and ticks them off as you do them.
 
 ## Choose numbers and dates
 
-1. Select **Dates** at the bottom. Check up to eight metrics in the order you
-   want them. Each number shows its change from the previous period.
-2. Under **Days covered**, choose the last seven completed days or a number of
+1. Choose **Add** → **Metrics** to add up to eight live numbers. Each number shows its change from the previous period.
+2. Open **Dates** at the bottom. Under **Days covered**, choose the last seven completed days or a number of
    completed weeks or months. Turn on **Include this week so far** or **Include
    this month so far** to count through yesterday. Dipper marks the comparison
    **In progress** and uses the same part of the earlier period.
 3. Select **Save**. Open **Dates** again to see the exact days and comparison.
-   **Use default** restores the starting numbers and the last seven completed
-   days, keeping your other widgets and shortcuts.
+   **Use default** restores the last seven completed days without changing
+   your metrics or their positions.
 4. Select a number’s title to [check what the metric counts](metrics.md).
    With chat on, choose **Why?** on the widget to ask about the change.
 

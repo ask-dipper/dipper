@@ -170,7 +170,6 @@ export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./mod
 export {
   canBeOnHome,
   DEFAULT_METRIC_ICON,
-  HOME_METRICS,
   HomeMetric,
   HomeMetricResult,
   HomeMetrics,
