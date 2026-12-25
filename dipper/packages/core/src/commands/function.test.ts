@@ -8,7 +8,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn } from "../test/client-repo.ts";
+import { clientRepo, commitAll, contextIn, SALES } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
 
 /** Text that holds these words. */
@@ -238,4 +238,27 @@ it("lists the functions anyone can run, and shows the source of each", async () 
     ok: true,
     result: { source: saying("def run("), usedBy: ["workspace.ltv"] },
   });
+});
+
+it("counts an app the person can't open, and names it only to someone who can", async () => {
+  await draft("omar", "workspace.ltv", LTV);
+  await publish("omar", "workspace.ltv");
+  const app = join(repoDir, "apps/board-pay");
+  await mkdir(join(app, "functions"), { recursive: true });
+  const yaml = SALES.replace("id: sales", "id: board-pay").replace("[finance]", "[owners]");
+  await writeFile(join(app, "app.yaml"), yaml.replace("li@acme.com", "maya@acme.com"));
+  await writeFile(join(app, "functions/bonus.py"), TOP);
+  await writeFile(join(app, "functions/salary.py"), TOP);
+  await commitAll(repoDir, "Add a private app");
+
+  const ltv = { name: "workspace.ltv" };
+  const hidden = ["one app you can't open"];
+  expect(await run("sam", "function.get", ltv)).toMatchObject({ result: { usedBy: hidden } });
+  expect(await run("maya", "function.get", ltv)).toMatchObject({
+    result: { usedBy: ["apps.board-pay.bonus", "apps.board-pay.salary"] },
+  });
+  expect(await draft("ana", "workspace.ltv", LTV)).toMatchObject({ result: { usedBy: hidden } });
+  expect(await run("omar", "function.remove", ltv)).toMatchObject(
+    refused("invalid_input", "workspace.ltv is used by one app you can't open. Change those first"),
+  );
 });
