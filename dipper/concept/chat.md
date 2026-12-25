@@ -247,13 +247,13 @@ A developer, admin or [support account](access.md#roles) can ask in chat to send
 
 ## Home page
 
-A box to ask a question, the [things to do in Dipper](interface.md#things-to-do) while any are left, number tiles for up to eight metrics ([interface](interface.md#home)), pinned apps and hubs, recently opened apps, and recent conversations. Pins are per person.
+[Home](interface.md#home) starts with an ask box and recent conversations, and each person can move or remove either. A conversation or a skill can also have a shortcut there. Asking on Home always starts a new conversation.
 
 ## Conversations
 
 - Each conversation belongs to one person, and no one else can open or find it. Sharing a conversation is not built.
 - A conversation is named after its first message, and the panel's Recent menu lists the person's conversations, newest activity first, with New chat beside it. For a developer, an admin, and the [support account](access.md#roles), the menu also has **Copy conversation ID**, which copies the open conversation's id so they can hand it to whoever looks into a problem. The id opens the conversation for no one else. **Remove from history** asks before hiding the open conversation. It says the conversation cannot be reopened and that its messages and images stay stored ([privacy](privacy-and-retention.md#deleted-conversations)). A new chat starts with no conversation.
-- Routine reports, questions and failures also arrive in [Inbox](inbox.md#reading-and-answering). Opening one there shows the original chat. A coworker message has its own shared thread. Each reader can use **Ask privately** to start or return to their own chat about it. Replies there are private.
+- Routine reports, questions and failures also arrive in [Inbox](inbox.md#reading-and-answering). Opening one there shows the original chat. A coworker message has its own shared thread. Each reader can use **Discuss privately** to start or return to their own chat about it. Replies there are private.
 - Leaving a page doesn't stop a chat. A dot marks a reply the person hasn't read, on the chat button, in Recent, and on Home's recent conversations, until they open that conversation or write in it.
 - An hourglass marks a conversation where Dipper is [waiting on a run](#a-followed-run), in Recent and on Home's recent conversations, until the run ends.
 - A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, Run now, and routine grants; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.

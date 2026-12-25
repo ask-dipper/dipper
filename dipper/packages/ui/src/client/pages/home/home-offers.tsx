@@ -1,8 +1,8 @@
 // Home's things to do (concept/interface.md#things-to-do): "Get to know Dipper" for a new person,
-// with what they have done checked off, then "New things to do in Dipper", a few things they
-// haven't done. Which things, and whether each is done, comes from home.offer.list; the words, the
-// icons, and what each button does are here. Every word is fixed or names one of the person's own
-// skills, as a starter does (concept/chat.md#starters).
+// with a count of what they have done, then "Did you know?", a few things they haven't done.
+// Which things, and whether each is done, comes from home.offer.list; the words, the icons, and
+// what each button does are here. Every word is fixed or names one of the person's own skills, as
+// a starter does (concept/chat.md#starters).
 import {
   homeOffersShown,
   isNewThing,
