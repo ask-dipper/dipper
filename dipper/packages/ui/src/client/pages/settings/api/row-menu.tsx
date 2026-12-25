@@ -93,7 +93,7 @@ export function RemoveItem({ label, first, onSelect }: RemoveItemProps): ReactNo
       <Trash2Icon className="size-4" />
       <span className="flex flex-col">
         {label}
-        {first === undefined ? null : <span className="text-[12px]">{first}</span>}
+        {first === undefined ? null : <span className="text-caption">{first}</span>}
       </span>
     </DropdownMenuItem>
   );

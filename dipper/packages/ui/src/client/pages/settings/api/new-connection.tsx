@@ -35,7 +35,7 @@ export function AddConnection({ others, buttonRef, onPick }: AddConnectionProps)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button ref={buttonRef} size="sm" variant="ghost" className="-my-1 text-[13px] text-fg-2">
+        <Button ref={buttonRef} size="sm" variant="ghost" className="-my-1 text-label text-fg-2">
           <PlusIcon />
           Add connection
         </Button>
@@ -53,16 +53,16 @@ export function AddConnection({ others, buttonRef, onPick }: AddConnectionProps)
         }}
       >
         <Command label="Sources">
-          <CommandInput placeholder="Search sources" className="text-[13.5px]" />
+          <CommandInput placeholder="Search sources" className="text-body" />
           <CommandList className="p-1.5">
-            <CommandEmpty className="px-3 py-5 text-center text-[13px] text-pretty text-fg-3">
+            <CommandEmpty className="px-3 py-5 text-center text-label text-pretty text-fg-3">
               No source by that name. Ask Dipper in chat to build a pipe for it.
             </CommandEmpty>
             {others.map((each) => (
               <CommandItem
                 key={each.source}
                 value={`${each.label} ${each.source}`}
-                className="gap-2.5 rounded-lg px-2 py-1.5 text-[13.5px]"
+                className="gap-2.5 rounded-control px-2 py-1.5 text-body"
                 onSelect={() => {
                   leaving.current = true;
                   setOpen(false);
@@ -111,7 +111,7 @@ export function NewConnection(props: NewConnectionProps): ReactNode {
     >
       <div className="flex items-center gap-4">
         <SourceIcon kind="library" name={adding.source} />
-        <span className="text-[13.5px] font-medium">
+        <span className="text-body font-medium">
           {adding.label}
           {connection === undefined ? null : (
             <span className="font-normal text-fg-3"> · {connection}</span>
@@ -194,7 +194,7 @@ function NameConnection({ label, taken, onName, onCancel }: NameConnectionProps)
       }}
     >
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={id} className="text-[13px] font-medium">
+        <label htmlFor={id} className="text-label font-medium">
           Name this connection
         </label>
         <Input
@@ -213,7 +213,7 @@ function NameConnection({ label, taken, onName, onCancel }: NameConnectionProps)
         />
         <p
           id={`${id}-hint`}
-          className={cn("text-[12.5px] text-pretty", used ? "text-destructive" : "text-fg-3")}
+          className={cn("text-caption text-pretty", used ? "text-destructive" : "text-fg-3")}
         >
           {nameHint(label, name, used)}
         </p>

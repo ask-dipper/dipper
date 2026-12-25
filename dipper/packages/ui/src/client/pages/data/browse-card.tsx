@@ -35,9 +35,7 @@ export function Restricted({
     return null;
   }
   return (
-    <p className="px-2 text-[12.5px] text-fg-3">
-      {counted(count, `more ${noun}`)} for other groups
-    </p>
+    <p className="px-2 text-caption text-fg-3">{counted(count, `more ${noun}`)} for other groups</p>
   );
 }
 
@@ -82,7 +80,7 @@ function TitleRow({ icon, picker, badge, line, end }: TitleRowProps): ReactNode 
         {badge}
       </div>
       {end === undefined ? (
-        <p aria-live="polite" className="ml-auto shrink-0 text-[12.5px] text-fg-3 tabular-nums">
+        <p aria-live="polite" className="ml-auto shrink-0 text-caption text-fg-3 tabular-nums">
           {line}
         </p>
       ) : (
@@ -118,7 +116,7 @@ export function BrowseCard({
         <div className="flex flex-col gap-1">
           <TitleRow icon={icon} picker={picker} badge={badge} line={line} end={end} />
           {description === undefined ? null : (
-            <p className="max-w-[75ch] text-[13px] text-fg-2">{description}</p>
+            <p className="max-w-[75ch] text-label text-fg-2">{description}</p>
           )}
         </div>
         {bar}

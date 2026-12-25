@@ -32,7 +32,7 @@ const datasetOf = ({ columns, rows, truncated }: Table): DatasetResult => ({
 function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
   const values = Object.entries(result.values);
   return (
-    <div className="flex min-w-0 flex-col gap-2 text-[13px] wrap-anywhere text-fg-2">
+    <div className="flex min-w-0 flex-col gap-2 text-label wrap-anywhere text-fg-2">
       <p>{result.function}</p>
       {values.length === 0 ? null : (
         <dl className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-0.5 tabular-nums">
@@ -62,10 +62,10 @@ export function AnalysisCard({ result }: { readonly result: FunctionResult }): R
   return (
     <section
       aria-label="Analysis"
-      className="flex min-w-0 flex-col gap-2 rounded-panel border bg-background p-3 text-sm"
+      className="flex min-w-0 flex-col gap-2 rounded-card border bg-background p-3 text-body"
     >
-      <p className="flex flex-wrap items-center gap-2 text-xs">
-        <span title={result.function} className="rounded bg-sunken px-2 py-1 font-medium">
+      <p className="flex flex-wrap items-center gap-2 text-caption">
+        <span title={result.function} className="rounded-chip bg-sunken px-2 py-1 font-medium">
           Analysis
         </span>
         {result.draft === true ? <span className="text-fg-2">Draft function</span> : null}
@@ -74,7 +74,7 @@ export function AnalysisCard({ result }: { readonly result: FunctionResult }): R
         <p className="text-pretty wrap-anywhere">{result.summary}</p>
       )}
       {result.warnings.map((warning) => (
-        <p key={warning} className="text-[13px] text-pretty wrap-anywhere text-fg-2">
+        <p key={warning} className="text-label text-pretty wrap-anywhere text-fg-2">
           {warning}
         </p>
       ))}

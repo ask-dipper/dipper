@@ -116,7 +116,7 @@ function StepLine({ step, run }: { readonly step: PlanStep; readonly run?: OneRu
         </span>
         {note === undefined ? null : (
           <span
-            className={cn("text-[12.5px] wrap-anywhere", NOTE_CLASS[step.status] ?? "text-fg-3")}
+            className={cn("text-caption wrap-anywhere", NOTE_CLASS[step.status] ?? "text-fg-3")}
           >
             <span aria-hidden>{note}</span>
             {step.run !== undefined && step.status === "running" ? (
@@ -136,7 +136,7 @@ function StepLine({ step, run }: { readonly step: PlanStep; readonly run?: OneRu
 
 function Steps({ plan, runs }: { readonly plan: Plan; readonly runs: Runs }): ReactNode {
   return (
-    <ol className="flex flex-col gap-1.5 text-[13.5px]">
+    <ol className="flex flex-col gap-1.5 text-body">
       {plan.steps.map((step, index) => {
         const run = step.run === undefined ? undefined : runs[step.run];
         return (
@@ -167,7 +167,7 @@ function Finished({ plan, runs }: { readonly plan: Plan; readonly runs: Runs }):
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex max-w-full items-center gap-1.5 self-start text-left text-[12.5px] text-fg-3 hover:text-foreground"
+        className="flex max-w-full items-center gap-1.5 self-start text-left text-caption text-fg-3 hover:text-foreground"
       >
         <CircleCheckIcon aria-hidden className="size-3.5 shrink-0 text-good" />
         <span className="min-w-0 wrap-anywhere">
@@ -213,10 +213,10 @@ export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
       className="flex min-w-0 max-w-3xl flex-col gap-2.5 rounded-card border px-4 py-3.5"
     >
       <header className="flex min-w-0 items-baseline justify-between gap-3">
-        <h3 className="min-w-0 text-[13.5px] font-semibold text-pretty wrap-anywhere text-foreground">
+        <h3 className="min-w-0 text-body font-semibold text-pretty wrap-anywhere text-foreground">
           {plan.title}
         </h3>
-        <p className="shrink-0 text-[12.5px] text-fg-3 tabular-nums">
+        <p className="shrink-0 text-caption text-fg-3 tabular-nums">
           {done} of {plan.steps.length} done
         </p>
       </header>
@@ -266,7 +266,7 @@ function ProgressTrack({ plan, done }: { readonly plan: Plan; readonly done: num
   const total = plan.steps.length;
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
-    <div aria-hidden className="h-[2px] w-full overflow-hidden bg-border-faint">
+    <div aria-hidden className="h-[2px] w-full overflow-hidden bg-line-faint">
       <div
         className={cn(
           "h-full transition-all duration-300 motion-reduce:transition-none",
@@ -358,7 +358,7 @@ function DockedCollapsed(props: DockedViewProps): ReactNode {
         className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left"
       >
         <PlanLeadIcon allDone={allDone} active={active} />
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-foreground">
           <span className="sr-only">
             {plan.title}. {says}:{" "}
           </span>
@@ -368,7 +368,7 @@ function DockedCollapsed(props: DockedViewProps): ReactNode {
           )}
         </span>
         <SegmentedBar plan={plan} />
-        <span className="shrink-0 text-[12px] text-fg-3 tabular-nums">
+        <span className="shrink-0 text-caption text-fg-3 tabular-nums">
           <span className="sr-only">
             {done} of {total} done
           </span>
@@ -398,10 +398,10 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
           <PlanLeadIcon allDone={allDone} active={active} />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+          <span className="min-w-0 flex-1 truncate text-label font-semibold text-foreground">
             {plan.title}
           </span>
-          <span className="shrink-0 text-[12px] text-fg-3 tabular-nums">
+          <span className="shrink-0 text-caption text-fg-3 tabular-nums">
             {done} of {plan.steps.length} done
           </span>
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />

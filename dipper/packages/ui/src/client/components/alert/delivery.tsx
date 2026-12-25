@@ -29,7 +29,7 @@ export function Delivery({
   readonly onChange: (value: Channel) => void;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-[13px] font-medium">
+    <div className="flex flex-wrap items-center gap-3 text-label font-medium">
       Send to
       <Segmented<Channel>
         value={value}

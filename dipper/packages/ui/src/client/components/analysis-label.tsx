@@ -3,11 +3,11 @@
 import type { ReactNode } from "react";
 import { TagCard } from "./metric-card.tsx";
 
-const TAG = "rounded bg-sunken px-2 py-1 font-medium";
+const TAG = "rounded-chip bg-sunken px-2 py-1 font-medium";
 
 export function AnalysisLabel({ note }: { readonly note: string | null }): ReactNode {
   return (
-    <p className="flex flex-wrap items-center gap-2 text-xs">
+    <p className="flex flex-wrap items-center gap-2 text-caption">
       <span className={TAG}>Analysis</span>
       {note === null ? null : <span className="text-fg-2">{note}</span>}
     </p>
@@ -19,12 +19,15 @@ export function AnalysisTag({ warnings }: { readonly warnings: readonly string[]
   return (
     <TagCard
       words={
-        <button type="button" className={`${TAG} shrink-0 cursor-help text-xs text-fg`}>
+        <button
+          type="button"
+          className={`${TAG} shrink-0 cursor-help text-caption text-foreground`}
+        >
           Analysis
         </button>
       }
     >
-      <div className="flex flex-col gap-1.5 text-[13px]">
+      <div className="flex flex-col gap-1.5 text-label">
         <p>A Python function worked this out. It isn&apos;t a governed metric.</p>
         {warnings.map((warning) => (
           <p key={warning} className="text-fg-2">

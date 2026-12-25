@@ -58,10 +58,10 @@ function News(): ReactNode {
         {(releases) =>
           releases.map(({ release, title, lines }) => (
             <article key={release} className="flex flex-col gap-2 border-t pt-4">
-              <p className="text-xs font-medium text-fg-3">{release}</p>
+              <p className="text-caption font-medium text-fg-3">{release}</p>
               <h3 className="font-semibold">{title}</h3>
               {lines.map((line) => (
-                <p className="text-sm leading-relaxed text-fg-2" key={line}>
+                <p className="text-body leading-relaxed text-fg-2" key={line}>
                   {line}
                 </p>
               ))}
@@ -158,12 +158,12 @@ function File({ id }: { readonly id: string }): ReactNode {
             {item.kind === "folder" ? <FolderIcon /> : <FolderPlusIcon />}
             <span className="truncate">{tileName(desk, item)}</span>
             {item.kind === "folder" ? null : (
-              <span className="ml-auto text-xs text-fg-3">New folder</span>
+              <span className="ml-auto text-caption text-fg-3">New folder</span>
             )}
           </Button>
         ))}
         {choices.length === 0 ? (
-          <p className="text-sm text-fg-2">Add another shortcut or folder first.</p>
+          <p className="text-body text-fg-2">Add another shortcut or folder first.</p>
         ) : null}
       </div>
     </Box>
@@ -234,7 +234,7 @@ function Help(): ReactNode {
   const { desktop, narrow } = useDesk();
   return (
     <Box title="Using Home">
-      <div className="flex flex-col gap-3 text-sm leading-relaxed text-fg-2">
+      <div className="flex flex-col gap-3 text-body leading-relaxed text-fg-2">
         {desktop.canSave ? (
           <>
             <p>

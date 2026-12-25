@@ -41,7 +41,7 @@ export function StateOf({ alert }: { readonly alert: AlertView }): ReactNode {
         {STATES[alert.state]}
       </span>
       {alert.pausedReason === null ? null : (
-        <span className="max-w-[320px] text-[12.5px] text-fg-3">{alert.pausedReason}</span>
+        <span className="max-w-[320px] text-caption text-fg-3">{alert.pausedReason}</span>
       )}
     </span>
   );

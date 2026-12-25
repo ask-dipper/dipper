@@ -103,7 +103,7 @@ function EditWorkbench({ initial, result, scaleEnds }: WorkbenchProps): ReactNod
       <SharedScalesProvider>
         <div className="flex flex-wrap items-start gap-6">
           <div className="h-80 min-w-[26rem] flex-1 rounded-card bg-card p-4 shadow-card">
-            <p className="mb-2 text-sm font-medium">{current.title ?? "Chart"}</p>
+            <p className="mb-2 text-body font-medium">{current.title ?? "Chart"}</p>
             <div className="h-64">
               <LiveChart component={current} result={result} />
             </div>

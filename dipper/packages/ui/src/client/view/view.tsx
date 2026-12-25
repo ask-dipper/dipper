@@ -85,7 +85,7 @@ function viewIn(element: HTMLElement, host: ViewHost): ViewSteps {
 /** A line in place of a result, such as why there is none. */
 function ViewNote({ text }: { readonly text: string }): ReactNode {
   return (
-    <p role="status" className="p-4 text-sm text-fg-2">
+    <p role="status" className="p-4 text-body text-fg-2">
       {text}
     </p>
   );
@@ -143,7 +143,7 @@ function ArchivedInChat({
 }): ReactNode {
   const { by, at } = app.archived;
   return (
-    <p role="status" className="p-4 text-sm text-fg-2">
+    <p role="status" className="p-4 text-body text-fg-2">
       {app.title} is archived. {by} archived it on{" "}
       <time dateTime={at}>{dayOf(at, clock.now, clock.timezone)}</time>.
     </p>
@@ -198,7 +198,7 @@ function AppInChat({ app, host, ...page }: AppInChatProps): ReactNode {
   return (
     <div ref={frame}>
       {unseen ? (
-        <p role="status" className="p-2 text-sm text-fg-2">
+        <p role="status" className="p-2 text-body text-fg-2">
           The assistant may not see the values on screen, so its answers may use the app&apos;s
           defaults.
         </p>

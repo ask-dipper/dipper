@@ -17,7 +17,7 @@ export function AppHeading({ title, look, menu }: AppHeadingProps): ReactNode {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Tile look={look} />
-      <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="truncate text-headline font-semibold tracking-tight">{title}</h1>
       {menu === undefined ? null : (
         <div data-export-hidden className="-ml-1.5 flex">
           <TitleMenu title={title} menu={menu} />

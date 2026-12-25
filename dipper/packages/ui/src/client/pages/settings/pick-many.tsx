@@ -57,7 +57,7 @@ export function PickMany({
           type="button"
           aria-label={label}
           disabled={disabled}
-          className="flex min-h-8 w-full items-start justify-between gap-2 rounded-control border px-2 py-1 text-left text-[13px] hover:bg-hover disabled:opacity-60"
+          className="flex min-h-8 w-full items-start justify-between gap-2 rounded-control border px-2 py-1 text-left text-label hover:bg-hover disabled:opacity-60"
         >
           <span className="flex flex-wrap gap-1">
             {shown.length === 0 ? <span className="py-0.5 text-fg-3">None</span> : null}
@@ -134,7 +134,7 @@ function Choices({ noun, options, held, onToggle, onCreate }: ChoicesProps): Rea
           />
         ))}
         {matching.length === 0 && !isNew ? (
-          <li className="text-[13px] text-fg-3">No {noun} by that name.</li>
+          <li className="text-label text-fg-3">No {noun} by that name.</li>
         ) : null}
       </ul>
       {isNew ? <NewName noun={noun} name={wanted} onCreate={onCreate} /> : null}
@@ -162,7 +162,7 @@ function Option({ option, checked, onToggle }: OptionProps): ReactNode {
           onToggle(name, on === true);
         }}
       />
-      <Label htmlFor={id} className="flex-col items-start gap-0.5 text-[13px]">
+      <Label htmlFor={id} className="flex-col items-start gap-0.5 text-label">
         {name}
         <span className="leading-snug font-normal text-fg-2">
           {fixed !== undefined && !checked ? fixed : description}
@@ -189,7 +189,7 @@ function NewName({ noun, name, onCreate }: NewNameProps): ReactNode {
         onCreate(name, about.trim());
       }}
     >
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         There is no {noun} <strong className="text-foreground">{name}</strong> yet. Add it?
       </p>
       <Input

@@ -112,7 +112,7 @@ export function CardFilters({ id, title }: { id: string; title: string }): React
           <FilterIcon className="size-4" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-60 space-y-2 text-sm" align="end">
+      <PopoverContent className="w-60 space-y-2 text-body" align="end">
         <p className="font-medium">Connected filters</p>
         {entries.length === 0 ? <p>No app filters apply.</p> : null}
         {entries.map(([name, input]) => (
@@ -130,10 +130,10 @@ type Card = Coverage["cards"][number];
 
 function CardStatus({ card, name }: { card: Card; name: string }) {
   if (!card.inputs.has(name)) {
-    return <span className="text-xs text-fg-2">Not filtered</span>;
+    return <span className="text-caption text-fg-2">Not filtered</span>;
   }
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-fg-2">
+    <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-fg-2">
       <FilterIcon aria-hidden="true" className="size-3.5 shrink-0" />
       <Sources card={card} name={name} full="Filtered" />
     </span>
@@ -149,7 +149,7 @@ function Sources({ card, name, full = null }: { card: Card; name: string; full?:
     return full;
   }
   return (
-    <span className="block text-xs wrap-anywhere text-fg-3">
+    <span className="block text-caption wrap-anywhere text-fg-3">
       Only via {affected.map((source) => source.name).join(", ")}
     </span>
   );

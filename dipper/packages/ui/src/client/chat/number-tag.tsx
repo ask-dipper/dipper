@@ -41,7 +41,7 @@ function NumberCard({ quoted }: { readonly quoted: Quoted }): ReactNode {
   const { timezone } = look.state === "loaded" ? look.value : PLAIN_LOOK;
   const { asOf } = quoted.query;
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] wrap-anywhere">
+    <div className="flex flex-col gap-1.5 text-label wrap-anywhere">
       <p className="font-medium text-foreground">
         {metric?.title ?? columnLabel(quoted.column)}
         <span className="ml-1.5 font-normal text-fg-2 tabular-nums">
@@ -52,7 +52,7 @@ function NumberCard({ quoted }: { readonly quoted: Quoted }): ReactNode {
         <p className="line-clamp-3 text-fg-2">{metric.description}</p>
       )}
       <p className="text-fg-2">{rowLine(quoted)}</p>
-      <p className="text-[12.5px] text-fg-3">
+      <p className="text-caption text-fg-3">
         Query: {queryLine(quoted)}
         {asOf === null ? null : (
           <>

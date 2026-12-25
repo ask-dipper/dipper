@@ -98,7 +98,7 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
 
   return labels.map((item) => (
     <div
-      className="pointer-events-auto absolute overflow-hidden text-ellipsis whitespace-nowrap text-right text-chart-label text-xs"
+      className="pointer-events-auto absolute overflow-hidden text-ellipsis whitespace-nowrap text-right text-chart-label text-caption"
       data-testid="bar-category-label"
       key={item.label}
       style={{ left: 0, top: item.y, width, transform: "translateY(-50%)" }}
@@ -146,7 +146,7 @@ const BarValueAxisInner = memo(function BarValueAxisInnerImpl({
 
   return ticks.map((tick) => (
     <span
-      className="absolute whitespace-nowrap text-chart-label text-xs"
+      className="absolute whitespace-nowrap text-chart-label text-caption"
       data-testid="bar-value-tick"
       key={tick.value}
       style={{

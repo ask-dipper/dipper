@@ -9,7 +9,7 @@ import {
   type MetricTagProps,
 } from "../components/metric-card.tsx";
 
-const CARD_BASE = "cursor-help rounded-sm";
+const CARD_BASE = "cursor-help rounded-chip";
 
 /** The highlight under words that name a metric, in an answer and in the ask box. */
 export const TAGGED_WORDS = `${CARD_BASE} underline decoration-fg-3 decoration-dotted underline-offset-4`;

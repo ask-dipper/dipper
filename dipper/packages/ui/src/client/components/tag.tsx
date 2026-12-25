@@ -14,7 +14,7 @@ export function Tag({
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2.5 text-[12px] font-medium",
+        "inline-flex items-center px-2.5 text-caption font-medium",
         wrap
           ? "min-h-6 max-w-full rounded-control wrap-anywhere"
           : "h-6 rounded-full whitespace-nowrap",

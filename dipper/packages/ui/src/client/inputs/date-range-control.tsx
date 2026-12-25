@@ -93,7 +93,7 @@ export function DateRule(props: FieldsProps): ReactNode {
         <Fields {...props} />
       </div>
       <p
-        className={`flex items-center gap-1.5 text-[12.5px] tabular-nums ${rule.ok ? "text-fg-3" : "text-destructive"}`}
+        className={`flex items-center gap-1.5 text-caption tabular-nums ${rule.ok ? "text-fg-3" : "text-destructive"}`}
       >
         <CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" />
         {rule.ok ? datesText(rule.value, props.today, props.weekStart) : rule.missing}
@@ -134,7 +134,7 @@ function Editor(props: EditorProps) {
         </footer>
       }
     >
-      <h2 className="text-sm font-semibold">{props.label}</h2>
+      <h2 className="text-body font-semibold">{props.label}</h2>
       <DateRule {...props} />
     </FilterPopover>
   );
@@ -175,7 +175,7 @@ const NONE = "";
 
 function CompareChoice({ form, onChange }: ChoiceProps) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[13px] text-fg-2">
+    <div className="flex items-center justify-between gap-3 text-label text-fg-2">
       Compare to
       <Choice
         label="Compare to"

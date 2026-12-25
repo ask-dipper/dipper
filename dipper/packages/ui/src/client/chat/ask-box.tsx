@@ -91,7 +91,7 @@ const ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full tra
  * wrap inside the box.
  */
 const EDITOR =
-  "my-2 max-h-[7.5rem] min-h-5 overflow-x-hidden overflow-y-auto text-[14px] leading-5 wrap-anywhere! whitespace-pre-wrap text-foreground outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-fg-3 [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]";
+  "my-2 max-h-[7.5rem] min-h-5 overflow-x-hidden overflow-y-auto text-body leading-5 wrap-anywhere! whitespace-pre-wrap text-foreground outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-fg-3 [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]";
 
 const NO_QUESTIONS: readonly string[] = [];
 const NO_CHOICES: Choices = new Map();
@@ -570,7 +570,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
       ref={anchor}
       data-dipper-composer=""
       {...dropOn(attached.add)}
-      className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
+      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
     >
       <Menus
         anchor={props.floatMenus === true ? anchor : undefined}

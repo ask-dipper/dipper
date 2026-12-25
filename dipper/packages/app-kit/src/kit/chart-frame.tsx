@@ -14,7 +14,7 @@ import {
   type RefObject,
 } from "react";
 import { nameOf, numberIn, type ChartProps } from "./chart-props.ts";
-import { fit, LABEL_PX, measurer, nameLabels, tickLabels, type Measure } from "./labels.ts";
+import { fit, measurer, nameLabels, tickLabels, type Measure } from "./labels.ts";
 import { EmptyState, Legend, NUMBERS, Tooltip } from "./pieces.tsx";
 
 const EDGE = { top: 8, right: 12, bottom: 24 };
@@ -86,7 +86,11 @@ export function usePlot(chart: ChartProps, fromZero: boolean): Plot {
   };
 }
 
-const AXIS_TEXT: CSSProperties = { ...NUMBERS, fontSize: LABEL_PX, fill: "var(--theme-text-3)" };
+const AXIS_TEXT: CSSProperties = {
+  ...NUMBERS,
+  fontSize: "var(--theme-size-caption)",
+  fill: "var(--theme-text-3)",
+};
 
 interface FrameProps {
   readonly chart: ChartProps;

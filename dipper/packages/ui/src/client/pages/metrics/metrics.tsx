@@ -97,8 +97,8 @@ function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold tracking-tight text-foreground">Metrics</h1>
-        <p className="text-[13.5px] text-fg-2">
+        <h1 className="text-display font-bold tracking-tight text-foreground">Metrics</h1>
+        <p className="text-body text-fg-2">
           What each number means, what it can be split by, and where it’s used.
         </p>
       </div>

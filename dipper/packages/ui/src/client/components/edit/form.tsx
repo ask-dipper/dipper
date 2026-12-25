@@ -31,7 +31,7 @@ function MenuSection({ title, children }: { title: string; children: ReactNode }
       aria-label={title}
       className="flex flex-col gap-2 border-t border-line-faint pt-3 first:border-t-0 first:pt-0"
     >
-      <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase">{title}</h3>
+      <h3 className="text-caption font-semibold tracking-wide text-fg-2 uppercase">{title}</h3>
       {children}
     </section>
   );

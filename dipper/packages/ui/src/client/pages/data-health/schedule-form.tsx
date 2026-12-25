@@ -126,7 +126,7 @@ function TimingFields({
         />
       </label>
       {multiple ? (
-        <p className="text-[13px] text-fg-2 sm:col-span-2">
+        <p className="text-label text-fg-2 sm:col-span-2">
           These settings replace the timing and exceptions for all selected schedules. Existing
           pauses stay in place.
         </p>
@@ -193,7 +193,7 @@ function Pauses({ form, update }: { readonly form: Fields; readonly update: Upda
         />
       </label>
       {form.pause === "until" ? <ResumeTime form={form} update={update} /> : null}
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         Work in progress continues. Schedules that are off stay off.
       </p>
     </>
@@ -225,7 +225,7 @@ function Shift({ form, update }: { readonly form: Fields; readonly update: Updat
           />
         </label>
       </div>
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         Use negative minutes for earlier starts. Stagger adds the gap again for each schedule in the
         order above.
       </p>
@@ -251,12 +251,12 @@ function Parents({
 }): ReactNode {
   return (
     <>
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         Run once after all selected loads succeed on the same local day, instead of at fixed times.
       </p>
       <div className="flex max-h-40 flex-col gap-2 overflow-auto">
         {loads.map((load) => (
-          <label key={load.name} className="flex items-center gap-2 text-sm">
+          <label key={load.name} className="flex items-center gap-2 text-body">
             <input
               type="checkbox"
               checked={form.parents.includes(load.name)}
@@ -290,7 +290,7 @@ function FormActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
       {emptyAudit ? (
-        <p className="w-full text-[13px] text-fg-2">
+        <p className="w-full text-label text-fg-2">
           Keep at least one audit window enabled. To stop starts temporarily, choose Pause or skip.
         </p>
       ) : null}

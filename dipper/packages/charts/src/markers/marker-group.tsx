@@ -12,7 +12,6 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { twMerge } from "tailwind-merge";
 import { chartCssVars, useChartStable, usePortalContainer } from "../chart-context.tsx";
 
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
@@ -83,8 +82,7 @@ function MarkerCountBadge({
       />
       <text
         dominantBaseline="central"
-        fontSize={11}
-        fontWeight={600}
+        className="text-badge font-semibold"
         style={{ fill: chartCssVars.badgeForeground }}
         textAnchor="middle"
         x={size / 2 + 2}
@@ -432,10 +430,9 @@ function MarkerCircleHTML(
 
   return (
     <motion.div
-      className={twMerge(
-        "relative flex h-full w-full items-center justify-center rounded-full shadow-card",
-        hasAction && "cursor-pointer transition-shadow hover:shadow-pop",
-      )}
+      className={`relative flex h-full w-full items-center justify-center rounded-full shadow-card ${
+        hasAction ? "cursor-pointer transition-shadow hover:shadow-pop" : ""
+      }`}
       onClick={hasAction ? handleClick : undefined}
       style={{
         backgroundColor: chartCssVars.markerBackground,

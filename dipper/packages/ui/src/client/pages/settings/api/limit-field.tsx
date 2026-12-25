@@ -136,7 +136,7 @@ function Consequence({ warning, refused, says }: ConsequenceProps): ReactNode {
     <p
       role="status"
       className={cn(
-        "text-[12.5px] text-pretty",
+        "text-caption text-pretty",
         warning === undefined ? "text-fg-3" : refused ? "text-bad" : "text-warning",
       )}
     >

@@ -128,7 +128,7 @@ function FrequencyButton({
       aria-disabled={busy}
       className={cn(
         "-ml-2 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left align-top",
-        "text-[13px] font-medium transition-colors",
+        "text-label font-medium transition-colors",
         on ? "text-foreground" : "text-fg-3",
         open ? "bg-hover" : "hover:bg-hover",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-disabled:opacity-60",
@@ -209,7 +209,7 @@ function SwitchNote({ schedule }: { readonly schedule: LoadSchedule }): ReactNod
     return null;
   }
   return (
-    <p className="mt-1 border-t px-2 pt-2 pb-1 text-xs text-fg-2">
+    <p className="mt-1 border-t px-2 pt-2 pb-1 text-caption text-fg-2">
       {audit ? "If this audit is off, older data may stay incorrect. " : null}
       {schedule.on
         ? "Off stops future starts. Queued and running work continues."
@@ -274,7 +274,7 @@ function Choice({
         pick(choice);
       }}
       className={cn(
-        "flex h-8 items-center justify-between gap-2 rounded-chip px-2 text-left text-[13px] text-foreground",
+        "flex h-8 items-center justify-between gap-2 rounded-chip px-2 text-left text-label text-foreground",
         "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60",
       )}
     >
@@ -287,7 +287,7 @@ function Choice({
   );
 }
 
-const NOTE = "mt-0.5 flex items-center gap-1.5 border-t px-2 pt-2 pb-1 text-[12px] leading-snug";
+const NOTE = "mt-0.5 flex items-center gap-1.5 border-t px-2 pt-2 pb-1 text-caption leading-snug";
 
 /** One short line under the choices: the recommended cadence, or what the picked one risks. */
 function Advice({

@@ -150,7 +150,7 @@ function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogPro
             setTitle(event.target.value);
           }}
         />
-        <p className="text-xs text-fg-3">One line, up to {MAX_TITLE} characters.</p>
+        <p className="text-caption text-fg-3">One line, up to {MAX_TITLE} characters.</p>
       </div>
     </ActionDialog>
   );
@@ -184,7 +184,7 @@ function DescriptionDialog({
         <textarea
           id={id}
           rows={3}
-          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           value={description}
           autoFocus
           onChange={(event) => {
@@ -231,7 +231,7 @@ function OwnerDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProp
           onChange={setOwner}
         />
         {access.state === "failed" ? (
-          <Problem text={access.message} className="text-sm text-destructive" />
+          <Problem text={access.message} className="text-body text-destructive" />
         ) : null}
       </div>
     </ActionDialog>
@@ -376,7 +376,7 @@ interface GroupListProps {
 function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNode {
   if (load.state !== "loaded") {
     return (
-      <p role={load.state === "failed" ? "alert" : undefined} className="pl-7 text-sm text-fg-3">
+      <p role={load.state === "failed" ? "alert" : undefined} className="pl-7 text-body text-fg-3">
         {load.state === "failed" ? load.message : "Loading groups…"}
       </p>
     );

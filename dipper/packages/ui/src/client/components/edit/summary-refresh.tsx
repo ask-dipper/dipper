@@ -112,7 +112,7 @@ function At({ value, change }: Props & { value: Extract<Refresh, { time: string 
           change({ ...value, time: `${hour}:${next}` });
         }}
       />
-      <span className="text-xs text-fg-2">Workspace time</span>
+      <span className="text-caption text-fg-2">Workspace time</span>
     </div>
   );
 }
@@ -142,7 +142,7 @@ export function SummaryRefresh({ value, change }: Props): ReactNode {
       ) : null}
       {"time" in value ? <At value={value} change={change} /> : null}
       {value.kind === "manual" ? (
-        <p className="text-xs text-fg-2">
+        <p className="text-caption text-fg-2">
           Each new view gets a summary when it opens. Use Refresh to update it.
         </p>
       ) : null}

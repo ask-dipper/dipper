@@ -74,7 +74,7 @@ function Example({ kind, data, selectionFor }: ReturnType<typeof chartOf>) {
       </div>
       <div className="rounded-card bg-card p-4 shadow-card">
         <h2 className="mb-4 font-medium">Chat</h2>
-        <div className="rounded-lg border p-3">
+        <div className="rounded-control border p-3">
           {asked === undefined ? null : (
             <BarChip
               bar={asked.selection}
@@ -83,7 +83,7 @@ function Example({ kind, data, selectionFor }: ReturnType<typeof chartOf>) {
               }}
             />
           )}
-          <p className="mt-2 text-sm text-fg-2">{asked?.question ?? "Ask Dipper…"}</p>
+          <p className="mt-2 text-body text-fg-2">{asked?.question ?? "Ask Dipper…"}</p>
         </div>
       </div>
     </div>

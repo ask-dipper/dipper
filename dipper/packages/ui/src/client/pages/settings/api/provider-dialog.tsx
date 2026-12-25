@@ -139,7 +139,7 @@ function NameAndFormat({ draft, set }: NameAndFormatProps): ReactNode {
           set({ name });
         }}
       />
-      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
+      <div className="flex flex-col gap-1.5 text-label font-medium">
         <span aria-hidden="true">Request format</span>
         <Choice
           label="Request format"
@@ -168,7 +168,7 @@ function Field({ label, value, placeholder, hint, maxLength, onChange }: FieldPr
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-label font-medium">
         {label}
       </label>
       <Input
@@ -185,7 +185,7 @@ function Field({ label, value, placeholder, hint, maxLength, onChange }: FieldPr
         }}
       />
       {hint === undefined ? null : (
-        <p id={`${id}-hint`} className="min-h-9 text-[12.5px] text-pretty wrap-anywhere text-fg-3">
+        <p id={`${id}-hint`} className="min-h-9 text-caption text-pretty wrap-anywhere text-fg-3">
           {hint}
         </p>
       )}
@@ -202,7 +202,7 @@ function Keyless({
 }): ReactNode {
   const id = useId();
   return (
-    <span className="flex items-center gap-2 text-[13px]">
+    <span className="flex items-center gap-2 text-label">
       <Checkbox
         id={id}
         checked={checked}

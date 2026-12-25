@@ -12,7 +12,7 @@ interface QueryDetailsProps {
 
 export function QueryDetails({ result, context }: QueryDetailsProps): ReactNode {
   return (
-    <div className="text-xs wrap-anywhere text-fg-2">
+    <div className="text-caption wrap-anywhere text-fg-2">
       {context === undefined ? (
         <p>Period and filters are not available for this result.</p>
       ) : (

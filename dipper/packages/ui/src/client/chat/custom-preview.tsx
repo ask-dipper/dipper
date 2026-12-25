@@ -34,12 +34,12 @@ export function CustomPreviewCard({ preview }: { readonly preview: CustomAppPrev
   return (
     <section
       aria-label={`Custom app preview: ${preview.title}`}
-      className="flex min-w-0 flex-col gap-3 rounded-panel border bg-background p-4 text-sm"
+      className="flex min-w-0 flex-col gap-3 rounded-card border bg-background p-4 text-body"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <KindChip icon={AppWindowIcon}>Custom app</KindChip>
-          <span className="text-[12px] text-fg-3">
+          <span className="text-caption text-fg-3">
             {preview.published
               ? `Draft v${String(preview.version)}`
               : `Unpublished · v${String(preview.version)}`}
@@ -47,8 +47,8 @@ export function CustomPreviewCard({ preview }: { readonly preview: CustomAppPrev
         </div>
       </div>
       <div className="flex flex-col gap-0.5">
-        <h3 className="truncate text-[14px] font-semibold text-foreground">{preview.title}</h3>
-        <p className="text-[12.5px] text-fg-2">
+        <h3 className="truncate text-body font-semibold text-foreground">{preview.title}</h3>
+        <p className="text-caption text-fg-2">
           Interactive sandbox preview ready beside chat, or open full page to review and publish.
         </p>
       </div>
@@ -98,10 +98,8 @@ function PreviewHeader({
     <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <KindChip icon={AppWindowIcon}>Live preview</KindChip>
-        <span className="truncate text-[13.5px] font-semibold text-foreground">
-          {preview.title}
-        </span>
-        <span className="text-[12px] text-fg-3">v{String(preview.version)}</span>
+        <span className="truncate text-body font-semibold text-foreground">{preview.title}</span>
+        <span className="text-caption text-fg-3">v{String(preview.version)}</span>
       </div>
       <div className="flex items-center gap-1.5">
         <Button

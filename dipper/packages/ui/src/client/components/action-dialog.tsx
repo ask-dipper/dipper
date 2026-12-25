@@ -68,7 +68,7 @@ export function ActionDialog(props: ActionDialogProps): ReactNode {
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {children}
-          <Problem text={problem} className="text-sm text-destructive" />
+          <Problem text={problem} className="text-body text-destructive" />
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               Cancel

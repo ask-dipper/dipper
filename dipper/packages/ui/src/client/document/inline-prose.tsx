@@ -22,7 +22,7 @@ export function LiveMetricSummary({
 }): ReactNode {
   const metric = useMetrics().get(metricRef.measure);
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] wrap-anywhere">
+    <div className="flex flex-col gap-1.5 text-label wrap-anywhere">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-foreground">{metric?.title ?? resolved.label}</span>
         <span className="font-semibold text-foreground tabular-nums">{resolved.text}</span>
@@ -30,11 +30,11 @@ export function LiveMetricSummary({
       {showDescription && metric?.description !== undefined ? (
         <p className="line-clamp-3 text-fg-2">{metric.description}</p>
       ) : null}
-      <p className="text-[12.5px] text-fg-3">
+      <p className="text-caption text-fg-3">
         Live metric{resolved.dates === undefined ? "" : ` · ${resolved.dates}`}
       </p>
-      <div className="flex items-center justify-between gap-2 text-[12.5px]">
-        <span className="truncate font-mono text-[11px] text-fg-3">{metricRef.measure}</span>
+      <div className="flex items-center justify-between gap-2 text-caption">
+        <span className="truncate font-mono text-badge text-fg-3">{metricRef.measure}</span>
         {metric === undefined ? null : (
           <Link
             href={pathOf({ page: "metrics", metric: metric.name })}

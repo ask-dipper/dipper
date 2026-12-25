@@ -130,9 +130,7 @@ function Hint({ actions }: { readonly actions: Actions }) {
     return null;
   }
   return (
-    <span className="text-chart-caption text-chart-tooltip-muted">
-      Select a point to ask Dipper
-    </span>
+    <span className="text-caption text-chart-tooltip-muted">Select a point to ask Dipper</span>
   );
 }
 
@@ -381,7 +379,7 @@ function Pinned({
         }}
         collisionPadding={8}
         aria-label={first.selection.label}
-        className="w-auto max-w-[min(24rem,90vw)] overflow-y-auto bg-chart-tooltip-background p-0 text-chart-tooltip-foreground shadow-chart-tooltip max-h-[var(--radix-popover-content-available-height)]"
+        className="w-auto max-w-[min(24rem,90vw)] overflow-y-auto bg-chart-tooltip-background p-0 text-chart-tooltip-foreground shadow-pop max-h-[var(--radix-popover-content-available-height)]"
         onCloseAutoFocus={(e) => {
           e.preventDefault();
         }}

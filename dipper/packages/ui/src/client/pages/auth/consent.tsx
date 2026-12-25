@@ -62,7 +62,7 @@ export function ResumeConnectPage({
   }
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Connecting Dipper</h1>
+      <h1 className="text-headline font-semibold">Connecting Dipper</h1>
       <Problem text={problem} />
     </Card>
   );
@@ -110,7 +110,7 @@ function DeveloperDisclosure(): ReactNode {
 
 function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNode {
   return (
-    <div className="flex flex-col gap-5 border-y py-5 text-sm leading-relaxed text-pretty text-fg-2">
+    <div className="flex flex-col gap-5 border-y py-5 text-body leading-relaxed text-pretty text-fg-2">
       <section className="flex gap-3">
         <EyeIcon aria-hidden className="mt-0.5 size-5 shrink-0" />
         <div className="space-y-1">
@@ -203,7 +203,7 @@ function AppQuestion({
       <header className="flex items-center gap-3">
         <Bird size={60} followsPointer blinks />
         <div className="min-w-0 space-y-1 wrap-anywhere">
-          <h1 className="text-xl font-semibold text-balance">
+          <h1 className="text-headline font-semibold text-balance">
             <bdi>{client.host}</bdi> wants to {choices.writes ? "use" : "read"} Dipper as you
           </h1>
           {app.client_name === undefined ? null : (

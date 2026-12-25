@@ -24,11 +24,11 @@ function aggregationText({ aggregation, sql }: Calculation): string {
   return AGGREGATIONS[aggregation] ?? aggregation;
 }
 
-const CODE = "rounded-sm bg-hover px-1 py-px font-mono text-[12px] break-words text-foreground";
+const CODE = "rounded-chip bg-hover px-1 py-px font-mono text-caption break-words text-foreground";
 // SQL too long for the line it starts on gets lines of its own, and breaks between words: an
 // identifier splits only when it alone is wider than the list.
 const CODE_BLOCK =
-  "mt-1 block rounded-chip bg-hover px-2 py-1.5 font-mono text-[12px] leading-[1.55] wrap-break-word whitespace-pre-wrap text-foreground";
+  "mt-1 block rounded-chip bg-hover px-2 py-1.5 font-mono text-caption leading-[1.55] wrap-break-word whitespace-pre-wrap text-foreground";
 const LONG = 32;
 
 /** The SQL after its words, on the same line when short and in a block of its own when long. */
@@ -50,7 +50,7 @@ function Sql({ sql }: { sql: string }): ReactNode {
 export function CalculationLines({ calculation }: { calculation: Calculation }): ReactNode {
   const { sql, filters = [], rollingWindow } = calculation;
   return (
-    <dl aria-label="How it is worked out" className="flex flex-col gap-1.5 text-[12px] text-fg-3">
+    <dl aria-label="How it is worked out" className="flex flex-col gap-1.5 text-caption text-fg-3">
       <div>
         <dt className="inline">{aggregationText(calculation)}</dt>
         {sql === undefined ? null : <Sql sql={sql} />}

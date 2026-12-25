@@ -33,19 +33,19 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
         <SourceIcon kind="build" />
         <div className="flex flex-col">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13.5px] font-medium text-foreground" title={load.name}>
+            <span className="text-body font-medium text-foreground" title={load.name}>
               {load.title}
             </span>
-            <span className="rounded-chip bg-sunken px-2 py-0.5 text-[11px] font-medium text-fg-2">
+            <span className="rounded-chip bg-sunken px-2 py-0.5 text-badge font-medium text-fg-2">
               {way.title}
             </span>
           </div>
           {load.about === undefined ? null : (
-            <span className="text-[12.5px] text-fg-3">{load.about}</span>
+            <span className="text-caption text-fg-3">{load.about}</span>
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-5 text-[13px] tabular-nums">
+      <div className="flex flex-wrap items-center gap-5 text-label tabular-nums">
         <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
         <Duration took={took} average={average} />
         {edits === undefined ? null : <RunNow load={load} way={way} edits={edits} />}
@@ -68,7 +68,7 @@ function Duration({
     <span className="whitespace-nowrap text-foreground">
       {took === undefined ? "–" : compactDuration(took)}
       {average === undefined ? null : (
-        <span className="text-[12.5px] text-fg-3"> · avg {average}</span>
+        <span className="text-caption text-fg-3"> · avg {average}</span>
       )}
     </span>
   );

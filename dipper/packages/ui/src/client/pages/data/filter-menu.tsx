@@ -44,7 +44,7 @@ function Value({ column, filter, onChange }: ValueProps): ReactNode {
       <Input
         aria-label="Value"
         type={column.type === "number" ? "number" : "text"}
-        className="h-6 border-0 bg-transparent p-0 text-[13px] shadow-none focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+        className="h-6 border-0 bg-transparent p-0 text-label shadow-none focus-visible:ring-0 dark:bg-transparent"
         value={filter.value}
         onChange={(event) => {
           onChange(event.target.value);
@@ -76,7 +76,7 @@ function SegmentChoices({ segments, onAdd }: SegmentChoicesProps): ReactNode {
   }
   return (
     <section aria-label="Segments" className="-mx-1 flex flex-col gap-1">
-      <h3 className="px-1 text-[12px] leading-4 text-fg-3">Keep the rows in a segment</h3>
+      <h3 className="px-1 text-caption leading-4 text-fg-3">Keep the rows in a segment</h3>
       <ul className="flex flex-col">
         {segments.map((segment) => (
           <li key={segment.name}>
@@ -85,7 +85,7 @@ function SegmentChoices({ segments, onAdd }: SegmentChoicesProps): ReactNode {
               onClick={() => {
                 onAdd({ member: segment.name, rule: "segment", value: "" });
               }}
-              className="flex w-full items-center gap-2 rounded-chip px-1.5 py-1.5 text-left text-[13px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+              className="flex w-full items-center gap-2 rounded-chip px-1.5 py-1.5 text-left text-label font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               <TypeIcon type="segment" />
               <span className="min-w-0 truncate">{segment.title}</span>

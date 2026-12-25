@@ -24,7 +24,7 @@ export function ExtendHistory({ first, save }: Props): ReactNode {
   const earliest = new Date(latest.getFullYear() - EXTEND_YEARS, 0, 1);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-[13px] text-fg-2">History starts {formatDay(first)}</p>
+      <p className="text-label text-fg-2">History starts {formatDay(first)}</p>
       <Button
         type="button"
         variant="outline"

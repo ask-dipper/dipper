@@ -59,16 +59,14 @@ interface LoadedProps {
 function EmptyCubes({ author, restricted }: { author: boolean; restricted: boolean }): ReactNode {
   const chat = usePageChat();
   if (restricted) {
-    return (
-      <p className="text-[13.5px] text-fg-2">Your groups can’t see any of the cubes here yet.</p>
-    );
+    return <p className="text-body text-fg-2">Your groups can’t see any of the cubes here yet.</p>;
   }
   return (
     <section className="flex min-h-[60dvh] flex-col items-center justify-center px-4 py-10 text-center">
       <Pond still />
-      <h1 className="mt-6 text-xl font-semibold tracking-tight">No cubes yet</h1>
+      <h1 className="mt-6 text-headline font-semibold tracking-tight">No cubes yet</h1>
       {author ? (
-        <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-pretty text-fg-2">
+        <p className="mt-2 max-w-sm text-body leading-relaxed text-pretty text-fg-2">
           What do you want people to be able to ask or chart?{" "}
           <span className="block">Try “Show orders by discount code.”</span>
         </p>

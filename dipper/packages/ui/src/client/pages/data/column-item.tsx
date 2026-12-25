@@ -19,11 +19,11 @@ function NameLine({ column, chevron }: { column: CubeColumn; chevron?: ReactNode
   return (
     <span className="flex items-center gap-2">
       <TypeIcon type={iconOf(column)} />
-      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">
+      <span className="min-w-0 flex-1 truncate text-body font-medium text-foreground">
         {column.title}
       </span>
       {column.kind === "metric" ? null : (
-        <span className="shrink-0 text-[12px] text-fg-3">{typeText(column)}</span>
+        <span className="shrink-0 text-caption text-fg-3">{typeText(column)}</span>
       )}
       {chevron}
     </span>
@@ -41,7 +41,7 @@ function Details({ column }: { column: CubeColumn }): ReactNode {
       className="flex flex-col gap-2 pr-2 pb-3 pl-[30px]"
     >
       {column.description === undefined ? null : (
-        <p className="text-[13px] text-fg-2">{column.description}</p>
+        <p className="text-label text-fg-2">{column.description}</p>
       )}
       {column.calculation === undefined ? null : (
         <CalculationLines calculation={column.calculation} />
@@ -49,7 +49,7 @@ function Details({ column }: { column: CubeColumn }): ReactNode {
       {column.kind === "metric" ? (
         <Link
           href={pathOf({ page: "metrics", metric: column.name })}
-          className="flex items-center gap-1 self-start text-[12.5px] font-medium text-foreground hover:underline"
+          className="flex items-center gap-1 self-start text-caption font-medium text-foreground hover:underline"
         >
           Open on Metrics
           <ArrowUpRightIcon aria-hidden="true" className="size-3.5 text-fg-3" />
@@ -100,7 +100,7 @@ export function ColumnItem({ column, open, onToggle }: ColumnItemProps): ReactNo
           }
         />
         {open || column.description === undefined ? null : (
-          <span className={cn(UNDER_NAME, "line-clamp-1 text-[12.5px] text-fg-3")}>
+          <span className={cn(UNDER_NAME, "line-clamp-1 text-caption text-fg-3")}>
             {column.description}
           </span>
         )}

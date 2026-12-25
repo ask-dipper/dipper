@@ -17,7 +17,7 @@ export function MentionTag({
     return (
       <span
         data-mention={`person:${named}`}
-        className="rounded-sm bg-brand-tint px-1 font-medium text-brand-strong"
+        className="rounded-chip bg-brand-tint px-1 font-medium text-brand-strong"
       >
         @{words}
       </span>

@@ -18,7 +18,7 @@ interface Props {
   edit: SendOp;
   result: DatasetResult | undefined;
 }
-const ROW = "grid grid-cols-[7rem_1fr] items-center text-sm";
+const ROW = "grid grid-cols-[7rem_1fr] items-center text-body";
 
 interface TargetProps {
   component: Kpi;
@@ -152,7 +152,7 @@ export function HomeBadge({ id, label, edit }: BadgeProps): ReactNode {
           onRename={async (homeBadge) => edit(update(id, { homeBadge }))}
         />
       </label>
-      <p className="text-xs text-fg-2">
+      <p className="text-caption text-fg-2">
         Enter a label to show work waiting on Home after you publish. Use a single whole count at
         the app’s default filters. Clear the label to turn it off.
       </p>
@@ -174,7 +174,9 @@ function BadgeOption({ component, edit, result }: Props): ReactNode {
     );
     if (taken) {
       return (
-        <p className="text-xs text-fg-2">Another number already supplies this app’s Home badge.</p>
+        <p className="text-caption text-fg-2">
+          Another number already supplies this app’s Home badge.
+        </p>
       );
     }
   }
@@ -188,8 +190,8 @@ export function KpiOptions({ component, edit, result }: Props): ReactNode {
 
   const numeric = column?.type === "number";
   return (
-    <section aria-label="Display" className="grid gap-3 border-t border-line-faint pt-3 text-sm">
-      <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase">Display</h3>
+    <section aria-label="Display" className="grid gap-3 border-t border-line-faint pt-3 text-body">
+      <h3 className="text-caption font-semibold tracking-wide text-fg-2 uppercase">Display</h3>
       <DisplayToggles component={component} edit={edit} numeric={numeric} />
       {numeric ? (
         <>

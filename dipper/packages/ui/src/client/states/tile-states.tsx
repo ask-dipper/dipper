@@ -12,8 +12,8 @@ const box = (compact: boolean | undefined): string =>
     compact === true ? "items-start" : "items-center text-center",
   );
 
-const HEADING = "text-[13px] font-medium";
-const DETAIL = "text-[12.5px] text-fg-3";
+const HEADING = "text-label font-medium";
+const DETAIL = "text-caption text-fg-3";
 
 interface TileErrorProps {
   /** Why it failed, in Dipper's own words. */

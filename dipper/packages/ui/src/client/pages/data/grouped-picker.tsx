@@ -67,7 +67,7 @@ function PickLink({
         href={item.href}
         aria-current={current ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-control px-2.5 py-2 text-[13.5px] transition-colors",
+          "flex items-center gap-2.5 rounded-control px-2.5 py-2 text-body transition-colors",
           current
             ? "bg-selected font-semibold text-foreground"
             : "text-fg-2 hover:bg-hover hover:text-foreground",
@@ -87,7 +87,7 @@ function PickLink({
           />
         ) : null}
         {item.note === undefined ? null : (
-          <span className="shrink-0 text-[12px] font-normal text-fg-3 tabular-nums">
+          <span className="shrink-0 text-caption font-normal text-fg-3 tabular-nums">
             {item.note}
           </span>
         )}
@@ -144,7 +144,7 @@ function PickSection({
   }
   return (
     <section aria-label={label} className="flex flex-col gap-0.5">
-      <h2 className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-fg-3">
+      <h2 className="px-2.5 pt-1.5 pb-1 text-caption font-medium text-fg-3">
         {fixed ? (
           label
         ) : (
@@ -174,7 +174,7 @@ function PickList({ groups, current, words, footer, viewer, organize }: ListProp
       </div>
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
         {shown.length === 0 ? (
-          <p className="px-2 text-[13px] text-fg-2">Nothing matches “{sought.trim()}”.</p>
+          <p className="px-2 text-label text-fg-2">Nothing matches “{sought.trim()}”.</p>
         ) : (
           shown.map(({ label, items }, index) =>
             label === undefined ? (
@@ -196,7 +196,7 @@ function PickList({ groups, current, words, footer, viewer, organize }: ListProp
       {organize ? (
         <button
           type="button"
-          className="shrink-0 border-t px-2.5 py-2 text-left text-[13px] font-medium text-fg-2 hover:text-foreground"
+          className="shrink-0 border-t px-2.5 py-2 text-left text-label font-medium text-fg-2 hover:text-foreground"
           onClick={organize}
         >
           Organize cubes…
@@ -215,7 +215,7 @@ export function GroupedPicker({ title, ...list }: GroupedPickerProps): ReactNode
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <h1 className="-mx-2 min-w-0 text-[18px] font-semibold text-foreground">
+      <h1 className="-mx-2 min-w-0 text-title font-semibold text-foreground">
         <PopoverTrigger
           title={list.words.choose}
           className="flex max-w-full items-center gap-1.5 rounded-control px-2 py-1 outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover"

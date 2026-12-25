@@ -31,20 +31,20 @@ interface VersionsProps {
 
 function Versions({ versions, busy, onRestore, clock }: VersionsProps): ReactNode {
   if (versions.length === 0) {
-    return <p className="text-[13px] text-fg-3">This app hasn’t been published yet.</p>;
+    return <p className="text-label text-fg-3">This app hasn’t been published yet.</p>;
   }
   return (
     <ol className="flex max-h-[55vh] flex-col divide-y overflow-y-auto">
       {versions.map(({ commit, at, by, message }, index) => (
         <li key={commit} className="flex items-center gap-3 py-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-foreground">{message}</p>
-            <p className="text-[12px] text-fg-3">
+            <p className="text-label text-foreground">{message}</p>
+            <p className="text-caption text-fg-3">
               {by} · <time dateTime={at}>{clock && dayOf(at, clock.now, clock.timezone)}</time>
             </p>
           </div>
           {index === 0 ? (
-            <span className="text-[12px] text-fg-3">Published now</span>
+            <span className="text-caption text-fg-3">Published now</span>
           ) : (
             <Button
               type="button"
@@ -114,7 +114,7 @@ interface ReplaceProps {
 function Replace({ busy, changes, onReplace, onKeep }: ReplaceProps): ReactNode {
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-card bg-warning-bg p-3">
-      <p className="text-[13px]">
+      <p className="text-label">
         The draft already has {counted(changes, "change")}. Restoring this version discards them.
       </p>
       <div className="flex gap-2">
@@ -178,7 +178,7 @@ export function HistoryDialog(props: DialogProps): ReactNode {
             }}
           />
         )}
-        <Problem text={problem} className="text-sm text-destructive" />
+        <Problem text={problem} className="text-body text-destructive" />
       </DialogContent>
     </Dialog>
   );
