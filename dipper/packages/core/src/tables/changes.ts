@@ -355,4 +355,28 @@ export const CHANGES: readonly (readonly Step[])[] = [
     `CREATE OR REPLACE TRIGGER run_log_keeps BEFORE UPDATE OR DELETE ON run_log
       FOR EACH ROW EXECUTE FUNCTION run_log_keeps()`,
   ],
+  // Routines' runs are the kernel's (routines/history.ts). Theirs are copied and left where they
+  // were. One that waits goes on waiting, and is looked at when a turn in its conversation ends.
+  [
+    `INSERT INTO run (id, task, input, person, asked_by, via, origin, state, due, change, passed,
+        began, stuck, poked, memo, result, tries, created, ended)
+      SELECT 'r_' || coalesce(r.request_id, 'routine:' || r.routine || ':run:' || r.id),
+        'command:routine.run', jsonb_build_object('routine', r.routine, 'at', said.at),
+        o.owner, o.owner, 'clock', 'routine:' || r.routine,
+        CASE WHEN said.waits THEN 'waiting' ELSE 'done' END, CASE WHEN said.waits THEN r.at END,
+        false, true, false, false, false,
+        CASE WHEN said.waits THEN jsonb_build_object('conversation', r.conversation,
+          'waiting', true, 'questionId', r.continuation->'questionId', 'costUsd', r.cost_usd,
+          'turn', r.continuation - 'questionId') END,
+        CASE WHEN NOT said.waits THEN jsonb_build_object('at', said.at, 'outcome', r.outcome,
+          'summary', r.summary, 'error', r.error, 'conversation', r.conversation,
+          'costUsd', r.cost_usd) END,
+        0, r.at, CASE WHEN NOT said.waits THEN r.at END
+      FROM routine_run r JOIN routine o ON o.id = r.routine CROSS JOIN LATERAL (SELECT
+        to_char(r.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at,
+        r.outcome = 'waiting' AND r.continuation IS NOT NULL AND r.conversation IS NOT NULL AS waits
+      ) said
+      ORDER BY r.at, r.id
+      ON CONFLICT (id) DO NOTHING`,
+  ],
 ];

@@ -21,6 +21,9 @@ import { chartQuery } from "../inbox/attachments.ts";
 import { InboxAnswer, InboxGrant, InboxPeople, InboxPermission } from "../inbox/content.ts";
 import { discuss } from "../inbox/discuss.ts";
 import { sendMessage } from "../inbox/send.ts";
+import { originOf } from "../inbox/task.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
+import { forgetFrom } from "../work/runs.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { Value } from "typebox/value";
 import { NOTHING, strict } from "../strict.ts";
@@ -179,6 +182,7 @@ const remove = defineCommand({
         "Only the starter can delete a current message thread. Read it again with inbox.get.",
       );
     }
+    await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
     return { result: { id } };
   },
 });

@@ -4,9 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { CHAT_OFF, routingChosen } from "../ai/settings-file.ts";
-import type { RoutineRunner } from "../routines/runner.ts";
-import { runDueRoutines } from "../routines/scheduler.ts";
-import { memoryRoutines } from "../routines/store.ts";
+import { memoryStores } from "../stores.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { aiAdmin, fakeCatalog, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
 import { ACCESS, failed, logOf } from "../test/client-repo.ts";
 
@@ -202,7 +201,7 @@ describe("chat's switch in ai.models.set", () => {
   });
 
   it("leaves routines due when chat goes off as they start", async () => {
-    const routines = memoryRoutines();
+    const { routines, work } = memoryStores(() => undefined);
     const now = new Date("2026-11-18T14:05:00.000Z");
     const admin = await aiAdmin(ON, SERVER);
     const once = { runAt: "2026-11-18T14:00:00.000Z", prompt: "How were sales?" };
@@ -212,39 +211,14 @@ describe("chat's switch in ai.models.set", () => {
     });
     const [routine] = await routines.list();
     let off = true;
-    const routineRunner: RoutineRunner = {
-      createConversation: async () => Promise.resolve("c1"),
-      hasConversation: async () => Promise.resolve(true),
-      start: async () =>
-        Promise.resolve(
-          off
-            ? { outcome: "held", conversation: null, error: CHAT_OFF.off }
-            : {
-                conversation: "c1",
-                settled: Promise.resolve({
-                  outcome: "ran",
-                  conversation: "c1",
-                  costUsd: 0,
-                  summary: "Up.",
-                  error: null,
-                }),
-              },
-        ),
-    };
+    const routineRunner = fakeRunner({
+      off: async () => Promise.resolve(off ? CHAT_OFF.off : undefined),
+    });
     const pass = async () =>
-      runDueRoutines({
-        store: routines,
-        runner: routineRunner,
-        settings: async () => Promise.resolve({ timezone: "America/New_York" }),
-        contextOf: async () => Promise.resolve(admin.context),
-        now: () => now,
-        report: (error) => {
-          throw error;
-        },
-      });
+      dueRoutines({ ...admin.context, routines, work, now: () => now }, routineRunner);
     expect(await pass()).toBe(0);
     expect(
-      await admin.run("routine.run", { id: routine?.id }, { routines, routineRunner }),
+      await admin.run("routine.run", { id: routine?.id }, { routines, work, routineRunner }),
     ).toEqual(failed("not_set_up", CHAT_OFF.off));
     expect(await routines.list()).toMatchObject([{ state: "active", lastRun: null }]);
     off = false;
@@ -254,7 +228,7 @@ describe("chat's switch in ai.models.set", () => {
 
   it("says why no routine runs while chat is off", async () => {
     const admin = await aiAdmin(OFF, SERVER);
-    const routines = memoryRoutines();
+    const { routines } = memoryStores(() => undefined);
     const more = { routines, dataDir: admin.dataDir };
     const made = await admin.run(
       "routine.create",

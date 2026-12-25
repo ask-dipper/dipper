@@ -65,6 +65,7 @@ export const LAYERS: readonly Layer[] = [
       "repo/",
       "schedule/",
       "surface.ts",
+      "tasks/",
       "toolkit/",
       "typesafe/",
       "usage/",

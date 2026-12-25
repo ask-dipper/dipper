@@ -1,0 +1,142 @@
+// Starts the routines that are due (concept/routines.md#schedule-and-guardrails): one look at every
+// active routine each minute. Each start is a run of the kernel's (work/) with a key made from the
+// routine and the time it was due, so a restart or a second process can't start one twice.
+import { nextTrigger } from "../inbox/triggers.ts";
+import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
+import { runId, start } from "../work/runs.ts";
+import { isOver } from "../work/schema.ts";
+import type { Kernel } from "../work/types.ts";
+import { memoOf, originOf } from "./history.ts";
+import { ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
+import type { RoutineStore } from "./store.ts";
+
+export interface DueParts {
+  readonly kernel: Kernel;
+  readonly store: RoutineStore;
+  readonly timezone: string;
+  readonly report: (error: unknown) => void;
+  readonly signal?: AbortSignal | undefined;
+}
+
+type Plan =
+  { readonly pause: string } | { readonly key: string; readonly message?: string } | undefined;
+
+function planOneOff({ id, runAt, lastRun }: Routine, at: Date): Plan {
+  if (lastRun?.outcome === "waiting") {
+    return undefined;
+  }
+  switch (runAt === null ? "invalid" : oneOffDue(runAt, at)) {
+    case "future":
+      return undefined;
+    case "invalid":
+      return { pause: "Its scheduled time isn't one Dipper can run." };
+    case "expired":
+      return { pause: "Its scheduled time was more than 7 days ago." };
+    case "due":
+      return { key: `routine:${id}:once:${runAt ?? ""}` };
+  }
+}
+
+function planRecurring(routine: Routine, timezone: string, at: Date): Plan {
+  const { id, schedule } = routine;
+  const cron = schedule === null ? undefined : readableCron(schedule);
+  if (cron === undefined) {
+    return { pause: `Its schedule, ${schedule ?? ""}, isn't one Dipper can run.` };
+  }
+  const due = lastDue(cron, timezone, { now: at, since: dueSince(routine) });
+  return due && { key: `routine:${id}:${due.toISOString()}` };
+}
+
+async function planFor({ store, timezone }: DueParts, routine: Routine, at: Date): Promise<Plan> {
+  if (routine.senders) {
+    if (store.inbox === undefined || routine.lastRun?.outcome === "waiting") {
+      return undefined;
+    }
+    const message = (await nextTrigger(store.inbox, routine))?.message;
+    return message === undefined
+      ? undefined
+      : { key: `routine:${routine.id}:message:${message}`, message };
+  }
+  return routine.kind === "one_off"
+    ? planOneOff(routine, at)
+    : planRecurring(routine, timezone, at);
+}
+
+async function pause(parts: DueParts, routine: Routine, reason: string, at: Date): Promise<void> {
+  const change = { state: "paused", pausedReason: reason, updatedAt: at.toISOString() } as const;
+  await parts.store.setState(routine.id, change, routine.updatedAt);
+}
+
+/** Whether a turn of the routine's is still going. One that waits for a person doesn't count. */
+async function isGoing({ kernel }: DueParts, { id }: Routine): Promise<boolean> {
+  const runs = await kernel.store.newest([originOf(id)], 5);
+  return runs.some((run) => !isOver(run) && !run.stuck && memoOf(run)?.waiting !== true);
+}
+
+/** Its run ended without finishing its work, so it must not be taken for due for ever. */
+async function giveUp(
+  parts: DueParts,
+  routine: Routine,
+  message: string | undefined,
+  at: Date,
+): Promise<void> {
+  if (message !== undefined) {
+    await parts.store.inbox?.consumed(routine.id, message);
+  } else if (routine.kind === "one_off") {
+    await pause(parts, routine, "Its run didn't finish.", at);
+  }
+}
+
+async function attend(parts: DueParts, routine: Routine): Promise<string | undefined> {
+  const { kernel } = parts;
+  const at = kernel.now();
+  const plan = await planFor(parts, routine, at);
+  if (plan === undefined) {
+    return undefined;
+  }
+  if ("pause" in plan) {
+    await pause(parts, routine, plan.pause, at);
+    return undefined;
+  }
+  const { id, owner } = routine;
+  if ((await kernel.person(owner)) === undefined) {
+    await pause(parts, routine, "Its owner is no longer listed in access.yaml.", at);
+    return undefined;
+  }
+  if (await isGoing(parts, routine)) {
+    return undefined;
+  }
+  const { key, message } = plan;
+  const before = await kernel.store.read(runId(key));
+  if (before !== undefined) {
+    if (isOver(before)) {
+      await giveUp(parts, routine, message, at);
+    }
+    return undefined;
+  }
+  const input: RoutineWork = {
+    ...{ routine: id, at: at.toISOString() },
+    ...(message === undefined ? {} : { message }),
+  };
+  const by = { person: owner, via: "clock" } as const;
+  return start(kernel, by, { task: ROUTINE_TASK, input, key, origin: originOf(id) });
+}
+
+/** Starts each routine that is due, and gives the runs it started. */
+export async function startDue(parts: DueParts): Promise<string[]> {
+  const started: string[] = [];
+  for (const routine of await parts.store.list()) {
+    if (parts.signal?.aborted === true) {
+      break;
+    }
+    if (routine.state !== "active") {
+      continue;
+    }
+    try {
+      started.push(...[await attend(parts, routine)].flatMap((id) => id ?? []));
+    } catch (error) {
+      parts.report(error);
+    }
+  }
+  return started;
+}

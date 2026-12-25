@@ -80,9 +80,8 @@ export {
 } from "./schedule/words.ts";
 export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
-export { recordRoutineOutcome } from "./routines/validate.ts";
 export { type RoutineStore } from "./routines/store.ts";
-export type { Routine } from "./routines/schema.ts";
+export type { StoredRoutine } from "./routines/schema.ts";
 export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
@@ -90,6 +89,7 @@ export type {
   RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,
+  StartedTurn,
   RoutineTurnResult,
   RoutineWait,
 } from "./routines/runner.ts";

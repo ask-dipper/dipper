@@ -1,5 +1,5 @@
 import type { InboxPermission } from "./content.ts";
-import type { InboxItem, InboxMark, InboxRow, InboxThread } from "./schema.ts";
+import type { InboxItem, InboxMark, InboxMessage, InboxRow, InboxThread } from "./schema.ts";
 
 export interface Arrival {
   readonly routine: string;
@@ -11,34 +11,8 @@ export interface Arrival {
 export type Delivery =
   | string
   | { readonly preserve: string | true }
-  | { readonly routine: string; readonly retire?: true };
-
-export interface LatestNotice {
-  readonly requestId: string | null;
-  readonly waiting: boolean;
-  readonly questionId: string | null;
-}
-
-/** A delayed delivery may only publish the latest recorded report, failure or question.
- * Check this inside the write, even on a retry and when no inbox item exists yet. */
-export function currentNotice(
-  thread: InboxThread,
-  latest: LatestNotice | undefined,
-  retire = false,
-): boolean {
-  const notice = thread.messages.at(-1);
-  if (retire) {
-    // A job can already have prompted again or finished since we recorded the wait.
-    return latest?.requestId !== notice?.id;
-  }
-  return (
-    latest !== undefined &&
-    notice !== undefined &&
-    latest.requestId === notice.id &&
-    latest.waiting === notice.question &&
-    latest.questionId === (notice.questionId ?? null)
-  );
-}
+  /** Nothing is left to answer or read. */
+  | { readonly retire: true };
 
 export function preserve(person: string, delivery?: Delivery): boolean {
   return (
@@ -48,7 +22,7 @@ export function preserve(person: string, delivery?: Delivery): boolean {
   );
 }
 
-/** save returns false on a version conflict. Obsolete routine notices are successful no-ops. */
+/** save returns false on a version conflict. */
 export interface InboxStore {
   /** A private conversation reference belongs only to its reader, never to the shared body. */
   readonly discussion: (person: string, id: string) => Promise<string | undefined>;
@@ -90,18 +64,21 @@ export function rowOf(item: InboxItem): InboxRow {
   return { ...header, preview: last?.proof !== undefined ? "Dipper replied" : (last?.text ?? "") };
 }
 
+/** Whether the thread waits for this person: an open question, or a request only they can answer. */
+export const needsAnswerFrom = (messages: readonly InboxMessage[], person: string): boolean =>
+  messages.at(-1)?.question === true ||
+  messages.some(
+    ({ request }) =>
+      request?.to === person && (request.state === "pending" || request.state === "changed"),
+  );
+
 export function delivered(thread: InboxThread, person: string, readBy?: Delivery): InboxItem {
-  const done = typeof readBy === "object" && "retire" in readBy && readBy.retire;
+  const done = typeof readBy === "object" && "retire" in readBy;
   return {
     ...thread,
     unread: !done && person !== readBy,
     done,
-    needsAnswer:
-      thread.messages.at(-1)?.question === true ||
-      thread.messages.some(
-        ({ request }) =>
-          request?.to === person && (request.state === "pending" || request.state === "changed"),
-      ),
+    needsAnswer: needsAnswerFrom(thread.messages, person),
   };
 }
 
@@ -222,7 +199,7 @@ function memberCopies(
   return members;
 }
 
-export function memoryInbox(latest: (routine: string) => LatestNotice | undefined): MemoryInbox {
+export function memoryInbox(): MemoryInbox {
   const queue = new Map<string, Arrival>();
   const threads = new Map<string, Map<string, InboxItem>>();
   const discussions = new Map<string, Map<string, string>>();
@@ -245,13 +222,6 @@ export function memoryInbox(latest: (routine: string) => LatestNotice | undefine
     },
     ...memoryReads(threads),
     save: async (thread, readBy, arrivals = []) => {
-      if (
-        typeof readBy === "object" &&
-        "routine" in readBy &&
-        !currentNotice(thread, latest(readBy.routine), readBy.retire)
-      ) {
-        return Promise.resolve(true);
-      }
       const prior = threads.get(thread.id);
       const previous = prior?.values().next().value;
       if ((previous ? previous.version : 0) !== thread.version - 1) {

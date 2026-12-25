@@ -23,6 +23,22 @@ A person's access is read from `access.yaml` when the work starts, at the yes, a
 - Work that changed nothing is tried again, five times at most, and so is a change marked safe to repeat.
 - **Any other change that was cut off has an unknown outcome.** Dipper never repeats it by itself. A person looks, then says whether it happened, or tries it again, which asks again.
 - A process takes only work it knows how to do. The CLI, which has no chat agent, leaves the agent's work alone.
+- The app server looks for work that is due each second. Its [`work` pass](hosting.md#work-that-starts-by-itself) looks again each minute, and `schedule.run` makes that pass without a server. A stopping server takes nothing new and gives what is under way five seconds.
+
+## Commands
+
+An id that starts `r_` names a piece of this work, so it can't be mixed up with a run of Dagster's.
+
+| Command | What it does | Who |
+|---|---|---|
+| `run.get` | Shows where it stands | Those [below](#who-can-see-it) |
+| `run.cancel` | Stops it and all it started | Developers, for work that is theirs or that they asked for, and any as an admin |
+| `run.answer` | Says yes or no to exactly what it asks | The person it runs as. Never an AI model |
+| `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
+| `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
+| `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model |
+
+Today this holds [Inbox requests](inbox.md#requests) and the runs of [routines](routines.md). Questions in chat and alerts still keep their own (#927, #929).
 
 ## The log
 

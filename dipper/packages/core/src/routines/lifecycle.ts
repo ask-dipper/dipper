@@ -6,14 +6,18 @@ import { recipient, workspace } from "../inbox/access.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../access/person.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
+import { forgetFrom } from "../work/runs.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
-import type { Routine, RoutineCreateInput, RoutineGrant, RoutineUpdateInput } from "./schema.ts";
-import {
-  nextRoutineRevision,
-  type RoutineSettings,
-  type RoutineStore,
-  type StoredRoutine,
-} from "./store.ts";
+import { originOf } from "./history.ts";
+import type {
+  Routine,
+  RoutineCreateInput,
+  RoutineGrant,
+  RoutineUpdateInput,
+  StoredRoutine,
+} from "./schema.ts";
+import { nextRoutineRevision, type RoutineSettings, type RoutineStore } from "./store.ts";
 import {
   checkActiveLimit,
   oneOffDelivery,
@@ -243,6 +247,8 @@ export async function resumeRoutine(context: Context, id: string): Promise<Routi
 
 export async function removeRoutine(context: Context, id: string): Promise<{ id: string }> {
   await foundRoutine(context, id);
+  // Its runs hold what the agent told its owner, so their words go with it.
+  await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
   await routinesOf(context).remove(id);
   return { id };
 }

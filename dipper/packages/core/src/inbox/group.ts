@@ -12,6 +12,7 @@ import { eligible, review } from "./requests.ts";
 import type { InboxItem, InboxMessage } from "./schema.ts";
 import { audience, catalog, dataReply, stamp } from "./shared-data.ts";
 import { groupPlan, type Change } from "./group-plan.ts";
+import { openRunOf, withRun } from "./task.ts";
 
 interface Discussion {
   readonly context: Context;
@@ -140,9 +141,10 @@ export async function replyTo(
   if (stamp(current) !== stamp(people)) {
     return mine(context, item.id);
   }
-  const posted = { ...reply, id: randomUUID(), author: "Dipper", at: thread.updatedAt };
+  const posted = withRun({ ...reply, id: randomUUID(), author: "Dipper", at: thread.updatedAt });
   const saved = await inboxOf(context).save({ ...thread, messages: [...thread.messages, posted] });
   if (saved && "request" in reply) {
+    await openRunOf(context, commands, item.id, posted);
     return notifyRecipient(context, await mine(context, item.id), posted.id, reply.request.to);
   }
   return mine(context, item.id);
