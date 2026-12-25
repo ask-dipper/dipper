@@ -15,7 +15,7 @@ import { runDueRoutines } from "../routines/scheduler.ts";
 import type { CommandStores } from "../store-types.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
-import { nextRun, parseCron } from "./cron.ts";
+import { nextRun, parseCron } from "../schedule/cron.ts";
 import type { Alone } from "./lease.ts";
 import { ownerContext } from "./owner.ts";
 import type { PassRecord } from "./pass-store.ts";

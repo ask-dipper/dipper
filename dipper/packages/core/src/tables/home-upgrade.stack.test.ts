@@ -8,7 +8,7 @@ import { numbers, shortcuts } from "../home/references.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "./changes.ts";
-import { updateSchema } from "./tables.ts";
+import { updateSchema } from "./update.ts";
 
 const { connect, urlOf } = testDatabases(
   "home_cli",

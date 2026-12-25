@@ -2,7 +2,8 @@
 // hub, events.yaml, every skill, and every YAML file of the Cube model, cubes and views alike.
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import type { GroupFileKind } from "./group-names.ts";
 
 /** A file that can name a group, with its path in the client repo and its text. */

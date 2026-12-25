@@ -5,7 +5,7 @@ import { CommandError } from "../errors.ts";
 import { recipient, workspace } from "../inbox/access.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
-import { personKey } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import type { Routine, RoutineCreateInput, RoutineGrant, RoutineUpdateInput } from "./schema.ts";
 import {

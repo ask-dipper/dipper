@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { dbtSqlOf, warehouseSettings } from "./settings.ts";
+import { dbtSqlOf, warehouseSettings } from "./warehouse-settings.ts";
 
 describe("warehouseSettings", () => {
   it("names MotherDuck and its database when Cube's DuckDB loads the motherduck extension", () => {

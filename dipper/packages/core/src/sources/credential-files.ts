@@ -13,9 +13,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import { encryptSettings } from "./encrypt.ts";
-import { ifMissing } from "../repo/files.ts";
 
 /** Sharing is explicit. Only the operator's dedicated Dagster group gets read access. */
 function sharingGroup(folder: Stats | undefined): number | undefined {

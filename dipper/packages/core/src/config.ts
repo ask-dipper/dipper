@@ -24,12 +24,37 @@
 // DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import type { AiNetwork } from "./ai/network.ts";
-import { AI_PRESETS, aiPreset } from "./ai/presets.ts";
-import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import type { SourceSetup } from "./sources/library.ts";
+import { AI_PRESETS, aiPreset } from "./ai-presets.ts";
 import { databaseConnection } from "./stack-database.ts";
-import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
+import { warehouseSettings, type Warehouse, type WarehouseFacts } from "./warehouse-settings.ts";
+
+/** What the host lets AI requests reach beside the public internet. */
+export interface AiNetwork {
+  /** Host names and IP addresses on the private network that a provider may have. */
+  readonly privateHosts: readonly string[];
+  /** Dipper runs on a developer's own machine, so loopback and private addresses are fine. */
+  readonly local: boolean;
+}
+
+/** Where Dipper finds the library and the folder of settings files. */
+export interface SourceSetup {
+  /** The contract.json of the toolkit version the client pins. */
+  readonly contract: string;
+  /** Dipper Connectors' settings folder, as this machine sees it. */
+  readonly settingsDir: string;
+  /** The client repo, whose toolkit.env pins the toolkit version. */
+  readonly repoDir: string;
+}
+
+/** How to reach Cube, which cube/client.ts makes a request's connection from. */
+interface CubeSettings {
+  /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
+  readonly apiUrl: string;
+  /** Cube's API secret, which signs each request's security context. */
+  readonly secret: string;
+  /** The warehouse Cube reads, whose SQL a member Dipper writes is in. Unset, it is DuckDB. */
+  readonly warehouse?: Warehouse;
+}
 
 /** Where code runs: the image with Python and Dipper's module, and the runtime to run it under. */
 export interface SandboxConfig {
@@ -52,7 +77,7 @@ export interface AuthConfig {
 export interface Config {
   /** The client repo that holds access.yaml and dipper.config.yaml. */
   readonly repoDir: string;
-  readonly cube: CubeConnection;
+  readonly cube: CubeSettings;
   /**
    * Smokescreen, the stack's outbound proxy, such as http://127.0.0.1:4750. web.read and
    * MCP servers send every request through it. Unset, neither works
@@ -139,7 +164,7 @@ export interface Config {
   readonly connectorsChangelog?: string;
   /**
    * What warehouse.get may say of the warehouse: its kind and the name of the database Cube reads,
-   * from Cube's own settings, and nothing that signs in to it (warehouse/settings.ts).
+   * from Cube's own settings, and nothing that signs in to it (warehouse-settings.ts).
    */
   readonly warehouse?: WarehouseFacts;
 }

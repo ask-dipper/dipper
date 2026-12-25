@@ -1,4 +1,4 @@
-// Routines and their runs in the stack's Postgres (db/changes.ts).
+// Routines and their runs in the stack's Postgres (tables/changes.ts).
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";
 import { Routine, RoutineRun, WaitingRoutine } from "./schema.ts";

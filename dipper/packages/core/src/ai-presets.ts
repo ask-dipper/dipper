@@ -1,7 +1,17 @@
 // The AI providers Dipper comes with. Their names, addresses and settings are pi-ai's own, since
 // packages/agent runs their models through it (packages/agent/src/core-presets.test.ts holds them
 // together). A provider with no preset still works when dipper.config.yaml names its model.
-import { TYPESAFE, type AiApi } from "./schemas.ts";
+import Type, { type Static } from "typebox";
+
+/** The request formats a provider can speak. */
+export const AiApi = Type.Enum(["openai-responses", "openai-completions", "anthropic-messages"], {
+  description:
+    "The request format the provider speaks: openai-responses, openai-completions (most OpenAI-compatible servers), or anthropic-messages.",
+});
+export type AiApi = Static<typeof AiApi>;
+
+/** TypeSafe, which serves Jev. It holds a key like a provider's and serves no chat models. */
+export const TYPESAFE = "typesafe";
 
 /** How a provider lists its models: where, under its base URL, and in whose shape. */
 interface ModelsList {

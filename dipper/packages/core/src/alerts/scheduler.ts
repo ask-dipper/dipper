@@ -29,7 +29,7 @@ import {
   type ProblemMessageKind,
 } from "./decide.ts";
 import type { Alert, AlertRun, AlertRunNow, CheckResult } from "./schema.ts";
-import type { Alone } from "../schedule/lease.ts";
+import type { Alone } from "../passes/lease.ts";
 import type { AlertStore } from "./store.ts";
 
 /** Enough of an alert's runs to see a week of failures at one run an hour. */

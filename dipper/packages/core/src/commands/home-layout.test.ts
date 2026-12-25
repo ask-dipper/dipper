@@ -1,5 +1,5 @@
 import { renameInStores, usesOf } from "../model-uses.ts";
-import { playDesks } from "../db/scenarios.ts";
+import { playDesks } from "../test/store-scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
 import { resultOf, type Context } from "../command.ts";
 import { runCommand } from "../registry.ts";

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import type { Store, Stored } from "./store.ts";
 
 /** A draft file. A discarded or published draft leaves its version behind, with no draft. */

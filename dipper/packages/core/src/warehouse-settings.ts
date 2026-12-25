@@ -4,6 +4,9 @@
 // or a password, so none can reach a command's answer or an AI model. config.ts calls
 // warehouseSettings with the environment, so this module reads none itself.
 
+/** The warehouses Cube reads for Dipper's clients (concept/data-stack.md#warehouse). */
+export type Warehouse = "duckdb" | "snowflake";
+
 /** The warehouse by kind and name, with no way in. */
 export interface WarehouseFacts {
   /** The warehouse as Cube names it, such as snowflake, or ducklake or motherduck for DuckDB reading one. */

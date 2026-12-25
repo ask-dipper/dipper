@@ -1,7 +1,8 @@
 // The base URL an admin gives an AI provider: what it may look like, and how Dipper writes it. A key
 // is tied to the whole of it, so two ways to write one address must come out the same.
 import { CommandError } from "../errors.ts";
-import { hostKind, hostOf, mayBePrivate, type AiNetwork } from "./network.ts";
+import { hostKind, hostOf, mayBePrivate } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 
 function refuse(message: string): never {
   throw new CommandError("invalid_input", message);

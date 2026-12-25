@@ -6,7 +6,7 @@ import { Saved } from "../home/desk-store.ts";
 import { PinnedApp } from "../home/pins.ts";
 import { initialLayout } from "../home/starter.ts";
 import { HOME_METRICS, HomeRange } from "../metrics/result.ts";
-import { instant, rowsOf, type Queries } from "./sql.ts";
+import { instant, rowsOf, type Queries } from "../db/sql.ts";
 
 const Choices = Type.Object({
   person: Type.String({ minLength: 1 }),

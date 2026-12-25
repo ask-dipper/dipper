@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { CHANGES } from "./changes.ts";
 import type { HomeDefaults } from "./home-upgrade.ts";
-import { rowsOf, type Queries, type Sql } from "./sql.ts";
+import { rowsOf, type Queries, type Sql } from "../db/sql.ts";
 
 /** Any fixed number: it names the lock that has two processes updating at once take turns. */
 const LOCK = 681;

@@ -304,7 +304,11 @@ test("a source whose schedule publishes no cadence is a problem", async () => {
 });
 
 /** What the checkers import that names nothing of Dipper Connectors'. */
-const NAMELESS = ["packages/core/src/errors.ts", "packages/core/src/repo/git.ts"];
+const NAMELESS = [
+  "packages/core/src/config.ts",
+  "packages/core/src/errors.ts",
+  "packages/core/src/repo/git.ts",
+];
 
 test("contract.yml runs for each module the check reads names from", () => {
   const checkers = ["contract", "contract-published", "contract-reports", "released-contracts"].map(

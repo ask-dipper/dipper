@@ -3,7 +3,7 @@
 // column types on composite keys, counting untested keys and running crossing queries in a private
 // Cube draft, and previewing, adding, or removing joins (including joins declared on a drafted cube).
 import type { Context } from "../command.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { optionalMarts } from "../model/warehouse.ts";

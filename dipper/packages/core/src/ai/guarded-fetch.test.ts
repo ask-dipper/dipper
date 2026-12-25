@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { createServer, type RequestListener, type Server } from "node:http";
 import { AddressRefused, guardedFetch, type Resolve } from "./guarded-fetch.ts";
-import type { AiNetwork } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 
 const HOST = "ai.acme.localhost";
 const PUBLIC: AiNetwork = { privateHosts: [], local: false };

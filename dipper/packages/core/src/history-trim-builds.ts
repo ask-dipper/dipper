@@ -8,7 +8,7 @@ import {
   type TrimBuildPass,
 } from "./loads/history-trim-reconcile.ts";
 import { runCommand } from "./registry.ts";
-import { ownerContext } from "./schedule/owner.ts";
+import { ownerContext } from "./passes/owner.ts";
 import type { CommandStores } from "./store-types.ts";
 
 export function historyTrimBuildPass(

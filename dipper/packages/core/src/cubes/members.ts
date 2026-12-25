@@ -12,7 +12,7 @@ import type { CubeDraft, CubeMetric, DimensionDraft } from "./draft.ts";
 import { timeSqlOf, type DayZone } from "./day-sql.ts";
 import type { Dimension } from "./print.ts";
 import { isModelName } from "../model/names.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
 
 /** The cube's key: its columns, and whether dbt tests it as unique and never empty. */

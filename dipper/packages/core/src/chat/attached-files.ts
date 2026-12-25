@@ -8,8 +8,8 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
-import { ifMissing } from "../repo/files.ts";
-import { personKey } from "../usage/ledger.ts";
+import { ifMissing } from "../errors.ts";
+import { personKey } from "../access/person.ts";
 
 /** What an attached file's ID looks like. Nothing else is read as one, so it can't name a path. */
 export const FILE_ID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";

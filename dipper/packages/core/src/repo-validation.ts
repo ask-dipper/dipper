@@ -1,7 +1,7 @@
 // Inputs and file reports shared by repository checks and individual publish checks.
-import type { CubeConnection } from "../cube/client.ts";
-import type { Weekday } from "../dates/calendar.ts";
-import type { FileReport } from "./files.ts";
+import type { CubeConnection } from "./cube/client.ts";
+import type { Weekday } from "./dates/calendar.ts";
+import type { FileReport } from "./repo/files.ts";
 
 export interface Repo {
   readonly repoDir: string;

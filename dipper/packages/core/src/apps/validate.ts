@@ -16,7 +16,7 @@ import type { Weekday } from "../dates/calendar.ts";
 import { customMinutes, missingGranularity } from "../dates/grain.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
-import { reportEach, type Repo } from "../repo/validation.ts";
+import { reportEach, type Repo } from "../repo-validation.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
 import {
   segmentOptions,

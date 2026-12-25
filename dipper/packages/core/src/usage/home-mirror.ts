@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { Value } from "typebox/value";
 import { privateDirectory, restrictDirectory, restrictExisting } from "../private-files.ts";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import { openDuckDB } from "../db/duckdb.ts";
 import { daysKey, MirroredTile, type HomeMirror, type TileKey } from "../home/mirror/store.ts";
 

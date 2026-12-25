@@ -1,4 +1,4 @@
-// Alerts and their runs in the stack's Postgres (tables.ts), written against the one call the
+// Alerts and their runs in the stack's Postgres (tables/update.ts), written against the one call the
 // stores make of a database.
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";

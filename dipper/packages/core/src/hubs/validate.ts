@@ -4,7 +4,7 @@
 import { loadMembers, type Members } from "../cube/client.ts";
 import { membersFor } from "../cube/request.ts";
 import type { FileReport } from "../repo/files.ts";
-import { reportEach, type Repo } from "../repo/validation.ts";
+import { reportEach, type Repo } from "../repo-validation.ts";
 import { appOf } from "./check.ts";
 import { hubFile, listHubIds, readHub } from "./files.ts";
 import type { Hub } from "./schema.ts";

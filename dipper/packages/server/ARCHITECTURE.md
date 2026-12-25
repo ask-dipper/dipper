@@ -95,7 +95,7 @@ of them together ask no more of Cube than one did. A person's own limit counts p
 ## Schedules and shutdown
 
 [main.ts](src/main.ts) opens the scheduled passes with core's
-[openSchedule](../core/src/schedule/open.ts), giving it the agent and the Home mirror. The
+[openSchedule](../core/src/passes/open.ts), giving it the agent and the Home mirror. The
 commands this server runs reach the same object, so `schedule.run` and a timer share one lease
 for each pass, and `schedule.status` reads what both did.
 [timers.ts](src/timers.ts) starts a timer for each pass this process can make.

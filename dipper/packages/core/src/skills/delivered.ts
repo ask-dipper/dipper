@@ -2,7 +2,7 @@
 // are the only record we need: rewriting their SQL must not let someone remove a source they use.
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 
 const FOLDER = "transform/models/marts/shopify_sales";
 const MODELS = ["dim_customers", "dim_products", "fct_orders", "fct_sales"];

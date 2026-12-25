@@ -1,5 +1,5 @@
 // Postgres persistence for custom app preferences and shared operational tables
-// (db/changes.ts — dedicated custom_apps schema separate from sign-in tables).
+// (tables/changes.ts — dedicated custom_apps schema separate from sign-in tables).
 import Type from "typebox";
 import { instant, rowsOf, type Sql } from "../../db/sql.ts";
 import {

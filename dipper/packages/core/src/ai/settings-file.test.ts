@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readClientConfig, type ClientConfig } from "../context.ts";
-import { customProviderId } from "./presets.ts";
+import { customProviderId } from "../ai-presets.ts";
 import { resolveProvider, resolveProviders } from "./providers.ts";
 import { configuredModels, DEFAULT_PRIMARY_MODEL, routingChosen } from "./settings-file.ts";
 

@@ -45,13 +45,11 @@ export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export {
-  AiApi,
   AiKeySaved,
   AiModelList,
   AiModelTested,
   AiSettings,
   ChatOffReason,
-  TYPESAFE,
   TYPESAFE_ORIGIN,
   type AiChosenModel,
   type AiKeyStatus,
@@ -62,6 +60,7 @@ export {
   type AiProviderInput,
   type AiRole,
 } from "./ai/schemas.ts";
+export { AiApi, TYPESAFE } from "./ai-presets.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
 export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";

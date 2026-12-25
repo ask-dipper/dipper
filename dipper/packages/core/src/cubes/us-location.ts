@@ -1,6 +1,6 @@
 // Resolve independent levels in one warehouse query. No address members.
 import { readFileSync } from "node:fs";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { geoCubeText } from "./geo-file.ts";
 import type { USLocation } from "./join-schema.ts";
 import { pointSql, sourceField } from "./us-points.ts";

@@ -11,7 +11,7 @@ import { withCubeDraft } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 import { checkSelect } from "./select.ts";
-import { dbtSqlOf } from "./settings.ts";
+import { dbtSqlOf } from "../warehouse-settings.ts";
 import { snowflakeSelect } from "./snowflake-select.ts";
 import { probeCube } from "./tables.ts";
 

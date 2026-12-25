@@ -3,7 +3,7 @@
 // the text for them to publish. Each change commits like a publish.
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
-import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../repo/brand-context.ts";
+import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../brand-context.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { hasContactMask, maskContacts } from "../privacy/mask.ts";

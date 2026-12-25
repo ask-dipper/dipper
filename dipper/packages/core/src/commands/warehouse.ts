@@ -11,7 +11,7 @@ import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { SampleRows } from "../warehouse/sample-rows.ts";
 import { MOST_ROWS, queryWarehouse } from "../warehouse/query.ts";
-import { dbtSqlOf } from "../warehouse/settings.ts";
+import { dbtSqlOf } from "../warehouse-settings.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 /** How people write each kind. Any other kind is named as Cube names it. */

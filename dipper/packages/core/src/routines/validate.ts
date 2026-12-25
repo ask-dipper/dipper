@@ -6,7 +6,7 @@ import { needsWebServer } from "../kept.ts";
 import { isIntraday, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
-import { personKey } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import { decideRoutinePause, skipMessage } from "./decide.ts";
 import { isGrantable } from "./grants.ts";
 import type { PreviousRoutineRun, RoutineRunner, RoutineRunResult } from "./runner.ts";

@@ -10,7 +10,7 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 
 - `src/main.ts` starts the server (`pnpm web` in `dipper/`): it opens the stores, starts the
   agent, mounts the routes in `src/server.ts`, and starts the timers in `src/timers.ts`. What a
-  timer does is a pass in core's `schedule/work.ts`, never here.
+  timer does is a pass in core's `passes/work.ts`, never here.
   *(advice)*
 - `src/commands.ts` is the one JSON endpoint that runs a command as the signed-in person.
   `src/chat.ts` is the chat's routes, which run core's `conversation.*` commands and stream events,

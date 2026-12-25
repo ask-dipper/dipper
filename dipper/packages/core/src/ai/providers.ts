@@ -1,7 +1,6 @@
 // The AI providers a workspace has: the ones Dipper comes with, each at its own address unless an
 // admin gave it another, then the ones admins added.
-import { AI_PRESETS, aiPreset, modelsListOf, type AiPreset } from "./presets.ts";
-import type { AiApi } from "./schemas.ts";
+import { AI_PRESETS, aiPreset, modelsListOf, type AiPreset, type AiApi } from "../ai-presets.ts";
 import type { AiProviderSettings, AiProvidersSettings } from "./settings-file.ts";
 
 export interface ResolvedProvider {

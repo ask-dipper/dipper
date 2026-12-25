@@ -12,7 +12,8 @@ import { readClientConfig, type ClientConfig } from "../context.ts";
 import { kept } from "../kept.ts";
 import { ownLimit, personLimit } from "../usage/caps.ts";
 import { setLimits } from "../usage/edit-limits.ts";
-import { monthIn, personKey, type PersonSpend } from "../usage/ledger.ts";
+import { monthIn, type PersonSpend } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import { UsageLimitsInput, UsageStatus } from "../usage/status.ts";
 
 const NO_CAPS = { fairUseUsd: null, ceilingUsd: null, percentOfCeiling: null, overageUsd: 0 };

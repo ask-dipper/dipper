@@ -271,7 +271,7 @@ export interface ContextOptions extends SignInServices {
   readonly capture?: Context["capture"] | undefined;
   /** Runs scripts. Unset, the config's Docker image does. Tests pass a stand-in. */
   readonly sandbox?: Context["sandbox"];
-  /** The scheduled passes this process opened (schedule/open.ts). */
+  /** The scheduled passes this process opened (passes/open.ts). */
   readonly schedule?: Context["schedule"];
   /** Updates the stack's database for stack.migrate (storeMigration). */
   readonly migrateStores?: Context["migrateStores"];

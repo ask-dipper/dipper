@@ -26,8 +26,8 @@ import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
 import { hashOf, mustBeReadVersion, mustStillBe, replaced } from "../drafts/text-edit.ts";
 import { PREVIEWED, readDraft, summaryOf } from "../drafts/versioned.ts";
-import { CommandError } from "../errors.ts";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { CommandError, ifMissing } from "../errors.ts";
+import { repoText } from "../repo/files.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const READER = { name: "the dbt project's files", readCommand: "dbt.project.get" };

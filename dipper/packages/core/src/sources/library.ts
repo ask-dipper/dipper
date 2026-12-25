@@ -5,10 +5,10 @@
 import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CommandError } from "../errors.ts";
+import type { SourceSetup } from "../config.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import type { PipelineJobs } from "../loads/listable.ts";
 import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/connector-jobs.ts";
-import { ifMissing } from "../repo/files.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
@@ -121,16 +121,6 @@ export const CONNECTION = "<connection>";
 
 /** What the contract writes in place of a table's name, for per-table load jobs. */
 export const TABLE = "<table>";
-
-/** Where Dipper finds the library and the folder of settings files. */
-export interface SourceSetup {
-  /** The contract.json of the toolkit version the client pins. */
-  readonly contract: string;
-  /** Dipper Connectors' settings folder, as this machine sees it. */
-  readonly settingsDir: string;
-  /** The client repo, whose toolkit.env pins the toolkit version. */
-  readonly repoDir: string;
-}
 
 /** The part of a source's block that lists its schedule's cadences. */
 const Scheduled = Type.Object({

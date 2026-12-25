@@ -18,7 +18,7 @@ import {
   withoutSaved,
 } from "./host-key.ts";
 import { PUBLIC_ONLY } from "./network.ts";
-import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "./presets.ts";
+import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "../ai-presets.ts";
 import { resolveProvider } from "./providers.ts";
 import type { AiModelDetails, AiModelsInput, AiProviderInput, AiRole } from "./schemas.ts";
 import {

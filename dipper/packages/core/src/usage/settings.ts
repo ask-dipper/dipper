@@ -2,7 +2,7 @@
 // monthly AI amounts, and each person's limit.
 import Type, { type Static } from "typebox";
 import type { Caps } from "./caps.ts";
-import { personKey } from "./ledger.ts";
+import { personKey } from "../access/person.ts";
 
 /** An amount in US dollars a month. Zero as a limit means no AI use. */
 const UsdAmount = Type.Number({ minimum: 0 });

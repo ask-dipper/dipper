@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { testDatabases } from "../test/databases.ts";
 import { CHANGES } from "./changes.ts";
-import { applyChanges, checkSchema, updateSchema } from "./tables.ts";
+import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const { connect } = testDatabases(...STARTS);

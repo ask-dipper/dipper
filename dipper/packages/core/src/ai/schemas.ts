@@ -2,26 +2,17 @@
 // apart from the code that reads keys so the browser can draw the page. No schema here can hold a
 // key on its way out: a key only ever goes in, through ai.key.set.
 import Type, { type Static, type TSchema } from "typebox";
+import { AiApi } from "../ai-presets.ts";
 import { ThinkingLevel } from "../chat/thinking.ts";
 import { strict } from "../strict.ts";
 
 const OrNull = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
-
-/** The request formats a provider can speak. */
-export const AiApi = Type.Enum(["openai-responses", "openai-completions", "anthropic-messages"], {
-  description:
-    "The request format the provider speaks: openai-responses, openai-completions (most OpenAI-compatible servers), or anthropic-messages.",
-});
-export type AiApi = Static<typeof AiApi>;
 
 export const ProviderId = Type.String({
   pattern: "^[a-z][a-z0-9-]{0,39}$",
   description:
     "The provider's name in model names, such as anthropic in anthropic/claude-<version>.",
 });
-
-/** TypeSafe, which serves Jev. It holds a key like a provider's and serves no chat models. */
-export const TYPESAFE = "typesafe";
 
 /** Where Jev's key goes. */
 export const TYPESAFE_ORIGIN = "https://api.typesafe.ai";

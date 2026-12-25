@@ -1,7 +1,6 @@
 // Cube reads as the person making the request, or across the whole model when checking definitions.
-import { modelAccess, policyNamesOf } from "../access/access.ts";
+import { modelAccess, policyNamesOf, type Person } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import type { Context } from "../command.ts";
 import { loadMembers, loadMeta, type CubeConnection, type Members, type Meta } from "./client.ts";
 
 /** Share metadata within this request only. The client keys it by draft and audience. */
@@ -20,7 +19,11 @@ export async function visibleMeta({
   cube,
   person,
   signal,
-}: Pick<Context, "cube" | "person" | "signal">): Promise<Meta> {
+}: {
+  readonly cube: CubeConnection;
+  readonly person: Person;
+  readonly signal?: AbortSignal | undefined;
+}): Promise<Meta> {
   return loadMeta(cube, policyNamesOf(person), signal);
 }
 

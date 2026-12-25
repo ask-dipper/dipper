@@ -1,9 +1,9 @@
 // The brand context file, context.md (concept/business-context.md#brand-context): a short note
 // on who the brand is and how its team talks, which every agent reads at the start of every
 // conversation. It holds no numbers Dipper can calculate, and stays short.
-import type { Person } from "../access/access.ts";
-import { maskContacts, seesContacts } from "../privacy/mask.ts";
-import { repoText } from "./files.ts";
+import type { Person } from "./access/access.ts";
+import { maskContacts, seesContacts } from "./privacy/mask.ts";
+import { repoText } from "./repo/files.ts";
 
 export const CONTEXT_FILE = "context.md";
 

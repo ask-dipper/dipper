@@ -1,7 +1,7 @@
 // Changing a published cube's key (concept/metrics.md#changing-a-cube): the dimension that is its
 // primary key now stops being one, and the columns asked for become it, as cube.draft makes a key.
 // Cube counts a key dbt doesn't test before the change is written. Nothing is written here.
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { listMember, setMemberKeys } from "../model/member-edit.ts";
 import type { ModelCube } from "../model/model.ts";

@@ -9,8 +9,8 @@ import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/pro
 import { dirname, join, relative } from "node:path";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
-import { required } from "../errors.ts";
-import { ifMissing, type RepoFile } from "../repo/files.ts";
+import { required, ifMissing } from "../errors.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** The model folder in a client repo. Cube names a model file by its path inside it. */
 const MODEL = "model";

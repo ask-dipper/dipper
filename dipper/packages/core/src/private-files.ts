@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { mkdir, open, type FileHandle } from "node:fs/promises";
 import { dirname } from "node:path";
-import { ifMissing } from "./repo/files.ts";
+import { ifMissing } from "./errors.ts";
 
 const LOCAL = constants.O_NOFOLLOW | constants.O_NONBLOCK;
 

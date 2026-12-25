@@ -1,7 +1,7 @@
 // Shared helpers for the client repo's files.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import type { Checked } from "../parse.ts";
 
 /**
@@ -26,16 +26,6 @@ export interface RepoFile {
 export interface RepoChange {
   readonly file: string;
   readonly text: string | undefined;
-}
-
-/** For a promise's catch: a missing file gives the fallback, and other errors pass through. */
-export function ifMissing<T>(fallback: T): (error: unknown) => T {
-  return (error) => {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return fallback;
-    }
-    throw error;
-  };
 }
 
 /** A repo file's text, or undefined when the repo has no such file. */

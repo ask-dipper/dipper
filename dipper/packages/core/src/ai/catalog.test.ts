@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { createServer, type RequestListener, type Server } from "node:http";
 import { checkKey, listModels, modelsUrl, type AskProvider } from "./catalog.ts";
-import type { AiNetwork } from "./network.ts";
+import type { AiNetwork } from "../config.ts";
 import { resolveProvider, type ResolvedProvider } from "./providers.ts";
 import type { AiModel } from "./schemas.ts";
 import type { AiProvidersSettings } from "./settings-file.ts";

@@ -59,7 +59,7 @@ export { aiKeysOf, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
 export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
-export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
+export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai-presets.ts";
 export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
 export {
   CHAT_OFF,
@@ -71,17 +71,16 @@ export {
   type ClientModels,
   type ConfiguredModel,
 } from "./ai/settings-file.ts";
-export type { AiNetwork } from "./ai/network.ts";
+export type { AiNetwork } from "./config.ts";
 export {
-  TYPESAFE,
   TYPESAFE_ORIGIN,
-  type AiApi,
   type AiKeyStatus,
   type AiModel,
   type ChatOffReason,
 } from "./ai/schemas.ts";
-export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
-export type { PassName } from "./schedule/passes.ts";
+export { TYPESAFE, type AiApi } from "./ai-presets.ts";
+export { openSchedule, type OpenSchedule } from "./passes/open.ts";
+export type { PassName } from "./passes/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
 export {
@@ -217,7 +216,7 @@ export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
-export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
+export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./commands/client-repo.ts";
@@ -243,13 +242,8 @@ export {
   type LimitReached,
   type UsageAlert,
 } from "./usage/caps.ts";
-export {
-  monthIn,
-  personKey,
-  type LedgerRun,
-  type LedgerTotals,
-  type UsageLedger,
-} from "./usage/ledger.ts";
+export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
+export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";

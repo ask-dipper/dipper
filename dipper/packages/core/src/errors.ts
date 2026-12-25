@@ -25,3 +25,13 @@ export function ifRefused<T>(fallback: T, ...codes: ErrorCode[]): (error: unknow
     throw error;
   };
 }
+
+/** For a promise's catch: a missing file gives the fallback, and other errors pass through. */
+export function ifMissing<T>(fallback: T): (error: unknown) => T {
+  return (error) => {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return fallback;
+    }
+    throw error;
+  };
+}

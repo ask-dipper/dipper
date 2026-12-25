@@ -11,7 +11,7 @@ import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { printYaml } from "../repo/yaml-print.ts";
-import { personKey } from "./ledger.ts";
+import { personKey } from "../access/person.ts";
 import type { UsageLimitsInput } from "./status.ts";
 
 /** Sets the amount at the path, or removes it for null. True when that changed anything. */

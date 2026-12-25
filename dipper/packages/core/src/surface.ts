@@ -12,7 +12,7 @@ import {
 import { hasRole, parseAccess } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { asksFirst } from "./asks.ts";
-import { ifMissing } from "./repo/files.ts";
+import { ifMissing } from "./errors.ts";
 import { maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {

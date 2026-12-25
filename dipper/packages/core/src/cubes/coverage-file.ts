@@ -4,7 +4,7 @@
 // cube that names its sources is written, the coverage cube goes into the same commit, and nobody
 // writes it by hand. `pnpm client:new` writes the same file into a new client's repo.
 import type { Context } from "../command.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import { readModel } from "../model/model.ts";
 

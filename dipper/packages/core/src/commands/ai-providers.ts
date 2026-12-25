@@ -19,9 +19,9 @@ import {
   AiProviderInput,
   AiSettings,
   ProviderId,
-  TYPESAFE,
   TYPESAFE_ORIGIN,
 } from "../ai/schemas.ts";
+import { TYPESAFE } from "../ai-presets.ts";
 import { aiSettings, keyStatusOf, providerIdOf, roleModels, rolesOf } from "../ai/settings.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { readClientConfig, type ClientConfig } from "../context.ts";
