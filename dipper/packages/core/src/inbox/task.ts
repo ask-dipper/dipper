@@ -11,11 +11,10 @@ import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { strict } from "../strict.ts";
 import { openWork, refusing } from "../tasks/open.ts";
-import { runId, start } from "../kernel/runs.ts";
+import { start } from "../kernel/runs.ts";
 import { defineTask, Later, Refused, type Kernel, type Shown, type Task } from "../kernel/types.ts";
 import { InboxCall, type InboxRequest } from "./content.ts";
 import { eligible, review } from "./requests.ts";
-import type { InboxMessage } from "./schema.ts";
 
 const REQUEST_TASK = "command:in_order";
 
@@ -155,53 +154,34 @@ export function requestKernel(context: Context, commands: Commands): Kernel {
 }
 
 /** Where work that a thread asked for came from, in the kernel's log. */
-export const originOf = (thread: string): string => `inbox:${thread}`;
+const originOf = (thread: string): string => `inbox:${thread}`;
 
 /** The thread that work came from, where it came from one. */
 export const threadOf = (origin: string): string | undefined =>
   origin.startsWith("inbox:") ? origin.slice("inbox:".length) : undefined;
 
-/** The message with the id of the run that will wait for its answer, for one that asks for commands. */
-export const withRun = <M extends InboxMessage>(message: M): M =>
-  message.request?.commands === undefined
-    ? message
-    : { ...message, request: { ...message.request, run: runId(message.id) } };
-
-/**
- * Starts the run that waits for the answer to a request, asking what the message shows. Its id
- * comes from the message, so starting it again, as an answer does, changes nothing. That gives a
- * request that was sent before Inbox used the kernel, or was cut off as it was sent, its run.
- */
-export async function openRun(k: Kernel, thread: string, message: InboxMessage): Promise<string> {
-  const { id, author, request } = message;
-  if (request?.commands === undefined) {
-    throw new Error("Only a request for commands has a run.");
-  }
-  const via = author === "Dipper" ? "agent" : "person";
+/** One work key per approval. Reopening it after an interruption is idempotent. */
+export async function openRun(
+  k: Kernel,
+  id: string,
+  starter: string,
+  request: InboxRequest,
+): Promise<string> {
   return refusing(
     start(
       k,
-      { person: author, via },
+      { person: starter, via: "person" },
       {
-        ...{ task: REQUEST_TASK, input: { commands: request.commands }, key: id },
-        ...{ as: request.to, origin: originOf(thread), shown: shownOf(request) },
+        task: REQUEST_TASK,
+        input: { commands: request.commands },
+        key: id,
+        as: request.to,
+        origin: originOf(id),
+        shown: shownOf(request),
       },
     ),
   );
 }
-
-/** Starts the run of a message that was just sent, if it asks for one. */
-export async function openRunOf(
-  context: Context,
-  commands: Commands,
-  thread: string,
-  message: InboxMessage,
-): Promise<void> {
-  if (message.request?.commands !== undefined) {
-    await openRun(requestKernel(context, commands), thread, message);
-  }
-}
-
 /** The task, for a server that does work as whoever it is for. */
 export const serverRequestTask = (
   repoDir: string,

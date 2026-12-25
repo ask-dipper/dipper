@@ -41,16 +41,6 @@ active routines.
 For a one-time follow-up, stay in your current chat and ask “Check these same
 numbers again tomorrow at noon in this conversation.”
 
-## Start a routine from a message
-
-A routine can wait for a coworker’s message instead of a time. In
-[Inbox](inbox.md), open **Inbox settings**, choose whose messages start it and
-say what Dipper should do, such as “Check the orders mentioned and report any
-missing days.” Then choose **Create routine**.
-
-Each run shows the message that started it. It can read on its own, but it asks
-before every change, whatever you’ve allowed before.
-
 ## Where answers go and what a routine may do
 
 ![A routine runs a prompt or saved skill on a schedule in its own chat thread, whereas an alert messages you only when a single number crosses a threshold.](diagram:alerts-vs-routines)

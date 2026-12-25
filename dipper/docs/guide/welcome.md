@@ -87,7 +87,7 @@ together for your team.
 
 Want Dipper to do the checking? Set an [alert](alerts.md) for a message when a number
 crosses a threshold, or a [routine](routines.md) for a regular briefing in chat.
-Both reach you in your [Inbox](inbox.md), beside messages from coworkers.
+Both reach you in your [Inbox](inbox.md), alongside approval requests.
 
 ## Reuse and explain your work
 

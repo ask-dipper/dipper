@@ -18,7 +18,6 @@ import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import { onDemand } from "../states/on-demand.ts";
 import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Handles } from "../components/handles.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
 import { AltText } from "../components/alt-text.tsx";
@@ -195,11 +194,7 @@ function PersonText({ children }: { readonly children: string }): ReactNode {
       {parts.map((part, index) => {
         const key = `${String(index)} ${part}`;
         if (index % 4 === 0) {
-          return (
-            <Fragment key={key}>
-              <Handles text={part} />
-            </Fragment>
-          );
+          return <Fragment key={key}>{part}</Fragment>;
         }
         return index % 4 === 1 ? (
           <MentionTag

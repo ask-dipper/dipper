@@ -17,7 +17,6 @@ interface RoutineProps {
 }
 
 interface GrantsProps {
-  readonly triggered: boolean;
   readonly grants: readonly RoutineGrant[];
   readonly revokingId: string | undefined;
   readonly now: Date;
@@ -25,18 +24,8 @@ interface GrantsProps {
   readonly onRevoke: (grantId: string) => void;
 }
 
-function GrantsList({
-  triggered,
-  grants,
-  revokingId,
-  now,
-  timezone,
-  onRevoke,
-}: GrantsProps): ReactNode {
+function GrantsList({ grants, revokingId, now, timezone, onRevoke }: GrantsProps): ReactNode {
   if (grants.length === 0) {
-    if (triggered) {
-      return null;
-    }
     return (
       <p className="px-3.5 py-4 text-[12.5px] leading-snug text-fg-3">
         No standing permissions yet. Choose “Allow always for this routine” on a confirmation card
@@ -76,14 +65,8 @@ function GrantsList({
   );
 }
 
-function PermissionsHeader({
-  count,
-  triggered,
-}: {
-  readonly count: number;
-  readonly triggered: boolean;
-}): ReactNode {
-  const countLabel = count === 0 ? "None" : `${String(count)} ${triggered ? "saved" : "active"}`;
+function PermissionsHeader({ count }: { readonly count: number }): ReactNode {
+  const countLabel = count === 0 ? "None" : `${String(count)} active`;
   return (
     <div className="border-b border-border px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -94,9 +77,7 @@ function PermissionsHeader({
         <span className="text-[12px] text-fg-3 tabular-nums">{countLabel}</span>
       </div>
       <p className="mt-1 text-[12px] leading-snug text-fg-3">
-        {triggered
-          ? "A run started by a message asks before every change. Saved permissions don’t apply to those runs."
-          : "Saved for this routine only. Every action still runs with your current access."}
+        Saved for this routine only. Every action still runs with your current access.
       </p>
     </div>
   );
@@ -126,7 +107,7 @@ function PermissionsPopover(props: GrantsProps): ReactNode {
         sideOffset={6}
         className="w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0"
       >
-        <PermissionsHeader count={count} triggered={props.triggered} />
+        <PermissionsHeader count={count} />
         <GrantsList {...props} />
       </PopoverContent>
     </Popover>
@@ -188,7 +169,6 @@ function RoutineControls({
         <PlayIcon />
       </Button>
       <PermissionsPopover
-        triggered={Boolean(routine.senders)}
         grants={routine.grants ?? []}
         revokingId={pending?.action === "revoke" ? pending.grantId : undefined}
         now={now}

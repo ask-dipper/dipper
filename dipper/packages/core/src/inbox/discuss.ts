@@ -6,7 +6,7 @@ import { changed, inboxOf, mine } from "./access.ts";
 /** Open without a model turn. The private chat can read the current, governed thread on demand. */
 export async function discuss(context: Context, id: string): Promise<string> {
   const item = await mine(context, id);
-  if (item.source !== "message") {
+  if (item.source !== "approval") {
     throw new CommandError("invalid_input", "Open the conversation on the alert or routine.");
   }
   const chats = context.conversations;
@@ -27,7 +27,7 @@ export async function discuss(context: Context, id: string): Promise<string> {
     thread: id,
     investigation: true,
     requestId: `inbox:${id}`,
-    text: "You’re discussing this Inbox thread privately. Only you and Dipper can see this chat.",
+    text: "You’re reviewing this request privately. Only you and Dipper can see this chat.",
   });
   if (await store.linkDiscussion(owner, id, old, created)) {
     return created;

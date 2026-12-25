@@ -54,7 +54,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
   {
     paths: ["/inbox", "/inbox/:id"],
     code: ["inbox/inbox.tsx"],
-    reads: [["inbox.list", { view: "all" }], ["inbox.people", {}], CALENDAR],
+    reads: [["inbox.list", { view: "all" }], CALENDAR],
   },
   {
     paths: ["/metrics"],

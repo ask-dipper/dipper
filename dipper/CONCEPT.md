@@ -125,7 +125,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
-| | [Inbox](concept/inbox.md) | Routine reports, alerts, messages, requests, group replies and permission to send |
+| | [Inbox](concept/inbox.md) | Routine reports, alerts, approval requests and receipts |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines, alerts and changes in a chat run on it |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |

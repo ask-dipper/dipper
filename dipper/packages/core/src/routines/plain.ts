@@ -7,7 +7,7 @@ import type { Commands, Context } from "../command.ts";
 import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
-import { over, routineParts, triggerOf, type Turn } from "./begin.ts";
+import { over, routineParts, tooLate, type Turn } from "./begin.ts";
 import { grantFor, needsOf, needsWords } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { reportOf } from "./report.ts";
@@ -43,14 +43,14 @@ async function endOf({ store, routine }: Turn, child: Child): Promise<PlainEnd> 
 
 async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Answer> {
   const at = new Date(turn.work.at);
-  return over(turn, await finishRun(turn.store, turn.routine, { requestId, at, end }));
+  return over(await finishRun(turn.store, turn.routine, { requestId, at, end }));
 }
 
 async function begin(turn: Turn, task: TaskCall, requestId: string): Promise<Answer> {
   const { routine } = turn;
-  const start = await triggerOf(turn);
-  if ("late" in start) {
-    return start.late;
+  const late = tooLate(turn);
+  if (late !== undefined) {
+    return late;
   }
   const needs = needsOf(routine);
   if (needs !== undefined) {

@@ -11,7 +11,6 @@ type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "update
 export type RoutineSettings = Pick<
   StoredRoutine,
   | "name"
-  | "senders"
   | "alert"
   | "schedule"
   | "runAt"
@@ -97,7 +96,6 @@ function copyRoutine(routine: StoredRoutine): StoredRoutine {
   return {
     ...routine,
     runAt: routine.runAt === null ? null : isoInstant(routine.runAt),
-    ...(routine.senders ? { senders: [...routine.senders] } : {}),
     skillInputs: { ...routine.skillInputs },
     grants: routine.grants.map((grant) => ({ ...grant })),
     createdAt: isoInstant(routine.createdAt),
@@ -113,9 +111,7 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 }
 
 /** Routines in memory. They last as long as the process. */
-export function memoryRoutines(
-  keepSenders?: (id: string, senders: readonly string[]) => void,
-): RoutineTable {
+export function memoryRoutines(): RoutineTable {
   const routines = new Map<string, StoredRoutine>();
   const { listMatching, ...crud } = memoryItemStore<
     StoredRoutine,
@@ -124,20 +120,11 @@ export function memoryRoutines(
   >(routines, {
     normalize: copyRoutine,
     hydrate: copyRoutine,
-    onRemove: (id) => {
-      keepSenders?.(id, []);
-    },
   });
   return {
     ...crud,
     list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
-    setSettings: async (id, settings, prev) => {
-      const changed = await crud.setState(id, settings, prev);
-      if (changed) {
-        keepSenders?.(id, settings.senders ?? []);
-      }
-      return changed;
-    },
+    setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
     forgetCopied: async () => Promise.resolve(0),
     ...memoryRoutineEdits(routines),
   };

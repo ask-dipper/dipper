@@ -58,14 +58,14 @@ function refuseUngrantable(command: Command, call: OneCall, keepsGrants: boolean
   if (asked !== undefined && !keepsGrants) {
     throw new CommandError(
       "forbidden",
-      `Only a recurring routine on a schedule can hold the permission ${name} needs.`,
+      `Only a recurring routine can hold the permission ${name} needs.`,
     );
   }
 }
 
 /**
  * Refuses a task the person couldn't run themselves from here, one that must ask each time, and one
- * that changes something where no permission can be kept, which only a timed recurring routine has.
+ * that changes something where no permission can be kept, which only a recurring routine has.
  */
 export async function checkTask(
   context: Context,

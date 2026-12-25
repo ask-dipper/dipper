@@ -10,7 +10,6 @@ export interface Named {
 
 /** The apps and hubs the person can open, for the @ menu. */
 export interface Places {
-  readonly people?: readonly Named[];
   readonly apps: readonly Named[];
   readonly hubs: readonly Named[];
 }

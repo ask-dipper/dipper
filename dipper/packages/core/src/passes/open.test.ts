@@ -127,13 +127,10 @@ describe("work that waits", () => {
     const access = await readAccessFile(config.repoDir);
     const as = (email: string) => contextOf(access, email);
     const request = { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] };
-    const item = answer(
-      InboxItem,
-      await runCommand("inbox.send", { to: [SAM], text: "Pin it", request }, as("maya@acme.com")),
-    );
+    const item = answer(InboxItem, await runCommand("inbox.request", request, as("maya@acme.com")));
     const dying = { ...stores.work, claim: async () => Promise.reject(new Error("Killed")) };
-    const { id, version, messages } = item;
-    const yes = { id, version, message: messages[0]?.id, decision: "allow" };
+    const { id, version } = item;
+    const yes = { id, version, decision: "allow" };
     await runCommand("inbox.answer", yes, { ...as(SAM), work: dying }).catch(() => undefined);
     return { id, dev: as(SAM) };
   }
@@ -190,7 +187,9 @@ describe("work that waits", () => {
     const needing = async (email: string) =>
       runCommand("run.needing", {}, contextOf(listed, email));
     const threads = async () =>
-      (await stores.inbox.list("maya@acme.com")).filter(({ subject }) => subject.includes("stuck"));
+      (await Promise.all(["maya@acme.com", "nia@acme.com", SAM].map(stores.inbox.list))).map(
+        (rows) => rows.filter(({ source }) => source === "work"),
+      );
     await open().run("work");
     expect(await needing("maya@acme.com")).toEqual({
       ok: true,
@@ -205,13 +204,12 @@ describe("work that waits", () => {
       },
     });
     expect(await needing("li@acme.com")).toEqual({ ok: true, result: { work: [] } });
-    const [told] = await threads();
-    expect(told).toMatchObject({ unread: true, participants: ["maya@acme.com", "nia@acme.com"] });
-    // Neither another pass nor removing the thread tells them again.
+    const notice = { subject: "Work is stuck", unread: true, done: false };
+    expect(await threads()).toMatchObject([[notice], [notice], []]);
+    // Another pass doesn't tell them again.
+    await stores.inbox.mark("maya@acme.com", { id: `work-${run}-maya@acme.com`, done: true });
     await open().run("work");
-    await stores.inbox.remove("maya@acme.com", told?.id ?? "", told?.version ?? 0);
-    await open().run("work");
-    expect(await threads()).toEqual([]);
+    expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
   });
 
   it("of an alert or a routine is only ever its owner's, who can try it again", async () => {

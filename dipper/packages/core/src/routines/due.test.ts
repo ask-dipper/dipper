@@ -209,26 +209,6 @@ describe("a routine that runs once", () => {
   });
 });
 
-it("holds a coworker's message until the chat is free, and keeps the order", async () => {
-  let free = false;
-  const { start } = fakeRunner();
-  const { after, create, sam, started, outcomes } = await setup({
-    start: async (...asked) =>
-      free ? start(...asked) : { outcome: "skipped", conversation: "chat", reason: "busy" },
-  });
-  const id = await create({ name: "Triage", prompt: "Check", senders: ["@maya"] });
-  const maya: Context = { ...sam, ...{ person: fake.as("maya@acme.com", sam.repoDir).person } };
-  for (const text of ["first", "second"]) {
-    await runCommand("inbox.send", { to: ["@sam"], text }, maya);
-  }
-  expect([await after(0.1), await after(0.1), await outcomes(id)]).toEqual([1, 0, []]);
-  free = true;
-  await after(0.1);
-  await after(0.1);
-  expect(started.map(({ trigger }) => trigger?.text).at(-1)).toBe("second");
-  expect(await outcomes(id)).toEqual(["ran", "ran"]);
-});
-
 it("takes what its runs said with it when its owner removes it", async () => {
   const { after, create, sam, stores } = await setup();
   const id = await create(DAILY);
@@ -299,6 +279,15 @@ describe("a routine that an alert starts", () => {
     );
     expect(await refused("routine.create", { ...DAILY, alert: "low" })).toMatch(/only one of/u);
     expect(await refused("routine.update", { id, alert: "theirs" })).toMatch(/no alert theirs/u);
+  });
+
+  it("can be paused and turned back on, though it has no schedule", async () => {
+    const { sam, id } = await watching();
+    const states: string[] = [];
+    for (const name of ["routine.pause", "routine.resume"]) {
+      states.push(answer(RoutineView, await runCommand(name, { id }, sam)).state);
+    }
+    expect(states).toEqual(["paused", "active"]);
   });
 
   it("goes back to a schedule, and to the alert again", async () => {

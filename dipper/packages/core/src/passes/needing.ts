@@ -15,19 +15,14 @@ function wordsOf(run: Run): string {
   return `${kindOf(run)} that runs as ${run.person} needs someone. ${whyOf(run)}\n\n${next}\n\nIts id is ${run.id}. run.needing lists all such work.`;
 }
 
-/** One thread that every admin shares, so they can see who takes it. */
-async function tell(inbox: InboxStore, admins: readonly string[], run: Run, at: string) {
-  const [starter] = admins;
-  if (starter === undefined) {
-    return false;
-  }
-  const id = `work-${run.id}`;
+/** Gives an admin the notice in their own Inbox. One they already have is left as it is. */
+async function tell(inbox: InboxStore, admin: string, run: Run, at: string): Promise<void> {
+  const id = `work-${run.id}-${admin}`;
   await inbox.save({
-    ...{ id, source: "message", subject: run.stuck ? "Work is stuck" : "Check a change" },
-    ...{ starter, participants: [...admins], updatedAt: at, version: 1 },
+    ...{ id, source: "work", subject: run.stuck ? "Work is stuck" : "Check a change" },
+    ...{ starter: admin, updatedAt: at, version: 1 },
     messages: [{ id, at, author: "Dipper", text: wordsOf(run) }],
   });
-  return true;
 }
 
 export async function tellAdmins(k: Kernel, inbox: InboxStore, repoDir: string): Promise<void> {
@@ -35,12 +30,14 @@ export async function tellAdmins(k: Kernel, inbox: InboxStore, repoDir: string):
   if (runs.length === 0) {
     return;
   }
+  const at = k.now().toISOString();
   const { people } = parseAccess(await readAccessFile(repoDir));
   const admins = people.filter(({ admin }) => admin).map(({ email }) => personKey(email));
+  if (admins.length === 0) {
+    return;
+  }
   for (const run of runs) {
-    // The log says they were told, so removing the thread doesn't bring it back.
-    if (await tell(inbox, admins, run, k.now().toISOString())) {
-      await told(k, run.id);
-    }
+    await Promise.all(admins.map(async (admin) => tell(inbox, admin, run, at)));
+    await told(k, run.id);
   }
 }

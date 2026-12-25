@@ -27,7 +27,7 @@ A person's access is read from `access.yaml` when the work starts, at the yes, a
 
 ## Work that needs someone
 
-Work needs someone when it is stuck, because its person can no longer do it, or when nobody knows whether its change happened. `run.needing` lists it: what it came from, whose it is, why, and since when, and never what it says. Admins are told once, in one Inbox thread that they share.
+Work needs someone when it is stuck, because its person can no longer do it, or when nobody knows whether its change happened. `run.needing` lists it: what it came from, whose it is, why, and since when, and never what it says. Each admin is told once, in Inbox.
 
 ## Commands
 

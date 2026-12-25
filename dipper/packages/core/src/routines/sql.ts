@@ -4,24 +4,20 @@ import { sqlItemStore } from "../schedule/store.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
-const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.senders, rt.alert,
+const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.alert,
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, senders, task, alert)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb, $19)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, alert)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18)`;
 
-// Prune the queue in the same statement as the owner's edit. Messages from retained
-// senders keep their order. Switching to a schedule retires the whole previous queue.
-const SET_SETTINGS = `WITH edited AS (UPDATE routine SET name = $2, schedule = $3, run_at = $4,
-    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9, senders = $11::jsonb,
-    task = $12::jsonb, alert = $13
-  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id,senders),
-  pruned AS (DELETE FROM inbox_trigger t USING edited e WHERE t.routine=e.id AND NOT coalesce(e.senders ? t.sender,false))
-  SELECT id FROM edited`;
+const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
+    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
+    task = $11::jsonb, alert = $12
+  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
 
 const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
     updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
@@ -68,18 +64,16 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.pausedReason,
     routine.createdAt,
     routine.updatedAt,
-    JSON.stringify(routine.senders ?? null),
     asJson(routine.task),
     routine.alert ?? null,
   ];
 }
 
-// A scheduled routine has no senders and no alert, and one with a prompt has no task, just as in
-// the in-memory store.
-function withTrigger({ senders, alert, task, ...rest }: StoredRoutine): StoredRoutine {
+// A scheduled routine has no alert, and one with a prompt has no task, just as in the in-memory
+// store.
+function withTrigger({ alert, task, ...rest }: StoredRoutine): StoredRoutine {
   return {
     ...rest,
-    ...(senders ? { senders } : {}),
     ...(typeof alert === "string" ? { alert } : {}),
     ...(task ? { task } : {}),
   };
@@ -121,7 +115,6 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         delivery,
         updatedAt,
         prev,
-        JSON.stringify(settings.senders ?? null),
         asJson(settings.task),
         settings.alert ?? null,
       ]);

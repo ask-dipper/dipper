@@ -3,7 +3,6 @@
 // routine and the time it was due, so a restart or a second process can't start one twice.
 import { turnedTrue } from "../alerts/history.ts";
 import type { AlertStore } from "../alerts/store.ts";
-import { nextTrigger } from "../inbox/triggers.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import { runId, start } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
@@ -25,8 +24,7 @@ export interface DueParts {
   readonly signal?: AbortSignal | undefined;
 }
 
-type Plan =
-  { readonly pause: string } | { readonly key: string; readonly message?: string } | undefined;
+type Plan = { readonly pause: string } | { readonly key: string } | undefined;
 
 function planOneOff({ id, runAt, lastRun }: Routine, at: Date): Plan {
   if (lastRun?.outcome === "waiting") {
@@ -68,19 +66,10 @@ async function planOnAlert(
 }
 
 async function planFor(parts: DueParts, routine: Routine, at: Date): Promise<Plan> {
-  const { store, timezone } = parts;
   if (typeof routine.alert === "string") {
     return planOnAlert(parts, routine, routine.alert);
   }
-  if (routine.senders) {
-    if (store.inbox === undefined || routine.lastRun?.outcome === "waiting") {
-      return undefined;
-    }
-    const message = (await nextTrigger(store.inbox, routine))?.message;
-    return message === undefined
-      ? undefined
-      : { key: `routine:${routine.id}:message:${message}`, message };
-  }
+  const { timezone } = parts;
   return routine.kind === "one_off"
     ? planOneOff(routine, at)
     : planRecurring(routine, timezone, at);
@@ -98,15 +87,8 @@ async function isGoing({ kernel }: DueParts, { id }: Routine): Promise<boolean> 
 }
 
 /** Its run ended without finishing its work, so it must not be taken for due for ever. */
-async function giveUp(
-  parts: DueParts,
-  routine: Routine,
-  message: string | undefined,
-  at: Date,
-): Promise<void> {
-  if (message !== undefined) {
-    await parts.store.inbox?.consumed(routine.id, message);
-  } else if (routine.kind === "one_off") {
+async function giveUp(parts: DueParts, routine: Routine, at: Date): Promise<void> {
+  if (routine.kind === "one_off") {
     await pause(parts, routine, "Its run didn't finish.", at);
   }
 }
@@ -130,18 +112,17 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
   if (await isGoing(parts, routine)) {
     return undefined;
   }
-  const { key, message } = plan;
+  const { key } = plan;
   const before = await kernel.store.read(runId(key));
   if (before !== undefined) {
     if (isOver(before)) {
-      await giveUp(parts, routine, message, at);
+      await giveUp(parts, routine, at);
     }
     return undefined;
   }
   await settleEarlier(kernel, parts.store, routine);
   const input: RoutineWork = {
     ...{ routine: id, at: at.toISOString() },
-    ...(message === undefined ? {} : { message }),
   };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, {

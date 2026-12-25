@@ -122,7 +122,7 @@ flowchart TB
     direction LR
     routines["routines 2.7k"]
     mcp["mcp 2.6k<br/>MCP servers the chat uses"]
-    inbox["inbox 2.5k<br/>threads, requests, groups"]
+    inbox["inbox 1.3k<br/>notices, approvals, receipts"]
     home["home 2.4k<br/>pins, tiles, mirror"]
     alerts["alerts 1.5k"]
     chat["chat 1.3k<br/>attachments, mentions"]

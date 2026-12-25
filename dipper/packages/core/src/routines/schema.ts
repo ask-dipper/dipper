@@ -72,7 +72,6 @@ export const StoredRoutine = Type.Object({
   owner: Type.String(),
   name: Type.String(),
   kind: RoutineKind,
-  senders: Type.Optional(Type.Union([Type.Array(Type.String()), Type.Null()])),
   /** Its owner's alert that starts it by turning true, in place of a schedule. */
   alert: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   schedule: Type.Union([Type.String(), Type.Null()]),
@@ -102,7 +101,6 @@ export type Routine = Static<typeof Routine>;
 
 /** What only a routine's owner reads. */
 const OwnerFields = Type.Pick(Routine, [
-  "senders",
   "alert",
   "prompt",
   "skill",
@@ -158,8 +156,6 @@ export const RoutineWork = Type.Object({
   routine: Type.String(),
   /** When it was started, which is the time its run shows. */
   at: Type.String(),
-  /** The message that started it. */
-  message: Type.Optional(Type.String()),
   /** Whether its owner started it, so it runs even while the routine is paused. */
   manual: Type.Optional(Type.Boolean()),
 });
@@ -248,23 +244,16 @@ const RoutineTaskInput = Type.Object(TaskCall.properties, {
     "Runs this in place of a prompt or skill, with no chat and no AI model, and puts the result in Inbox. A task that changes something waits until its owner permits it.",
 });
 
-const MessageSenders = Type.Array(Type.String({ minLength: 1 }), {
-  minItems: 1,
-  description:
-    "Instead of schedule or runAt, run when you receive a message from these coworker handles or emails (inbox.people). Every write will ask.",
-});
-
 const StartingAlert = Type.String({
   minLength: 1,
   description:
-    "Instead of schedule, runAt or senders, run each time this alert of yours turns true, by its ID from alert.list. It runs whenever the alert would send its message that it is true, so the alert's own options say how often.",
+    "Instead of schedule or runAt, run each time this alert of yours turns true, by its ID from alert.list. It runs whenever the alert would send its message that it is true, so the alert's own options say how often.",
 });
 
 export const RoutineCreateInput = Type.Object(
   {
     name: RoutineName,
     schedule: Type.Optional(RoutineSchedule),
-    senders: Type.Optional(MessageSenders),
     alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(RoutinePrompt),
@@ -289,7 +278,6 @@ export const RoutineUpdateInput = Type.Object(
     id: Type.String(),
     name: Type.Optional(RoutineName),
     schedule: Type.Optional(RoutineSchedule),
-    senders: Type.Optional(MessageSenders),
     alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(Type.Union([RoutinePrompt, Type.Null()])),

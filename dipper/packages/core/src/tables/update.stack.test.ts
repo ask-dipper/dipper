@@ -14,7 +14,7 @@ import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const HISTORY = "schema_history";
 const ALERTS = "schema_alerts";
-const { connect } = testDatabases(...STARTS, HISTORY, ALERTS);
+const { connect } = testDatabases(...STARTS, HISTORY, ALERTS, "schema_inbox");
 
 /**
  * The database's shape: each column with its type, nullability, and default, and each index and
@@ -150,4 +150,23 @@ it("keeps routines' history when the kernel takes over their runs, and lets one 
     person: "sam@acme.com",
   });
   expect(await routines.forgetCopied("2026-11-03T00:00:00Z")).toBe(1);
+});
+
+it("protects unfinished work and retires only messaging during the Inbox upgrade", async () => {
+  const sql = connect("schema_inbox");
+  await updateSchema(sql, CHANGES.slice(0, 15));
+  await sql.query(`INSERT INTO routine (id,owner,name,kind,prompt,delivery,state,created_at,updated_at,senders)
+ VALUES ('old','a','Triage','recurring','Check','always','active',now(),now(),'["b"]')`);
+  await sql.query(
+    `INSERT INTO inbox_thread VALUES ('a',1,'{"source":"alert","participants":["a"]}'),('b',1,'{"source":"message"}')`,
+  );
+  await sql.query(`INSERT INTO run (id,task,input,person,asked_by,via,origin,state,change,passed,began,stuck,poked,tries,created)
+ VALUES ('r_old','command:in_order','{}','a','b','person','inbox:b','waiting',false,false,false,false,false,0,now())`);
+  expect((await rejectionOf(updateSchema(sql))).message).toContain("Finish, settle");
+  await sql.query("UPDATE run SET state='stopped' WHERE id='r_old'");
+  await updateSchema(sql);
+  expect((await sql.query("SELECT body FROM inbox_thread")).rows).toEqual([
+    { body: { source: "alert" } },
+  ]);
+  expect(await sqlRoutines(sql).get("old")).toMatchObject({ state: "paused", schedule: null });
 });
