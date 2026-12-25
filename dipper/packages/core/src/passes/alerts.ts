@@ -19,7 +19,7 @@ export function alertParts(setting: Setting, report: (error: unknown) => void): 
       const { timezone, alertSettings } = await readClientConfig(config.repoDir);
       return { timezone, ...alertSettings };
     },
-    contextOf: async (owner) => ownerContext(config, owner, stores),
+    contextOf: async (owner) => ownerContext(config, owner, { stores }),
     deliver: alertDelivery(config, {
       mail: mailFor(setting),
       inbox: stores.inbox,

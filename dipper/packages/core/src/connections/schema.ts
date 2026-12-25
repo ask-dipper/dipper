@@ -1,5 +1,5 @@
 // A connection (concept/connections.md): an outside API's address with a saved key, which functions
-// read through. Browser code imports this, so it reaches nothing.
+// read or make changes through. Browser code imports this, so it reaches nothing.
 import Type, { type Static } from "typebox";
 import { ONE_LINE } from "../mcp/schema.ts";
 
@@ -38,11 +38,19 @@ export const ConnectionFields = {
         maxItems: 20,
         uniqueItems: true,
         description:
-          "Paths under the address where a POST only reads, such as /reports/search. Every other POST is refused.",
+          "Paths under the address where a POST only reads, such as /reports/search. Every other POST counts as a change.",
       },
     ),
   ),
 };
+
+const Names = Type.Array(Type.String({ minLength: 1, maxLength: 254 }), {
+  uniqueItems: true,
+  maxItems: 100,
+});
+
+/** Who may use a connection that makes changes, beside developers and admins. */
+export const ConnectionUsers = { people: Names, groups: Names };
 
 export const Connection = Type.Object({
   id: Type.String(),
@@ -50,6 +58,10 @@ export const Connection = Type.Object({
   url: Type.String(),
   header: Type.String(),
   reads: Type.Array(Type.String()),
+  /** Set for one that can make changes. It is chosen as the key is saved, and never changes. */
+  changes: Type.Optional(Type.Literal(true)),
+  /** Set once an admin names someone. */
+  users: Type.Optional(Type.Object(ConnectionUsers)),
   savedBy: Type.String(),
   savedAt: Type.String(),
 });
@@ -75,10 +87,10 @@ export const ConnectionChanged = Type.Object({ connection: Type.String() });
 
 const Plain = Type.Union([Type.String(), Type.Number(), Type.Boolean()]);
 
-export const ReadRequest = Type.Object(
+export const ApiRequest = Type.Object(
   {
     connection: ConnectionId,
-    method: Type.Optional(Type.Enum(["GET", "POST"])),
+    method: Type.Optional(Type.Enum(["GET", "POST", "PUT", "PATCH", "DELETE"])),
     path: Type.String({
       maxLength: 4000,
       description:
@@ -90,11 +102,49 @@ export const ReadRequest = Type.Object(
   },
   { additionalProperties: false },
 );
-export type ReadRequest = Static<typeof ReadRequest>;
+export type ApiRequest = Static<typeof ApiRequest>;
 
-export const ReadAnswer = Type.Object({
+export const ApiAnswer = Type.Object({
   status: Type.Number(),
   headers: Type.Record(Type.String(), Type.String()),
   text: Type.String(),
 });
-export type ReadAnswer = Static<typeof ReadAnswer>;
+export type ApiAnswer = Static<typeof ApiAnswer>;
+
+/** What the function is told of a change: it waits until the function ends, so it has no answer. */
+export const Held = Type.Object({ held: Type.Literal(true) });
+export type Held = Static<typeof Held>;
+
+/**
+ * One change a function made through a connection. `unsure` is one the tool never answered, so it
+ * may or may not have happened. It is what every change is until its answer is kept.
+ */
+export const OutsideChange = Type.Object({
+  id: Type.String(),
+  at: Type.String(),
+  person: Type.String({ description: "Whom it was made as." }),
+  function: Type.String(),
+  connection: Type.String(),
+  request: Type.String({
+    description: "What was sent, shortened, with contact details left out.",
+  }),
+  state: Type.Enum(["made", "refused", "unsure"]),
+  status: Type.Union([Type.Number(), Type.Null()]),
+  answer: Type.Union([Type.String(), Type.Null()], {
+    description: "The start of what the tool said, with contact details left out.",
+  }),
+});
+export type OutsideChange = Static<typeof OutsideChange>;
+
+/** What function.apply did. */
+export const AppliedResult = Type.Object({
+  function: Type.String(),
+  summary: Type.Optional(Type.String()),
+  warnings: Type.Array(Type.String()),
+  changes: Type.Array(Type.Pick(OutsideChange, ["request", "state", "status", "answer"])),
+  unsent: Type.Integer({
+    minimum: 0,
+    description: "How many weren't sent, since the tool asked Dipper to slow down.",
+  }),
+});
+export type AppliedResult = Static<typeof AppliedResult>;

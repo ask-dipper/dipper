@@ -1,4 +1,5 @@
 import {
+  changesShown,
   CommandError,
   connectionRefusal,
   draftPublishApproval,
@@ -155,6 +156,10 @@ export async function writePreview(
     if (preview) {
       return preview;
     }
+  }
+  const changes = await changesShown(runCommand, as, { name, input, alone: detail === "full" });
+  if (changes !== undefined) {
+    return { title: undefined, summary: undefined, ...changes };
   }
   if (name.startsWith("mcp.")) {
     return mcpPreview(as, name, input);

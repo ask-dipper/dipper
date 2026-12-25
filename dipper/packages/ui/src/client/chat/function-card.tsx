@@ -58,6 +58,28 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
   );
 }
 
+/** What it would change in other tools. Dipper writes each line from the request itself. */
+function WouldChange({ requests }: { readonly requests: readonly string[] }): ReactNode {
+  const count = requests.length;
+  return count === 0 ? (
+    <p className="text-label text-fg-2">It would change nothing in other tools now.</p>
+  ) : (
+    <div className="flex min-w-0 flex-col gap-1 text-label">
+      <p className="text-fg-2">
+        It would make {count === 1 ? "this change" : `these ${String(count)} changes`}. Nothing has
+        been sent.
+      </p>
+      <ol className="flex max-h-64 list-inside list-decimal flex-col gap-0.5 overflow-y-auto rounded-control bg-sunken p-2 font-mono text-caption">
+        {requests.map((request, index) => (
+          <li key={`${String(index)} ${request}`} className="wrap-anywhere">
+            {request}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export function FunctionCard({ result }: { readonly result: FunctionResult }): ReactNode {
   return (
     <section
@@ -78,6 +100,7 @@ export function FunctionCard({ result }: { readonly result: FunctionResult }): R
           {warning}
         </p>
       ))}
+      {result.changes === undefined ? null : <WouldChange requests={result.changes.requests} />}
       <More label="How this was worked out">
         <Worked result={result} />
       </More>

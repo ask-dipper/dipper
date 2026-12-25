@@ -2,7 +2,7 @@
 
 `dipper.call` runs a command as the person who asked, with their role and groups, and
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
-rows in the run's result, where they stay governed. `dipper.http` reads an outside API through a
+rows in the run's result, where they stay governed. `dipper.http` reaches an outside API through a
 connection, in a saved function alone (outside.py). `dipper.function` returns a saved function, or
 one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
 answer: text, and at most one table, which the chat shows labeled Not governed.
@@ -79,10 +79,10 @@ def call(command: str, command_input: Mapping[str, JsonValue] | None = None) -> 
 
 
 def http(connection: str) -> Http:
-    """An outside API to read, by the ID of a connection that connection.list gives.
+    """An outside API, by the ID of a connection that connection.list gives.
 
-    Dipper adds the key and refuses anything that could make a change. It works only in a saved
-    function, run with function.run.
+    Dipper adds the key. A connection for reading refuses anything that could make a change. One for
+    changes keeps them until the function has ended. It works only in a saved function.
     """
     return Http(connection, call)
 

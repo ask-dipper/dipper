@@ -4,7 +4,8 @@ Date: 2026-11-04
 
 ## Status
 
-Accepted by the owner on 2026-11-04.
+Accepted by the owner on 2026-11-04. Superseded on 2026-12-25 by
+[0109](0109-leave-sending-data-out-to-dipper.md). None of it was built.
 
 ## Context
 

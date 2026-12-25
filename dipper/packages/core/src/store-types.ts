@@ -2,6 +2,7 @@
 // database driver imports so command.ts and context.ts never depend on pg.
 import type { InboxStore } from "./inbox/store.ts";
 import type { AlertStore } from "./alerts/store.ts";
+import type { ChangeStore } from "./connections/changes.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
@@ -34,6 +35,8 @@ export interface CommandStores {
   readonly work: WorkStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
+  /** What functions changed in other tools (concept/connections.md#the-record). */
+  readonly outsideChanges: ChangeStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }

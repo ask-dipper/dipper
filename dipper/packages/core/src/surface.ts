@@ -34,12 +34,12 @@ function onProfile(profile: McpProfile, command: Command): boolean {
 
 /**
  * Scripts cannot start another run or bypass the question before opening a new host, and reach
- * only what the surface that started them offers. connection.read is for a saved function's script
+ * only what the surface that started them offers. connection.request is for a saved function's script
  * alone, and says so to any other.
  */
 function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Command): boolean {
   return (
-    command.name === "connection.read" ||
+    command.name === "connection.request" ||
     (command.agent !== false &&
       command.chatOnly !== true &&
       command.agentsOnly !== true &&

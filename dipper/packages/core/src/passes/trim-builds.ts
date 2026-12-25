@@ -27,7 +27,7 @@ export function historyTrimBuildPass(
     reportError,
   };
   return trimBuildPass(builds, async (apply, signal) => {
-    const context = await ownerContext(config, apply.startedBy, stores);
+    const context = await ownerContext(config, apply.startedBy, { stores });
     if (context === undefined) {
       return "pending";
     }

@@ -23,7 +23,7 @@ Business intelligence is one use: orders come in, become models and metrics, and
 | Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets | Sending a table's rows to a tool on a schedule |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes), up to 50 at a time, on a schedule too | Sending a large table's rows, such as every customer's score |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
@@ -93,7 +93,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, what a run works out, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
-| | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read through them, what a reading key can do, the keychain |
+| | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read and make changes through them, who may, the record, the keychain |
 | | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
@@ -143,7 +143,7 @@ The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) hold
 Two gaps stop a use like churn scores from working from end to end. Neither is designed or scheduled yet.
 
 - **Keep a function's result in the warehouse,** on a schedule, so a score is a table like any other ([functions](concept/functions.md#later)).
-- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. The plan that remains is a load in reverse, run by Dipper Connectors ([ADR 0035](../connectors/docs/adrs/0035-send-data-to-operational-tools-with-dlt.md), paused as Phase 7 of [its roadmap](../connectors/ROADMAP.md)).
+- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. A [function](concept/connections.md#making-changes) does it today for up to 50 changes a run. A tool that takes many rows in one request, as Klaviyo and Meta do, fits in that. What is missing is sending only the rows that changed since the last run.
 
 #### Work with an existing stack
 

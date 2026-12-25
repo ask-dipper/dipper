@@ -525,9 +525,22 @@ const MAIL: ConnectionList["connections"][number] = {
   usedBy: ["workspace.campaign_results"],
 };
 
-/** The outside APIs functions read, one of which has to be saved again. */
+/** One that makes changes, which an admin shared with a group. */
+const ADS: ConnectionList["connections"][number] = {
+  ...MAIL,
+  id: "meta-ads",
+  title: "Meta Ads",
+  url: "https://graph.facebook.com/v25.0",
+  header: "Authorization: Bearer {key}",
+  reads: [],
+  changes: true,
+  users: { people: [], groups: ["marketing"] },
+  usedBy: ["workspace.pause_weak_ads"],
+};
+
+/** The outside APIs functions reach, one of which has to be saved again. */
 export const APIS: ConnectionList = {
-  connections: [MAIL],
+  connections: [MAIL, ADS],
   unreadable: ["gorgias"],
   canSave: true,
 };
@@ -545,9 +558,12 @@ function sampleApis(): ApiCalls {
   };
   return {
     listApis: async () => Promise.resolve(list),
-    saveApi: async ({ connection: id, title, url, header, reads }) => {
+    saveApi: async ({ connection: id, title, url, header, reads, changes }) => {
       drop(id);
-      const saved = { ...MAIL, id, title, url, header, reads: [...reads], usedBy: [] };
+      const saved = {
+        ...{ ...MAIL, id, title, url, header, reads: [...reads], usedBy: [] },
+        ...(changes ? { changes } : {}),
+      };
       list = { ...list, connections: [...list.connections, saved] };
       return Promise.resolve();
     },

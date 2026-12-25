@@ -18,6 +18,7 @@ import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork, SourceSetup } from "./config.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { HeldAnswers } from "./apps/held-answers.ts";
+import type { ApiRequest } from "./connections/schema.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
@@ -166,10 +167,15 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    */
   readonly mcp?: McpServers | undefined;
   /**
-   * The outside APIs functions read through a saved key. Unset where nothing reaches them, as in the
+   * The outside APIs functions reach through a saved key. Unset where nothing reaches them, as in the
    * CLI's own process (concept/connections.md).
    */
   readonly connections?: Connections | undefined;
+  /**
+   * Takes a change a function asked an outside API for, to make once the function has ended. Only a
+   * function's run sets it (connections/propose.ts).
+   */
+  readonly holdChange?: (request: ApiRequest) => void;
   /**
    * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
    * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.

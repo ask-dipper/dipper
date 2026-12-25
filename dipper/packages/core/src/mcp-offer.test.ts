@@ -114,6 +114,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "app.table.delete",
   "app.table.insert",
   "app.table.update",
+  "connection.changes",
   "connection.list",
   "cube.access.draft",
   "cube.change",
@@ -263,7 +264,7 @@ const NEVER_GROUPS: readonly string[] = [
 const NEVER: readonly string[] = [
   "ai.model.test",
   "app.add_answer",
-  "connection.read",
+  "connection.request",
   "connection.remove",
   "connection.save",
   "feedback.file",

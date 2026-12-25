@@ -53,6 +53,7 @@ import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 import { PLAIN_WORDINGS } from "./plain-wording.ts";
 import { SETTINGS_WORDINGS } from "./settings-wording.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
+import { OUTSIDE_WORDINGS } from "./outside-wording.ts";
 
 const EFFECT = "Takes effect straight away.";
 
@@ -141,7 +142,7 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
 };
 
 /** What a routine without AI does each time. The person's yes to it is the routine's permission. */
-const taskWording = (name: string) => (input: unknown) => {
+const taskWording = (name: string) => (input: unknown, shown?: WritePreview) => {
   const task = fieldsOf(input).get("task");
   if (!Value.Check(TaskCall, task)) {
     return undefined;
@@ -154,6 +155,7 @@ const taskWording = (name: string) => (input: unknown) => {
     effect: [
       timing(input),
       `Each time it runs: ${each}`,
+      shown?.summary,
       routineAction(task) === undefined
         ? "It changes nothing."
         : "It does exactly this, as you, and doesn’t ask again. Changing what it does asks you first.",
@@ -181,6 +183,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ...Object.entries(SETTINGS_WORDINGS),
   ...Object.entries(MCP_WORDINGS),
   ...Object.entries(HOME_WORDINGS),
+  ...Object.entries(OUTSIDE_WORDINGS),
   ["app.publish", publishAnywayWording],
   ["usage.limits.set", limitsWording],
   ["ai.models.set", modelsWording],

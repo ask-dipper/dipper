@@ -120,4 +120,4 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - One-way analytical warehouse publication (DuckLake and Snowflake schemas managed through Dipper Connectors jobs).
 - Promoting an app's Python function into a reviewed, scheduled dbt/warehouse model.
 - Cross-app table read grants and reusable custom app templates.
-- Reverse ETL and outbound external destinations (such as reconciling saved segments to Klaviyo lists).
+- Sending from an app to another tool. A [function](connections.md#making-changes) does it, from chat or a routine.

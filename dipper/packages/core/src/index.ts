@@ -115,6 +115,7 @@ export { asksFirst } from "./asks.ts";
 export { batchRefusal, givesOnlySchedule, mayAutoAllow } from "./auto-allow.ts";
 export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts";
 export {
+  changesShown,
   draftPublishApproval,
   draftsIn,
   removeSummary,
@@ -208,6 +209,7 @@ export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
 export { openConnections } from "./connections/service.ts";
+export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";

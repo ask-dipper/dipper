@@ -1,12 +1,31 @@
-// What a request through a connection may be (concept/connections.md#what-a-reading-key-can-do). Every
-// connection only reads for now, so anything that could make a change is refused before it is sent,
-// and the key goes only under the address it was saved with.
+// What a request through a connection may be (concept/connections.md#what-a-reading-key-can-do). One
+// saved for reading refuses anything that could make a change, before it is sent. One saved for
+// changes tells such a request apart, so it can wait. Either way the key goes only under the address
+// it was saved with.
+import type { Person } from "../access/access.ts";
+import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { addressProblem, takenHeader } from "../web/outside.ts";
-import type { Connection, ReadRequest } from "./schema.ts";
+import type { Connection, ApiRequest } from "./schema.ts";
 
 const KEY = "{key}";
+
+/** Who saves connections, and may use every one that makes changes. */
+export const SAVERS = { role: "developer", orAdmin: true, mcp: false } as const;
+
+/** Whether the person may use the connection now. One that only reads is for everyone. */
+export function mayUse(
+  { changes, users }: Pick<Connection, "changes" | "users">,
+  person: Person,
+): boolean {
+  return (
+    changes !== true ||
+    mayRun(person, SAVERS) ||
+    users?.people.includes(person.email.toLowerCase()) === true ||
+    person.groups.some((group) => users?.groups.includes(group) === true)
+  );
+}
 
 /** The header's name, and what comes before the key in it. */
 function headerOf(header: string): { readonly name: string; readonly before: string } {
@@ -91,24 +110,25 @@ function bodyProblem(json: unknown): string | undefined {
     : undefined;
 }
 
-function methodProblem(
+/** Why the request could change something in the tool, or undefined for one that only reads. */
+function changeProblem(
   { id, reads }: Connection,
-  { method = "GET", json }: ReadRequest,
+  { method = "GET", json }: ApiRequest,
   under: string,
 ): string | undefined {
   if (method === "GET") {
-    return json === undefined ? undefined : "can't send a body with a GET";
+    return undefined;
   }
   const listed = reads.some((path) => trimmed(path) === trimmed(under));
-  return listed
-    ? bodyProblem(json)
-    : `only reads, so it can't POST to ${under}. If a POST there changes nothing, a developer or an admin can save ${id} again with ${under} among the paths where a POST only reads`;
+  if (method === "POST" && listed) {
+    return bodyProblem(json);
+  }
+  return method === "POST"
+    ? `only reads, so it can't POST to ${under}. If a POST there changes nothing, a developer or an admin can save ${id} again with ${under} among the paths where a POST only reads`
+    : `only reads, so it can't ${method} ${under}`;
 }
 
-function headerProblem(
-  { header }: Connection,
-  headers: ReadRequest["headers"],
-): string | undefined {
+function headerProblem({ header }: Connection, headers: ApiRequest["headers"]): string | undefined {
   const own = headerOf(header).name.toLowerCase();
   const refused = Object.keys(headers ?? {}).find((name) => {
     const each = name.toLowerCase();
@@ -123,7 +143,24 @@ function headerProblem(
   return refused === undefined ? undefined : `doesn't take the header ${refused} from a function`;
 }
 
-function withParams(at: URL, params: ReadRequest["params"]): void {
+/** What is wrong with how it is written. For changes too, so a request does what it says it does. */
+function formProblem(
+  connection: Connection,
+  { method = "GET", json, headers }: ApiRequest,
+  at: URL,
+): string | undefined {
+  if (method === "GET" && json !== undefined) {
+    return "can't send a body with a GET";
+  }
+  return (
+    headerProblem(connection, headers) ??
+    (overrides(at.searchParams)
+      ? "doesn't take a request that names another method in its parameters"
+      : undefined)
+  );
+}
+
+function withParams(at: URL, params: ApiRequest["params"]): void {
   for (const [name, value] of Object.entries(params ?? {})) {
     for (const each of Array.isArray(value) ? value : [value]) {
       at.searchParams.append(name, String(each));
@@ -131,8 +168,14 @@ function withParams(at: URL, params: ReadRequest["params"]): void {
   }
 }
 
-/** The address to ask, or a refusal that says what the connection doesn't do. */
-export function checkedAddress(connection: Connection, request: ReadRequest): URL {
+export interface Checked {
+  readonly at: URL;
+  /** Whether it could change something in the tool. Never true of a connection that only reads. */
+  readonly change: boolean;
+}
+
+/** The address to ask and what asking does, or a refusal that says what the connection doesn't do. */
+export function checkedRequest(connection: Connection, request: ApiRequest): Checked {
   const refuse = (problem: string): CommandError =>
     new CommandError("forbidden", `The connection ${connection.id} ${problem}.`);
   const found = addressOf(connection, request.path);
@@ -141,14 +184,11 @@ export function checkedAddress(connection: Connection, request: ReadRequest): UR
   }
   const { at, under } = found;
   withParams(at, request.params);
+  const change = changeProblem(connection, request, under);
   const problem =
-    methodProblem(connection, request, under) ??
-    headerProblem(connection, request.headers) ??
-    (overrides(at.searchParams)
-      ? "only reads, so a request can't name another method in its parameters"
-      : undefined);
+    (connection.changes === true ? undefined : change) ?? formProblem(connection, request, at);
   if (problem !== undefined) {
     throw refuse(problem);
   }
-  return at;
+  return { at, change: change !== undefined };
 }

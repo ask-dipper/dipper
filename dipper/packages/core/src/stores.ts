@@ -5,6 +5,7 @@ import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
 import { withAlertRuns } from "./alerts/history.ts";
 import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
+import { memoryChanges, sqlChanges } from "./connections/changes.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
@@ -73,6 +74,7 @@ export function memoryStores(report: Report): OpenStores {
       passes: memoryPasses(),
       work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
+      outsideChanges: memoryChanges(),
       keychain: memoryKeychain(),
       customState: memoryCustomState(),
     },
@@ -128,6 +130,7 @@ async function sqlStores(
       passes: sqlPasses(sql),
       work: sqlWork(sql),
       mcpChoices: sqlMcpChoices(sql),
+      outsideChanges: sqlChanges(sql),
       keychain: sqlKeychain(sql),
       customState: sqlCustomState(sql),
     },

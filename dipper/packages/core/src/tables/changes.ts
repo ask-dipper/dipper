@@ -435,4 +435,12 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS alert text"],
   // Home's steps are done by what Dipper keeps, so nobody marks one (commands/home-steps.ts).
   ["DROP TABLE IF EXISTS home_offer"],
+  // What functions changed in other tools (concept/connections.md#the-record).
+  [
+    `CREATE TABLE IF NOT EXISTS outside_change (
+      seq bigserial PRIMARY KEY, id text NOT NULL UNIQUE, at timestamptz NOT NULL,
+      person text NOT NULL, function text NOT NULL, connection text NOT NULL,
+      request text NOT NULL, state text NOT NULL, status integer, answer text
+    )`,
+  ],
 ];

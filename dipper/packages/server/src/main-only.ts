@@ -118,7 +118,7 @@ export function mainOnlyContext({
 
 function connections(): NonNullable<Context["connections"]> {
   const use = onMain("connections");
-  return { list: use, save: use, remove: use, read: use };
+  return { list: use, get: use, save: use, share: use, remove: use, read: use, change: use };
 }
 
 function conversations(): NonNullable<Context["conversations"]> {

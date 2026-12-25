@@ -1,4 +1,4 @@
-// The outside APIs that functions read (concept/connections.md): each one's address, who saved its
+// The outside APIs that functions reach (concept/connections.md): each one's address, who saved its
 // key, and the form that saves one. A key goes from the field to the command, and never comes back.
 import type { ConnectionList, ConnectionView } from "@dipper/core/browser";
 import { PencilIcon, PlusIcon } from "lucide-react";
@@ -57,8 +57,8 @@ export function ApisSection(props: ApisProps): ReactNode {
       }
     >
       <p className="border-b px-5 py-3.5 text-body text-pretty text-fg-2">
-        Functions can read from these with a key they never see. Dipper refuses any request meant to
-        change something.
+        Functions can use these with a key they never see. A key for reading can’t change anything,
+        and one for making changes is a separate key.
       </p>
       <Loaded load={load} skeleton={<LoadingRows count={2} />}>
         {(value) => <Apis {...props} list={value} save={save} remove={remove} addRef={add} />}
@@ -102,7 +102,19 @@ function Apis({ list, ...props }: ListProps): ReactNode {
   );
 }
 
-function aboutText({ url, usedBy }: ConnectionView): string {
+/** Who may use one that makes changes. Anyone may use one that reads. */
+function doesText({ changes, users }: ConnectionView): string {
+  if (changes !== true) {
+    return "Reads";
+  }
+  const named = (users?.people.length ?? 0) + (users?.groups.length ?? 0);
+  return named === 0
+    ? "Makes changes, for developers and admins"
+    : `Makes changes, for developers, admins and ${String(named)} named by an admin`;
+}
+
+function aboutText(connection: ConnectionView): string {
+  const { url, usedBy } = connection;
   const [first] = usedBy;
   const users =
     first === undefined
@@ -110,7 +122,7 @@ function aboutText({ url, usedBy }: ConnectionView): string {
       : usedBy.length === 1
         ? `Used by ${first}`
         : `Used by ${String(usedBy.length)} functions`;
-  return `${hostOf(url)} · ${users}`;
+  return `${hostOf(url)} · ${doesText(connection)} · ${users}`;
 }
 
 interface ApiRowProps extends Omit<ListProps, "list"> {

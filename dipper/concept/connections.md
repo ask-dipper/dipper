@@ -1,6 +1,6 @@
 # Connections
 
-A connection is a saved key and the address it may be used at. [Functions](functions.md) read from the outside API there without ever seeing the key: "what did each campaign spend this week?" can come straight from the ad tool, today, with no load to build first.
+A connection is a saved key and the address it may be used at. [Functions](functions.md) use the outside API there without ever seeing the key: "what did each campaign spend this week?" can come straight from the ad tool, today, with no load to build first, and "pause the ones that lose money" can go back to it. Each connection is for one or the other: reading, or making changes.
 
 - **A connection is for asking.** A [load](connectors.md) keeps a table in the warehouse up to date. A connection answers a function once, and nothing is kept but what the function returns.
 - **It isn't an [MCP server](mcp-servers.md).** There the chat picks from a service's own tools, one call at a time. Here saved code calls the service's API, so it does the same thing on every run.
@@ -21,9 +21,9 @@ def run(days: int):
 ```
 
 - **`dipper.http("ads")`** gives `get` and `post`. Each answer has a `status`, `ok`, `headers`, `text`, and `json()`, as in a [custom pipe's code](connectors.md#the-draft). `get` takes a path under the connection's address, or a next page's whole address.
-- **The run still has no network.** A request is a `connection.read` call over the [sandbox's](sandbox.md#security) pipe. Dipper checks it, adds the key, sends it through the stack's Smokescreen, and hands back the answer with the key taken out, in the forms an API might repeat it in: as it is, in JSON, in an address, and in Base64.
+- **The run still has no network.** A request is a `connection.request` call over the [sandbox's](sandbox.md#security) pipe. Dipper checks it, adds the key, sends it through the stack's Smokescreen, and hands back the answer with the key taken out, in the forms an API might repeat it in: as it is, in JSON, in an address, and in Base64.
 - **Only a function people published.** The connection's ID is written out in the source, so the question before a publish names each connection the function reads, and `connection.list` says which functions use one. A script in chat can't use a connection, and neither can an app's own function. A developer or an admin can run their draft of one to try it.
-- **Or a look, in chat.** A developer or an admin can ask "what do our email lists look like?", and the chat makes the request with `connection.read` and shows what came back. Nothing is saved, and it can only read. The chat gets at most 20,000 characters of an answer, with contact details [blanked out](privacy-and-retention.md#what-reaches-an-ai-model) for someone who may not see them. Nobody else can look this way, since outside data has none of the access rules the warehouse's tables have.
+- **Or a look, in chat.** A developer or an admin can ask "what do our email lists look like?", and the chat makes the request with `connection.request` and shows what came back. Nothing is saved, and it can only read. The chat gets at most 20,000 characters of an answer, with contact details [blanked out](privacy-and-retention.md#what-reaches-an-ai-model) for someone who may not see them. Nobody else can look this way, since outside data has none of the access rules the warehouse's tables have.
 - **Anyone who may run the function gets what it returns.** The outside API sees the key, not the person, so it can't hold anything back from one of them. Whoever publishes the function decides what it returns.
 - **Limits.** Dipper waits up to 30 seconds for an answer. Requests count as the run's [command calls](sandbox.md#security). A redirect isn't followed, since the key would go along. A request that fails isn't sent again by itself.
 - **A function that reads always runs.** An equal run doesn't get the earlier result, since the API may have a new answer.
@@ -31,17 +31,53 @@ def run(days: int):
 
 ## What a reading key can do
 
-**A key saved for reading can't make a change through Dipper.** Every connection is one for reading today. So nobody who can run a function, or write one, can use its key to change something in the tool.
+**A key saved for reading can't make a change through Dipper.** So nobody who can run a function, or write one, can use its key to change something in the tool.
 
-- **GET, and nothing else.** A `POST` goes only to a path that whoever saved the connection listed as only reading, such as a search or a report. No other method exists.
+- **GET, and nothing else.** A `POST` goes only to a path that whoever saved the connection listed as only reading, such as a search or a report. Every other request is refused.
 - **No way around it.** Dipper refuses a request that names another method in its headers, its parameters, or its body, as some APIs allow, and one that asks a GraphQL API for a mutation.
 - **Only at its own address.** A request outside the saved address is refused, `..` included. The key goes in the header it was saved for, and a function can't set that header.
 - **The tool's own limit comes first.** Dipper can't know that an API keeps its GETs harmless. The form asks for a key that is read-only in the tool too.
 
+## Making changes
+
+"Turn off spend for anything under 2x ROAS" needs a key that can change something. That is a connection of its own, with a key of its own, and **a connection never switches** from one kind to the other.
+
+```python
+"""Pauses each ad that earned less than it should for what it cost."""
+
+import dipper
+
+
+def run(roas: float):
+    ads = dipper.http("meta-ads")
+    rows = ads.get("/ads").json()["data"]
+    for ad in rows:
+        if ad["sales"] < roas * ad["spend"]:
+            ads.patch(f"/ads/{ad['id']}", json={"status": "PAUSED"})
+```
+
+- **A change waits until the function has ended.** Through such a connection a `GET` is answered at once, as is a `POST` to a path listed as only reading. Any other `POST`, `PUT`, `PATCH`, or `DELETE` isn't sent: Dipper keeps it in order and gives the function nothing back, so a function works out every change from what it read first. One that fails halfway changes nothing.
+- **`function.run` lists the changes and makes none.** The list is written from the requests themselves, never from what the function or an AI model says of them. A long list inside a request is given as how many it holds.
+- **`function.apply` makes them, after a person's yes to that very list.** It runs the function again, and sends nothing when the code or the list is different by then. The question shows every change, in every [approval mode](commands.md), and never shares a card with another.
+- **A limit.** A run that asks for more than its limit makes none of them: 25 unless the call says, and at most 50.
+- **Not on old data.** When the tables a function was given are complete only up to a time more than 48 hours ago, or the hours the call says, nothing is sent. What a function reads for itself has no known time, so it checks that itself.
+- **Each change is sent once.** A tool that refuses one doesn't stop the rest. One that asks to slow down does, and the result says how many weren't sent. When a tool never answers, or answers that it failed, the change may have happened: Dipper sends none of the rest, never sends it again by itself, and asks the person to look in the tool.
+- **On a schedule,** a [routine without AI](routines.md#a-routine-without-ai) runs `function.apply`.
+
+**Who may use one:** developers and admins, and the people and groups an admin names with `connection.share`. Being able to run a function isn't enough, since the function would change something as the company. Dipper checks at each run, in a routine as its owner, so taking someone off the list stops their routines too.
+
+**Customers' contact details** go out only from the run of someone who [may see them](privacy-and-retention.md#what-reaches-an-ai-model). For anyone else a function gets them blanked out, and Dipper refuses to send what it blanked out.
+
+Claude and ChatGPT can't make changes this way, since Dipper can't see what the person was asked there.
+
+### The record
+
+Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. They are kept for [365 days](privacy-and-retention.md).
+
 ## Saving one
 
 - **Developers and admins** save, change, and remove connections, in Settings → AI and API keys ([settings](settings.md#workspace)) or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. Never in chat, through MCP, in a script, or with an API token.
-- **What is saved:** a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), the paths where a `POST` only reads, and the key.
+- **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.
 
@@ -57,11 +93,14 @@ Connections and what people save for [MCP servers](mcp-servers.md#sign-ins-and-k
 
 | Command | Who | What it does |
 |---|---|---|
-| `connection.list` | Editors and admins | Each connection's address, who saved it, and the functions that use it |
+| `connection.list` | Editors and admins | Each connection's address, what it is for, who may use it, who saved it, and the functions that use it |
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
-| `connection.read` | A published function's run, and developers and admins, in chat too | One request that reads |
+| `connection.share` | Admins | Names the people and groups who may use one that makes changes |
+| `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads. A function's change waits |
+| `connection.changes` | Developers and admins | What functions changed in other tools |
+| `function.apply` | Whoever may use the connection | Runs a function and makes the changes it asked for |
 
 ## Later
 
-- **Changes.** A separate kind of connection, with its own key and a list of who may use it. A function's changes wait until it ends, and Dipper then makes each one once, within a limit, after showing them. A connection never switches from reading to changes.
 - **AI providers' keys** move into the keychain too.
+- **Files and forms.** A request's body is JSON.
