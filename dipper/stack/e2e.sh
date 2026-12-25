@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
 # Run Dipper's commands against a disposable, local Dipper Connectors DuckLake and a synthetic HTTPS API.
+# With --motherduck, the warehouse is a disposable MotherDuck database instead (docs/motherduck-check.md).
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 bucket=false
+token_file=
 keep=false
 args=(scripts/e2e/main.ts)
 while (($#)); do
   case $1 in
     --bucket) bucket=true; shift ;;
     --keep) keep=true; shift ;;
+    --motherduck)
+      if (($# < 2)); then echo "$1 needs the file that holds the token." >&2; exit 2; fi
+      token_file=$2; shift 2 ;;
     --path|--timeout-minutes)
       if (($# < 2)); then echo "$1 needs a value." >&2; exit 2; fi
       args+=("$1" "$2"); shift 2 ;;
     --help|-h)
-      echo 'Usage: pnpm e2e [--bucket] [--path petstore|shopify|history-trim] [--timeout-minutes N] [--keep]'
+      echo 'Usage: pnpm e2e [--bucket] [--motherduck TOKEN_FILE] [--path petstore|shopify|history-trim] [--timeout-minutes N] [--keep]'
       exit 0 ;;
     *) echo "Unknown end-to-end argument: $1" >&2; exit 2 ;;
   esac
@@ -30,11 +35,37 @@ fi
 connectors=$(dirname "$root")/connectors
 
 if [[ $bucket == true ]]; then
-  if [[ $keep == true || ${#args[@]} != 1 ]]; then
+  if [[ $keep == true || -n $token_file || ${#args[@]} != 1 ]]; then
     echo 'Run --bucket on its own.' >&2
     exit 2
   fi
   exec "${clean[@]}" bash "$root/stack/e2e-bucket.sh"
+fi
+
+warehouse=ducklake
+catalog=lake
+writer_token=
+reader_token=
+if [[ -n $token_file ]]; then
+  # shellcheck source=stack/private-settings.sh
+  source "$root/stack/private-settings.sh"
+  take_token() {
+    case $1 in
+      motherduck_token|MOTHERDUCK_TOKEN) writer_token=$2 ;;
+      motherduck_read_token|MOTHERDUCK_READ_TOKEN) reader_token=$2 ;;
+    esac
+  }
+  each_private_setting "$token_file" take_token || exit 2
+  if [[ -z $writer_token ]]; then
+    echo "$token_file needs a motherduck_token= line (docs/motherduck-check.md)." >&2
+    exit 2
+  fi
+  warehouse=motherduck
+  catalog=dipper_e2e_$("${clean[@]}" openssl rand -hex 8)
+  if [[ -z $reader_token ]]; then
+    echo 'No motherduck_read_token= line: Cube reads with the writing token, so this run does not check a read scaling token.'
+    reader_token=$writer_token
+  fi
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXXXX")
@@ -47,6 +78,10 @@ cube_project=$project-cube
 compose=$connectors/deploy/compose
 printf 'End-to-end files: %s\n' "$work"
 
+overlays=(-f "$compose/compose.yaml" -f "$compose/host.yaml" -f "$compose/$warehouse.yaml"
+  -f "$compose/rehearsal.yaml" -f "$root/stack/e2e/connectors.compose.yaml")
+[[ $warehouse == ducklake ]] || overlays+=(-f "$root/stack/e2e/motherduck.compose.yaml")
+
 platform() {
   "${clean[@]}" \
     ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$platform_project" CLIENT_DIR="$client" \
@@ -55,28 +90,40 @@ platform() {
     DAGSTER_POSTGRES_PASSWORD="$dagster_password" DAGSTER_PORT=0 \
     DUCKLAKE_CATALOG_PASSWORD_HOST_PATH="$work/catalog-password" \
     DUCKLAKE_READER_PASSWORD_HOST_PATH="$work/reader-password" \
+    MOTHERDUCK_DATABASE="$catalog" MOTHERDUCK_TOKEN_HOST_PATH="$work/motherduck-token" \
     INGESTION_IMAGE="$platform_project-ingestion:local" \
     TRANSFORMATIONS_IMAGE="$platform_project-transformations:local" \
     REHEARSAL_TLS_DIR="$work/tls" REHEARSAL_FIXTURE_IMAGE="$platform_project-ingestion:local" \
     python3 "$connectors/scripts/run_context.py" --env-file /dev/null -p "$platform_project" \
-    -f "$compose/compose.yaml" -f "$compose/host.yaml" -f "$compose/ducklake.yaml" \
-    -f "$compose/rehearsal.yaml" -f "$root/stack/e2e/connectors.compose.yaml" -- "$@"
+    "${overlays[@]}" -- "$@"
 }
+
+lake=(-f "$root/stack/lake.compose.yaml")
+[[ $warehouse == ducklake ]] || lake=()
 
 cube() {
   "${clean[@]}" DIPPER_CLIENT_DIR="$client" DIPPER_DATA_DIR="$work" DIPPER_CUBE_PORT=0 \
     DIPPER_LAKE_VOLUME="${platform_project}_lake" DIPPER_LAKE_NETWORK="${platform_project}_network" \
     bash "$root/stack/cube-settings.sh" docker compose --env-file /dev/null -p "$cube_project" \
-    -f "$root/compose.yaml" -f - -f "$root/stack/lake.compose.yaml" "$@"
+    -f "$root/compose.yaml" -f - ${lake[@]+"${lake[@]}"} "$@"
+}
+
+# Only this container and Dipper Connectors' own see the writing token, as a mounted file.
+motherduck() {
+  "${clean[@]}" docker run --rm --interactive --entrypoint python \
+    --mount "type=bind,source=$work/motherduck-token,target=/run/secrets/motherduck_token,readonly" \
+    "$platform_project-ingestion:local" - "$1" "$catalog" <"$root/stack/e2e/motherduck.py"
 }
 
 platform_started=false
 cube_started=false
+database_started=false
 cleanup() {
   local status=$? cleanup_status=0
   trap - EXIT
   if [[ $keep == true ]]; then
     printf 'Kept local Compose projects %s and %s.\n' "$platform_project" "$cube_project"
+    [[ $database_started == false ]] || printf 'Kept the MotherDuck database %s.\n' "$catalog"
     exit "$status"
   fi
   if [[ $cube_started == true ]]; then
@@ -93,6 +140,10 @@ cleanup() {
       "${clean[@]}" docker container rm -f "$id" >/dev/null || cleanup_status=1
     done
     platform down --volumes --remove-orphans || cleanup_status=1
+    if [[ $database_started == true ]] && ! motherduck drop; then
+      echo "Cleanup failed. In MotherDuck, run DROP DATABASE $catalog;" >&2
+      cleanup_status=1
+    fi
     for service in ingestion transformations toolkit control-plane; do
       image=$platform_project-$service:local
       if "${clean[@]}" docker image inspect "$image" >/dev/null 2>&1; then
@@ -100,6 +151,7 @@ cleanup() {
       fi
     done
   fi
+  if [[ $warehouse == motherduck ]]; then rm -f -- "$work/motherduck-token" "$client/.env"; fi
   if ((status != 0)); then exit "$status"; fi
   exit "$cleanup_status"
 }
@@ -114,7 +166,23 @@ mkdir -p "$sources" "$work/private" "$work/input" "$work/cube-drafts" "$work/tls
 (
   umask 022
   cp -R "$root/stack/e2e/client" "$client"
-  cp "$root/fixtures/client/cube.js" "$client/cube.js"
+  if [[ $warehouse == ducklake ]]; then
+    cp "$root/fixtures/client/cube.js" "$client/cube.js"
+  else
+    # As `pnpm client:new --warehouse motherduck` writes it.
+    cat >"$client/cube.js" <<'JS'
+const dipper = require("/stack/cube/dipper.js");
+module.exports = {
+  contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
+  ...dipper({ model: "/cube/conf/model" }),
+  driverFactory: () => dipper.motherDuckDriver(process.env),
+};
+JS
+    for file in client.yaml model/cubes/trim-orders.yml; do
+      sed -e "s/^warehouse: ducklake$/warehouse: $warehouse/" -e "s/sql_table: lake\./sql_table: $catalog./" \
+        "$root/stack/e2e/client/$file" >"$client/$file"
+    done
+  fi
 )
 printf '{}\n' >"$work/input/e2e_petstore.json"
 # Generated for this run only. Writers and readers never share the same login.
@@ -127,12 +195,18 @@ printf '%s\n' "$reader_password" >"$work/reader-password"
   -addext subjectAltName=DNS:petstore.e2e.test,DNS:fixture.myshopify.com \
   -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>"$work/certificate.log"
 # The containers read the mounted certificate and database password files as non-root.
-chmod 644 "$work/catalog-password" "$work/reader-password" "$work/tls/server.crt"
+printf '%s\n' "$writer_token" >"$work/motherduck-token"
+chmod 644 "$work/motherduck-token" "$work/catalog-password" "$work/reader-password" "$work/tls/server.crt"
 {
   printf 'CUBEJS_API_SECRET=%s\n' "$cube_secret"
-  printf 'CUBEJS_DB_TYPE=duckdb\nCUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres\n'
-  printf 'PGHOST=e2e-lake-catalog\nPGPORT=5432\nPGDATABASE=ducklake\nPGUSER=ducklake_reader\n'
-  printf 'PGPASSWORD=%s\n' "$reader_password"
+  if [[ $warehouse == ducklake ]]; then
+    printf 'CUBEJS_DB_TYPE=duckdb\nCUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres\n'
+    printf 'PGHOST=e2e-lake-catalog\nPGPORT=5432\nPGDATABASE=ducklake\nPGUSER=ducklake_reader\n'
+    printf 'PGPASSWORD=%s\n' "$reader_password"
+  else
+    printf 'CUBEJS_DB_TYPE=duckdb\nCUBEJS_DB_DUCKDB_EXTENSIONS=motherduck\nCUBEJS_DB_NAME=%s\n' "$catalog"
+    printf 'CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=%s\n' "$reader_token"
+  fi
 } >"$client/.env"
 umask 022
 "${clean[@]}" git -C "$client" init --quiet --initial-branch=main
@@ -184,9 +258,19 @@ if [[ $(uname -s) == Darwin ]]; then
   chgrp "$(id -g)" "$sources"
   chmod 2750 "$sources"
 fi
+if [[ $warehouse == motherduck ]]; then
+  # The image's public certificates, and the fixture's own.
+  "${offline[@]}" --entrypoint python "$image" -c 'import certifi; print(certifi.contents())' |
+    cat - "$work/tls/server.crt" >"$work/tls/trusted.crt"
+  chmod 644 "$work/tls/trusted.crt"
+  database_started=true
+  motherduck create
+fi
 platform up --detach --wait --wait-timeout 240
 # This current snapshot is unrelated to the Shopify fixture. The trim must leave it alone.
-platform exec -T ingestion python - <"$root/stack/e2e/snapshot.py"
+if [[ $warehouse == ducklake ]]; then
+  platform exec -T ingestion python - <"$root/stack/e2e/snapshot.py"
+fi
 cube_started=true
 cube up --detach --wait --wait-timeout 150 cube
 dagster_address=$(address platform port webserver 3000)
@@ -194,5 +278,10 @@ cube_address=$(address cube port cube 4000)
 "${clean[@]}" DIPPER_REPO="$client" DIPPER_DATA_DIR="$work" \
   DIPPER_CUBE_URL="http://$cube_address/cubejs-api/v1" DIPPER_CUBE_SECRET="$cube_secret" \
   DIPPER_DAGSTER_URL="http://$dagster_address" DIPPER_CONNECTORS_CONTRACT="$connectors/contract.json" \
-  DIPPER_SOURCE_SETTINGS_DIR="$sources" CUBEJS_DB_TYPE=duckdb CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres \
+  DIPPER_SOURCE_SETTINGS_DIR="$sources" CUBEJS_DB_TYPE=duckdb CUBEJS_DB_NAME="$catalog" \
+  CUBEJS_DB_DUCKDB_EXTENSIONS="$([[ $warehouse == ducklake ]] && echo ducklake,postgres || echo motherduck)" \
   pnpm --dir "$root" exec node "${args[@]}" --report "$work/report.md"
+if [[ $warehouse == motherduck ]]; then
+  motherduck expire
+  echo 'MotherDuck read an earlier snapshot, and expired the old ones without changing the current rows.'
+fi

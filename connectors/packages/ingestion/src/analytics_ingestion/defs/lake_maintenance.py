@@ -1,7 +1,7 @@
 """Expire a DuckLake's old snapshots and delete the files nothing reads, nightly
-(ADR 0078).
+(ADR 0078, ADR 0105).
 
-On a DuckLake client in development or production, the job
+On a DuckLake or MotherDuck client in development or production, the job
 ``lake_maintenance`` runs ``kit.lake_maintenance.maintain`` with the
 ``ducklake.time_travel_days`` client.yaml sets, and reports how many snapshots
 expired and how many files it deleted. ``lake_maintenance_schedule`` starts it
@@ -30,6 +30,7 @@ from analytics_ingestion.kit.dagster import (
 )
 from analytics_ingestion.kit.lake_maintenance import (
     VACUUM_FULL_MIN_SNAPSHOTS,
+    Keep,
     Vacuumed,
     maintain,
     settle_period,
@@ -77,7 +78,9 @@ def settle_for(context: dg.OpExecutionContext) -> timedelta:
 def _days(env: Mapping[str, str]) -> int:
     settings = load(env).ducklake
     if settings is None:
-        raise dg.Failure("client.yaml no longer names a DuckLake warehouse")
+        raise dg.Failure(
+            "client.yaml no longer names a DuckLake or MotherDuck warehouse"
+        )
     return settings.time_travel_days
 
 
@@ -89,7 +92,9 @@ def maintain_lake(context: dg.OpExecutionContext) -> dg.Output[None]:
     days = _days(os.environ)
     settle = settle_for(context)
     lake = target(os.environ, JOB_NAME)
-    done = maintain(lake.destination(), days, datetime.now(UTC), settle)
+    done = maintain(
+        lake.destination(), Keep(days, settle), datetime.now(UTC), lake.catalog
+    )
     vacuumed = (
         vacuum_ducklake(
             lake.warehouse, full=done.snapshots >= VACUUM_FULL_MIN_SNAPSHOTS
@@ -153,7 +158,7 @@ def _evaluate(
 
 
 def build_definitions(config: ClientConfig, env: Mapping[str, str]) -> dg.Definitions:
-    """The job and its nightly schedule, on a DuckLake client's lake only."""
+    """The job and its nightly schedule, on a DuckLake or MotherDuck client only."""
     if config.ducklake is None or env.get("ANALYTICS_ENVIRONMENT") not in (
         LAKE_ENVIRONMENTS
     ):

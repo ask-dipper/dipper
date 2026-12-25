@@ -67,13 +67,16 @@ def dbt(reader: Reader) -> Dbt:
 
 
 def ducklake(parent: Reader, warehouse: str) -> DuckLakeSettings | None:
-    """The ``ducklake`` block of ``parent``: its default on a DuckLake, and
-    None on another warehouse, which may not set it."""
+    """The ``ducklake`` block of ``parent``: its default on a DuckLake, the
+    client's own or MotherDuck's (ADR 0105), and None on another warehouse,
+    which may not set it."""
     reader = parent.child("ducklake")
     reader.only(*PLATFORM_SETTINGS["ducklake"])
     days = reader.integer("time_travel_days", DEFAULT_TIME_TRAVEL_DAYS, minimum=1)
-    if warehouse == "ducklake":
+    if warehouse in ("ducklake", "motherduck"):
         return DuckLakeSettings(days)
     if parent.has("ducklake"):
-        raise parent.error("is a setting of warehouse: ducklake only", "ducklake")
+        raise parent.error(
+            "is a setting of warehouse: ducklake or motherduck only", "ducklake"
+        )
     return None

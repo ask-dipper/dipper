@@ -7,6 +7,9 @@ Date: 2026-12-19
 Accepted by the owner on 2026-12-19 for ask-dipper/pipelines#487. Amends
 [0038](0038-serve-each-client-from-ducklake-or-snowflake.md), which removed
 MotherDuck from the toolkit: DuckLake stays the default and Snowflake stays.
+Amended by
+[0105](0105-keep-a-motherduck-lake-as-the-brands-own.md), which runs the lake's
+retention, compaction and history trims on MotherDuck.
 Nothing here is built.
 
 ## Context

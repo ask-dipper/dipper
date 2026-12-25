@@ -115,6 +115,7 @@ rules for implementing those choices.
 | 0102 | [Retry a run only where its job opts in](0102-retry-a-run-only-where-its-job-opts-in.md) | Accepted |
 | 0103 | [Confirm an emptied source table through a reviewed job](0103-confirm-an-emptied-source-table-through-a-reviewed-job.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
+| 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside DuckLake and Snowflake |
 
 ## Convention
 

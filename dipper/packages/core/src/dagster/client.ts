@@ -74,7 +74,8 @@ async function fetchGraphQL<T extends TSchema>(
   return data;
 }
 
-function askAt(url: string): Ask {
+/** How to ask the Dagster at `url` a question. */
+export function dagsterAsk(url: string): Ask {
   return async (question, schema) => fetchGraphQL(url, question, schema);
 }
 
@@ -152,7 +153,7 @@ function drops(ask: Ask): Drops {
 
 /** Dipper Connectors' jobs on the Dagster at `url` that trim a source's history. */
 export function dagsterTrims(url: string): HistoryTrims {
-  const ask = askAt(url);
+  const ask = dagsterAsk(url);
   return {
     finishedTrimApplies: (signal) => finishedTrimApplies(ask, signal),
     trimRevisions: async (id, signal) => trimRevisions(ask, id, signal),
@@ -178,12 +179,12 @@ export function dagsterTrims(url: string): HistoryTrims {
 
 /** Every run in flight on the Dagster at `url`, one run by id, and cancelling one. */
 export function dagsterRuns(url: string): Runs {
-  return runsThrough(askAt(url));
+  return runsThrough(dagsterAsk(url));
 }
 
 /** Every job, schedule, sensor, and asset the Dagster at `url` lists. */
 export function dagsterReads(url: string): DagsterReads {
-  return readsThrough(askAt(url));
+  return readsThrough(dagsterAsk(url));
 }
 
 /**
@@ -215,7 +216,7 @@ export interface DagsterPorts {
 
 /** Every Dagster port for a stack whose Dagster webserver is at `url`. */
 export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
-  const ask = askAt(url);
+  const ask = dagsterAsk(url);
   return {
     lakeMoves: lakeMovesThrough(ask),
     loads: loadsThrough(ask, readJobs),

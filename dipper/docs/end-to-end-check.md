@@ -1,12 +1,12 @@
 # End-to-end check
 
-`pnpm e2e` runs Dipper with [its standard connector library](../../connectors/README.md) in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. The separate [Snowflake drill](snowflake-check.md) uses dedicated development infrastructure only.
+`pnpm e2e` runs Dipper with [its standard connector library](../../connectors/README.md) in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. The separate [Snowflake drill](snowflake-check.md) uses dedicated development infrastructure only, and [`--motherduck`](motherduck-check.md) runs this same check on a disposable MotherDuck database.
 
 ## What it checks
 
 - **A custom pipe.** Draft a pipe for the local Petstore fixture, enter its made-up key, test and publish the pipe, and load two synthetic records. Turn on its schedule, preview and apply a four-hour weekday calendar at :17, verify the cron in Dagster, undo it, change its regular cadence, and turn it off. Check and publish a staging model and a mart in dbt, publish a cube, and confirm that Cube counts exactly two pets. Then remove it all, in the order the agent follows: the cube, both models, with Dipper Connectors' `dbt_model_drop` deleting their tables, the pipe, whose load leaves Dagster, the data it loaded, which Dipper Connectors' `source_drop` deletes, and its key.
 - **The source library.** Confirm Dipper lists Shopify orders without credentials and with no Shopify load enabled. It does not contact Shopify.
-- **Trim Shopify order history.** Load three made-up orders from the Shopify HTTPS fixture of Dipper Connectors' own rehearsals (`rehearsal.yaml` in its Compose files) on the private Docker network. An order placed in 2025 but updated in 2026 must disappear. The two 2026 days keep their exact Cube counts. Check that the trim logs the removed order and its detail, links a reporting build, and does not change dbt or Cube definitions.
+- **Trim Shopify order history.** Load three made-up orders from the Shopify HTTPS fixture of Dipper Connectors' own rehearsals (`rehearsal.yaml` in its Compose files) on the private Docker network. An order placed in 2025 but updated in 2026 must disappear. The two 2026 days keep their exact Cube counts. Check that the trim logs the removed order and its detail, links a reporting build, and does not change dbt or Cube definitions. Then run the nightly `lake_compaction` and `lake_maintenance` jobs, and check that the numbers stay.
 
 The scratch developer submits made-up keys through the web API using an in-memory sign-in and a locally captured email link. Other steps run Dipper CLI commands as people in the scratch repo. A path stops at its first failed step. The check does not cover the browser UI, chat, live provider behavior, or Snowflake.
 
@@ -19,6 +19,7 @@ pnpm e2e                  # all paths
 pnpm e2e --path petstore      # just the custom pipe
 pnpm e2e --path history-trim  # just Shopify history trim
 pnpm e2e --bucket         # bucket-backed reader at a pinned Dipper Connectors release
+pnpm e2e --motherduck <token file>  # the same paths on MotherDuck
 pnpm e2e --keep           # leave this run's local stacks up for inspection
 ```
 

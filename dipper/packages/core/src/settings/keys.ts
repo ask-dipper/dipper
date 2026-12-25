@@ -206,7 +206,7 @@ export const SAID: Readonly<Record<string, Said>> = {
   },
   "ducklake.time_travel_days": {
     about:
-      "How many days of snapshots a DuckLake keeps for time travel. Lowering it deletes the older ones for good at the next nightly maintenance.",
+      "How many days of snapshots a DuckLake or MotherDuck keeps for time travel. Lowering it deletes the older ones for good at the next nightly maintenance.",
     by: "developer",
     unset: 7,
   },

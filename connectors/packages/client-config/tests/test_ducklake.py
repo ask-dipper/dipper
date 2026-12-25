@@ -37,7 +37,7 @@ def test_a_snowflake_client_has_no_lake_settings() -> None:
         ),
         (
             SNOWFLAKE + "ducklake: {time_travel_days: 7}\n",
-            r"ducklake is a setting of warehouse: ducklake only",
+            r"ducklake is a setting of warehouse: ducklake or motherduck only",
         ),
     ],
 )

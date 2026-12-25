@@ -92,20 +92,21 @@ pipes:
   code location's `dbt_build_after_loads` sensor, which builds the client's
   dbt project once loads have changed raw data. See
   [building after loads](../../transformations/README.md#building-after-loads).
-- **Lake history and compaction.** On `warehouse: ducklake`,
+- **Lake history and compaction.** On `warehouse: ducklake` or `motherduck`,
   `ducklake.time_travel_days` (default 7) is how many days of snapshots the
   lake keeps. In development and production, `lake_maintenance` runs every
   night from the start on `lake_maintenance_schedule` in the 1:00 hour of the
   reporting time zone: it expires older snapshots in bounded batches, deletes
   files only expired snapshots read and orphaned files once they pass the
-  settle period, and vacuums the Postgres catalog tables. It never runs beside
+  settle period, and on DuckLake vacuums the Postgres catalog tables. It never runs beside
   a dbt build. One hour later, `lake_compaction_schedule` queues one
   `lake_compaction` run per idle enabled source or pipe under that source's
   exclusive-resource tag to flush inlined data, rewrite delete files, and merge
   adjacent Parquet files without racing loads
   ([ADR 0078](../../../docs/adrs/0078-keep-a-week-of-ducklake-history.md),
-  [ADR 0090](../../../docs/adrs/0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md)).
-  Another warehouse refuses the `ducklake` block.
+  [ADR 0090](../../../docs/adrs/0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md),
+  [ADR 0105](../../../docs/adrs/0105-keep-a-motherduck-lake-as-the-brands-own.md)).
+  Snowflake refuses the `ducklake` block.
 
 `dg check defs` and `tests/test_definitions.py` load `tests/client.yaml`,
 which lists the sources whose definitions load without credential files.
