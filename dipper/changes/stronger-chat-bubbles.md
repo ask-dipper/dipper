@@ -1,1 +1,0 @@
-- Your own messages in chat show more of your accent color, in light and dark mode. Upgrade step: none.

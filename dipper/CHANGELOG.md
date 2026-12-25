@@ -7,6 +7,251 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.12.0
+
+- Breaking: Chat handles reasoning automatically and no longer requests priority service. Upgrade step: Remove `speed` and `thinking` from `conversation.create` calls. Use `conversation.set` only for approvals. Stop reading speed and thinking choices from conversation replies. You can remove `DIPPER_ULTRAFAST`.
+- Breaking: `skill.reference` is gone. It gave a setup plugin's standard dbt models and cubes, and Dipper has shipped no such plugin since `shopify-sales` was retired, so it answered `not_found` for every skill. `source.remove` still refuses to turn off a source that the Shopify sales models use. Upgrade step: remove `skill.reference` from scripts, and ask Dipper to build the tables you need.
+- Breaking: Claude and ChatGPT no longer have `load.history.preview` on the analyst profile. It sizes a history load, which only the developer profile can start. Chat, the CLI and the developer profile keep it. Upgrade step: connect with the developer profile to size a history load over MCP.
+- Breaking: edits and undo must keep at least one window enabled on a source audit with custom windows. An empty audit calendar can prevent all sources from loading. Upgrade step: update Dipper first, keeping the previous Connectors version running. In the client folder, set `version` to the candidate image tag and find the exact setting with `docker run --rm --network none -v "$PWD/client.yaml:/etc/analytics/client.yaml:ro" --entrypoint analytics-client-config "analytics-ingestion:$version" check /etc/analytics/client.yaml`. In Dipper, enable a window or restore regular timing on each affected audit, repeating the check until it passes. Then upgrade Connectors. `pnpm client:restart` checks the candidate version before replacing the running stack. It cannot protect a live `nightly` tag already replaced by a release build. When a location fails, `load.list` reports `failedLocations` alongside the available loads.
+- Breaking: `source.add` and `source.schedule.add` no longer take `start`, which had no effect because no schedule has a start. The example settings for a BigQuery table are now ones it takes. Upgrade step: remove `start` from scripts, and give `historyStart` to say where history starts.
+- Breaking: publishing a custom app that has saved checks now needs a run of them on the draft's exact version. Choose **Run checks** in Review, ask Dipper, or run `app.custom.test`, which replays `tests/*.interaction.json` and runs `tests/*.test.ts` in an isolated browser page. Review shows when they ran and what failed. A failed check blocks publishing. One that failed on live data or couldn't run asks you to accept it first (`acknowledge` in `app.publish`). Review also names saved checks a draft removed or edited. Upgrade step: scripts that publish a custom app with files under `tests/` run `app.custom.test` first, and test files import `test` and `expect` from `@dipper/app-test`.
+- Breaking: the desktop replaces Home for everyone. Arrange shortcuts, folders and widgets in the app, through chat or from the CLI. Open apps and hubs in windows. An admin can save a starting layout for the team. A dashboard can use one KPI’s `homeBadge` label to show a count of work waiting. `app.recent` can include hubs with `hubs: true`, and `conversation.list` can include a short `preview` of an unread reply. Upgrade step: update the server and CLI together. Restart the server or run `stack.migrate` before standalone CLI use. The upgrade moves saved pins, numbers and dates into personal layouts and removes the old tables.
+- Breaking: admins can turn AI chat off for the whole workspace and on again, with a switch in **Settings → AI and API keys** or the new `enabled` field of `ai.models.set`. While it is off, nobody can ask, and routines and app summaries pause. Conversations, models, keys and limits are kept. In `ai.settings.get`, `chat` is now `not_set_up` when nobody has chosen a model, and `off` means an admin turned chat off. Upgrade step: update scripts that read `chat: "off"` as not set up.
+- Breaking: `app.create` with `document: true` starts a document with no blocks, where it used to add an empty text block named `b1`. When two people start typing in the same new document at once, both now keep their words, and clearing a document leaves no block either. Upgrade step: in scripts that write to `b1` after creating a document, use `document.block.add` instead of `document.block.update`. Documents you already have don't change.
+- Breaking: Dipper’s standard library is now called Dipper Connectors. `stack.get` returns `connectors` instead of `pipelines`. Upgrade step: Update callers and follow [the connector rename checklist](docs/new-client.md#move-to-dipper-connectors) to move host settings to `connectors/connectors.env` and rename `DIPPER_PIPELINES_CONTRACT` and `DIPPER_PIPELINES_CHANGELOG` to `DIPPER_CONNECTORS_CONTRACT` and `DIPPER_CONNECTORS_CHANGELOG`. Keep the numbered `TOOLKIT_VERSION` pin. Rebuild nightly images from `connectors-nightly`.
+- Breaking: `source.key.set`, `ai.key.set` and `mcp.secret.set` refuse secrets in command arguments. They prompt without displaying the secret and show its destination before saving. Upgrade step: pass the full input to scripts with `--input-file <path>` or `--input-file -`.
+- Breaking: apps need a current approval to use their tokens. Removing someone through `access.edit` or reconciling access with `access.list` ends their sign-ins, tokens and connected apps. The result reports when it couldn't. Direct Better Auth routes for changing names, managing sessions and deleting consents are off. Upgrade step: use the person, session and connection commands instead. Reconnect apps with no stored approval.
+- Breaking: a new or changed metric, segment, dimension or geography join is refused when it reads a column nobody has said is personal data or not. Before, a cube with SQL of its own, or on a warehouse with no dbt project, let these through unchecked. The new `cube.review` command records it on any existing cube: whether each column is personal data and, if you know them, its type, whether it is unique, and the cube column it points at. Ask Dipper, or run it from the CLI. Cube counts the columns in the preview, and the Data page shows the draft. With facts recorded, such a cube can match private ZIPs to US metros and take one-to-one joins without a second cube. A city or state marked personal can now be used for these matches. `cube.edit` still only warns. Published metrics, segments, dimensions and joins keep working. Upgrade step: before changing a metric, segment or dimension on a cube dbt doesn't describe, run `cube.review` for the columns it reads. The refusal names them.
+- Breaking: a source's first schedule is now one of its settings. `source.set` adds it, and
+  `source.schedule.add` is gone. Upgrade step: in scripts, send
+  `{"source": …, "settings": {"schedule": {"refresh": "daily"}}}` to `source.set`. A routine that was
+  allowed to add a schedule asks once more.
+- Breaking: Removed `home.offer.list`, `home.offer.mark` and `home.news.list`. `home.steps.get` returns the steps and the news together. Marks people made on Home's tips are deleted. Upgrade step: if a script calls one of the removed commands, use `home.steps.get`.
+- Breaking: Home no longer has metric shortcuts. **Add** lists each metric once, as a live number
+  whose title opens the definition. The upgrade removes shortcuts people already placed, and any
+  folder that held nothing else. `home.layout.edit` refuses new ones. Upgrade step: upgrade the
+  server and CLI together. The database updates as the server starts or on `stack.migrate`.
+- Breaking: the commands `lake.move.preview` and `lake.move.start` are gone, so a lake's move to a
+  bucket, or back to disk, is one job for the host. Dipper Connectors' `lake-cutover` already copied
+  and checked the files itself while the lake stayed live
+  ([Switch Cube during a lake move](docs/new-client.md#switch-cube-during-a-lake-move)).
+  Upgrade step: update Dipper before the next Dipper Connectors release, whose `contract.json` no
+  longer has the section older Dipper releases ask for. To move a lake, ask the host to run
+  `lake-cutover`.
+- Breaking: Inbox now delivers reports, alerts and approvals. Ask Dipper to request exact actions with `inbox.request`. Direct messages, shared conversations and message triggers are removed. Upgrade step: Finish or cancel pending requests and message-triggered runs, settle unknown outcomes and save any messages you need before upgrading. The upgrade deletes messages and sending permissions and pauses sender-based routines. Choose schedules before resuming those routines.
+- Breaking: Chat now offers Manual and Auto. New conversations start in Auto when Jev is configured and Manual otherwise. Conversations saved in Approve all now use Manual. Upgrade step: Omit `approval` from `conversation.create` to use the default. Replace `approval: "all"` in scripts with `"manual"` or, where available, `"auto"`.
+- Breaking: Removed the `models.overview` setting, which Dipper had stopped reading. Upgrade step: delete `overview` under `models` in `dipper.config.yaml` if your file has it.
+- Breaking: Removed `pnpm support`, the Mac Chrome window that ran Dipper's chat on a developer's own ChatGPT plan. To work on a hosted Dipper from your own AI app, connect it with [`dipper mcp`](concept/external-mcp.md) or use the CLI. Upgrade step: if you installed it, close the PI tab, remove **Dipper Pi** from Chrome, and delete the native host registration and support folder it printed when it was installed.
+- Breaking: one pair of commands now changes everything about when a load runs. `load.schedule.preview`
+  and `load.schedule.apply` also take a `cadence`, an `at` time, or both, so those changes can go in a
+  batch, show the next starts and warnings first, and be undone. `load.cadence.preview`,
+  `load.cadence.set` and `load.time.set` are gone. Upgrade step: in scripts, send
+  `{"changes": [{"load": …, "schedule": …, "cadence": …, "at": …}]}` to `load.schedule.preview`, then
+  the same with its `version` to `load.schedule.apply`. A routine that was allowed to change a load's
+  cadence or time asks once more.
+- Breaking: saved Python functions replace the six `stats.*` commands. Nine ship with Dipper and work on any query, with no `customers` cube, hashed key or 30-customer minimum: `builtins.stats.trend`, `anomaly`, `test_difference`, `cluster`, `explain_difference`, `explain_change`, `explain_factors`, `predict_outcome` and `affinity`. They can return a row for each customer or product, not only summaries. Editors can write their own with `function.draft` and try the draft with `function.run`. A developer or an admin publishes it for everyone with `draft.publish`, and `function.remove` removes one. Functions can call each other, and scripts and custom apps call them with `dipper.function("builtins.stats.trend")`. `function.list` and `function.get` show how to call each and its source. Results are still labeled Analysis. `anomaly` no longer lists overlapping events, so ask for those beside it. Upgrade step: rebuild the code run image, which `pnpm client:restart` does. In scripts and skills, replace `stats.correlate` with `builtins.stats.explain_factors`, `stats.compare` with `test_difference`, `stats.drivers` with `explain_difference`, and the others with the function of the same name, all through `function.run`. In `conversation.get` and `conversation.wait`, `analysis` and `analyses` have the new result's shape. Cards of statistics in older conversations are no longer drawn; the answers' text stays.
+- Ask chat to name or sort rows that already exist, such as "group our customers and name each
+  group". The new `ai.ask` command adds the names as a real column you can chart by, marked as
+  written by AI. It counts toward your AI limits. Upgrade step: none.
+- A skill's file can list the columns of the table it closes with under `output`, and Dipper checks
+  them. Upgrade step: if a skill already has an `output` field, run `dipper validate` and follow
+  what it says, or rename the field.
+- Alerts' runs are now kept with the rest of Dipper's own work, in one record with one log. What each
+  alert sends, and when, stays the same, and so do its settings and 90 days of history. The log also
+  says when a developer ran someone else's alert. Upgrade step: none.
+- An alert can now start a routine: when revenue drops, Dipper can look into why by itself, or run a
+  function without AI. Give `routine.create` or `routine.update` your alert's ID as `alert`, in place
+  of a schedule. Upgrade step: none.
+- A date filter set to **In the last** has an **Include today** box. It keeps today in the range when the filter also has a comparison, which used to stop at yesterday without saying so. Saved filters keep the dates they had. In an app's files and in commands, set `includeToday: true` beside `compare`. Each rule in the date filter's menu also has an icon. Upgrade step: none.
+- **Full screen** on an app or hub window on Home keeps the numbers the window already loaded, along with its filters, instead of running every query again. Custom apps and spreadsheets still open afresh. Upgrade step: none.
+- Apps can go in folders on the **Apps** page. Choose **Move to folder…** in an app's **…** menu, or ask Dipper, then click a folder to open or close it. Everyone has the same folders, and a folder has no permissions: people see only the apps in it that they can open, and no folder when that is none. A copy made with `app.copy` stays in the original's folder, so each month's business review joins the last. Rename a folder in one step from its own **…** menu, or with the new `app.folder.rename`. `app.set` takes `folder`, a name or null for none, and `app.list` and `app.get` return it. Upgrade step: none.
+- Dipper now refuses more dbt macros in a drafted model or macro: those that write to the warehouse by themselves, such as `drop_relation`, however they are named or called. dbt runs them with the warehouse's write login, so a draft's check could have changed live tables. Upgrade step: none. A published model or macro that uses one still builds, but Dipper refuses a new draft of it until the call is gone.
+- Dipper now uses the personal-data marks Dipper Connectors reviewed for its cleaned tables. `source.tables` gives each column's mark as `pii`, and the Data page's **Staging** layer shows **Personal data** on those columns. A snapshot of a cleaned table keeps the marks: `dbt.snapshot.draft` no longer needs `pii` for those columns, and refuses a draft that unmarks a personal column or leaves one out. You can still mark more columns, and drafting a published snapshot again keeps the ones you marked. With a Dipper Connectors version that publishes no marks, `source.tables` says nothing about personal data and a snapshot needs your decision as before. Upgrade step: none. To get the marks, move to the Dipper Connectors release that adds `pii` to `contract.json`. A snapshot already published keeps its YAML until you draft it again; an open snapshot draft that unmarks a personal column, or doesn't describe one, must be drafted again.
+- **Settings → Stack** marks a newer Dipper Connectors release **Needs steps** when an upgrade asks for more than changing the version and restarting, even if nothing in it is breaking. `toolkit.get` and `stack.get` return this as `needsSteps` for each newer release. Upgrade step: none.
+- Lineage shows how many rows the last load brought in for each table of a library source, such as "37 rows loaded". It showed no count for these before. For a raw table this is what that load wrote, not the table's size. Upgrade step: none.
+- Dipper now names a cube's sources as Dipper Connectors does, such as `shopify_orders`, so `freshness.list` and lineage can say how fresh a cube's sources are. Its own examples said `shopify.orders`, which matches nothing Dipper Connectors publishes. Upgrade step: if `freshness.list` gives no time for a source with a name such as `shopify.orders`, and Dipper Connectors loads it, find that name in the cube's `sources` and change it to the name in `source.list`. For a source with named connections, use `veracore.<connection>`.
+- Developers can confirm that a source has really emptied a table, when its load refuses to delete every row. The failed run in **Data health** and the chat offer it: Dipper counts the rows, asks with the source, table and row count, then Dipper Connectors checks the source again and deletes them only if it is still empty. Over MCP and the CLI, a developer with write access applies a valid preview directly, as with the history trim. The commands are `source.table.empty.preview`, `source.table.empty.apply` and `source.table.empty.status`. Upgrade step: upgrade Dipper Connectors first, to the release with the `source_table_empty` job, then Dipper. With an older one, the failed run offers nothing, and the commands say the job is missing.
+- `dipper host lake-reader --client <client> bucket <s3 prefix> <reader settings file>` or `disk <volume>` points Cube at a DuckLake's new root during a lake move, replacing `.env` edits by hand. Going back to disk, it first checks that the catalog points at disk and that the volume holds every file the catalog lists, readable, at its recorded size and with a Parquet start and end. If not, it leaves Cube and `.env` alone. It is safe to run again ([Switch Cube during a lake move](docs/new-client.md#switch-cube-during-a-lake-move)). Upgrade step: before moving a lake, move the client to this release, then run this between `lake-cutover bucket` or `disk` and `lake-cutover finish`. `stack/lake-reader.sh` still takes the same arguments.
+- Dipper's contract check accepts Dipper Connectors versions that list a source's own lookups under `source_jobs` in `contract.json`, as well as the releases that give `google_sheets_tabs` a key of its own. Listing a spreadsheet's tabs works with either. Upgrade step: before you move a client to Dipper Connectors with `source_jobs`, update the Dipper checkout that runs `pnpm client:restart`. The Dipper app it runs can be upgraded before or after.
+- `source.list` says what each table of a source takes, such as a BigQuery table's `window_column` or a Google Sheets tab's `header_row`, in `tableTakes`. Upgrade step: none.
+- Dipper reads the cadences each source allows from what Dipper Connectors publishes for that source, so a kind of schedule added there later isn't taken for a source that runs by hand. Upgrade step: none.
+- Dipper refuses a pipe named like a source's connection, such as `veracore_3pl`, when its draft is saved. Before, the draft's check refused it, after someone had entered its key. Upgrade step: none.
+- When the chat agent does several things in one script, the chat now shows what it shows after a single command, even if the script then fails: a new app opens, each custom app it drafted is previewed, each statistic has its card under **View activity** (the last 10, with a count of the rest), and Dipper follows the runs the script started and reports back when they end. Commands that only show the person something, such as a draft's preview, a page or a source's key form, are refused inside a chat script, so the agent runs them on their own. Over MCP, a script that drafts custom apps or components returns up to 4 pictures of them. In `conversation.get` and `conversation.wait`, a script's step can carry `customPreviews`, `analyses`, `analysesLeftOut` and `images`: the drafts it wrote, its statistics and how many were left out, and its pictures when there are several. Each picture says which app it shows. Upgrade step: none.
+- A team can let Dipper start its refresh job in Dagster and keep the schedule and cancellations to itself. Dipper reads Dagster's own permission fields: where the connection doesn't allow a schedule change or a cancel, the Data health page and chat don't offer it, and the commands refuse it. A Dagster that allows everything works as before. Upgrade step: none for a stack that runs Dagster 1.13. If a gateway in front of Dagster limits what Dipper may do, have it report those permissions too ([Dagster conventions](docs/dagster-conventions.md#a-start-only-connection)).
+- Select a bar or a dated line point and choose **Explain this**, **Break this down** or **Ask a question**. Each opens chat with a draft to edit and the value's series, dates, filters and comparison attached; nothing is sent. Upgrade step: none.
+- Chart event markers are easier to notice. Inspecting a date close to an event names it under **Nearby** in the tooltip and darkens its marker, selecting a line point lists every event there with its link, and markers respond to a tap and to the keyboard. Upgrade step: none.
+- A bar attached to a message in `conversation.send`, `conversation.get` and `conversation.wait` can carry the value it shows and its comparison, in `displayed`. A comparison that lines up by category has no `bucket`. Upgrade step: none.
+- While there is no chat, the **Ask** button stays in the top bar and says why: chat isn't set up yet, or an admin turned it off. It leads an admin to the settings and names the admins for everyone else. Upgrade step: none.
+- When you join two paragraphs in a document's Notebook, split them again, and Dipper can't save the join, the second one's words now show once instead of twice. They can still show twice in rarer cases, such as when other changes hadn't saved yet. Upgrade step: none.
+- Words you type in a document's block that someone else removes are now saved as soon as the page hears it was removed, not at your next change. Upgrade step: none.
+- The TypeSafe key form in **Settings → AI and API keys** links to the page where you make one. Upgrade step: none.
+- Dipper answers faster, most of all for a client with large cube files such as US city and county lookups. It now reads the Cube model and the dbt project's files again only after they change, instead of on every request, so Home, dashboards, metric lists, the Data page and lineage open sooner and one server keeps up with more people. An edit to a file still shows at once, committed or not. Upgrade step: none.
+- Dipper stays quicker when many people use it at once. The lists of apps and hubs load faster, and recording usage no longer makes pages wait for the database. Editing an app's draft usually takes about the same time however many changes it already holds, and connecting a dashboard filter while Cube is slow no longer holds up other people's changes. Upgrade step: none.
+- Setup says what is missing before it starts, and starts faster after the first time. `pnpm install`, `pnpm demo` and `pnpm client:restart` list every missing tool and taken port at once, each with its fix, before they download or stop anything. The demo also warns when Docker is short of disk space for its images, and `pnpm client:restart` stops when under 2 GB is free. `pnpm install` finishes with a warning when it can't download DuckDB's extensions. `pnpm stack` and `pnpm demo` keep Acme's data for the rest of the day unless the demo's files changed, so they also keep changes you made in the local warehouse, which each start used to erase: run `pnpm acme --fresh` or `pnpm demo --reset` to load it again. The demo opens before the image for code runs is built. The `dipper` command, the web server and the first page all load sooner. Upgrade step: on a client's machine, install any tool `pnpm client:restart` lists.
+- Large CSV downloads, spreadsheets, seed files and long query results are now faster on machines without Rust. `pnpm setup:native` downloads the library behind this, built for Linux with glibc and for macOS, instead of always building it, and installs it only after checking GitHub's signed proof that this repo's own workflow built it. `pnpm demo` and `pnpm client:restart` do this for you, and a restart tries again when an earlier one couldn't. Where there is no build or no network, Dipper builds the library if Rust is installed, or works as before without it. Upgrade step: none.
+- Heavy work now takes turns, so one person's slow SQL, screenshots, downloads or scripts no longer freeze Dipper for everyone else or use up its memory. Each person gets a fair share, and SQL that only waited its turn isn't refused as too slow. A script's 60 seconds also stand still while something it runs waits its turn, for up to 60 seconds in all. A statistics question has 30 seconds to read its data and then 30 more to calculate. When too much is waiting, Dipper says it is busy and to try again in a moment. A second export or screenshot waits for the first, for several minutes if its page is slow, and a spreadsheet's warehouse tab keeps its last values when Dipper is too busy to refresh them. Upgrade step: none.
+- One person's large comparisons no longer keep everyone else's charts and questions waiting. Queries to Cube now take turns by person, and the time a query waits doesn't count toward the two minutes Cube has to answer it. A query that has waited three minutes for its turn says Dipper is busy and to try again in a moment. When many people open the same pages at once, Dipper asks Cube once, not once each, which metrics their groups can see and how fresh the data is, and it stops asking once nobody waits for the answer. What each person can see stays the same. Upgrade step: none.
+- Spreadsheets open and save faster. Dipper keeps a calculator ready for a few minutes after a spreadsheet is used, and opening one that hasn't changed no longer calculates it again. Two spreadsheets calculate at a time, one for each person, and the rest wait their turn, so many people opening large ones at once use far less memory. When the calculator can't start, Dipper says so instead of blaming the formulas. Upgrade step: none.
+- A busy workspace can keep chat, sign-in and small requests quick while many people load dashboards. The new `DIPPER_READ_WORKERS` setting has the web server answer most reads on that many worker threads, from 0 to 8. It is off by default and needs sign-in. In tests with 50 people busy at once and 2 workers, small requests answered up to five times as fast, queries took up to about a third longer, and Dipper used 100 to 250 MB more memory. Upgrade step: none. To try it, set `DIPPER_READ_WORKERS=2` on a machine with four cores or more and restart Dipper.
+- Install the CLI from your Dipper with `curl -fsS https://<your Dipper>/cli/install.sh | sh` (Node 24.11 or newer). Run `dipper login https://<your Dipper>`, check the code in your browser and approve it. The server enforces your role, groups and optional `--read-only` limit. Manage sign-ins with `dipper hosts`, `status` and `logout`. Scripts can use `DIPPER_HOST_URL` and a read-only `DIPPER_TOKEN`. Upgrade step: restart the web server for the sign-in tables. If a proxy restricts paths, allow `/connect/device` and `/cli/`.
+- On the stack machine, `dipper --as <email>` uses the running web server when available, so routines, invitations and sign-in management work there too. Commands that need the server say so. Upgrade step: restart the web server so it records its address. Use `--local` for scripts that must stay in process.
+- `dipper mcp` connects a local agent to a hosted Dipper with your CLI sign-in. The CLI now reaches every workspace command, including code runs, feedback and outside MCP tools. `mcp.call` requires `--confirm` for each **Ask first** call and refuses **Never allow**. Upgrade step: none.
+- `--out <path>` saves files such as CSVs, pictures and PDFs. `--out -` sends the file to standard output. Dataset CSVs stream from the web server. Upgrade step: none.
+- `dipper ask "<text>"` sends a message and waits for a reply. When Dipper asks for a decision, it prints the choices and the command for each. The `conversation.*` commands let you manage your chats, send messages, wait, answer, stop and rate replies. Upgrade step: none.
+- `answer.export` saves a query's chart or table as CSV or PNG. `conversation.answer.export` saves one from a chat. PNG needs the running web server. Upgrade step: none.
+- Only a routine’s owner can grant standing permission with `routine.grant.add`, as with **Always allow** in chat. `routine.create` refuses a one-off for a conversation it cannot check. Upgrade step: use the running web server for one-offs that name a conversation.
+- `whoami` shows your identity, access and connection permissions. `person.name.set` changes your name. Find and end sign-ins and connected apps in **Settings → Apps and devices**, or with `session.list`, `session.revoke`, `connection.list` and `connection.revoke`. Admins can manage everyone's. Upgrade step: none.
+- `settings.list` and `settings.get` show workspace settings in `dipper.config.yaml` and `client.yaml` and who can change them. `settings.set` checks the file and commits as you. `theme.palette.set` sets chart colors. Upgrade step: none.
+- `source.set` and `source.table.set` change settings of a source or table already in use. Settings that select different data can change only while nothing is loaded. Upgrade step: none.
+- `dbt.project.get` and `dbt.project.edit` cover macros, tests, `dbt_project.yml` and `packages.yml` in a checked, reviewable draft. Refusals explain which edits Dipper supports. Upgrade step: none.
+- Run an alert now with `alert.run`, which keeps the run and emails the owner when the condition is met. Create, update or preview alerts with presets instead of SQL, and set hourly, daily or weekly schedules without cron. Upgrade step: none.
+- Developers and admins can inspect scheduled work with `schedule.status`, start a pass with `schedule.run`, and see which features are configured with `stack.config`, without seeing secret values. Old alert and routine runs expire even on stacks without AI. `load.history.trim.apply` explains what starts the next reporting build. Upgrade step: restart the web server or run `stack.migrate` to update Dipper’s database tables before using the CLI.
+- `usage.totals` shows developers and admins daily usage by command, surface and app without names. Automatic work uses the `schedule` surface instead of a person's CLI call. Upgrade step: none. Earlier records keep their original label.
+- `app.check` shows KPI changes and whether they are good or bad. With `detail`, inspect driver contributions and waterfalls, reference lines, trendlines, table highlights and datasets behind live document metrics. Expand and split driver nodes without editing the app. Upgrade step: none.
+- `dataset.run`, `export.dataset`, `app.check`, `export.app` and `view.screenshot` accept a `hub` to apply the same filters as the hub page. Upgrade step: none.
+- `load.history.preview` estimates days and runs and shows the suggested date range. `home.metric.run` reports a tile's change, `lineage.get` marks what a stale or failed source affects and `home.offer.list` reports what Home shows on the server. Upgrade step: none.
+- `discover` finds hubs, skills and apps by component title, accepts close spellings and lists metric dates. Upgrade step: scripts that read `match` should handle `close`.
+- Copy a chart or insert a live metric with `app.edit` operations `component.copy` and `document.metric.insert`. Import a CSV as a spreadsheet tab with `app.workbook.edit` and `importCsv`. `dbt.seed.draft` accepts CSVs up to 2,000,000 bytes from the CLI and web API. AI input stays limited to 20,000 characters. Upgrade step: none.
+- `app.custom.check` reports whether it compiled the code. `app.remove` refuses to delete a custom app without access to its stored rows and reports any rows it couldn't clear. Upgrade step: connect the stack database when deleting custom apps from the CLI.
+- Developers can run the workspace checks with `workspace.validate`. On the host machine, `dipper host` lists and runs operator scripts, including `dipper host backup` for a private copy of the database and data folder with restore instructions. Upgrade step: none.
+- Claude, ChatGPT and other MCP hosts now read your brand's context before Dipper's list of commands, so a host that cuts long instructions short, such as Claude Code, still gets it. A long command list names only its groups. Upgrade step: none.
+- `dipper mcp` checks a person's access again on every call: someone who becomes a developer while connected is still asked before a change, and someone removed from `access.yaml` can no longer load a skill's steps. Upgrade step: none.
+- Error messages beside a form or list now share one size and color across the app. Upgrade step: none.
+- A line, bar or area chart can draw a forecast with its shaded range, or mark dates such as
+  stockouts, from any dataset in the app. Ask Dipper in the chat, for example "add the forecast to
+  this chart". Each one says whether it is governed or worked out by Python. Upgrade step: none.
+- A change you allow in chat is now kept with the rest of Dipper's work: who said yes, to what, and
+  how it went. When Dipper restarts partway, it goes on by itself and the chat hears how it ended. A
+  change that was cut off is never repeated, and shows in `run.needing`. Upgrade step: none.
+- `cube.join.preview` reads the open drafts of both cubes, so you can check a join on a cube nobody has published. Its result lists them in `drafts`. `cube.view.draft` and a view's preview do the same for the view's cubes. Adding a join and publishing still read only what is published. Upgrade step: none.
+- Closed ways a drafted dbt model could change or drop live tables while it was being checked. Text a draft gives a macro can no longer hold a semicolon, which could start a second SQL statement, and YAML a draft adds beside a model, a snapshot or a seed can no longer hold Jinja, which could run SQL. Jinja already in a file can stay. On Dipper Connectors after 9.0.0, a check also follows every macro a draft calls, those from added dbt packages included, and refuses one that could write before anything runs. Upgrade step: none for Dipper. To get the macro check, pin a Dipper Connectors release after 9.0.0.
+- Text sizes, corners and shadows are the same everywhere: each comes from one short set of tokens. Draft cards in chat have their rounded corners back, and several lines, chips and hover colors that weren't showing now do. Every control and text box shows keyboard focus with the same ring, and checkboxes take Dipper's ink. Custom apps and components can use the same type sizes, such as `text-label` or `var(--theme-size-label)`. Upgrade step: none.
+- A Python function that already ran on the same rows with the same arguments answers at once,
+  without starting another sandbox run. Upgrade step: none.
+- When you allow a change in chat, such as publishing a new metric, the chat shows your choice and
+  that Dipper is working on it at once, where the question used to sit greyed out until the change
+  was made. Publishing after a preview is faster too, since Cube no longer compiles the model a
+  second time. Upgrade step: none.
+- Pages show their data sooner. Dipper asks for a page's data and code as soon as its address opens,
+  instead of one after the other. On an everyday connection, the first visit after an upgrade is 0.1
+  to 0.3 seconds faster and a reload about 0.05 seconds faster. Upgrade step: none.
+- The Data page and other lists of loads open in about a fifth of the time, since Dipper asks
+  Dagster for every load's latest runs together. Looking at warehouse tables and running SQL take
+  about a third of the time, since Cube no longer compiles your whole model first. Cube also starts
+  compiling a new metric as you save its draft, and the changed model as you publish it, so the
+  preview and the next page rarely wait for it. A page reuses the custom components it already
+  downloaded. Upgrade step: none.
+- Home now shows one list of what to do next. Admins and developers see what is left to set up in the workspace and whom to ask for the steps they can't do. Everyone else sees their own first steps. Dipper ticks a step once it's done, and what's new in the last 30 days follows. It replaces the tips, **Start me off** and **What's new**. Upgrade step: none.
+- Help, in the menu under your picture, replaces Docs. It has the same list, questions to ask Dipper, the docs, your own AI use against your limit, and whom to ask about your access. Upgrade step: none.
+- **Settings → Apps and devices** shows the address that connects Dipper to Claude or ChatGPT, with a button to copy it. Upgrade step: none.
+- Calling a Python function with a missing or misspelled argument is refused at once, with what is
+  wrong and how to call it, before any query runs. Upgrade step: none.
+- A dashboard can show what a saved Python function works out, such as a forecast beside weekly
+  sales. It follows the page's filters, and its cards say Analysis. Ask Dipper in the chat for one.
+  Upgrade step: none.
+- What uses a saved function no longer names an app you can't open, or its functions. `function.get`,
+  `function.draft`, publishing, and `function.remove` count such apps instead, as Dipper does for a
+  metric. Upgrade step: none.
+- **Add** on Home searches widgets, apps, metrics, charts and skills in one box, with the results
+  under a heading for each. **Link** is now a widget, and pasting an HTTPS address into the box adds
+  it. Conversations are no longer listed in Add. Keep one from the **Conversations** widget with
+  its **+**. Upgrade step: none.
+- Ask Dipper to arrange your Home, or do it from your terminal: add, move, resize, file and remove
+  widgets and shortcuts, or change the wallpaper. Chat used to say this needed the browser.
+  `home.layout.edit` has a new `place` change that puts several items in exact spots at once, and
+  `command.describe` explains each change on its own. Upgrade step: none.
+- Filters on Home open the same panel as an app page's, with operators such as "is not". Date
+  filters no longer run off the window: the panel scrolls and keeps **Apply** in view, on Home and
+  on hubs. Upgrade step: none.
+- An app opened in a window on Home is zoomed out a little, so it lays out as on its own page and
+  its cards don't wrap or cut what they show. A number card whose title takes two lines keeps its
+  comparison in view beside the change, and a chart's dates are no longer cut short. Upgrade step: none.
+- The guide has a page for **Inbox**, and its alert and routine pages say what now arrives there. Ask Dipper about Inbox and it answers from the same page. Upgrade step: none.
+- When Dipper is cut off while it runs a request you allowed in Inbox, you can now say whether it ran.
+  Before, the request stayed at "Check what ran" for good. Upgrade step: none.
+- A request you allowed in Inbox now goes ahead even if Dipper restarts before it begins. It still
+  never repeats a change that may have happened. Upgrade step: none.
+- `run.answer`, `run.retry`, `run.settle` and `run.take_over` answer work that waits, and carry on
+  work that failed, was cut off or lost its person. `run.get` and `run.cancel` also take the id of an Inbox request's work, which starts `r_`. Upgrade step: none.
+- Dipper keeps a log of who asked for each Inbox request, what its approver was shown, what they
+  said and how it ended. Upgrade step: none.
+- **Inbox** collects routine reports, questions, failures and alerts. Press **G** then **I** to open it. Answer in the original conversation, mark an item Done and undo it. New alerts use Inbox and email by default. Each alert can use either channel on its own. Existing alerts keep their saved channel. Upgrade step: restart the web server, which creates the Inbox tables on startup. For a separate migration, run `stack.migrate` before using the new commands.
+- Changes show the moment you make them, instead of after the server answers: adding, deleting and
+  duplicating cards and callouts in an app, roles, groups and scopes in Settings, an app's name, icon
+  and folder, marking Inbox items done or read, and pausing alerts. If Dipper refuses a change, it
+  goes back and says why. Adding or removing a card no longer reloads the others. Upgrade step: none.
+- Conversations open much faster. A conversation you had open shows at once when you go back to it,
+  one you point at in Recent is read before you choose it, and any other loads as soon as you choose
+  it, where the page used to read the whole conversation twice and carry every row of every query.
+  A conversation on its way no longer shows a new chat's greeting. `conversation.get` takes
+  `quoted_rows` to leave out the query rows no answer quotes. Upgrade step: none.
+- On DuckLake, opening a dashboard again is much faster, and leaves the bucket or disk alone, until a load or build changes a table it reads. Cube keeps the rows of each query and asks the lake's catalog what changed before using them, so numbers are as current as before. On any warehouse, waiting for Cube to be ready no longer runs `DIPPER_READY_QUERY` every few seconds once it has passed, and Cube no longer asks the warehouse for the time. For a report with no “As of” time on Snowflake, that also means a dashboard opened after a break waits for current numbers, where its first view could show the last ones Cube had, however old ([Repeated queries](docs/cube-conventions.md#repeated-queries)). Upgrade step: none.
+- A change you allowed can no longer be made twice when the computer running Dipper sleeps just
+  before it begins. If Dipper has to wait before it tries a change again, it looks first, and asks
+  you again when what you allowed has changed. A routine no longer fails when its summary is cut in
+  the middle of an emoji. Upgrade step: none.
+- Settings, Home and chat describe MCP servers in general terms instead of naming Gorgias, Gmail and Shopify as examples. Upgrade step: none.
+- Every command now states whether Claude, ChatGPT and other MCP hosts can run it, so a command added later reaches them only when someone decides it should. What they can run today is unchanged. Upgrade step: none.
+- The guide page [Use other services in chat](docs/guide/mcp-servers.md) now covers any MCP server instead of a few named services. It says how to tell whether one needs a sign-in, an app registered first, an API or service key, or nothing, and how to set up each. Upgrade step: none.
+- MotherDuck now works as DuckLake and Snowflake do. Cube connects to the client's own database
+  alone, and can reach MotherDuck at all: Cube's image has no certificates, so earlier versions
+  failed to connect. Old snapshots are deleted after 7 days, or the days
+  `ducklake.time_travel_days` sets on the Settings page, once the workspace runs a Dipper Connectors
+  version that does so. `pnpm e2e --motherduck` [tests it all](docs/motherduck-check.md) on a
+  disposable database. Upgrade step: in an existing MotherDuck client's `cube.js`, add
+  `driverFactory: () => dipper.motherDuckDriver(process.env),` below the
+  `...dipper({ model: ... })` line.
+- "dark mode", "light mode" and "open settings" typed in chat now go to the AI model like any other message, and do the same thing. Upgrade step: none.
+- `conversation.options` and `conversation.get` no longer have `models` and `model`, which only that window filled in. Upgrade step: none.
+- A target line, a table highlight, a heatmap's scale and an axis limit can read their number from
+  any dataset, so they move when the data does. Ask Dipper in the chat, for example "draw the target
+  line from the goals table". When the data has no value, the card says so. Upgrade step: none.
+- With `DIPPER_READ_WORKERS` set, the web server keeps running when a read worker ends while it is
+  still starting. Node could crash the whole server then. Upgrade step: none.
+- The **Recent apps** widget on Home wraps onto more rows instead of scrolling sideways, so a taller
+  widget shows more of your apps. Long names wrap onto a second line. The highlight under the pointer
+  now has even space around the icon and name. Upgrade step: none.
+- Renaming a metric, segment, dimension or cube now updates the saved Python functions that name it,
+  and open drafts of them. Before one is removed, Dipper names the functions that use it. In a
+  custom app's Python, a rename no longer touches code such as `orders.count()`. Upgrade step: none.
+- Ask chat to show an earlier result as a table, including one a function or a script worked out.
+  Upgrade step: none.
+- A routine you answered around a restart of Dipper now says how it went as soon as it is done. It
+  could say "Waiting for an answer" for up to a minute, and when you ran it again in that minute, the
+  earlier run showed the later run's result and cost. Upgrade step: none.
+- A routine's run is now kept with the rest of Dipper's work, so a restart in the middle of one
+  carries on and never starts it twice. Your routines, their history and their settings stay as they
+  are, and a run that waits for your answer goes on waiting. Upgrade step: none.
+- A routine can run one saved Python function or one command on its schedule, with no chat, no AI
+  model and no AI cost. Its result goes to your inbox. Ask for one in chat, or give `routine.create`
+  a `task`. One that changes something waits until you allow exactly that change with
+  `routine.grant.add` from the command line. Upgrade step: none.
+- Routines without AI count with your alerts, 25 active in all. Your 10 routines that use AI are
+  counted as before. Upgrade step: none.
+- A custom component can be used in any dashboard, document, or chat answer. Ask Dipper to
+  share it, and a developer or an admin publishes it for everyone. Every app draws the newest
+  version, and Dipper names the apps a change reaches before it is published. Upgrade step: none.
+- Developers can check a BigQuery or Snowflake table's merge key from Dipper before its first load,
+  with the new `source.table.key.check` or by asking in chat. A key that misses a column merges
+  separate rows into one and the load still succeeds. The check counts the rows that share a key over
+  the days you name, shows no values and changes nothing. Chat asks first, because the source bills
+  the read. It needs a Dipper Connectors release newer than 9.0.0. Upgrade step: none.
+- Your own messages in chat show more of your accent color, in light and dark mode. Upgrade step: none.
+- Each admin now gets an Inbox item when Dipper's own work gets stuck, or when a change was cut off and
+  may or may not have happened. `run.needing` lists all such work, and shows everyone else only their
+  own. Upgrade step: none.
+- Inbox shows a routine's question as answered within a few seconds. The list could say **Needs
+  you** for up to 15 seconds after. The list also stays where it is when that question moves to
+  Done, where before it switched to Done by itself. Upgrade step: none.
+- Renaming a cube now reaches the descriptions of other cubes, and the metrics
+  marked as a copy of one of its own. Upgrade step: none.
+- Dipper now describes itself as a data platform rather than a reporting tool, in the guide, the docs and its own chat instructions: it brings data in, turns it into something useful and sends it where it's needed. The spec's [What Dipper is for](CONCEPT.md#what-dipper-is-for) says which parts are built. Upgrade step: none.
+- When you change, remove or rename a metric, Dipper names only what you can open and counts the
+  rest, such as "2 alerts you can't open". Upgrade step: none.
+- Renaming a metric also updates routines and personal skills that name it, and a routine that names
+  a metric stops it from being removed. Upgrade step: none.
+- Renaming a metric no longer makes a due alert skip its run. Upgrade step: none.
+
 ## 0.11.0
 
 - Breaking: Dipper now lives in `dipper/` in this repo, beside `pipelines/`. Run every `pnpm` command from `dipper/`. Clients' repos, data, ports and sign-ins don't change. `pnpm client:restart` starts only releases from after the move, and refuses an older pin before stopping anything ([docs/release-policy.md](docs/release-policy.md#start-a-release-from-before-the-move)). Upgrade step: once, in the Dipper checkout you run `pnpm client:restart` from, run `git pull`, then `mv .env dipper/.env` if there is a `.env` at its root, then `cd dipper` and `pnpm install --frozen-lockfile`. Restart the client from there right away, since its web service reads that `.env`. A checkout at commit 968b3a4efeb1b79160a671ba5c78774b9211e195 can restart a client onto this version without these steps, so you can do them later. If you use `pnpm support`, run it again from `dipper/`.

@@ -1,1 +1,0 @@
-- The guide page [Use other services in chat](../docs/guide/mcp-servers.md) now covers any MCP server instead of a few named services. It says how to tell whether one needs a sign-in, an app registered first, an API or service key, or nothing, and how to set up each. Upgrade step: none.

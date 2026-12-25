@@ -1,1 +1,0 @@
-- Dipper now describes itself as a data platform rather than a reporting tool, in the guide, the docs and its own chat instructions: it brings data in, turns it into something useful and sends it where it's needed. The spec's [What Dipper is for](../CONCEPT.md#what-dipper-is-for) says which parts are built. Upgrade step: none.

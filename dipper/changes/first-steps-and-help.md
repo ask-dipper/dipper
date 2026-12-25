@@ -1,4 +1,0 @@
-- Home now shows one list of what to do next. Admins and developers see what is left to set up in the workspace and whom to ask for the steps they can't do. Everyone else sees their own first steps. Dipper ticks a step once it's done, and what's new in the last 30 days follows. It replaces the tips, **Start me off** and **What's new**. Upgrade step: none.
-- Help, in the menu under your picture, replaces Docs. It has the same list, questions to ask Dipper, the docs, your own AI use against your limit, and whom to ask about your access. Upgrade step: none.
-- **Settings → Apps and devices** shows the address that connects Dipper to Claude or ChatGPT, with a button to copy it. Upgrade step: none.
-- Breaking: Removed `home.offer.list`, `home.offer.mark` and `home.news.list`. `home.steps.get` returns the steps and the news together. Marks people made on Home's tips are deleted. Upgrade step: if a script calls one of the removed commands, use `home.steps.get`.
