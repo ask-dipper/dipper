@@ -33,9 +33,9 @@ const SAVE: NextStep = {
 };
 
 const KEEP: NextStep = {
-  label: "Keep as a notebook",
+  label: "Keep as an analysis",
   icon: NotebookPenIcon,
-  sends: "Keep this as a notebook I can rerun.",
+  sends: "Keep this as an analysis I can rerun.",
 };
 
 interface For {
@@ -43,8 +43,8 @@ interface For {
   readonly running: boolean;
   /** Whether the person can save a private skill. */
   readonly writesSkills: boolean;
-  /** Whether the person can make a notebook. */
-  readonly makesNotebooks: boolean;
+  /** Whether the person can make an analysis. */
+  readonly makesAnalyses: boolean;
 }
 
 /**
@@ -53,7 +53,7 @@ interface For {
  */
 export function nextStepsOf(
   rows: readonly Row[],
-  { running, writesSkills, makesNotebooks }: For,
+  { running, writesSkills, makesAnalyses }: For,
 ): NextStep[] {
   const last = rows.at(-1);
   if (running || last?.kind !== "answer" || last.streaming) {
@@ -63,7 +63,7 @@ export function nextStepsOf(
   if (!rows.slice(asked + 1).some(({ kind }) => kind === "shown")) {
     return [];
   }
-  return [ALERT, REPEAT, ...(makesNotebooks ? [KEEP] : []), ...(writesSkills ? [SAVE] : [])];
+  return [ALERT, REPEAT, ...(makesAnalyses ? [KEEP] : []), ...(writesSkills ? [SAVE] : [])];
 }
 
 interface NextStepsProps {

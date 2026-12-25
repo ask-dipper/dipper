@@ -1,4 +1,4 @@
-// A notebook's steps down the page (concept/notebooks.md): text as text, each dataset as a card
+// An analysis's steps down the page (concept/analyses.md): text as text, each dataset as a card
 // (step-card.tsx), and between them a line that adds another.
 import type { Component } from "@dipper/core/browser";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
@@ -15,7 +15,7 @@ import { Problem } from "../states/problem.tsx";
 import { AddStep } from "./add-step.tsx";
 import { StepCard } from "./step-card.tsx";
 import { stepsOf, type Step } from "./steps.ts";
-import { useRuns, type NotebookEdit, type Runs } from "./use-runs.ts";
+import { useRuns, type AnalysisEdit, type Runs } from "./use-runs.ts";
 
 type Datasets = Page["datasets"];
 
@@ -93,7 +93,7 @@ function Steps({ steps, runs, send }: StepsProps): ReactNode {
 }
 
 /** The way to send one op, for the Edit menus, which a run waits for too. */
-function useSend(edit: NotebookEdit | undefined): SendOp | undefined {
+function useSend(edit: AnalysisEdit | undefined): SendOp | undefined {
   return useMemo(
     () =>
       edit === undefined

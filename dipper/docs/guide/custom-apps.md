@@ -14,7 +14,7 @@ conversation, and publish it to **Apps** when it’s ready.
 
 A custom app owns the page below Dipper’s header (and can expand to full screen)
 and may use its own layout and visual styling while still reading governed
-metrics, keeping team records, and running isolated Python analysis. Developers
+metrics, keeping team records, and running isolated Python. Developers
 and agents writing custom app code can read the full `@dipper/app-sdk` method
 signatures, table schema format, and Python contract in the
 [Custom app SDK](custom-app-sdk.md) guide.
@@ -24,7 +24,7 @@ To give one card of an ordinary dashboard its own code, use a
 
 **Who can do this:** Viewers can open custom apps shared with them, interact
 with controls, save their own personal preferences, and run allowed Python
-analysis. Creating, editing, and publishing custom apps takes an editor or
+functions. Creating, editing, and publishing custom apps takes an editor or
 developer who can open the app (unless the owner has locked it, which restricts
 edits to the owner and admins).
 
@@ -109,7 +109,7 @@ app is allowed to do:
   and edit conflicts, and can be queried directly from **Ask Dipper** alongside
   your governed metrics.
 - **On-demand Python:** Calculations declared in a custom app run in Dipper’s
-  no-network Python sandbox and are always labeled **Analysis**, never governed
+  no-network Python sandbox and are always labeled **Not governed**, never
   metrics.
 - **Host-owned confirmations:** When a published custom app asks Dipper to
   create a dashboard, alert, routine, or model draft, Dipper always opens its

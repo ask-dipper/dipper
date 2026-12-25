@@ -18,7 +18,7 @@ import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
-import { StepList } from "../notebook/step-list.tsx";
+import { StepList } from "../analysis/step-list.tsx";
 import { Insert, useInsertFocus } from "../layout/edit/insert.tsx";
 import { withStandardSections } from "../layout/edit/preview.ts";
 import { AppActions } from "./app-actions.tsx";
@@ -132,7 +132,7 @@ function Body({
   canEdit,
 }: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
-  if (app.notebook === true) {
+  if (app.analysis === true) {
     return <StepList />;
   }
   return isEmpty(app) ? (
@@ -208,9 +208,9 @@ interface AppBodyProps extends AppViewProps {
   readonly inWindow?: boolean;
 }
 
-/** How the app takes its page: a notebook as a column to read, any other app the whole width. */
+/** How the app takes its page: an analysis as a column to read, any other app the whole width. */
 function shapeOf(app: App): string {
-  if (app.notebook === true) {
+  if (app.analysis === true) {
     return "w-full max-w-4xl self-center";
   }
   // One component that fills the page, or the words of an empty app, take the page's height.

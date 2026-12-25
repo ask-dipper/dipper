@@ -41,7 +41,7 @@ const PERSON = {
   editor: false,
   copyId: false,
   writesSkills: false,
-  makesNotebooks: false,
+  makesAnalyses: false,
   pins: { pinned: [], recent: [] },
 };
 

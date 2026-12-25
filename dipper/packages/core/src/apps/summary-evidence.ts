@@ -90,7 +90,7 @@ async function comparedWith(card: DataComponent, run: Reads["run"]) {
   const prior = "dataset" in compare ? await run(compare.dataset) : undefined;
   return {
     baseline: comparedValue(compare, prior?.current.rows ?? []),
-    analysis: prior?.analysis,
+    ungoverned: prior?.ungoverned,
   };
 }
 
@@ -119,7 +119,7 @@ async function cardData(card: DataComponent, reads: Reads) {
     comparison:
       compare || !result.comparison ? undefined : period(result.comparison, fields, sample),
     note: result.note,
-    analysis: result.analysis ?? compare?.analysis,
+    ungoverned: result.ungoverned ?? compare?.ungoverned,
   };
 }
 

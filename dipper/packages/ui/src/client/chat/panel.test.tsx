@@ -109,7 +109,7 @@ it("shows what a script found and every picture it brought back, and counts the 
       callId: "s",
       ok: true,
       analyses: ["Orders grew.", "Returns fell."].map((summary) => ({
-        label: "Analysis" as const,
+        label: "Not governed" as const,
         function: "builtins.stats.trend",
         summary,
         warnings: [],

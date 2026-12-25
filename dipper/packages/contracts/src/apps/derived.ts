@@ -159,8 +159,8 @@ export function compares(datasets: Datasets, name: string): boolean {
   return false;
 }
 
-/** Whether Python or the warehouse's own tables gave any of its rows, so they are Analysis and never governed. */
-export function isAnalysis(datasets: Datasets, name: string): boolean {
+/** Whether Python or the warehouse's own tables gave any of its rows, so they are not governed. */
+export function isUngoverned(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
     if (isPython(dataset) || dataset.source === "warehouse") {
       return true;

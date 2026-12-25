@@ -6,7 +6,7 @@ import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
 import { cardDatasets } from "../data/use-datasets.ts";
-import { AnalysisLabel, AnalysisTag } from "./analysis-label.tsx";
+import { UngovernedLabel, UngovernedTag } from "./ungoverned-label.tsx";
 import { useLevels } from "./dataset.ts";
 import { MetricTitle } from "./metric-card.tsx";
 import { CardTitle } from "./edit/card-title.tsx";
@@ -112,7 +112,7 @@ type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status
 /** The card's title bar: its title, unless the card is bare, and its actions. */
 function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): ReactNode {
   const editing = useEdit() !== undefined;
-  const analysis = useAnalysis(id);
+  const ungoverned = useUngoverned(id);
   return (
     <header
       // Editors drag titled cards by the bar, not its actions. Untitled notes move by the grip.
@@ -124,7 +124,9 @@ function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): Re
       ) : null}
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
-        {analysis === undefined || look === LOOK.bare ? null : <AnalysisTag warnings={analysis} />}
+        {ungoverned === undefined || look === LOOK.bare ? null : (
+          <UngovernedTag warnings={ungoverned} />
+        )}
         {status}
         <CardFilters id={id} title={title ?? id} />
         {editing ? null : <CardActions id={id} title={title} dataset={dataset} custom={custom} />}
@@ -171,21 +173,21 @@ function Notices({
 }
 
 /** What the Python functions behind the card warned of, or undefined when none worked it out. */
-function useAnalysis(id: string): readonly string[] | undefined {
+function useUngoverned(id: string): readonly string[] | undefined {
   const { datasets } = usePage();
   const card = useCard(id);
   const marks = (card === undefined ? [] : cardDatasets(card)).flatMap((name) => {
     const load = datasets.get(name);
-    return load?.state === "loaded" ? (load.value.analysis ?? []) : [];
+    return load?.state === "loaded" ? (load.value.ungoverned ?? []) : [];
   });
   return marks.length === 0 ? undefined : [...new Set(marks.flatMap((mark) => mark.warnings))];
 }
 
 /** Marks a card that has no title bar to hold the mark. */
-function AnalysisNote({ id }: Pick<FrameProps, "id">): ReactNode {
-  const warnings = useAnalysis(id);
+function UngovernedNote({ id }: Pick<FrameProps, "id">): ReactNode {
+  const warnings = useUngoverned(id);
   return warnings === undefined ? null : (
-    <AnalysisLabel note={warnings.length === 0 ? null : warnings.join(" ")} />
+    <UngovernedLabel note={warnings.length === 0 ? null : warnings.join(" ")} />
   );
 }
 
@@ -211,7 +213,7 @@ export function Frame(props: FrameProps): ReactNode {
         {status}
         <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         <Notices id={id} dataset={dataset} also={props.also} />
-        <AnalysisNote id={id} />
+        <UngovernedNote id={id} />
       </section>
     );
   }
@@ -241,7 +243,7 @@ export function Frame(props: FrameProps): ReactNode {
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
         <Notices id={id} dataset={dataset} also={props.also} />
-        {look === LOOK.bare ? <AnalysisNote id={id} /> : null}
+        {look === LOOK.bare ? <UngovernedNote id={id} /> : null}
       </div>
     </section>
   );

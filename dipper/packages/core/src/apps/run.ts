@@ -41,7 +41,7 @@ import {
 import { runDerived, sqlOver, type DerivedRun, type Ran } from "./derived-run.ts";
 import { functionOver } from "./function-over.ts";
 import { findDataset } from "./run-find.ts";
-import { keptResult } from "./notebook/kept.ts";
+import { keptResult } from "./analysis/kept.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";
@@ -167,7 +167,7 @@ export function derivedRunner(
   const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
   return async (name, dataset, upstream) => {
     if (dataset.source === "warehouse") {
-      throw onlyInNotebook(name);
+      throw onlyInAnalysis(name);
     }
     const values = inputValues(app, request.inputs, context.weekStart);
     return runDerived({
@@ -178,22 +178,22 @@ export function derivedRunner(
       calculate: isPython(dataset)
         ? functionOver(context, { app: app.id, name, dataset, inputs, draft })
         : sqlOver(dataset, inputs, runSql),
-      analysis: isPython(dataset),
+      ungoverned: isPython(dataset),
     });
   };
 }
 
 /**
  * Runs an app's datasets for one set of input values. Components and derived datasets share
- * each read, keeping the current period alone separate from a read with a comparison. A notebook's
- * aren't run here: each gives what its last run returned (notebook/run.ts).
+ * each read, keeping the current period alone separate from a read with a comparison. An analysis's
+ * aren't run here: each gives what its last run returned (analysis/run.ts).
  */
 export function datasetRunner(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
-  if (app.notebook === true) {
+  if (app.analysis === true) {
     return async (name) => keptResult(context, request, name);
   }
   const once = sharedRuns();
@@ -301,10 +301,10 @@ export async function runSplit(
 }
 
 /** checkApp keeps these out of any other app, so only an app nobody checked gets here. */
-const onlyInNotebook = (name: string): CommandError =>
+const onlyInAnalysis = (name: string): CommandError =>
   new CommandError(
     "invalid_input",
-    `Dataset ${name} reads the warehouse, which only a notebook can.`,
+    `Dataset ${name} reads the warehouse, which only an analysis can.`,
   );
 
 /** A page may need table totals, a split never does, and SQL needs every row. */

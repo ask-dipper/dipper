@@ -8,10 +8,10 @@ import { OpenedApp } from "../pages/app/opened-app.tsx";
 
 const REASONS = "select reason, count(*) as returns from lake.raw.returns";
 
-const NOTEBOOK: App = {
+const ANALYSIS: App = {
   id: "refund-reasons",
   title: "Why do people return things?",
-  notebook: true,
+  analysis: true,
   datasets: {
     reasons: { source: "warehouse", sql: REASONS },
     top: { source: "derived", sql: "select * from reasons limit 1" },
@@ -33,15 +33,15 @@ const kept = (
   current: { dates: null, rows, truncated: false },
   comparison: null,
   note: null,
-  analysis: { label: "Analysis", warnings: [] },
+  ungoverned: { warnings: [] },
   ran,
 });
 
 function open(commands: Partial<Api>) {
   render(
     <OpenedApp
-      id={NOTEBOOK.id}
-      opened={{ app: undefined, draft: draftView(NOTEBOOK, { published: false }) }}
+      id={ANALYSIS.id}
+      opened={{ app: undefined, draft: draftView(ANALYSIS, { published: false }) }}
       api={fakeApi({ listPins: async () => Promise.resolve([]), ...commands })}
       reopen={vi.fn()}
       setting={SETTING}
@@ -53,15 +53,15 @@ const NEVER = { at: null, changed: true };
 
 const step = async (name: string) => within(await screen.findByRole("region", { name }));
 
-describe("NotebookPage", () => {
+describe("AnalysisPage", () => {
   it("shows each step's code and says it hasn't run, until the person runs them all", async () => {
     let ran = false;
-    const runNotebook = vi.fn(async () => {
+    const runAnalysis = vi.fn(async () => {
       ran = true;
       return Promise.resolve({ ran: ["reasons", "top"] });
     });
     open({
-      runNotebook,
+      runAnalysis,
       runDataset: async () =>
         Promise.resolve(
           ran
@@ -81,20 +81,20 @@ describe("NotebookPage", () => {
     );
     expect(screen.getByText("Mostly size.")).toBeDefined();
     expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
-    expect(runNotebook).not.toHaveBeenCalled();
+    expect(runAnalysis).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Run all" }));
     await waitFor(() => {
-      expect(runNotebook).toHaveBeenCalledWith(NOTEBOOK.id, undefined);
+      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, undefined);
     });
     expect(await (await step("reasons")).findByText("Too small")).toBeDefined();
     expect((await step("top")).getByText(/^1 row, ran /)).toBeDefined();
   });
 
   it("runs one step, and says at the step that failed why it stopped", async () => {
-    const runNotebook = vi.fn(failing("Step reasons: There is no table lake.raw.returns."));
+    const runAnalysis = vi.fn(failing("Step reasons: There is no table lake.raw.returns."));
     open({
-      runNotebook,
+      runAnalysis,
       runDataset: async () =>
         Promise.resolve(
           kept([{ reason: "Too small", returns: 41 }], {
@@ -108,7 +108,7 @@ describe("NotebookPage", () => {
     expect(await top.findByText(/Changed since\.$/)).toBeDefined();
     fireEvent.click(top.getByRole("button", { name: "Run top" }));
     await waitFor(() => {
-      expect(runNotebook).toHaveBeenCalledWith(NOTEBOOK.id, "top");
+      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, "top");
     });
     const reasons = await step("reasons");
     expect(await reasons.findByText("There is no table lake.raw.returns.")).toBeDefined();
@@ -123,13 +123,13 @@ describe("NotebookPage", () => {
     const set = { op: "dataset.update", name: "top", set: { sql } };
     const editApp = vi.fn(async () => {
       order.push("edit");
-      return Promise.resolve(draftView(NOTEBOOK, { published: false, version: 2 }));
+      return Promise.resolve(draftView(ANALYSIS, { published: false, version: 2 }));
     });
-    const runNotebook = vi.fn(async () => {
+    const runAnalysis = vi.fn(async () => {
       order.push("run");
       return Promise.resolve({ ran: ["top"] });
     });
-    open({ editApp, runNotebook, runDataset: async () => Promise.resolve(kept([], NEVER)) });
+    open({ editApp, runAnalysis, runDataset: async () => Promise.resolve(kept([], NEVER)) });
 
     const box = (await step("top")).getByRole("textbox", { name: "Code of top" });
     fireEvent.change(box, { target: { value: sql } });
@@ -138,14 +138,14 @@ describe("NotebookPage", () => {
     await waitFor(() => {
       expect(order).toEqual(["edit", "run"]);
     });
-    expect(editApp).toHaveBeenCalledWith(NOTEBOOK.id, [set]);
+    expect(editApp).toHaveBeenCalledWith(ANALYSIS.id, [set]);
   });
 
   it("keeps refused code in its box, says why, and doesn't run it", async () => {
-    const runNotebook = vi.fn(async () => Promise.resolve({ ran: ["top"] }));
+    const runAnalysis = vi.fn(async () => Promise.resolve({ ran: ["top"] }));
     open({
       editApp: failing("SQL can't read $range here."),
-      runNotebook,
+      runAnalysis,
       runDataset: async () => Promise.resolve(kept([], NEVER)),
     });
 
@@ -156,6 +156,6 @@ describe("NotebookPage", () => {
     fireEvent.keyDown(box, { key: "Enter", metaKey: true });
     expect(await top.findByText("SQL can't read $range here.")).toBeDefined();
     expect(box).toHaveProperty("value", "select $range");
-    expect(runNotebook).not.toHaveBeenCalled();
+    expect(runAnalysis).not.toHaveBeenCalled();
   });
 });

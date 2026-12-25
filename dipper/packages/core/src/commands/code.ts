@@ -3,7 +3,8 @@
 // what it likes over the rows. code.run's may also edit drafts. A change that would ask the person
 // first isn't run inside the run. In the chat the run lists it, and the agent asks once for all of
 // them after the run. Over MCP the call is refused, since no one could say yes to it by name.
-// What a script works out is Analysis. Rows it shows from a query stay governed.
+// What a script works out isn't governed. Rows it shows from a query stay governed.
+import { NOT_GOVERNED } from "@dipper/contracts";
 import Type from "typebox";
 import { asksFirst } from "../asks.ts";
 import { runsAlone } from "../chat-steps.ts";
@@ -159,7 +160,7 @@ function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeRes
   }
   const { printed, answer, table } = done;
   return {
-    label: "Analysis",
+    label: NOT_GOVERNED,
     printed,
     ...(answer === undefined ? {} : { answer }),
     ...(table === undefined ? {} : { table }),
@@ -178,7 +179,7 @@ const CodeInput = Type.Object(
 
 /** What every script may use, however it was started. */
 const MODULE =
-  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
+  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Nothing else is governed. dipper.function(\"builtins.stats.trend\") returns a saved function to call on DataFrames in the same run: write its name out, from function.list. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
 const RUN_LIMITS =
   "Limits: 60 seconds, not counting up to 60 more while commands it calls wait their turn or for an AI answer, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
 

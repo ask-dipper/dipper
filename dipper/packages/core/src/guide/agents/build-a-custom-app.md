@@ -178,7 +178,7 @@ schemas, Python contracts, and edge cases, call `docs.get` with
 - `dipper.tables.insert(table, record)` → `Promise<CustomRecord>` (blocked in screenshots)
 - `dipper.tables.update(table, id, patch, { version? })` → `Promise<CustomRecord>` (blocked in screenshots)
 - `dipper.tables.delete(table, id)` → `Promise<{ deleted: true, id }>` (blocked in screenshots)
-- `dipper.python.run(fn, input?)` → `Promise<{ label: "Analysis", function, draft, output, printed, ms }>` (needs `capabilities.functions` + `functions/<fn>.py` with `def run(input):` + sandbox runtime; blocked in screenshots)
+- `dipper.python.run(fn, input?)` → `Promise<{ label: "Not governed", function, draft, output, printed, ms }>` (needs `capabilities.functions` + `functions/<fn>.py` with `def run(input):` + sandbox runtime; blocked in screenshots)
 - `dipper.actions.request(command, payload?)` → `Promise<unknown>` (needs `capabilities.actions` from allowlist; published apps only — blocked in drafts and screenshots)
 
 ## Default design tokens
@@ -294,7 +294,7 @@ For interactive tools (sliders, filters, shared tables, Python functions):
 - Give every clickable control clear hover, focus, and disabled states.
 - Show pending/saving states on `dipper.tables.*`, `dipper.python.run`, and
   `dipper.actions.request` calls, and surface failures inline.
-- Label on-demand Python results as **Analysis**, never governed metrics.
+- Label on-demand Python results as **Not governed**.
 
 ## Packages & sandbox
 

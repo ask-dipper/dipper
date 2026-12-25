@@ -40,14 +40,14 @@ it("says which line has no number in the data it reads", () => {
 
 const WORKED_OUT: DatasetResult = {
   ...TOTALS,
-  analysis: { label: "Analysis", warnings: ["Unfinished periods were left out."] },
+  ungoverned: { warnings: ["Unfinished periods were left out."] },
 };
 
-it("marks a worked-out number Analysis in the title bar, and no other number", () => {
-  expect(tile(WORKED_OUT)).toContain("Analysis");
-  expect(tile(TOTALS)).not.toContain("Analysis");
+it("marks a worked-out number Not governed in the title bar, and no other number", () => {
+  expect(tile(WORKED_OUT)).toContain("Not governed");
+  expect(tile(TOTALS)).not.toContain("Not governed");
 });
 
 it("marks a card with no title bar under its body, with the function's warnings", () => {
-  expect(tile(WORKED_OUT, true)).toContain("AnalysisUnfinished periods were left out.");
+  expect(tile(WORKED_OUT, true)).toContain("Not governedUnfinished periods were left out.");
 });

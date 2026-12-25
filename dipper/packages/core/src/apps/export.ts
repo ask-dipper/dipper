@@ -25,7 +25,7 @@ interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
 /**
  * Opens a dataset's download: every row its query produces, up to 1,000,000 across its periods.
  * A derived dataset's download is the rows its SQL or function returns, which dataset.run returns too.
- * A notebook step's is the rows its last run returned.
+ * An analysis step's is the rows its last run returned.
  * With a comparison, a period column marks each row current or comparison. Throws a CommandError
  * for a failure before the first line, and the pieces throw one for a failure after it.
  */
@@ -34,7 +34,7 @@ export async function openDatasetCsv(
   request: DatasetRequest,
 ): Promise<AsyncIterable<string>> {
   const dataset = findDataset(request.app, request.dataset);
-  if (isDerived(dataset) || request.app.notebook === true) {
+  if (isDerived(dataset) || request.app.analysis === true) {
     return derivedCsv(request.dataset, await runDataset(context, request));
   }
   const plan = planDataset(context, request, dataset);

@@ -69,7 +69,7 @@ interface DockProps {
   readonly fresh: number;
   readonly copyId: boolean;
   readonly writesSkills: boolean;
-  readonly makesNotebooks: boolean;
+  readonly makesAnalyses: boolean;
   readonly session: ChatSession;
   readonly list: Listing;
 }
@@ -81,7 +81,7 @@ interface ToolsFor {
   readonly editor: boolean;
   /** Whether the person may write skills. */
   readonly writesSkills: boolean;
-  readonly makesNotebooks: boolean;
+  readonly makesAnalyses: boolean;
 }
 
 /** Adds the answer to an app draft and highlights it once the app draws it. */
@@ -117,20 +117,20 @@ function useAddToApp(api: ChatApi, { conversation, editor }: ToolsFor): AddToApp
 
 /** What the conversation's answer cards draw, download, and add to an app with. */
 function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
-  const { conversation, writesSkills, makesNotebooks } = options;
+  const { conversation, writesSkills, makesAnalyses } = options;
   const look = useLoad(options.opened ? api.look : undefined);
   const { answerPng, bundleShared } = api;
   const addToApp = useAddToApp(api, options);
   return useMemo(() => {
     if (conversation === undefined) {
-      return { look, bundleShared, addToApp, writesSkills, makesNotebooks };
+      return { look, bundleShared, addToApp, writesSkills, makesAnalyses };
     }
     const png = async (callId: string): Promise<void> => {
       const file = await answerPng(conversation, callId);
       download(file.filename, file.type, fromBase64(file.base64));
     };
-    return { look, bundleShared, png, addToApp, writesSkills, makesNotebooks };
-  }, [look, answerPng, bundleShared, conversation, addToApp, writesSkills, makesNotebooks]);
+    return { look, bundleShared, png, addToApp, writesSkills, makesAnalyses };
+  }, [look, answerPng, bundleShared, conversation, addToApp, writesSkills, makesAnalyses]);
 }
 
 const NO_SKILLS: readonly SkillSummary[] = [];
@@ -225,7 +225,7 @@ function ChatDock({
   fresh,
   copyId,
   writesSkills,
-  makesNotebooks,
+  makesAnalyses,
   session,
   list,
 }: DockProps): ReactNode {
@@ -238,7 +238,7 @@ function ChatDock({
     conversation: current,
     editor,
     writesSkills,
-    makesNotebooks,
+    makesAnalyses,
     opened,
   });
   const feedback = useConversationFeedback(api, current);
@@ -356,7 +356,7 @@ export interface DockPerson {
   readonly copyId: boolean;
   /** Whether the person may write skills: a developer or an admin. */
   readonly writesSkills: boolean;
-  readonly makesNotebooks: boolean;
+  readonly makesAnalyses: boolean;
   /** The person's pinned and recent apps, which a starter names to open. */
   readonly pins: Ids;
 }

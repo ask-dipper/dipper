@@ -92,7 +92,7 @@ describe("a function's tables", () => {
       ok: true,
       asOf: null,
       result: {
-        label: "Analysis",
+        label: "Not governed",
         function: trend.name,
         summary: saying("3"),
         warnings: ["Unfinished periods were left out."],

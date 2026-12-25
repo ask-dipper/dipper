@@ -1,6 +1,6 @@
-// Browser E2E: a developer keeps a chat answer as a notebook, sees its steps run on Acme's
+// Browser E2E: a developer keeps a chat answer as an analysis, sees its steps run on Acme's
 // warehouse and in the sandbox, and runs them again from the page. Only the model's replies are
-// scripted (concept/notebooks.md).
+// scripted (concept/analyses.md).
 import { expect, test } from "bun:test";
 import type { ScriptedReply } from "@dipper/agent/testing";
 import { memoryStores } from "@dipper/core";
@@ -82,7 +82,7 @@ const steps = [
   },
 ];
 
-test("a developer keeps an answer as a notebook and runs it again from its page", async () => {
+test("a developer keeps an answer as an analysis and runs it again from its page", async () => {
   const stores = memoryStores((error) => {
     throw error;
   });
@@ -95,11 +95,11 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
       answer,
       "Most returns end in a refund.",
       described("app.create"),
-      run("app.create", { app, title: "How do returns end?", notebook: true }),
+      run("app.create", { app, title: "How do returns end?", analysis: true }),
       described("app.edit"),
       run("app.edit", { app, ops: steps }),
-      described("notebook.run"),
-      run("notebook.run", { app, draft: true }),
+      described("analysis.run"),
+      run("analysis.run", { app, draft: true }),
       "It’s kept as How do returns end?",
     ],
   });
@@ -107,7 +107,7 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
   await browser.goto("/");
   const panel = await openChat(page);
   await sendChat(panel, "How do returns end?");
-  await panel.getByRole("button", { name: "Keep as a notebook" }).click();
+  await panel.getByRole("button", { name: "Keep as an analysis" }).click();
   await panel.getByText("It’s kept as How do returns end?").waitFor({ timeout: 90_000 });
 
   await browser.goto(`/apps/${app}`);

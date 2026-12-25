@@ -2,7 +2,7 @@
 
 An app is an `app.yaml` file in the client repo. It declares [datasets and inputs](datasets.md) and lays out components that bind to them.
 
-A [spreadsheet app](spreadsheets.md), [custom app](custom-apps.md) or [notebook](notebooks.md) uses the app shell. A spreadsheet's workbook fills the page below the header; a custom app renders isolated custom code, shared operational tables, and on-demand Python; a notebook lists its datasets as steps. The layout and components below describe grid apps.
+A [spreadsheet app](spreadsheets.md), [custom app](custom-apps.md) or [analysis](analyses.md) uses the app shell. A spreadsheet's workbook fills the page below the header; a custom app renders isolated custom code, shared operational tables, and on-demand Python; an analysis lists its datasets as steps. The layout and components below describe grid apps.
 
 ## App file
 
@@ -257,7 +257,7 @@ highlight:
 - **What it draws.** `line` names a number column, drawn dashed. `band` names two, shaded between. `markers` names a column whose text says what happened on each row's date, marked above the chart as [events](business-context.md#what-uses-them) are, with a flag. A layer has at least one of them. `label` is required, and `color` is one of the theme's: left out, a layer takes the chart's one series' color, or `neutral` over several.
 - **Lining up.** `x` names the column that matches the chart's x. Left out, it is the one with the same name, or else the first date column (the first column that isn't a number, over categories). A line or a band has one row for each x, in the chart's own buckets.
 - **Past the end.** A line or a band can hold dates after the chart's last, as a forecast does, and the chart grows to show them. It never adds dates before the chart's first, so the chart keeps the dates its page asks for.
-- **Governed or Analysis.** Each layer says which it is after its name, in the legend and the tooltip: Analysis when a [Python function](functions.md) worked any of it out, and Governed otherwise.
+- **Governed or not.** Each layer says which it is after its name, in the legend and the tooltip: Not governed when a [Python function](functions.md) worked any of it out, and Governed otherwise.
 - **Left out.** A layer that can't be drawn, or has rows the chart has no place for, says so in a note under the chart, and the chart draws without it. `app.check` lists each layer it draws and gives the same note.
 - The legend leaves a layer's line and band out of the chart and puts them back, as it does a series. The value axis grows to keep them in view.
 - A chart takes at most 4 layers. A horizontal chart, one with `percent`, and one with `right` take none, and for now neither does a combo chart, a scatter plot or a chart in a chat answer. Its Edit menu doesn't change them: the agent does.

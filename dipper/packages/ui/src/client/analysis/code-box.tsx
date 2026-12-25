@@ -1,4 +1,4 @@
-// A step's code, changed in place (concept/notebooks.md#editing-by-hand): a text box laid exactly
+// A step's code, changed in place (concept/analyses.md#editing-by-hand): a text box laid exactly
 // over its own colored text, so it reads the same whether or not someone is typing in it. Leaving
 // the box keeps the code, and Cmd/Ctrl+Enter also runs the step.
 import { useState, type KeyboardEvent, type ReactNode } from "react";

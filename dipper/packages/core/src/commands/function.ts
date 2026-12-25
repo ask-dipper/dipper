@@ -105,7 +105,7 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
     defineCommand({
       name: "function.run",
       description:
-        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Analysis. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused.",
+        "Runs one saved Python function over rows Dipper reads as you, and returns its summary, values, and tables, labeled Not governed. Give each table a query as query.run takes it, and name columns in params as the query names them. Unfinished periods are left out, and a series with a missing period is refused.",
       guidance:
         "Use for a question a query alone can't answer: a trend, unusual periods, whether groups differ, what explains a change, or customer groups. Read function.list first for the names and arguments.",
       input: FunctionRunInput,

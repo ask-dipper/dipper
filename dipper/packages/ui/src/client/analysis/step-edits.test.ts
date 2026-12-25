@@ -3,10 +3,10 @@ import type { App, DatasetResult } from "@dipper/core/browser";
 import { addStep, drawnAs, removeStep, showNext, toggleRead } from "./step-edits.ts";
 import { stepsOf, withEveryStep } from "./steps.ts";
 
-const NOTEBOOK: App = {
+const ANALYSIS: App = {
   id: "refunds",
   title: "Refunds",
-  notebook: true,
+  analysis: true,
   datasets: {
     raw: { source: "warehouse", sql: "select 1 as n" },
     total: { source: "derived", sql: "select sum(n) as total from raw" },
@@ -18,8 +18,8 @@ const NOTEBOOK: App = {
     { id: "clean_table", type: "table", dataset: "clean", at: { x: 0, y: 20, w: 12, h: 16 } },
   ],
 };
-const steps = stepsOf(withEveryStep(NOTEBOOK));
-const { datasets = {} } = NOTEBOOK;
+const steps = stepsOf(withEveryStep(ANALYSIS));
+const { datasets = {} } = ANALYSIS;
 
 describe("adding a step", () => {
   it("declares and draws it before the step it goes above, reading the one above it", () => {

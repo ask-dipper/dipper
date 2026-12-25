@@ -67,9 +67,9 @@ function layersDrawn(data: ChartData | null, loaded: readonly LoadedLayer[]): Fi
     ...(layers.length === 0
       ? {}
       : {
-          layers: layers.map(({ key, label, analysis, line, band, markers }) => ({
+          layers: layers.map(({ key, label, ungoverned, line, band, markers }) => ({
             label,
-            source: analysis ? ("analysis" as const) : ("governed" as const),
+            source: ungoverned ? ("not_governed" as const) : ("governed" as const),
             ...(line || band
               ? {
                   points: rows.filter((row) => typeof row[line ? key : `${key}${LOW}`] === "number")

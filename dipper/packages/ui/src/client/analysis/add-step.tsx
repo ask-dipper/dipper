@@ -1,4 +1,4 @@
-// The line between two steps that adds one there (concept/notebooks.md#editing-by-hand): text, or a
+// The line between two steps that adds one there (concept/analyses.md#editing-by-hand): text, or a
 // step that already runs, for its author to change.
 import { NAME } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";
@@ -10,7 +10,7 @@ import type { SendOp } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
 import { addStep, addText, readsAt, showNext, STARTERS, type Spot } from "./step-edits.ts";
 import { kindOf } from "./steps.ts";
-import type { NotebookEdit } from "./use-runs.ts";
+import type { AnalysisEdit } from "./use-runs.ts";
 
 function freeName(taken: ReadonlySet<string>): string {
   let count = taken.size + 1;
@@ -29,7 +29,7 @@ function problemWith(name: string, taken: ReadonlySet<string>): string | undefin
 
 interface AddProps {
   readonly spot: Spot;
-  readonly edit: NotebookEdit;
+  readonly edit: AnalysisEdit;
   /** Sends the op that adds text, which then opens to be written. */
   readonly send: SendOp;
 }

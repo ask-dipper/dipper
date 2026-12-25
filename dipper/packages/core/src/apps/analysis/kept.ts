@@ -1,5 +1,5 @@
-// What each step of a notebook last returned (concept/notebooks.md#running-steps), kept for the
-// person who ran it. Steps run only when someone runs them, so everything that reads a notebook's
+// What each step of an analysis last returned (concept/analyses.md#running-steps), kept for the
+// person who ran it. Steps run only when someone runs them, so everything that reads an analysis's
 // dataset reads this. It is kept as an app's own per-person state is (apps/custom/state-store.ts),
 // so deleting the app clears it too.
 import { createHash } from "node:crypto";
@@ -18,8 +18,8 @@ import { findDataset } from "../run-find.ts";
 import type { Context } from "../../command.ts";
 import { CommandError, required } from "../../errors.ts";
 
-/** A notebook, and whether it is read from its draft. */
-export interface Notebook {
+/** An analysis, and whether it is read from its draft. */
+export interface Analysis {
   readonly app: App;
   readonly draft?: boolean | undefined;
 }
@@ -47,13 +47,10 @@ const accessDigest = ({ groups, scopes }: Person): string =>
   digest([groups.toSorted(), (scopes ?? []).toSorted()]);
 
 function storeOf(context: Context): CustomAppStateStore {
-  return required(
-    context.customState,
-    "Notebooks need Dipper's database, which isn't set up here.",
-  );
+  return required(context.customState, "Analyses need Dipper's database, which isn't set up here.");
 }
 
-const keyOf = (context: Context, { app, draft }: Notebook, key: string) => ({
+const keyOf = (context: Context, { app, draft }: Analysis, key: string) => ({
   appId: app.id,
   scope: draft === true ? ("draft" as const) : ("live" as const),
   person: context.person.email,
@@ -62,10 +59,10 @@ const keyOf = (context: Context, { app, draft }: Notebook, key: string) => ({
 
 async function markOf(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   name: string,
 ): Promise<Mark | undefined> {
-  const kept = await storeOf(context).getPreference(keyOf(context, notebook, `ran:${name}`));
+  const kept = await storeOf(context).getPreference(keyOf(context, analysis, `ran:${name}`));
   return Value.Check(Mark, kept) && kept.access === accessDigest(context.person) ? kept : undefined;
 }
 
@@ -79,14 +76,14 @@ export interface Runs {
 /** The runs of these steps and of every step they read. */
 export async function runsOf(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   names: readonly string[],
 ): Promise<Runs> {
-  const datasets = notebook.app.datasets ?? {};
+  const datasets = analysis.app.datasets ?? {};
   const all = new Set(names.flatMap((name) => [name, ...datasetsRead(datasets, name)]));
   const marks = new Map(
     await Promise.all(
-      [...all].map(async (name) => [name, await markOf(context, notebook, name)] as const),
+      [...all].map(async (name) => [name, await markOf(context, analysis, name)] as const),
     ),
   );
   const changed = (name: string): boolean => {
@@ -104,10 +101,10 @@ export async function runsOf(
 /** The rows the step's last run returned, or undefined when the person hasn't run it. */
 export async function keptRows(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   name: string,
 ): Promise<DatasetResult | undefined> {
-  const kept = await storeOf(context).getPreference(keyOf(context, notebook, `rows:${name}`));
+  const kept = await storeOf(context).getPreference(keyOf(context, analysis, `rows:${name}`));
   return Value.Check(DatasetResult, kept) ? kept : undefined;
 }
 
@@ -121,13 +118,13 @@ const NOTHING: DatasetResult = {
 /** The step as its last run left it, with when that was. No rows when the person hasn't run it. */
 export async function keptResult(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   name: string,
 ): Promise<DatasetResult> {
-  findDataset(notebook.app, name);
-  const runs = await runsOf(context, notebook, [name]);
+  findDataset(analysis.app, name);
+  const runs = await runsOf(context, analysis, [name]);
   const at = runs.at(name);
-  const rows = at === null ? undefined : await keptRows(context, notebook, name);
+  const rows = at === null ? undefined : await keptRows(context, analysis, name);
   return rows === undefined
     ? { ...NOTHING, ran: { at: null, changed: true } }
     : { ...rows, ran: { at, changed: runs.changed(name) } };
@@ -136,7 +133,7 @@ export async function keptResult(
 /** Keeps what a run that started at `at` returned, in place of the run before it. */
 export async function keepResult(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   {
     name,
     at,
@@ -152,10 +149,10 @@ export async function keepResult(
   const store = storeOf(context);
   const mark: Mark = {
     at,
-    step: stepDigest(notebook.app.datasets?.[name]),
+    step: stepDigest(analysis.app.datasets?.[name]),
     access: accessDigest(context.person),
   };
   // The rows go first, so a run cut off in between shows as not run since, never as fresh.
-  await store.setPreference(keyOf(context, notebook, `rows:${name}`), result, at);
-  await store.setPreference(keyOf(context, notebook, `ran:${name}`), mark, at);
+  await store.setPreference(keyOf(context, analysis, `rows:${name}`), result, at);
+  await store.setPreference(keyOf(context, analysis, `ran:${name}`), mark, at);
 }
