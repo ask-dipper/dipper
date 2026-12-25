@@ -10,7 +10,7 @@ All three setups use the same metric definitions, chat, dashboards, and access r
 - **Shared.** The client can expose a [tagged Dagster load](#loading) without moving its connectors to Dipper Connectors. The tag is not a start-only permission: by default developers can switch schedules for tagged jobs and cancel runs of **any** job on the connected instance. For [start-only access](../docs/dagster-conventions.md#a-start-only-connection), the connected service denies schedule changes and cancellations and says so in Dagster's own permission fields. Dipper then offers neither in the app or chat, and refuses both on every surface. Leave Dagster disconnected if those limits are required and the service cannot enforce them.
 - **Managed through Dipper.** [Dipper Connectors](../../connectors/README.md) handles ingestion, staging, schedules, and source coverage. Client repositories own the dbt marts and Cube models. Developers manage the stack through Dipper; Dagster runs the jobs.
 
-These are choices, not stages of onboarding. The [roadmap](../CONCEPT.md#roadmap-bi-on-an-existing-stack) covers how the app and chat should reflect each choice.
+These are choices, not stages of onboarding. The [roadmap](../CONCEPT.md#work-with-an-existing-stack) covers how the app and chat should reflect each choice.
 
 ## Warehouse
 

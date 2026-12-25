@@ -1,7 +1,8 @@
 # Dipper Connectors
 
-Dipper’s standard library of connectors loads data from tools like Shopify, Klaviyo
-and Google Ads into your warehouse. The library includes loaders, staging models
+[Dipper](https://github.com/ask-dipper/dipper) brings your company’s data together, turns it into
+something useful and sends it where it’s needed. This standard library of connectors is the first
+step: it loads data from tools like Shopify, Klaviyo and Google Ads into your warehouse. The library includes loaders, staging models
 and schedules for keeping the data up to date.
 
 **Using Dipper?** [Connect a tool](https://github.com/ask-dipper/dipper/blob/main/dipper/docs/guide/connect-a-tool.md)

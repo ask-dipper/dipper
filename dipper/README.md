@@ -1,7 +1,8 @@
 # Dipper app
 
-This folder contains Dipper’s web app, chat agent, CLI and reporting engine.
-See the [Dipper overview](../README.md) for screenshots and a product walkthrough.
+This folder contains Dipper’s web app, chat agent, CLI and the commands behind them.
+See the [Dipper overview](../README.md) for screenshots and a product walkthrough, or
+[what Dipper is for](CONCEPT.md#what-dipper-is-for).
 
 - [Try the demo](#try-the-demo) with Acme’s sample data.
 - [Read the user guide](docs/guide/welcome.md) or [set up a workspace](docs/new-client.md).
