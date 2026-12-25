@@ -1,8 +1,8 @@
-// What a routine's runs say of it. The kernel (work/) keeps the runs, and the routine's own table
+// What a routine's runs say of it. The kernel keeps the runs, and the routine's own table
 // keeps none, so a run has one record however it goes.
 import { Value } from "typebox/value";
-import { isOver, type Run } from "../work/schema.ts";
-import type { WorkStore } from "../work/store.ts";
+import { isOver, type Run } from "../kernel/schema.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import {
   RoutineMemo,
   RoutineResult,

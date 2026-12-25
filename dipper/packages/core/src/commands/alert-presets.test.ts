@@ -2,7 +2,9 @@
 // them, in place of SQL and a cron line.
 import { beforeEach, describe, expect, it } from "bun:test";
 import { AlertView } from "../alerts/schema.ts";
+import { withAlertRuns } from "../alerts/history.ts";
 import { memoryAlerts } from "../alerts/store.ts";
+import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -30,7 +32,10 @@ const counted = {
 
 describe("an alert's preset", () => {
   beforeEach(async () => {
-    context = { ...fake.as("li@acme.com", await clientRepo(false)), alerts: memoryAlerts() };
+    context = {
+      ...fake.as("li@acme.com", await clientRepo(false)),
+      alerts: withAlertRuns(memoryAlerts(), memoryWork()),
+    };
     fake.members.set("everyone", [{ name: "orders.count", kind: "measure", title: "Orders" }]);
     fake.replies.push(counted, counted);
   });

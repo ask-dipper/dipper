@@ -9,7 +9,7 @@ import { Value } from "typebox/value";
 import { afterEach, describe, expect, it } from "bun:test";
 import { QueryResult } from "../cube/schema.ts";
 import type { CubeDraft } from "../cubes/draft.ts";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { lastCommit, removeCommitted, runAs as run, stackConfig } from "../test/stack.ts";
 
 const FILE = "model/cubes/stack_test_catalog.yml";

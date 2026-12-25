@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { parsedJson } from "../json.ts";

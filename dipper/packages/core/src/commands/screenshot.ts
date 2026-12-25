@@ -10,7 +10,7 @@ import { InputValues, inputValues } from "../apps/inputs.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
-import { failure, type Envelope } from "../kernel/command.ts";
+import { failure, type Envelope } from "../calls/command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";

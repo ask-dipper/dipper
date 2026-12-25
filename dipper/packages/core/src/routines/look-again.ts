@@ -1,9 +1,9 @@
 // Has routine runs that are still open look at how their turn went, when nobody could tell them that
 // it ended. A server hears of that only from the turns it runs itself (task.ts).
-import { wake } from "../work/runs.ts";
-import { advance } from "../work/steps.ts";
-import type { WorkStore } from "../work/store.ts";
-import type { Kernel } from "../work/types.ts";
+import { wake } from "../kernel/runs.ts";
+import { advance } from "../kernel/steps.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import type { Kernel } from "../kernel/types.ts";
 import { openRuns } from "./history.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";

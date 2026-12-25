@@ -11,7 +11,7 @@ import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { McpVault } from "./mcp/vault.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
-import type { WorkStore } from "./work/store.ts";
+import type { WorkStore } from "./kernel/store.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
 

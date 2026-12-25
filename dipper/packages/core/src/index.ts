@@ -7,8 +7,8 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayRun, resultOf, type Envelope } from "./kernel/command.ts";
-export { type McpProfile, type Surface } from "./kernel/caller.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { type McpProfile, type Surface } from "./calls/caller.ts";
 export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
@@ -69,6 +69,18 @@ export {
 } from "./ai/schemas.ts";
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
+export { chatTasks, wordsOf } from "./chat/allowed.ts";
+export {
+  CommandCall,
+  PendingGrant,
+  Ran,
+  type AllowedWrite,
+  type Approvals,
+  type ChatWork,
+  type Ended,
+} from "./chat/approvals.ts";
+export { memoryWork } from "./kernel/store.ts";
+export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";

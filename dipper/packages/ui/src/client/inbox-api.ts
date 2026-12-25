@@ -1,4 +1,5 @@
 import {
+  callOf,
   InboxItem,
   InboxList,
   InboxPeople,
@@ -42,6 +43,13 @@ function buildInboxCommands(run: Run) {
     inboxRevoke: async (id: string) => run("inbox.revoke", { id }, Id),
     onMessage: async (input: { name: string; prompt: string; senders: string[] }) =>
       run("routine.create", input, RoutineView),
+    /** Permits what the routine's own task does, and turns it on. */
+    permitTask: async ({ id, task }: Pick<RoutineView, "id" | "task">) => {
+      if (task) {
+        await run("routine.grant.add", { id, ...callOf(task) }, RoutineView);
+      }
+      await run("routine.resume", { id }, RoutineView);
+    },
     changeSenders: async (id: string, senders: string[]) =>
       run("routine.update", { id, senders }, RoutineView),
   };

@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from "bun:test";
 import type { QuickReply, QuickRequest } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
 import { hearingWaits } from "../gate.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";

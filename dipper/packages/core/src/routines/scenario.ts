@@ -3,9 +3,9 @@ import type { RoutineRun } from "./schema.ts";
 import { memoOf, originOf, withRuns } from "./history.ts";
 import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore, RoutineTable } from "./store.ts";
-import { newRun, over, waiting } from "../work/moves.ts";
-import { runId, wake } from "../work/runs.ts";
-import type { WorkStore } from "../work/store.ts";
+import { newRun, over, waiting } from "../kernel/moves.ts";
+import { runId, wake } from "../kernel/runs.ts";
+import type { WorkStore } from "../kernel/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -38,6 +38,10 @@ function routine(
     ...extra,
   };
 }
+
+/** One that runs a task, with no prompt. */
+const TASK = { name: "command:query.run", input: { measures: ["orders.cost"], limit: 3 } };
+const PLAIN = { prompt: null, task: TASK };
 
 const aCreated = routine("a", SAM, "2026-11-18T12:00:00.000Z", {
   kind: "one_off",
@@ -80,7 +84,7 @@ async function addRun(work: WorkStore, id: string, run: RoutineRun): Promise<voi
 async function seedRoutines(store: RoutineStore, work: WorkStore): Promise<void> {
   await store.create(routine("b", SAM, B_MADE));
   await store.create(aCreated);
-  await store.create(routine("c", MAYA, "2026-11-18T12:00:02.000Z"));
+  await store.create(routine("c", MAYA, "2026-11-18T12:00:02.000Z", PLAIN));
   await addRun(work, "a", run1);
   await addRun(work, "a", run2);
 }
@@ -131,6 +135,38 @@ const EDIT_GRANT = {
   label: "Read release notes",
   grantedAt: DONE_AT,
 };
+
+/** A task is edited and renamed as a prompt is, and only while it is as it was read. */
+async function taskEdits(store: RoutineStore) {
+  const saved = routine("plain", SAM, B_MADE, PLAIN);
+  await store.create(saved);
+  const input = { measures: ["orders.count"] };
+  const task = { ...TASK, input };
+  const renamed = { ...saved, task };
+  const edited = { ...saved, task: { ...task, input: { ...input, limit: 1 } }, updatedAt: DONE_AT };
+  const done = [
+    await store.setText(saved.id, renamed, saved),
+    await store.setText(saved.id, saved, saved),
+    await store.setSettings(saved.id, edited, B_MADE),
+  ];
+  const latest = await store.get(saved.id);
+  await store.remove(saved.id);
+  return { done, task: latest?.task, startedBy: await startedBy(store) };
+}
+
+/** The alert that starts a routine: as it was made, set by an edit, and cleared by another. */
+async function startedBy(store: RoutineStore) {
+  const saved = routine("watching", SAM, B_MADE, { schedule: null, alert: "low" });
+  await store.create(saved);
+  const read = async () => (await store.get(saved.id))?.alert;
+  const seen = [await read()];
+  await store.setSettings(saved.id, { ...saved, alert: "high", updatedAt: DONE_AT }, B_MADE);
+  seen.push(await read());
+  await store.setSettings(saved.id, { ...saved, alert: null, updatedAt: DONE_AT }, DONE_AT);
+  seen.push((await read()) ?? undefined);
+  await store.remove(saved.id);
+  return seen;
+}
 
 async function concurrentEdits(store: RoutineStore) {
   const saved = routine("edited", SAM, B_MADE);
@@ -204,6 +240,7 @@ export async function playRoutines(table: RoutineTable, work: WorkStore): Promis
     afterRemove: (await store.list()).map(({ id }) => id),
     runsAfterClear: await store.runs("a", { limit: 10 }),
     concurrentEdits: await concurrentEdits(store),
+    taskEdits: await taskEdits(store),
   };
 }
 
@@ -238,7 +275,7 @@ export const ROUTINE_ANSWERS = {
   ],
   byConversation: ["a"],
   everyone: ["a", "b", "c"],
-  one: { ...routine("c", MAYA, "2026-11-18T12:00:02.000Z"), lastRun: null, spendUsd: 0 },
+  one: { ...routine("c", MAYA, "2026-11-18T12:00:02.000Z", PLAIN), lastRun: null, spendUsd: 0 },
   missing: undefined,
   runs: [run2, run1],
   newestRun: [run2],
@@ -250,6 +287,11 @@ export const ROUTINE_ANSWERS = {
   keptAfterForget: ["2026-11-19T14:00:00.000Z"],
   afterRemove: ["b", "c"],
   runsAfterClear: [],
+  taskEdits: {
+    done: [true, false, true],
+    task: { ...TASK, input: { measures: ["orders.count"], limit: 1 } },
+    startedBy: ["low", "high", undefined],
+  },
   concurrentEdits: {
     configuration: [true, false],
     permissions: [true, false],

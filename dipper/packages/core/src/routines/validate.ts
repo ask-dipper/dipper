@@ -1,11 +1,13 @@
 // Shared validation and view formatting for routines.
-import type { Context } from "../command.ts";
+import { MAX_ACTIVE } from "../alerts/schema.ts";
+import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
 import { nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../access/person.ts";
+import { checkTask, needsOf } from "./calls.ts";
 import { isGrantable } from "./grants.ts";
 import {
   MAX_ACTIVE_ROUTINES,
@@ -14,8 +16,9 @@ import {
   type RoutineDelivery,
   type RoutineKind,
   type RoutineView,
+  type StoredRoutine,
+  type TaskCall,
 } from "./schema.ts";
-import type { RoutineStore } from "./store.ts";
 
 /** A new one-off always reports. Only a recurring routine can go quiet. */
 type ScheduleChoice =
@@ -38,13 +41,17 @@ export function validateTiming(
     schedule,
     runAt,
     senders,
+    alert,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "alert" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  if (senders !== undefined) {
-    if (schedule !== undefined || runAt !== undefined) {
-      throw new CommandError("invalid_input", "Give only one of senders, schedule or runAt.");
+  if (senders !== undefined || alert !== undefined) {
+    if ([senders, alert, schedule, runAt].filter((each) => each !== undefined).length > 1) {
+      throw new CommandError(
+        "invalid_input",
+        "Give only one of senders, alert, schedule or runAt.",
+      );
     }
     return { kind: "recurring", schedule: null, runAt: null, delivery };
   }
@@ -84,14 +91,36 @@ export function oneOffDelivery(delivery: RoutineDelivery): "always" {
   return delivery;
 }
 
-/** A prompt can stand alone. Only a named skill can have answers or run without a prompt. */
-type ValidatedContent =
+/** A task or a prompt can stand alone. Only a named skill can have answers or run without a prompt. */
+export type ValidatedContent =
+  | {
+      readonly prompt: null;
+      readonly skill: null;
+      readonly skillInputs: Record<string, never>;
+      readonly task: TaskCall;
+    }
   | { readonly prompt: string; readonly skill: null; readonly skillInputs: Record<string, never> }
   | {
       readonly prompt: string | null;
       readonly skill: string;
       readonly skillInputs: Record<string, string>;
     };
+
+/** What a person asked a routine to run, and when. */
+interface Asked extends AskedInChat, Pick<StoredRoutine, "kind"> {
+  readonly task?: TaskCall | null | undefined;
+  readonly senders?: readonly string[] | null | undefined;
+}
+
+/** What only a routine with a chat takes. */
+interface AskedInChat {
+  readonly prompt?: string | null | undefined;
+  readonly skill?: string | null | undefined;
+  readonly skillInputs?: Readonly<Record<string, string>> | undefined;
+}
+
+export const asksInChat = ({ prompt, skill, skillInputs = {} }: AskedInChat): boolean =>
+  (prompt ?? skill ?? null) !== null || Object.keys(skillInputs).length > 0;
 
 function normalizePrompt(prompt: string | null | undefined): string | null {
   if (prompt === undefined || prompt === null) {
@@ -115,11 +144,7 @@ function normalizeSkillInputs(raw: Readonly<Record<string, string>>): Record<str
 /** Validates prompt, bound skill availability, and declared skill input answers. */
 export async function validateContent(
   context: Context,
-  raw: {
-    readonly prompt?: string | null | undefined;
-    readonly skill?: string | null | undefined;
-    readonly skillInputs?: Readonly<Record<string, string>> | undefined;
-  },
+  raw: AskedInChat,
   previousSkill?: string | null,
 ): Promise<ValidatedContent> {
   const prompt = normalizePrompt(raw.prompt);
@@ -226,15 +251,53 @@ export async function resolveCreateConversation(
     : context.routineRunner.createConversation(owner, target.name);
 }
 
-/** Ensures the owner has fewer than MAX_ACTIVE_ROUTINES active routines. */
-export async function checkActiveLimit(store: RoutineStore, owner: string): Promise<void> {
-  const mine = await store.list({ owner });
-  if (mine.filter(({ state }) => state === "active").length >= MAX_ACTIVE_ROUTINES) {
+const activeOf = (items: readonly { readonly state: string }[]): number =>
+  items.filter(({ state }) => state === "active").length;
+
+/** How many of the owner's alerts and routines that run without AI are active. One limit holds them. */
+export async function plainActive(context: Context, owner: string): Promise<number> {
+  const [alerts = [], routines = []] = await Promise.all([
+    context.alerts?.list(owner),
+    context.routines?.list({ owner }),
+  ]);
+  return activeOf(alerts) + activeOf(routines.filter(({ task }) => task));
+}
+
+/** Refuses one more active routine than its owner may have, of those with AI or of those without. */
+export async function checkActiveLimit(
+  context: Context,
+  owner: string,
+  { task }: Pick<StoredRoutine, "task">,
+): Promise<void> {
+  if (task) {
+    if ((await plainActive(context, owner)) >= MAX_ACTIVE) {
+      throw new CommandError(
+        "invalid_input",
+        `You have ${String(MAX_ACTIVE)} active alerts and routines without AI, the most a person can have. Pause or remove one first.`,
+      );
+    }
+    return;
+  }
+  const mine = (await context.routines?.list({ owner })) ?? [];
+  if (activeOf(mine.filter((each) => !each.task)) >= MAX_ACTIVE_ROUTINES) {
     throw new CommandError(
       "invalid_input",
       `You have ${String(MAX_ACTIVE_ROUTINES)} active routines, the most a person can have. Pause or remove one first.`,
     );
   }
+}
+
+/** Checks what a routine without a chat is to run, and that nothing else is asked of it. */
+export async function validateTask(
+  context: Context,
+  commands: Commands,
+  { task, kind, senders, ...others }: Asked,
+): Promise<ValidatedContent> {
+  if (!task || asksInChat(others)) {
+    throw new CommandError("invalid_input", "Give a task, or a prompt or skill, not both.");
+  }
+  await checkTask(context, commands, task, { keepsGrants: kind === "recurring" && !senders });
+  return { prompt: null, skill: null, skillInputs: {}, task };
 }
 
 function nextRunFor(routine: Routine, context: Context): string | null {
@@ -250,6 +313,9 @@ function nextRunFor(routine: Routine, context: Context): string | null {
 }
 
 function recurringSchedule(routine: Routine, isOwner: boolean): string {
+  if (typeof routine.alert === "string") {
+    return "When an alert turns true";
+  }
   if (!routine.senders) {
     return scheduleInWords(routine.schedule ?? "");
   }
@@ -265,9 +331,13 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
     routine.kind === "recurring"
       ? recurringSchedule(routine, isOwner)
       : runAtInWords(routine.runAt ?? "", context.timezone);
+  const needs = needsOf(routine);
   const ownerFields = isOwner
     ? {
         ...(routine.senders ? { senders: routine.senders } : {}),
+        ...(typeof routine.alert === "string" ? { alert: routine.alert } : {}),
+        ...(routine.task ? { task: routine.task } : {}),
+        ...(needs === undefined ? {} : { needs }),
         prompt: routine.prompt,
         skill: routine.skill,
         skillInputs: routine.skillInputs,

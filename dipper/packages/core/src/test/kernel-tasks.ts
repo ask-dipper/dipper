@@ -1,6 +1,6 @@
 // Made-up tasks for tests of the kernel.
 import Type from "typebox";
-import { defineTask, type Answer, type Call, type Task, type TaskName } from "../work/types.ts";
+import { defineTask, type Answer, type Call, type Task, type TaskName } from "../kernel/types.ts";
 
 export interface TaskWays {
   readonly changes?: boolean;

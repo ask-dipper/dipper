@@ -9,7 +9,7 @@ import { aiHostOf } from "../ai/host.ts";
 import { aiKeysOf } from "../ai/keys.ts";
 import type { AiModel } from "../ai/schemas.ts";
 import type { Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { clientRepoWith, contextIn } from "./client-repo.ts";
 import type { Config } from "../config.ts";
 import { runCommand } from "../registry.ts";

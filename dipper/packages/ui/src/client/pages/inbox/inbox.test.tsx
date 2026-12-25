@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { InboxItem, InboxMark, InboxSend } from "@dipper/core/browser";
+import type { InboxItem, InboxMark, InboxSend, RoutineView } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { ApiError, type Api } from "../../api.ts";
@@ -574,4 +574,43 @@ it("identifies a large conversation by its starter and size even when coworkers 
   });
   const row = await screen.findByRole("button", { name: /Orders since Saturday/ });
   expect(row.textContent).toContain("Devon Hart · 5 people");
+});
+
+it("lists the routines that run a task, permits one that changes something, and runs one now", async () => {
+  const did: string[] = [];
+  const routine: RoutineView = {
+    ...{ id: "weekly", owner: me, name: "Weekly trend", kind: "recurring", runAt: null },
+    ...{ schedule: "0 9 * * 1", scheduleInWords: "Mondays at 9:00 AM", nextRunAt: null },
+    ...{ delivery: "always", state: "active", pausedReason: null, lastRun: null, spendUsd: 0 },
+    ...{ createdAt: now, updatedAt: now, prompt: null },
+    task: { name: "function:workspace.weekly", input: {} },
+  };
+  const needs = "Pin app sales";
+  const pins: RoutineView = {
+    ...{ ...routine, id: "pins", name: "Pin sales", state: "paused", needs },
+    pausedReason: `It needs your permission first: ${needs}.`,
+    task: { name: "command:pin.add", input: { app: "sales" } },
+  };
+  setup({
+    inboxPermissions: async () => Promise.resolve([]),
+    listRoutines: async () => Promise.resolve([routine, pins]),
+    permitTask: async ({ id }) => {
+      did.push(`permit ${id}`);
+      return Promise.resolve();
+    },
+    runRoutine: async (id) => {
+      did.push(`run ${id}`);
+      return Promise.resolve({ id, conversation: null, status: "finished" });
+    },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Inbox settings" }));
+  expect(await screen.findByText("It needs your permission first: Pin app sales.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+  await waitFor(() => {
+    expect(did).toEqual(["run weekly"]);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Allow and turn on" }));
+  await waitFor(() => {
+    expect(did).toEqual(["run weekly", "permit pins"]);
+  });
 });

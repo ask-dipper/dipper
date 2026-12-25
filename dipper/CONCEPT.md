@@ -127,7 +127,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Inbox](concept/inbox.md) | Routine reports, alerts, messages, requests, group replies and permission to send |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
-| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Built, and used by nothing yet (#927, #929) |
+| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines, alerts and changes in a chat run on it |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |

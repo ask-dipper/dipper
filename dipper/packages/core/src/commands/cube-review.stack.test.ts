@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { memoryDrafts } from "../drafts/store.ts";

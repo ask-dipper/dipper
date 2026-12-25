@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { PipeDraft } from "../pipes/schema.ts";
 import { pipeText } from "../pipes/draft.ts";

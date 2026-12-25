@@ -1,7 +1,7 @@
 // What an AI model reads of a changed draft. The web app reads all of it.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { Envelope } from "./kernel/command.ts";
+import type { Envelope } from "./calls/command.ts";
 import { commandDefinition } from "./registry.ts";
 import { DraftView } from "./apps/drafts/schema.ts";
 

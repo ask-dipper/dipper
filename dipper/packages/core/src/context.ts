@@ -11,7 +11,7 @@ import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
-import type { Surface } from "./kernel/caller.ts";
+import type { Surface } from "./calls/caller.ts";
 import { aiNetworkOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";

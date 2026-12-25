@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";

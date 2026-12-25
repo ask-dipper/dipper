@@ -2,7 +2,7 @@ import { renameInStores, usesOf } from "../model-uses.ts";
 import { playDesks } from "../test/store-scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";

@@ -45,10 +45,10 @@ export function newRun(want: NewRun, now: string): Run {
 }
 
 /** One of a run's own runs. Its id is made from its step, so the same step twice is one run. */
-export const childOf = (run: Run, { step, task, input }: Start, now: string): Run =>
+export const childOf = (run: Run, { step, task, input, allowed }: Start, now: string): Run =>
   newRun(
     {
-      ...{ id: `${run.id}.${step}`, task, input },
+      ...{ id: `${run.id}.${step}`, task, input, allowed },
       ...{ person: run.person, askedBy: run.person, via: run.via },
       origin: run.origin ?? undefined,
       parent: { id: run.id, step },
@@ -102,6 +102,16 @@ export const again = (run: Run, due: string, error: string): Run => ({
   ...run,
   ...LET_GO,
   ...{ state: "ready", due, error, tries: run.tries + 1 },
+});
+
+/**
+ * Looks at its target again before the next try, since that did nothing yet and the target may have
+ * changed by then. A yes to the same target still counts. A run that has done part of its work, or
+ * that a setting let go ahead, was not asked about this.
+ */
+export const unpassed = (run: Run): Run => ({
+  ...run,
+  passed: run.passed && (run.memo !== null || run.yes === null),
 });
 
 /** Started over from what its input says, so a change asks again. */

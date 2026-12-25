@@ -2,8 +2,8 @@
 import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import type { CallContext } from "../kernel/caller.ts";
-import { isAsking, type Line, type Run } from "../work/schema.ts";
+import type { CallContext } from "../calls/caller.ts";
+import { isAsking, type Line, type Run } from "../kernel/schema.ts";
 import type { WorkPlace } from "./open.ts";
 import type { WorkRun } from "./schema.ts";
 

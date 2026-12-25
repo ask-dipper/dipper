@@ -2,7 +2,7 @@
 // works the same wherever those commands run. `dipper ask` prints what this returns.
 import Type, { type TSchema, type Static } from "typebox";
 import { Value } from "typebox/value";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { ConversationSummary, Sent, WaitProgress } from "./turn-schema.ts";
 import type { Attachment, CsvFile } from "./conversation-schema.ts";
 import { CommandError } from "../errors.ts";

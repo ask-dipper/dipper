@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import type { Person } from "../access/access.ts";
 import { findApp } from "../apps/files.ts";
 import type { Commands, Context } from "../command.ts";
-import { mayRun, resultOf } from "../kernel/command.ts";
+import { mayRun, resultOf } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
 import { canonical } from "../json.ts";

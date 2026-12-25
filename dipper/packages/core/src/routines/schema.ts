@@ -15,6 +15,38 @@ const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
 const RoutineRunOutcome = Type.Enum(["ran", "quiet", "waiting", "skipped", "failed"]);
 
+/**
+ * What a routine runs in place of a prompt, with no chat and no AI model: a command, or a Python
+ * function, and what it is given.
+ */
+export const TaskCall = Type.Object(
+  {
+    name: Type.String({
+      pattern: "^(?:command|function):\\S+$",
+      description:
+        "function: and a saved function's name, such as function:workspace.weekly_report, or command: and a command's, such as command:load.start.",
+    }),
+    input: Type.Record(Type.String(), Type.Unknown(), {
+      description:
+        "What it is given: for a function, its tables and params as function.run takes them, and for a command, its input.",
+    }),
+  },
+  { additionalProperties: false },
+);
+export type TaskCall = Static<typeof TaskCall>;
+
+const FUNCTION = "function:";
+
+/** The command that does the task. A function is run by function.run. */
+export function callOf({ name, input }: TaskCall): {
+  readonly command: string;
+  readonly input: Record<string, unknown>;
+} {
+  return name.startsWith(FUNCTION)
+    ? { command: "function.run", input: { ...input, name: name.slice(FUNCTION.length) } }
+    : { command: name.slice("command:".length), input };
+}
+
 /** One target-scoped permission grant attached to a routine. */
 const RoutineGrant = Type.Object(
   {
@@ -41,11 +73,15 @@ export const StoredRoutine = Type.Object({
   name: Type.String(),
   kind: RoutineKind,
   senders: Type.Optional(Type.Union([Type.Array(Type.String()), Type.Null()])),
+  /** Its owner's alert that starts it by turning true, in place of a schedule. */
+  alert: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   schedule: Type.Union([Type.String(), Type.Null()]),
   runAt: Type.Union([Type.String(), Type.Null()]),
   prompt: Type.Union([Type.String(), Type.Null()]),
   skill: Type.Union([Type.String(), Type.Null()]),
   skillInputs: Type.Record(Type.String(), Type.String()),
+  /** Set for a routine without a chat, which has no prompt or skill. */
+  task: Type.Optional(Type.Union([TaskCall, Type.Null()])),
   delivery: RoutineDelivery,
   conversation: Type.Union([Type.String(), Type.Null()]),
   grants: Type.Array(RoutineGrant),
@@ -67,16 +103,18 @@ export type Routine = Static<typeof Routine>;
 /** What only a routine's owner reads. */
 const OwnerFields = Type.Pick(Routine, [
   "senders",
+  "alert",
   "prompt",
   "skill",
   "skillInputs",
+  "task",
   "conversation",
   "grants",
 ]);
 
 /**
  * A routine as the commands return it, with its schedule in plain words and its next run time.
- * Owner-only fields (prompt, skill, skillInputs, conversation, grants) are omitted when an admin
+ * Owner-only fields (prompt, skill, skillInputs, task, conversation, grants) are omitted when an admin
  * inspects another person's routine.
  */
 export const RoutineView = Type.Object({
@@ -89,6 +127,12 @@ export const RoutineView = Type.Object({
       "When it next runs, as an ISO 8601 instant, or null when it is paused or completed.",
   }),
   ...Type.Partial(OwnerFields).properties,
+  needs: Type.Optional(
+    Type.String({
+      description:
+        "What its task would change, while its owner hasn't permitted that. It runs nothing until they do.",
+    }),
+  ),
 });
 export type RoutineView = Static<typeof RoutineView>;
 
@@ -103,8 +147,13 @@ export const RoutineRun = Type.Object({
 });
 export type RoutineRun = Static<typeof RoutineRun>;
 
-/** The kernel's task that runs a routine, and what it takes. */
+/**
+ * The kernel's tasks that run a routine: in its chat, which only a process with an AI model can, or
+ * its own task without one.
+ */
 export const ROUTINE_TASK = "command:routine.run";
+export const PLAIN_TASK = "command:routine.task";
+/** What both take. */
 export const RoutineWork = Type.Object({
   routine: Type.String(),
   /** When it was started, which is the time its run shows. */
@@ -150,8 +199,12 @@ export const RemovedRoutine = Type.Object({ id: Type.String() });
 /** What routine.run returns once the turn is queued. */
 export const RoutineRunStarted = Type.Object({
   id: Type.String(),
-  conversation: Type.String(),
-  status: Type.Literal("started"),
+  conversation: Type.Union([Type.String(), Type.Null()], {
+    description: "The chat it runs in, or null for a routine that runs a task without one.",
+  }),
+  status: Type.Enum(["started", "finished"], {
+    description: "A task that has finished has its result in Inbox and in routine.runs.",
+  }),
 });
 export type RoutineRunStarted = Static<typeof RoutineRunStarted>;
 
@@ -189,10 +242,22 @@ const SkillInputValues = Type.Record(Type.String(), Type.String(), {
   description: "Answers to the bound skill's declared inputs, keyed by input name.",
 });
 
+const RoutineTaskInput = Type.Object(TaskCall.properties, {
+  additionalProperties: false,
+  description:
+    "Runs this in place of a prompt or skill, with no chat and no AI model, and puts the result in Inbox. A task that changes something waits until its owner permits it.",
+});
+
 const MessageSenders = Type.Array(Type.String({ minLength: 1 }), {
   minItems: 1,
   description:
     "Instead of schedule or runAt, run when you receive a message from these coworker handles or emails (inbox.people). Every write will ask.",
+});
+
+const StartingAlert = Type.String({
+  minLength: 1,
+  description:
+    "Instead of schedule, runAt or senders, run each time this alert of yours turns true, by its ID from alert.list. It runs whenever the alert would send its message that it is true, so the alert's own options say how often.",
 });
 
 export const RoutineCreateInput = Type.Object(
@@ -200,10 +265,12 @@ export const RoutineCreateInput = Type.Object(
     name: RoutineName,
     schedule: Type.Optional(RoutineSchedule),
     senders: Type.Optional(MessageSenders),
+    alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(RoutinePrompt),
     skill: Type.Optional(RoutineSkill),
     skillInputs: Type.Optional(SkillInputValues),
+    task: Type.Optional(RoutineTaskInput),
     delivery: Type.Optional(RoutineDelivery),
     conversation: Type.Optional(
       Type.String({
@@ -223,10 +290,12 @@ export const RoutineUpdateInput = Type.Object(
     name: Type.Optional(RoutineName),
     schedule: Type.Optional(RoutineSchedule),
     senders: Type.Optional(MessageSenders),
+    alert: Type.Optional(StartingAlert),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(Type.Union([RoutinePrompt, Type.Null()])),
     skill: Type.Optional(Type.Union([RoutineSkill, Type.Null()])),
     skillInputs: Type.Optional(SkillInputValues),
+    task: Type.Optional(RoutineTaskInput),
     delivery: Type.Optional(RoutineDelivery),
   },
   { additionalProperties: false },

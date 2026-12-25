@@ -1,8 +1,8 @@
 // The rules that differ by surface. They run inside the command layer, on every call, so an
 // adapter only says who is calling and from where (concept/commands.md).
 import type { Command, Context } from "./command.ts";
-import { failure, type Envelope, type Failure } from "./kernel/command.ts";
-import type { McpProfile, Surface } from "./kernel/caller.ts";
+import { failure, type Envelope, type Failure } from "./calls/command.ts";
+import type { McpProfile, Surface } from "./calls/caller.ts";
 import { hasRole, parseAccess } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { asksFirst } from "./asks.ts";

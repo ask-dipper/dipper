@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { failed } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;

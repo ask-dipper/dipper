@@ -6,7 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
+import { withAlertRuns } from "../alerts/history.ts";
 import { memoryAlerts } from "../alerts/store.ts";
+import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { dagsterReads } from "../dagster/client.ts";
@@ -398,7 +400,7 @@ groups: { finance: Finance, marketing: Marketing }
       },
     });
 
-    const alerts = memoryAlerts();
+    const alerts = withAlertRuns(memoryAlerts(), memoryWork());
     await alerts.create({
       id: "own-alert",
       owner: "dev@acme.com",

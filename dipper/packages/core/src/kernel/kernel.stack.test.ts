@@ -32,11 +32,13 @@ it.each(Object.entries(KERNEL_CASES))("%s", async (_shows, play) => {
 
 it("never changes or deletes a line of the log, but clears its words", async () => {
   const k = crashKernel(sql);
-  await start(k, { person: "ana", via: "person" }, { task: "command:read", input: {} });
+  const by = { person: "ana", via: "person" } as const;
+  await start(k, by, { task: "command:read", input: {}, allowed: "Approve all" });
   for (const change of [
     "DELETE FROM run_log",
     "UPDATE run_log SET what = 'done', shown = NULL, target = NULL, error = NULL",
     "UPDATE run_log SET shown = 'other'",
+    "UPDATE run_log SET shown = NULL, target = NULL, error = NULL, because = NULL",
   ]) {
     expect((await rejectionOf(sql.query(change))).message).toMatch(/never changed/);
   }

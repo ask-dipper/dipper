@@ -1,13 +1,14 @@
 // Reads and changes routine records with the caller's ownership, timing, and delivery rules.
 import { randomUUID } from "node:crypto";
-import type { Context } from "../command.ts";
+import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { recipient, workspace } from "../inbox/access.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../access/person.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
-import { forgetFrom } from "../work/runs.ts";
+import { forgetFrom } from "../kernel/runs.ts";
+import { needsOf, needsWords, refuseUnpermitted } from "./calls.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import { originOf } from "./history.ts";
 import type {
@@ -19,11 +20,14 @@ import type {
 } from "./schema.ts";
 import { nextRoutineRevision, type RoutineSettings, type RoutineStore } from "./store.ts";
 import {
+  asksInChat,
   checkActiveLimit,
   oneOffDelivery,
   resolveCreateConversation,
+  type ValidatedContent,
   validateContent,
   validateFutureInstant,
+  validateTask,
   validateTiming,
 } from "./validate.ts";
 
@@ -84,44 +88,64 @@ async function messageSenders(context: Context, names: string[] | undefined) {
   return { senders };
 }
 
-function messageTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">) {
-  if (
-    existing.kind !== "recurring" ||
-    changes.schedule !== undefined ||
-    changes.runAt !== undefined
-  ) {
+/** The alert that starts it, which must be its owner's own. */
+async function startingAlert(context: Context, id: string | undefined) {
+  if (id === undefined) {
+    return {};
+  }
+  const alert = await kept(context.alerts, "Alerts are").get(id);
+  if (alert?.owner !== personKey(context.person.email)) {
+    throw new CommandError("not_found", `You have no alert ${id}.`);
+  }
+  return { alert: id };
+}
+
+/** One that a message or an alert starts keeps no times. */
+function eventTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">) {
+  const { senders, alert, schedule, runAt } = changes;
+  const given = [senders, alert, schedule, runAt].filter((each) => each !== undefined);
+  if (existing.kind !== "recurring" || given.length > 1) {
     throw new CommandError(
       "invalid_input",
-      "Use senders on a recurring routine in place of a schedule.",
+      "Use senders or alert, one of them, on a recurring routine in place of a schedule.",
     );
   }
   return { schedule: null, runAt: null, delivery: changes.delivery ?? existing.delivery };
+}
+
+type Timing = Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "senders" | "alert">;
+
+/** A new schedule takes the place of whatever started it before. */
+function recurringTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">): Timing {
+  if (changes.runAt !== undefined) {
+    throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
+  }
+  const delivery = changes.delivery ?? existing.delivery;
+  if (changes.schedule !== undefined) {
+    const schedule = parseCron(changes.schedule).source;
+    return { schedule, runAt: null, delivery, senders: null, alert: null };
+  }
+  const { schedule, senders = null, alert = null } = existing;
+  return { schedule, runAt: null, delivery, senders, alert };
 }
 
 function updatedTiming(
   existing: Routine,
   changes: Omit<RoutineUpdateInput, "id">,
   now: Date,
-): Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "senders"> {
-  if (changes.senders) {
-    return messageTiming(existing, changes);
+): Timing {
+  if (changes.senders !== undefined || changes.alert !== undefined) {
+    return { ...eventTiming(existing, changes), senders: null, alert: null };
   }
-  const delivery = changes.delivery ?? existing.delivery;
   if (existing.kind === "recurring") {
-    if (changes.runAt !== undefined) {
-      throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
-    }
-    const schedule =
-      changes.schedule === undefined ? existing.schedule : parseCron(changes.schedule).source;
-    const senders = changes.schedule === undefined ? existing.senders : null;
-    return { schedule, runAt: null, delivery, ...(senders !== undefined ? { senders } : {}) };
+    return recurringTiming(existing, changes);
   }
   if (changes.schedule !== undefined) {
     throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
   }
   const runAt =
     changes.runAt === undefined ? existing.runAt : validateFutureInstant(changes.runAt, now);
-  return { schedule: null, runAt, delivery: oneOffDelivery(delivery) };
+  return { schedule: null, runAt, delivery: oneOffDelivery(changes.delivery ?? existing.delivery) };
 }
 
 const changedRoutine = (): CommandError =>
@@ -140,6 +164,7 @@ async function reread(store: RoutineStore, written: boolean, changed: Routine): 
 
 export async function updateRoutine(
   context: Context,
+  commands: Commands,
   { id, ...changes }: RoutineUpdateInput,
 ): Promise<Routine> {
   const existing = await ownedRoutine(context, id, "change it");
@@ -148,25 +173,56 @@ export async function updateRoutine(
   }
   const now = context.now();
   const timing = updatedTiming(existing, changes, now);
-  const content = await validateContent(
-    context,
-    {
-      prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
-      skill: changes.skill === undefined ? existing.skill : changes.skill,
-      skillInputs: updatedInputs(existing, changes),
-    },
-    existing.skill,
-  );
+  const content = await updatedContent(context, commands, existing, {
+    ...changes,
+    senders: changes.senders ?? timing.senders ?? null,
+  });
   const settings: RoutineSettings = {
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...(await messageSenders(context, changes.senders)),
+    ...(await startingAlert(context, changes.alert)),
     ...content,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
   const store = routinesOf(context);
   const written = await store.setSettings(id, settings, existing.updatedAt);
   return reread(store, written, { ...existing, ...settings });
+}
+
+/** Whose messages start it, or nothing for one that a time starts. */
+interface Senders {
+  readonly senders: string[] | null;
+}
+
+/** What it runs after the edit. One that runs a task never becomes one with a chat, or the reverse. */
+async function updatedContent(
+  context: Context,
+  commands: Commands,
+  existing: Routine,
+  changes: Pick<RoutineUpdateInput, "prompt" | "skill" | "skillInputs" | "task"> & Senders,
+): Promise<ValidatedContent> {
+  const { prompt, skill, task = existing.task } = changes;
+  if (existing.task || changes.task) {
+    if (!existing.task || asksInChat(changes)) {
+      throw new CommandError(
+        "invalid_input",
+        "A routine runs either a task or a prompt or skill in a chat. Make a new one to change which.",
+      );
+    }
+    return validateTask(context, commands, {
+      ...{ task, kind: existing.kind, senders: changes.senders },
+    });
+  }
+  return validateContent(
+    context,
+    {
+      prompt: prompt === undefined ? existing.prompt : prompt,
+      skill: skill === undefined ? existing.skill : skill,
+      skillInputs: updatedInputs(existing, changes),
+    },
+    existing.skill,
+  );
 }
 
 async function setRoutineState(
@@ -184,36 +240,55 @@ async function setRoutineState(
   return reread(store, written, { ...existing, ...change });
 }
 
-export async function createRoutine(context: Context, input: RoutineCreateInput): Promise<Routine> {
-  const store = routinesOf(context);
+/** Its conversation, when it runs in one. */
+async function createdIn(
+  context: Context,
+  { task, name, conversation }: RoutineCreateInput,
+  kind: Routine["kind"],
+): Promise<string | null> {
+  if (task === undefined) {
+    return resolveCreateConversation(context, { kind, name: name.trim(), conversation });
+  }
+  if (conversation !== undefined) {
+    throw new CommandError("invalid_input", "A routine that runs a task has no conversation.");
+  }
+  return null;
+}
+
+export async function createRoutine(
+  context: Context,
+  commands: Commands,
+  input: RoutineCreateInput,
+): Promise<Routine> {
   const owner = personKey(context.person.email);
-  await checkActiveLimit(store, owner);
+  await checkActiveLimit(context, owner, input);
   const now = context.now();
   const timing = validateTiming(input, now);
-  const trigger = await messageSenders(context, input.senders);
-  const content = await validateContent(context, input);
-  const name = input.name.trim();
-  const conversation = await resolveCreateConversation(context, {
-    kind: timing.kind,
-    name,
-    conversation: input.conversation,
-  });
+  const trigger = {
+    ...(await messageSenders(context, input.senders)),
+    ...(await startingAlert(context, input.alert)),
+  };
+  const content = await (input.task === undefined
+    ? validateContent(context, input)
+    : validateTask(context, commands, { ...input, ...timing, ...trigger }));
+  const conversation = await createdIn(context, input, timing.kind);
+  const needs = needsOf({ ...content, grants: [] });
   const at = now.toISOString();
   const routine: StoredRoutine = {
     id: randomUUID(),
     owner,
-    name,
+    name: input.name.trim(),
     ...timing,
     ...trigger,
     ...content,
     conversation,
     grants: [],
-    state: "active",
-    pausedReason: null,
+    state: needs === undefined ? "active" : "paused",
+    pausedReason: needs === undefined ? null : needsWords(needs),
     createdAt: at,
     updatedAt: at,
   };
-  await store.create(routine);
+  await routinesOf(context).create(routine);
   return { ...routine, lastRun: null, spendUsd: 0 };
 }
 
@@ -239,8 +314,9 @@ export async function resumeRoutine(context: Context, id: string): Promise<Routi
       "Update runAt to a time in the future before resuming this one-off routine.",
     );
   }
+  refuseUnpermitted(existing);
   if (existing.state !== "active") {
-    await checkActiveLimit(routinesOf(context), existing.owner);
+    await checkActiveLimit(context, existing.owner, existing);
   }
   return setRoutineState(context, existing, "active");
 }

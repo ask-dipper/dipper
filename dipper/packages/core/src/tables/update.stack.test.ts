@@ -4,14 +4,17 @@ import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { testDatabases } from "../test/databases.ts";
 import { CHANGES } from "./changes.ts";
+import { withAlertRuns } from "../alerts/history.ts";
+import { sqlAlerts } from "../alerts/sql.ts";
 import { withRuns } from "../routines/history.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { sqlWork } from "../work/sql.ts";
+import { sqlWork } from "../kernel/sql.ts";
 import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const HISTORY = "schema_history";
-const { connect } = testDatabases(...STARTS, HISTORY);
+const ALERTS = "schema_alerts";
+const { connect } = testDatabases(...STARTS, HISTORY, ALERTS);
 
 /**
  * The database's shape: each column with its type, nullability, and default, and each index and
@@ -74,6 +77,38 @@ it("lets two servers start at once, one after the other", async () => {
   await Promise.all([updateSchema(connect(empty)), updateSchema(connect(empty))]);
   const { rows } = await connect(empty).query("SELECT version FROM schema_version");
   expect(rows).toEqual([{ version: CHANGES.length }]);
+});
+
+it("keeps what an alert's owner was told when the kernel takes over its runs", async () => {
+  const sql = connect(ALERTS);
+  const copies = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("FROM alert_run")),
+  );
+  await updateSchema(sql, CHANGES.slice(0, copies));
+  await sql.query(`INSERT INTO alert (id, owner, name, query, check_sql, schedule, channel, options,
+      state, created_at, updated_at)
+    VALUES ('a', 'sam@acme.com', 'Low', '{"measures":["orders.count"]}', 'SELECT 1', '0 9 * * *',
+      'email', '{}', 'active', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`);
+  await sql.query(`INSERT INTO alert_run (alert, at, outcome, check_row, error, sent, as_of)
+    VALUES ('a', '2026-11-02T14:00:00Z', 'true', '{"value":3,"triggered":true}', NULL, true, '2026-11-02'),
+      ('a', '2026-11-03T14:00:00.250Z', 'failed', NULL, 'Cube failed', false, NULL)`);
+  await updateSchema(sql);
+  const alerts = withAlertRuns(sqlAlerts(sql), sqlWork(sql));
+  expect(await alerts.runs("a", 10)).toEqual([
+    {
+      ...{ at: "2026-11-03T14:00:00.250Z", outcome: "failed", error: "Cube failed" },
+      ...{ row: null, asOf: null, sent: false },
+    },
+    {
+      ...{ at: "2026-11-02T14:00:00.000Z", outcome: "true", error: null },
+      ...{ row: { value: 3, triggered: true }, asOf: "2026-11-02", sent: true },
+    },
+  ]);
+  expect((await alerts.list()).map(({ lastRun }) => lastRun)).toEqual([
+    { at: "2026-11-03T14:00:00.250Z", outcome: "failed" },
+  ]);
+  expect(await alerts.forgetCopied("2026-11-03T00:00:00Z")).toBe(1);
+  expect(await alerts.runs("a", 10)).toHaveLength(2);
 });
 
 it("keeps routines' history when the kernel takes over their runs, and lets one that waits go on", async () => {

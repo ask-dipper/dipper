@@ -12,13 +12,18 @@ import {
   MAX_ACTIVE,
   RemovedAlert,
   type Alert,
+  type StoredAlert,
 } from "../alerts/schema.ts";
 import { scheduleInWords } from "../schedule/words.ts";
-import type { AlertStore, StoredAlert } from "../alerts/store.ts";
+import { originOf } from "../alerts/history.ts";
+import type { AlertStore } from "../alerts/store.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { personOf } from "../access/person.ts";
+import { forgetFrom } from "../kernel/runs.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
+import { plainActive } from "../routines/validate.ts";
 
 export const alertsOf = (context: Context): AlertStore => kept(context.alerts, "Alerts are");
 
@@ -50,11 +55,10 @@ export async function owned(context: Context, id: string, doing: string): Promis
 
 /** Refuses one more active alert for a person who has the most allowed. */
 async function checkRoom(context: Context): Promise<void> {
-  const mine = await alertsOf(context).list(personOf(context));
-  if (mine.filter(({ state }) => state === "active").length >= MAX_ACTIVE) {
+  if ((await plainActive(context, personOf(context))) >= MAX_ACTIVE) {
     throw new CommandError(
       "invalid_input",
-      `You have ${String(MAX_ACTIVE)} active alerts, the most a person can have. Pause or remove one first.`,
+      `You have ${String(MAX_ACTIVE)} active alerts and routines without AI, the most a person can have. Pause or remove one first.`,
     );
   }
 }
@@ -245,6 +249,8 @@ export const alertRemove = defineCommand({
   role: "viewer",
   run: async ({ id }, context) => {
     await found(context, id);
+    // Its runs hold what the check read, so they go with it.
+    await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
     await alertsOf(context).remove(id);
     return { result: { id } };
   },
