@@ -34,7 +34,7 @@ function FeedbackBox({ rating, action, onSend }: BoxProps): ReactNode {
     run(async () => onSend(comment));
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2.5 text-[13px]">
+    <form onSubmit={submit} className="flex flex-col gap-2.5 text-label">
       <p className="text-fg-2">
         Sending shares your thumbs {rating} and this conversation with the Dipper team, who read
         them to make answers better.
@@ -48,7 +48,7 @@ function FeedbackBox({ rating, action, onSend }: BoxProps): ReactNode {
         onChange={(event) => {
           setComment(event.target.value);
         }}
-        className="resize-none rounded-control border bg-background px-2.5 py-2 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="resize-none rounded-control border bg-background px-2.5 py-2 text-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
       />
       <Problem text={problem === undefined ? undefined : "That didn’t send. Try again."} />
       <Button type="submit" size="sm" disabled={busy} className="self-end">

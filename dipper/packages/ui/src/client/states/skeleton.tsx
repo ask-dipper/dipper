@@ -171,7 +171,7 @@ export function TableSkeleton(): ReactNode {
 /** One quiet line, for a whole page that has no shape yet. */
 export function LoadingLine(): ReactNode {
   return (
-    <div role="status" className="flex h-full animate-late items-center p-6 text-sm text-fg-3">
+    <div role="status" className="flex h-full animate-late items-center p-6 text-body text-fg-3">
       Loading…
     </div>
   );

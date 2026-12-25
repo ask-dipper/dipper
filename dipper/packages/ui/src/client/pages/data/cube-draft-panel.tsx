@@ -137,7 +137,7 @@ function Heading({ row, api, onClose }: PanelProps): ReactNode {
   return (
     <header className="flex items-start gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
+        <p className="flex flex-wrap items-center gap-2 text-label text-fg-2">
           <DraftMark />
           {row.what}
           {row.kind === "cube.access" ? null : (

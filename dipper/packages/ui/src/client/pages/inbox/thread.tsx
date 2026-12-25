@@ -181,12 +181,12 @@ function Detail(props: DetailProps) {
         >
           <ArrowLeftIcon />
         </Button>
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <div className="min-w-0 flex-1 truncate text-body font-semibold">
           {privateChat !== undefined ? item.subject : null}
         </div>
         {item.source === "alert" ? (
           <Link
-            className="shrink-0 text-sm text-brand-strong hover:underline"
+            className="shrink-0 text-body text-brand-strong hover:underline"
             href={`/alerts/${item.id.slice("alert-".length)}`}
           >
             Open alert

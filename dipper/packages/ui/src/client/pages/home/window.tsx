@@ -120,7 +120,7 @@ function WindowBar({ source, start, path }: BarProps): ReactNode {
         }}
       >
         <AppIcon item={source} className="size-7" />
-        <h2 className="truncate text-sm font-semibold">{title}</h2>
+        <h2 className="truncate text-body font-semibold">{title}</h2>
       </div>
       <Button
         size="icon"
@@ -183,7 +183,7 @@ export function AppWindow(props: Props): ReactNode {
       >
         <Suspense
           fallback={
-            <p role="status" className="m-auto text-sm text-fg-2">
+            <p role="status" className="m-auto text-body text-fg-2">
               Opening…
             </p>
           }

@@ -46,7 +46,7 @@ function HubMark({ hub }: { hub: HubSummary }): ReactNode {
   return (
     <>
       <KindChip icon={LayersIcon}>Hub</KindChip>
-      <span className="shrink-0 text-[12.5px] font-normal text-fg-3 tabular-nums">
+      <span className="shrink-0 text-caption font-normal text-fg-3 tabular-nums">
         {counted(count, "app")}
       </span>
     </>
@@ -56,7 +56,7 @@ function HubMark({ hub }: { hub: HubSummary }): ReactNode {
 /** Which folder an app is in, where the list shows it outside of one. */
 function FolderMark({ folder }: { folder: string | undefined }): ReactNode {
   return folder === undefined ? null : (
-    <span className="flex min-w-0 items-center gap-1 text-[12.5px] font-normal text-fg-3">
+    <span className="flex min-w-0 items-center gap-1 text-caption font-normal text-fg-3">
       <FolderIcon role="img" aria-label="In the folder" className="size-3.5 shrink-0" />
       <span className="truncate">{folder}</span>
     </span>
@@ -129,7 +129,7 @@ function menuOf(item: Item, context: RowContext): ReactNode {
 function Name({ item, context, named = false }: RowProps): ReactNode {
   const { title } = summaryOf(item);
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[14px] font-semibold text-foreground">
+    <span className="flex min-w-0 items-center gap-2 text-body font-semibold text-foreground">
       <span data-title className="truncate">
         {title}
       </span>
@@ -173,18 +173,18 @@ export const Row = memo(function Row(
       <Link
         href={hrefOf(item)}
         className={cn(
-          "col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+          "col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5 rounded-chip outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
           WHOLE_ROW,
         )}
       >
         <Name item={item} context={context} named={named} />
         {summary.description === undefined ? null : (
-          <span className="truncate text-[13px] text-fg-2">{summary.description}</span>
+          <span className="truncate text-label text-fg-2">{summary.description}</span>
         )}
       </Link>
       <span
         title={updated}
-        className="col-start-2 row-start-2 min-w-0 truncate text-[12.5px] text-fg-3 @3xl:col-start-3 @3xl:row-start-1 @3xl:text-right"
+        className="col-start-2 row-start-2 min-w-0 truncate text-caption text-fg-3 @3xl:col-start-3 @3xl:row-start-1 @3xl:text-right"
       >
         {updated}
       </span>

@@ -66,11 +66,11 @@ export function McpReturnPage({
   }
   return (
     <Card>
-      <h1 className="text-xl font-semibold">You aren’t signed in</h1>
-      <Problem text={shown} className="text-sm" />
+      <h1 className="text-headline font-semibold">You aren’t signed in</h1>
+      <Problem text={shown} className="text-body" />
       <Link
         href="/settings/mcp"
-        className="self-start text-sm font-medium text-brand-strong hover:underline"
+        className="self-start text-body font-medium text-brand-strong hover:underline"
       >
         Go to MCP sign-ins
       </Link>

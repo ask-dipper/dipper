@@ -25,7 +25,7 @@ import type { AddSection } from "./surfaces.ts";
 const FEW = 4;
 /** Rows stop short of the heading that stays on top of them. */
 const ROW =
-  "scroll-mt-8 gap-3 rounded-control px-2 py-1.5 text-[13px] data-[selected=true]:bg-hover data-[selected=true]:text-foreground";
+  "scroll-mt-8 gap-3 rounded-control px-2 py-1.5 text-label data-[selected=true]:bg-hover data-[selected=true]:text-foreground";
 /** A heading stays in view while its section scrolls. */
 const GROUP =
   "overflow-visible p-0 [&_[cmdk-group-heading]]:sticky [&_[cmdk-group-heading]]:top-0 [&_[cmdk-group-heading]]:z-10 [&_[cmdk-group-heading]]:bg-popover [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3";
@@ -77,7 +77,7 @@ function AddRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title} </span>
-        <span className="block truncate text-xs text-fg-3">{detail}</span>
+        <span className="block truncate text-caption text-fg-3">{detail}</span>
       </span>
       <Mark
         aria-hidden="true"
@@ -151,7 +151,7 @@ function NoMatch({
   readonly query: string;
 }): ReactNode {
   return (
-    <p role="presentation" className="px-2 py-6 text-center text-[13px] text-fg-2">
+    <p role="presentation" className="px-2 py-6 text-center text-label text-fg-2">
       {looking ? "Looking…" : `Nothing matches “${query}”.`}
     </p>
   );
@@ -187,7 +187,7 @@ function Everything({
         ref={ref}
         value={query}
         placeholder="Search widgets, apps, metrics…"
-        className="text-[13px] placeholder:text-fg-3"
+        className="text-label placeholder:text-fg-3"
         onValueChange={(words) => {
           search(words);
           unfold([]);
@@ -213,7 +213,7 @@ function Everything({
         {shown.length === 0 ? <NoMatch looking={looking} query={query.trim()} /> : null}
       </CommandList>
       {narrow ? null : (
-        <p className="border-t px-4 py-2.5 text-xs text-fg-3">
+        <p className="border-t px-4 py-2.5 text-caption text-fg-3">
           Click to add, or drag to choose a spot.
         </p>
       )}

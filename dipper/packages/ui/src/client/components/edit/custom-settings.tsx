@@ -58,9 +58,9 @@ export function ComponentSettings({ component, result, edit }: SettingsProps): R
   return (
     <section
       aria-label="Settings"
-      className="flex flex-col gap-3 border-t border-line-faint pt-3 text-sm"
+      className="flex flex-col gap-3 border-t border-line-faint pt-3 text-body"
     >
-      <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase">Settings</h3>
+      <h3 className="text-caption font-semibold tracking-wide text-fg-2 uppercase">Settings</h3>
       {declared.map(([name, option]) => (
         <Setting
           key={name}
@@ -101,7 +101,7 @@ function Setting(props: SettingProps): ReactNode {
         </label>
         {type === "on_off" ? null : <Control {...props} id={control} />}
       </div>
-      {help === undefined ? null : <p className="text-xs text-fg-3">{help}</p>}
+      {help === undefined ? null : <p className="text-caption text-fg-3">{help}</p>}
     </div>
   );
 }

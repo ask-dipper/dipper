@@ -113,7 +113,7 @@ function SecretField({
 }): ReactNode {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] font-medium">
+    <div className="flex flex-col gap-1.5 text-label font-medium">
       <label htmlFor={id}>{label}</label>
       {/* Uncontrolled and unnamed, so neither the page's state nor its HTML ever holds it. */}
       <Input
@@ -126,12 +126,12 @@ function SecretField({
         className="h-9"
         aria-describedby={`${id}-goes`}
       />
-      <span id={`${id}-goes`} className="text-[12px] font-normal wrap-anywhere text-fg-3">
+      <span id={`${id}-goes`} className="text-caption font-normal wrap-anywhere text-fg-3">
         {goesText(goes)}
       </span>
       <Problem
         text={goes.state === "failed" ? goes.message : undefined}
-        className="text-[12.5px] font-normal text-destructive"
+        className="text-caption font-normal text-destructive"
       />
     </div>
   );

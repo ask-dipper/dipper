@@ -51,7 +51,7 @@ function Items({ answer, table, onTable, custom, onAdd, onPng, working }: ItemsP
   };
   return (
     <>
-      <DropdownMenuLabel className="max-w-64 text-xs font-normal wrap-anywhere text-fg-2">
+      <DropdownMenuLabel className="max-w-64 text-caption font-normal wrap-anywhere text-fg-2">
         {answer.line}
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
@@ -86,13 +86,13 @@ export function PngStatus({ png }: { png: Action }): ReactNode {
   const { busy, problem } = png;
   if (busy) {
     return (
-      <span role="status" className="text-xs text-fg-3">
+      <span role="status" className="text-caption text-fg-3">
         Preparing the PNG…
       </span>
     );
   }
   return problem === undefined ? null : (
-    <span role="alert" className="min-w-0 text-xs wrap-anywhere text-fg-2">
+    <span role="alert" className="min-w-0 text-caption wrap-anywhere text-fg-2">
       {problem}
     </span>
   );
@@ -122,7 +122,7 @@ export function AnswerMenu(props: AnswerMenuProps): ReactNode {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="text-[13px]"
+        className="text-label"
         // A closing menu hands focus back to its button, which would close the box it just opened.
         onCloseAutoFocus={(event) => {
           if (adding) {

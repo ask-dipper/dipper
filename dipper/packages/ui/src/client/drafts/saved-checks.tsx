@@ -26,10 +26,10 @@ function iconOf({ status, live }: SavedCheck): "pass" | "warn" | "fail" {
 function CheckRow({ check }: { readonly check: SavedCheck }): ReactNode {
   const result = `${RESULT[check.status]}${check.live ? " with live data" : ""}`;
   return (
-    <li className="flex items-start gap-2 text-[13px]">
+    <li className="flex items-start gap-2 text-label">
       <CheckIcon status={iconOf(check)} />
       <div className="min-w-0 flex-1">
-        <span className="font-mono text-[12px] break-all text-foreground">{check.path}</span>
+        <span className="font-mono text-caption break-all text-foreground">{check.path}</span>
         <span className="text-fg-2"> · {result}</span>
         {check.problems.map((problem) => (
           <p key={problem} className="break-words text-fg-2">
@@ -68,21 +68,21 @@ export function SavedChecksSection({
   return (
     <section aria-label="Saved checks" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[12.5px] font-semibold tracking-tight text-fg-2">Saved checks</h3>
+        <h3 className="text-caption font-semibold tracking-tight text-fg-2">Saved checks</h3>
         {onRun === undefined ? null : (
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRun}>
             {saved.ranAt === undefined ? "Run checks" : "Run again"}
           </Button>
         )}
       </div>
-      <p className="text-[12px] text-fg-3">{ranText(saved, timezone)}</p>
+      <p className="text-caption text-fg-3">{ranText(saved, timezone)}</p>
       <ul className="flex flex-col gap-1.5 rounded-card border p-3">
         {saved.checks.map((check) => (
           <CheckRow key={check.path} check={check} />
         ))}
       </ul>
       {onAccept === undefined || checksToAcknowledge(saved).length === 0 ? null : (
-        <label className="flex items-start gap-2 rounded-card bg-warning-bg p-3 text-[13px] text-foreground">
+        <label className="flex items-start gap-2 rounded-card bg-warning-bg p-3 text-label text-foreground">
           <Checkbox
             className="mt-0.5"
             checked={accepted}

@@ -91,7 +91,7 @@ function Heading({ row, api }: { row: MetricDraftRow; api: Pick<Api, "calendar">
   const { by, at } = row.draft;
   return (
     <header className="flex flex-col gap-1.5">
-      <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
+      <p className="flex flex-wrap items-center gap-2 text-label text-fg-2">
         <DraftMark />
         {row.changes === undefined
           ? `New metric in ${cube}`

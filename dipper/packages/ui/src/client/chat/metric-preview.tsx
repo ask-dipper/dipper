@@ -25,17 +25,17 @@ function Headline({ preview, table }: { preview: MetricPreviewResult; table: Tab
   const [row] = table.rows;
   const drafted = table.columns.find((column) => column.name === preview.name);
   if (row === undefined || drafted === undefined) {
-    return <p className="text-[13px] text-fg-2">No rows in this period.</p>;
+    return <p className="text-label text-fg-2">No rows in this period.</p>;
   }
   const beside = table.columns.filter((column) => column.name !== preview.name);
   const { days } = preview;
   const now = preview.before?.total.rows[0]?.[preview.name];
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-[32px] leading-none font-semibold tracking-tight tabular-nums">
+      <p className="text-display leading-none font-semibold tracking-tight tabular-nums">
         {formatCell(row[drafted.name] ?? null, drafted)}
       </p>
-      <p className="text-[13px] wrap-anywhere text-fg-3">
+      <p className="text-label wrap-anywhere text-fg-3">
         <Period days={days} />
         {now === undefined ? null : (
           <span>
@@ -85,7 +85,7 @@ function Trend({ preview, table }: { preview: MetricPreviewResult; table: Table 
         previous={nowByMonth(preview, table).map((v) => (typeof v === "number" ? v : null))}
         className="h-12"
       />
-      <figcaption className="flex justify-between text-[12.5px] text-fg-3 tabular-nums">
+      <figcaption className="flex justify-between text-caption text-fg-3 tabular-nums">
         <span>{monthOf(table, first)}</span>
         <span>{monthOf(table, last)}</span>
       </figcaption>

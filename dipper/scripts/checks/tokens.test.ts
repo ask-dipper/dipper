@@ -1,0 +1,126 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import {
+  classReader,
+  inCode,
+  inSheet,
+  strayColors,
+  unknownTokens,
+  type ReadClass,
+} from "./tokens.ts";
+
+let readClass: ReadClass;
+beforeAll(async () => {
+  readClass = await classReader();
+});
+
+const values = (found: readonly { value: string; line: number }[]): string[] =>
+  found.map(({ line, value }) => `${String(line)}: ${value}`);
+const code = (...lines: string[]): string[] =>
+  values(inCode("sample.tsx", lines.join("\n"), readClass));
+
+describe("a class", () => {
+  test("that writes a size, a corner, a shadow or a color is found, whatever comes before it", () => {
+    expect(
+      code(
+        '<p className="flex text-[13px] md:text-sm" />',
+        '<p className={cn("text-body rounded-lg", open && "rounded hover:shadow-md")} />',
+        '<p className="bg-white hover:text-red-500 [&_a]:bg-[#fff]" />',
+        "const LOOK = `p-2 text-lg ${tone}`;",
+        '<p className="[font-size:13px] flex" />',
+      ),
+    ).toEqual([
+      "1: text-[13px]",
+      "1: md:text-sm",
+      "2: rounded-lg",
+      "2: rounded",
+      "2: hover:shadow-md",
+      "3: bg-white",
+      "3: hover:text-red-500",
+      "3: [&_a]:bg-[#fff]",
+      "4: text-lg",
+      "5: [font-size:13px]",
+    ]);
+  });
+
+  test("that names no token is found, since it draws nothing", () => {
+    expect(code('<p className="flex rounded-panel text-fg" />')).toEqual([
+      "1: rounded-panel",
+      "1: text-fg",
+    ]);
+  });
+
+  test("that takes its look from a token passes, as do a circle and a share of a color", () => {
+    expect(
+      code(
+        '<p className="text-label text-fg-2 rounded-t-card shadow-pop bg-hover/60" />',
+        '<p className="rounded-full rounded-[24%] shadow-none ring-3 text-center border" />',
+        '<p className="[&_td]:shadow-[inset_0_1px_0_var(--theme-border)]" />',
+        "<p className={`flex bg-look-${color}`} />",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("a style prop", () => {
+  test("that writes a value is found, in either branch", () => {
+    expect(
+      code(
+        '<p style={{ fontSize: 13, borderRadius: "3px" }} />',
+        '<p style={{ boxShadow: on ? "0 0 4px var(--theme-info)" : "none" }} />',
+        '<text fontSize={11} fill="white" stroke="#123456" />',
+        'node.style.fontSize = "12px";',
+      ),
+    ).toEqual([
+      "1: 13px",
+      "1: 3px",
+      "2: 0 0 4px var(--theme-info)",
+      "3: 11px",
+      "3: white",
+      "3: #123456",
+      "4: 12px",
+    ]);
+  });
+
+  test("that reads a token or works its value out passes", () => {
+    expect(
+      code(
+        '<p style={{ fontSize: "var(--theme-size-label)", borderRadius: "50%" }} />',
+        "<p style={{ fontSize: size * 0.5, borderRadius: 0 }} />",
+        "// A comment may say #fff.",
+        'const text = "Black and white, in 13px";',
+      ),
+    ).toEqual([]);
+  });
+});
+
+test("a stylesheet's own values and the classes it applies are found", () => {
+  const css = [
+    "/* 13px, #fff */",
+    ".a { font-size: 13px; color: #fff; border-radius: 9999px; }",
+    ".b { font: 14px/1.5 serif; box-shadow: 0 1px 2px var(--theme-border); }",
+    ".c { font-size: clamp(var(--theme-size-title), 4vw, var(--theme-size-display)); }",
+    ".d { @apply flex text-sm text-foreground; }",
+  ].join("\n");
+  expect(values(inSheet(css, readClass))).toEqual([
+    "2: 13px",
+    "2: #fff",
+    "3: 14px/1.5 serif",
+    "3: 0 1px 2px var(--theme-border)",
+    "5: text-sm",
+  ]);
+});
+
+test("a token nothing defines is found", () => {
+  const defined = new Set(["--theme-card"]);
+  expect(
+    values(
+      unknownTokens("var(--theme-card)\nvar(--theme-panel) var(--theme-series-${n})", defined),
+    ),
+  ).toEqual(["2: --theme-panel"]);
+});
+
+test("a page that repeats the tokens' colors may use only colors they have", () => {
+  expect(values(strayColors('<p fill="#f6f9fc" />\n<p fill="#abcdef" />', "#f6f9fc;"))).toEqual([
+    "2: #abcdef",
+  ]);
+});

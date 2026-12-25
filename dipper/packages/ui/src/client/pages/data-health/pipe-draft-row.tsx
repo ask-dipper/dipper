@@ -76,7 +76,7 @@ function DraftHeading({
         <DraftMark>Draft pipe</DraftMark>
       </span>
       {draft.title === undefined ? null : (
-        <span className="block text-[12.5px] leading-[18px] text-fg-3">{draft.title}</span>
+        <span className="block text-caption leading-[18px] text-fg-3">{draft.title}</span>
       )}
       <KeptDraftMeta
         by={draft.by}
@@ -84,7 +84,7 @@ function DraftHeading({
         clock={clock}
         lead="Changed by"
         as="span"
-        className="mt-1 block text-[12px] leading-[18px]"
+        className="mt-1 block text-caption leading-[18px]"
       />
     </th>
   );
@@ -119,7 +119,7 @@ function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
       <DraftHeading draft={draft} clock={clock} />
       <td colSpan={span} className="py-2.5 pr-3 align-top">
         <div className="flex flex-wrap items-center gap-3 leading-7">
-          <p className={cn("text-[13px]", checked !== undefined ? "text-good" : "text-fg-2")}>
+          <p className={cn("text-label", checked !== undefined ? "text-good" : "text-fg-2")}>
             {checkText(check, clock)}
           </p>
           <KeptDraftActions
@@ -152,7 +152,7 @@ function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
           <Tables check={loaded.check} marks={marks} setMarks={setMarks} />
         )}
         {kept.state === "loaded" ? (
-          <p className="mt-2 text-[12.5px] text-fg-3">{aboutWords(kept.value)}</p>
+          <p className="mt-2 text-caption text-fg-3">{aboutWords(kept.value)}</p>
         ) : null}
       </td>
     </tr>

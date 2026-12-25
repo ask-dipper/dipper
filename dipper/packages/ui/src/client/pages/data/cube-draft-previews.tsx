@@ -22,11 +22,11 @@ function groupsText(groups: readonly string[]): string {
 /** Labelled lines of what the author wrote, in the sunken box a draft's card uses. */
 function Definition({ lines }: { lines: readonly (readonly [string, string])[] }): ReactNode {
   return (
-    <dl className="flex flex-col gap-2 rounded bg-sunken px-3 py-2.5">
+    <dl className="flex flex-col gap-2 rounded-chip bg-sunken px-3 py-2.5">
       {lines.map(([label, text]) => (
         <div key={label} className="flex flex-col gap-0.5">
-          <dt className="text-[12.5px] font-medium text-fg-3">{label}</dt>
-          <dd className="text-[13px] leading-snug break-words text-foreground">{text}</dd>
+          <dt className="text-caption font-medium text-fg-3">{label}</dt>
+          <dd className="text-label leading-snug break-words text-foreground">{text}</dd>
         </div>
       ))}
     </dl>
@@ -41,11 +41,11 @@ export function DimensionDraftView({ kept }: { kept: KeptDimensionDraft }): Reac
       ? ["SQL it reads", definition.sql ?? ""]
       : ["Reads column", definition.column];
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-4 text-body">
       <header className="flex flex-col gap-1">
-        <h3 className="text-base font-semibold text-foreground">{definition.title}</h3>
+        <h3 className="text-lead font-semibold text-foreground">{definition.title}</h3>
         {definition.description === undefined ? null : (
-          <p className="text-[13px] text-pretty text-fg-2">{definition.description}</p>
+          <p className="text-label text-pretty text-fg-2">{definition.description}</p>
         )}
       </header>
       <Definition
@@ -61,7 +61,7 @@ export function DimensionDraftView({ kept }: { kept: KeptDimensionDraft }): Reac
         ]}
       />
       {definition.pii === false ? (
-        <p className="text-[13px] text-pretty text-fg-2">
+        <p className="text-label text-pretty text-fg-2">
           Publishing takes the personal data mark off this dimension, so everyone who sees it sees
           its values.
         </p>
@@ -73,8 +73,8 @@ export function DimensionDraftView({ kept }: { kept: KeptDimensionDraft }): Reac
 /** Who sees each metric, dimension, and segment of the cube now, and after the draft is published. */
 function Members({ members }: Pick<AudiencePreviewResult, "members">): ReactNode {
   return (
-    <table className="w-full text-left text-[13px]">
-      <thead className="text-[12px] text-fg-3">
+    <table className="w-full text-left text-label">
+      <thead className="text-caption text-fg-3">
         <tr>
           <th className="py-1.5 pr-3 font-medium">Field</th>
           <th className="py-1.5 pr-3 font-medium">Now</th>
@@ -98,15 +98,15 @@ function Members({ members }: Pick<AudiencePreviewResult, "members">): ReactNode
 export function AccessDraftView({ preview }: { preview: AudiencePreviewResult }): ReactNode {
   const { warnings, members, uses, loses } = preview;
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-4 text-body">
       {warnings.map((warning) => (
-        <p key={warning} className="text-[13px] text-pretty text-fg-2">
+        <p key={warning} className="text-label text-pretty text-fg-2">
           {warning}
         </p>
       ))}
       <Members members={members} />
       {uses.length === 0 ? null : (
-        <p className="text-[13px] text-pretty text-fg-2">
+        <p className="text-label text-pretty text-fg-2">
           Stops showing for {groupsText(loses)}: {uses.join(", ")}.
         </p>
       )}
@@ -130,17 +130,17 @@ export function ReviewDraftView({ preview }: { preview: ReviewPreviewResult }): 
   const { warnings, columns, counts, rows } = preview;
   const filled = new Map(counts.map((each) => [each.name, each.filled]));
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-4 text-body">
       {warnings.map((warning) => (
-        <p key={warning} className="text-[13px] text-pretty text-fg-2">
+        <p key={warning} className="text-label text-pretty text-fg-2">
           {warning}
         </p>
       ))}
-      <table className="w-full text-left text-[13px]">
-        <caption className="pb-1 text-left text-[12px] text-fg-3">
+      <table className="w-full text-left text-label">
+        <caption className="pb-1 text-left text-caption text-fg-3">
           {counted(rows, "row")} in the cube
         </caption>
-        <thead className="text-[12px] text-fg-3">
+        <thead className="text-caption text-fg-3">
           <tr>
             <th className="py-1.5 pr-3 font-medium">Column</th>
             <th className="py-1.5 pr-3 font-medium">Personal data</th>
@@ -152,7 +152,7 @@ export function ReviewDraftView({ preview }: { preview: ReviewPreviewResult }): 
             <tr key={column.name} className="border-t border-line-faint align-top">
               <td className="py-1.5 pr-3 break-words">
                 <span className="font-medium text-foreground">{column.name}</span>
-                <span className="block text-[12px] text-fg-3">{factsText(column)}</span>
+                <span className="block text-caption text-fg-3">{factsText(column)}</span>
               </td>
               <td className="py-1.5 pr-3 text-fg-2">{column.pii ? "Yes" : "No"}</td>
               <td className="py-1.5 text-right text-fg-2 tabular-nums">
@@ -174,11 +174,11 @@ function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
   const [now] = before?.total.rows ?? [];
   const [next] = after.total.rows;
   return (
-    <table className="w-full text-left text-[13px]">
-      <caption className="pb-1 text-left text-[12px] text-fg-3">
+    <table className="w-full text-left text-label">
+      <caption className="pb-1 text-left text-caption text-fg-3">
         <Period days={days} />
       </caption>
-      <thead className="text-[12px] text-fg-3">
+      <thead className="text-caption text-fg-3">
         <tr>
           <th className="py-1.5 pr-3 font-medium">Metric</th>
           <th className="py-1.5 pr-3 text-right font-medium">Now</th>
@@ -206,7 +206,7 @@ function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
 export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): ReactNode {
   const { warnings, changes, uses, numbers = [] } = preview;
   return (
-    <div className="flex flex-col gap-4 text-[13px] text-pretty text-fg-2">
+    <div className="flex flex-col gap-4 text-label text-pretty text-fg-2">
       {warnings.map((warning) => (
         <p key={warning}>{warning}</p>
       ))}

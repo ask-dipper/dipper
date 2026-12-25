@@ -141,7 +141,7 @@ export function WaitingLine({ runs, api, onEnded }: WaitingLineProps): ReactNode
   return (
     <div className="flex min-w-0 items-start gap-2.5" role="status" aria-live="polite">
       <Bird size={32} title="Dipper is waiting on a run" blinks />
-      <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1 text-[13.5px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1 text-body">
         <ul className="flex flex-col gap-1">
           {shown.map(({ key, name, status }) => (
             <li key={key} className="flex min-w-0 items-start gap-2">
@@ -160,7 +160,7 @@ export function WaitingLine({ runs, api, onEnded }: WaitingLineProps): ReactNode
             </li>
           ))}
         </ul>
-        <p className="text-[12.5px] wrap-anywhere text-fg-3">
+        <p className="text-caption wrap-anywhere text-fg-3">
           {shown.length === 1 ? "Dipper picks up when it ends." : "Dipper picks up when they end."}{" "}
           <Link href={pathOf({ page: "data-health" })} className="underline">
             See it in Data health

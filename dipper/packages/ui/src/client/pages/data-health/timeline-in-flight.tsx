@@ -120,7 +120,7 @@ function HistoryBatches({
         <ul
           id={listId}
           aria-label={`${name} batches`}
-          className="ml-6 max-h-48 overflow-y-auto overscroll-contain border-l border-border-strong py-1 pl-2"
+          className="ml-6 max-h-48 overflow-y-auto overscroll-contain border-l border-line-strong py-1 pl-2"
         >
           {batches.map((run, index) => (
             <li key={run.id}>
@@ -151,7 +151,7 @@ export function InFlight({
   return (
     <ul
       aria-label="In flight now"
-      className="flex flex-col gap-1.5 rounded-control bg-sunken px-3 py-2.5 text-[13px]"
+      className="flex flex-col gap-1.5 rounded-control bg-sunken px-3 py-2.5 text-label"
     >
       {groups.map((entry) =>
         "batches" in entry ? (

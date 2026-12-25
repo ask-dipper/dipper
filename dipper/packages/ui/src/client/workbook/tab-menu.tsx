@@ -148,7 +148,7 @@ export function TabMenu(props: TabMenuProps): ReactNode {
         className={cn(MENU, "w-52")}
         aria-label={tab.name}
       >
-        <DropdownMenuLabel className="truncate px-2.5 text-xs font-normal text-fg-2">
+        <DropdownMenuLabel className="truncate px-2.5 text-caption font-normal text-fg-2">
           {tab.name}
         </DropdownMenuLabel>
         <Naming {...props} />

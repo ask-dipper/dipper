@@ -25,7 +25,7 @@ export function AxisScales({ component, edit }: AxisScalesProps): ReactNode {
     <div className="flex flex-col gap-1.5">
       {AXES.map(({ field, name }) => (
         <div key={field} className="flex items-center justify-between gap-2">
-          <span className="text-xs text-fg-2">{name}</span>
+          <span className="text-caption text-fg-2">{name}</span>
           <Segmented
             label={`${name} scale`}
             choices={SCALES}
@@ -37,7 +37,7 @@ export function AxisScales({ component, edit }: AxisScalesProps): ReactNode {
           />
         </div>
       ))}
-      <p className="text-xs text-fg-2">
+      <p className="text-caption text-fg-2">
         Logarithmic spreads out points that a few very large values crowd together. Every value on
         the axis must be above zero.
       </p>

@@ -60,7 +60,7 @@ function Heading({
   return (
     <TableHead
       aria-sort={sorted ? (sort.desc ? "descending" : "ascending") : "none"}
-      className={`h-9 text-xs text-fg-2 ${name ? "" : "text-right"}`}
+      className={`h-9 text-caption text-fg-2 ${name ? "" : "text-right"}`}
     >
       <button
         className="inline-flex h-8 max-w-full items-center gap-1 hover:text-foreground"
@@ -138,7 +138,7 @@ function ComparisonRow({ metro, link, fields }: ComparisonProps): ReactNode {
           onBlur={clear}
           className="flex h-6 max-w-full items-center gap-2"
         >
-          <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />
+          <span className="size-2.5 shrink-0 rounded-chip" style={{ background: color }} />
           <span className="max-w-40 truncate" title={metro.full}>
             {metro.name}
           </span>
@@ -187,7 +187,7 @@ export function MetroComparison({ link, count }: { link: Linked; count: number }
       style={{ width: comparisonWidth(fields.length) }}
     >
       <table
-        className="w-full table-fixed whitespace-nowrap text-sm tabular-nums"
+        className="w-full table-fixed whitespace-nowrap text-body tabular-nums"
         aria-label={`${titles[link.level]} comparison`}
       >
         <colgroup>

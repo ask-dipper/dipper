@@ -18,7 +18,7 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
     return (
       <span
         title={disabled ? `${name} · Start a new chat to change models` : name}
-        className="truncate px-2 text-[12px] font-medium text-fg-2"
+        className="truncate px-2 text-caption font-medium text-fg-2"
       >
         {name}
       </span>
@@ -30,7 +30,7 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
         <button
           type="button"
           aria-label={`Model: ${name}`}
-          className="flex h-7 min-w-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:bg-hover"
+          className="flex h-7 min-w-0 items-center gap-1 rounded-full px-2 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:bg-hover"
         >
           <span className="truncate">{name}</span>
           <ChevronDownIcon aria-hidden className="size-3 shrink-0 opacity-70" />
@@ -48,7 +48,7 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{model.name}</span>
                   {thinking && (
-                    <span className="truncate text-[12px] text-fg-3">
+                    <span className="truncate text-caption text-fg-3">
                       {thinkingLabel(thinking.default)}
                     </span>
                   )}

@@ -62,7 +62,7 @@ function Status({ run, clock }: { readonly run: Run; readonly clock: Clock }): R
       {word === undefined ? null : (
         <span
           className={cn(
-            "text-[12.5px] font-medium",
+            "text-caption font-medium",
             tone,
             run.status === "failed" ? "underline decoration-dotted underline-offset-4" : "",
           )}
@@ -93,7 +93,7 @@ export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
       type="button"
       className={cn(
         STATUS_LINE,
-        "-mx-1 cursor-help rounded-sm px-1 hover:bg-sunken",
+        "-mx-1 cursor-help rounded-chip px-1 hover:bg-sunken",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
       )}
     >
@@ -102,7 +102,7 @@ export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
   );
   return (
     <TagCard words={words}>
-      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto text-[13px]">
+      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto text-label">
         <p className="font-semibold text-foreground">Why it failed</p>
         <Reason id={run.id} getRun={getRun} />
       </div>

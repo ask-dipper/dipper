@@ -37,7 +37,7 @@ export function KeptDraftMeta({
 }: KeptDraftMetaProps): ReactNode {
   const Tag = as;
   return (
-    <Tag className={cn("text-[12.5px] text-fg-3", className)}>
+    <Tag className={cn("text-caption text-fg-3", className)}>
       {lead} {by}
       {clock === undefined ? null : (
         <>

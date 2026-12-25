@@ -56,8 +56,8 @@ export function EmptyCard(props: EmptyCardProps): ReactNode {
   return (
     <div className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-card bg-card px-6 py-8 text-center shadow-card">
       {props.bird === true ? <Bird size={48} blinks className="mb-2" /> : null}
-      <p className="text-[13.5px] font-medium text-foreground">{props.title}</p>
-      <p className="max-w-prose text-[12.5px] text-fg-3">{props.detail}</p>
+      <p className="text-body font-medium text-foreground">{props.title}</p>
+      <p className="max-w-prose text-caption text-fg-3">{props.detail}</p>
       {props.action === undefined ? null : <div className="mt-2">{props.action}</div>}
     </div>
   );
@@ -208,8 +208,8 @@ export function Listing(props: ListingProps): ReactNode {
   const filters = FILTERS.filter(([filter]) => editor || !EDITOR_FILTERS.has(filter));
   return (
     <>
-      <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
-        All apps <span className="text-[14px] font-normal text-fg-3">{items.length}</span>
+      <h2 className="text-title font-semibold tracking-tight text-foreground">
+        All apps <span className="text-body font-normal text-fg-3">{items.length}</span>
       </h2>
       <SearchBox
         label="Search apps and hubs"

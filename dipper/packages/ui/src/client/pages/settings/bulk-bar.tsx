@@ -34,7 +34,7 @@ function Pick({ label, names, onPick }: PickProps): ReactNode {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex h-8 items-center gap-1.5 rounded-control border bg-card px-2.5 text-[13px] text-foreground hover:bg-hover"
+          className="flex h-8 items-center gap-1.5 rounded-control border bg-card px-2.5 text-label text-foreground hover:bg-hover"
         >
           {label}
           <ChevronDownIcon aria-hidden="true" className="size-3.5 text-fg-3" />
@@ -43,13 +43,13 @@ function Pick({ label, names, onPick }: PickProps): ReactNode {
       <PopoverContent align="start" className="w-52 p-1.5">
         <ul aria-label={label} className="flex max-h-64 flex-col overflow-y-auto">
           {names.length === 0 ? (
-            <li className="px-2 py-1.5 text-[13px] text-fg-3">None yet</li>
+            <li className="px-2 py-1.5 text-label text-fg-3">None yet</li>
           ) : null}
           {names.map((name) => (
             <li key={name}>
               <button
                 type="button"
-                className="flex w-full rounded-control px-2 py-1.5 text-left text-[13px] hover:bg-hover"
+                className="flex w-full rounded-control px-2 py-1.5 text-left text-label hover:bg-hover"
                 onClick={() => {
                   setOpen(false);
                   onPick(name);
@@ -83,7 +83,7 @@ export function BulkBar({ access, people, me, change, onClear }: BulkBarProps): 
     <div
       role="group"
       aria-label="Change the selected people"
-      className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-control bg-selected px-3 py-2 text-[13px]"
+      className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-control bg-selected px-3 py-2 text-label"
     >
       <span className="mr-1 font-semibold text-foreground">{people.length} selected</span>
       <Pick label="Add to group" names={groups} onPick={hold("group", true)} />

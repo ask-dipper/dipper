@@ -52,7 +52,7 @@ function isCut(load: DatasetLoad | undefined): boolean {
   );
 }
 
-const HEADING = "min-w-0 flex-1 py-0.5 text-sm font-medium wrap-anywhere text-fg-2";
+const HEADING = "min-w-0 flex-1 py-0.5 text-body font-medium wrap-anywhere text-fg-2";
 
 /**
  * The card's title, as a heading. A card with no title, outside editing, keeps the space, so its
@@ -92,7 +92,7 @@ const LOOK = {
   briefing: {
     surface: "bg-brand-tint",
     rows: "@container/briefing grid-rows-[auto_minmax(0,1fr)]",
-    bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>h2]:text-foreground",
+    bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-lead [&>h2]:font-semibold [&>h2]:text-foreground",
     actions: "flex cursor-default items-center gap-2",
   },
   /**
@@ -145,7 +145,7 @@ function useCard(id: string): Component | undefined {
 /** Says which of the card's lines, scales and highlights have no number in the data they read. */
 function LevelGaps({ card }: { readonly card: Component }): ReactNode {
   return useLevels(card).gaps.map((gap) => (
-    <p key={gap} className="text-xs text-fg-2">
+    <p key={gap} className="text-caption text-fg-2">
       {gap}
     </p>
   ));

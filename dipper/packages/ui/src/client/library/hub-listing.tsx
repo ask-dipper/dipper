@@ -24,11 +24,11 @@ export function HubListing({ hub, apps, context }: HubListingProps): ReactNode {
       <div className="flex items-start gap-3">
         <Tile look={hub} hub />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
-            {hub.title} <span className="text-[14px] font-normal text-fg-3">{tabs.length}</span>
+          <h2 className="text-title font-semibold tracking-tight text-foreground">
+            {hub.title} <span className="text-body font-normal text-fg-3">{tabs.length}</span>
           </h2>
           {hub.description === undefined ? null : (
-            <p className="text-[13px] text-fg-2">{hub.description}</p>
+            <p className="text-label text-fg-2">{hub.description}</p>
           )}
         </div>
         <Button asChild size="sm">

@@ -73,23 +73,23 @@ function SourceNotes({ sheet, refreshed }: SourceDetails) {
     ["Last refreshed", refreshed],
   ];
   return (
-    <div className="grid gap-3 text-sm">
+    <div className="grid gap-3 text-body">
       <dl className="grid gap-2">
         {notes.map(([name, detail]) =>
           detail ? (
             <div key={name}>
-              <dt className="text-xs text-fg-2">{name}</dt>
+              <dt className="text-caption text-fg-2">{name}</dt>
               <dd className="wrap-anywhere">{detail}</dd>
             </div>
           ) : null,
         )}
       </dl>
-      <p className="text-xs text-fg-2">
+      <p className="text-caption text-fg-2">
         Ask Dipper for a new tab to change the source. Use formulas on another sheet to work with
         these cells.
       </p>
       {sheet.status?.canSnapshot === false ? (
-        <p className="text-xs text-fg-2">
+        <p className="text-caption text-fg-2">
           Editable copies require fresh data that everyone in the workspace can read.
         </p>
       ) : null}
@@ -107,7 +107,7 @@ function SourceButton({ sheet, refreshed }: SourceDetails) {
           variant="ghost"
           size="sm"
           aria-label="Warehouse source"
-          className="min-w-0 shrink gap-1.5 text-xs"
+          className="min-w-0 shrink gap-1.5 text-caption"
         >
           <DatabaseIcon aria-hidden="true" className="size-3.5" />
           <span className="truncate">
@@ -146,7 +146,7 @@ export function AffectedReferences({ items }: { readonly items: string[] }): Rea
     return null;
   }
   return (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-2 text-body">
       <h3 className="font-medium">Affected references</h3>
       <ul className="max-h-52 divide-y overflow-y-auto rounded-md border px-3">
         {items.map((name) => (
@@ -172,13 +172,13 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
   };
   return (
     <>
-      <Problem text={problem} className="order-last basis-full pb-1 text-xs" />
+      <Problem text={problem} className="order-last basis-full pb-1 text-caption" />
       <Button
         variant="ghost"
         size="sm"
         aria-label="Refresh warehouse data"
         disabled={busy}
-        className="text-xs"
+        className="text-caption"
         onClick={start}
       >
         <RefreshCwIcon className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
@@ -209,7 +209,7 @@ export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNo
   const time = status?.loadedAt ?? sheet.placement.refreshedAt;
   const refreshed = formatAsOf(time, timezone, new Date());
   return (
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-1 border-b bg-muted/40 px-4 py-1 text-xs text-fg-2">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-1 border-b bg-muted/40 px-4 py-1 text-caption text-fg-2">
       <div className="flex min-w-0 grow basis-64 items-center gap-2">
         <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="shrink-0 font-medium">Read-only</span>
@@ -227,7 +227,7 @@ export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNo
           onClick={() => {
             setOpen(true);
           }}
-          className="text-xs"
+          className="text-caption"
         >
           <CopyIcon className="size-3.5" aria-hidden="true" />
           Make editable copy

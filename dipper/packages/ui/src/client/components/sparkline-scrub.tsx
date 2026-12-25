@@ -124,7 +124,7 @@ function Callout({ pointer, label, point }: CalloutProps): ReactNode {
       ref={ref}
       role="tooltip"
       data-slot="sparkline-callout"
-      className="pointer-events-none fixed z-50 min-w-[140px] overflow-hidden rounded-lg border border-chart-tooltip-border bg-chart-tooltip-background text-chart-tooltip-foreground shadow-chart-tooltip backdrop-blur-md"
+      className="pointer-events-none fixed z-50 min-w-[140px] overflow-hidden rounded-control border border-chart-tooltip-border bg-chart-tooltip-background text-chart-tooltip-foreground shadow-pop backdrop-blur-md"
       style={{ left, top }}
     >
       <TooltipContent

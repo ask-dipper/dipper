@@ -33,7 +33,7 @@ export const Sizes: Story = {
 /** Beside the name, where the bird itself needs no name for screen readers. */
 export const WithName: Story = {
   render: () => (
-    <div className="flex items-center gap-2 text-lg font-semibold">
+    <div className="flex items-center gap-2 text-title font-semibold">
       <Bird />
       Dipper
     </div>

@@ -20,7 +20,7 @@ export function Periods(props: FieldsProps): ReactNode {
       <UnitChoice {...props} />
       <div className="flex flex-wrap items-center gap-1">
         {values.length === 0 ? (
-          <span className="text-[13px] text-fg-2">Choose {unit}s below</span>
+          <span className="text-label text-fg-2">Choose {unit}s below</span>
         ) : (
           values.map((day) => (
             <Button
@@ -83,7 +83,7 @@ function Grid({ unit, chosen, today, onToggle }: GridProps) {
         >
           <ChevronLeftIcon />
         </Button>
-        <span className="text-sm font-medium">{title}</span>
+        <span className="text-body font-medium">{title}</span>
         <Button
           variant="ghost"
           size="icon-sm"

@@ -126,7 +126,7 @@ function Field(props: Control): ReactNode {
               {custom ? (
                 <button
                   type="button"
-                  className="rounded-control px-1 py-1 text-[12px] text-fg-2 hover:bg-hover"
+                  className="rounded-control px-1 py-1 text-caption text-fg-2 hover:bg-hover"
                   aria-label={`Reset ${label}`}
                   onClick={() => {
                     change(undefined);
@@ -140,7 +140,7 @@ function Field(props: Control): ReactNode {
         )}
       </Loaded>
       {ignored.length ? (
-        <p className="text-[12px] text-fg-3">Doesn’t change {listed(ignored)}.</p>
+        <p className="text-caption text-fg-3">Doesn’t change {listed(ignored)}.</p>
       ) : null}
     </div>
   );
@@ -156,7 +156,7 @@ function FilterPanel({ fields }: { readonly fields: Control[] }): ReactNode {
       align="start"
       className="flex max-h-[65vh] w-84 max-w-[calc(100vw-1rem)] flex-col gap-4 overflow-y-auto"
     >
-      <h2 className="text-sm font-semibold">App filters</h2>
+      <h2 className="text-body font-semibold">App filters</h2>
       {fields.map((field) => (
         <Field {...field} key={field.name} />
       ))}
@@ -207,15 +207,15 @@ export function WidgetFilters({ id }: { readonly id: string }): ReactNode {
   const labels = new Map(controls(desk).map(({ name, input }) => [name, inputLabel(name, input)]));
   return (
     <div className="flex flex-col items-start gap-4">
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         Changes here apply only to {binding?.title ?? "this widget"}.
       </p>
-      {!fields.length ? <p className="text-sm">This widget has no adjustable filters.</p> : null}
+      {!fields.length ? <p className="text-body">This widget has no adjustable filters.</p> : null}
       {fields.map((field) => (
         <Field {...field} key={field.name} />
       ))}
       {binding !== undefined && binding.ignored.length > 0 ? (
-        <p className="text-[13px] text-fg-2">
+        <p className="text-label text-fg-2">
           Doesn’t follow {listed(binding.ignored.map((name) => labels.get(name) ?? name))}.
         </p>
       ) : null}
