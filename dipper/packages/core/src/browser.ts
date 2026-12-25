@@ -315,9 +315,8 @@ export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkRun } from "./tasks/schema.ts";
-export { cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
+export { cadenceAdvice, cadenceInWords, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
-export { runsAt } from "./loads/schedule-observation.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
@@ -325,11 +324,11 @@ export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
-  AddedSchedule,
   displayedHosts,
   KeyForm,
   KeySet,
   KeyStatus,
+  SettingsChanged,
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
@@ -389,8 +388,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";

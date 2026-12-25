@@ -9,7 +9,7 @@ import {
 import { ChevronDownIcon } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
-import { thinkingLabel } from "../../../chat/thinking-picker.tsx";
+import { thinkingLabel } from "./thinking-label.ts";
 import { Switch } from "../../../components/switch.tsx";
 import { useAction } from "../../../data/action.ts";
 import { reportWrote } from "../../../data/change-signal.ts";

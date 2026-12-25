@@ -107,7 +107,8 @@ Some sources load the tables a person names: a BigQuery or Snowflake connection'
 - **Which data loads** changes only while nothing is loaded: a store, a project, a dataset, a table's key. New rows would otherwise mix with rows from somewhere else, so the refusal names the commands that start the source or the table over. A setting Dipper doesn't know is treated this way.
 - **What a table is** never changes: a tab's spreadsheet, its tab, and whether it keeps daily snapshots.
 - **Where history starts** only moves later here. `load.history.extend` moves it earlier and loads the days between.
-- **Refused while a run** of the source's load is queued or running. A schedule, the tables listed, and a trim's date have commands of their own.
+- **A first schedule** is added here, at any time, to a source that has none ([data stack](data-stack.md#a-loads-first-schedule)).
+- **Refused while a run** of the source's load is queued or running, except for a first schedule. Changing a schedule, the tables listed, and a trim's date have commands of their own.
 
 #### Google Sheets tabs
 

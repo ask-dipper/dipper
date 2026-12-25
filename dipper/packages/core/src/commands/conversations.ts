@@ -4,7 +4,7 @@
 // them (chat/conversations.ts). No AI model is offered any of these: one that could send, answer,
 // or change the approval mode could approve its own changes.
 import { randomUUID } from "node:crypto";
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import {
   ApprovalMode,
   ChatStatus,
@@ -14,14 +14,12 @@ import {
   HistoryPlace,
   QuestionAnswer,
   Sent,
-  Speed,
   Waited,
 } from "../chat/conversation-schema.ts";
 import { approvalsOf, forgetChat } from "../chat/allowed.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Conversations } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
-import { ThinkingLevel } from "../ai/thinking.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
@@ -97,7 +95,7 @@ export async function ownConversation(
 export const conversationOptions = defineCommand({
   name: "conversation.options",
   description:
-    "Says what a new conversation can have: whether the AI model reads images, and the speeds, thinking levels, and approval modes to choose from.",
+    "Says what a new conversation can have: whether the AI model reads images, and the approval modes to choose from.",
   input: Type.Object({}, strict),
   output: ChatStatus,
   effects: "read",
@@ -106,20 +104,11 @@ export const conversationOptions = defineCommand({
   run: async (_input, context) => {
     const chat = conversationsOf(context, { evenOff: true });
     const reason = chat.offReason();
-    if (reason !== undefined) {
-      return { result: { available: false, images: false, reason } };
-    }
-    const speeds = await chat.speeds(context.person.email);
-    const thinking = chat.thinking();
-    return {
-      result: {
-        available: true,
-        images: chat.seesImages(),
-        ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
-        ...(thinking === undefined ? {} : { thinking }),
-        approvals: chat.approvals(),
-      },
-    };
+    const result: ChatStatus =
+      reason === undefined
+        ? { available: true, images: chat.seesImages(), approvals: chat.approvals() }
+        : { available: false, images: false, reason };
+    return Promise.resolve({ result });
   },
 });
 
@@ -174,8 +163,6 @@ export const conversationCreate = defineCommand({
       title: Type.Optional(
         Type.String({ maxLength: 200, description: "Left out, the first message names it." }),
       ),
-      speed: Type.Optional(Speed),
-      thinking: Type.Optional(ThinkingLevel),
       approval: Type.Optional(ApprovalMode),
     },
     strict,
@@ -410,39 +397,15 @@ export const conversationRemove = defineCommand({
 const Settings = Type.Object(
   {
     conversation: id,
-    speed: Type.Optional(Speed),
-    thinking: Type.Optional(ThinkingLevel),
-    approval: Type.Optional(ApprovalMode),
+    approval: ApprovalMode,
   },
   strict,
 );
 
-/** Makes the one change asked for. Several could stop halfway, so they aren't taken together. */
-async function setOne(
-  chat: Conversations,
-  email: string,
-  { conversation, speed, thinking, approval }: Static<typeof Settings>,
-): Promise<void> {
-  const changes = [
-    ...(speed === undefined ? [] : [async () => chat.setSpeed(email, conversation, speed)]),
-    ...(thinking === undefined
-      ? []
-      : [async () => chat.setThinking(email, conversation, thinking)]),
-    ...(approval === undefined
-      ? []
-      : [async () => chat.setApproval(email, conversation, approval)]),
-  ];
-  const [change] = changes;
-  if (change === undefined || changes.length > 1) {
-    throw new CommandError("invalid_input", "Give one of speed, thinking, or approval.");
-  }
-  await change();
-}
-
 export const conversationSet = defineCommand({
   name: "conversation.set",
   description:
-    "Changes one setting of one of your conversations: its speed, its thinking level, or its approval mode, which says when Dipper asks before a change.",
+    "Changes a conversation’s approval mode, which says when Dipper asks before a change.",
   example: { conversation: "12", approval: "manual" },
   input: Settings,
   output: One,
@@ -450,7 +413,11 @@ export const conversationSet = defineCommand({
   role: "viewer",
   ...peopleOnly,
   run: async (input, context) => {
-    await setOne(conversationsOf(context), context.person.email, input);
+    await conversationsOf(context).setApproval(
+      context.person.email,
+      input.conversation,
+      input.approval,
+    );
     return { result: { conversation: input.conversation } };
   },
 });

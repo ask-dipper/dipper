@@ -132,14 +132,10 @@ async function configureRoutedModel(
   conversation: Conversation,
   models: Models,
   model: ModelRef,
-  pinned: boolean,
   defaultThinking: ThinkingLevel,
 ): Promise<void> {
-  const thinkingLevel = pinned ? undefined : defaultThinkingOf(models, model, defaultThinking);
-  await conversation.configure(
-    { model, ...(thinkingLevel === undefined ? {} : { thinkingLevel }) },
-    context,
-  );
+  const thinkingLevel = defaultThinkingOf(models, model, defaultThinking);
+  await conversation.configure({ model, thinkingLevel }, context);
 }
 
 /** Whether the conversation can still be routed: it holds nothing, and no decision was made. */
@@ -179,13 +175,7 @@ export async function applyTurnOneRouting(
       ? { model: router.fast, record: { ...fastRecord(router), fallback: true } }
       : await routeTurnOne(router, input, fastSeesImages);
   if (decision.model !== undefined) {
-    await configureRoutedModel(
-      conversation,
-      models,
-      decision.model,
-      existing?.thinkingPinned === true,
-      defaultThinking,
-    );
+    await configureRoutedModel(conversation, models, decision.model, defaultThinking);
   }
   await saveRouting(conversation, decision.record);
   return decision.record;

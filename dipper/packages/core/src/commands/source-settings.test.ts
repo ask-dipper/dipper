@@ -145,7 +145,8 @@ test("source.set refuses what another command changes, and names that command.",
   const { context, clientYaml } = await setup();
   const loop = "loop_returns";
   const refused: [object, string][] = [
-    [{ ...VENDOR, settings: { schedule: { refresh: "daily" } } }, "load.schedule.apply"],
+    [{ ...VENDOR, settings: { schedule: { refresh: "yearly" } } }, "with one of"],
+    [{ ...VENDOR, settings: { schedule: { refresh: "daily", at: "6" } } }, "is { refresh }"],
     [{ ...VENDOR, settings: { tables: {} } }, "source.table.add"],
     [{ ...VENDOR, settings: { colour: "red" } }, "takes no setting named colour"],
     [{ ...VENDOR, settings: { billing_project: null } }, "billing_project"],
@@ -204,6 +205,48 @@ test("A change waits for a run, and is put back when Dagster refuses it.", async
     refusal("no such location", "upstream"),
   );
   expect(await clientYaml()).toBe(YAML);
+});
+
+test("A first schedule is added during a run, and changed by load.schedule.apply after that.", async () => {
+  const { context, clientYaml, loads } = await setup();
+  const daily = { title: "Refresh", when: "Daily", cron: "5 6 * * *", on: false };
+  const cadence = { setting: "sources.bigquery.vendor.schedule.refresh", allowed: ["daily"] };
+  const scheduled = { ...daily, name: "refresh", cadence };
+  loads.list.mockResolvedValue([
+    { ...loadOf("bigquery_vendor_load", "raw_vendor"), schedules: [scheduled] },
+  ]);
+  const queuedAt = "2026-10-27T10:00:00.000Z";
+  const runs = runsWith([
+    { id: "run-1", job: "bigquery_vendor_load", status: "running", queuedAt },
+  ]);
+  const input = { ...VENDOR, settings: { schedule: { refresh: "daily" } } };
+  expect(await runCommand("source.set", input, { ...context, runs })).toMatchObject({
+    ok: true,
+    result: { next: "Its schedule is off until someone switches it on." },
+  });
+  const added = await clientYaml();
+  expect(added).toContain("schedule:");
+  const weekly = { ...VENDOR, settings: { schedule: { refresh: "weekly" } } };
+  expect(await runCommand("source.set", weekly, context)).toMatchObject(
+    refusal("load.schedule.apply"),
+  );
+  expect(await clientYaml()).toBe(added);
+});
+
+test("A change made while Dipper checks the source is left as it is.", async () => {
+  const { context, clientYaml, repoDir, loads } = await setup();
+  const theirs = YAML.replace("exports", "theirs");
+  const active = async () => {
+    await writeFile(join(repoDir, "client.yaml"), theirs);
+    return { runs: [] };
+  };
+  const runs = { ...runsWith([]), active };
+  const input = { ...VENDOR, settings: { location: "EU" } };
+  expect(await runCommand("source.set", input, { ...context, runs })).toMatchObject(
+    refusal("client.yaml changed while", "conflict"),
+  );
+  expect(await clientYaml()).toBe(theirs);
+  expect(loads.reload).not.toHaveBeenCalled();
 });
 
 test("source.table.set changes one table, and guards how its rows are kept.", async () => {

@@ -43,12 +43,8 @@ const holding = (detail: ConversationDetail): Conversations => ({
   abort: unexpected,
   read: unexpected,
   remove: unexpected,
-  setSpeed: unexpected,
-  setThinking: unexpected,
   setApproval: unexpected,
   image: unexpected,
-  speeds: unexpected,
-  thinking: unexpected,
   approvals: unexpected,
   seesImages: unexpected,
 });

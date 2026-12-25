@@ -250,7 +250,7 @@ import {
 } from "./commands/source-table-empty.ts";
 import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
-import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
+import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
@@ -530,7 +530,6 @@ export const commands: readonly Command[] = [
   sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
-  sourceScheduleAdd,
   ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   guideList,

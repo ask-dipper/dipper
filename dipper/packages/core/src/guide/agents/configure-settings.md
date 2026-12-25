@@ -19,8 +19,8 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
 - To open Settings use `view.open` with page settings. Outside chat offer the returned
   link. Profile, appearance and personal tokens are under Your account. Let the person
   create or revoke tokens in the signed-in interface. Never ask them to paste a token.
-- Thinking level and speed belong to the conversation, when supported. Point to the
-  conversation controls, not workspace settings. Don't claim to have changed a model.
+- Chat uses workspace reasoning defaults. When routing is enabled, the first message
+  determines which model handles the conversation. Only admins set workspace defaults.
 
 - Chat can use outside services through their MCP servers. Developers and admins add
   servers and set everyone's limits in Settings → MCP servers. Setup differs by server:

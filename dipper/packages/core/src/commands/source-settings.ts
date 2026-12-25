@@ -3,9 +3,8 @@
 // every source: Dipper Connectors' contract says what each takes.
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import { Load } from "../loads/runner.ts";
 import { changeSource, changeSourceTable } from "../sources/change-settings.ts";
-import { Connection } from "../sources/schemas.ts";
+import { Connection, SettingsChanged } from "../sources/schemas.ts";
 
 const Settings = Type.Record(Type.String(), Type.Unknown(), {
   minProperties: 1,
@@ -17,19 +16,6 @@ const place = {
   connection: Type.Optional(Connection),
 };
 
-const changed = {
-  changed: Type.Array(
-    Type.Object({
-      key: Type.String(),
-      before: Type.Optional(Type.Unknown({ description: "Left out where it wasn't set." })),
-      after: Type.Optional(Type.Unknown({ description: "Left out where it was taken out." })),
-    }),
-    { description: "The settings that changed. Empty when each had its value already." },
-  ),
-  load: Type.Optional(Load),
-  next: Type.String({ description: "What the change does to the next load, in words." }),
-};
-
 const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
 
 const HOW =
@@ -37,14 +23,14 @@ const HOW =
 
 export const sourceSet = defineCommand({
   name: "source.set",
-  description: `Changes settings of a source that is on, for developers, such as the project BigQuery bills or the customer metafields Shopify loads. ${HOW} A setting that says which data loads, such as a store or a dataset, changes only while nothing is loaded. history_start only moves later here: load.history.extend moves it earlier where load.history says canExtend, and otherwise the source is started over. Its schedule and tables have commands of their own.`,
+  description: `Changes settings of a source that is on, for developers, such as the project BigQuery bills or the customer metafields Shopify loads. ${HOW} A setting that says which data loads, such as a store or a dataset, changes only while nothing is loaded. history_start only moves later here: load.history.extend moves it earlier where load.history says canExtend, and otherwise the source is started over. schedule gives a source its first schedule, such as { refresh: 'daily' }, one of its cadences in source.list. It arrives off, until load.schedule switches it on, and is every tab's without its own. load.schedule.apply changes one it has. Tables have commands of their own.`,
   guidance:
-    "Use when a developer asks to change a source that is on. source.list's takes says what each setting is: never guess a value. Say what it is now and ask. When it's refused because rows are loaded, say so and offer the commands it names, never a hand edit.",
+    "Use when a developer asks to change a source that is on. source.list's takes says what each setting is: never guess a value. Say what it is now and ask. For a source load.list gives a firstSchedule, schedule takes one of the cadences there. When it's refused because rows are loaded, say so and offer the commands it names, never a hand edit.",
   input: Type.Object({ ...place, settings: Settings }, { additionalProperties: false }),
   output: Type.Object({
     source: Type.String(),
     connection: Type.Optional(Connection),
-    ...changed,
+    ...SettingsChanged.properties,
   }),
   effects: "write",
   ...FOR_DEVELOPERS,
@@ -71,7 +57,7 @@ export const sourceTableSet = defineCommand({
     source: Type.String(),
     connection: Type.Optional(Connection),
     table: Type.String(),
-    ...changed,
+    ...SettingsChanged.properties,
   }),
   effects: "write",
   ...FOR_DEVELOPERS,

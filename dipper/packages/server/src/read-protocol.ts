@@ -39,7 +39,6 @@ const ReaderConfig = Type.Object(
     release: Type.Optional(Type.String()),
     dataDir: Type.Optional(Type.String()),
     piAuthFile: Type.Optional(Type.String()),
-    ultrafast: Type.Optional(Type.Literal(true)),
     aiServerKeys: Type.Optional(Type.Immutable(Type.Array(Type.String()))),
     aiHostLimit: Type.Optional(Type.Union([Type.Number(), Type.Literal("none")])),
     aiPrivateHosts: Type.Optional(Type.Immutable(Type.Array(Type.String()))),

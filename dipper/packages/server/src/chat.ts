@@ -390,11 +390,9 @@ async function sendStatus(
     }
     return;
   }
-  const thinking = agent.thinking();
   const status: ChatStatus = {
     available: true,
     images: agent.seesImages(),
-    ...(thinking === undefined ? {} : { thinking }),
   };
   done(response, status);
 }
