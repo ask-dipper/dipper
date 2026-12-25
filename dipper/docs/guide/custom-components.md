@@ -66,7 +66,7 @@ code can calculate anything from it, so check a number it works out before you r
    they do.
 3. In any other dashboard, ask Dipper to add it, and say which numbers it should show.
 
-Dipper can then use it in any dashboard or document, and to answer a question in chat.
+Dipper can then use it in any dashboard, and to answer a question in chat.
 
 A shared component has one version. When someone improves it, every dashboard that uses it gets the
 improvement. Sharing it gives nobody access to data they couldn't already see. It can't be removed

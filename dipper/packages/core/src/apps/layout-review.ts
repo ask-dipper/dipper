@@ -80,10 +80,10 @@ function* bare(placed: readonly Placed[]): Generator<[string, string]> {
   }
 }
 
-/** Advice on the grid's arrangement, by component id. Empty for a document or a page one fills. */
+/** Advice on the grid's arrangement, by component id. Empty for a page one fills. */
 export function reviewLayout(app: App): Map<string, string[]> {
   const notes = new Map<string, string[]>();
-  if (app.document !== undefined || !Array.isArray(app.layout)) {
+  if (!Array.isArray(app.layout)) {
     return notes;
   }
   const placed = app.layout.filter(isPlaced).toSorted(byPosition);

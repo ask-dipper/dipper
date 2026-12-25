@@ -40,14 +40,12 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
     return place;
   }
   const selected = selectedComponent(open, text);
-  const documentFocus = open.document?.focus();
   return {
     ...place,
     app: open.app,
     ...(open.hub === undefined ? {} : { hub: open.hub }),
     inputs: open.inputs,
     ...(open.workbook?.selection === undefined ? {} : { workbook: open.workbook.selection }),
-    ...(documentFocus === undefined ? {} : { document: documentFocus }),
     ...(selected === undefined ? {} : { selected }),
   };
 }

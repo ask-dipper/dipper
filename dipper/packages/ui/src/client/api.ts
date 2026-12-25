@@ -20,7 +20,6 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
-  CreatedApp,
   CustomActionPreview,
   CustomActionRunResult,
   ComponentBundleResult,
@@ -654,8 +653,6 @@ export const api = {
       { app, table, id, ...from(draft) },
       Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
     ),
-  createDocument: async (app: string, title: string): Promise<Static<typeof CreatedApp>> =>
-    run("app.create", { app, title, document: true }, CreatedApp),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
   previewWorkbook: async (

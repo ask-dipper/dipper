@@ -137,19 +137,11 @@ export {
 } from "./apps/kinds/driver-tree-waterfall.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
-export {
-  isCopyableComponent,
-  planComponentCopy,
-  type CopyableComponent,
-} from "./apps/recipes/copy-component.ts";
-export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
-export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { newBlock, placedBy } from "./apps/ops/placing.ts";
 export {
   AddedAnswer,
-  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,
@@ -172,7 +164,6 @@ export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
-export { freeName } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { inputDates } from "./dates/compare.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
@@ -361,7 +352,6 @@ export {
   ConversationSummary,
   CsvFile,
   CustomAppPreview,
-  DocumentFocus,
   FileRef,
   FollowedRun,
   HistoryItem,

@@ -174,11 +174,11 @@ describe("a read worker", () => {
   });
 
   it("has the main thread record its calls", async () => {
-    await ask(threaded, "app.get", { app: "monthly-review" }, "priya@acme.com");
+    await ask(threaded, "app.get", { app: "executive-overview" }, "priya@acme.com");
     // Events are written a moment after the reply.
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const recent = await ask(threaded, "app.recent", {}, "priya@acme.com");
-    expect(JSON.stringify(recent)).toContain("monthly-review");
+    expect(JSON.stringify(recent)).toContain("executive-overview");
   });
 });
 

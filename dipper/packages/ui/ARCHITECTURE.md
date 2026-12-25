@@ -98,7 +98,7 @@ flowchart TB
     drafts["drafts"]
     library["library<br/>apps and hubs lists"]
     appview["app-view, app-menu"]
-    customapp["custom-app, document,<br/>workbook"]
+    customapp["custom-app,<br/>workbook"]
     smallf["alerts, hubs"]
   end
 

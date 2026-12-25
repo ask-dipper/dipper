@@ -1,6 +1,6 @@
 // Plans an independent live copy of a governed component from another app, with its Cube and
 // derived datasets and its inputs, giving a new name to anything the target app already uses for
-// something else. The browser draws the copy from the same plan before the server saves it.
+// something else.
 import {
   compareDataset,
   datasetInputs,
@@ -24,7 +24,7 @@ import { placedComponents } from "../tree.ts";
 type Dataset = NonNullable<App["datasets"]>[string];
 
 /** The components that show live data and depend on nothing else in their app. */
-export type CopyableComponent = Exclude<
+type CopyableComponent = Exclude<
   Component,
   // A custom component's code belongs to its app.
   { readonly type: "custom" | "driver_tree" | "dynamic_summary" | "markdown" | "section" }

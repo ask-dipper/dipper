@@ -2,7 +2,6 @@
 // with each message, and the agent's view changes set its inputs the way a person's own changes do,
 // so Copy link, exports, and Back treat both the same. The shell keeps one store, and the app's
 // page reports itself into it.
-import type { DocumentFocus } from "@dipper/agent/browser";
 import type { WorkbookSelection } from "@dipper/core/browser";
 import { createContext, useContext, useEffect } from "react";
 import type { Inputs } from "../api.ts";
@@ -15,10 +14,6 @@ export interface OpenApp {
   readonly workbook?: {
     readonly selection: WorkbookSelection | undefined;
     readonly refresh: () => void;
-  };
-  /** Set on a Document app so chat messages carry the targeted block or insertion position. */
-  readonly document?: {
-    readonly focus: () => DocumentFocus;
   };
   /** The hub whose tab shows the app. `apply` then also takes the hub's filters, by name. */
   readonly hub?: { readonly id: string; readonly title: string } | undefined;

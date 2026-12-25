@@ -253,7 +253,6 @@ describe("app commands against Cube", () => {
       ["paid-acquisition", "by_platform"],
       ["returns-exchanges", "totals"],
       ["inventory-health", "totals"],
-      ["monthly-review", "totals"],
     ] as const;
     for (const [app, dataset] of targets) {
       const outcome = await runAs("sam@acme.com", "dataset.run", { app, dataset });
@@ -275,7 +274,6 @@ describe("dipper validate against Cube", () => {
         "apps/inventory-health/app.yaml",
         "apps/margins/app.yaml",
         "apps/market-reach/app.yaml",
-        "apps/monthly-review/app.yaml",
         "apps/paid-acquisition/app.yaml",
         "apps/products/app.yaml",
         "apps/returns-exchanges/app.yaml",

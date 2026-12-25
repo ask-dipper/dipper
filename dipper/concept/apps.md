@@ -2,7 +2,7 @@
 
 An app is an `app.yaml` file in the client repo. It declares [datasets and inputs](datasets.md) and lays out components that bind to them.
 
-A [spreadsheet app](spreadsheets.md), [document app](documents.md), or [custom app](custom-apps.md) uses the app shell and access rules. A spreadsheet's workbook fills the page below the header; a document renders its ordered blocks in reading, notebook, or presentation mode; a custom app renders isolated custom code, shared operational tables, and on-demand Python. The layout and components below describe grid apps.
+A [spreadsheet app](spreadsheets.md) or [custom app](custom-apps.md) uses the app shell and access rules. A spreadsheet's workbook fills the page below the header; a custom app renders isolated custom code, shared operational tables, and on-demand Python. The layout and components below describe grid apps.
 
 ## App file
 

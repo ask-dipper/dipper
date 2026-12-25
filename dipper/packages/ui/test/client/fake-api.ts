@@ -93,7 +93,6 @@ export const DRAFT_ACTIONS: DraftActions = {
   undo: ignore,
   undoLast: ignore,
   edit: async () => Promise.resolve(),
-  editBatch: async () => Promise.resolve(),
   publish: ignore,
   runChecks: ignore,
   discard: ignore,

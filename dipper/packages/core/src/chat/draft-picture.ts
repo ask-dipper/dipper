@@ -18,7 +18,7 @@ export interface Look {
 
 /**
  * What the op says about code: the folder it writes, or the card it adds or changes. Nothing for a
- * recipe, which never copies a card drawn by code.
+ * copy, which never brings a card drawn by code.
  */
 function touched(op: AppEditOp): { readonly folder?: string; readonly card?: string } {
   if (op.op === "component.code") {
