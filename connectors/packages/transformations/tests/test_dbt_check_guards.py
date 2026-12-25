@@ -234,3 +234,43 @@ def test_dbt_build_and_check_block_on_pending_legacy_packages_local_and_status_f
     write_pending_status(status_file, ())
     assert dbt_build.build(remote_env).commit == commit
     assert module.check(remote_env, commit, "remote_pkg").commit == commit
+
+
+def test_a_draft_that_calls_a_package_macro_which_writes_never_runs_it(
+    tmp_path: Path,
+) -> None:
+    warehouse = tmp_path / "warehouse.duckdb"
+    _write_loaded(warehouse)
+    with duckdb.connect(str(warehouse)) as con:
+        _ = con.execute("create schema people_read")
+        _ = con.execute("create table people_read.orders as select 1 as id")
+    mart = SAMPLE_CLIENT / "models/marts/fct_orders__daily.sql"
+    packages = (SAMPLE_CLIENT / "packages.yml").read_text()
+    repo, commit = _sample_repository(
+        tmp_path,
+        {
+            "transform/packages.yml": f"{packages}  - local: hub\n",
+            "transform/hub/dbt_project.yml": (
+                "name: hub\nversion: 1.0.0\nconfig-version: 2\n"
+            ),
+            "transform/hub/macros/tidy.sql": (
+                "{% macro tidy(name) %}"
+                "{% do run_query('drop table ' ~ name) %}"
+                "{% endmacro %}\n"
+            ),
+            "transform/models/marts/fct_orders__daily.sql": (
+                "{{ hub.tidy('people_read.orders') }}\n" + mart.read_text()
+            ),
+        },
+    )
+    env = {
+        **mounted_env(tmp_path, repo),
+        **write_client(tmp_path / "config", "shopify_orders"),
+        "ANALYTICS_TOOLKIT_DBT": str(DBT),
+    }
+
+    with pytest.raises(dg.Failure, match=r"hub\.tidy") as failure:
+        _ = module.check(env, commit, "tidy")
+
+    assert failure.value.metadata["step"] == dg.MetadataValue.text("rules")
+    assert rows(warehouse, "select id from people_read.orders") == [(1,)]

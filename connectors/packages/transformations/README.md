@@ -225,10 +225,11 @@ and [local/shared scope](../../docs/adrs/0028-develop-locally-before-shared-snow
 ## Model checks
 
 `analytics_transformations.manifest_checks` runs every parsed-manifest check as
-one gate and stops at the first failure: layer and naming rules, model
-declarations, documentation, column declarations and PII. The checks govern the
+one gate and reports every problem at once: layer and naming rules, model
+declarations, documentation, column declarations, PII and
+[writes as SQL renders](#writes-as-sql-renders). The checks govern the
 root project and the `analytics_toolkit` package, so a client project gets the
-same rules as the toolkit. The package check runs them on the manifest of the
+same rules as the toolkit; the last also governs every other installed package. The package check runs them on the manifest of the
 check client, `tests/client.yaml`, and on one parsed with
 `tests/client-all-sources.yaml`, which enables every source, so every toolkit
 model stays checked. `tests/test_client_files.py` builds that file from the
@@ -408,6 +409,29 @@ after their builds. It guards dependencies; it is not a security boundary.
 
 The fixture projects in `tests/fixtures/layer_dependencies/` show permitted and
 rejected graphs.
+
+### Writes as SQL renders
+
+dbt renders Jinja with the warehouse's write login, so a macro that runs SQL of
+its own can change any table, even in a check whose models build in a scratch
+namespace. `analytics_transformations.rendered_writes` reads the parsed manifest,
+before dbt runs anything, and follows every macro a model, test, unit test or
+snapshot can reach, in any package or adapter. It refuses one that reaches:
+
+- `run_query()` or `{% call statement() %}` with SQL that isn't sure to be one
+  statement opening with `select`, `with`, `show` or `describe`. A macro that
+  runs SQL it is handed, such as `dbt_utils.get_single_value`, is refused; one that
+  writes its own `select`, such as `dbt_utils.get_column_values`, passes;
+- an `adapter` method outside a short list that only reads;
+- a macro found by a name worked out as it renders, such as `context[name]`.
+
+It also refuses the `external` materialization, which writes a file anywhere, and
+an added package's own hooks, custom materializations and Python models. A client
+project's own hooks, custom materializations and Python models may write, since its files say so
+where it declares them, but may not reach an added package's writing macro
+through one of the project's macros. It follows macros by name and reads their
+source, so it guards against a mistake or a macro nobody read closely; it is not
+a security boundary against a package written to deceive it.
 
 ## Client projects
 

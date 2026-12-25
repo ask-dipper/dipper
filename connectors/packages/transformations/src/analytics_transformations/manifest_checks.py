@@ -5,10 +5,13 @@ The package check runs it on each parsed manifest variant:
 - ADR 0022 layers, names and physical schemas (``layer_dependencies``);
 - model declarations and documentation (``model_declarations``);
 - output column meanings (``column_declarations``);
-- PII decisions and the reviewed source inventory (``pii``).
+- PII decisions and the reviewed source inventory (``pii``);
+- nothing written to the warehouse as SQL renders (``rendered_writes``).
 
-Each rule governs the root project, which is the toolkit's or a client's dbt
-project, and the toolkit package it installs (``governed_projects``).
+Each rule but the last governs the root project, which is the toolkit's or a
+client's dbt project, and the toolkit package it installs
+(``governed_projects``). The last governs every package, since a build runs
+them all with the same login.
 
 Every rule runs, and the gate reports every problem at once, so a draft is
 fixed in one pass rather than one check per problem.
@@ -39,6 +42,7 @@ from analytics_transformations.model_declarations import (
     documentation_problems,
 )
 from analytics_transformations.pii import pii_problems
+from analytics_transformations.rendered_writes import rendered_write_problems
 
 
 class ManifestProblems(ValueError):
@@ -67,6 +71,7 @@ def manifest_problems(data: object, *, namespace: str) -> list[Problem]:
         *column_problems(data),
         *documentation_problems(data),
         *pii_problems(data),
+        *rendered_write_problems(data),
     ]
 
 
