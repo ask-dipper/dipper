@@ -13,6 +13,6 @@ declare module "../../drafts/stores.ts" {
 const isBody = fits(SharedComponentBody);
 
 export const componentDrafts: Authored<SharedComponent> = authoredDrafts(
-  draftStorage("component", "component-drafts", isBody),
+  { ...draftStorage("component", "component-drafts", isBody), command: "app.component.share" },
   isBody,
 );

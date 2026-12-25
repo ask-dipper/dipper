@@ -60,7 +60,7 @@ it("refuses typed rows, cohorts, and a name with no result", async () => {
     error: { code: "invalid_input", message: matching(/Name one with ref/) },
   });
   expect(await show({ chart: table, cohorts })).toMatchObject({
-    error: { code: "invalid_input", message: matching(/Cohorts are for charts/) },
+    error: { code: "invalid_input", message: matching(/Cohorts are for line and bar charts/) },
   });
   expect(await show({ chart: table, source: { ref: "q00000" } })).toMatchObject({
     error: { code: "not_found" },

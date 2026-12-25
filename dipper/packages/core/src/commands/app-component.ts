@@ -16,7 +16,7 @@ export const appComponentGet = defineCommand({
   summary: "Returns the code of a dashboard's own custom components.",
   example: { app: "weekly-sales", draft: true },
   description:
-    "Returns the files of a dashboard's own custom components, by component folder, with the cards each one draws and notes such as hard-coded colors. Reads the published app, or its draft with draft: true for editors. Change the code with app.edit's component.code op. component.get returns a shared one's.",
+    "Returns the files of a dashboard's own custom components, by component folder, with the cards each one draws and notes such as hard-coded colors. Reads the published app, or its draft with draft: true for editors. Change the code with app.edit's component.code op. app.component.shared returns a shared one's.",
   input: Type.Object({ app: AppId, name: Type.Optional(CodeName), draft: FromDraft }, strict),
   output: Type.Object(
     {

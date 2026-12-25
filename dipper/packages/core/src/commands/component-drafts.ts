@@ -1,4 +1,4 @@
-// component.draft and component.remove, and how draft.* keeps and publishes a component everyone here
+// app.component.share and app.component.unshare, and how draft.* keeps and publishes a component everyone here
 // shares (concept/custom-components.md#sharing-one). An editor drafts their own. A developer or an
 // admin publishes one, which commits components/<name>/ as them.
 import Type from "typebox";
@@ -127,8 +127,8 @@ async function requireSound(context: Context, component: SharedComponent): Promi
   }
 }
 
-export const componentDraft = defineCommand({
-  name: "component.draft",
+export const componentShare = defineCommand({
+  name: "app.component.share",
   summary: "Drafts a component everyone here can put in their apps.",
   description:
     "Saves a draft of a component everyone here can use in any app, once its code compiles. Start from an app's own component with from, or write its files. A later call changes only the files it names. It names no columns: options.json declares each column it reads as an option of type field, with required: true when it can't draw without it, so it works on any dataset. Editors draft their own, and only they, developers, and admins see it. Try it on a card with source workspace.<name> in an app's draft. A developer or an admin publishes it with draft.publish and kind component.",
@@ -161,7 +161,7 @@ export const componentDraft = defineCommand({
   mcp: "developer",
   run: async ({ name, from, version: expected, ...edit }, context) => {
     if (from === undefined && edit.files === undefined && edit.patches === undefined) {
-      throw new CommandError("invalid_input", "component.draft needs from, files, or patches.");
+      throw new CommandError("invalid_input", "app.component.share needs from, files, or patches.");
     }
     const files = editedCode(name, await startingFrom(context, name, from), edit);
     const definition = { name, files };
@@ -254,8 +254,8 @@ export const componentKind: KeptKind = {
   publish,
 };
 
-export const componentRemove = defineCommand({
-  name: "component.remove",
+export const componentUnshare = defineCommand({
+  name: "app.component.unshare",
   summary: "Removes a component everyone here shares.",
   description:
     "Removes a published shared component from the client repo and commits the change as the person. Developers and admins only. Refused while an app draws it, naming the apps.",

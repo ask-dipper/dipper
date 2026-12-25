@@ -81,20 +81,25 @@ function hasField({ measures = [], dimensions = [], timeDimension }: CubeDataset
   );
 }
 
+/** What's wrong with naming this column of the card's main dataset, or undefined when nothing is. */
+type FieldCheck = (field: string) => string | undefined;
+
 function settingProblem(
-  app: App,
-  card: CustomComponent,
   option: ComponentOption,
   value: OptionValue,
+  wrongField: FieldCheck,
 ): string | undefined {
   const problem = optionProblem(option, value);
   return problem === undefined && option.type === "field" && typeof value === "string"
-    ? fieldProblem(app, card, value)
+    ? wrongField(value)
     : problem;
 }
 
 /** The columns the code can't draw without that the card doesn't name. */
-const unsetFields = ({ id, options = {} }: CustomComponent, declared: ComponentOptions): string[] =>
+const unsetFields = (
+  { id, options = {} }: Pick<CustomComponent, "id" | "options">,
+  declared: ComponentOptions,
+): string[] =>
   Object.entries(declared).flatMap(([name, option]) =>
     option.type === "field" &&
     option.required === true &&
@@ -104,11 +109,18 @@ const unsetFields = ({ id, options = {} }: CustomComponent, declared: ComponentO
       : [],
   );
 
-/** What's wrong with the options the code declares or the card sets. */
-export function cardProblems(
+/** What's wrong with the options the code declares or the card sets, in an app. */
+export const cardProblems = (
   app: App,
   card: CustomComponent,
   files: Readonly<Record<string, string>>,
+): string[] => optionsProblems(card, files, (field) => fieldProblem(app, card, field));
+
+/** The same for a card whose rows are in hand, where `wrongField` checks the columns it names. */
+export function optionsProblems(
+  card: Pick<CustomComponent, "id" | "options">,
+  files: Readonly<Record<string, string>>,
+  wrongField: FieldCheck,
 ): string[] {
   const declared = declaredOptions(files);
   if ("problem" in declared) {
@@ -117,7 +129,7 @@ export function cardProblems(
   const set = card.options ?? {};
   const wrong = Object.entries(set).flatMap(([name, value]) => {
     const option = Object.hasOwn(declared.options, name) ? declared.options[name] : undefined;
-    const problem = option === undefined ? undefined : settingProblem(app, card, option, value);
+    const problem = option === undefined ? undefined : settingProblem(option, value, wrongField);
     return problem === undefined ? [] : [`${card.id}'s option ${name} ${problem}.`];
   });
   return [...wrong, ...unsetFields(card, declared.options)];
@@ -159,7 +171,7 @@ const missingShared = (app: App, files: CodeFiles): string[] =>
     each.shared === undefined || Object.hasOwn(codeOf(files, each), each.entry)
       ? []
       : [
-          `${each.card.id} is drawn by ${each.shared}, and there is no such component. See them with component.list.`,
+          `${each.card.id} is drawn by ${each.shared}, and there is no such component. See them with app.component.list.`,
         ],
   );
 

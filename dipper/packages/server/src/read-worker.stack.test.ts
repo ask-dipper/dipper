@@ -49,6 +49,13 @@ async function ask(
   const { body } = await call(server.port, `/api/commands/${name}?as=${person}`, {
     body: input,
     headers: { origin: `http://127.0.0.1:${String(server.port)}` },
+  }).catch((error: unknown) => {
+    throw new Error(
+      `The server hung up on ${name}. It last logged:\n${server.log().slice(-4000)}`,
+      {
+        cause: error,
+      },
+    );
   });
   return JSON.parse(body);
 }

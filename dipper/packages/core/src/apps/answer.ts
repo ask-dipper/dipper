@@ -13,6 +13,7 @@ import {
   AnswerComponent,
   App,
   AppId,
+  custom,
   CubeDataset,
   Input,
   Name,
@@ -103,6 +104,9 @@ const TablePresentation = Type.Object(
   { ...strict, description: "Every row of a named result, as a table. Typed rows can't be one." },
 );
 
+/** A shared component over a named result, which it draws as it would a dataset. */
+const SharedPresentation = custom.answer;
+
 const Cohort = Type.String({ minLength: 1, maxLength: 200 });
 
 /** An earlier result in the conversation, by the name its label gave it. */
@@ -130,7 +134,7 @@ export const ChartRequest = Type.Object(
         strict,
       ),
     ]),
-    chart: Type.Union([ChartPresentation, TablePresentation]),
+    chart: Type.Union([ChartPresentation, TablePresentation, SharedPresentation]),
     cohorts: Type.Optional(
       Type.Object(
         { selected: Cohort, population: Cohort },
@@ -147,6 +151,7 @@ export const ChartRequest = Type.Object(
 export type ChartRequest = Static<typeof ChartRequest>;
 export type ChartPresentation = Static<typeof ChartPresentation>;
 export type TablePresentation = Static<typeof TablePresentation>;
+export type SharedPresentation = Static<typeof SharedPresentation>;
 
 /** A result the current conversation already has, with scope metadata when known. */
 export interface ChartResult {

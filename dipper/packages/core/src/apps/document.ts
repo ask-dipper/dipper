@@ -21,9 +21,9 @@ function componentBlockProblems(block: Extract<DocumentBlock, { type: "component
       `Driver trees aren't supported inside documents (component ${block.component.id} in block ${block.id}). Use a standalone driver tree app instead.`,
     );
   }
-  if (custom.is(block.component)) {
+  if (custom.is(block.component) && custom.sharedOf(block.component) === undefined) {
     problems.push(
-      `Custom components aren't supported inside documents (component ${block.component.id} in block ${block.id}). Put it on a dashboard.`,
+      `A document draws only a component everyone here shares, and ${block.component.id} in block ${block.id} is drawn by the app's own code. Share it with app.component.share, then name it as source.`,
     );
   }
   return problems;

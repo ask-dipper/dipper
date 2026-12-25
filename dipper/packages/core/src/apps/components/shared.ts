@@ -56,7 +56,7 @@ export async function findComponent(
   if (found === undefined) {
     throw new CommandError(
       "not_found",
-      `There is no ${draft ? "" : "published "}component named ${name}. See them with component.list.`,
+      `There is no ${draft ? "" : "published "}component named ${name}. See them with app.component.list.`,
     );
   }
   return found;

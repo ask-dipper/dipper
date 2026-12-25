@@ -33,7 +33,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
       "workspace",
     ],
   },
-  { name: "apps", groups: ["app", "component", "hub", "input", "theme", "pin"] },
+  { name: "apps", groups: ["app", "hub", "input", "theme", "pin"] },
   { name: "alerts", groups: ["alert", "schedule"] },
   { name: "routines", groups: ["routine", "inbox"] },
   { name: "brand", groups: ["term", "event", "context"] },

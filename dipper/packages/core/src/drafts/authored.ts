@@ -55,7 +55,7 @@ async function rewriteAll<D extends object>(
 }
 
 export function authoredDrafts<D extends { readonly name: string }>(
-  storage: Pick<Drafts<D>, "noun" | "store" | "openStore">,
+  storage: Pick<Drafts<D>, "noun" | "command" | "store" | "openStore">,
   isBody: IsBody<Body<D>>,
 ): Authored<D> {
   const drafts: Drafts<D> = {
@@ -66,7 +66,7 @@ export function authoredDrafts<D extends { readonly name: string }>(
       if (stored?.draft !== undefined && !seesDraft(context, stored.draft)) {
         throw new CommandError(
           "forbidden",
-          `Someone else is drafting ${name}. Save yours under another name with ${storage.noun}.draft.`,
+          `Someone else is drafting ${name}. Save yours under another name with ${storage.command ?? `${storage.noun}.draft`}.`,
         );
       }
     },

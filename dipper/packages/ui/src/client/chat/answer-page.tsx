@@ -13,7 +13,7 @@ import type { ChatApi } from "./chat-api.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 interface AnswerPageProps {
-  readonly api: Pick<ChatApi, "getAnswer" | "look">;
+  readonly api: Pick<ChatApi, "bundleShared" | "getAnswer" | "look">;
   readonly conversation: string;
   readonly callId: string;
 }
@@ -39,17 +39,25 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
         answer === undefined ? (
           <NotFoundPage />
         ) : (
-          <Alone answer={answer} callId={callId} look={look} />
+          <Alone answer={answer} callId={callId} look={look} bundleShared={api.bundleShared} />
         )
       }
     </Loaded>
   );
 }
 
-function Alone(props: { answer: ShownAnswer; callId: string; look: Look }): ReactNode {
-  const { answer, callId, look } = props;
+interface AloneProps extends Pick<ChatApi, "bundleShared"> {
+  readonly answer: ShownAnswer;
+  readonly callId: string;
+  readonly look: Look;
+}
+
+function Alone({ answer, callId, look, bundleShared }: AloneProps): ReactNode {
   const [ready, report] = useReady(IDS);
-  const tools = useMemo<AnswerTools>(() => ({ look: { state: "loaded", value: look } }), [look]);
+  const tools = useMemo<AnswerTools>(
+    () => ({ look: { state: "loaded", value: look }, bundleShared }),
+    [look, bundleShared],
+  );
   return (
     <ReadyProvider value={report}>
       <AnswerToolsProvider value={tools}>

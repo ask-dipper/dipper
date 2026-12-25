@@ -3,7 +3,7 @@
 // names and passes the code their results.
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
-import { common, Field, Name, Title, type KindFacts } from "./parts.ts";
+import { answerTitle, common, Field, Name, Title, titled, type KindFacts } from "./parts.ts";
 
 const TYPE = "custom";
 const FOLDER = "[a-z][a-z0-9-]{0,47}";
@@ -53,6 +53,14 @@ export const OptionValue = Type.Union([
 ]);
 export type OptionValue = Static<typeof OptionValue>;
 
+const CardOptions = Type.Optional(
+  Type.Record(Name, OptionValue, {
+    ...strict,
+    maxProperties: 24,
+    description: "This card's settings, over the defaults the code's options.json gives.",
+  }),
+);
+
 const schema = Type.Object(
   {
     ...common,
@@ -63,7 +71,7 @@ const schema = Type.Object(
       pattern: `^(?:components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js)|${SHARED})$`,
       maxLength: 180,
       description:
-        "A component everyone here shares, such as workspace.channel_bubbles, from component.list. Or this app's own code by its entry file, such as components/channel-bubbles/index.tsx: write it with component.code first, in the same edit.",
+        "A component everyone here shares, such as workspace.channel_bubbles, from app.component.list. Or this app's own code by its entry file, such as components/channel-bubbles/index.tsx: write it with component.code first, in the same edit.",
     }),
     dataset: Type.Optional({
       ...Name,
@@ -83,17 +91,26 @@ const schema = Type.Object(
         description: "The inputs the code may change with setInput.",
       }),
     ),
-    options: Type.Optional(
-      Type.Record(Name, OptionValue, {
-        ...strict,
-        maxProperties: 24,
-        description: "This card's settings, over the defaults the code's options.json gives.",
-      }),
-    ),
+    options: CardOptions,
   },
   strict,
 );
 export type CustomComponent = Static<typeof schema>;
+
+/** An answer belongs to no app, so only a component everyone here shares can draw one. */
+const answer = Type.Object(
+  {
+    type: Type.Literal(TYPE),
+    source: SharedComponentName,
+    title: answerTitle,
+    options: CardOptions,
+  },
+  {
+    ...strict,
+    description:
+      "A component everyone here shares, from app.component.list, with a column for each option of type field it needs.",
+  },
+);
 
 const types: Readonly<Record<CustomComponent["type"], KindFacts>> = {
   custom: { smallest: { w: 2, h: 6 }, usual: { w: 6, h: 16 } },
@@ -113,8 +130,18 @@ const folderOf = ({ source }: Sourced): string | undefined =>
 const entryOf = (component: Sourced): string =>
   folderOf(component) === undefined ? SHARED_ENTRY : component.source.split("/").slice(2).join("/");
 
+/** The card as an answer has it. */
+const answerOf = ({ source, options, ...card }: CustomComponent): Static<typeof answer> => ({
+  type: TYPE,
+  source,
+  ...titled(card),
+  ...(options === undefined ? {} : { options }),
+});
+
 export const custom = {
   schema,
+  answer,
+  answerOf,
   types,
   is: (component: { readonly type: string }): component is CustomComponent =>
     component.type === TYPE,

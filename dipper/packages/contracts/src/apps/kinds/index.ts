@@ -47,6 +47,7 @@ export const AnswerComponent = Type.Union([
   mapChart.answer,
   sankey.answer,
   table.answer,
+  custom.answer,
 ]);
 export type AnswerComponent = Static<typeof AnswerComponent>;
 

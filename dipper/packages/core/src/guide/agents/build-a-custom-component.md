@@ -1,7 +1,7 @@
 ---
 description: Write a dashboard card in code, with the app's data, filters, settings and downloads.
 for: editors
-commands: [app.edit, app.component.get, component.list, component.get, component.draft, component.remove, app.draft.get, app.check, view.screenshot, app.publish]
+commands: [app.edit, app.component.get, app.component.list, app.component.shared, app.component.share, app.component.unshare, app.draft.get, app.check, view.screenshot, app.publish]
 ---
 
 A custom component is one card on a dashboard, drawn by React code that lives in that app,
@@ -9,7 +9,7 @@ or that everyone here shares. Dipper runs its datasets and hands the code the re
 as they do on every card. The card's title, menu, loading and error states are Dipper's.
 
 Use one when no built-in type draws what the person wants. Try those first (`guide.get` with
-name `choose-a-visualisation`), then a shared component: `component.list` says what each draws and
+name `choose-a-visualisation`), then a shared component: `app.component.list` says what each draws and
 its options. Put one on a card with its name as `source`, such as `workspace.channel_bars`. When the whole screen needs code, or it must save records,
 build a custom app (`build-a-custom-app`).
 
@@ -270,7 +270,7 @@ really change.
 
 When another app wants the same component, share it instead of copying its code.
 
-1. Draft it from the app: `component.draft` with
+1. Draft it from the app: `app.component.share` with
    `{ "name": "workspace.channel_bars", "from": { "app": "weekly-sales", "name": "channel-bars" } }`,
    and `patches` or `files` in the same call for what must change.
 2. **Open `index.tsx` with a comment** that says what it draws and when to use it.

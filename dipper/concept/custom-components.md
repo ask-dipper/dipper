@@ -98,11 +98,12 @@ An app's own code belongs to that app. Duplicating the card makes a second card 
 
 A component worth using twice becomes the workspace's, as a [function](functions.md#where-a-function-lives) does. Its card names it by `source: workspace.channel_bubbles`, and its files are in the client repo's `components/channel_bubbles/`, with `index.tsx` as the entry.
 
-- **Who.** Any editor drafts one with `component.draft`, from an app's own component or from files, and sees only their own drafts. A developer or an admin publishes it with `draft.publish`.
-- **It works on any dataset.** The code names no columns. Each one it reads is a field option, required when it can't draw without it, and the card says which column of its dataset that is. `index.tsx` opens with a comment that says what it draws and when to use it, which `component.list` shows.
+- **Who.** Any editor drafts one with `app.component.share`, from an app's own component or from files, and sees only their own drafts. A developer or an admin publishes it with `draft.publish`.
+- **It works on any dataset.** The code names no columns. Each one it reads is a field option, required when it can't draw without it, and the card says which column of its dataset that is. `index.tsx` opens with a comment that says what it draws and when to use it, which `app.component.list` shows.
+- **In documents and answers.** A [document](documents.md) or a chat answer can draw one, since neither has code of its own. In an answer it draws the query's rows, or an earlier result's, and its fields must be among their columns.
 - **One version.** Every app draws the newest published one, so a fix reaches them all. The question before a publish names each app it changes. A version that would stop a card in a published app, by needing an option the card doesn't set, is refused, and goes out under a new name instead.
 - **Trying one.** An app's draft draws the component's draft for whoever may see that draft. The app publishes only once the component has.
-- **Removing one.** `component.remove` refuses while a published app draws it, and names the apps. Those the person can't open are counted, never named.
+- **Removing one.** `app.component.unshare` refuses while a published app draws it, and names the apps. Those the person can't open are counted, never named.
 - **No new access.** Sharing shares code and no data. A card's datasets run as the viewer, in the app they opened, whoever wrote the code.
 
 ## How it is marked
@@ -113,5 +114,4 @@ The data going in is governed, but the code can calculate anything from it. So "
 
 ## Later
 
-- Custom components in [document apps](documents.md) and chat answers.
 - Shared hover and highlights.

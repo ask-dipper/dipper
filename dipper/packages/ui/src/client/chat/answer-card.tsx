@@ -3,36 +3,56 @@
 // query, and under it the "as of" time and a link to the published app it is from if any. The rows are the ones saved with the
 // conversation, so the card draws the same answer every time.
 import { AnalysisLabel } from "../components/analysis-label.tsx";
-import { ANSWER, pathOf, readsDataset, type DataComponent } from "@dipper/core/browser";
+import {
+  ANSWER,
+  custom,
+  pathOf,
+  readsDataset,
+  type CustomComponent,
+  type DataComponent,
+} from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { DrawnScope } from "../components/draw-in.tsx";
 import { Loaded } from "../states/loaded.tsx";
 import { useAction, type Action } from "../data/action.ts";
+import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
 import { drawingOf } from "../components/kinds/index.ts";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { Link } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { AnswerMenu, PngStatus } from "./answer-menu.tsx";
-import { useAnswerTools, type Look } from "./answer-tools.ts";
+import { useAnswerTools, type AnswerTools, type Look } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
 const SAVED = "An answer's rows are saved with its conversation.";
 const refuse = async (): Promise<never> => Promise.reject(new Error(SAVED));
 
+type Drawable = DataComponent | CustomComponent;
+
 /** An answer reads nothing after it is saved: its dataset's rows are already on the page. */
 const NO_READS: AppApi = { runDataset: refuse, options: refuse };
 
+/** The code of a shared component comes by its name, since the answer is in no app. */
+function readsOf(component: Drawable, bundleShared: AnswerTools["bundleShared"]): AppApi {
+  return !custom.is(component) || bundleShared === undefined
+    ? NO_READS
+    : { ...NO_READS, bundleComponent: async () => bundleShared(component.source) };
+}
+
+/** An answer has no filters for its code to change. */
+const noChange = (): void => undefined;
+
 /** The component the answer's app holds, which fills its layout. */
-function componentOf(answer: ShownAnswer): DataComponent | undefined {
+function componentOf(answer: ShownAnswer): Drawable | undefined {
   const fill = Array.isArray(answer.app.layout) ? undefined : answer.app.layout.fill;
-  return fill !== undefined && readsDataset(fill) ? fill : undefined;
+  return fill !== undefined && (readsDataset(fill) || custom.is(fill)) ? fill : undefined;
 }
 
 /** The same dataset as a table of every column. */
-function asTable(component: DataComponent): DataComponent {
+function asTable(component: Drawable): DataComponent {
   const title = component.title === undefined ? {} : { title: component.title };
   return { type: "table", id: component.id, dataset: ANSWER, ...title };
 }
@@ -52,25 +72,28 @@ export function AnswerCard({ answer, callId }: AnswerCardProps): ReactNode {
 
 function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): ReactNode {
   const { theme, weekStart, timezone } = look;
+  const { bundleShared } = useAnswerTools();
+  const component = useMemo(() => componentOf(answer), [answer]);
   const [table, setTable] = useState(false);
   const png = useAction({ again: true });
   const page = useMemo<Page>(
     () => ({
       app: answer.app,
       inputs: {},
-      api: NO_READS,
+      api: component === undefined ? NO_READS : readsOf(component, bundleShared),
       slotMap: theme.colors,
       datasets: new Map([[ANSWER, { state: "loaded", value: answer.result }]]),
       weekStart,
       timezone,
       savedGrouping: answer.analysis?.grouping,
     }),
-    [answer, theme.colors, weekStart, timezone],
+    [answer, component, bundleShared, theme.colors, weekStart, timezone],
   );
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
-  const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
-  const component = componentOf(answer);
+  const chart = dark ? theme.chart.dark : theme.chart.light;
+  const colors: CSSProperties = chart;
+  const cards = useMemo(() => ({ change: noChange, chart }), [chart]);
   if (component === undefined) {
     return null;
   }
@@ -80,12 +103,14 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       {/* The card's own title row leaves room for the menu in its top-right corner. */}
       <div className="group/answer relative min-w-0 [&_[data-component]>header]:pr-7">
         <PageProvider value={page}>
-          <div data-answer={callId} className={drawingOf(shown).answerHeight}>
-            {/* Two answers' charts share a name, and each draws in once (draw-in.tsx). */}
-            <DrawnScope id={callId}>
-              <ComponentView component={shown} />
-            </DrawnScope>
-          </div>
+          <CustomCardsProvider value={cards}>
+            <div data-answer={callId} className={drawingOf(shown).answerHeight}>
+              {/* Two answers' charts share a name, and each draws in once (draw-in.tsx). */}
+              <DrawnScope id={callId}>
+                <ComponentView component={shown} />
+              </DrawnScope>
+            </div>
+          </CustomCardsProvider>
         </PageProvider>
         <div className={corner(png.busy)}>
           <AnswerMenu
@@ -93,6 +118,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
             callId={callId}
             table={component.type === "table" ? undefined : table}
             onTable={setTable}
+            custom={custom.is(component)}
             png={png}
           />
         </div>

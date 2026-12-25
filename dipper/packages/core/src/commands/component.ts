@@ -1,15 +1,16 @@
-// component.list and component.get: the components everyone here shares, which any app's card may
-// name (concept/custom-components.md#sharing-one). component.draft and component.remove are beside
+// app.component.list and app.component.shared: the components everyone here shares, which any app's card may
+// name (concept/custom-components.md#sharing-one). app.component.share and app.component.unshare are beside
 // them (component-drafts.ts).
 import Type from "typebox";
 import { CodePath, ComponentOptions, SharedComponentName } from "@dipper/contracts";
+import { bundleShared } from "../apps/components/bundle.ts";
 import { codeNotes, declaredOptions } from "../apps/components/review.ts";
-import type { SharedComponent } from "../apps/components/schema.ts";
+import { ComponentBundleResult, type SharedComponent } from "../apps/components/schema.ts";
 import { descriptionOf, findComponent, publishedComponents } from "../apps/components/shared.ts";
 import { defineCommand, type Command } from "../command.ts";
 import { componentUserNames } from "../model-use-names.ts";
 import { strict } from "../strict.ts";
-import { componentDraft, componentRemove } from "./component-drafts.ts";
+import { componentShare, componentUnshare } from "./component-drafts.ts";
 
 const Listed = {
   name: SharedComponentName,
@@ -31,7 +32,7 @@ function listed(component: SharedComponent) {
 }
 
 const componentList = defineCommand({
-  name: "component.list",
+  name: "app.component.list",
   summary: "Lists the components everyone here can put in an app.",
   description:
     "Lists the components everyone here shares, with what each draws and the options a card sets. Put one in an app with a card of type custom and its name as source.",
@@ -46,7 +47,7 @@ const componentList = defineCommand({
 });
 
 const componentGet = defineCommand({
-  name: "component.get",
+  name: "app.component.shared",
   summary: "Returns one shared component with its code.",
   description:
     "Returns one shared component: what it draws, its options, its code, the apps that draw it, and notes such as hard-coded colors. draft.get returns a draft of one.",
@@ -72,9 +73,27 @@ const componentGet = defineCommand({
   },
 });
 
+const componentSharedBundle = defineCommand({
+  name: "app.component.shared.bundle",
+  summary: "Compiles a shared component for its sandboxed frame.",
+  description:
+    "Compiles a published shared component, which a chat answer draws outside any app, and returns its hash and the options it declares. With page: true, it also returns the HTML its isolated frame loads.",
+  input: Type.Object({ name: SharedComponentName, page: Type.Optional(Type.Boolean()) }, strict),
+  output: ComponentBundleResult,
+  effects: "read",
+  mcp: false,
+  agent: false,
+  role: "viewer",
+  run: async ({ name, page = false }, context) => {
+    const { page: html, ...bundle } = await bundleShared(context, name);
+    return { result: { ...bundle, ...(page ? { page: html } : {}) } };
+  },
+});
+
 export const componentCommands: readonly Command[] = [
   componentList,
   componentGet,
-  componentDraft,
-  componentRemove,
+  componentShare,
+  componentUnshare,
+  componentSharedBundle,
 ];

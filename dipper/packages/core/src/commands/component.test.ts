@@ -67,7 +67,7 @@ const contextOf = (person: string) => ({
 const run = async (person: string, name: string, input: object) =>
   runCommand(name, input, contextOf(person));
 const draft = async (person: string, input: object) =>
-  run(person, "component.draft", { name: NAME, ...input });
+  run(person, "app.component.share", { name: NAME, ...input });
 const publish = async (version: number, person = "omar") =>
   run(person, "draft.publish", { kind: "component", name: NAME, version });
 const refused = (code: string, message: RegExp) => ({
@@ -135,7 +135,7 @@ describe("sharing an app's component", () => {
       "components/ring/options.json",
     ]);
     expect(await run("li", "draft.list", { kind: "component" })).toMatchObject({ result: [] });
-    expect(await run("sam", "component.list", {})).toMatchObject({
+    expect(await run("sam", "app.component.list", {})).toMatchObject({
       result: [{ name: NAME, options: FIELDS }],
     });
 
@@ -238,7 +238,7 @@ describe("changing and removing one in use", () => {
   });
 
   it("refuses to remove one an app draws, and removes one no app does", async () => {
-    const remove = async () => run("omar", "component.remove", { name: NAME });
+    const remove = async () => run("omar", "app.component.unshare", { name: NAME });
     expect(await remove()).toMatchObject(
       refused("invalid_input", /is used by the app ads, the app sales\./),
     );
@@ -249,6 +249,72 @@ describe("changing and removing one in use", () => {
     expect(await remove()).toMatchObject({ ok: true });
     expect(existsSync(inRepo("components/ring"))).toBe(false);
     expect(await remove()).toMatchObject(refused("not_found", /no published component/));
+  });
+});
+
+describe("a shared component outside a dashboard", () => {
+  const ROWS = {
+    columns: [{ name: "orders.count", title: "Orders", type: "number" as const }],
+    rows: [{ "orders.count": 12 }],
+    truncated: false,
+  };
+  const chart = async (input: object, person = "sam") =>
+    runCommand(
+      "answer.chart",
+      { line: "Orders against the goal", source: { ref: "q3f9a1" }, chart: input },
+      {
+        ...contextOf(person),
+        chartResult: async () =>
+          Promise.resolve({ table: ROWS, asOf: "2026-11-02T09:00:00Z", note: null }),
+      },
+    );
+  const ring = { type: "custom", source: NAME, title: "Ring" };
+
+  it("draws a chat answer over a saved result's own columns", async () => {
+    expect(await chart({ ...ring, options: { value: "orders.count" } })).toMatchObject(
+      refused("not_found", /workspace\.ring/),
+    );
+    await shared();
+    expect(await chart({ ...ring, options: { value: "orders.count" } })).toMatchObject({
+      ok: true,
+      result: { app: { layout: { fill: { ...ring, dataset: "answer" } } } },
+    });
+    expect(await chart({ ...ring, options: { value: "orders.net" } })).toMatchObject(
+      refused("invalid_input", /orders\.net.*orders\.count/),
+    );
+    expect(await chart(ring)).toMatchObject(refused("invalid_input", /value/));
+    const own = { ...ring, source: "components/ring/index.tsx" };
+    expect(await chart(own)).toMatchObject(refused("invalid_input", /./));
+  });
+
+  it("compiles by name for an answer, once it is published", async () => {
+    const bundle = async () => run("sam", "app.component.shared.bundle", { name: NAME });
+    await draft("li", { files: FILES });
+    expect(await bundle()).toMatchObject(refused("not_found", /workspace\.ring/));
+    await publish(1);
+    expect(await bundle()).toMatchObject({ ok: true, result: { options: FIELDS } });
+  });
+
+  it("goes in a document", async () => {
+    await shared();
+    const ops = [
+      { op: "dataset.add", name: "orders", dataset: { measures: ["orders.count"] } },
+      {
+        op: "document.block.add",
+        position: 0,
+        block: {
+          id: "ring_block",
+          type: "component",
+          component: { ...card().component, dataset: "orders" },
+        },
+      },
+    ];
+    const made = await run("li", "app.create", { app: "review", title: "Review", document: true });
+    expect(made).toMatchObject({ ok: true });
+    expect(await run("li", "app.edit", { app: "review", ops })).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
   });
 });
 
