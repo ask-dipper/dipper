@@ -2,9 +2,9 @@
 
 A notebook is a place for deeper analysis than cubes allow. It holds text and steps, each of which runs a query or some Python over the steps above it. Its numbers aren't governed, so it is for finding something out. A dashboard is for numbers people rely on.
 
-A notebook is an [app](apps.md) with `notebook: true` in its file. Its steps are the app's [datasets](datasets.md) and its text and charts are the app's components, so it is edited in a draft like any other app. There is no kernel and nothing stays in memory between runs.
+A notebook is an [app](apps.md) with `notebook: true` in its file. Its steps are the app's [datasets](datasets.md) and its text and charts are the app's components, so the agent and the page edit it in a draft like any other app. There is no kernel and nothing stays in memory between runs.
 
-Built: keeping a chat answer as a notebook, running it and rerunning it, for developers. Not built yet: adding and editing steps by hand, publishing and sharing, and turning a step into a metric or a saved function.
+Built: keeping a chat answer as a notebook, running it, and adding and editing steps by hand, for developers. Not built yet: publishing and sharing, and turning a step into a metric or a saved function.
 
 ## Steps
 
@@ -17,7 +17,7 @@ Built: keeping a chat answer as a notebook, running it and rerunning it, for dev
 | A saved function | `source: function` | Earlier steps ([function datasets](datasets.md#function-datasets)) |
 
 - Only a notebook can have the `warehouse` and `python` sources. On a dashboard, Python is a saved [function](functions.md), which someone reviews before it is published.
-- The page lists steps in the order of the layout, each after the steps it reads. A step no component shows gets a table.
+- The page lists steps in the order of the layout, each after the steps it reads. A step no component shows gets a table, after the step declared before it.
 - A notebook has no inputs and no filter bar. It can't show a custom component, a driver tree, a dynamic summary, a sparkline or a badge on Home, which ask for more than a step's own rows.
 - Whatever a warehouse table or Python has a part in is marked Analysis. SQL over such a step is too.
 - Dipper reads the type of a warehouse step's column from its values. A time with a time zone stays text.
@@ -32,6 +32,18 @@ Opening a notebook runs nothing. It shows what each step returned the last time 
 - **Changed since** marks a step when it was edited after it ran, or when a step it reads was edited or ran again. New data in the warehouse or a change to a saved function doesn't mark it.
 - Each person's results are their own, in Dipper's database, one per step: a new run replaces the last. They go when the draft is discarded, and aren't shown again once the person's groups or scopes change. A step may keep up to 10 MB.
 - `dataset.run` and a CSV download give the kept rows. They never query.
+
+## Editing by hand
+
+Each change is an op the agent also sends, so it lands in the draft and Undo takes it back.
+
+- **Code** is typed into the step. Leaving the box keeps it. Cmd or Ctrl+Enter keeps it and runs the step. Refused code stays in the box with the reason under it, and doesn't run. Tab indents, and Escape leaves the box.
+- **What Python reads** is a row of buttons under its code, one for each step above it. A step it is given goes to `run` under the step's name.
+- **A line between steps** adds one there: SQL on warehouse tables, SQL on the steps above, Python, or text. A new step already runs, for its author to change. The one over warehouse tables starts by listing them. Its name is chosen as it is added.
+- **Table, Bars, Line or Number** changes how a step's rows are drawn, with columns picked from their types. Its Edit menu is the one every component has ([apps](apps.md#hand-edits)).
+- **Removing a step** removes what shows it. A step that read it fails at its next run.
+
+The agent does the rest: a step on metrics, another name for a step, moving one, and any other chart. The code boxes use no editor library.
 
 ## Who can use one
 

@@ -132,7 +132,7 @@ function Body({
   canEdit,
 }: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
-  if (app.notebook === true && !isEmpty(app)) {
+  if (app.notebook === true) {
     return <StepList />;
   }
   return isEmpty(app) ? (

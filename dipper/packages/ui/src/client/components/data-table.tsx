@@ -28,7 +28,7 @@ import { mayWrap, widthsOf, wrapsOf, type Resized } from "./table-widths.ts";
 type Row = DatasetResult["current"]["rows"][number];
 
 /** A row's height as drawn: shadcn's cell padding, one line of small text, and the border. */
-const ROW_HEIGHT = 37;
+export const ROW_HEIGHT = 37;
 /** A row's height where a column shows pictures: the padding, the picture, and the border. */
 const IMAGE_ROW_HEIGHT = 57;
 

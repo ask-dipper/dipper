@@ -1,121 +1,21 @@
-// A notebook's steps down the page (concept/notebooks.md): text as text, and each dataset as a card
-// with what it runs, when it last ran for this person, and the components that show its rows.
+// A notebook's steps down the page (concept/notebooks.md): text as text, each dataset as a card
+// (step-card.tsx), and between them a line that adds another.
 import type { Component } from "@dipper/core/browser";
-import { ChevronDownIcon, ChevronRightIcon, LoaderCircleIcon, PlayIcon } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Button } from "../../vendor/shadcn/button.tsx";
-import { CARD } from "../components/card-style.ts";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { DrawnProvider } from "../components/draw-in.tsx";
+import { CardMenu } from "../components/edit/menu.tsx";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { SharedScalesProvider } from "../components/shared-scales.tsx";
-import { SqlText } from "../components/sql-text.tsx";
-import { counted } from "../data/format.ts";
-import { sinceText } from "../data/when.ts";
-import { heightOf, px } from "../layout/edit/metrics.ts";
+import type { SendOp } from "../data/app-edit.ts";
+import { useInsertFocus } from "../layout/edit/insert.tsx";
+import { HandEdits } from "../layout/layout.tsx";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { Problem } from "../states/problem.tsx";
-import { codeOf, kindOf, stepsOf, type Step } from "./steps.ts";
-import { useRuns, type Runs } from "./use-runs.ts";
-
-type DataStep = Extract<Step, { kind: "data" }>;
-
-/** When the step last ran, and how many rows it gave, or that its rows are out of date. */
-function useStatus(name: string): { readonly text: string; readonly ran: boolean } {
-  const { datasets, timezone } = usePage();
-  const load = datasets.get(name);
-  if (load?.state !== "loaded") {
-    return { text: "", ran: true };
-  }
-  const { ran, current } = load.value;
-  if (ran?.at === null || ran === undefined) {
-    return { text: "Not run yet", ran: false };
-  }
-  const since = sinceText(ran.at, new Date(), timezone);
-  const rows = counted(current.rows.length, "row");
-  return {
-    text: ran.changed ? `${rows}, ran ${since}. Changed since.` : `${rows}, ran ${since}`,
-    ran: true,
-  };
-}
-
-function RunStep({ name, runs }: { readonly name: string; readonly runs: Runs }): ReactNode {
-  const { running, run } = runs;
-  return (
-    <Button
-      type="button"
-      size="icon-sm"
-      variant="ghost"
-      aria-label={`Run ${name}`}
-      title="Run this step, and any it reads that changed"
-      disabled={running !== undefined}
-      onClick={() => {
-        run(name);
-      }}
-    >
-      {running === name ? <LoaderCircleIcon className="motion-safe:animate-spin" /> : <PlayIcon />}
-    </Button>
-  );
-}
-
-function Code({ step }: { readonly step: DataStep }): ReactNode {
-  const { text, sql } = codeOf(step.dataset);
-  return (
-    <pre className="max-h-96 overflow-auto rounded-control bg-sunken px-4 py-3 font-mono text-caption leading-relaxed">
-      <code>{sql ? <SqlText sql={text} /> : text}</code>
-    </pre>
-  );
-}
-
-/** One component at its own height, under its title. The step's card is its frame. */
-function Shown({ component }: { readonly component: Component }): ReactNode {
-  const { title, at } = component;
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {title === undefined ? null : (
-        <h3 className="text-body font-medium wrap-anywhere text-fg-2">{title}</h3>
-      )}
-      <div style={{ height: px(heightOf(at?.h ?? 16)) }}>
-        <ComponentView component={component} />
-      </div>
-    </div>
-  );
-}
-
-function StepCard({ step }: { readonly step: DataStep }): ReactNode {
-  const { name, dataset, components } = step;
-  const [open, setOpen] = useState(true);
-  const status = useStatus(name);
-  const runs = useRuns();
-  const problem = runs?.problem?.step === name ? runs.problem.text : undefined;
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
-  return (
-    <section aria-label={name} className={`flex min-w-0 flex-col gap-3 p-4 ${CARD}`}>
-      <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-label">
-        <button
-          type="button"
-          aria-expanded={open}
-          title={open ? "Hide what it runs" : "Show what it runs"}
-          onClick={() => {
-            setOpen(!open);
-          }}
-          className="flex min-w-0 items-center gap-1.5 rounded-control hover:text-foreground"
-        >
-          <Chevron aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-          <span className="truncate font-mono font-medium">{name}</span>
-        </button>
-        <span className="text-fg-2">{kindOf(dataset)}</span>
-        <span className="ml-auto text-caption text-fg-2">{status.text}</span>
-        {runs === undefined ? null : <RunStep name={name} runs={runs} />}
-      </header>
-      {open ? <Code step={step} /> : null}
-      <Problem text={problem} className="whitespace-pre-wrap" />
-      {status.ran
-        ? components.map((component) => <Shown key={component.id} component={component} />)
-        : null}
-    </section>
-  );
-}
+import { AddStep } from "./add-step.tsx";
+import { StepCard } from "./step-card.tsx";
+import { stepsOf, type Step } from "./steps.ts";
+import { useRuns, type NotebookEdit, type Runs } from "./use-runs.ts";
 
 type Datasets = Page["datasets"];
 
@@ -140,43 +40,97 @@ function useLastRows(datasets: Datasets): Datasets {
 }
 
 function Text({ component }: { readonly component: Component }): ReactNode {
-  return component.type === "markdown" ? (
-    <div className="flex min-w-0 flex-col gap-2">
-      {component.title === undefined ? null : (
-        <h2 className="text-title font-semibold tracking-tight">{component.title}</h2>
-      )}
-      <MarkdownText text={component.text} className="text-lead leading-7" />
+  if (component.type !== "markdown") {
+    return <ComponentView component={component} />;
+  }
+  const { id, title, text } = component;
+  return (
+    <div data-tile={id} className="relative min-w-0">
+      <CardMenu id={id} title={title ?? "text"}>
+        <div className="flex min-w-0 flex-col gap-2">
+          {title === undefined ? null : (
+            <h2 className="text-title font-semibold tracking-tight">{title}</h2>
+          )}
+          {text.trim() === "" ? (
+            <p className="text-lead leading-7 text-fg-3">Empty text</p>
+          ) : (
+            <MarkdownText text={text} className="text-lead leading-7" />
+          )}
+        </div>
+      </CardMenu>
     </div>
-  ) : (
-    <ComponentView component={component} />
+  );
+}
+
+const keyOf = (step: Step): string => (step.kind === "text" ? step.component.id : step.name);
+
+interface StepsProps {
+  readonly steps: readonly Step[];
+  readonly runs: Runs | undefined;
+  readonly send: SendOp | undefined;
+}
+
+function Steps({ steps, runs, send }: StepsProps): ReactNode {
+  const add = (index: number): ReactNode =>
+    runs === undefined || send === undefined ? null : (
+      <AddStep spot={{ steps, index }} edit={runs.edit} send={send} />
+    );
+  return (
+    <>
+      {steps.map((step, index) => (
+        <Fragment key={keyOf(step)}>
+          {add(index)}
+          {step.kind === "text" ? (
+            <Text component={step.component} />
+          ) : (
+            <StepCard step={step} steps={steps} />
+          )}
+        </Fragment>
+      ))}
+      {add(steps.length)}
+    </>
+  );
+}
+
+/** The way to send one op, for the Edit menus, which a run waits for too. */
+function useSend(edit: NotebookEdit | undefined): SendOp | undefined {
+  return useMemo(
+    () =>
+      edit === undefined
+        ? undefined
+        : async (op, onSaved) => {
+            if (await edit(op)) {
+              onSaved?.();
+            }
+          },
+    [edit],
   );
 }
 
 export function StepList(): ReactNode {
   const page = usePage("app");
+  const { layout } = page.app;
   const datasets = useLastRows(page.datasets);
   const steps = useMemo(() => stepsOf(page.app), [page.app]);
   const framed = useMemo(() => ({ ...page, datasets, embedded: true }), [page, datasets]);
   const runs = useRuns();
+  // Text added here opens in its menu once it shows (layout/edit/insert.tsx).
+  const send = useInsertFocus(useSend(runs?.edit), Array.isArray(layout) ? layout : undefined);
   const stopped = runs?.problem?.step === undefined ? runs?.problem?.text : undefined;
   return (
     <TilePageProvider value={framed}>
       <SharedScalesProvider>
         <DrawnProvider>
-          <div className="flex min-w-0 flex-col gap-5">
-            <p className="text-label text-fg-2">
-              Steps run only when you run them, and only you see what they return. Numbers from
-              warehouse tables and Python aren’t checked like your metrics.
-            </p>
-            <Problem text={stopped} />
-            {steps.map((step) =>
-              step.kind === "text" ? (
-                <Text key={step.component.id} component={step.component} />
-              ) : (
-                <StepCard key={step.name} step={step} />
-              ),
-            )}
-          </div>
+          <HandEdits edit={send}>
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <p className="text-label text-fg-2">
+                Steps run only when you run them, and only you see what they return. Numbers from
+                warehouse tables and Python aren’t checked like your metrics.
+              </p>
+              <Problem text={stopped} />
+              <Steps steps={steps} runs={runs} send={send} />
+            </div>
+          </HandEdits>
         </DrawnProvider>
       </SharedScalesProvider>
     </TilePageProvider>

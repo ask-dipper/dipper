@@ -174,7 +174,7 @@ type Kind = keyof typeof SECTIONS;
 function editEntry(doc: Document, op: EntryOp): void {
   switch (op.op) {
     case "dataset.add":
-      doc.setIn(entryPath(doc, "dataset", op.name, false), doc.createNode(op.dataset));
+      addDataset(doc, op);
       return;
     case "input.add":
       doc.setIn(entryPath(doc, "input", op.name, false), doc.createNode(op.input));
@@ -196,6 +196,21 @@ function editEntry(doc: Document, op: EntryOp): void {
     case "input.remove":
       doc.deleteIn(entryPath(doc, "input", op.name, true));
       return;
+  }
+}
+
+function addDataset(doc: Document, op: Extract<EntryOp, { op: "dataset.add" }>): void {
+  const path = entryPath(doc, "dataset", op.name, false);
+  const { before } = op;
+  if (before === undefined) {
+    doc.setIn(path, doc.createNode(op.dataset));
+    return;
+  }
+  const next = entryNode(doc, "dataset", before);
+  const datasets = doc.get(SECTIONS.dataset);
+  if (isMap(datasets)) {
+    const at = datasets.items.findIndex(({ value }) => value === next);
+    datasets.items.splice(at, 0, doc.createPair(op.name, op.dataset));
   }
 }
 

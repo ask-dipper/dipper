@@ -117,6 +117,18 @@ describe("making a notebook", () => {
     });
   });
 
+  it("declares a new step above one there, so that one can read it", async () => {
+    await create();
+    await edit(add("refunds", RAW), add("clean", CLEAN));
+    expect(await edit({ ...add("late", LATE), before: "clean" })).toMatchObject({ ok: true });
+    expect(
+      await edit({ op: "dataset.update", name: "clean", set: { tables: { refunds: "late" } } }),
+    ).toMatchObject({ ok: true });
+    expect(await edit({ ...add("more", RAW), before: "nothing" })).toMatchObject(
+      refused(/no dataset named nothing/),
+    );
+  });
+
   it("can't be published yet", async () => {
     await create();
     await edit(add("refunds", RAW));
