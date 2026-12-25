@@ -6,7 +6,7 @@ import type { Context } from "../command.ts";
 import { loadMembers, type CubeConnection } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
 import { previewNumbers, type Numbers } from "../metrics/preview.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import type { CubeEditPlan } from "./edit-plan.ts";
 import type { ChangedNumbers } from "./edit-told.ts";
 
@@ -45,7 +45,7 @@ export async function editNumbers(context: Context, plan: CubeEditPlan): Promise
   }
   const groups = policyNamesOf(context.person);
   const now = await loadMembers(context.cube, groups);
-  return withCubeDraft(context, plan, async (cube) => {
+  return withSavedDraft(context, [plan], async (cube) => {
     const drafted = await loadMembers(cube, groups);
     const found: ChangedNumbers[] = [];
     // One cube at a time, so Cube is asked for one cube's numbers after another.

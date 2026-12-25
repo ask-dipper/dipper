@@ -11,7 +11,7 @@ import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts
 import { CommandError } from "../errors.ts";
 import { changeRepoFile, type Edited } from "../change-repo.ts";
 import { refuseBrokenViews } from "./view-check.ts";
-import { withCubeDrafts, type DraftFile } from "./cube-draft.ts";
+import { withSavedDraft, type DraftFile } from "./cube-draft.ts";
 
 /** What Cube is asked to run before a change to the model is written. */
 interface Checking {
@@ -126,7 +126,7 @@ async function checkedFile<P extends FileChange, T>(
       throw new Error("A removed model file needs a placeholder for Cube to check.");
     }
     const otherModelFiles = (planned.also ?? []).filter(({ file }) => file.startsWith("model/"));
-    await withCubeDrafts(
+    await withSavedDraft(
       context,
       [{ file: planned.file, text }, ...(planned.beside ?? []), ...otherModelFiles],
       async (cube) => {

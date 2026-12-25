@@ -4,7 +4,7 @@
 // wouldn't query once the cube is there.
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import { hiddenFrom, previewNumbers } from "../metrics/preview.ts";
 import type { CubeDraft } from "./draft.ts";
 import { planCube, type CubePlan } from "./plan.ts";
@@ -71,7 +71,7 @@ export async function previewCube(context: Context, draft: CubeDraft): Promise<C
   const numbers =
     metrics.length === 0
       ? { total: null, byMonth: null }
-      : await withCubeDraft(context, plan, async (cube) =>
+      : await withSavedDraft(context, [plan], async (cube) =>
           previewNumbers(context, cube, metrics, plan.date),
         );
   return {
