@@ -224,8 +224,10 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 The agent can take a picture of an app, or one of its components, to see what it actually draws, such as a sparkline that is missing or a card that is empty. The person then needn't take and paste a screenshot themselves.
 
-- **`view.screenshot`** draws the published app on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
-- It doesn't show the person's own window: not a draft, not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
+- **`view.screenshot`** draws the published app, or its draft with `draft: true`, on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
+- A picture of the draft lets the agent look at a change before it is published. Only editors can take one.
+- An edit to a custom app or a custom component comes back with a picture of the draft, because only a picture says what code draws.
+- It doesn't show the person's own window: not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
 - The AI model is sent the picture as an image after the result's text, never its bytes as text. The chat shows the same picture under the step, and it opens full size in a new tab.
 - The picture is a JPEG with one pixel for each of the page's, and no larger than an image a person pastes. An app too tall or too large to send fails with a note to capture one component.
 - If the client's AI model can't read images, the command fails with a note saying so, and nothing is captured.
