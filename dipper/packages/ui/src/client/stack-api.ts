@@ -11,7 +11,6 @@ import {
   AppCheck,
   AudiencePreviewResult,
   CubeEditPreviewResult,
-  CadenceSet,
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
@@ -339,9 +338,6 @@ function scheduleCommands(run: Run) {
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
     switchSchedule: async (load: string, schedule: string, on: boolean): Promise<OneLoad> =>
       (await run("load.schedule", { load, schedule, on }, SwitchedLoad)).load,
-    /** Changes how often one of a load's schedules runs, and answers with the load as it now is. */
-    setCadence: async (load: string, schedule: string, cadence: string): Promise<OneLoad> =>
-      (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
   };
 }
 

@@ -12,7 +12,7 @@ import { OwnTitle } from "./title-box.tsx";
  * the card under the pointer or holding focus, or always on a screen with no hover.
  */
 const BOX =
-  "field-sizing-content max-w-full min-w-24 cursor-text rounded-sm bg-transparent px-1 -mx-1 text-sm font-medium text-fg-2 outline-1 outline-transparent outline-dashed group-hover:outline-line-strong group-focus-within:outline-line-strong [@media(hover:none)]:outline-line-strong placeholder:text-fg-2/70 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-solid";
+  "field-sizing-content max-w-full min-w-24 cursor-text rounded-chip bg-transparent px-1 -mx-1 text-body font-medium text-fg-2 outline-1 outline-transparent outline-dashed group-hover:outline-line-strong group-focus-within:outline-line-strong [@media(hover:none)]:outline-line-strong placeholder:text-fg-2/70 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-solid";
 
 interface CardTitleProps {
   readonly id: string;

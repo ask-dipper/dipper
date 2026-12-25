@@ -47,10 +47,10 @@ function FollowUpBar({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <ClockIcon aria-hidden className="size-3.5 shrink-0 text-fg-2" />
         <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] leading-snug font-medium wrap-anywhere text-foreground tabular-nums">
+          <p className="text-caption leading-snug font-medium wrap-anywhere text-foreground tabular-nums">
             Follow-up scheduled for <span className="whitespace-nowrap">{whenLabel}</span>
           </p>
-          <p className="truncate text-[12px] text-fg-3">{previewText(routine)}</p>
+          <p className="truncate text-caption text-fg-3">{previewText(routine)}</p>
         </div>
       </div>
       <Button
@@ -98,7 +98,10 @@ export function PendingFollowUpList({
         />
       ))}
       {error === undefined ? null : (
-        <p role="alert" className="flex items-start gap-1.5 px-1 text-[12px] leading-snug text-bad">
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 px-1 text-caption leading-snug text-bad"
+        >
           <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span className="wrap-anywhere">{error}</span>
         </p>

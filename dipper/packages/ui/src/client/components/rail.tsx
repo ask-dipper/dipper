@@ -30,7 +30,7 @@ function Item({ href, here, label, icon: Icon, ink = "text-fg-3", count }: RailE
       href={href}
       aria-current={here ? "page" : undefined}
       className={cn(
-        "flex h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-[13.5px] transition-colors",
+        "flex h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-body transition-colors",
         here
           ? "bg-selected font-semibold text-foreground"
           : "text-fg-2 hover:bg-hover hover:text-foreground",
@@ -39,7 +39,7 @@ function Item({ href, here, label, icon: Icon, ink = "text-fg-3", count }: RailE
       <Icon aria-hidden="true" className={cn("size-4 shrink-0", ink)} />
       <span className="flex-1 truncate">{label}</span>
       {count === undefined ? null : (
-        <span className="text-[12px] font-normal text-fg-3 tabular-nums">{count}</span>
+        <span className="text-caption font-normal text-fg-3 tabular-nums">{count}</span>
       )}
     </Link>
   );
@@ -61,7 +61,7 @@ export function Rail({ label, className, sections }: RailProps): ReactNode {
           className={cn("flex flex-col gap-0.5", divided === true && "border-t pt-3")}
         >
           {heading === undefined ? null : (
-            <p className="mb-1 px-2.5 text-[12px] font-semibold text-fg-3">{heading}</p>
+            <p className="mb-1 px-2.5 text-caption font-semibold text-fg-3">{heading}</p>
           )}
           {entries.map((entry) => (
             <Item key={entry.href} {...entry} />

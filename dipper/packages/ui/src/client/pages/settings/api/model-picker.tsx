@@ -151,7 +151,7 @@ function Models(props: ModelsProps): ReactNode {
         autoFocus
         value={typed}
         placeholder="Search models, or type a model’s name"
-        className="text-[13.5px]"
+        className="text-body"
         onValueChange={setTyped}
       />
       {none ? null : <Columns />}
@@ -182,7 +182,7 @@ function Columns(): ReactNode {
   return (
     <div
       aria-hidden="true"
-      className={cn(COLUMNS, "border-b px-5 py-1.5 text-right text-[12px] text-fg-3")}
+      className={cn(COLUMNS, "border-b px-5 py-1.5 text-right text-caption text-fg-3")}
     >
       <span className="text-left">Prices per million tokens</span>
       <span className={WIDE_ONLY}>Context</span>
@@ -207,7 +207,7 @@ function Nothing({ typed, askable, canAddKeys }: NothingProps): ReactNode {
     return null;
   }
   return (
-    <p className="px-3.5 py-2 text-[13px] text-pretty text-fg-2">
+    <p className="px-3.5 py-2 text-label text-pretty text-fg-2">
       {askable
         ? "No model matches that."
         : "No provider has a key yet, so there are no models to search."}
@@ -215,7 +215,7 @@ function Nothing({ typed, askable, canAddKeys }: NothingProps): ReactNode {
   );
 }
 
-const ITEM = "rounded-lg px-2.5 py-2 text-[13.5px]";
+const ITEM = "rounded-control px-2.5 py-2 text-body";
 /** A provider’s heading starts where its models do. */
 const GROUP = "[&_[cmdk-group-heading]]:px-2.5";
 
@@ -243,7 +243,7 @@ function Provider(props: ProviderProps): ReactNode {
         </Shape>
       ) : null}
       {problem === undefined ? null : (
-        <p className="px-2.5 py-1.5 text-[12.5px] text-pretty text-fg-2">
+        <p className="px-2.5 py-1.5 text-caption text-pretty text-fg-2">
           {problem} {models.length === 0 ? "Type a model’s name above to use it anyway." : null}
         </p>
       )}
@@ -261,13 +261,13 @@ function Provider(props: ProviderProps): ReactNode {
         </CommandItem>
       ))}
       {hidden === 0 ? null : searching ? (
-        <p className="px-2.5 py-1.5 text-[12.5px] text-fg-3">
+        <p className="px-2.5 py-1.5 text-caption text-fg-3">
           {`${String(hidden)} more match. Type more of the name.`}
         </p>
       ) : (
         <CommandItem
           value={`all ${provider.id}`}
-          className={`${ITEM} text-[13px] text-fg-2`}
+          className={`${ITEM} text-label text-fg-2`}
           onSelect={onShowAll}
         >
           {`Show ${String(hidden)} more from ${provider.name}`}
@@ -302,7 +302,7 @@ function ModelLine({ model, chosen }: { model: AiModel; chosen: boolean }): Reac
         {contextWindow === null ? undefined : tokens(contextWindow)}
       </Figure>
       {cost === null ? (
-        <span className="col-span-2 text-right text-[12.5px] text-fg-3">Set a price</span>
+        <span className="col-span-2 text-right text-caption text-fg-3">Set a price</span>
       ) : (
         <>
           <Figure name="Input">{price(cost.input)}</Figure>
@@ -321,7 +321,7 @@ interface FigureProps {
 
 function Figure({ name, className, children }: FigureProps): ReactNode {
   return (
-    <span className={cn("text-right text-[13px] text-fg-2 tabular-nums", className)}>
+    <span className={cn("text-right text-label text-fg-2 tabular-nums", className)}>
       <span className="sr-only">, {name} </span>
       {children ?? <span className="text-fg-3">–</span>}
     </span>
@@ -394,7 +394,7 @@ function NoKey({ without, first, canAddKeys, onAddKey }: NoKeyProps): ReactNode 
         >
           <span className="font-medium">{name}</span>
           {canAddKeys ? (
-            <span className="flex items-center gap-1 text-[13px] text-fg-2">
+            <span className="flex items-center gap-1 text-label text-fg-2">
               <PlusIcon className="size-3.5" />
               {key.source === "unreadable" ? "Enter key again" : "Add key"}
             </span>

@@ -7,7 +7,7 @@ import { useKeptBox } from "./typed.ts";
 
 /** A text box in the Edit menu. */
 export const MENU_BOX =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-sm outline-none placeholder:text-fg-2/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
+  "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-body outline-none placeholder:text-fg-2/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** The title as the app file takes it: on one line, with no space at either end. */
 const tidy = (typed: string): string => typed.replace(/[\n\r]+/g, " ").trim();

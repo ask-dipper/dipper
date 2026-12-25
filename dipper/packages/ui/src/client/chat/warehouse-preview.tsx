@@ -8,7 +8,10 @@ import { Problem } from "../states/problem.tsx";
 
 function Sample({ preview }: { readonly preview: WarehousePreview }) {
   return (
-    <section aria-label="Proposed warehouse data" className="flex min-w-0 flex-col gap-2 text-xs">
+    <section
+      aria-label="Proposed warehouse data"
+      className="flex min-w-0 flex-col gap-2 text-caption"
+    >
       <p className="wrap-anywhere whitespace-pre-line text-fg-2">{preview.summary}</p>
       <div className="max-h-44 overflow-auto rounded-control border">
         <table className="w-full whitespace-nowrap tabular-nums" aria-label="Warehouse preview">
@@ -34,7 +37,7 @@ function Sample({ preview }: { readonly preview: WarehousePreview }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-fg-2">
+      <p className="text-caption text-fg-2">
         {counted(preview.columns.length, "column")}
         {preview.rowCount > preview.sample.length
           ? ` · First ${String(preview.sample.length)} rows shown`
@@ -77,7 +80,7 @@ export function useWarehousePreview(requests: Question["warehouse"]): {
     return {
       blocked: true,
       card: (
-        <p role="status" className="text-sm text-fg-2">
+        <p role="status" className="text-body text-fg-2">
           Checking warehouse data…
         </p>
       ),

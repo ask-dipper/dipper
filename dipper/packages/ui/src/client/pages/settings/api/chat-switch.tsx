@@ -31,10 +31,10 @@ export function ChatSwitch({ api, settings, keep }: ChatSwitchProps): ReactNode 
   return (
     <div className="flex items-start gap-6 px-5 py-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <label htmlFor={id} className="text-[13.5px] font-medium text-foreground">
+        <label htmlFor={id} className="text-body font-medium text-foreground">
           AI chat
         </label>
-        <p id={`${id}-about`} className="text-[12.5px] text-pretty text-fg-3">
+        <p id={`${id}-about`} className="text-caption text-pretty text-fg-3">
           {aboutSwitch(settings)}
         </p>
         <Problem text={problem} />
@@ -87,7 +87,7 @@ function TurnOff({ pinnedModel, ...dialog }: TurnOffProps): ReactNode {
       submit={{ label: "Turn off", busy: "Turning off…" }}
       destructive
     >
-      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-pretty">
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-pretty">
         <li>Ask stops for everyone. Answers already under way finish.</li>
         <li>Routines and app summaries pause.</li>
         <li>Conversations are kept, and come back when chat is on again.</li>

@@ -37,7 +37,11 @@ function pageFiles(bundle: Rolldown.OutputBundle, module: string, own: ReadonlyS
 function pageStart(): Plugin {
   return {
     name: "dipper:page-start",
-    transformIndexHtml(html, { bundle, chunk }) {
+    transformIndexHtml(html, { bundle, chunk, path }) {
+      // Storybook builds with this config too, and its page has stories instead of pages.
+      if (path.endsWith("/iframe.html")) {
+        return html;
+      }
       const own = bundle && chunk ? filesOf(bundle, chunk.fileName) : new Set<string>();
       const script = pageStartScript((modules) =>
         bundle === undefined

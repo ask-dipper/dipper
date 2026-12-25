@@ -29,7 +29,7 @@ export function FilterPopover(props: FilterPopoverProps): ReactNode {
       aria-label={`${label} filter`}
       sideOffset={GAP}
       collisionPadding={EDGE}
-      className={`flex max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden p-0 text-[13px] ${wide ? "md:w-[33rem]" : ""}`}
+      className={`flex max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden p-0 text-label ${wide ? "md:w-[33rem]" : ""}`}
     >
       <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-3.5 pb-3">{children}</div>
       {footer}

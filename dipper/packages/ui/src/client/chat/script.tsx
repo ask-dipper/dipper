@@ -20,8 +20,8 @@ function ranLine({ calls, ms }: Script["result"]): string {
 function Code({ label, text }: { readonly label: string; readonly text: string }): ReactNode {
   return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <figcaption className="text-[12.5px] text-fg-3">{label}</figcaption>
-      <pre className="max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-[12px] leading-relaxed whitespace-pre text-foreground">
+      <figcaption className="text-caption text-fg-3">{label}</figcaption>
+      <pre className="max-h-72 overflow-auto rounded-chip bg-sunken p-2 font-mono text-caption leading-relaxed whitespace-pre text-foreground">
         {text}
       </pre>
     </figure>
@@ -43,13 +43,13 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
   return (
     <section
       aria-label="Analysis from a script"
-      className="flex min-w-0 flex-col gap-2 rounded-panel border bg-background p-3 text-sm"
+      className="flex min-w-0 flex-col gap-2 rounded-card border bg-background p-3 text-body"
     >
-      <p className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded bg-sunken px-2 py-1 font-medium">Analysis</span>
+      <p className="flex flex-wrap items-center gap-2 text-caption">
+        <span className="rounded-chip bg-sunken px-2 py-1 font-medium">Analysis</span>
         <span className="text-fg-2">Worked out by a script</span>
       </p>
-      {result.ai === true ? <p className="text-[13px] text-pretty text-fg-2">{AI_NOTE}</p> : null}
+      {result.ai === true ? <p className="text-label text-pretty text-fg-2">{AI_NOTE}</p> : null}
       {result.answer === undefined ? null : (
         <p className="text-pretty wrap-anywhere">{result.answer}</p>
       )}
@@ -62,7 +62,7 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
         <div className="flex min-w-0 flex-col gap-2">
           <Code label="Python" text={script.code} />
           {result.printed === "" ? null : <Code label="What it printed" text={result.printed} />}
-          <p className="text-[12.5px] text-fg-2">{ranLine(result)}</p>
+          <p className="text-caption text-fg-2">{ranLine(result)}</p>
         </div>
       </More>
     </section>

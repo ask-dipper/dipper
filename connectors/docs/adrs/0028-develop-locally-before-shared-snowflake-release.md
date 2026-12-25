@@ -65,8 +65,8 @@ Local checks never count as that evidence.
   test a local-only activation boundary that preserves the remote model surface.
   An ADR, draft PR or missing remote credentials is not that boundary.
 
-The [implementation specification](../specs/20261101-local-first-development.md)
-separates the policy PR, remote-safety gate and local lifecycle implementation.
+The implementation specification (removed; [persistent state](../../deploy/compose/README.md#persistent-state)
+keeps what stays in force) separates the policy PR, remote-safety gate and local lifecycle implementation.
 No remote deployment, disabling of services, grant changes, new source fetch or
 warehouse publication is authorized by this decision.
 

@@ -56,7 +56,7 @@ export const LoadSchedule = Type.Object({
       {
         setting: Type.String({ description: "Where client.yaml sets it." }),
         allowed: Type.Array(Type.String(), {
-          description: "The cadences load.cadence.set may give it, fastest first.",
+          description: "The cadences load.schedule.apply may give it, fastest first.",
         }),
         current: Type.Optional(
           Type.String({ description: "The cadence client.yaml gives it now." }),
@@ -64,7 +64,7 @@ export const LoadSchedule = Type.Object({
         timeSetting: Type.Optional(
           Type.String({
             description:
-              "Where client.yaml sets its time of day, when it runs daily or weekly: load.time.set changes it.",
+              "Where client.yaml sets its time of day, when it runs daily or weekly: load.schedule.apply changes it.",
           }),
         ),
         at: Type.Optional(
@@ -76,14 +76,14 @@ export const LoadSchedule = Type.Object({
       },
       {
         description:
-          "How often it runs, when client.yaml sets that: load.cadence.set changes it. Unset for a schedule Dipper Connectors times itself.",
+          "How often it runs, when client.yaml sets that: load.schedule.apply changes it. Unset for a schedule Dipper Connectors times itself.",
       },
     ),
   ),
   timeSetting: Type.Optional(
     Type.String({
       description:
-        "Where client.yaml sets this audit schedule's time of day: load.time.set changes it.",
+        "Where client.yaml sets this audit schedule's time of day: load.schedule.apply changes it.",
     }),
   ),
   at: Type.Optional(

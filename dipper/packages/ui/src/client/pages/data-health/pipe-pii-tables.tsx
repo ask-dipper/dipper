@@ -28,14 +28,14 @@ export function Tables({ check, marks, setMarks }: TablesProps): ReactNode {
   };
   return (
     <div className="mt-2 rounded-control border bg-card px-3 py-2">
-      <table className="w-full table-fixed border-collapse text-left text-[13px]">
+      <table className="w-full table-fixed border-collapse text-left text-label">
         <colgroup>
           <col style={{ width: "22%" }} />
           <col style={{ width: "12%" }} />
           <col />
         </colgroup>
         <thead>
-          <tr className="text-[12px] text-fg-3">
+          <tr className="text-caption text-fg-3">
             <th scope="col" className="pb-1.5 font-medium">
               Table
             </th>
@@ -60,7 +60,7 @@ export function Tables({ check, marks, setMarks }: TablesProps): ReactNode {
           ))}
         </tbody>
       </table>
-      <p className="mt-1.5 text-[12px] text-fg-3">
+      <p className="mt-1.5 text-caption text-fg-3">
         Press each column that holds personal data, such as a name or an email. Publishing records
         every other column as not personal data.
       </p>
@@ -113,7 +113,7 @@ function Mark({ column, type, pressed, toggle }: MarkProps): ReactNode {
       title={type}
       onClick={toggle}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] leading-4 transition-colors",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption leading-4 transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         pressed
           ? "border-warning bg-warning-bg font-medium text-warning"

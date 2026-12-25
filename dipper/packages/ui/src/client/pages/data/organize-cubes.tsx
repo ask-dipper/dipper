@@ -200,7 +200,7 @@ function focusNew(input: HTMLInputElement | null): void {
 function SectionHeader({ editor, section, index }: HeaderProps): ReactNode {
   const { sections, set, patch, handle } = editor;
   if (section.id === OTHER) {
-    return <h3 className="text-xs font-medium text-fg-3">Other</h3>;
+    return <h3 className="text-caption font-medium text-fg-3">Other</h3>;
   }
   return (
     <div className="flex items-center gap-1">
@@ -218,7 +218,7 @@ function SectionHeader({ editor, section, index }: HeaderProps): ReactNode {
         }}
       />
       <Choice
-        className="max-w-28 px-1 text-xs"
+        className="max-w-28 px-1 text-caption"
         label={`Sort ${section.title}`}
         value={section.sort}
         onChange={(value) => {
@@ -257,7 +257,7 @@ function SectionRows({ editor, section }: { editor: Editor; section: Section }):
   return section.cubes.map((name, index) => (
     <div
       key={name}
-      className="flex items-center gap-1 py-1 text-[13px]"
+      className="flex items-center gap-1 py-1 text-label"
       onDrop={(event) => {
         drop(event, section.id, section.sort === "manual" ? index : undefined);
       }}
@@ -268,7 +268,7 @@ function SectionRows({ editor, section }: { editor: Editor; section: Section }):
       </span>
       <Choice
         label={`Section for ${title(name)}`}
-        className="max-w-32 px-1 text-xs text-fg-2"
+        className="max-w-32 px-1 text-caption text-fg-2"
         value={String(section.id)}
         onChange={(value) => {
           set(place(sections, name, Number(value)));
@@ -336,7 +336,7 @@ export function OrganizeCubes({ list, api, refresh, onClose }: Props): ReactNode
             <SectionHeader section={section} index={index} editor={editor} />
             <SectionRows section={section} editor={editor} />
             {section.cubes.length === 0 ? (
-              <p className="py-2 text-xs text-fg-3">Drop cubes here</p>
+              <p className="py-2 text-caption text-fg-3">Drop cubes here</p>
             ) : null}
           </section>
         ))}
@@ -344,7 +344,7 @@ export function OrganizeCubes({ list, api, refresh, onClose }: Props): ReactNode
       <Button type="button" variant="outline" onClick={editor.add}>
         Add section
       </Button>
-      {issue !== undefined ? <p className="text-xs text-fg-2">{issue}</p> : null}
+      {issue !== undefined ? <p className="text-caption text-fg-2">{issue}</p> : null}
     </ActionDialog>
   );
 }

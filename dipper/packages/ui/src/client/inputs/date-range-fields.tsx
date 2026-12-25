@@ -32,7 +32,7 @@ export function Counted(props: FieldsProps): ReactNode {
           type="number"
           min={1}
           aria-label="Count"
-          className="h-8 w-16 shrink-0 rounded-control bg-card px-2.5 text-[13px] tabular-nums shadow-none md:text-[13px] dark:bg-card"
+          className="h-8 w-16 shrink-0 rounded-control bg-card px-2.5 text-label tabular-nums shadow-none dark:bg-card"
           value={form.count}
           onChange={(event) => {
             onChange({ ...form, count: event.target.value });
@@ -73,7 +73,7 @@ interface TickProps {
 
 function Tick({ checked, onChange, children }: TickProps) {
   return (
-    <label className="flex min-h-6 w-full cursor-pointer items-center gap-2 text-[13px]">
+    <label className="flex min-h-6 w-full cursor-pointer items-center gap-2 text-label">
       <Checkbox
         className="border-fg-3"
         checked={checked}

@@ -111,18 +111,18 @@ export function SeriesStyles({ component, result, edit }: StylesProps): ReactNod
     void edit(update(id, set));
   };
   if (all.length === 0) {
-    return <p className="text-xs text-fg-2">The chart draws no series yet.</p>;
+    return <p className="text-caption text-fg-2">The chart draws no series yet.</p>;
   }
   return all.map((item) => (
     <div key={item.name} role="group" aria-label={item.label} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-fg-2" title={item.label}>
+        <span className="truncate text-caption text-fg-2" title={item.label}>
           {item.label}
         </span>
         {colors !== undefined && Object.hasOwn(colors, item.name) ? (
           <button
             type="button"
-            className="shrink-0 text-xs text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
+            className="shrink-0 text-caption text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
             onClick={() => {
               send({ colors: withField<number>(colors, item.name, undefined) });
             }}

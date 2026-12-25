@@ -20,7 +20,7 @@ const areaName = (name: string): string => areaTitle(areaOf({ name }));
 function SharedTitle({ metric }: { metric: Metric }): ReactNode {
   const areas = [...new Set((metric.sharesTitleWith ?? []).map(areaName))];
   return (
-    <p role="note" className="flex gap-2 rounded-md border px-3 py-2 text-[12.5px] text-fg-2">
+    <p role="note" className="flex gap-2 rounded-md border px-3 py-2 text-caption text-fg-2">
       <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>
         A metric in {areas.join(" and ")} is also titled “{metric.title}”. A title names one metric:
@@ -62,7 +62,7 @@ function SplitBy({ dimensions }: { dimensions: Metric["splitBy"] }): ReactNode {
         }))}
       />
       {nuanced.length === 0 ? null : (
-        <ul className="mt-1.5 flex flex-col gap-1 text-[12.5px] text-fg-3">
+        <ul className="mt-1.5 flex flex-col gap-1 text-caption text-fg-3">
           {nuanced.map(({ name, title, nuance }) => (
             <li key={name}>
               <span className="font-medium text-fg-2">{title}:</span> {nuance}
@@ -81,7 +81,7 @@ function Targets({ targets }: { targets: Metric["targets"] }): ReactNode {
         <li key={name} className="flex flex-col gap-0.5">
           <span className="text-foreground">{title}</span>
           {description === undefined ? null : (
-            <span className="text-[12.5px] text-fg-3">{description}</span>
+            <span className="text-caption text-fg-3">{description}</span>
           )}
         </li>
       ))}
@@ -113,7 +113,7 @@ function UsedIn({ apps }: { apps: Metric["apps"] }): ReactNode {
 function Fields({ metric, source }: { metric: Metric; source: Metric | undefined }): ReactNode {
   const { aliases, better, splitBy, targets, apps } = metric;
   return (
-    <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-3 text-[13px]">
+    <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-3 text-label">
       <Field label="From">
         <span className="text-foreground">{areaName(metric.name)}</span>
       </Field>
@@ -122,7 +122,7 @@ function Fields({ metric, source }: { metric: Metric; source: Metric | undefined
           <span className="text-foreground">
             {source.title}, from {areaName(source.name)}
           </span>
-          <p className="mt-0.5 text-[12.5px] text-fg-3">
+          <p className="mt-0.5 text-caption text-fg-3">
             The same number, kept here to read beside this area’s other metrics.
           </p>
         </Field>
@@ -177,17 +177,17 @@ export function MetricDetail({ metric, source, onEdit }: MetricDetailProps): Rea
         <div className="flex items-center gap-3">
           <IconTile name={metric.icon} large />
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 id={id} className="text-[20px] font-bold tracking-tight text-foreground">
+            <h2 id={id} className="text-headline font-bold tracking-tight text-foreground">
               {metric.title}
             </h2>
             {metric.unlisted === true ? <Tag>Unlisted</Tag> : null}
           </div>
         </div>
         {metric.description === undefined ? null : (
-          <p className="text-[14px] text-fg-2">{metric.description}</p>
+          <p className="text-body text-fg-2">{metric.description}</p>
         )}
         {metric.nuance === undefined ? null : (
-          <p className="text-[13px] text-fg-3">{metric.nuance}</p>
+          <p className="text-label text-fg-3">{metric.nuance}</p>
         )}
       </div>
       {onEdit === undefined || metric.sharesTitleWith === undefined ? null : (

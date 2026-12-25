@@ -159,7 +159,7 @@ function titleText(message: Message): string {
  * (concept/chat.md#asking-questions). Returns a note for the AI model about a write a stopped
  * process cut off, or nothing.
  */
-export async function commitMessage(
+async function commitMessage(
   store: Store,
   email: string,
   conversation: Conversation,

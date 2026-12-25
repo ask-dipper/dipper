@@ -13,8 +13,8 @@ function TermRow({ term }: { term: Term }): ReactNode {
   const { title, description, aliases = [] } = term;
   return (
     <li className="flex flex-col gap-0.5 px-5 py-3">
-      <strong className="text-[14px] font-medium text-fg-2">{title}</strong>
-      <span className="text-[12.5px] text-fg-3">
+      <strong className="text-body font-medium text-fg-2">{title}</strong>
+      <span className="text-caption text-fg-3">
         {description}
         {aliases.length === 0 ? null : ` Also called ${aliases.join(", ")}.`}
       </span>
@@ -58,7 +58,7 @@ export function NotTrackedYet({ load, query }: { load: Load<Term[]>; query: stri
   }
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="px-1 text-[13px] font-semibold text-fg-2">
+      <h2 id={id} className="px-1 text-label font-semibold text-fg-2">
         Not tracked yet
       </h2>
       <div className={cn(CARD, "overflow-hidden")}>{content}</div>

@@ -237,7 +237,7 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
     <Wallpaper scene="hills" sky={skyAt(clock)} className={WALL}>
       <span
         role="status"
-        className="m-auto rounded-control bg-card px-4 py-2 text-sm text-fg-2 shadow-card"
+        className="m-auto rounded-control bg-card px-4 py-2 text-body text-fg-2 shadow-card"
       >
         Opening Home…
       </span>

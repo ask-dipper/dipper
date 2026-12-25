@@ -75,8 +75,8 @@ describe("a Dagster that allows only starts", () => {
     const calls: [string, Record<string, unknown>][] = [
       ["load.schedule", { ...schedule, on: false }],
       ["load.schedule", { ...schedule, on: true }],
-      ["load.cadence.set", { ...schedule, cadence: "daily" }],
-      ["load.time.set", { ...schedule, at: "07:00" }],
+      ["load.schedule.preview", { changes: [{ ...schedule, cadence: "daily" }] }],
+      ["load.schedule.apply", { changes: [{ ...schedule, at: "07:00" }], version: "v1" }],
       ["run.cancel", { run }],
     ];
     for (const [name, input] of calls) {

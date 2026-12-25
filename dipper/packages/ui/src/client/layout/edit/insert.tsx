@@ -189,7 +189,7 @@ export function Insert({ edit, y, empty = false }: InsertProps): ReactNode {
       >
         {menu === "summary" ? (
           <>
-            <p className="mb-3 text-sm font-semibold">Add dynamic summary</p>
+            <p className="mb-3 text-body font-semibold">Add dynamic summary</p>
             <SummaryForm
               y={y}
               edit={edit}

@@ -94,7 +94,7 @@ interface ListProps extends ConnectionsProps {
 }
 
 function Empty({ children }: { readonly children: string }): ReactNode {
-  return <p className="px-5 py-6 text-[13.5px] text-pretty text-fg-3">{children}</p>;
+  return <p className="px-5 py-6 text-body text-pretty text-fg-3">{children}</p>;
 }
 
 function Connections({ list, ...props }: ListProps): ReactNode {

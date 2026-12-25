@@ -21,7 +21,7 @@ function SelectionChip({
   const split = wrap ? label.lastIndexOf("\n") : -1;
   const summary = split < 0 ? label : label.slice(0, split);
   return (
-    <span className={`${CHIP_CLASS} inline-flex max-w-full items-center gap-1.5 text-[13px]`}>
+    <span className={`${CHIP_CLASS} inline-flex max-w-full items-center gap-1.5 text-label`}>
       {icon}
       <span
         className={
@@ -33,7 +33,7 @@ function SelectionChip({
       >
         {summary}
         {split >= 0 && (
-          <span className="block text-xs font-normal text-fg-2">{label.slice(split + 1)}</span>
+          <span className="block text-caption font-normal text-fg-2">{label.slice(split + 1)}</span>
         )}
       </span>
       {onRemove === undefined ? null : (
@@ -44,7 +44,7 @@ function SelectionChip({
           className={
             wrap
               ? "grid size-7 shrink-0 place-items-center rounded-md hover:bg-hover"
-              : "shrink-0 rounded p-0.5 hover:bg-hover"
+              : "shrink-0 rounded-mark p-0.5 hover:bg-hover"
           }
         >
           <XIcon aria-hidden className="size-3.5" />

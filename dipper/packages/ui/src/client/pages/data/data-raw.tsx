@@ -66,7 +66,7 @@ function LoadShown({ load, loads, named, api }: LoadShownProps): ReactNode {
     <RawFrame picking={picking} title={load.title} current={rawPath(load.name)} line="">
       <Loaded load={listed} skeleton={<TableSkeleton />} heading="Couldn’t read the tables.">
         {() => (
-          <p className="py-6 text-[13px] text-fg-2">This load hasn’t written any tables yet.</p>
+          <p className="py-6 text-label text-fg-2">This load hasn’t written any tables yet.</p>
         )}
       </Loaded>
     </RawFrame>

@@ -60,7 +60,7 @@ export function ExportFeedback({
     <>
       <Problem text={problem} />
       {working.size > 0 ? (
-        <span role="status" className="text-[12.5px] text-fg-3">
+        <span role="status" className="text-caption text-fg-3">
           {[...working].join(" ")}
         </span>
       ) : null}

@@ -43,7 +43,7 @@ function Folder({
       className="pointer-events-auto absolute flex flex-col rounded-card border bg-popover p-2 text-popover-foreground shadow-pop outline-none"
     >
       <div className="flex shrink-0 items-center gap-1 pl-2">
-        <h2 className="grow truncate text-sm font-semibold">{folder.name}</h2>
+        <h2 className="grow truncate text-body font-semibold">{folder.name}</h2>
         {desktop.canSave ? (
           <Button
             size="icon"
@@ -69,7 +69,7 @@ function Folder({
           ))}
         </div>
       ) : (
-        <p className="m-auto max-w-52 text-center text-sm text-fg-2">
+        <p className="m-auto max-w-52 text-center text-body text-fg-2">
           Move a shortcut here from its menu or drag it onto this folder.
         </p>
       )}

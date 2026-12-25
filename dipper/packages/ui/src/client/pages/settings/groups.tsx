@@ -51,7 +51,7 @@ interface GroupsProps {
 
 function Groups({ access, change, moves }: GroupsProps): ReactNode {
   if (access.groups.length === 0) {
-    return <p className="px-5 py-6 text-[13.5px] text-fg-3">There are no groups yet.</p>;
+    return <p className="px-5 py-6 text-body text-fg-3">There are no groups yet.</p>;
   }
   return (
     <ul aria-label="Every group" className="divide-y">
@@ -141,8 +141,8 @@ function Entry(props: EntryProps): ReactNode {
       className="grid grid-cols-[minmax(0,1fr)_2rem] gap-x-3 gap-y-3 px-5 py-4 md:grid-cols-[160px_minmax(0,1fr)_2rem] md:gap-x-6"
     >
       <span className="flex flex-col gap-0.5 md:pt-1">
-        <span className="text-[14px] font-semibold text-foreground">{name}</span>
-        {note === undefined ? null : <span className="text-[12px] text-fg-3">{note}</span>}
+        <span className="text-body font-semibold text-foreground">{name}</span>
+        {note === undefined ? null : <span className="text-caption text-fg-3">{note}</span>}
       </span>
       <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-3 md:col-start-2 md:row-start-1">
         <About named={named} text={description} change={change} />
@@ -166,7 +166,7 @@ function Entry(props: EntryProps): ReactNode {
 function Line({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-      <span className="w-16 shrink-0 pt-1 text-[12px] font-medium text-fg-3">{label}</span>
+      <span className="w-16 shrink-0 pt-1 text-caption font-medium text-fg-3">{label}</span>
       <div className="flex min-w-0 grow basis-56">{children}</div>
     </div>
   );
@@ -174,7 +174,7 @@ function Line({ label, children }: { readonly label: string; readonly children: 
 
 function Tags({ names, none }: { readonly names: readonly string[]; readonly none: string }) {
   if (names.length === 0) {
-    return <span className="pt-0.5 text-[13px] text-fg-3">{none}</span>;
+    return <span className="pt-0.5 text-label text-fg-3">{none}</span>;
   }
   return (
     <ul className="flex flex-wrap gap-1.5">
@@ -215,7 +215,7 @@ function NewNamed({ noun, change, busy }: NewNamedProps): ReactNode {
         });
       }}
     >
-      <label className="flex w-44 flex-col gap-1.5 text-[13px] font-medium">
+      <label className="flex w-44 flex-col gap-1.5 text-label font-medium">
         New {noun}
         <Input
           className="h-8"
@@ -226,7 +226,7 @@ function NewNamed({ noun, change, busy }: NewNamedProps): ReactNode {
           }}
         />
       </label>
-      <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-[13px] font-medium">
+      <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-label font-medium">
         {noun === "group" ? "What it is for" : "What it shows"}
         <Input
           className="h-8"

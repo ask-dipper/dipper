@@ -49,7 +49,7 @@ export function CopyAnswer({ text }: { readonly text: string }): ReactNode {
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute right-full text-xs font-medium motion-safe:transition-[opacity,scale] motion-safe:duration-150",
+          "pointer-events-none absolute right-full text-caption font-medium motion-safe:transition-[opacity,scale] motion-safe:duration-150",
           state === "copied" ? "opacity-100" : "scale-90 opacity-0",
         )}
       >

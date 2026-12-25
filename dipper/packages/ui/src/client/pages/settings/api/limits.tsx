@@ -28,7 +28,7 @@ export function LimitsSection({
     <Section
       title="Spending limits"
       aside={
-        <Link href="/settings/usage" className={cn(LINK, "text-[13px]")}>
+        <Link href="/settings/usage" className={cn(LINK, "text-label")}>
           See who spent what
         </Link>
       }
@@ -73,7 +73,7 @@ function HostLimit({ host, onHost }: { readonly host: Host; readonly onHost: boo
   const now = along(host.spentUsd, host.limitUsd);
   return (
     <LimitRow {...hostWords(host)}>
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 pt-1 text-[13.5px]">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 pt-1 text-body">
         <HostSpend host={host} />
         {host.used ? (
           <span className="text-fg-2">
@@ -244,8 +244,8 @@ function LimitRow({
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 border-t px-5 py-4">
       <div className="flex w-44 shrink-0 flex-col gap-0.5 pt-1">
-        <span className="text-[13.5px] font-medium text-foreground">{label}</span>
-        <span className="text-[12.5px] text-pretty text-fg-3">{hint}</span>
+        <span className="text-body font-medium text-foreground">{label}</span>
+        <span className="text-caption text-pretty text-fg-3">{hint}</span>
       </div>
       <div className="flex min-w-0 grow basis-72 flex-col gap-1.5">{children}</div>
     </div>
@@ -285,7 +285,7 @@ export function Meter({ status }: { readonly status: UsageStatus }): ReactNode {
   const now = along(spentUsd, ceilingUsd);
   return (
     <div className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-[13.5px] text-fg-2 tabular-nums">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-body text-fg-2 tabular-nums">
         <span>
           <span className="font-semibold text-foreground">{usd(spentUsd)}</span>
           {ceilingUsd === null ? "" : ` of ${usd(ceilingUsd)}`} spent in{" "}

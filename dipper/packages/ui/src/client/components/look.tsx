@@ -316,7 +316,7 @@ export function Tile({ look = {}, hub = false, small = false, className }: TileP
       data-color={look.color}
       className={cn(
         "flex shrink-0 items-center justify-center",
-        small ? "size-7 rounded-lg" : "size-9 rounded-control",
+        small ? "size-7 rounded-control" : "size-9 rounded-control",
         look.color === undefined ? "bg-sunken text-fg-2" : TINT[look.color],
         className,
       )}

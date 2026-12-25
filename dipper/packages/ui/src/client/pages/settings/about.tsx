@@ -22,7 +22,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
       <button
         type="button"
         aria-label={`Describe ${named.name}`}
-        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-[13.5px] leading-relaxed outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-body leading-relaxed outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
         onClick={() => {
           setDraft(text ?? "");
         }}
@@ -93,7 +93,7 @@ function AboutBox({ label, draft, onDraft, onSave, onCancel }: AboutBoxProps): R
         ref={box}
         rows={3}
         maxLength={ABOUT_LIMIT}
-        className="field-sizing-content min-h-20 w-full resize-none rounded-control border border-input bg-transparent px-3 py-2 text-[13.5px] leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="field-sizing-content min-h-20 w-full resize-none rounded-control border border-input bg-transparent px-3 py-2 text-body leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
         value={draft}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;
@@ -105,7 +105,7 @@ function AboutBox({ label, draft, onDraft, onSave, onCancel }: AboutBoxProps): R
         onKeyDown={onKey}
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[12px] text-fg-3 tabular-nums" aria-live="polite">
+        <span className="text-caption text-fg-3 tabular-nums" aria-live="polite">
           {left <= 40 ? `${String(left)} characters left` : "⌘ or Ctrl + Enter saves, Esc cancels"}
         </span>
         <span className="flex gap-1.5">

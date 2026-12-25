@@ -36,7 +36,7 @@ function sortWords(type: string): Readonly<Record<Sort["direction"], string>> {
 }
 
 const ACTION =
-  "flex h-8 w-full items-center gap-2.5 rounded-chip px-2 text-left text-[13px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3";
+  "flex h-8 w-full items-center gap-2.5 rounded-chip px-2 text-left text-label font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3";
 
 const ARROWS = { desc: ArrowDownWideNarrowIcon, asc: ArrowUpNarrowWideIcon } as const;
 
@@ -86,14 +86,14 @@ export function ColumnPeek({ title, about, ...sorting }: ColumnPeekProps): React
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <strong className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-foreground">
+        <strong className="flex min-w-0 items-center gap-1.5 text-body font-semibold text-foreground">
           <TypeIcon type={kind.kind === "metric" ? "metric" : kind.type} />
           <span className="truncate">{title}</span>
         </strong>
-        <span className="shrink-0 text-[12px] text-fg-3">{typeText(kind)}</span>
+        <span className="shrink-0 text-caption text-fg-3">{typeText(kind)}</span>
       </div>
       {about?.description === undefined ? null : (
-        <p className="text-[13px] text-fg-2">{about.description}</p>
+        <p className="text-label text-fg-2">{about.description}</p>
       )}
       {about?.calculation === undefined ? null : (
         <CalculationLines calculation={about.calculation} />

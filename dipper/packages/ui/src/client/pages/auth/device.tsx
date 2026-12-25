@@ -36,8 +36,8 @@ function CodeForm({ onCode }: { readonly onCode: (code: string) => void }): Reac
   };
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
-      <h1 className="text-xl font-semibold">Sign in the Dipper CLI</h1>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <h1 className="text-headline font-semibold">Sign in the Dipper CLI</h1>
+      <label className="flex flex-col gap-1.5 text-body font-medium">
         Code from your terminal
         <Input
           required
@@ -74,7 +74,7 @@ function Heading({
     <header className="flex items-center gap-3">
       <Bird size={60} followsPointer blinks />
       <div className="min-w-0 space-y-1 wrap-anywhere">
-        <h1 className="text-xl font-semibold text-balance">
+        <h1 className="text-headline font-semibold text-balance">
           The Dipper CLI wants to {scope === "read" ? "read" : "use"} Dipper as you
         </h1>
         <p className="text-fg-2">
@@ -101,10 +101,10 @@ function Details({
 }): ReactNode {
   const { scope, machine } = request;
   return (
-    <div className="flex flex-col gap-5 border-y py-5 text-sm leading-relaxed text-pretty text-fg-2">
+    <div className="flex flex-col gap-5 border-y py-5 text-body leading-relaxed text-pretty text-fg-2">
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
         <dt>Code</dt>
-        <dd className="font-mono text-xl font-semibold tracking-wider text-foreground">
+        <dd className="font-mono text-headline font-semibold tracking-wider text-foreground">
           {spaced(code)}
         </dd>
         <dt>Computer</dt>
@@ -173,7 +173,9 @@ function Question({
 function Answered({ allowed }: { readonly allowed: boolean }): ReactNode {
   return (
     <div role="status" className="space-y-1">
-      <h1 className="text-xl font-semibold">{allowed ? "The CLI is signed in" : "Not allowed"}</h1>
+      <h1 className="text-headline font-semibold">
+        {allowed ? "The CLI is signed in" : "Not allowed"}
+      </h1>
       <p className="text-fg-2">
         {allowed
           ? "Go back to your terminal. You can close this page."

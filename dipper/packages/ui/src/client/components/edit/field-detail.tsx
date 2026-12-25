@@ -51,8 +51,8 @@ function FieldName({ component, field, edit }: FieldDetailProps): ReactNode {
   const labels = "labels" in component ? component.labels : undefined;
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-xs text-fg-2">
-        Name <span className="font-mono text-[11px] text-fg-3">· {field.name}</span>
+      <span className="text-caption text-fg-2">
+        Name <span className="font-mono text-badge text-fg-3">· {field.name}</span>
       </span>
       <TitleBox
         title={labels?.[field.name]}
@@ -108,9 +108,9 @@ function FieldWrap({ table, field, edit }: TableDetailProps): ReactNode {
           void edit(update(table.id, { cells }));
         }}
       />
-      <label htmlFor={id} className="flex flex-col text-sm">
+      <label htmlFor={id} className="flex flex-col text-body">
         Wrap long text
-        <span className="text-xs text-fg-2">
+        <span className="text-caption text-fg-2">
           Off keeps each value on one line and cuts it with “…”.
         </span>
       </label>
@@ -139,7 +139,7 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
   });
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-fg-2">Width</span>
+      <span className="text-caption text-fg-2">Width</span>
       <div className="flex items-center gap-2">
         <input
           data-no-drag
@@ -149,7 +149,7 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
           placeholder="Fit"
           {...box}
         />
-        <span className="text-xs text-fg-2">px, or empty to fit the values</span>
+        <span className="text-caption text-fg-2">px, or empty to fit the values</span>
       </div>
     </div>
   );

@@ -61,15 +61,15 @@ function Review({ plan }: { readonly plan: CalendarPreview }): ReactNode {
       {plan.changes.map((change) => (
         <section
           key={rowKey(change.load, change.schedule)}
-          className="flex flex-col gap-2 py-3 text-sm wrap-anywhere"
+          className="flex flex-col gap-2 py-3 text-body wrap-anywhere"
         >
           <h3 className="font-semibold">{change.title}</h3>
           <p className="text-fg-2">Before: {change.before}</p>
           <p>After: {change.after}</p>
           {change.next.length ? (
             <div className="rounded-md bg-hover p-3">
-              <p className="text-[13px] font-medium">Next runs · {change.zone}</p>
-              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-2 tabular-nums">
+              <p className="text-label font-medium">Next runs · {change.zone}</p>
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-label text-fg-2 tabular-nums">
                 {change.next.map((instant) => (
                   <li key={instant}>{instant}</li>
                 ))}
@@ -77,13 +77,13 @@ function Review({ plan }: { readonly plan: CalendarPreview }): ReactNode {
             </div>
           ) : null}
           {change.warnings.map((note) => (
-            <p key={note} className="text-[13px] text-warning">
+            <p key={note} className="text-label text-warning">
               {note}
             </p>
           ))}
         </section>
       ))}
-      <p className="pt-3 text-xs text-fg-2">
+      <p className="pt-3 text-caption text-fg-2">
         Custom windows skip missing times and use the later occurrence of a repeated time. A daily
         or weekly preset can run at the end of a clock gap. Hourly and more frequent presets keep
         their interval through clock changes.
@@ -139,7 +139,7 @@ function Checklist({ rows, selected, select }: Selection): ReactNode {
             />
             <span className="flex min-w-0 flex-col gap-0.5 wrap-anywhere">
               {row.title}
-              <span className="text-xs text-fg-2">
+              <span className="text-caption text-fg-2">
                 {row.on ? "" : "Off · "}
                 {row.when}
               </span>
@@ -156,7 +156,7 @@ function Picker({ rows, selected, select }: Selection): ReactNode {
   const summary =
     selected.length === 1 ? selected[0]?.title : `${String(selected.length)} schedules selected`;
   return (
-    <div className="flex flex-col gap-2 text-sm">
+    <div className="flex flex-col gap-2 text-body">
       <div className="flex items-center justify-between gap-2">
         <p className="font-medium">{summary}</p>
         <Button
@@ -173,7 +173,7 @@ function Picker({ rows, selected, select }: Selection): ReactNode {
       {open ? (
         <Checklist rows={rows} selected={selected} select={select} />
       ) : selected.length === 1 ? (
-        <p className="text-[13px] text-fg-2">{selected[0]?.when}</p>
+        <p className="text-label text-fg-2">{selected[0]?.when}</p>
       ) : null}
     </div>
   );
@@ -291,11 +291,11 @@ function Manager({ api, rows, loads, initial, saved, close }: ManagerProps): Rea
           ) : null}
         </fieldset>
         {busy ? (
-          <p role="status" className="text-sm text-fg-2">
+          <p role="status" className="text-body text-fg-2">
             {pending ? "Verifying schedules…" : "Checking schedules…"}
           </p>
         ) : null}
-        <Problem text={problem} className="text-sm text-bad" />
+        <Problem text={problem} className="text-body text-bad" />
       </DialogContent>
     </Dialog>
   );

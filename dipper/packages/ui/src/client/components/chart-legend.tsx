@@ -18,7 +18,7 @@ export interface LegendItem extends LegendKey {
 
 /** A mark's shape. Dashes and dots are a border, which takes the color as the others' fill does. */
 const MARKS = {
-  square: "size-2.5 rounded-sm bg-current",
+  square: "size-2.5 rounded-chip bg-current",
   line: "h-0.5 w-3.5 rounded-full bg-current",
   dashed: "w-4 border-t-2 border-dashed border-current",
   dotted: "w-4 border-t-2 border-dotted border-current",
@@ -36,7 +36,7 @@ export function ChartLegend({ items, toggle }: Props): ReactNode {
     return null;
   }
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-2">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-2">
       {items.map((item) => {
         const shown = !toggle.hidden.has(item.key);
         const point = () => {
@@ -51,7 +51,7 @@ export function ChartLegend({ items, toggle }: Props): ReactNode {
               type="button"
               aria-pressed={shown}
               title={HINT}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-sm select-none outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring ${shown ? "" : "line-through opacity-45"}`}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-chip select-none outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring ${shown ? "" : "line-through opacity-45"}`}
               onClick={() => {
                 toggle.toggle(item.key);
               }}

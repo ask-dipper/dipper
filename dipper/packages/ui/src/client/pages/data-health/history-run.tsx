@@ -65,13 +65,13 @@ interface RunningProps {
 export function HistoryRunning({ load, run, clock, cancel }: RunningProps): ReactNode {
   const left = leftWords(run, clock);
   return (
-    <div className="flex flex-col gap-2.5 text-[13px]">
+    <div className="flex flex-col gap-2.5 text-label">
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium text-foreground tabular-nums">Loading {spanWords(run)}</span>
         <StatusChip tone={STATUS[run.status].tone}>{STATUS[run.status].word}</StatusChip>
       </div>
       <ProgressBar run={run} />
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[12.5px] tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-caption tabular-nums">
         <span className="text-foreground">
           <span className="font-medium">{formatCount(run.loaded)}</span> of{" "}
           {counted(run.days, "day")} loaded
@@ -81,12 +81,12 @@ export function HistoryRunning({ load, run, clock, cancel }: RunningProps): Reac
         </span>
         {left === undefined ? null : <span className="text-fg-3">{left}</span>}
       </div>
-      <p className="text-[12.5px] text-fg-2">
+      <p className="text-caption text-fg-2">
         {run.startedBy === undefined ? "Started at" : `Started by ${run.startedBy} at`}{" "}
         <When at={run.startedAt} clock={clock} />. {skipsWords(load, "until it ends")}
       </p>
       {run.status === "canceling" ? (
-        <p role="status" className="flex items-center gap-1.5 text-[12.5px] text-fg-2">
+        <p role="status" className="flex items-center gap-1.5 text-caption text-fg-2">
           <LoaderCircleIcon aria-hidden className="size-3.5 motion-safe:animate-spin" />
           Canceling. Days loaded so far stay loaded.
         </p>
@@ -118,7 +118,7 @@ function CancelHistory({ run, cancel }: CancelProps): ReactNode {
         </Button>
       )}
     >
-      <span className="w-full text-[12.5px] text-fg-2">
+      <span className="w-full text-caption text-fg-2">
         The {counted(run.loaded, "day")} loaded so far stay loaded. The other {formatCount(rest)}{" "}
         won’t load.
       </span>
@@ -159,7 +159,7 @@ export function HistoryEnded({ run, days, clock }: EndedProps): ReactNode {
       ? undefined
       : durationInWords(Date.parse(run.endedAt) - Date.parse(run.startedAt));
   return (
-    <div className="flex flex-col gap-1.5 text-[13px]">
+    <div className="flex flex-col gap-1.5 text-label">
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium text-foreground tabular-nums">
           Last history load, {spanWords(run)}
@@ -167,7 +167,7 @@ export function HistoryEnded({ run, days, clock }: EndedProps): ReactNode {
         <StatusChip tone={STATUS[run.status].tone}>{STATUS[run.status].word}</StatusChip>
       </div>
       <p className="text-foreground tabular-nums">{outcomeWords(run, days)}</p>
-      <p className="text-[12.5px] text-fg-3 tabular-nums">
+      <p className="text-caption text-fg-3 tabular-nums">
         <When at={run.startedAt} clock={clock} />
         {run.endedAt === undefined ? null : (
           <>

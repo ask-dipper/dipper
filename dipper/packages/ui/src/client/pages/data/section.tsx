@@ -16,11 +16,11 @@ export function ColumnSection({ name, note, children }: ColumnSectionProps): Rea
   }
   return (
     <section aria-label={name} className="flex flex-col">
-      <h2 className="sticky top-0 z-10 flex items-baseline gap-1.5 bg-popover px-2 pt-3 pb-1.5 text-[12px] font-semibold text-fg-2">
+      <h2 className="sticky top-0 z-10 flex items-baseline gap-1.5 bg-popover px-2 pt-3 pb-1.5 text-caption font-semibold text-fg-2">
         {name}
         <span className="font-normal text-fg-3 tabular-nums">{String(children.length)}</span>
       </h2>
-      {note === undefined ? null : <p className="px-2 pb-1.5 text-[12px] text-fg-3">{note}</p>}
+      {note === undefined ? null : <p className="px-2 pb-1.5 text-caption text-fg-3">{note}</p>}
       <ul className="flex flex-col">{children}</ul>
     </section>
   );

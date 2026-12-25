@@ -64,7 +64,7 @@ export function FormatField(props: FormatFieldProps): ReactNode {
   const compact = format.compact === true;
   return (
     <div role="group" aria-label={`Format for ${label}`} className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2 text-xs text-fg-2">
+      <div className="flex items-center justify-between gap-2 text-caption text-fg-2">
         <span>{caption}</span>
         <span className="font-medium text-foreground tabular-nums">
           {formatNumber(sample, column?.format, format)}
@@ -152,7 +152,7 @@ function Decimals({ set, shown, onChange }: DecimalsProps): ReactNode {
       >
         <MinusIcon />
       </Button>
-      <span aria-label="Decimals" className="w-12 text-center text-xs tabular-nums">
+      <span aria-label="Decimals" className="w-12 text-center text-caption tabular-nums">
         {set === undefined ? "auto" : `0${set === 0 ? "" : "."}${"0".repeat(set)}`}
       </span>
       <Button

@@ -176,16 +176,6 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
       `Delete the ${rowsNamed(fields)} of ${tableNamed(fields)}, which its source has emptied? It can't be undone.`,
     "Dipper Connectors reads the source again first, and deletes nothing if it lists a row or the count changed. The table and the source's other tables stay. Reports keep the old rows until the source's next load and build succeed.",
   ),
-  "load.cadence.set": always(
-    (fields) =>
-      `Run ${String(fields.get("load"))} ${cadenceInWords(String(fields.get("cadence"))).toLowerCase()}, on the schedule ${String(fields.get("schedule"))}?`,
-    "Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
-  ),
-  "load.time.set": always(
-    (fields) =>
-      `Start ${String(fields.get("load"))} at ${String(fields.get("at"))}, on the schedule ${String(fields.get("schedule"))}?`,
-    "The time is in the schedule's time zone. Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
-  ),
 };
 
 /** Publishing a client's own pipe commits it as the person and lets it send its key out. */

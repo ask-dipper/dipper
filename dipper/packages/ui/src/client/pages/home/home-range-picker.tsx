@@ -43,7 +43,7 @@ export function HomeRangeFields({ range, onChange }: RangeFieldsProps): ReactNod
   };
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1 text-[12px] font-semibold tracking-wide text-fg-3 uppercase">
+      <legend className="mb-1 text-caption font-semibold tracking-wide text-fg-3 uppercase">
         Days covered
       </legend>
       <div className="flex flex-wrap items-center gap-2">
@@ -94,10 +94,10 @@ function CurrentField({ range, onChange }: CurrentFieldProps): ReactNode {
         }}
       />
       <div className="min-w-0">
-        <label htmlFor={id} className="text-[13.5px] leading-5">
+        <label htmlFor={id} className="text-body leading-5">
           Include this {range.unit} so far
         </label>
-        <p id={note} className="text-[12.5px] text-fg-2">
+        <p id={note} className="text-caption text-fg-2">
           {range.current
             ? `It is marked as in progress, and compared with the same days of the earlier ${range.unit}.`
             : `Only completed ${range.unit}s count.`}

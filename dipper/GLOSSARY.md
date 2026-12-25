@@ -6,7 +6,7 @@ is. Code may keep a library's own word, such as Pi Durable's "task", inside the 
 
 ## Concepts
 
-The eleven things everything else in Dipper is made of. Where Dipper doesn't work this way yet, a
+The ten things everything else in Dipper is made of. Where Dipper doesn't work this way yet, a
 _Today_ line says how it works now.
 
 **Dataset**:
@@ -22,24 +22,18 @@ _Avoid_: KPI; using "metric" for a dimension
 
 **Task**:
 One thing Dipper can do, with set inputs and a set output: a command, a function, a tool a connector offers, or a request to an agent and its answer. A query is a command, and a skill is a saved request.
-_Not_: one time it was done, which is a run, or several steps, which are a workflow
+_Not_: one time it was done, which is a run
 _Avoid_: job (the data stack's word), bare "tool" (what an AI model calls), action
 _Today_: each kind describes itself in its own way. A connector's tools all go through one command, `mcp.call`
 
-**Workflow**:
-Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
-_Not_: when it runs, which is a routine; a chat's plan; a GitHub Actions workflow, which is always named
-_Avoid_: pipeline, automation, playbook
-_Today_: not built
-
 **Run**:
-One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
-_Not_: what was run, which is the task, workflow, or job
+One time a task or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
+_Not_: what was run, which is the task or job
 _Avoid_: job (for one time it ran), execution
 _Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines, alerts and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
-A person's task or workflow with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
+A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
 _Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or an alert that turns true
@@ -58,7 +52,7 @@ _Today_: a component runs only what it needs to show itself. A custom app, which
 
 **App**:
 A page people open to read and work with data: a dashboard, document, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
-_Not_: Home, which is each person's own page, or a workflow
+_Not_: Home, which is each person's own page
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Conversation**:
@@ -402,10 +396,6 @@ _Avoid_: ceiling, workspace limit
 
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
-
-**Phrase**:
-A few exact ways to ask for one cheap thing, such as "dark mode", that Dipper settles itself with a read command and a fixed reply, without the AI model. Anything said another way goes to the AI model.
-_Avoid_: route, intent, shortcut, fast path
 
 **Command set**:
 Some command groups and the agent's rules for them, such as the app commands with the rules for changing an app. Each set is its own section of the prompt.

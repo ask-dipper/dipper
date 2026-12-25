@@ -22,17 +22,17 @@ interface ActionApprovalDialogProps {
 
 function ActionApprovalBody({ preview }: { readonly preview: CustomActionPreview }): ReactNode {
   return (
-    <div className="flex flex-col gap-3 text-[13px]">
+    <div className="flex flex-col gap-3 text-label">
       <div className="flex flex-wrap items-center gap-1.5">
         <Tag tone="accent">{preview.command}</Tag>
         <Tag tone="plain">requires {preview.role}</Tag>
       </div>
       <p className="text-foreground">{preview.summary}</p>
       <div className="flex flex-col gap-1">
-        <span className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-3">
+        <span className="text-badge font-semibold uppercase tracking-wide text-fg-3">
           Exact inputs
         </span>
-        <pre className="max-h-56 overflow-auto rounded-control border bg-surface-2 p-3 font-mono text-[12px] text-foreground">
+        <pre className="max-h-56 overflow-auto rounded-control border bg-sunken p-3 font-mono text-caption text-foreground">
           {JSON.stringify(preview.input, null, 2)}
         </pre>
       </div>
@@ -65,7 +65,7 @@ export function ActionApprovalDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldAlertIcon aria-hidden="true" className="size-4 text-accent-fg" />
+            <ShieldAlertIcon aria-hidden="true" className="size-4 text-brand-strong" />
             Confirm Dipper action
           </DialogTitle>
           <DialogDescription>

@@ -22,10 +22,10 @@ export function EmptyApp({ canEdit }: EmptyAppProps): ReactNode {
     >
       <Pond />
       <div className="flex flex-col gap-1">
-        <h2 className="text-[18px] font-semibold tracking-tight">
+        <h2 className="text-title font-semibold tracking-tight">
           {ask === undefined ? "Nothing here yet" : "Ask Dipper to add a chart"}
         </h2>
-        <p className="text-[13.5px] text-fg-2">
+        <p className="text-body text-fg-2">
           {ask === undefined
             ? "This app doesn’t have any charts yet."
             : "This app is empty. Say what you’d like to see, and Dipper drafts it here."}

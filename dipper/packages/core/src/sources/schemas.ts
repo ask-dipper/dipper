@@ -44,7 +44,7 @@ const SourceEntry = Type.Object({
   tableTakes: Type.Optional(
     Type.Record(Type.String(), Type.String(), {
       description:
-        "For a source that lists its tables: each setting one table takes, with what it holds. Where a table can have its own schedule, load.cadence.set sets it.",
+        "For a source that lists its tables: each setting one table takes, with what it holds. Where a table can have its own schedule, load.schedule.apply sets it.",
     }),
   ),
   connections: Type.Optional(

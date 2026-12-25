@@ -27,8 +27,8 @@ export function AlertsPage({ api = dipperApi, now }: AlertsPageProps): ReactNode
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
       <header className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold tracking-tight text-foreground">Alerts</h1>
-        <p className="max-w-[640px] text-[13.5px] text-fg-2">
+        <h1 className="text-display font-bold tracking-tight text-foreground">Alerts</h1>
+        <p className="max-w-[640px] text-body text-fg-2">
           An alert checks your data on a schedule and tells you in your inbox, by email, or both
           when its check turns true. Ask Dipper in the chat to make one, such as “tell me when net
           revenue passes 50,000 this week.”

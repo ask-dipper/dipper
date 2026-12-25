@@ -115,7 +115,7 @@ function NextSteps({ role }: { readonly role: Role }): ReactNode {
           key={label}
           type="button"
           title={`Sends “${sends}”`}
-          className="flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-[12.5px] font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
+          className="flex h-7 items-center gap-1.5 rounded-full border bg-card px-2.5 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
         >
           <Icon aria-hidden="true" className="size-3.5" />
           {label}
@@ -155,7 +155,7 @@ const SKILLS = [
   },
 ];
 
-const ROW = "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover";
+const ROW = "flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left hover:bg-hover";
 
 /** A stand-in for the ask box's / menu (chat/did-you-mean.tsx), with two rows under the skills. */
 function SlashMenu({ role }: { readonly role: Role }): ReactNode {
@@ -164,9 +164,9 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
       <div
         role="listbox"
         aria-label="Skills"
-        className="flex flex-col rounded-xl border bg-popover p-1 shadow-pop"
+        className="flex flex-col rounded-card border bg-popover p-1 shadow-pop"
       >
-        <p className="px-2.5 pt-1.5 pb-1 text-[12.5px] font-medium text-fg-3">Run a skill</p>
+        <p className="px-2.5 pt-1.5 pb-1 text-caption font-medium text-fg-3">Run a skill</p>
         {SKILLS.map(({ title, hint, about }, index) => (
           <button
             key={hint}
@@ -177,10 +177,10 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
           >
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-baseline justify-between gap-x-3">
-                <span className="text-[13px] font-medium text-foreground">{title}</span>
-                <span className="font-mono text-[12.5px] text-fg-3">{hint}</span>
+                <span className="text-label font-medium text-foreground">{title}</span>
+                <span className="font-mono text-caption text-fg-3">{hint}</span>
               </span>
-              <span className="line-clamp-1 text-[12.5px] text-fg-2">{about}</span>
+              <span className="line-clamp-1 text-caption text-fg-2">{about}</span>
             </span>
           </button>
         ))}
@@ -189,20 +189,20 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
           <button type="button" role="option" aria-selected={false} className={ROW}>
             <PenLineIcon aria-hidden="true" className="size-4 text-brand-strong" />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[13px] font-medium text-brand-strong">Write a new skill</span>
-              <span className="text-[12.5px] text-fg-2">Teach Dipper a job your team repeats.</span>
+              <span className="text-label font-medium text-brand-strong">Write a new skill</span>
+              <span className="text-caption text-fg-2">Teach Dipper a job your team repeats.</span>
             </span>
           </button>
         ) : (
-          <p className="px-2.5 py-1.5 text-[12.5px] text-fg-2">
+          <p className="px-2.5 py-1.5 text-caption text-fg-2">
             Skills are written by Acme’s admins: Maya and Dev.
           </p>
         )}
         <button type="button" role="option" aria-selected={false} className={ROW}>
-          <span className="text-[13px] font-medium text-foreground">See all skills</span>
+          <span className="text-label font-medium text-foreground">See all skills</span>
         </button>
       </div>
-      <div className="flex h-12 items-center rounded-3xl border bg-card px-4 text-[14px] shadow-card">
+      <div className="flex h-12 items-center rounded-card border bg-card px-4 text-body shadow-card">
         /
       </div>
     </div>
@@ -219,16 +219,16 @@ function HomeTile({ shown = false }: { readonly shown?: boolean }): ReactNode {
   return (
     <ul className="w-[230px]">
       <li className="group/tile relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-card bg-card p-4 pb-10 shadow-card">
-        <span className="flex items-center gap-2 text-[13.5px] text-fg-2">
+        <span className="flex items-center gap-2 text-body text-fg-2">
           <TrendingUpIcon aria-hidden="true" className="size-4" />
           Refund rate
         </span>
-        <span className="text-[28px] leading-none font-bold tracking-tight tabular-nums">7.5%</span>
-        <span className="text-[12.5px] text-fg-2">Up 5.1 pts vs. previous period</span>
+        <span className="text-display leading-none font-bold tracking-tight tabular-nums">7.5%</span>
+        <span className="text-caption text-fg-2">Up 5.1 pts vs. previous period</span>
         <button
           type="button"
           title="Asks “Why did the refund rate change?”"
-          className={`absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12.5px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/tile:opacity-100 ${shown ? "opacity-100" : "opacity-0"}`}
+          className={`absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 rounded-control px-2 py-1 text-left text-caption text-fg-2 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/tile:opacity-100 ${shown ? "opacity-100" : "opacity-0"}`}
         >
           Why did this change?
           <ArrowRightIcon aria-hidden="true" className="size-3.5 text-brand-strong" />
@@ -244,7 +244,7 @@ function Callout({ children }: { readonly children: ReactNode }): ReactNode {
   return (
     <div
       role="note"
-      className="flex flex-col items-center gap-2 rounded-card border border-dashed bg-card px-5 py-6 text-center text-sm text-fg-2"
+      className="flex flex-col items-center gap-2 rounded-card border border-dashed bg-card px-5 py-6 text-center text-body text-fg-2"
     >
       {children}
     </div>

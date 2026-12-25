@@ -201,8 +201,8 @@ function codeFailure(bundle: Load<ComponentBundle>, { error }: Ran): Failure | u
 function Moved({ message }: { readonly message: string }): ReactNode {
   return (
     <div className="flex h-full flex-col items-center justify-center-safe gap-2 overflow-auto text-center">
-      <p className="text-[13px] font-medium">This app was updated.</p>
-      <p className="text-[12.5px] text-fg-3">{message}</p>
+      <p className="text-label font-medium">This app was updated.</p>
+      <p className="text-caption text-fg-3">{message}</p>
       <Button
         type="button"
         variant="outline"
@@ -343,7 +343,7 @@ export function CustomView({ component }: { readonly component: CustomComponent 
           />
         ) : null}
         {unavailable ? (
-          <p className="text-[13px] text-fg-2">{NO_FRAME}</p>
+          <p className="text-label text-fg-2">{NO_FRAME}</p>
         ) : (
           <Over
             component={component}

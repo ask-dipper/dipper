@@ -86,7 +86,7 @@ function Month({ status }: { readonly status: UsageStatus }): ReactNode {
     <Section
       title={monthName(status.month)}
       aside={
-        <Link href="/settings/api#limits" className={cn(LINK, "text-[13px]")}>
+        <Link href="/settings/api#limits" className={cn(LINK, "text-label")}>
           Change limits
         </Link>
       }
@@ -142,7 +142,7 @@ function People({ people, ...limited }: PeopleProps): ReactNode {
         </div>
       ) : null}
       {shown.length === 0 ? (
-        <p className="px-5 py-6 text-[13.5px] text-fg-3">
+        <p className="px-5 py-6 text-body text-fg-3">
           {people.length === 0 ? "Nobody has asked the agent this month." : "Nobody by that email."}
         </p>
       ) : (
@@ -188,14 +188,14 @@ function PersonRow({
       <TableCell className="py-3 align-top font-medium wrap-anywhere whitespace-normal">
         {person}
         {listed ? null : (
-          <span className="block text-[12px] font-normal text-fg-3">No longer here</span>
+          <span className="block text-caption font-normal text-fg-3">No longer here</span>
         )}
       </TableCell>
       <TableCell className="py-3 text-right align-top tabular-nums">{runs}</TableCell>
       <TableCell className="py-3 text-right align-top tabular-nums">
         {usd(costUsd)}
         {reached(row) ? (
-          <span className="block text-[12px] font-medium text-bad">Limit reached</span>
+          <span className="block text-caption font-medium text-bad">Limit reached</span>
         ) : null}
       </TableCell>
       <TableCell
@@ -263,13 +263,13 @@ function PersonLimit({
       size="sm"
       variant="ghost"
       aria-label={`Limit for ${person}: ${amount(limitUsd)}. Change it`}
-      className="group/limit -ml-px w-full justify-start gap-2 px-2 text-[13.5px] font-normal tabular-nums"
+      className="group/limit -ml-px w-full justify-start gap-2 px-2 text-body font-normal tabular-nums"
       onClick={() => {
         setEditing(true);
       }}
     >
       <span className={ownLimit ? "font-medium" : "text-fg-2"}>{amount(limitUsd)}</span>
-      {ownLimit ? <span className="text-[12px] text-fg-3">Their own</span> : null}
+      {ownLimit ? <span className="text-caption text-fg-3">Their own</span> : null}
       <PencilIcon
         aria-hidden="true"
         className="ml-auto size-3.5 text-fg-3 opacity-50 transition-opacity group-hover/limit:opacity-100 group-focus-visible/limit:opacity-100"

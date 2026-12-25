@@ -37,18 +37,18 @@ function Segment({ segment, kept, onToggle }: SegmentProps): ReactNode {
       >
         <span className="flex items-center gap-2">
           <TypeIcon type="segment" />
-          <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">
+          <span className="min-w-0 flex-1 truncate text-body font-medium text-foreground">
             {segment.title}
           </span>
           {on ? (
-            <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-foreground">
+            <span className="flex shrink-0 items-center gap-1 text-caption font-medium text-foreground">
               <CheckIcon aria-hidden="true" className="size-3.5" />
               Kept
             </span>
           ) : null}
         </span>
         {segment.description === undefined ? null : (
-          <span className="line-clamp-2 pl-[22px] text-[12.5px] text-fg-3">
+          <span className="line-clamp-2 pl-[22px] text-caption text-fg-3">
             {segment.description}
           </span>
         )}

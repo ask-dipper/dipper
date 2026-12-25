@@ -77,7 +77,7 @@ function YAxisTickLabel({
       className="absolute flex items-center"
       style={{ top: tick.y, transform: "translateY(-50%)", transition, ...alignStyle }}
     >
-      <span className="text-chart-label text-xs">{tick.label}</span>
+      <span className="text-chart-label text-caption">{tick.label}</span>
     </div>
   );
 }

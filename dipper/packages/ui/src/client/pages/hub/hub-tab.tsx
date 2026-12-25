@@ -46,7 +46,7 @@ export function HubTabView(props: HubTabProps): ReactNode {
       return (
         <>
           <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
-          <div className="p-6 text-sm">
+          <div className="p-6 text-body">
             <Link
               className="underline underline-offset-4"
               href={pathOf({ page: "app", app: tab.app })}
@@ -64,7 +64,7 @@ export function HubTabView(props: HubTabProps): ReactNode {
       <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
       <div className="flex flex-1 flex-col p-6">
         <Loaded load={load} skeleton={<Dipping />}>
-          {() => <p className="text-sm text-fg-2">This app was archived.</p>}
+          {() => <p className="text-body text-fg-2">This app was archived.</p>}
         </Loaded>
       </div>
     </>
@@ -78,7 +78,7 @@ function Unbound({ filters, names }: { filters: Filters; names: readonly string[
     return filter === undefined ? name : inputLabel(name, filter);
   });
   return (
-    <p className="self-center text-[12.5px] text-fg-3">
+    <p className="self-center text-caption text-fg-3">
       {labels.join(", ")} {labels.length === 1 ? "doesn’t" : "don’t"} apply to this tab.
     </p>
   );

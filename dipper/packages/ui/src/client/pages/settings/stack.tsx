@@ -17,7 +17,7 @@ const NOTE_COMPONENTS = { img: AltText };
 
 function ReleaseNotesBody({ markdown }: { readonly markdown: string }): ReactNode {
   return (
-    <div className="max-w-[65ch] text-[13.5px] leading-relaxed text-fg-2 [&_code]:rounded [&_code]:bg-sunken [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] [&_code]:text-foreground [&_li]:ml-4 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1">
+    <div className="max-w-[65ch] text-body leading-relaxed text-fg-2 [&_code]:rounded-chip [&_code]:bg-sunken [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-caption [&_code]:text-foreground [&_li]:ml-4 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1">
       <Markdown skipHtml components={NOTE_COMPONENTS}>
         {markdown}
       </Markdown>
@@ -73,7 +73,7 @@ function NewerReleases({ releases }: { readonly releases: readonly ToolkitReleas
     <Section
       title="Newer Dipper Connectors releases"
       aside={
-        <span className="text-[12px] text-fg-3 tabular-nums">
+        <span className="text-caption text-fg-3 tabular-nums">
           {counted(count, "release")} behind
         </span>
       }
@@ -82,7 +82,7 @@ function NewerReleases({ releases }: { readonly releases: readonly ToolkitReleas
         {releases.map((release) => (
           <li key={release.version} className="flex flex-col gap-2 px-5 py-4">
             <div className="flex items-center gap-2">
-              <span className="text-[14px] font-semibold text-foreground tabular-nums">
+              <span className="text-body font-semibold text-foreground tabular-nums">
                 {release.version}
               </span>
               <UpgradeChip release={release} />
@@ -107,7 +107,7 @@ function UnreleasedChanges({
       title="Unreleased Dipper Connectors changes"
       aside={
         latest === undefined ? undefined : (
-          <span className="text-[12px] text-fg-3 tabular-nums">{`Beyond ${latest}`}</span>
+          <span className="text-caption text-fg-3 tabular-nums">{`Beyond ${latest}`}</span>
         )
       }
     >

@@ -227,8 +227,8 @@ flowchart LR
 
 An app's draft changes through one command, `app.edit`. Every other kind of draft shares one set:
 `draft.get`, `draft.check`, `draft.preview`, `draft.publish`, and `draft.discard`.
-Each draft is a file with a version ([store.ts](packages/core/src/drafts/store.ts)). The
-[spec](concept/edit-lifecycle.md) keeps app drafts in a Pi Durable document, which isn't built.
+Each draft is a file with a version ([store.ts](packages/core/src/drafts/store.ts),
+[spec](concept/edit-lifecycle.md)).
 
 ## Data, from a tool to a chart
 

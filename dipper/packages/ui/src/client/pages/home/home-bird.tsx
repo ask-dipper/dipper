@@ -190,7 +190,7 @@ function Change({ close }: { readonly close: () => void }): ReactNode {
       {chat ? (
         <button
           type="button"
-          className="rounded-sm font-semibold whitespace-nowrap text-brand-strong hover:underline"
+          className="rounded-chip font-semibold whitespace-nowrap text-brand-strong hover:underline"
           onClick={() => {
             close();
             chat.ask({ text: question });
@@ -215,7 +215,7 @@ function Bubble({ close }: { readonly close: () => void }): ReactNode {
   return (
     <>
       <div className="flex w-full items-center justify-between gap-2">
-        <p className="text-sm font-semibold" title={dateLine(now, zone)}>
+        <p className="text-body font-semibold" title={dateLine(now, zone)}>
           {greeting(now, zone, name)}
         </p>
         <button
@@ -274,7 +274,7 @@ export function HomeBird({ item }: { readonly item: HomeTile }): ReactNode {
         alignOffset={-26}
         sideOffset={7}
         aria-label="From Dipper"
-        className="flex max-h-[min(25rem,75vh)] w-66 flex-col items-start gap-2 overflow-y-auto px-4 py-3 text-[13px]"
+        className="flex max-h-[min(25rem,75vh)] w-66 flex-col items-start gap-2 overflow-y-auto px-4 py-3 text-label"
         onOpenAutoFocus={(event) => {
           returnFocus.current = asked;
           if (!asked) {

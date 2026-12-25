@@ -149,7 +149,7 @@ function Below({ answer, timezone, png }: BelowProps): ReactNode {
     return null;
   }
   return (
-    <div className="flex min-w-0 items-start gap-2 text-xs text-fg-2">
+    <div className="flex min-w-0 items-start gap-2 text-caption text-fg-2">
       <p className="min-w-0 flex-1 wrap-anywhere">
         {asOf === null ? null : <AsOfTime asOf={asOf} timezone={timezone} />}
         {source === undefined ? null : (
