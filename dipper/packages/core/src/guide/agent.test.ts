@@ -1,11 +1,6 @@
-import { join } from "node:path";
-import { Value } from "typebox/value";
 import { expect, it } from "bun:test";
 import { declaredOptions } from "../apps/components/review.ts";
-import { commands, everyCommand } from "../registry.ts";
-import { problemsIn } from "../workflows/check.ts";
-import { aroundOf } from "../workflows/files.ts";
-import { NamedWorkflow } from "../workflows/schema.ts";
+import { commands } from "../registry.ts";
 import { agentGuidesFor } from "./agent.ts";
 
 const person = (role: "viewer" | "editor" | "developer") => ({
@@ -70,21 +65,8 @@ it("offers the custom app guide to an external assistant only where it can write
   };
   expect(await over("analyst")).toContain("build-a-document");
   expect(await over("analyst")).not.toContain("build-a-custom-app");
-  expect(await over("analyst")).not.toContain("build-a-workflow");
   expect(await over("developer")).toContain("build-a-custom-app");
   expect(await over("developer")).not.toContain("build-a-pipeline");
-});
-
-it("shows a workflow that can run", async () => {
-  const guides = await agentGuidesFor(person("editor"));
-  const guide = guides.find(({ name }) => name === "build-a-workflow")?.instructions ?? "";
-  const example: unknown = JSON.parse(/```json\n([\s\S]*?)```/u.exec(guide)?.[1] ?? "");
-  if (!Value.Check(NamedWorkflow, example)) {
-    throw new Error("The guide's example isn't a workflow.");
-  }
-  const { name: _name, ...flow } = example;
-  const repo = join(import.meta.dirname, "no-such-client");
-  expect(await problemsIn(flow, aroundOf(repo, everyCommand))).toEqual([]);
 });
 
 it("shows a custom component's settings as the check takes them", async () => {

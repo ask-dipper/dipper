@@ -29,17 +29,12 @@ export function kernelOf(
     alertTask(alertParts(setting, report), stores.work),
     ...(chat === undefined ? [] : chatTasks(chat)),
     serverRequestTask(repoDir, everyCommand, contextOf),
-    ...plainTasks({
-      ...{ store: stores.routines, work: stores.work, commands: everyCommand },
-      contextOf: async (person) => {
-        const context = await contextOf(person);
-        if (context === undefined) {
-          throw new Later("Its owner is no longer listed in access.yaml.", 1000);
-        }
-        // What a workflow's step asks an AI model, the web server's answers while chat is on.
-        const { quickWriter, aiCatalog } = (await agent?.()) ?? {};
-        return { ...context, now, quickWriter, aiCatalog };
-      },
+    ...plainTasks(stores.routines, everyCommand, async (person) => {
+      const context = await contextOf(person);
+      if (context === undefined) {
+        throw new Later("Its owner is no longer listed in access.yaml.", 1000);
+      }
+      return { ...context, now };
     }),
     ...(agent === undefined
       ? []

@@ -103,32 +103,6 @@ async function allow(context: Context, commands: Commands, open: Open): Promise<
   await carryOn(k, id);
 }
 
-/**
- * Says yes to what a run that is already there asks, such as a workflow's step, once the thread has
- * shown exactly that.
- */
-async function allowRun(context: Context, commands: Commands, open: Open, id: string) {
-  const { message, request } = open;
-  const k = requestKernel(context, commands);
-  const run = await k.store.read(id);
-  if (run === undefined || run.question === null || !isAsking(run)) {
-    throw changed();
-  }
-  const { target, words, seen } = run.question;
-  if (message.request?.target !== target) {
-    await save(context, open, { ...request, state: "changed", description: words, target });
-    return;
-  }
-  const { result, ...asked } = request;
-  await save(context, open, {
-    ...asked,
-    state: "allowed",
-    answeredAt: context.now().toISOString(),
-  });
-  await refusing(answer(k, callerOf(context), id, { yes: true, seen }));
-  await carryOn(k, id);
-}
-
 /** The thread, no longer waiting for this run's answer, or undefined when it didn't. */
 function answeredIn(item: InboxItem, run: Run): InboxMessage[] | undefined {
   const waits = item.messages.find(({ request }) => request?.run === run.id);
@@ -144,7 +118,7 @@ function answeredIn(item: InboxItem, run: Run): InboxMessage[] | undefined {
  * thread shows comes from the work, so this only takes it off the list of what waits.
  */
 export async function noteAnswer(context: Context, run: Run | undefined): Promise<void> {
-  const thread = run && threadOf(run);
+  const thread = threadOf(run?.origin ?? "");
   if (run === undefined || thread === undefined || isAsking(run)) {
     return;
   }
@@ -165,7 +139,7 @@ async function decline(context: Context, commands: Commands, open: Open): Promis
   const answeredAt = context.now().toISOString();
   await save(context, open, { ...asked, state: "declined", answeredAt });
   const k = requestKernel(context, commands);
-  const run = await k.store.read(open.request.run ?? runId(open.message.id));
+  const run = await k.store.read(runId(open.message.id));
   if (run !== undefined && isAsking(run)) {
     const seen = run.question?.seen ?? "";
     await refusing(answer(k, callerOf(context), run.id, { yes: false, seen }));
@@ -178,7 +152,7 @@ export async function answerRequest(
   input: InboxAnswer,
 ): Promise<InboxItem> {
   const open = await openRequest(context, input);
-  const { investigation, commands: calls, run } = open.request;
+  const { investigation, commands: calls } = open.request;
   const answeredAt = context.now().toISOString();
   if (input.decision === "accept") {
     if (investigation === undefined || calls !== undefined) {
@@ -190,8 +164,6 @@ export async function answerRequest(
     await save(context, open, { ...open.request, state: "accepted", answeredAt });
   } else if (input.decision === "decline") {
     await decline(context, commands, open);
-  } else if (calls === undefined && run !== undefined) {
-    await allowRun(context, commands, open, run);
   } else if (investigation === undefined) {
     await allow(context, commands, open);
   } else {

@@ -12,7 +12,6 @@ import {
   readConfig,
   reviewSince,
   reviewText,
-  everyCommand,
   validateRepo,
   type AppEditHelpQuery,
   type McpProfile,
@@ -155,7 +154,7 @@ async function review(io: Io, days = "30"): Promise<number> {
 async function validate(io: Io): Promise<number> {
   let reports;
   try {
-    reports = await validateRepo(readConfig(io.env), everyCommand);
+    reports = await validateRepo(readConfig(io.env));
   } catch (error) {
     complain(io, error);
     return 1;

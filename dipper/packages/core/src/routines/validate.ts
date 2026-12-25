@@ -7,7 +7,6 @@ import { nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../access/person.ts";
-import type { TaskCall } from "../tasks/call.ts";
 import { checkTask, needsOf } from "./calls.ts";
 import { isGrantable } from "./grants.ts";
 import {
@@ -18,6 +17,7 @@ import {
   type RoutineKind,
   type RoutineView,
   type StoredRoutine,
+  type TaskCall,
 } from "./schema.ts";
 
 /** A new one-off always reports. Only a recurring routine can go quiet. */

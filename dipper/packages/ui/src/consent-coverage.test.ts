@@ -31,7 +31,6 @@ const DEVELOPER_DESCRIBED = new Set([
   "stack",
   "theme",
   "usage",
-  "workflow",
 ]);
 
 test("the consent page describes every kind of write command the external MCP offers", () => {

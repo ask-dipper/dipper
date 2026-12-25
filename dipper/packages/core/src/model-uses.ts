@@ -1,7 +1,7 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
-// skills, functions, shared components, workflows, and settings in the client repo, other cubes' SQL,
-// app drafts, people's alerts, routines, personal skills, and Home choices. One module owns both finding references and rewriting
+// skills, functions, shared components, and settings in the client repo, other cubes' SQL, app drafts, people's alerts,
+// routines, personal skills, and Home choices. One module owns both finding references and rewriting
 // external stores so every reference-bearing surface stays in sync. What the person can't open is
 // counted, never named (model-use-names.ts).
 import type { Dirent } from "node:fs";
@@ -46,13 +46,8 @@ import {
   useWords,
   type Use,
 } from "./model-use-names.ts";
-import { Routine, type StoredRoutine } from "./routines/schema.ts";
-import { TaskCall } from "./tasks/call.ts";
+import { Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
-import { workflowFile, workflowNames } from "./workflows/files.ts";
-import { changeFlow, flowMatches } from "./workflows/refs.ts";
-import { NamedWorkflow } from "./workflows/schema.ts";
-import { workflowDrafts } from "./workflows/stored.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -101,33 +96,17 @@ async function filesUnder(dir: string): Promise<string[]> {
     .sort();
 }
 
-interface Language {
-  readonly matches: (text: string, matches: (text: string) => boolean) => boolean;
-  readonly change: (text: string, change: (text: string) => string) => string;
-}
-
-/** What a file is written in, when its text isn't read whole. */
-function languageOf(file: string): Language {
-  if (file.endsWith(".py")) {
-    return { matches: textMatches, change: changeText };
-  }
-  return file.startsWith("workflows/")
-    ? { matches: flowMatches, change: changeFlow }
-    : { matches: (text, matches) => matches(text), change: (text, change) => change(text) };
-}
+const isPython = (file: string): boolean => file.endsWith(".py");
 
 /** Whether the file's text matches. Python is looked at only in its strings and comments. */
 const fileMatches = (file: string, text: string, matches: (text: string) => boolean): boolean =>
-  languageOf(file).matches(text, matches);
+  isPython(file) ? textMatches(text, matches) : matches(text);
 
 /** The file's text changed. Python changes only in its strings and comments. */
 export const changeFile = (file: string, text: string, change: (text: string) => string): string =>
-  languageOf(file).change(text, change);
+  isPython(file) ? changeText(text, change) : change(text);
 
-/**
- * Every file of the apps, hubs, skills, functions, components, and workflows, and the top-level files,
- * that matches.
- */
+/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
 export async function filesNaming(
   repoDir: string,
   matches: (text: string) => boolean,
@@ -138,12 +117,10 @@ export async function filesNaming(
     ),
   );
   const read = await Promise.all(
-    [...inFolders.flat(), ...(await workflowNames(repoDir)).map(workflowFile), ...FILES].map(
-      async (file) => ({
-        file,
-        text: (await repoText(repoDir, file)) ?? "",
-      }),
-    ),
+    [...inFolders.flat(), ...FILES].map(async (file) => ({
+      file,
+      text: (await repoText(repoDir, file)) ?? "",
+    })),
   );
   const functions = (await workspaceFunctions(repoDir)).map(({ name, source }) => ({
     file: functionFile(name),
@@ -165,11 +142,10 @@ function placeOf(file: string) {
   return noun === undefined ? undefined : { noun, id: id.replace(/\.ya?ml$/, "") };
 }
 
-/** Code or a workflow everyone here shares, by its name, or a top-level file by its own. */
+/** Code everyone here shares, by its name, or a top-level file by its own. */
 const wordsOf = (file: string): string =>
   file
     .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
-    .replace(/^workflows\/(.*)\.yaml$/, "the workflow $1")
     .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
 
 /**
@@ -207,7 +183,7 @@ export async function namedFiles(
   return { files: kept, hidden: await placesOf(context, rest) };
 }
 
-/** What the client repo holds that names it, and the top-level files that do. */
+/** The apps, hubs, skills, functions, and components whose files name it, and the top-level files that do. */
 async function inRepo(context: Context, refs: Refs): Promise<Use[]> {
   const files = await filesNaming(context.repoDir, (text) => textUses(text, refs));
   return placesOf(
@@ -306,8 +282,8 @@ const routineText = ({ prompt, skillInputs }: StoredRoutine): string[] => [
   ...Object.values(skillInputs),
 ];
 
-/** What a derived query in a routine's task, or a workflow, reads its columns from. */
-const taskSql = (task: TaskCall | NamedWorkflow): SqlContext => ({ source: JSON.stringify(task) });
+/** What a derived query in a routine's task reads its columns from. */
+const taskSql = (task: TaskCall): SqlContext => ({ source: JSON.stringify(task) });
 
 /** The routines that may run again: a one-off that has run won't, and a paused one can. */
 const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
@@ -335,7 +311,7 @@ async function routinesHolding(context: Context, refs: Refs): Promise<Use[]> {
     .map((routine) => ownedUse(context, "routine", routine));
 }
 
-const sharedDraftUse = (noun: "function" | "component" | "workflow", name: string): Use => ({
+const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
   words: `the draft of the ${noun} ${name}`,
 });
 
@@ -348,17 +324,10 @@ async function inStores(context: Context, refs: Refs): Promise<Use[]> {
   );
   const functions = (await functionDrafts.every(context))
     .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
-    .map(({ name }) => sharedDraftUse("function", name));
+    .map(({ name }) => codeDraftUse("function", name));
   const components = (await componentDrafts.every(context))
     .filter(({ definition }) => valueMatches(definition.files, refs))
-    .map(({ name }) => sharedDraftUse("component", name));
-  const workflows = (await workflowDrafts.every(context))
-    .filter(
-      ({ definition }) =>
-        valueMatches(definition, refs, taskSql(definition)) ||
-        flowMatches(JSON.stringify(definition), (text) => textUses(text, refs)),
-    )
-    .map(({ name }) => sharedDraftUse("workflow", name));
+    .map(({ name }) => codeDraftUse("component", name));
   const layouts = (await context.homeDesks?.all()) ?? [];
   const using = layouts.filter(({ data }) => valueMatches(numbers(data.layout.items), refs));
   return [
@@ -366,7 +335,6 @@ async function inStores(context: Context, refs: Refs): Promise<Use[]> {
     ...(await routinesHolding(context, refs)),
     ...functions,
     ...components,
-    ...workflows,
     ...homesUses(homeUses(using)),
   ];
 }
@@ -512,8 +480,7 @@ async function usesOfBoth(
   const files = await filesNaming(context.repoDir, (text) => rightPattern.test(text));
   const repoUses = files
     .filter(
-      ({ file, text }) =>
-        /^(?:apps|hubs|workflows)\//.test(file) && holdsBoth(readYamlOrText(text), both),
+      ({ file, text }) => /^(?:apps|hubs)\//.test(file) && holdsBoth(readYamlOrText(text), both),
     )
     .map(({ file }) => file);
   const built = model.flatMap(({ cube }) =>
@@ -659,8 +626,8 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
 }
 
 /**
- * Renames it in every draft of an app, a function, a component, or a workflow, every alert, routine,
- * personal skill, and Home that holds it, and returns what it changed, after the uses given, in words a person can
+ * Renames it in every draft of an app, a function, or a component, every alert, routine, personal skill, and
+ * Home that holds it, and returns what it changed, after the uses given, in words a person can
  * check. Personal skills go last: one unreadable record stops them, and the rest is then done.
  */
 export async function renameInStores(
@@ -681,17 +648,11 @@ export async function renameInStores(
       Object.entries(files).map(([path, text]) => [path, rename.swap(text)]),
     ),
   }));
-  const workflows = await workflowDrafts.rewrite(context, (flow) => {
-    const swap = (text: string): string => changeFlow(text, rename.swap);
-    const next = changerOf({ ...rename, swap }, taskSql(flow))(flow);
-    return Value.Check(NamedWorkflow, next) ? next : flow;
-  });
   return useWords([
     ...before,
     ...(await Promise.all(drafts.map(async (id) => appDraftUse(context, id)))),
-    ...functions.map((name) => sharedDraftUse("function", name)),
-    ...components.map((name) => sharedDraftUse("component", name)),
-    ...workflows.map((name) => sharedDraftUse("workflow", name)),
+    ...functions.map((name) => codeDraftUse("function", name)),
+    ...components.map((name) => codeDraftUse("component", name)),
     ...(await renameInAlerts(context, rename)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),

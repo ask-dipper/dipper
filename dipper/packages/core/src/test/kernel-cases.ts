@@ -352,7 +352,7 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       async (_input, { runs }) => {
         const add = { step: "add", task: "command:list.add", input: {} } as const;
         return Promise.resolve(
-          runs[0]?.state === "done" ? { result: 1 } : { wait: { runs: true }, start: [add] },
+          runs.length === 0 ? { wait: { runs: true }, start: [add] } : { result: 1 },
         );
       },
       { barred: (person) => (person === "ana" ? undefined : "This is only ever Ana's.") },
@@ -661,26 +661,6 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await drain(k);
     expect((await runOf(k, one)).result).toEqual(["done", 1]);
     expect((await runOf(k, two)).result).toEqual(["stopped", null]);
-  },
-
-  "wakes the run that started one when it asks, and shows it the question": async (store) => {
-    const made: unknown[] = [];
-    const shown: unknown[] = [];
-    const add = [{ step: "a", task: "command:list.add", input: {} }] as const;
-    const parent = taskFor("function:parent", async (_input, { runs: [run] }) => {
-      shown.push(run?.asks?.words ?? run?.state);
-      return Promise.resolve(
-        run?.state === "done" ? { result: 1 } : { wait: { runs: true }, start: add },
-      );
-    });
-    const k = kitchen(store, [parent, changing(made)]);
-    const id = await go(k, "function:parent");
-    await drain(k);
-    const { question } = await runOf(k, `${id}.a`);
-    expect(shown).toEqual([undefined, question?.words]);
-    await yes(k, `${id}.a`);
-    expect(shown).toEqual([undefined, question?.words, "done"]);
-    expect(await stateOf(k, id)).toBe("done");
   },
 
   "looks again when one of its runs ended while it was busy": async (store) => {

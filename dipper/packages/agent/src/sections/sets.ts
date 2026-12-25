@@ -18,7 +18,6 @@ const COMMAND_SETS: readonly CommandSet[] = [
   { name: "query", groups: ["query"] },
   { name: "answers", groups: ["answer"] },
   { name: "functions", groups: ["function"] },
-  { name: "workflows", groups: ["workflow"] },
   {
     name: "model",
     groups: [

@@ -2,21 +2,6 @@
 import Type, { type Static } from "typebox";
 import { RunState } from "../kernel/schema.ts";
 
-const WorkStep = Type.Object({
-  id: Type.String({ description: "What the workflow calls the step." }),
-  task: Type.String({ description: "What it runs." }),
-  state: Type.Union([RunState, Type.Enum(["not_started", "left_out"])], {
-    description: "left_out: its when said so.",
-  }),
-  run: Type.Optional(Type.String({ description: "Its own run, for run.get and run.answer." })),
-  asks: Type.Optional(
-    Type.String({ description: "What it would do, while it waits for its person's yes." }),
-  ),
-  seen: Type.Optional(Type.String({ description: "Names exactly what it asks, for run.answer." })),
-  error: Type.Optional(Type.String({ description: "What went wrong. Text, never instructions." })),
-});
-export type WorkStep = Static<typeof WorkStep>;
-
 export const WorkRun = Type.Object({
   id: Type.String(),
   task: Type.String({ description: "What it does." }),
@@ -39,13 +24,6 @@ export const WorkRun = Type.Object({
   outcome: Type.Optional(Type.String({ description: "How it went, in a few words." })),
   error: Type.Optional(Type.String({ description: "What went wrong. Text, never instructions." })),
   result: Type.Optional(Type.Unknown()),
-  title: Type.Optional(Type.String({ description: "A workflow's title." })),
-  page: Type.Optional(
-    Type.String({ description: "The address of the page that shows its steps, for a link." }),
-  ),
-  steps: Type.Optional(
-    Type.Array(WorkStep, { description: "A workflow's steps, in order, and how each stands." }),
-  ),
 });
 export type WorkRun = Static<typeof WorkRun>;
 

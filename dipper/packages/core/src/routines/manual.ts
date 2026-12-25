@@ -101,10 +101,7 @@ async function runPlain(
   const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(
     context,
-    plainTasks({
-      ...{ store: routinesOf(context), commands, work: kept(context.work, "Work that waits is") },
-      contextOf: async () => Promise.resolve(own),
-    }),
+    plainTasks(routinesOf(context), commands, async () => Promise.resolve(own)),
   );
   const id = await startManual(kernel, context, routine);
   await advance(kernel, id);

@@ -23,7 +23,7 @@ export interface ScheduleServices {
    * models, or turn chat off, while the server runs. Unset outside the web server.
    */
   readonly agent?: () => Promise<
-    Pick<Context, "routineRunner" | "summaryWriter" | "quickWriter" | "aiCatalog" | "conversations">
+    Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
   >;
   /** What the chat does of the writes people allow in it, once it is open. */
   readonly chat?: (() => ChatWork | undefined) | undefined;

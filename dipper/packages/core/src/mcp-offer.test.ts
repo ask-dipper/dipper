@@ -90,8 +90,6 @@ const ANALYST: readonly string[] = [
   "view.open",
   "view.screenshot",
   "whoami",
-  "workflow.get",
-  "workflow.list",
 ];
 
 /** What only the developer profile adds. */
@@ -246,8 +244,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "warehouse.catalog",
   "warehouse.get",
   "warehouse.query",
-  "workflow.draft",
-  "workflow.remove",
   "workspace.validate",
 ];
 

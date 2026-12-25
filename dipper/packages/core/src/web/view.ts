@@ -41,8 +41,6 @@ export type Destination =
   | { readonly page: PlainPageId }
   /** The Alerts page, or one alert's page. */
   | { readonly page: "alerts"; readonly alert?: string }
-  /** One run of a workflow: its steps, and how each stands. */
-  | { readonly page: "run"; readonly run: string }
   | { readonly page: "apps"; readonly search?: string }
   | { readonly page: "metrics"; readonly metric?: string }
   | { readonly page: "app"; readonly app: string; readonly search?: URLSearchParams }
@@ -65,13 +63,8 @@ const searching = (words = ""): URLSearchParams | undefined =>
 const after = (mark: "/" | "#", id?: string): string =>
   id === undefined ? "" : `${mark}${encodeURIComponent(id)}`;
 
-/** A page that needs an ID, or that takes a search. */
-type OwnPath = Exclude<Destination, { readonly page: PlainPageId }>;
-
-const isPlain = (to: Destination): to is Exclude<Destination, OwnPath> =>
-  ["inbox", "home", "settings", "data-health"].includes(to.page);
-
-function ownPath(to: OwnPath): string {
+/** The page's address, such as /apps?q=margin or /metrics#sales.net_revenue. */
+export function pathOf(to: Destination): string {
   switch (to.page) {
     case "apps":
       return withQuery("/apps", searching(to.search));
@@ -83,14 +76,13 @@ function ownPath(to: OwnPath): string {
       return `/metrics${after("#", to.metric)}`;
     case "alerts":
       return `/alerts${after("/", to.alert)}`;
-    case "run":
-      return `/runs${after("/", to.run)}`;
+    case "inbox":
+    case "home":
+    case "settings":
+    case "data-health":
+      return topPage(to.page).path;
   }
 }
-
-/** The page's address, such as /apps?q=margin or /metrics#sales.net_revenue. */
-export const pathOf = (to: Destination): string =>
-  isPlain(to) ? topPage(to.page).path : ownPath(to);
 
 export const ViewOpened = Type.Object({
   title: Type.String({ description: "The page's title, such as Weekly sales." }),

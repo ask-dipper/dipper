@@ -103,8 +103,6 @@ export interface KeptKind {
   readonly orAdmin?: true;
   /** True when an editor may keep, read, and discard their own drafts of the kind, as a function's. */
   readonly editors?: true;
-  /** True when an editor may publish their own drafts of the kind too, as a workflow's. */
-  readonly editorsPublish?: true;
   /** Whether a name is one the kind's drafts may be kept by. */
   readonly names: (name: string) => boolean;
   /** Whether the context has somewhere to keep the kind's drafts. */

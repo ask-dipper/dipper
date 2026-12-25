@@ -17,14 +17,13 @@ A routine runs a person's prompt or [skill](skills.md) in a private chat, or [on
 
 ## A routine without AI
 
-A routine can run a task in place of a prompt: one saved [function](functions.md), one [command](commands.md) or one [workflow](workflows.md), with fixed inputs. It has no chat, uses no AI model and costs nothing, so it also runs while chat is off or no AI model is set.
+A routine can run a task in place of a prompt: one saved [function](functions.md) or one [command](commands.md), with fixed inputs. It has no chat, uses no AI model and costs nothing, so it also runs while chat is off or no AI model is set.
 
 - **Making one:** `routine.create` takes a `task`, such as `{ name: "function:workspace.weekly_report", input: { params: { weeks: 6 } } }`, with any trigger. The task is checked when it is saved. A routine never changes from one with a task to one with a chat, or back.
 - **Its result** goes to the owner's Inbox: a function's summary, values and warnings, and up to 10 rows of each table. `quiet_when_unchanged` says nothing while the result is the same as last time.
 - **What it may run:** what its owner could run themselves, from where they made it, except what needs a chat or a signed-in browser, what changes routines, and what sends something outside Dipper.
 - **A change needs permission.** A task that changes something holds the same [grants](#permissions-and-grants) as any routine. Until its owner permits exactly that change, the routine stays paused and says what it needs. They permit it under **Inbox settings** or with `routine.grant.add`, never through an AI model. A change that can't be granted is refused when the routine is made, as is any change in a one-off or a message-triggered routine, which hold no grants.
 - **A change that is cut off** may or may not have happened. Dipper pauses the routine and asks its owner to check, and never repeats it by itself.
-- **A workflow** gets the day it is for: an input written `"$due"` is the day the run was due, in the client's time zone, and `"$due-7d"` is seven days before, so a late run still covers its own week. A step that changes something [asks in Inbox](workflows.md#a-run) each time and needs no grant. While one waits, the next run still starts.
 - **When it fails,** Inbox says why. The [limits](#schedule-and-guardrails) on failures are the same.
 
 ## Runs and memory

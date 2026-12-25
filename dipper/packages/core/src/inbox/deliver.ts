@@ -3,7 +3,7 @@ import type { InboxItem, InboxMessage, InboxThread } from "./schema.ts";
 import type { InboxStore } from "./store.ts";
 
 interface Notice {
-  readonly source: "routine" | "alert" | "workflow";
+  readonly source: "routine" | "alert";
   readonly id: string;
   readonly subject: string;
   readonly owner: string;
@@ -27,7 +27,7 @@ function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): I
   };
 }
 
-/** An alert, and a run of a workflow, keeps its notices together. A routine already has its history in chat. */
+/** An alert keeps its notices together. A routine already has its history in chat. */
 export async function deliverNotice(store: InboxStore, notice: Notice): Promise<void> {
   const { owner } = notice;
   const id = `${notice.source}-${notice.id}`;

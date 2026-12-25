@@ -37,7 +37,6 @@ const { View: AlertPage } = pageView(
 const { View: AlertsPage } = pageView(
   async () => (await import("./pages/alerts/alerts.tsx")).AlertsPage,
 );
-const { View: RunPage } = pageView(async () => (await import("./pages/runs/run-page.tsx")).RunPage);
 const { View: AppsWithMenus } = pageView(
   async () => (await import("./pages/apps/apps-with-menus.tsx")).AppsWithMenus,
 );
@@ -185,7 +184,6 @@ export function appRoutes(
       ),
     ),
     page("/alerts", () => <AlertsPage />),
-    page("/runs/:id", ({ id = "" }) => <RunPage api={dipperApi} id={id} />),
     page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
     ...(chat === undefined

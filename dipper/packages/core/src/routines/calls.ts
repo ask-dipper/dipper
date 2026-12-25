@@ -1,23 +1,13 @@
 // What a routine without a chat runs (concept/routines.md#a-routine-without-ai): the command its
 // task names, whether it may, and what it still needs its owner's permission for.
-import Type from "typebox";
-import { Value } from "typebox/value";
-import { personOf } from "../access/person.ts";
 import { asksFirst } from "../asks.ts";
 import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkedCall } from "../calls/command.ts";
 import { offers, unknownCommand } from "../surface.ts";
-import { callOf, runsAlone, workflowIn, type TaskCall } from "../tasks/call.ts";
 import type { OneCall } from "../tasks/one.ts";
 import { grantMatches, grantTargetOf } from "./grants.ts";
-import type { StoredRoutine } from "./schema.ts";
-import { givenOn } from "../workflows/due.ts";
-import { aroundOf } from "../workflows/files.ts";
-import { Given } from "../workflows/schema.ts";
-import { workFor } from "../workflows/start.ts";
-
-const GivenByName = Type.Record(Type.String(), Given);
+import { callOf, type StoredRoutine, type TaskCall } from "./schema.ts";
 
 /** What the call would change, in words, when only a grant lets a routine make it. */
 const askedFor = ({ command, input }: OneCall): string | undefined =>
@@ -49,6 +39,15 @@ export function refuseUnpermitted(routine: Pick<StoredRoutine, "task" | "grants"
     throw new CommandError("forbidden", needsWords(needs));
   }
 }
+
+/** Whether the command does its work somewhere other than a chat, and leaves routines alone. */
+const runsAlone = (command: Command): boolean =>
+  command.agent !== false &&
+  command.chatOnly !== true &&
+  command.agentsOnly !== true &&
+  command.webSession !== true &&
+  command.effects !== "external" &&
+  !(command.name.startsWith("routine.") && command.effects !== "read");
 
 function refuseUngrantable(command: Command, call: OneCall, keepsGrants: boolean): void {
   const { command: name, input } = call;
@@ -91,16 +90,6 @@ export async function checkTask(
     throw new CommandError(refused.error.code, `${name} can't run so. ${refused.error.message}`);
   }
   refuseUngrantable(command, call, keepsGrants);
-  const workflow = workflowIn(task.name);
-  if (workflow !== undefined && Value.Check(GivenByName, task.input)) {
-    // The day stands for whichever it is due on.
-    const given = givenOn(task.input, {
-      ...{ timezone: context.timezone, at: context.now() },
-    });
-    const owner = personOf(context);
-    const around = aroundOf(context.repoDir, commands);
-    await workFor(around, { name: workflow, given, owner, tells: false });
-  }
   if (name === "function.run") {
     const found = await commands.run("function.get", { name: input["name"] }, context);
     if (!found.ok) {

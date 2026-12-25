@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
 import { again, childOf, lineOf, over, unpassed, waiting, woken } from "./moves.ts";
-import { isAsking, isOver, type Line, type Question, type Run } from "./schema.ts";
+import { isOver, type Line, type Question, type Run } from "./schema.ts";
 import type { Save } from "./store.ts";
 import { Later, Refused, type Answer, type Kernel, type Shown, type Task } from "./types.ts";
 
@@ -82,15 +82,12 @@ async function begin(k: Kernel, run: Run, task: Task): Promise<boolean> {
   // Looking can be slow, so it is done before anything is held.
   const question = asks ? questionOf(run, await task.look(run.input, run.person)) : null;
   let began = false;
-  await held(k, run, (row, parent) => {
+  await held(k, run, (row) => {
     const now = at(k);
     if (question !== null && row.yes !== question.seen) {
       const { words: shown, seen, target } = question;
       return {
-        put: [
-          waiting(row, { question, yes: null, agreed: null, change }),
-          ...(parent === undefined ? [] : [woken(parent, now)]),
-        ],
+        put: [waiting(row, { question, yes: null, agreed: null, change })],
         lines: [lineOf(row, "asked", now, { shown, seen, target })],
       };
     }
@@ -156,11 +153,9 @@ async function attempt(k: Kernel, run: Run): Promise<void> {
   const answer = await task.run(run.input, {
     ...{ id: run.id, person: run.person, now: k.now(), memo: run.memo },
     target: run.question?.target ?? null,
-    runs: runs.map((child) => {
-      const { id, step, state, result, error } = child;
-      const asks = isAsking(child) ? child.question : null;
-      return { id, step: step ?? "", state, result, error, asks };
-    }),
+    runs: runs.map(({ id, step, state, result, error }) => ({
+      ...{ id, step: step ?? "", state, result, error },
+    })),
   });
   if ("wait" in answer) {
     return pause(k, run, answer);
@@ -193,7 +188,7 @@ function leftBy(k: Kernel, row: Run, error: unknown): { readonly put: Run; reado
   if (state !== undefined) {
     const said = state === "unknown" ? `${words} ${IN_DOUBT}` : words;
     // The words of a refusal are for whoever asked too.
-    const outcome = error instanceof Refused ? error.logged : null;
+    const outcome = error instanceof Refused ? words : null;
     return {
       put: over(row, state, now, { error: said }),
       line: lineOf(row, state, now, { error: said, outcome }),

@@ -48,7 +48,7 @@ export async function dueRoutines(
   const work = kept(place.work, "Work that waits is");
   const tasks = [
     ...(runner ? [routineTask({ store, work, runner: async () => Promise.resolve(runner) })] : []),
-    ...(contextOf ? plainTasks({ store, commands: everyCommand, work, contextOf }) : []),
+    ...(contextOf ? plainTasks(store, everyCommand, contextOf) : []),
   ];
   const chat = runner !== undefined && (await runner.off()) === undefined;
   const kernel = openWork({ ...place, now }, tasks);

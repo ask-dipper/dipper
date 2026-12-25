@@ -6,7 +6,7 @@ import { requestKernel } from "../inbox/task.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
 import { workNeeding } from "../tasks/needing.ts";
-import { readRunOf } from "../workflows/view.ts";
+import { readWork } from "../tasks/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
 import { answer, retry, settle, takeOver } from "../kernel/runs.ts";
 import { advance } from "../kernel/steps.ts";
@@ -51,7 +51,7 @@ const runSettle = defineCommand({
   run: async ({ run: id, happened, note }, context) => {
     const said = { happened, ...(note === undefined ? {} : { note }) };
     await refusing(settle(openWork(context, []), callerOf(context), id, said));
-    return { result: await readRunOf(context, id) };
+    return { result: await readWork(context, id) };
   },
 });
 
@@ -70,7 +70,7 @@ export function workCommands(commands: Commands): Command[] {
       const k = requestKernel(context, commands);
       await refusing(retry(k, callerOf(context), id));
       await advance(k, id);
-      return { result: await readRunOf(context, id) };
+      return { result: await readWork(context, id) };
     },
   });
   const runAnswer = defineCommand({
@@ -88,7 +88,7 @@ export function workCommands(commands: Commands): Command[] {
       const reply = { ...said, ...(note === undefined ? {} : { note }) };
       await refusing(answer(k, callerOf(context), id, reply));
       await noteAnswer(context, await advance(k, id));
-      return { result: await readRunOf(context, id) };
+      return { result: await readWork(context, id) };
     },
   });
 
@@ -103,7 +103,7 @@ export function workCommands(commands: Commands): Command[] {
       const k = requestKernel(context, commands);
       await refusing(takeOver(k, callerOf(context), id));
       await advance(k, id);
-      return { result: await readRunOf(context, id) };
+      return { result: await readWork(context, id) };
     },
   });
   return [runNeeding, runRetry, runAnswer, runSettle, runTakeOver];

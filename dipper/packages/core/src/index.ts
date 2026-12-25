@@ -157,7 +157,6 @@ export {
   commandsFor,
   commandsOn,
   downloadDataset,
-  everyCommand,
   runCommand,
 } from "./registry.ts";
 export { compactCommandIndex } from "./commands/catalog.ts";
