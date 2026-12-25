@@ -210,7 +210,17 @@ interface Mask {
  * longer looks like one.
  */
 export async function maskFor(context: Context): Promise<Mask> {
-  const keep = contactsMaskedFor(context) ? await workspaceEmails(context) : undefined;
+  return contactsMaskedFor(context) ? maskForModel(context) : maskKeeping(undefined);
+}
+
+/** The same for what a command itself sends to a model, whatever surface it was called on. */
+export async function maskForModel(context: Context): Promise<Mask> {
+  const seen = seesContacts(context.person.scopes);
+  return maskKeeping(seen ? undefined : await workspaceEmails(context));
+}
+
+/** Masks every contact but these. With none given, it changes nothing. */
+function maskKeeping(keep: ReadonlySet<string> | undefined): Mask {
   function mask(value: string): string;
   function mask(value: unknown): unknown;
   function mask(value: unknown): unknown {

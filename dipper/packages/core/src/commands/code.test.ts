@@ -182,6 +182,7 @@ describe("commands the chat follows with a step of its own", () => {
       "view.open": "alone",
       "view.screenshot": "alone",
       "view.set": "alone",
+      "ai.ask": "carried",
       "app.copy": "carried",
       "app.create": "carried",
       "app.custom.create": "carried",

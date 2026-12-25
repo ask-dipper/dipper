@@ -366,7 +366,7 @@ export {
   type MentionKind,
 } from "./chat/mentions.ts";
 
-export { FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./ai/thinking.ts";
 export { BarSelection } from "./chat/bar-selection.ts";

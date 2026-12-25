@@ -40,7 +40,7 @@ export function tableKindOf(command: string): TableKind | undefined {
   if (command === "answer.chart") {
     return "chart";
   }
-  return command === "function.run" ? "analysis" : undefined;
+  return command === "function.run" || command === "ai.ask" ? "analysis" : undefined;
 }
 
 /** An attribute value with its quotes and angle brackets escaped. */

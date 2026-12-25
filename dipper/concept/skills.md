@@ -33,6 +33,7 @@ access: { groups: [marketing, finance] }
 - **`access`** works as it does on an app ([access](access.md#what-groups-and-scopes-control)). Without it, everyone can run the skill. A skill never widens what a person can see or do: it runs with the person's role and groups, and the commands enforce them.
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
 - **`inputs`** (optional) lists what the skill needs to know before it runs, up to five, each with a `name` and the `prompt` the person sees. Each is required unless it says `required: false`. See [inputs](#inputs).
+- **`output`** (optional) lists the columns of the table the skill closes with. See [output](#output).
 - **No numbers Dipper can calculate**, the same rule as `context.md`: a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
 
 ## Inputs
@@ -53,6 +54,21 @@ inputs:
 - In Claude and ChatGPT, the inputs are the skill's prompt arguments, checked the same way: a missing or blank required answer, or one that isn't text, fails with an error naming the input, and the skill doesn't run. Optional ones may be left out.
 - The answers go with the skill, each under its prompt in the message that runs it, so the agent reads them as the person's words.
 - When someone types a slash command without answers, the agent gets the required questions before it gets the steps. When the person includes answers or the agent picks the skill, the agent checks each required input against what the person said. It asks for missing or unclear answers before following the steps.
+
+## Output
+
+A skill that always closes with the same table can say so, and Dipper checks it.
+
+```yaml
+output:
+  - { name: product, type: string, about: The product's title }
+  - { name: rate, type: number, about: The period's return rate as a fraction }
+```
+
+- Up to twelve columns, each `string`, `number`, `time`, or `boolean`, with what it holds. A string column may list its `choices`, and `optional: true` lets a cell be empty.
+- The agent works the table out in a script and shows it as the skill's. Dipper refuses it when a column is missing or a value is the wrong kind, naming the row, and draws only the declared columns, in order.
+- Dipper checks the columns, not the method. The agent can still leave the table out. In Claude and ChatGPT the agent is told the columns and nothing checks them.
+- A personal skill has no output yet.
 
 ## Who writes them
 

@@ -196,7 +196,12 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
   app.post("/api/commands/:name", express.json({ limit: MESSAGE_LIMIT }));
   app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
   app.post(
-    ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],
+    [
+      "/api/support/__files",
+      "/api/support/__png",
+      "/api/support/ai.ask",
+      "/api/support/answer.chart",
+    ],
     express.json({ limit: MESSAGE_LIMIT }),
   );
   app.use(express.json({ limit: "1mb" }));

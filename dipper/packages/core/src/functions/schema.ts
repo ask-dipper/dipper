@@ -63,12 +63,16 @@ export const FunctionRunInput = Type.Object(
 );
 export type FunctionRunInput = Static<typeof FunctionRunInput>;
 
-/** What function.run returns. It is Analysis: worked out from governed rows, not governed itself. */
+/** Beside anything an AI model wrote part of, wherever it is shown. */
+export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
+
+/** What function.run and ai.ask return. It is Analysis: worked out from governed rows, not governed itself. */
 export const FunctionResult = Type.Object(
   {
     label: Type.Literal("Analysis"),
     function: Type.String(),
     draft: Type.Optional(Type.Literal(true)),
+    ai: Type.Optional(Type.Literal(true, { description: "An AI model wrote part of it." })),
     summary: Type.Optional(Type.String({ description: "The answer in a sentence or two." })),
     warnings: Type.Array(Type.String()),
     values: Type.Record(Type.String(), Type.Unknown(), {

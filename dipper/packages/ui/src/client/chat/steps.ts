@@ -38,6 +38,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "answer.from_app": ["Showed the answer from an app", "Showing the answer from an app"],
   "dataset.run": ["Read an app's data", "Reading an app's data"],
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],
+  "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
   "function.get": ["Read a function", "Reading a function"],

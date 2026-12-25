@@ -62,7 +62,7 @@ export async function groupPlan(ctx: Context, data: string): Promise<Plan | unde
       askQuick({ ctx, ledger, writer }, "inbox", question, (value) =>
         Value.Check(Answer, value) && Value.Check(Plan, value.reply)
           ? { value: value.reply }
-          : { problem: WRONG },
+          : { problems: [WRONG] },
       ),
     ctx.signal,
   );

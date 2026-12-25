@@ -66,3 +66,57 @@ it("refuses typed rows, cohorts, and a name with no result", async () => {
     error: { code: "not_found" },
   });
 });
+
+const RATES: ChartResult["table"] = {
+  columns: [
+    { name: "rate", title: "Rate", type: "number", format: "percent" },
+    { name: "orders", title: "Orders", type: "number" },
+    { name: "product", title: "Product", type: "string" },
+    { name: "reason", title: "Reason", type: "string" },
+    { name: "trailing_rate", title: "Trailing rate", type: "number" },
+  ],
+  rows: [{ product: "Quilt", reason: "Too small", rate: 0.12, trailing_rate: 0.08, orders: 40 }],
+  truncated: false,
+};
+const closing = { type: "table", skill: "returns-check" };
+
+it("shows a skill's closing table with just the columns the skill declares, in its order", async () => {
+  expect(await show({ chart: closing }, RATES)).toMatchObject({
+    ok: true,
+    result: {
+      result: {
+        columns: [
+          { name: "product" },
+          { name: "reason" },
+          { name: "rate", title: "Rate", format: "percent" },
+          { name: "trailing_rate" },
+        ],
+        current: {
+          rows: [{ product: "Quilt", reason: "Too small", rate: 0.12, trailing_rate: 0.08 }],
+        },
+      },
+    },
+  });
+  expect(await show({ chart: closing }, { ...RATES, rows: [] })).toMatchObject({ ok: true });
+});
+
+it("refuses a skill's table with a column missing or a value of the wrong kind", async () => {
+  const [row] = RATES.rows;
+  const cases: [Partial<ChartResult["table"]>, RegExp][] = [
+    [{ columns: RATES.columns.slice(1) }, /no column named rate\. See the output/],
+    [{ rows: [{ ...row, rate: "12%" }] }, /In row 1, rate must be a number\./],
+    [{ rows: [{ ...row, reason: null }] }, /In row 1, reason is missing\./],
+  ];
+  for (const [change, why] of cases) {
+    expect(await show({ chart: closing }, { ...RATES, ...change })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: matching(why) },
+    });
+  }
+  expect(await show({ chart: { ...closing, skill: "weekly-review" } }, RATES)).toMatchObject({
+    error: { message: matching(/declares no output/) },
+  });
+  expect(await show({ chart: { ...closing, skill: "no-such" } }, RATES)).toMatchObject({
+    error: { code: "not_found" },
+  });
+});

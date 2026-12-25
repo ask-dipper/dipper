@@ -1,6 +1,6 @@
 // A code run under "View activity" (concept/sandbox.md): its answer and table, labeled Analysis,
 // and behind "The script" what the agent wrote, what it printed, and the commands it called.
-import type { DatasetResult } from "@dipper/core/browser";
+import { AI_NOTE, type DatasetResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { More } from "./more.tsx";
 import { DataTable } from "../components/data-table.tsx";
@@ -49,6 +49,7 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
         <span className="rounded bg-sunken px-2 py-1 font-medium">Analysis</span>
         <span className="text-fg-2">Worked out by a script</span>
       </p>
+      {result.ai === true ? <p className="text-[13px] text-pretty text-fg-2">{AI_NOTE}</p> : null}
       {result.answer === undefined ? null : (
         <p className="text-pretty wrap-anywhere">{result.answer}</p>
       )}
