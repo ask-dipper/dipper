@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { ChatPanel } from "./panel.tsx";
+import { ChatPanel, InboxConversation } from "./panel.tsx";
 import { EMPTY_VIEW } from "./state.ts";
 
 const none = (): void => undefined;
@@ -134,4 +134,14 @@ it("shows what a script found and every picture it brought back, and counts the 
   expect(await screen.findByText("Returns fell.")).toBeDefined();
   expect(screen.getByText(/2 more results from the script aren’t shown/u)).toBeDefined();
   expect(container.querySelectorAll('img[src*="7."]')).toHaveLength(2);
+});
+
+it("says which keys open and close the panel, but not in Inbox, where they don't", async () => {
+  const says = /opens and closes this panel/;
+  const panel = render(<ChatPanel api={fakeChatApi()} chat={CHAT} onClose={none} />);
+  expect(await screen.findByText(says)).toBeDefined();
+  panel.unmount();
+  render(<InboxConversation api={fakeChatApi()} chat={CHAT} off={undefined} onEscape={none} />);
+  await screen.findByRole("textbox");
+  expect(screen.queryByText(says)).toBeNull();
 });

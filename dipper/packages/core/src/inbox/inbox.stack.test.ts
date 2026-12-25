@@ -14,6 +14,7 @@ import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { stackConfig } from "../test/stack.ts";
 import { InboxPermission } from "./content.ts";
+import { renameInMessage } from "./rename.ts";
 import { InboxItem } from "./schema.ts";
 
 const name = "dipper_inbox_test";
@@ -209,6 +210,16 @@ it("reruns a chart on its saved day as each reader, and withholds the same restr
   expect(await ask("sales.net_revenue")).toMatch(/Revenue.*[0-9]/i);
   expect(seen).toHaveLength(2);
   expect(seen.join("")).not.toContain(measure);
+  // A rename in the model reaches the chart where it is stored, and the thread is otherwise as it was.
+  const before = await maya.inbox.get(sender, sent.id);
+  const swap = (text: string) => text.replace(measure, "margins.cost");
+  expect(await maya.inbox.rewrite((message) => renameInMessage(message, swap))).toBe(1);
+  const after = await sam.inbox.get("sam@acme.com", sent.id);
+  expect(after?.version).toBe(before?.version);
+  expect(after?.messages[0]).toMatchObject({
+    text: body.text,
+    attachments: [{ ...chart, measure: "margins.cost" }],
+  });
 });
 
 it("changing a routine's senders keeps only matching arrivals and a timed schedule clears the queue", async () => {

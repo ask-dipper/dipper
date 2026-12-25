@@ -444,6 +444,8 @@ interface ComposerProps {
   readonly fresh: number;
   readonly off: ChatOffReason | undefined;
   readonly now?: Date | undefined;
+  /** In Inbox the conversation is part of the page, so no keys open and close it. */
+  readonly inInbox: boolean;
   /** Escape in the ask box with no menu open over it. */
   readonly onEscape: () => void;
 }
@@ -495,7 +497,8 @@ function ComposerDock({
 function ComposerNote({
   starting,
   off,
-}: Pick<ComposerProps, "off"> & { readonly starting: boolean }): ReactNode {
+  inInbox,
+}: Pick<ComposerProps, "off" | "inInbox"> & { readonly starting: boolean }): ReactNode {
   return (
     <p
       role="status"
@@ -503,7 +506,7 @@ function ComposerNote({
     >
       {off === undefined ? null : `${WHY_NO_CHAT[off]} It takes no new messages.`}
       {off === undefined && starting ? "Sending your first message…" : null}
-      {off === undefined && !starting ? (
+      {off === undefined && !starting && !inInbox ? (
         <>
           <Kbd>{chatKeys()}</Kbd> opens and closes this panel
         </>
@@ -524,6 +527,7 @@ function Composer({
   fresh,
   off,
   now,
+  inInbox,
   onEscape,
   context,
 }: ComposerProps) {
@@ -564,7 +568,7 @@ function Composer({
         thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />
-      <ComposerNote starting={starting === true} off={off} />
+      <ComposerNote starting={starting === true} off={off} inInbox={inInbox} />
     </div>
   );
 }
@@ -777,6 +781,8 @@ function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
   return { transcriptRows, dockedPlan, dismissPlan };
 }
 
+const BESIDE_PREVIEW = "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r";
+
 function ConversationColumn({
   expanded,
   hasPreview,
@@ -791,6 +797,7 @@ function ConversationColumn({
   fresh,
   off,
   now,
+  inInbox = false,
   onEscape,
 }: Pick<
   ChatPanelProps,
@@ -801,17 +808,12 @@ function ConversationColumn({
   readonly empty: boolean;
   readonly queries: ReturnType<typeof queriesOf>;
   readonly rows: Row[];
+  readonly inInbox?: boolean;
   readonly onEscape: () => void;
 }): ReactNode {
   const { transcriptRows, dockedPlan, dismissPlan } = useDockedPlan(rows, chat.current);
   return (
-    <div
-      className={
-        hasPreview
-          ? "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r"
-          : column(expanded)
-      }
-    >
+    <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
       {empty ? (
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
@@ -832,6 +834,7 @@ function ConversationColumn({
         fresh={fresh ?? 0}
         off={off}
         now={now}
+        inInbox={inInbox}
         onEscape={onEscape}
       />
     </div>
@@ -854,6 +857,7 @@ export function InboxConversation({
       chat={chat}
       api={api}
       off={off}
+      inInbox
       onEscape={onEscape}
     />
   );

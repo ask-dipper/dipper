@@ -79,11 +79,24 @@ function watch(resize: () => void) {
 }
 const wide = () => window.innerWidth >= 1024;
 
+/** Which list shows, and a way to choose the other. Opening a thread shows the list it is in. */
+function useView({ items }: InboxList, open: string | undefined) {
+  const [view, setView] = useState<View>("inbox");
+  const [placed, setPlaced] = useState<string>();
+  const active = items.find((row) => row.id === open);
+  // The list stays if the thread moves to Done while it is open, as an answered question does.
+  if (placed !== open && (active !== undefined || open === undefined)) {
+    setPlaced(open);
+    if (active !== undefined) {
+      setView(active.done ? "done" : "inbox");
+    }
+  }
+  return [view, setView] as const;
+}
+
 function useSelection({ reader, list, open, onOpen }: PanesProps) {
   const desktop = useSyncExternalStore(watch, wide);
-  const [tab, setTab] = useState<View>("inbox");
-  const active = list.items.find((row) => row.id === open);
-  const view = active ? (active.done ? "done" : "inbox") : tab;
+  const [view, setView] = useView(list, open);
   const groups = sections(list.items, view, reader.clock);
   const order = groups.flatMap((group) => group.rows.map(({ id }) => id));
   // Pin the desktop's initial choice so a refresh cannot replace a half-written reply.
@@ -94,11 +107,10 @@ function useSelection({ reader, list, open, onOpen }: PanesProps) {
     setReading(selected);
   }
   const onView = (next: View) => {
-    setTab(next);
+    setView(next);
     onOpen(undefined);
   };
   const next = () => {
-    setTab(view);
     const index = order.indexOf(selected ?? "");
     onOpen(desktop ? (order[index + 1] ?? order[index - 1]) : undefined);
   };

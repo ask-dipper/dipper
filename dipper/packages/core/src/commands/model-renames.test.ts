@@ -96,6 +96,26 @@ describe("model.rename and Python", () => {
     expect(await inRepo("functions/ltv.py")).toBe(ltv("purchases.cogs"));
   });
 
+  it("follows a cube's new name in another cube's words and in what copies its metric", async () => {
+    const visits = (cube: string): string => `cubes:
+  - name: visits
+    sql: SELECT orders.count AS n FROM lake.marts.fct_visits AS orders
+    description: Visits, not ${cube}.count or my.orders.count.
+    measures:
+      - name: order_count
+        description: >-
+          The same as
+          ${cube}.count.
+        sql: orders.count
+        type: sum
+        meta: { unlisted: true, copy_of: ${cube}.count }
+`;
+    await commit({ "model/cubes/visits.yml": visits("orders") });
+    const renamed = await rename("cube", "orders", "purchases", "purchases.count");
+    expect(renamed).toMatchObject({ ok: true });
+    expect(await inRepo("model/cubes/visits.yml")).toBe(visits("purchases"));
+  });
+
   it("renames it in a function's draft, which counts as a change to the draft", async () => {
     const store = omar.draftStores?.function;
     await store?.update(DRAFTED.name, 0, DRAFTED);
