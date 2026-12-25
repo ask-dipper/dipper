@@ -6,7 +6,8 @@ import type { AlertStore } from "../alerts/store.ts";
 import { nextTrigger } from "../inbox/triggers.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import { runId, start } from "../kernel/runs.ts";
-import { isOver } from "../kernel/schema.ts";
+import { isAsking, isOver, type Run } from "../kernel/schema.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { startEach } from "../tasks/due.ts";
 import { memoOf, originOf } from "./history.ts";
@@ -25,7 +26,14 @@ export interface DueParts {
 }
 
 type Plan =
-  { readonly pause: string } | { readonly key: string; readonly message?: string } | undefined;
+  | { readonly pause: string }
+  | {
+      readonly key: string;
+      readonly message?: string;
+      /** The time it was due, for one that runs at a time. */
+      readonly due?: string | undefined;
+    }
+  | undefined;
 
 function planOneOff({ id, runAt, lastRun }: Routine, at: Date): Plan {
   if (lastRun?.outcome === "waiting") {
@@ -39,7 +47,7 @@ function planOneOff({ id, runAt, lastRun }: Routine, at: Date): Plan {
     case "expired":
       return { pause: "Its scheduled time was more than 7 days ago." };
     case "due":
-      return { key: `routine:${id}:once:${runAt ?? ""}` };
+      return { key: `routine:${id}:once:${runAt ?? ""}`, due: runAt ?? undefined };
   }
 }
 
@@ -50,7 +58,7 @@ function planRecurring(routine: Routine, timezone: string, at: Date): Plan {
     return { pause: `Its schedule, ${schedule ?? ""}, isn't one Dipper can run.` };
   }
   const due = lastDue(cron, timezone, { now: at, since: dueSince(routine) });
-  return due && { key: `routine:${id}:${due.toISOString()}` };
+  return due && { key: `routine:${id}:${due.toISOString()}`, due: due.toISOString() };
 }
 
 /** An alert that turned true more than once meanwhile starts it once, for the newest time. */
@@ -90,10 +98,22 @@ async function pause(parts: DueParts, routine: Routine, reason: string, at: Date
   await parts.store.setState(routine.id, change, routine.updatedAt);
 }
 
-/** Whether a turn of the routine's is still going. One that waits for a person doesn't count. */
-async function isGoing({ kernel }: DueParts, { id }: Routine): Promise<boolean> {
-  const runs = await kernel.store.newest([originOf(id)], 5);
-  return runs.some((run) => !isOver(run) && !run.stuck && memoOf(run)?.waiting !== true);
+/** Whether a step of a workflow under it waits for a person. */
+async function asksUnder(store: WorkStore, { id, task }: Run): Promise<boolean> {
+  const children = task === ROUTINE_TASK ? [] : await store.children(id);
+  const asks = await Promise.all(
+    children.map(async (child) => isAsking(child) || asksUnder(store, child)),
+  );
+  return asks.includes(true);
+}
+
+/** Whether a run of the routine's is still going. One that waits for a person doesn't count. */
+async function isGoing({ kernel: { store } }: DueParts, { id }: Routine): Promise<boolean> {
+  const open = (await store.newest([originOf(id)], 5)).filter(
+    (run) => run.parent === null && !isOver(run) && !run.stuck && memoOf(run)?.waiting !== true,
+  );
+  const asks = await Promise.all(open.map(async (run) => asksUnder(store, run)));
+  return asks.includes(false);
 }
 
 /** Its run ended without finishing its work, so it must not be taken for due for ever. */
@@ -129,7 +149,7 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
   if (await isGoing(parts, routine)) {
     return undefined;
   }
-  const { key, message } = plan;
+  const { key, message, due } = plan;
   const before = await kernel.store.read(runId(key));
   if (before !== undefined) {
     if (isOver(before)) {
@@ -140,6 +160,7 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
   const input: RoutineWork = {
     ...{ routine: id, at: at.toISOString() },
     ...(message === undefined ? {} : { message }),
+    ...(due === undefined ? {} : { due }),
   };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, {

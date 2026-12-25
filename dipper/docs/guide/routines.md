@@ -11,7 +11,7 @@ in chat when you arrive. When a run has news, a question or a failure, its
 conversation also appears in your [Inbox](inbox.md). Use one for the report you’d otherwise rebuild each
 week: Monday’s sales summary, a month-end refund review, a daily stock check.
 
-A routine can run your own wording or a saved [skill](skills.md). It can repeat,
+A routine can run your own wording, a saved [skill](skills.md) or a [workflow](workflows.md). It can repeat,
 or run just once, such as “check this again tomorrow.”
 
 **Who can do this:** Anyone with chat can schedule routines, viewers included, in workspaces where

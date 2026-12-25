@@ -108,6 +108,7 @@ import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
+import { workflowCommands } from "./commands/workflows.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -282,6 +283,7 @@ export const commands: readonly Command[] = [
   appAddAnswer,
   ...componentCommands,
   ...functionCommands({ run: async (...input) => runCommand(...input) }),
+  ...workflowCommands(everyCommand),
   metricList,
   ...draftKeptCommands,
   metricDraft,
@@ -326,7 +328,7 @@ export const commands: readonly Command[] = [
   eventRemove,
   contextGet,
   contextPublish,
-  workspaceValidate,
+  workspaceValidate(everyCommand),
   skillList,
   skillGet,
   skillPreview,

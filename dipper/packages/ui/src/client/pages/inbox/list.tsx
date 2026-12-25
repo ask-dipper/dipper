@@ -7,6 +7,7 @@ import {
   Settings2Icon,
   SquarePenIcon,
   UsersIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -28,12 +29,16 @@ interface ListProps {
   readonly onView: (view: View) => void;
 }
 
+/** What sent a message that no person did. */
+const SENDERS = {
+  alert: { word: "Alert", icon: BellIcon },
+  routine: { word: "Routine", icon: Clock3Icon },
+  workflow: { word: "Workflow", icon: WorkflowIcon },
+} as const;
+
 function source(row: InboxRow, me: string) {
-  if (row.source === "alert") {
-    return "Alert";
-  }
-  if (row.source === "routine") {
-    return "Routine";
+  if (row.source !== "message") {
+    return SENDERS[row.source].word;
   }
   if (row.participants.length > 3) {
     return `${who(row.starter, me)} · ${String(row.participants.length)} people`;
@@ -44,14 +49,8 @@ function source(row: InboxRow, me: string) {
 
 function Source({ row, me }: { readonly row: InboxRow; readonly me: string }) {
   const person = row.participants.find((p) => p !== me);
-  const Icon =
-    row.source === "routine"
-      ? Clock3Icon
-      : row.source === "alert"
-        ? BellIcon
-        : row.participants.length > 2
-          ? UsersIcon
-          : MailIcon;
+  const people = row.participants.length > 2 ? UsersIcon : MailIcon;
+  const Icon = row.source === "message" ? people : SENDERS[row.source].icon;
   const direct = person !== undefined && row.participants.length === 2;
   return (
     <span

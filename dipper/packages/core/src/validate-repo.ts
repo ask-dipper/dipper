@@ -1,6 +1,6 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
-// events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
+// events.yaml, mcp.yaml, context.md, skills, functions, shared components, workflows, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
@@ -9,7 +9,7 @@ import { dateWarnings } from "./cubes/date-check.ts";
 import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
 import { definitionsOf } from "./cube/definitions.ts";
-import type { Context } from "./command.ts";
+import type { Commands, Context } from "./command.ts";
 import { readClientConfig } from "./client-config/file.ts";
 import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -24,13 +24,16 @@ import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
 import { checkTermsFile, clashesWithCubeModel, TERMS_FILE } from "./terms/file.ts";
 import { validateTheme } from "./theme/load.ts";
+import { validateWorkflows } from "./workflows/files.ts";
 
 /**
  * Report each check in order. A file with warnings alone passes. It takes the repo and the Cube it
- * checks, from the config for `dipper validate` or from a request's context for workspace.validate.
+ * checks, from the config for `dipper validate` or from a request's context for workspace.validate,
+ * and the commands a workflow's steps are checked against.
  */
 export async function validateRepo(
   config: Pick<Context, "repoDir" | "cube">,
+  commands?: Commands,
 ): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
@@ -54,6 +57,7 @@ export async function validateRepo(
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
     validateComponents(config.repoDir),
+    validateWorkflows(config.repoDir, commands),
     dateWarnings(config.repoDir, zone),
     viewReports(config.repoDir),
   ]);

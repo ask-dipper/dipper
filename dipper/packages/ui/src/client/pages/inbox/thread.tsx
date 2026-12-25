@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { InboxItem } from "@dipper/core/browser";
+import { pathOf, type InboxItem } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -266,6 +266,27 @@ function Controls(props: DetailProps & { readonly markUnread: () => void }) {
   );
 }
 
+/** Where the page of what sent the message is, by how its thread's id starts. */
+const ORIGINS = {
+  alert: ["Open alert", (id: string) => pathOf({ page: "alerts", alert: id })],
+  workflow: ["See its steps", (run: string) => pathOf({ page: "run", run })],
+} as const;
+
+function Origin({ item: { id, source } }: Pick<DetailProps, "item">) {
+  if (source !== "alert" && source !== "workflow") {
+    return null;
+  }
+  const [words, page] = ORIGINS[source];
+  return (
+    <Link
+      className="shrink-0 text-sm text-brand-strong hover:underline"
+      href={page(id.slice(`${source}-`.length))}
+    >
+      {words}
+    </Link>
+  );
+}
+
 function Discuss({ item, reader }: Pick<DetailProps, "item" | "reader">) {
   const chat = usePageChat();
   const action = useAction({ again: true });
@@ -318,14 +339,7 @@ function Detail(props: DetailProps) {
             <ThreadReaders people={item.participants} me={reader.me} directory={reader.directory} />
           ) : null}
         </div>
-        {item.source === "alert" ? (
-          <Link
-            className="shrink-0 text-sm text-brand-strong hover:underline"
-            href={`/alerts/${item.id.slice("alert-".length)}`}
-          >
-            Open alert
-          </Link>
-        ) : null}
+        <Origin item={item} />
         <Discuss {...{ item, reader }} />
         <Controls {...props} markUnread={markUnread} />
       </header>

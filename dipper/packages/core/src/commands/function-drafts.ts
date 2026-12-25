@@ -2,17 +2,12 @@
 // (concept/functions.md#who-writes-them). An editor drafts their own. A developer or an admin
 // publishes one, which commits functions/<name>.py as them.
 import Type from "typebox";
-import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
+import { publishesOneFile } from "./one-file.ts";
+import { removeRepoFile } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CODE_PUBLISHERS } from "../drafts/authored.ts";
-import {
-  authoredKind,
-  draftShapes,
-  namedVersion,
-  type DraftStep,
-  type KeptKind,
-} from "../drafts/kind.ts";
-import { clearPublished, mustBeVersion, readDraft, saveDraft } from "../drafts/versioned.ts";
+import { authoredKind, draftShapes, type KeptKind } from "../drafts/kind.ts";
+import { saveDraft } from "../drafts/versioned.ts";
 import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { bundleOf, functionsUsedBy } from "../apps/functions.ts";
@@ -107,31 +102,11 @@ async function checkPublishedUses(context: Context, { name, source }: FunctionDr
   }
 }
 
-const publish: DraftStep = {
-  output: Type.Object({ ...Planned, file: Type.String() }),
-  run: async (call, context) => {
-    const kept = await readDraft(DRAFTS, context, call.name);
-    mustBeVersion(kept, namedVersion(call));
-    const { definition } = kept;
-    const file = functionFile(definition.name);
-    return changeRepoFile(
-      context,
-      file,
-      async (before) => {
-        mustBeVersion(await readDraft(DRAFTS, context, call.name), kept.version);
-        await checkPublishedUses(context, definition);
-        return {
-          text: withEnding(definition.source),
-          message: `${before === undefined ? "Add" : "Change"} function ${definition.name}`,
-          result: { ...(await planned(context, definition)), file },
-        };
-      },
-      async (held) => {
-        await clearPublished(DRAFTS, context, kept, held);
-      },
-    );
-  },
-};
+const publish = publishesOneFile({
+  ...{ drafts: DRAFTS, planned: Planned, plan: planned, file: functionFile },
+  text: ({ source }) => withEnding(source),
+  check: checkPublishedUses,
+});
 
 /** The kind for draft.*, which shows an editor only the drafts they made. */
 export const functionKind: KeptKind = {

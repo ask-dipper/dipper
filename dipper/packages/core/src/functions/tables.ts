@@ -3,12 +3,13 @@
 import type { Context } from "../command.ts";
 import { membersOf } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
+import { tableOf } from "../ai-calls/ask-columns.ts";
 import { CommandError } from "../errors.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { everyRow, RANGE_COLUMN, rangeColumns, type RangeRows } from "../query/run.ts";
 import { maskFor } from "../surface.ts";
 import { axisOf, checkSpacing, finishedRows } from "./periods.ts";
-import type { FunctionTable } from "./schema.ts";
+import type { FunctionRows, FunctionTable } from "./schema.ts";
 
 /** The most rows one table may have. More would not fit the sandbox beside pandas. */
 const TABLE_ROWS = 200_000;
@@ -29,16 +30,27 @@ export interface ReadTables {
   readonly asOf: string | null;
 }
 
+/** Rows the caller has, whose age isn't known. */
+function given({ surface }: Context, { rows }: FunctionRows) {
+  if (surface.name === "chat") {
+    throw new CommandError(
+      "invalid_input",
+      "Give the table a query instead of typing its rows. A script or a workflow passes rows.",
+    );
+  }
+  return { ...tableOf(rows), warnings: [], asOf: null };
+}
+
 /** Every table a run asks for. Its asOf is the oldest of theirs, or null when one isn't known. */
 export async function readTables(
   context: Context,
-  tables: Readonly<Record<string, FunctionTable>>,
+  tables: Readonly<Record<string, FunctionTable | FunctionRows>>,
 ): Promise<ReadTables> {
   const mask = await maskFor(context);
   const read = await Promise.all(
     Object.entries(tables).map(async ([name, table]) => ({
       name,
-      ...(await readTable(context, name, table)),
+      ...("rows" in table ? given(context, table) : await readTable(context, name, table)),
     })),
   );
   const times = read.map(({ asOf }) => asOf);

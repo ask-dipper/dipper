@@ -1,6 +1,7 @@
 // A routine (concept/routines.md): a person's scheduled prompt or skill run in chat.
 // Kept free of Node built-ins so browser code can share its schemas later.
 import Type, { type Static } from "typebox";
+import { TaskCall } from "../tasks/call.ts";
 
 /** The most active routines one person may have. */
 export const MAX_ACTIVE_ROUTINES = 10;
@@ -14,38 +15,6 @@ export type RoutineDelivery = Static<typeof RoutineDelivery>;
 const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
 const RoutineRunOutcome = Type.Enum(["ran", "quiet", "waiting", "skipped", "failed"]);
-
-/**
- * What a routine runs in place of a prompt, with no chat and no AI model: a command, or a Python
- * function, and what it is given.
- */
-export const TaskCall = Type.Object(
-  {
-    name: Type.String({
-      pattern: "^(?:command|function):\\S+$",
-      description:
-        "function: and a saved function's name, such as function:workspace.weekly_report, or command: and a command's, such as command:load.start.",
-    }),
-    input: Type.Record(Type.String(), Type.Unknown(), {
-      description:
-        "What it is given: for a function, its tables and params as function.run takes them, and for a command, its input.",
-    }),
-  },
-  { additionalProperties: false },
-);
-export type TaskCall = Static<typeof TaskCall>;
-
-const FUNCTION = "function:";
-
-/** The command that does the task. A function is run by function.run. */
-export function callOf({ name, input }: TaskCall): {
-  readonly command: string;
-  readonly input: Record<string, unknown>;
-} {
-  return name.startsWith(FUNCTION)
-    ? { command: "function.run", input: { ...input, name: name.slice(FUNCTION.length) } }
-    : { command: name.slice("command:".length), input };
-}
 
 /** One target-scoped permission grant attached to a routine. */
 const RoutineGrant = Type.Object(
@@ -158,6 +127,8 @@ export const RoutineWork = Type.Object({
   routine: Type.String(),
   /** When it was started, which is the time its run shows. */
   at: Type.String(),
+  /** When it was due, for one that runs at a time. It may start later, as after a restart. */
+  due: Type.Optional(Type.String()),
   /** The message that started it. */
   message: Type.Optional(Type.String()),
   /** Whether its owner started it, so it runs even while the routine is paused. */

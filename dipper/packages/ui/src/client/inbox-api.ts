@@ -32,6 +32,8 @@ function buildInboxCommands(run: Run) {
     inboxAdd: async (input: InboxAdd) => run("inbox.add", input, InboxItem),
     inboxSend: async (input: InboxSend) => run("inbox.send", input, InboxItem),
     inboxAnswer: async (input: InboxAnswer) => run("inbox.answer", input, InboxItem),
+    workGet: async (id: string) => run("run.get", { run: id }, WorkRun),
+    workRetry: async (id: string) => run("run.retry", { run: id }, WorkRun),
     runSettle: async (id: string, happened: boolean) =>
       run("run.settle", { run: id, happened }, WorkRun),
     inboxRemove: async (id: string, version: number) =>

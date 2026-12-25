@@ -1,8 +1,10 @@
-// How a rename and a removal treat Python that names a metric (concept/metrics.md#renaming-one,
-// #changing-or-removing-one): the workspace's functions, drafts of them, and a custom app's own.
+// How a rename and a removal treat Python and workflows that name a metric
+// (concept/metrics.md#renaming-one, #changing-or-removing-one): the workspace's, drafts of them, and a
+// custom app's own Python.
 import { beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { parse, stringify } from "yaml";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
 import type { Envelope } from "../calls/command.ts";
@@ -149,6 +151,44 @@ layout: []
     expect(await inRepo(`apps/sales/${file}`)).toBe(ltv("orders.cost"));
     const { draft } = (await omar.drafts?.get("margins")) ?? {};
     expect(draft?.custom?.files[file]).toBe(ltv("orders.cost"));
+  });
+});
+
+/** A workflow whose first step queries the metric. */
+const flow = (cogs: string) => ({
+  title: "Costs",
+  steps: [
+    { id: "orders", task: "command:query.run", input: { measures: [cogs] } },
+    {
+      id: "same",
+      task: "command:ai.ask",
+      input: { ask: `$orders.rows.0.${cogs}`, note: "$orders.cogs" },
+    },
+  ],
+});
+
+describe("workflows", () => {
+  const name = "costs";
+  const drafted = (cogs: string) => ({ ...DRAFTED, name, definition: { name, ...flow(cogs) } });
+
+  it("takes a metric's new name, published and drafted", async () => {
+    await commit({ "workflows/costs.yaml": stringify(flow("orders.cogs")) });
+    const store = omar.draftStores?.workflow;
+    await store?.update(name, 0, drafted("orders.cogs"));
+    expect(await renameCogs()).toMatchObject({
+      ok: true,
+      result: { also: ["the draft of the workflow costs"] },
+    });
+    expect(parse(await inRepo("workflows/costs.yaml"))).toEqual(flow("orders.cost"));
+    expect(await store?.get(name)).toEqual({ version: 2, draft: drafted("orders.cost") });
+  });
+
+  it("are among what uses a metric, and keep its cube", async () => {
+    await commit({ "workflows/costs.yaml": stringify(flow("visits.sessions")) });
+    expect(await runCommand("cube.remove", { cube: "visits" }, omar)).toMatchObject({
+      ok: false,
+      error: { message: saying("the workflow costs") },
+    });
   });
 });
 

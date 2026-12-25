@@ -3,7 +3,7 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Bell } from "./bell.ts";
-import type { RunState, Via } from "./schema.ts";
+import type { Question, RunState, Via } from "./schema.ts";
 import type { WorkStore } from "./store.ts";
 
 /** One name for anything Dipper can do: a command, a Python function, or a skill. */
@@ -29,6 +29,8 @@ interface Child {
   readonly state: RunState;
   readonly result: unknown;
   readonly error: string | null;
+  /** What it waits for its person to answer, or null when it asks nothing. */
+  readonly asks: Question | null;
 }
 
 /** What a task is given besides its input. */
@@ -62,7 +64,7 @@ export type Answer =
       readonly outcome?: string;
     }
   | {
-      /** Wakes at a time, when one of its own runs ends, or at whichever comes first. */
+      /** Wakes at a time, when one of its own runs ends or asks, or at whichever comes first. */
       readonly wait: { readonly until?: Date; readonly runs?: true };
       readonly start?: readonly Start[];
       readonly memo?: unknown;
@@ -129,9 +131,16 @@ export interface Kernel {
 
 /**
  * Something the caller got wrong, or that did no more than it says. Trying again would not help. Its
- * words are for whoever asked, so they hold nobody's data.
+ * words are for whoever asked and for the log, so they hold nobody's data. Where they might, `logged`
+ * is what those get instead.
  */
-export class Refused extends Error {}
+export class Refused extends Error {
+  readonly logged: string;
+  constructor(message: string, logged = message) {
+    super(message);
+    this.logged = logged;
+  }
+}
 
 /** It did nothing, and may work soon, such as when a system says to slow down. */
 export class Later extends Error {

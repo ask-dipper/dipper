@@ -1,7 +1,7 @@
 // Saved Python functions (concept/functions.md): what they are called, what a run takes and
 // returns, and a draft of one.
 import Type, { type Static } from "typebox";
-import { QueryInput, QueryResult } from "../cube/schema.ts";
+import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
 import { strict } from "../strict.ts";
 
@@ -38,14 +38,32 @@ const FunctionTable = Type.Object(
 );
 export type FunctionTable = Static<typeof FunctionTable>;
 
+/** The most rows a call can hold. A query gives more. */
+const CALL_ROWS = 10_000;
+
+/** Rows that an earlier step or a script already has. */
+const FunctionRows = Type.Object(
+  { rows: Type.Array(Type.Record(Type.String(), Cell), { maxItems: CALL_ROWS }) },
+  {
+    ...strict,
+    description:
+      "The rows themselves, from a workflow's earlier step, a script or the CLI: 10,000 at most.",
+  },
+);
+export type FunctionRows = Static<typeof FunctionRows>;
+
 export const FunctionRunInput = Type.Object(
   {
     name: FunctionName,
     tables: Type.Optional(
-      Type.Record(Type.String({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }), FunctionTable, {
-        description:
-          "Each table the function takes, by argument name, usually data. The function gets every row the query gives, up to 200,000. Its columns are the query's: orders.net_revenue, and orders.ordered_at.week for a week. compareDateRange adds a column of that name.",
-      }),
+      Type.Record(
+        Type.String({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }),
+        Type.Union([FunctionTable, FunctionRows]),
+        {
+          description:
+            "Each table the function takes, by argument name, usually data. The function gets every row the query gives, up to 200,000. Its columns are the query's: orders.net_revenue, and orders.ordered_at.week for a week. compareDateRange adds a column of that name.",
+        },
+      ),
     ),
     params: Type.Optional(
       Type.Record(Type.String(), Type.Unknown(), {

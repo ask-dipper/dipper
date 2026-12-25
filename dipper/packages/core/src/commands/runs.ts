@@ -12,7 +12,7 @@ import { OneRun, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { isWork, WorkRun } from "../tasks/schema.ts";
-import { readWork } from "../tasks/view.ts";
+import { readRunOf } from "../workflows/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
 import { stop } from "../kernel/runs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
@@ -117,7 +117,7 @@ const runGet = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ run }, context) => ({
-    result: isWork(run) ? await readWork(context, run) : await readRun(context, run),
+    result: isWork(run) ? await readRunOf(context, run) : await readRun(context, run),
   }),
 });
 
@@ -166,7 +166,7 @@ const runCancel = defineCommand({
       const k = openWork(context, []);
       await refusing(stop(k, callerOf(context), id));
       await noteAnswer(context, await k.store.read(id));
-      return { result: { run: await readWork(context, id) } };
+      return { result: { run: await readRunOf(context, id) } };
     }
     const before = await readRun(context, id);
     if (runEnded(before)) {

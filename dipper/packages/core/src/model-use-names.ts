@@ -15,6 +15,7 @@ import type { StoredRoutine } from "./routines/schema.ts";
 import { skillFile } from "./skills/file.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { isFor, readSkills } from "./skills/repo.ts";
+import { workflowsUsing } from "./workflows/files.ts";
 
 type FolderNoun = "app" | "hub" | "skill";
 
@@ -67,6 +68,21 @@ export async function folderUse(context: Context, noun: FolderNoun, id: string):
   return (await MAY_NAME[noun](context, id)) ? { words: `the ${noun} ${id}` } : { hidden: noun };
 }
 
+const workflowWords = (name: string): string => `the workflow ${name}`;
+
+/** What runs the published workflow: other workflows by name, and routines. */
+export async function workflowUserNames(context: Context, name: string): Promise<string[]> {
+  const task = `workflow:${name}`;
+  const workflows = await workflowsUsing(context.repoDir, task);
+  const routines = ((await context.routines?.list()) ?? []).filter(
+    (routine) => routine.state !== "completed" && routine.task?.name === task,
+  );
+  return useWords([
+    ...workflows.map((each) => ({ words: workflowWords(each) })),
+    ...routines.map((routine) => ownedUse(context, "routine", routine)),
+  ]);
+}
+
 /**
  * What uses the published function: each function by its name, and the apps the person can't open
  * as a count, one for each app however many of its functions use it.
@@ -80,7 +96,10 @@ export async function functionUserNames(context: Context, name: string): Promise
   const hidden = new Map(uses.filter(([, use]) => "hidden" in use));
   const open = users.filter(({ app }) => app === undefined || !hidden.has(app));
   // Sorted, since the disk lists files in no set order.
-  const names = open.map((user) => user.name).toSorted();
+  const names = [
+    ...open.map((user) => user.name),
+    ...(await workflowsUsing(context.repoDir, `function:${name}`)).map(workflowWords),
+  ].toSorted();
   return useWords([...names.map((words) => ({ words })), ...hidden.values()]);
 }
 

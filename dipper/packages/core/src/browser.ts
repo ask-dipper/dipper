@@ -277,12 +277,12 @@ export {
   RemovedAlert,
 } from "./alerts/schema.ts";
 export {
-  callOf,
   RemovedRoutine,
   RoutineRunStarted,
   RoutineView,
   type RoutineGrant,
 } from "./routines/schema.ts";
+export { callOf } from "./tasks/call.ts";
 export { COMPARISONS, presetName, presetSql, type Comparison, Preset } from "./alerts/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
@@ -330,6 +330,7 @@ export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkRun } from "./tasks/schema.ts";
+export { workflowWords } from "./workflows/words.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { runsAt } from "./loads/schedule-observation.ts";

@@ -30,7 +30,7 @@ _Today_: each kind describes itself in its own way (#926). A connector's tools a
 Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
 _Not_: when it runs, which is a routine; a chat's plan; a GitHub Actions workflow, which is always named
 _Avoid_: pipeline, automation, playbook
-_Today_: not built (#926)
+_Today_: its steps run one after another, with no branches and no loops ([workflows](concept/workflows.md#not-built-yet))
 
 **Run**:
 One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.

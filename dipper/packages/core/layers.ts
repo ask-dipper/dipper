@@ -107,7 +107,7 @@ export const LAYERS: readonly Layer[] = [
   },
   {
     name: "assistant",
-    why: "What works for a person around their apps: chat, Home, the inbox, alerts and routines.",
+    why: "What works for a person around their apps: chat, Home, the inbox, alerts, routines and workflows.",
     areas: [
       "alerts/",
       "auto-allow.ts",
@@ -122,6 +122,7 @@ export const LAYERS: readonly Layer[] = [
       "mcp/",
       "routines/",
       "settings/",
+      "workflows/",
     ],
   },
   {

@@ -27,7 +27,7 @@ type Reader = Pick<Context, "person" | "surface" | "loads" | "dbtChecks"> & {
   readonly workspaceDagster?: boolean;
 };
 
-/** The analyst profile can edit apps, but not schedules, access or a custom app's code. Setting
+/** The analyst profile can edit apps, but not schedules, access, workflows or a custom app's code. Setting
  * up a pipeline also needs the secure key form, which neither external profile can present. */
 function onConnection(guide: AgentGuide, surface: Surface): boolean {
   if (surface.name !== "mcp") {
@@ -36,7 +36,8 @@ function onConnection(guide: AgentGuide, surface: Surface): boolean {
   if (surface.profile === "developer") {
     return guide.name !== "build-a-pipeline";
   }
-  return guide.for === "editors" && guide.name !== "build-a-custom-app";
+  const developers = ["build-a-custom-app", "build-a-workflow"];
+  return guide.for === "editors" && !developers.includes(guide.name);
 }
 
 function buildsAvailable(guide: AgentGuide, context: Reader): boolean {

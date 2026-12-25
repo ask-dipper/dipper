@@ -28,7 +28,10 @@ function finished(request: InboxRequest, run: Run): Standing {
   if (last !== undefined) {
     return { state: "succeeded", result: last };
   }
-  const more = receiptsOf(run.memo).length + 1 < (request.commands?.length ?? 0);
+  if (request.commands === undefined) {
+    return { state: "succeeded", result: "It ran." };
+  }
+  const more = receiptsOf(run.memo).length + 1 < request.commands.length;
   return {
     state: "succeeded",
     result: ["Checked: it ran.", ...(more ? [NO_MORE] : [])].join("\n"),

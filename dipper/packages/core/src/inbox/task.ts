@@ -11,6 +11,7 @@ import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { strict } from "../strict.ts";
 import { openWork, refusing } from "../tasks/open.ts";
+import type { Run } from "../kernel/schema.ts";
 import { runId, start } from "../kernel/runs.ts";
 import { defineTask, Later, Refused, type Kernel, type Shown, type Task } from "../kernel/types.ts";
 import { InboxCall, type InboxRequest } from "./content.ts";
@@ -157,9 +158,16 @@ export function requestKernel(context: Context, commands: Commands): Kernel {
 /** Where work that a thread asked for came from, in the kernel's log. */
 export const originOf = (thread: string): string => `inbox:${thread}`;
 
-/** The thread that work came from, where it came from one. */
-export const threadOf = (origin: string): string | undefined =>
-  origin.startsWith("inbox:") ? origin.slice("inbox:".length) : undefined;
+/** The thread that asks what the steps of a workflow's run ask. */
+export const workflowThread = (run: string): string => `workflow-${run}`;
+
+/** The thread that asks for this work, where one does. */
+export function threadOf({ origin, parent }: Pick<Run, "origin" | "parent">): string | undefined {
+  if (origin?.startsWith("inbox:") === true) {
+    return origin.slice("inbox:".length);
+  }
+  return parent === null ? undefined : workflowThread(parent);
+}
 
 /** The message with the id of the run that will wait for its answer, for one that asks for commands. */
 export const withRun = <M extends InboxMessage>(message: M): M =>
