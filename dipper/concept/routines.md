@@ -10,6 +10,7 @@ A routine runs a person's prompt or [skill](skills.md) in a private chat, once a
 - **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. Routines live in the stack's Postgres (`routine` and `routine_run`), not the client repo, since viewers create them and they are personal, like alerts and conversations.
 - **States:** **active**, **paused** (with a reason when Dipper pauses it), or **completed** (for one-offs that have run).
 - **What it runs:** a prompt, a named [skill](skills.md) (with fixed answers to any required [skill inputs](skills.md#inputs) captured at creation, plus optional extra instructions), or both. Binding to a skill by name means updates to the skill apply automatically to later runs.
+- **Names in its text:** renaming a metric changes its name in every routine's prompt and skill inputs, without showing them to the person renaming, and leaves its schedule and grants alone. A routine that names a metric stops it from being removed. An admin can learn that someone's routine names a metric, and still not read its prompt.
 - **Delivery mode** (for recurring routines; one-offs always report):
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.

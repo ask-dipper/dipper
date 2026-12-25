@@ -81,7 +81,7 @@ describe("cube.access.draft", () => {
       },
     });
     expect(text(drafted)).toContain(
-      "Publishing hides orders from everyone who isn't in finance or marketing. It is used by the app sales, which shows them nothing from it after.",
+      "Publishing hides orders from everyone who isn't in finance or marketing. It is used by the app sales, where they will see nothing from it.",
     );
     // A draft changes nothing.
     expect(text(drafted)).not.toContain("Publishing shows");

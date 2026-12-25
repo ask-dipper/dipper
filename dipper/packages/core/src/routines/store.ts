@@ -30,6 +30,9 @@ export type RoutineSettings = Pick<
   | "updatedAt"
 >;
 
+/** The words of a routine that can name a metric. */
+type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs">;
+
 /** Give an edit a new revision even if two changes happened within one clock tick. */
 export function nextRoutineRevision(previous: string, at: Date): string {
   return new Date(Math.max(new Date(previous).getTime() + 1, at.getTime())).toISOString();
@@ -56,6 +59,11 @@ export interface RoutineStore {
   readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
   /** Writes editable settings only if the caller's snapshot of the routine is still current. */
   readonly setSettings: (id: string, settings: RoutineSettings, prev: string) => Promise<boolean>;
+  /**
+   * Swaps a renamed metric's name into the text, only while it still matches `previous`. Leaves
+   * `updatedAt` alone, since a run due before it would never start.
+   */
+  readonly setText: (id: string, text: RoutineText, previous: RoutineText) => Promise<boolean>;
   /** Replaces the grant list only if the previous list still matches. */
   readonly setGrants: (
     id: string,
@@ -281,6 +289,15 @@ export function memoryRoutines(
       }
       return changed;
     },
+    ...memoryRoutineEdits(routines),
+    ...memoryRoutineRuns(runLog, (id) => routines.has(id)),
+  };
+}
+
+type EditMethods = Pick<RoutineStore, "setGrants" | "setText" | "setConversation">;
+
+function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
+  return {
     setGrants: async (id, grants, previous, at) => {
       const existing = routines.get(id);
       if (existing === undefined || JSON.stringify(existing.grants) !== JSON.stringify(previous)) {
@@ -296,6 +313,17 @@ export function memoryRoutines(
       );
       return Promise.resolve(true);
     },
+    setText: async (id, { prompt, skillInputs }, previous) => {
+      const existing = routines.get(id);
+      if (
+        existing?.prompt !== previous.prompt ||
+        JSON.stringify(existing.skillInputs) !== JSON.stringify(previous.skillInputs)
+      ) {
+        return Promise.resolve(false);
+      }
+      routines.set(id, copyRoutine({ ...existing, prompt, skillInputs }));
+      return Promise.resolve(true);
+    },
     setConversation: async (id, conversation) => {
       const existing = routines.get(id);
       if (existing !== undefined) {
@@ -303,6 +331,5 @@ export function memoryRoutines(
       }
       return Promise.resolve();
     },
-    ...memoryRoutineRuns(runLog, (id) => routines.has(id)),
   };
 }

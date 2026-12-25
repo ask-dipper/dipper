@@ -84,6 +84,6 @@ export function usesNote(name: string, uses: readonly string[]): string[] {
   return uses.length === 0
     ? []
     : [
-        `${name} is used by ${uses.join(", ")}. Publishing changes what ${uses.length === 1 ? "it shows" : "each of them shows"}, so check with whoever relies on ${uses.length === 1 ? "it" : "them"} first.`,
+        `${name} is used by ${uses.join(", ")}. Publishing changes the numbers there, so check with the people who rely on them first.`,
       ];
 }

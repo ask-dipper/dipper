@@ -50,14 +50,10 @@ function pageState(page: PageContext): PageState {
   }
   const workbook = selectedWorkbook(page, lines);
   appendDocumentContext(page, lines);
-  if (page.inspected !== undefined) {
-    lines.push(`Selected context: ${page.inspected}`);
-  }
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
   return {
-    scope: scopeIds(page),
     text: `${PAGE_NOTE}\n<page-context>\n${body}\n</page-context>`,
     ...(workbook === undefined ? {} : { workbook }),
   };
@@ -99,27 +95,6 @@ function appendDocumentContext({ app, document: focus }: PageContext, lines: str
   } else if (focus.position !== undefined) {
     lines.push(`Document target: insert${pos} of document.blocks.`);
   }
-}
-
-function scopeIds(page: PageContext): string[] {
-  const ids: string[] = page.inspected === undefined ? [] : [page.inspected];
-  if (page.app) {
-    ids.push(`app:${page.app.id}`);
-    if (page.selected !== undefined) {
-      ids.push(`component:${page.app.id}:${page.selected}`);
-    }
-  }
-  if (page.hub) {
-    ids.push(`hub:${page.hub.id}`);
-  }
-  const query = new URLSearchParams(page.path?.split("?")[1] ?? "");
-  for (const key of ["object", "note"]) {
-    const id = query.get(key);
-    if (id !== null && id.length > 0) {
-      ids.push(id);
-    }
-  }
-  return ids;
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */

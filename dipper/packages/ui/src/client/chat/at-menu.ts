@@ -20,8 +20,6 @@ const PER_KIND = 5;
 
 const NOTES: Readonly<Record<MentionKind, string>> = {
   person: "Coworker",
-  note: "Context note",
-  context: "Object",
   component: "On this page",
   app: "App",
   hub: "Hub",

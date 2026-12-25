@@ -150,9 +150,7 @@ interface Moved {
 /** What a draft says of the people who lose the cube, or part of it. */
 function lossNotes({ cube, groups, members, loses, uses }: Moved): string[] {
   const used =
-    uses.length === 0
-      ? ""
-      : ` It is used by ${listed(uses)}, which ${uses.length === 1 ? "shows" : "show"} them nothing from it after.`;
+    uses.length === 0 ? "" : ` It is used by ${listed(uses)}, where they will see nothing from it.`;
   const whole = loses.includes(EVERYONE)
     ? [`Publishing hides ${cube.name} from everyone who isn't in ${listed(groups, "or")}.${used}`]
     : loses.length > 0

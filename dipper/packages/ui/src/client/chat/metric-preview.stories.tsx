@@ -37,7 +37,7 @@ export const Changed: Story = {
       description: "Orders worth over $250, less those cancelled since.",
       filter: "{CUBE}.order_value > 250 AND NOT {CUBE}.is_cancelled",
       warnings: [
-        "orders.big_orders is used by the app weekly-sales. Publishing changes what it shows, so check with whoever relies on it first.",
+        "orders.big_orders is used by the app weekly-sales. Publishing changes the numbers there, so check with the people who rely on them first.",
       ],
       before: {
         total: { columns: [BIG], rows: [{ "orders.big_orders": 63 }], truncated: false },

@@ -35,6 +35,9 @@ const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
 
+const SET_TEXT = `UPDATE routine SET prompt = $2, skill_inputs = $3::jsonb
+  WHERE id = $1 AND prompt IS NOT DISTINCT FROM $4 AND skill_inputs = $5::jsonb RETURNING id`;
+
 const SET_CONVERSATION = `UPDATE routine SET conversation = $2 WHERE id = $1`;
 
 const GET = `SELECT ${COLUMNS} FROM routine rt WHERE rt.id = $1`;
@@ -142,18 +145,7 @@ export function sqlRoutines(sql: Sql): RoutineStore {
       ]);
       return rows.length > 0;
     },
-    setGrants: async (id, grants, previous, at) => {
-      const { rows } = await sql.query(SET_GRANTS, [
-        id,
-        JSON.stringify(grants),
-        JSON.stringify(previous),
-        at,
-      ]);
-      return rows.length > 0;
-    },
-    setConversation: async (id, conversation) => {
-      await sql.query(SET_CONVERSATION, [id, conversation]);
-    },
+    ...sqlRoutineEdits(sql),
     ...sqlRoutineRuns(sql),
   };
 }
@@ -187,6 +179,35 @@ function sqlRoutineRuns(sql: Sql): Pick<RoutineStore, "addRun" | "waiting" | "ru
         RoutineRun,
         (await sql.query(RUNS, [id, limit, pattern, from ?? null, to ?? null])).rows,
       );
+    },
+  };
+}
+
+function sqlRoutineEdits(
+  sql: Sql,
+): Pick<RoutineStore, "setGrants" | "setText" | "setConversation"> {
+  return {
+    setGrants: async (id, grants, previous, at) => {
+      const { rows } = await sql.query(SET_GRANTS, [
+        id,
+        JSON.stringify(grants),
+        JSON.stringify(previous),
+        at,
+      ]);
+      return rows.length > 0;
+    },
+    setText: async (id, { prompt, skillInputs }, previous) => {
+      const { rows } = await sql.query(SET_TEXT, [
+        id,
+        prompt,
+        JSON.stringify(skillInputs),
+        previous.prompt,
+        JSON.stringify(previous.skillInputs),
+      ]);
+      return rows.length > 0;
+    },
+    setConversation: async (id, conversation) => {
+      await sql.query(SET_CONVERSATION, [id, conversation]);
     },
   };
 }

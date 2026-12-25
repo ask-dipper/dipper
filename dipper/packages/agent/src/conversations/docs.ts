@@ -134,7 +134,6 @@ const Page = Type.Object({
   workbook: Type.Optional(
     Type.Object({ app: Type.String(), revision: Type.Integer(), pending: Type.Boolean() }),
   ),
-  scope: Type.Optional(Type.Array(Type.String())),
   /** The page context as the AI model reads it. */
   text: Type.String(),
 });
