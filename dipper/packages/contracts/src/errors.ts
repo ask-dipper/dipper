@@ -18,7 +18,9 @@ export type ErrorCode =
   /** The app was archived, and the caller could see it before. Restoring it brings it back. */
   | "archived"
   /** Someone changed the thing since the caller read it, or two changes collide. Read it again. */
-  | "conflict";
+  | "conflict"
+  /** A change in another tool may or may not have happened. Someone has to look before trying again. */
+  | "unsure";
 
 /** An expected failure. The command layer turns it into a failure envelope. */
 export class CommandError extends Error {

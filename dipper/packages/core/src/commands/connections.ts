@@ -1,28 +1,31 @@
-// connection.* (concept/connections.md): the outside APIs functions can read, whose keys developers
+// connection.* (concept/connections.md): the outside APIs functions can reach, whose keys developers
 // and admins save. A key is typed in Settings or at a terminal, so it never passes through a model,
 // and no command gives it back.
 import Type from "typebox";
 import { mayRun } from "../calls/command.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { savedProblem } from "../connections/rules.ts";
+import { SAVERS, savedProblem } from "../connections/rules.ts";
 import {
+  ApiAnswer,
+  ApiRequest,
   BEARER,
   ConnectionChanged,
   ConnectionFields,
   ConnectionId,
   ConnectionList,
-  ReadAnswer,
-  ReadRequest,
+  ConnectionUsers,
+  Held,
+  OutsideChange,
+  type Connection,
 } from "../connections/schema.ts";
 import type { Connections } from "../connections/service.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
+import { checkAudience } from "../library/audience.ts";
 import { workspaceFunctions } from "../functions/shared.ts";
 import { connectionsIn } from "../functions/source.ts";
 import { needsWebServer } from "../kept.ts";
 import { credentialAllowsWrite, maskFor, signedIn } from "../surface.ts";
-import { MANAGERS } from "./access-change.ts";
 
-const SAVERS = { ...MANAGERS, mcp: false } as const;
 const IN_PERSON = { mcp: false, agent: false, webSession: true } as const;
 
 function live(context: Context): Connections {
@@ -46,9 +49,9 @@ function savedInPerson(context: Context): Connections {
 const connectionList = defineCommand({
   name: "connection.list",
   description:
-    "Lists the outside APIs that functions can read: each one's address, the paths where a POST only reads, who saved it, and the functions that use it. Never its key.",
+    "Lists the outside APIs that functions can reach: each one's address, whether it can make changes and who may use it then, the paths where a POST only reads, who saved it, and the functions that use it. Never its key.",
   guidance:
-    "Read this before you write a function that reads from another tool. When the tool isn't listed, a developer or an admin saves its key in [API settings](/settings/api). Never take a key in a message.",
+    "Read this before you write a function that reads from another tool or changes something there. When the tool isn't listed, a developer or an admin saves its key in [API settings](/settings/api). Never take a key in a message.",
   input: Type.Object({}, { additionalProperties: false }),
   output: ConnectionList,
   effects: "read",
@@ -73,14 +76,44 @@ const connectionList = defineCommand({
   },
 });
 
+/** A key saved for reading never comes to make changes, nor the other way round. */
+function checkKind(
+  id: string,
+  {
+    before,
+    unreadable,
+    changes,
+  }: {
+    readonly before: Connection | undefined;
+    readonly unreadable: boolean;
+    readonly changes: boolean;
+  },
+): void {
+  // One that can't be opened no longer says which it was.
+  const switches =
+    before === undefined ? unreadable && changes : (before.changes ?? false) !== changes;
+  if (switches) {
+    throw new CommandError(
+      "conflict",
+      `${id} ${before?.changes === true ? "makes changes" : "only reads"}, and a connection never switches. Save another one with an ID of its own, such as ${id}-${changes ? "changes" : "reads"}, or remove ${id} first.`,
+    );
+  }
+}
+
 const connectionSave = defineCommand({
   name: "connection.save",
   description:
-    "Saves an outside API's address and key, so published functions can read from it with dipper.http. The key only ever reads: Dipper refuses anything that could make a change. Use a key that is read-only in the tool itself too. Nobody can read it again.",
+    "Saves an outside API's address and key, so published functions can use it with dipper.http. The key only ever reads, and Dipper refuses anything that could make a change, unless you save it with changes: true. Which of the two it is never switches, so save another connection, with a key of its own, for the other. Nobody can read a key again.",
   input: Type.Object(
     {
       connection: ConnectionId,
       ...ConnectionFields,
+      changes: Type.Optional(
+        Type.Boolean({
+          description:
+            "Set it for a key that makes changes. Only developers, admins, and the people and groups an admin names with connection.share can then run the functions that use it.",
+        }),
+      ),
       key: Type.String({ pattern: "^[\\x21-\\x7e]+$", minLength: 8, maxLength: 8000 }),
       replace: Type.Optional(
         Type.Boolean({ description: "Set it to change a connection that is already saved." }),
@@ -93,7 +126,7 @@ const connectionSave = defineCommand({
   ...SAVERS,
   ...IN_PERSON,
   run: async (
-    { connection: id, title, url, header = BEARER, reads = [], key, replace },
+    { connection: id, title, url, header = BEARER, reads = [], changes = false, key, replace },
     context,
   ) => {
     const connections = savedInPerson(context);
@@ -109,8 +142,13 @@ const connectionSave = defineCommand({
         `There already is a connection ${id}. Pick another ID, or pass replace: true to change it.`,
       );
     }
+    const before = saved.connections.find((each) => each.id === id);
+    checkKind(id, { before, unreadable: saved.unreadable.includes(id), changes });
+    const kind: Pick<Connection, "changes" | "users"> = changes
+      ? { changes, ...(before?.users === undefined ? {} : { users: before.users }) }
+      : {};
     const by = { savedBy: context.person.email, savedAt: context.now().toISOString() };
-    await connections.save({ id, title, url, header, reads, ...by }, key);
+    await connections.save({ id, title, url, header, reads, ...kind, ...by }, key);
     return { result: { connection: id } };
   },
 });
@@ -151,7 +189,7 @@ function checkReader(context: Context, id: string): void {
       "forbidden",
       inChat
         ? "Only a developer or an admin can look at what an outside API returns. Anyone can run the published functions that read from it."
-        : "Only a published function run with function.run reads from an outside API. Save the code as a function first, and run it by itself, not from a script.",
+        : "Only a published function run with function.run reaches an outside API. Save the code as a function first, and run it by itself, not from a script.",
     );
   }
 }
@@ -160,7 +198,7 @@ function checkReader(context: Context, id: string): void {
 const SHOWN = 20_000;
 
 /** What the chat is given of an answer. A cut can leave half an email address, so it comes last. */
-async function shownIn(context: Context, answer: ReadAnswer): Promise<ReadAnswer> {
+async function shownIn(context: Context, answer: ApiAnswer): Promise<ApiAnswer> {
   if (context.surface.name !== "chat") {
     return answer;
   }
@@ -174,22 +212,83 @@ async function shownIn(context: Context, answer: ReadAnswer): Promise<ReadAnswer
       };
 }
 
-const connectionRead = defineCommand({
-  name: "connection.read",
+const connectionRequest = defineCommand({
+  name: "connection.request",
   description:
-    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text. Saves nothing.",
+    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text. Saves nothing. A request that could change something is only for a function, and waits until it has ended.",
   guidance:
     "Use when a developer or an admin wants to see what another tool holds or what its answers look like, such as their email lists. Ask for a small page. Its numbers aren't governed, so say they come from the tool. For an answer that takes many requests or a calculation, or one people will want again, write a function.",
   example: { connection: "klaviyo", path: "/campaigns", params: { "page[size]": 10 } },
-  input: ReadRequest,
-  output: ReadAnswer,
+  input: ApiRequest,
+  output: Type.Union([ApiAnswer, Held]),
   effects: "read",
   role: "viewer",
   mcp: false,
-  run: async (request, context) => {
+  run: async (request, context): Promise<{ result: ApiAnswer | Held }> => {
     checkReader(context, request.connection);
     const answer = await live(context).read(request, context.signal);
-    return { result: await shownIn(context, answer) };
+    if (answer !== undefined) {
+      return { result: await shownIn(context, answer) };
+    }
+    if (context.holdChange === undefined) {
+      throw new CommandError(
+        "forbidden",
+        "That could change something in the other tool, which only a function does, with function.apply.",
+      );
+    }
+    context.holdChange(request);
+    return { result: { held: true } };
+  },
+});
+
+const connectionShare = defineCommand({
+  name: "connection.share",
+  description:
+    "Sets which people and groups may run the functions that make changes through a connection, beside developers and admins, who always may. For admins. Replaces whoever was named before, and holds from the next run, so a routine of someone left out stops making changes.",
+  input: Type.Object(
+    { connection: ConnectionId, ...ConnectionUsers },
+    { additionalProperties: false },
+  ),
+  output: ConnectionChanged,
+  effects: "write",
+  role: "viewer",
+  admin: true,
+  mcp: false,
+  run: async ({ connection: id, people, groups }, context) => {
+    const connections = live(context);
+    if ((await connections.get(id))?.changes !== true) {
+      throw new CommandError(
+        "invalid_input",
+        `${id} isn't a connection that makes changes. Anyone who can run a function may read through one.`,
+      );
+    }
+    const checked = await checkAudience(context, { people, groups, workspace: false });
+    await connections.share(id, { people: checked.people, groups: checked.groups });
+    return { result: { connection: id } };
+  },
+});
+
+const connectionChanges = defineCommand({
+  name: "connection.changes",
+  description:
+    "Lists what functions changed in other tools, the newest first: when, as whom, which function, what was sent, and what the tool answered. One that is unsure was sent and never answered, so it may or may not have happened.",
+  guidance:
+    "Use when someone asks what Dipper changed in another tool, or whether a change went through.",
+  input: Type.Object(
+    {
+      connection: Type.Optional(ConnectionId),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({ changes: Type.Array(OutsideChange) }),
+  effects: "read",
+  role: "developer",
+  orAdmin: true,
+  mcp: "developer",
+  run: async ({ connection, limit = 50 }, context) => {
+    const store = required(context.outsideChanges, "Dipper has nowhere to record changes here.");
+    return { result: { changes: await store.list({ connection, limit }) } };
   },
 });
 
@@ -197,5 +296,7 @@ export const connectionCommands = [
   connectionList,
   connectionSave,
   connectionRemove,
-  connectionRead,
+  connectionShare,
+  connectionRequest,
+  connectionChanges,
 ] as const;

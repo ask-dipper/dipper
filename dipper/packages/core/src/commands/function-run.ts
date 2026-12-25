@@ -1,0 +1,122 @@
+// Runs a function for function.run and function.apply: which connections it may use, the commands
+// that answer its reads, and the changes it asked other tools for, which wait until it has ended
+// (concept/connections.md#making-changes).
+import type { Context } from "../command.ts";
+import { finder } from "../apps/functions.ts";
+import { mayRun, type Envelope } from "../calls/command.ts";
+import { proposed } from "../connections/propose.ts";
+import { mayUse } from "../connections/rules.ts";
+import type { ApiRequest, Connection } from "../connections/schema.ts";
+import { CODE_PUBLISHERS } from "../drafts/authored.ts";
+import { CommandError } from "../errors.ts";
+import { runFunction } from "../functions/run.ts";
+import type { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
+import { appOf, type Bundle } from "../functions/shared.ts";
+import type { Talk } from "../sandbox/converse.ts";
+
+export type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
+
+/**
+ * Refuses a run that would reach an outside API with code nobody published. An app's own function
+ * is published by whoever edits the app, so only one everyone shares may, which a developer or an
+ * admin has read. They may try a draft first.
+ */
+function checkPublished({ person }: Context, name: string, bundle: Bundle): void {
+  if (bundle.connections.length === 0) {
+    return;
+  }
+  const own = Object.keys(bundle.sources).find((each) => appOf(each) !== undefined);
+  if (own !== undefined) {
+    throw new CommandError(
+      "forbidden",
+      `${own} is an app's own function, which can't reach an outside API. Save it for everyone with function.draft first.`,
+    );
+  }
+  const [draft] = bundle.drafts;
+  if (draft !== undefined && !mayRun(person, CODE_PUBLISHERS)) {
+    throw new CommandError(
+      "forbidden",
+      `${name} reaches an outside API, so until ${draft} is published only a developer or an admin can run it.`,
+    );
+  }
+}
+
+/** The connections it names that can make changes. Refuses someone who may not use one of them. */
+async function changersOf(context: Context, name: string, bundle: Bundle): Promise<Connection[]> {
+  const named = await Promise.all(
+    bundle.connections.map(async (id) => context.connections?.get(id)),
+  );
+  const found = named
+    .filter((each) => each !== undefined)
+    .filter(({ changes }) => changes === true);
+  const kept = found.find((each) => !mayUse(each, context.person));
+  if (kept !== undefined) {
+    throw new CommandError(
+      "forbidden",
+      `${name} can change things in ${kept.title}, so only developers, admins and the people an admin named for ${kept.id} can run it. Ask an admin to add you with connection.share.`,
+    );
+  }
+  return found;
+}
+
+/** Runs the reads a function makes, as the person, and keeps the changes it asks for. */
+function readerFor(
+  run: RunCommand,
+  context: Context,
+  { name, bundle, hold }: RunOf & { readonly hold: (request: ApiRequest) => void },
+): Talk["call"] {
+  const within = context.surface;
+  const { connections } = bundle;
+  // Its run would wait for a place the script itself holds.
+  if (within.name === "sandbox") {
+    throw new CommandError(
+      "invalid_input",
+      connections.length > 0
+        ? `${name} reaches an outside API, so run it by itself with function.run, not from a script.`
+        : `${name} reads through commands, so a script calls it directly: dipper.function("${name}")(...).`,
+    );
+  }
+  const surface = { name: "sandbox", within, readOnly: true, connections } as const;
+  return async (command, input, { signal }) =>
+    run(command, input, { ...context, surface, signal, holdChange: hold });
+}
+
+interface RunOf {
+  readonly name: string;
+  readonly bundle: Bundle;
+}
+
+interface Holding {
+  readonly result: FunctionResult;
+  readonly asOf: string | null;
+  readonly tablesAsOf: string | null;
+  /** The changes it asked for, in order. None was sent. */
+  readonly held: readonly ApiRequest[];
+}
+
+/** Runs the function and gives its result, with what it would change in other tools. */
+export async function runHolding(
+  run: RunCommand,
+  context: Context,
+  input: FunctionRunInput,
+): Promise<Holding> {
+  const held: ApiRequest[] = [];
+  let changing: readonly Connection[] = [];
+  const { result, asOf, tablesAsOf, sources } = await runFunction(context, input, {
+    find: finder(context, input.draft ?? false),
+    readsFor: async (name, bundle) => {
+      checkPublished(context, name, bundle);
+      changing = await changersOf(context, name, bundle);
+      const hold = (request: ApiRequest) => {
+        held.push(request);
+      };
+      return readerFor(run, context, { name, bundle, hold });
+    },
+  });
+  return {
+    result: changing.length > 0 ? { ...result, changes: proposed(held, sources) } : result,
+    asOf,
+    tablesAsOf,
+    held,
+  };
+}

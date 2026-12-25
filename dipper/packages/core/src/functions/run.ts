@@ -45,6 +45,15 @@ export async function checkFunction(
   return finished.done.error ?? answered(finished).problem ?? undefined;
 }
 
+interface Ran {
+  readonly result: FunctionResult;
+  readonly asOf: string | null;
+  /** How current the tables it was given are, whatever else it read. */
+  readonly tablesAsOf: string | null;
+  /** The source of it and of each function it uses, by name. */
+  readonly sources: Bundle["sources"];
+}
+
 /**
  * Runs the function. `find` looks up it and each one it uses, an app's own among them. `readsFor`
  * answers the commands of one that reads through them.
@@ -55,8 +64,11 @@ export async function runFunction(
   {
     find,
     readsFor,
-  }: { readonly find: Find; readonly readsFor: (name: string, bundle: Bundle) => Talk["call"] },
-): Promise<{ result: FunctionResult; asOf: string | null }> {
+  }: {
+    readonly find: Find;
+    readonly readsFor: (name: string, bundle: Bundle) => Promise<Talk["call"]>;
+  },
+): Promise<Ran> {
   // Refused before any table is read.
   const sandbox = sandboxOf(context);
   const found = await find(name);
@@ -65,12 +77,14 @@ export async function runFunction(
     throw new CommandError("invalid_input", `${name} can't take that. ${wrong}`);
   }
   const bundle = await wholeBundle(find, found);
+  const call = bundle.reads ? await readsFor(name, bundle) : undefined;
   // One deadline for every table, rather than one each.
   const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
   const given = { name, tables: input.sent, params };
-  const { returned, ms } = bundle.reads
-    ? await reading({ context, sandbox, bundle, given, call: readsFor(name, bundle) })
-    : await calculated(context, bundle, given);
+  const { returned, ms } =
+    call === undefined
+      ? await calculated(context, bundle, given)
+      : await reading({ context, sandbox, bundle, given, call });
   return {
     result: {
       ...resultOf(returned, input),
@@ -80,6 +94,8 @@ export async function runFunction(
     },
     // What a function reads for itself has no known time.
     asOf: bundle.reads ? null : input.asOf,
+    tablesAsOf: input.asOf,
+    sources: bundle.sources,
   };
 }
 

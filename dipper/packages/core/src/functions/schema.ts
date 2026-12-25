@@ -67,6 +67,22 @@ export type FunctionRunInput = Static<typeof FunctionRunInput>;
 /** Beside anything an AI model wrote part of, wherever it is shown. */
 export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
 
+/** What a function would change in other tools. None of it has happened (concept/connections.md#making-changes). */
+export const Proposed = Type.Object(
+  {
+    requests: Type.Array(Type.String(), {
+      description: "Each change it asked for, in order. None was made.",
+    }),
+    code: Type.String({
+      description:
+        "Names the function's code as it ran, for function.apply. It differs once any of it changes.",
+    }),
+    seen: Type.String({ description: "Names exactly this list, for function.apply." }),
+  },
+  strict,
+);
+export type Proposed = Static<typeof Proposed>;
+
 /** What function.run and ai.ask return. It is worked out from governed rows, and not governed itself. */
 export const FunctionResult = Type.Object(
   {
@@ -80,6 +96,7 @@ export const FunctionResult = Type.Object(
       description: "Whatever it returned that isn't a table, by name.",
     }),
     tables: Type.Record(Type.String(), QueryResult),
+    changes: Type.Optional(Proposed),
     ms: Type.Integer({ minimum: 0 }),
   },
   strict,

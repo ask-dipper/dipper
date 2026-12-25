@@ -1,7 +1,10 @@
-// What a reading connection refuses before anything is sent (concept/connections.md#what-a-reading-key-can-do).
+// What a connection refuses before anything is sent, and which requests it holds as changes
+// (concept/connections.md#what-a-reading-key-can-do).
 import { describe, expect, it } from "bun:test";
-import { checkedAddress, savedProblem } from "./rules.ts";
-import type { Connection, ReadRequest } from "./schema.ts";
+import { checkedRequest, mayUse, savedProblem } from "./rules.ts";
+import { findPerson } from "../access/access.ts";
+import { ACCESS } from "../test/client-repo.ts";
+import type { ApiRequest, Connection } from "./schema.ts";
 
 const MAIL: Connection = {
   id: "mail",
@@ -13,9 +16,9 @@ const MAIL: Connection = {
   savedAt: "2026-12-25T21:00:00.000Z",
 };
 
-const asked = (request: Omit<ReadRequest, "connection">): string => {
+const asked = (request: Omit<ApiRequest, "connection">): string => {
   try {
-    return checkedAddress(MAIL, { connection: "mail", ...request }).href;
+    return checkedRequest(MAIL, { connection: "mail", ...request }).at.href;
   } catch (error) {
     return error instanceof Error ? error.message : "It failed.";
   }
@@ -102,4 +105,39 @@ it("says what is wrong with an address or a header as someone saves them", () =>
   expect(savedProblem({ url: `${url}?a=1`, header })).toContain("?");
   expect(savedProblem({ url: "https://me:pw@api.mail.example", header })).toContain("password");
   expect(savedProblem({ url, header: "Cookie: {key}" })).toContain("Cookie");
+});
+
+describe("a connection that makes changes", () => {
+  const ads: Connection = { ...MAIL, id: "ads", changes: true };
+  const change = (request: Omit<ApiRequest, "connection">): boolean =>
+    checkedRequest(ads, { connection: "ads", ...request }).change;
+
+  it("tells what could change something from what only reads", () => {
+    expect(change({ path: "/c" })).toBe(false);
+    expect(change({ method: "POST", path: "/reports/search", json: { days: 7 } })).toBe(false);
+    expect(change({ method: "POST", path: "/c" })).toBe(true);
+    expect(change({ method: "DELETE", path: "/c" })).toBe(true);
+    expect(change({ method: "POST", path: "/graphql", json: { query: "mutation { a }" } })).toBe(
+      true,
+    );
+  });
+
+  it("still refuses an address outside its own, and a request that hides what it does", () => {
+    expect(() => change({ method: "PATCH", path: "/../v2/c" })).toThrow("reaches only");
+    expect(() => change({ path: "/c", params: { method: "delete" } })).toThrow("another method");
+    expect(() => change({ path: "/c", headers: { "X-HTTP-Method": "PUT" } })).toThrow("header");
+  });
+
+  it("is for developers and admins, and the people and groups an admin named", () => {
+    const may = (name: string, users?: Connection["users"]): boolean =>
+      mayUse(
+        { changes: true, ...(users === undefined ? {} : { users }) },
+        findPerson(ACCESS, `${name}@acme.com`),
+      );
+    expect([may("omar"), may("maya"), may("ana"), may("li")]).toEqual([true, true, false, false]);
+    expect(may("ana", { people: ["ana@acme.com"], groups: [] })).toBe(true);
+    expect(may("ana", { people: [], groups: ["marketing"] })).toBe(true);
+    expect(may("li", { people: ["ana@acme.com"], groups: ["marketing"] })).toBe(false);
+    expect(mayUse({}, findPerson(ACCESS, "sam@acme.com"))).toBe(true);
+  });
 });

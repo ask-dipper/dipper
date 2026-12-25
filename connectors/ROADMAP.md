@@ -6,8 +6,8 @@ A reliable, reusable set of data pipelines for common direct-to-consumer (D2C)
 sources. It runs in Docker on one server per brand and uses open-source tools,
 so a brand pays only for compute and, if it chooses Snowflake, warehouse usage.
 
-The toolkit is how data gets into Dipper, and later how it gets out to other
-tools ([Phase 7](#phase-7-reverse-etl-paused)). It loads each source, cleans it
+The toolkit is how data gets into Dipper. Dipper itself sends data out to other
+tools ([0109](docs/adrs/0109-leave-sending-data-out-to-dipper.md)). The toolkit loads each source, cleans it
 into staging models, schedules the work and checks its quality. It does not build metrics, dashboards or
 business-question marts
 ([ADR 0039](docs/adrs/0039-focus-the-toolkit-on-source-pipelines.md)). Each
@@ -23,7 +23,6 @@ toolkit version and holds its own configuration and custom models
 | Orchestration | Dagster | [0012](docs/adrs/0012-orchestrate-assets-with-dagster.md) |
 | Transformation | dbt Core | [0013](docs/adrs/0013-transform-data-with-dbt-core.md), [0037](docs/adrs/0037-build-marts-in-place-in-the-serving-warehouse.md) |
 | Data quality | Elementary (open source) | [0033](docs/adrs/0033-check-data-quality-with-elementary.md) |
-| Reverse ETL | dlt custom destinations | [0035](docs/adrs/0035-send-data-to-operational-tools-with-dlt.md) |
 | Secrets | Environment files; no secret manager in the repo | [0032](docs/adrs/0032-read-secrets-from-environment-files.md) |
 | Releases | Pinned toolkit versions, one client upgrade at a time | [0036](docs/adrs/0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md) |
 
@@ -48,8 +47,8 @@ or dashboards (ADR 0039).
   local results never prove one
   ([ADR 0028](docs/adrs/0028-develop-locally-before-shared-snowflake-release.md)).
 - **Paused, not dropped:** the rest of Phase 3 (Snowflake credentials in the
-  containers and remaining warehouse acceptance), Phase 4 (server deployment),
-  Phase 5 (Elementary) and Phase 7 (reverse ETL).
+  containers and remaining warehouse acceptance), Phase 4 (server deployment)
+  and Phase 5 (Elementary).
 - **Kept open:** `client.yaml`, the client repository split and the choice of
   DuckLake, MotherDuck or Snowflake stay as built, so later phases need no rework.
 
@@ -131,18 +130,6 @@ report.
 
 **Done when** each source is staged, passes its tests on the serving warehouses
 and is switched on for at least one client.
-
-### Phase 7: Reverse ETL (paused)
-
-Sends modeled data to the tools people work in, such as churn scores to an email
-tool. It completes the job Dipper is for: bring data in, shape it, send it out.
-
-- dlt custom destinations run as Dagster assets, with dry-run mode and recorded
-  API responses for offline tests.
-- First syncs: Klaviyo profile properties and segments, then Meta conversions.
-
-**Done when** a Klaviyo sync for a client runs on schedule, repeats without
-duplicates, and its dry run matches its real run.
 
 ## Not planned
 

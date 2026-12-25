@@ -106,7 +106,7 @@ function summariesPass(setting: Setting): Pass {
           // An admin may turn chat off while a long pass runs.
           const summaryWriter = (await services.agent?.())?.summaryWriter;
           const context =
-            summaryWriter === undefined ? undefined : await ownerContext(config, owner, stores);
+            summaryWriter === undefined ? undefined : await ownerContext(config, owner, { stores });
           return context && { ...context, now, summaryWriter };
         },
         now,

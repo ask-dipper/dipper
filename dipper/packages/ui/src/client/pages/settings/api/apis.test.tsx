@@ -58,10 +58,35 @@ it("adds an API with a name of its own and the usual header", async () => {
       url: "https://api.klaviyo.example/v1",
       header: "Authorization: Bearer {key}",
       reads: ["/reports/search", "/graphql"],
+      changes: false,
       key: KEY,
       replace: false,
     },
   ]);
+});
+
+it("adds one that makes changes, with a key of its own, and never switches it", async () => {
+  const saved = open();
+  await press("Add API");
+  expect(screen.getByText(/Make a read-only key/u)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(/Making changes/u));
+  expect(screen.getByText(/a key in the tool that can do only this job/u)).toBeTruthy();
+  await type("Name", "Google Ads");
+  await type("Address", "https://ads.example/v1");
+  await type("Key", KEY);
+  fireEvent.submit(screen.getByLabelText("Key"));
+  expect(await screen.findByText("Google Ads saved.")).toBeTruthy();
+  expect(saved).toMatchObject([{ connection: "google-ads", changes: true }]);
+  await choose("More for Meta Ads", "Edit or replace key…");
+  expect(await screen.findByLabelText("Key")).toBeTruthy();
+  expect(screen.queryByText("What the key is for")).toBeNull();
+});
+
+it("says who may use one that makes changes", async () => {
+  open();
+  expect(
+    await screen.findByText(/Makes changes, for developers, admins and 1 named by an admin/u),
+  ).toBeTruthy();
 });
 
 it("changes a saved one only with its key, and keeps the ID functions use", async () => {
@@ -80,7 +105,7 @@ it("changes a saved one only with its key, and keeps the ID functions use", asyn
 it("says which functions a removed key stops, and which one no longer opens", async () => {
   open();
   expect(
-    await screen.findByText("a.klaviyo.com · Used by workspace.campaign_results"),
+    await screen.findByText("a.klaviyo.com · Reads · Used by workspace.campaign_results"),
   ).toBeTruthy();
   expect(screen.getByText("No longer works. The server’s secret changed.")).toBeTruthy();
   await choose("More for Klaviyo", "Remove key…");

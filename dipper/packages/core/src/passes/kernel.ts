@@ -22,9 +22,9 @@ export function kernelOf(
 ): Kernel {
   const { config, stores, services } = setting;
   const { repoDir } = config;
-  const { agent } = services;
+  const { agent, connections } = services;
   const chat = services.chat?.();
-  const contextOf = async (person: string) => ownerContext(config, person, stores);
+  const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
   return openWork({ repoDir, work: stores.work, now }, [
     alertTask(alertParts(setting, report), stores.work),
     ...(chat === undefined ? [] : chatTasks(chat)),

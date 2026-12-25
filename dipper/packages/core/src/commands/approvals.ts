@@ -1,11 +1,15 @@
 // What a publish or a remove says in the question before it runs (concept/commands.md, "The
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
+import { Value } from "typebox/value";
 import { draftSummary } from "../apps/drafts/draft.ts";
-import type { Context } from "../command.ts";
+import type { Commands, Context } from "../command.ts";
+import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
+import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
+import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
@@ -83,6 +87,44 @@ export async function removeSummary(
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
+}
+
+/**
+ * What a function would change in other tools if it ran now, for the question about changing them
+ * and for the one about a routine that will. Dipper runs it, which only holds its changes, so the
+ * list is never the AI model's word for it. Undefined for any other call.
+ */
+export async function changesShown(
+  run: Commands["run"],
+  as: Context,
+  {
+    name,
+    input,
+    alone,
+  }: { readonly name: string; readonly input: unknown; readonly alone: boolean },
+): Promise<{ readonly summary: string } | { readonly refusal: string } | undefined> {
+  const task = name.startsWith("routine.") ? fieldsOf(input).get("task") : undefined;
+  const call = Value.Check(TaskCall, task) ? callOf(task) : { command: name, input };
+  if (call.command !== APPLY || !Value.Check(ApplyInput, call.input)) {
+    return undefined;
+  }
+  if (!alone) {
+    return { refusal: `Run ${name} by itself, so the person sees each change.` };
+  }
+  try {
+    const now = await proposedNow({ run }, as, call.input);
+    if (name !== APPLY) {
+      return { summary: nowWords(now) };
+    }
+    return now.requests.length === 0
+      ? { refusal: `${call.input.name} would change nothing now.` }
+      : { summary: now.requests.join("\n") };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { refusal: error.message };
+    }
+    throw error;
+  }
 }
 
 /**

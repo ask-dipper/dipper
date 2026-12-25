@@ -1,5 +1,7 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { ChangeStore } from "../connections/changes.ts";
+import type { OutsideChange } from "../connections/schema.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { PinnedApp } from "../home/pins.ts";
@@ -93,6 +95,25 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   const before = [...(await store.list(SAM))].toSorted(([a], [b]) => a.localeCompare(b));
   await store.forget("gorgias");
   return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
+}
+
+/** Three changes in other tools, one of them answered, then the oldest forgotten. */
+export async function playChanges(store: ChangeStore): Promise<unknown> {
+  const change: Omit<OutsideChange, "id" | "at" | "connection"> = {
+    ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1" },
+    state: "unsure",
+    ...{ status: null, answer: null },
+  };
+  await store.add({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
+  await store.add({ ...change, id: "b", at: "2026-11-18T12:00:00.000Z", connection: "mail" });
+  await store.add({ ...change, id: "c", at: "2026-11-18T12:00:00.000Z", connection: "ads" });
+  await store.end("c", { state: "refused", status: 404, answer: "no such ad" });
+  return {
+    all: await store.list({ limit: 2 }),
+    ads: await store.list({ connection: "ads", limit: 10 }),
+    forgotten: await store.forget("2026-01-01T00:00:00.000Z"),
+    left: (await store.list({ limit: 10 })).map(({ id }) => id),
+  };
 }
 
 /** Sealed rows for two people and the workspace, one replaced, then removed by person and server. */

@@ -49,6 +49,10 @@ export function oneTask<C extends CallContext>({ commands, contextOf, report }: 
     look: async ({ command }) => Promise.resolve({ words: `Run ${command}`, target: "" }),
     run: async (call, { person }) => {
       const reply = await commands.run(call.command, call.input, await contextOf(person));
+      if (!reply.ok && reply.error.code === "unsure") {
+        // The work then ends as unknown, so nobody repeats it and an admin hears of it.
+        throw new Error(reply.error.message);
+      }
       const result: OneResult = reply.ok
         ? { text: report(call, reply.result) }
         : { error: reply.error.message, fatal: FATAL.has(reply.error.code) };

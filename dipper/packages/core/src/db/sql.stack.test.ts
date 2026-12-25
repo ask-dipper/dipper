@@ -12,11 +12,13 @@ import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
+import { memoryChanges, sqlChanges } from "../connections/changes.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
   playDesks,
   playChoices,
+  playChanges,
   playMcpChoices,
   playKeychain,
   playPins,
@@ -114,6 +116,19 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
     await playMcpChoices(memoryMcpChoices()),
   );
   expect(await playKeychain(sqlKeychain(sql))).toEqual(await playKeychain(memoryKeychain()));
+});
+
+it("keeps what functions changed in other tools as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE outside_change");
+  const kept = await playChanges(sqlChanges(sql));
+  expect(kept).toEqual(await playChanges(memoryChanges()));
+  expect(kept).toMatchObject({
+    all: [{ id: "c", state: "refused", status: 404 }, { id: "b" }],
+    ads: [{ id: "c" }, { id: "a" }],
+    forgotten: 1,
+    left: ["c", "b"],
+  });
 });
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {

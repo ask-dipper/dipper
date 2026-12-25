@@ -10,6 +10,7 @@ import { SourceIcon } from "../../components/source-icon.tsx";
 import type { McpServerFields } from "../../stack-api.ts";
 import type { McpApi } from "./mcp-changes.ts";
 import { McpIcon } from "./mcp-icon.tsx";
+import { PickOne } from "./pick-one.tsx";
 
 interface DialogProps {
   readonly api: McpApi;
@@ -435,7 +436,9 @@ function ServerFields({
           set({ url });
         }}
       />
-      <SignInWay
+      <PickOne
+        legend="How people sign in"
+        ways={SIGN_INS}
         value={typed.signIn}
         onValue={(signIn) => {
           set({ signIn });
@@ -444,18 +447,28 @@ function ServerFields({
       {typed.signIn === "person" ? (
         <PersonFields typed={typed} set={set} redirectUrl={redirectUrl} />
       ) : null}
-      {typed.signIn === "key" ? (
-        <TextField
-          label="Header for the key (optional)"
-          value={typed.keyHeader}
-          placeholder="Authorization"
-          hint="Leave it empty to send the key as a bearer token, which most servers want."
-          onValue={(keyHeader) => {
-            set({ keyHeader });
-          }}
-        />
-      ) : null}
+      {typed.signIn === "key" ? <KeyHeader typed={typed} set={set} /> : null}
     </div>
+  );
+}
+
+function KeyHeader({
+  typed,
+  set,
+}: {
+  readonly typed: Typed;
+  readonly set: (change: Partial<Typed>) => void;
+}): ReactNode {
+  return (
+    <TextField
+      label="Header for the key (optional)"
+      value={typed.keyHeader}
+      placeholder="Authorization"
+      hint="Leave it empty to send the key as a bearer token, which most servers want."
+      onValue={(keyHeader) => {
+        set({ keyHeader });
+      }}
+    />
   );
 }
 
@@ -488,38 +501,6 @@ function PersonFields({
         }}
       />
     </>
-  );
-}
-
-function SignInWay({
-  value,
-  onValue,
-}: {
-  readonly value: McpSignIn;
-  readonly onValue: (value: McpSignIn) => void;
-}): ReactNode {
-  const name = useId();
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1.5 text-label font-medium">How people sign in</legend>
-      {SIGN_INS.map((way) => (
-        <label key={way.value} className="flex cursor-pointer items-start gap-2.5 text-label">
-          <input
-            type="radio"
-            name={name}
-            className="mt-0.5 size-4 shrink-0"
-            checked={value === way.value}
-            onChange={() => {
-              onValue(way.value);
-            }}
-          />
-          <span className="flex flex-col">
-            {way.label}
-            <span className={HINT}>{way.about}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }
 

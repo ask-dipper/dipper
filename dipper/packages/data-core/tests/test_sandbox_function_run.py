@@ -215,10 +215,10 @@ def test_a_function_reads_an_outside_api_through_dipper(tmp_path: Path) -> None:
     params: JsonValue = {"size": 2, "status": ["sent", "live"]}
     page: dict[str, JsonValue] = {"connection": "mail", "method": "GET", "params": params}
     assert [Call.model_validate_json(line) for line in asked] == [
-        Call(call="connection.read", input={**page, "path": "/campaigns"}),
-        Call(call="connection.read", input={**page, "path": following}),
+        Call(call="connection.request", input={**page, "path": "/campaigns"}),
+        Call(call="connection.request", input={**page, "path": following}),
         Call(
-            call="connection.read",
+            call="connection.request",
             input={
                 "connection": "mail",
                 "method": "POST",
@@ -228,3 +228,42 @@ def test_a_function_reads_an_outside_api_through_dipper(tmp_path: Path) -> None:
             },
         ),
     ]
+
+
+PAUSE = """
+import dipper
+
+def run():
+    ads = dipper.http("ads")
+    told = [
+        ads.patch("/ads/1", json={"status": "PAUSED"}),
+        ads.post("/notes", json={"text": "Paused"}),
+        ads.put("/ads/2", params={"live": False}),
+        ads.delete("/ads/3"),
+    ]
+    return {"told": told}
+"""
+
+
+def test_a_change_waits_and_has_no_answer(tmp_path: Path) -> None:
+    start = {
+        "code": CODE,
+        "functions": {"workspace.pause": PAUSE},
+        "given": {"name": "workspace.pause"},
+    }
+    held = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
+    reader, writer = io.StringIO("\n".join([json.dumps(start), *[held] * 4]) + "\n"), io.StringIO()
+    run(reader, writer, tmp_path)
+    *asked, end = writer.getvalue().splitlines()
+    done = End.model_validate_json(end).done
+    assert done.error is None
+    assert done.answer is not None
+    assert Returned.model_validate_json(done.answer).values == {"told": [None] * 4}
+    sent = [Call.model_validate_json(line).input for line in asked]
+    assert [(each["method"], each["path"]) for each in sent] == [
+        ("PATCH", "/ads/1"),
+        ("POST", "/notes"),
+        ("PUT", "/ads/2"),
+        ("DELETE", "/ads/3"),
+    ]
+    assert sent[0]["json"] == {"status": "PAUSED"}

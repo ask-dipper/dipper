@@ -1,9 +1,11 @@
 // What a routine without a chat runs (concept/routines.md#a-routine-without-ai): the command its
 // task names, whether it may, and what that does beyond reading.
+import { Value } from "typebox/value";
 import { asksFirst } from "../asks.ts";
 import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { checkedCall } from "../calls/command.ts";
+import { checkedCall, resultOf } from "../calls/command.ts";
+import { APPLY, ApplyInput, applyWords, proposedNow } from "../connections/apply.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { grantTargetOf } from "./grants.ts";
 import { callOf, type TaskCall } from "./schema.ts";
@@ -11,7 +13,9 @@ import { callOf, type TaskCall } from "./schema.ts";
 /** What the task does beyond reading, such as "Pin app sales", or undefined when it only reads. */
 export function routineAction(task: TaskCall): string | undefined {
   const { command, input } = callOf(task);
-  return grantTargetOf(command, input)?.label;
+  return command === APPLY && Value.Check(ApplyInput, input)
+    ? applyWords(input)
+    : grantTargetOf(command, input)?.label;
 }
 
 /**
@@ -28,13 +32,16 @@ export function refuseOutside({ surface }: Context, task: TaskCall): void {
   }
 }
 
-/** Whether the command does its work somewhere other than a chat, and leaves routines alone. */
+/**
+ * Whether the command does its work somewhere other than a chat, and leaves routines alone. Of those
+ * that reach outside Dipper, only the one that keeps to what its owner allowed may.
+ */
 const runsAlone = (command: Command): boolean =>
   command.agent !== false &&
   command.chatOnly !== true &&
   command.agentsOnly !== true &&
   command.webSession !== true &&
-  command.effects !== "external" &&
+  (command.effects !== "external" || command.name === APPLY) &&
   !(command.name.startsWith("routine.") && command.effects !== "read");
 
 /** Refuses a task the person couldn't run themselves from here, and one that must ask each time. */
@@ -62,10 +69,26 @@ export async function checkTask(
   if (routineAction(task) === undefined && asksFirst(command, input)) {
     throw new CommandError("forbidden", `A routine can't run ${name}, which asks each time.`);
   }
+  await checkFunctionTask(context, commands, name, input);
+}
+
+/** Refuses a function that isn't there, and one whose changes aren't what its owner was shown. */
+async function checkFunctionTask(
+  context: Context,
+  commands: Commands,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<void> {
   if (name === "function.run") {
-    const found = await commands.run("function.get", { name: input["name"] }, context);
-    if (!found.ok) {
-      throw new CommandError(found.error.code, found.error.message);
+    resultOf(await commands.run("function.get", { name: input["name"] }, context));
+  }
+  if (name === APPLY && Value.Check(ApplyInput, input)) {
+    if (input.seen !== undefined) {
+      throw new CommandError(
+        "invalid_input",
+        "Leave out seen: each run of the routine has its own list. Its code and limit are what you allow.",
+      );
     }
+    await proposedNow(commands, context, input);
   }
 }
