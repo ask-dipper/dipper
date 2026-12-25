@@ -20,7 +20,7 @@ export function ActionTable({
   readonly children: ReactNode;
 }): ReactNode {
   if (empty !== undefined) {
-    return <p className="px-5 py-6 text-[13.5px] text-fg-3">{empty}</p>;
+    return <p className="px-5 py-6 text-body text-fg-3">{empty}</p>;
   }
   return (
     <div className="flex flex-col gap-2 px-3 pb-2">

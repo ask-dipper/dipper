@@ -8,10 +8,10 @@ import {
 
 import { cn } from "../../vendor/shadcn/utils.ts";
 
-export const MENU = "w-60 rounded-(--theme-radius-control) p-1.5 shadow-pop";
+export const MENU = "w-60 rounded-control p-1.5 shadow-pop";
 
 /** The look of one item in a menu. */
-export const MENU_ITEM = "gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px]";
+export const MENU_ITEM = "gap-2.5 rounded-control px-2.5 py-1.5 text-label";
 
 interface MoreMenuProps {
   readonly label: string;

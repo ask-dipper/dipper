@@ -267,7 +267,7 @@ function Tip({ thing, words, hide }: TipProps): ReactNode {
     <div className="flex min-h-0 min-w-0 flex-1 items-center gap-2">
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left text-[13px] outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left text-label outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         title={words.action}
         onClick={() => {
           if (words.doneOnPress) {
@@ -283,7 +283,7 @@ function Tip({ thing, words, hide }: TipProps): ReactNode {
           <span className="flex min-w-0 items-center gap-2 font-semibold">
             <span className="truncate">{words.title}</span>
             {isNewThing(thing, today) ? (
-              <span className="rounded-full bg-brand-tint px-1.5 text-[11px] text-brand-strong">
+              <span className="rounded-full bg-brand-tint px-1.5 text-badge text-brand-strong">
                 New
               </span>
             ) : null}
@@ -317,7 +317,7 @@ function Heading({
 }): ReactNode {
   const { show } = useDesk();
   return (
-    <div className="flex shrink-0 items-center gap-2 pr-5 text-[13px] font-medium text-fg-2">
+    <div className="flex shrink-0 items-center gap-2 pr-5 text-label font-medium text-fg-2">
       {shown?.phase === "start" ? (
         <>
           <span className="desk-tip-intro truncate">
@@ -328,7 +328,7 @@ function Heading({
           </span>
           {mark ? (
             <button
-              className="text-xs whitespace-nowrap hover:underline"
+              className="text-caption whitespace-nowrap hover:underline"
               type="button"
               onClick={() => {
                 mark("start", "hidden");
@@ -343,7 +343,7 @@ function Heading({
       )}
       <button
         type="button"
-        className="ml-auto flex shrink-0 items-center gap-1 text-[12px] hover:underline"
+        className="ml-auto flex shrink-0 items-center gap-1 text-caption hover:underline"
         onClick={() => {
           show({ kind: "news" });
         }}
@@ -410,13 +410,13 @@ export function Tips(): ReactNode {
 function TipStatus({ load }: { readonly load: ReturnType<typeof useLoad<HomeOffers>> }): ReactNode {
   if (load.state === "failed") {
     return (
-      <button type="button" className="text-sm text-fg-2 hover:underline" onClick={load.retry}>
+      <button type="button" className="text-body text-fg-2 hover:underline" onClick={load.retry}>
         Retry tips
       </button>
     );
   }
   return (
-    <p className="text-[13px] text-fg-2">
+    <p className="text-label text-fg-2">
       {load.state === "loading" ? "Loading tips…" : "You’ve caught up on tips."}
     </p>
   );

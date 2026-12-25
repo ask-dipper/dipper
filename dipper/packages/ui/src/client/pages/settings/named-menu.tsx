@@ -81,7 +81,7 @@ function Rename({ named, taken, api, onChanged, onClose }: DialogProps): ReactNo
       }}
       onClose={onClose}
     >
-      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+      <label className="flex flex-col gap-1.5 text-label font-medium">
         New name
         <Input
           className="h-9"
@@ -91,7 +91,7 @@ function Rename({ named, taken, api, onChanged, onClose }: DialogProps): ReactNo
             setTo(event.target.value.toLowerCase());
           }}
         />
-        <span className="text-[12px] font-normal text-fg-3">
+        <span className="text-caption font-normal text-fg-3">
           {to === named.name || why === undefined
             ? "Lowercase letters, digits, and underscores, starting with a letter."
             : why}

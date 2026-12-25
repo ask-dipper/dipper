@@ -45,10 +45,10 @@ function ArchivedRow(props: { app: ArchivedItem } & Omit<ArchivedProps, "archive
     <li className="flex items-center gap-3.5 px-4 py-3">
       <Tile look={app} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span data-title className="truncate text-[14px] font-semibold text-fg-2">
+        <span data-title className="truncate text-body font-semibold text-fg-2">
           {app.title}
         </span>
-        <span className="truncate text-[13px] text-fg-3">{note(app, clock)}</span>
+        <span className="truncate text-label text-fg-3">{note(app, clock)}</span>
         <Problem inline text={problem} />
       </span>
       {app.can.restore ? (
@@ -69,7 +69,7 @@ function ArchivedRow(props: { app: ArchivedItem } & Omit<ArchivedProps, "archive
 
 function Restored({ app }: { app: ArchivedItem | undefined }): ReactNode {
   return (
-    <p role="status" className="text-[13px] text-fg-2 empty:hidden">
+    <p role="status" className="text-label text-fg-2 empty:hidden">
       {app === undefined ? null : (
         <>
           Restored {app.title}.{" "}
@@ -117,13 +117,13 @@ export function Archived(props: ArchivedProps): ReactNode {
   const count = props.archived.state === "loaded" ? props.archived.value.length : undefined;
   return (
     <>
-      <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
+      <h2 className="text-title font-semibold tracking-tight text-foreground">
         Archived{" "}
         {count === undefined ? null : (
-          <span className="text-[14px] font-normal text-fg-3">{count}</span>
+          <span className="text-body font-normal text-fg-3">{count}</span>
         )}
       </h2>
-      <p className="-mt-2 text-[13px] text-fg-2">
+      <p className="-mt-2 text-label text-fg-2">
         Archived apps are hidden from everyone. Restoring one puts it back where it was.
       </p>
       <Restored app={props.restored} />

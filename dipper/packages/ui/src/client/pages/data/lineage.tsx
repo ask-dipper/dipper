@@ -11,7 +11,7 @@ import type { Step } from "./model-view.ts";
 const NAMED = 3;
 
 const CHIP =
-  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-[11px] text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-badge text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
 
 function StepName({ step }: { step: Step }): ReactNode {
   return step.href === undefined ? (
@@ -24,7 +24,7 @@ function StepName({ step }: { step: Step }): ReactNode {
 }
 
 const LISTED =
-  "rounded-sm text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
+  "rounded-chip text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** The rest of a long list, behind "+2 more". */
 function More({ lead, steps }: { lead: string; steps: readonly Step[] }): ReactNode {
@@ -34,7 +34,7 @@ function More({ lead, steps }: { lead: string; steps: readonly Step[] }): ReactN
         +{String(steps.length)} more
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={`${lead}, the rest`} className="w-80">
-        <ul className="flex max-h-72 flex-col gap-1.5 overflow-y-auto text-[13px]">
+        <ul className="flex max-h-72 flex-col gap-1.5 overflow-y-auto text-label">
           {steps.map((step) => (
             <li key={step.label} className="truncate">
               {step.href === undefined ? (
@@ -62,7 +62,7 @@ function Part({ lead, steps }: { lead: string; steps: readonly Step[] }): ReactN
   const rest = steps.slice(named.length);
   return (
     <>
-      <dt className="pt-1 text-[12px] text-fg-3">{lead}</dt>
+      <dt className="pt-1 text-caption text-fg-3">{lead}</dt>
       <dd className="flex flex-wrap gap-1">
         {named.map((step) => (
           <StepName key={step.label} step={step} />

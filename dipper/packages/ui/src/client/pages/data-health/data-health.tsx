@@ -149,10 +149,10 @@ function HealthHeading({ sample, updatedAt }: { sample: boolean; updatedAt?: num
   return (
     <header className="flex flex-col gap-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-[28px] font-bold tracking-tight text-foreground">Data health</h1>
+        <h1 className="text-display font-bold tracking-tight text-foreground">Data health</h1>
         {sample ? <Tag>Sample data</Tag> : <Updated at={updatedAt} />}
       </div>
-      <p className="text-[13.5px] text-fg-2">
+      <p className="text-body text-fg-2">
         {sample
           ? "Explore Acme’s sample runs and loads. No live sources are connected."
           : "How the loads that bring this Dipper’s data in are running."}

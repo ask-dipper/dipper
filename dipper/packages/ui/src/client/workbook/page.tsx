@@ -456,7 +456,7 @@ function SaveProblem({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm text-destructive"
+      className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-body text-destructive"
     >
       <span className="min-w-0 flex-1">
         {state.message} Copy any unsaved changes before reloading.
@@ -487,7 +487,7 @@ function OpeningGrid({
   readonly reopen: () => void;
 }) {
   return (
-    <div className="absolute inset-0 grid place-content-center gap-3 text-sm text-fg-2">
+    <div className="absolute inset-0 grid place-content-center gap-3 text-body text-fg-2">
       {failed ? (
         <>
           <span role="alert">Couldn’t open the spreadsheet.</span>
@@ -514,7 +514,7 @@ export function WorkbookPage(props: PageProps): ReactNode {
     return (
       <main className="mx-auto grid max-w-lg gap-4 p-8">
         <h2 className="font-medium">Spreadsheet unavailable</h2>
-        <p role="alert" className="text-sm text-fg-2">
+        <p role="alert" className="text-body text-fg-2">
           {problem.message}
         </p>
         <AffectedReferences items={problem.affected} />
@@ -789,7 +789,7 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
   const change = async (op: WorkbookOp) => commit(page, grid, [op]);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="flex shrink-0 items-center gap-1.5 text-sm text-fg-2" role="status">
+      <span className="flex shrink-0 items-center gap-1.5 text-body text-fg-2" role="status">
         <SaveStatus editable={editable} state={page.refreshing ? { status: "saving" } : state} />
       </span>
       {editable && editor ? <StructureButtons page={page} grid={grid} /> : null}
@@ -823,7 +823,7 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
   }
   if (sheet.kind === "sheet") {
     return sheet.locked === true ? (
-      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-caption text-fg-2">
         <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
         <span className="font-medium">Sheet locked</span>
         {page.editable ? <span>Any editor can unlock this sheet from its tab menu.</span> : null}
@@ -849,7 +849,7 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
     );
   }
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2 text-caption text-fg-2">
       <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="font-medium">Read-only</span>
       <span className="truncate">Linked to {sheet.label ?? sheet.name}</span>
@@ -873,7 +873,11 @@ function StaleSources({
           ? sheet.stale
           : undefined;
     return stale === undefined ? null : (
-      <p key={sheet.id} role="status" className="border-b bg-muted/40 px-4 py-2 text-xs text-fg-2">
+      <p
+        key={sheet.id}
+        role="status"
+        className="border-b bg-muted/40 px-4 py-2 text-caption text-fg-2"
+      >
         {sheet.name} · {stale}
       </p>
     );
@@ -953,7 +957,7 @@ function SheetSurface(props: GridProps): ReactNode {
         <SaveProblem state={state} retry={retry} reopen={reopen} />
       ) : null}
       {state.status === "saved" && (grid.unconfirmed || props.latest > revision) ? (
-        <div role="status" className="flex items-center gap-3 border-b px-4 py-2 text-sm">
+        <div role="status" className="flex items-center gap-3 border-b px-4 py-2 text-body">
           <span>
             {grid.unconfirmed
               ? "Couldn’t load the latest changes."

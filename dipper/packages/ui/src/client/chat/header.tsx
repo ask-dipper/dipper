@@ -215,7 +215,7 @@ const Recent = memo(function RecentMenu({
           "flex max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] flex-col overflow-hidden",
         )}
       >
-        <DropdownMenuLabel className="shrink-0 text-[12px] text-fg-3">
+        <DropdownMenuLabel className="shrink-0 text-caption text-fg-3">
           Your conversations
         </DropdownMenuLabel>
         <RecentList
@@ -308,8 +308,8 @@ function ApprovalItem({ mode }: { readonly mode: ApprovalMode }): ReactNode {
     <DropdownMenuRadioItem value={mode} className="items-start gap-2.5 py-2">
       <Icon aria-hidden className="mt-0.5 text-fg-2" />
       <span className="flex flex-col gap-0.5">
-        <span className="text-[13px] font-medium">{name}</span>
-        <span className="text-[12px] text-fg-3">{about}</span>
+        <span className="text-label font-medium">{name}</span>
+        <span className="text-caption text-fg-3">{about}</span>
       </span>
     </DropdownMenuRadioItem>
   );
@@ -337,7 +337,7 @@ export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl)
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cn(MENU, "w-88")}>
-        <DropdownMenuLabel className="text-[12px] text-fg-3">
+        <DropdownMenuLabel className="text-caption text-fg-3">
           Before Dipper makes a change
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -408,7 +408,7 @@ export function ChatHeader({
   );
   return (
     <header className="@container/chat-header flex h-14 shrink-0 items-center gap-1 px-4">
-      <h2 className="min-w-0 flex-1 truncate text-[18px] font-bold tracking-tight">Ask Dipper</h2>
+      <h2 className="min-w-0 flex-1 truncate text-title font-bold tracking-tight">Ask Dipper</h2>
       {copyId ? toast : null}
       {removing === undefined ? null : (
         <RemoveDialog

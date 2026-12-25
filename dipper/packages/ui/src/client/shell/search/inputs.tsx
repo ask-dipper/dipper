@@ -29,7 +29,7 @@ export function KeyHints({
   readonly moves?: boolean;
 }): ReactNode {
   return (
-    <footer className="flex items-center gap-4 border-t px-4 py-2 text-xs text-fg-3">
+    <footer className="flex items-center gap-4 border-t px-4 py-2 text-caption text-fg-3">
       {moves ? (
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
@@ -94,13 +94,13 @@ export function ActionInputs({ action, inputs, onDone }: ActionInputsProps): Rea
   const { icon: Icon } = action;
   return (
     <div>
-      <header className="flex items-center gap-2.5 px-4 pt-3 text-xs text-fg-3">
+      <header className="flex items-center gap-2.5 px-4 pt-3 text-caption text-fg-3">
         <Icon className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{action.title}</span>
         {inputs.length > 1 ? <span>{`${String(at + 1)} of ${String(inputs.length)}`}</span> : null}
       </header>
       <label className="block px-4 pt-2 pb-3">
-        <span className="block text-[13.5px] font-semibold">
+        <span className="block text-body font-semibold">
           {input.prompt}
           {input.required ? null : <span className="font-normal text-fg-3"> (optional)</span>}
         </span>
@@ -114,11 +114,11 @@ export function ActionInputs({ action, inputs, onDone }: ActionInputsProps): Rea
           }}
           onKeyDown={enter}
           aria-invalid={waiting}
-          className="mt-2 h-10 w-full bg-transparent text-[14px] outline-hidden placeholder:text-fg-3"
+          className="mt-2 h-10 w-full bg-transparent text-body outline-hidden placeholder:text-fg-3"
           placeholder="Type your answer…"
         />
         {waiting ? (
-          <span role="alert" className="block text-xs text-fg-3">
+          <span role="alert" className="block text-caption text-fg-3">
             Answer this to run it.
           </span>
         ) : null}

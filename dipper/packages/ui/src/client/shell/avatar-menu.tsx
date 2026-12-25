@@ -143,13 +143,13 @@ export function AvatarMenu({ session, api }: AvatarMenuProps): ReactNode {
         <DropdownMenuContent align="end" sideOffset={8} className={MENU}>
           <DropdownMenuLabel className="flex flex-col px-2.5 pt-1.5 pb-2">
             {name === undefined ? null : (
-              <span className="truncate text-[13.5px] font-semibold">{name}</span>
+              <span className="truncate text-body font-semibold">{name}</span>
             )}
             <span
               className={
                 name === undefined
-                  ? "truncate text-[13.5px] font-semibold"
-                  : "truncate text-[12.5px] font-normal text-fg-3"
+                  ? "truncate text-body font-semibold"
+                  : "truncate text-caption font-normal text-fg-3"
               }
             >
               {current ?? "Nobody picked"}
@@ -180,7 +180,7 @@ export function AvatarMenu({ session, api }: AvatarMenuProps): ReactNode {
       {problem === undefined ? null : (
         <p
           role="alert"
-          className="fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-control bg-bad-bg px-4 py-2 text-sm text-bad"
+          className="fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-control bg-bad-bg px-4 py-2 text-body text-bad"
         >
           {problem}
         </p>

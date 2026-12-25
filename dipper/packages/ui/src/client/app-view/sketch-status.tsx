@@ -24,7 +24,7 @@ import {
 } from "./sketch-bar.tsx";
 
 const CHIP =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-border-strong px-2.5 py-0.5 text-xs text-fg-3 hover:text-fg-2 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-caption text-fg-3 hover:text-fg-2 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
 
 /** The chip's words: the badge and its sentence, the count of placeholders left, or "Sketch". */
 function ChipWords({ badge, left }: { badge: boolean | undefined; left: number }): ReactNode {
@@ -70,7 +70,7 @@ export function SketchStatus({ edit }: SketchStatusProps): ReactNode {
         <PopoverTrigger className={CHIP} title={label?.says}>
           <ChipWords badge={label?.badge} left={placeholdersLeft(app)} />
         </PopoverTrigger>
-        <PopoverContent align="start" className="flex w-80 flex-col gap-3 p-3 text-[13px]">
+        <PopoverContent align="start" className="flex w-80 flex-col gap-3 p-3 text-label">
           {label === undefined ? null : <p className="text-fg-2">{label.says}</p>}
           <Counted app={app} gaps={gaps} />
           <Actions

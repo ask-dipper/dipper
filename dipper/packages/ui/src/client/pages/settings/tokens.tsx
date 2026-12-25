@@ -148,7 +148,7 @@ function NewTokenForm({
       }}
     >
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-48 flex-1 flex-col gap-1.5 text-[13px] font-medium">
+        <label className="flex min-w-48 flex-1 flex-col gap-1.5 text-label font-medium">
           Name
           <Input
             className="h-8"
@@ -178,7 +178,7 @@ function DaysChoice({
   readonly onChange: (days: TokenDays) => void;
 }): ReactNode {
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+    <label className="flex flex-col gap-1.5 text-label font-medium">
       Lasts
       <Choice
         label="Lasts"
@@ -200,14 +200,14 @@ function ShownOnce({ made }: { readonly made: NewToken }): ReactNode {
       aria-label="Your new token"
       className="flex flex-col gap-3 rounded-card border border-brand bg-card p-5 shadow-card"
     >
-      <p className="text-[14px] font-semibold text-foreground">
+      <p className="text-body font-semibold text-foreground">
         Copy your new token now. Dipper can&apos;t show it again.
       </p>
-      <code className="rounded-control bg-sunken px-3 py-2 font-mono text-[13px] break-all">
+      <code className="rounded-control bg-sunken px-3 py-2 font-mono text-label break-all">
         {made.token}
       </code>
-      <p className="text-[13px] text-fg-2">To connect Claude Code, run:</p>
-      <code className="rounded-control bg-sunken px-3 py-2 font-mono text-[13px] break-all">
+      <p className="text-label text-fg-2">To connect Claude Code, run:</p>
+      <code className="rounded-control bg-sunken px-3 py-2 font-mono text-label break-all">
         {command}
       </code>
     </section>

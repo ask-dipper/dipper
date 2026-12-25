@@ -145,7 +145,7 @@ function MenuChoice({
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-3" />
       <span className="flex flex-col gap-0.5">
         <span className="font-medium leading-tight text-foreground">{label}</span>
-        <span className="text-[12px] leading-snug text-fg-3">{description}</span>
+        <span className="text-caption leading-snug text-fg-3">{description}</span>
       </span>
     </DropdownMenuItem>
   );

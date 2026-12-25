@@ -61,10 +61,10 @@ function RowShell({ selected, tint, children, ...item }: RowShellProps): ReactNo
   return (
     <CommandItem
       {...item}
-      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
+      className="group relative isolate gap-3 rounded-control px-3 py-2 text-body data-[selected=true]:bg-transparent"
     >
       {selected ? (
-        <Selection group="search-row" className={cn("inset-0 -z-10 rounded-lg", tint)} />
+        <Selection group="search-row" className={cn("inset-0 -z-10 rounded-control", tint)} />
       ) : null}
       {children}
       <span className="hidden group-data-[selected=true]:inline-flex">
@@ -95,7 +95,7 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
       <span className="min-w-0 flex-1">
         <span className="block truncate">{title}</span>
         {note === undefined ? null : (
-          <span className="block truncate text-xs text-fg-3">{note}</span>
+          <span className="block truncate text-caption text-fg-3">{note}</span>
         )}
       </span>
       {keys === undefined ? null : <Kbd>{keys}</Kbd>}

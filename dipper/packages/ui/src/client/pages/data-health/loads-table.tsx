@@ -127,14 +127,14 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
   const columns = columnsOf(edits !== undefined);
   return (
     <div ref={frame} className="overflow-x-auto overflow-y-hidden">
-      <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-body">
         <colgroup>
           {columns.map(({ name, width }) => (
             <col key={name} style={{ width }} />
           ))}
         </colgroup>
         <thead>
-          <tr className="border-b text-[12px] text-fg-3">
+          <tr className="border-b text-caption text-fg-3">
             {columns.map((column) => (
               <th
                 key={column.name}
@@ -253,7 +253,7 @@ function LoadHeading({
         ) : null}
       </span>
       {load.about === undefined ? null : (
-        <span className="-mt-0.5 block text-[12.5px] leading-[18px] text-fg-3">{load.about}</span>
+        <span className="-mt-0.5 block text-caption leading-[18px] text-fg-3">{load.about}</span>
       )}
     </div>
   );

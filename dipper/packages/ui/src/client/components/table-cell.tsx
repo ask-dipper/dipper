@@ -46,7 +46,7 @@ function zeroLinePosition(zero: number): { className: string; style: CSSProperti
   const inside = zero >= 100;
   return {
     className: cn(
-      "pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong",
+      "pointer-events-none absolute -inset-y-0.5 w-px bg-line-strong",
       !inside && "-translate-x-1/2",
     ),
     style: inside ? { right: "0px" } : { left: `${String(zero)}%` },
@@ -62,14 +62,14 @@ const TRACK_BG = "color-mix(in oklab, var(--theme-text) 9%, transparent)";
  */
 function Barred({ bar, children }: { bar: Bar; children: ReactNode }): ReactNode {
   const hasFill = bar.side !== "zero" && bar.width > 0;
-  const edgeRadius = bar.side === "negative" ? "rounded-l-[2px]" : "rounded-r-[2px]";
+  const edgeRadius = bar.side === "negative" ? "rounded-l-mark" : "rounded-r-mark";
   const zeroLine = bar.zeroAxis ? zeroLinePosition(bar.zero) : undefined;
   return (
     <div className="min-w-24">
       <span>{children}</span>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-2 bottom-0.5 h-1 rounded-[2px]"
+        className="pointer-events-none absolute inset-x-2 bottom-0.5 h-1 rounded-mark"
         style={{ backgroundColor: TRACK_BG }}
       >
         {hasFill ? (

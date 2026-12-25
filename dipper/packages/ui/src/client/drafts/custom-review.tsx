@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Tag } from "../components/tag.tsx";
 
-const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
+const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
 const CHECK_ICONS: Readonly<
   Record<CustomCheckItem["status"], { readonly icon: LucideIcon; readonly tone: string }>
@@ -27,7 +27,7 @@ function ChecksSection({ checks }: { readonly checks: readonly CustomCheckItem[]
       <h3 className={HEADING}>Automated checks</h3>
       <ul className="flex flex-col gap-1.5 rounded-card border p-3">
         {checks.map((check) => (
-          <li key={check.name} className="flex items-start gap-2 text-[13px]">
+          <li key={check.name} className="flex items-start gap-2 text-label">
             <CheckIcon status={check.status} />
             <div className="min-w-0 flex-1">
               <span className="font-medium text-foreground">{check.name}: </span>
@@ -51,7 +51,7 @@ function CapabilityListRow({ label, diff }: CapRowProps): ReactNode {
     return null;
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+    <div className="flex flex-wrap items-center gap-1.5 text-caption">
       <span className="w-24 shrink-0 font-medium text-fg-2">{label}</span>
       {diff.added.map((item) => (
         <Tag key={`add-${item}`} tone="accent">
@@ -93,14 +93,14 @@ function CapabilityDiffSection({ review }: { readonly review: CustomReview }): R
       </div>
       <div className="flex flex-col gap-2 rounded-card border p-3">
         {empty ? (
-          <p className="text-[13px] text-fg-3">No extra data, storage, Python, or action grants.</p>
+          <p className="text-label text-fg-3">No extra data, storage, Python, or action grants.</p>
         ) : (
           <>
             {CAPABILITIES.map(([label, key]) => (
               <CapabilityListRow key={key} label={label} diff={capabilities[key]} />
             ))}
             {capabilities.preferences !== "unchanged" ? (
-              <div className="flex items-center gap-1.5 text-[12.5px]">
+              <div className="flex items-center gap-1.5 text-caption">
                 <span className="w-24 shrink-0 font-medium text-fg-2">Preferences</span>
                 <Tag tone={capabilities.preferences === "added" ? "accent" : "plain"}>
                   {capabilities.preferences === "added"
@@ -124,10 +124,10 @@ function MigrationsSection({ review }: { readonly review: CustomReview }): React
   return (
     <section aria-label="Table migrations" className="flex flex-col gap-2">
       <h3 className={HEADING}>Table migrations</h3>
-      <ul className="flex flex-col gap-1 rounded-card border p-3 text-[13px]">
+      <ul className="flex flex-col gap-1 rounded-card border p-3 text-label">
         {migrations.changes.map((change) => (
           <li key={`${change.kind}:${change.table}:${change.column ?? ""}`} className="text-fg-2">
-            <span className="font-mono text-[12px] text-foreground">
+            <span className="font-mono text-caption text-foreground">
               {change.column === undefined ? change.table : `${change.table}.${change.column}`}
             </span>{" "}
             — {change.detail}
@@ -150,7 +150,7 @@ function FilesSection({ review }: { readonly review: CustomReview }): ReactNode 
         {changed.map((file) => (
           <li
             key={file.path}
-            className="flex items-center justify-between gap-2 px-3 py-1.5 text-[12.5px]"
+            className="flex items-center justify-between gap-2 px-3 py-1.5 text-caption"
           >
             <span className="truncate font-mono text-foreground">{file.path}</span>
             <Tag tone="plain">{file.status}</Tag>

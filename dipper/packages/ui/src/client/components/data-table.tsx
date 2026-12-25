@@ -154,7 +154,7 @@ export function DataTable({
   return (
     // The right padding is room for a scrollbar the browser draws over the content.
     <div ref={scroller} data-fit className="h-full overflow-auto pr-3">
-      <table className="w-full caption-bottom text-sm">
+      <table className="w-full caption-bottom text-body">
         <TableColumns columns={shown} widths={widths} />
         <TableHeaders table={table} columns={shown} widths={widths} edges={edges} />
         <Rows

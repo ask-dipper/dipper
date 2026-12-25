@@ -17,7 +17,7 @@ interface MarkerListProps {
 
 const MAX_TOOLTIP_MARKERS = 3;
 
-const TITLE = "truncate font-chart-strong text-chart-tooltip-foreground text-chart-body";
+const TITLE = "truncate font-semibold text-chart-tooltip-foreground text-label";
 
 function MarkerTitle({ marker, links }: { readonly marker: ChartMarker; readonly links: boolean }) {
   const { title, href } = marker;
@@ -25,7 +25,7 @@ function MarkerTitle({ marker, links }: { readonly marker: ChartMarker; readonly
     return <div className={TITLE}>{title}</div>;
   }
   const arrow = (
-    <span aria-hidden className="ml-1.5 text-chart-caption text-chart-tooltip-muted">
+    <span aria-hidden className="ml-1.5 text-caption text-chart-tooltip-muted">
       ↗
     </span>
   );
@@ -57,15 +57,13 @@ function MarkerRow({ marker, links }: { readonly marker: ChartMarker; readonly l
           border: `1px solid ${chartCssVars.markerBorder}`,
         }}
       >
-        <span className="text-xs" style={{ color: chartCssVars.markerForeground }}>
+        <span className="text-caption" style={{ color: chartCssVars.markerForeground }}>
           {marker.icon}
         </span>
       </div>
       <div className="min-w-0 flex-1">
         <MarkerTitle links={links} marker={marker} />
-        <div className="truncate text-chart-tooltip-muted text-chart-caption">
-          {marker.description}
-        </div>
+        <div className="truncate text-chart-tooltip-muted text-caption">{marker.description}</div>
       </div>
     </div>
   );
@@ -91,13 +89,11 @@ export function MarkerList({
     <div className="space-y-2 border-chart-tooltip-border border-t pt-2">
       {own.map(row)}
       {close.length > 0 ? (
-        <div className="text-chart-tooltip-muted text-chart-caption">Nearby</div>
+        <div className="text-chart-tooltip-muted text-caption">Nearby</div>
       ) : null}
       {close.map(row)}
       {hidden > 0 ? (
-        <div className="pl-7 text-chart-tooltip-muted text-chart-caption">
-          +{String(hidden)} more...
-        </div>
+        <div className="pl-7 text-chart-tooltip-muted text-caption">+{String(hidden)} more...</div>
       ) : null}
     </div>
   );

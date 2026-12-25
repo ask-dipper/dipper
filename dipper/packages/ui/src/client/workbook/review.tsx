@@ -37,7 +37,7 @@ function display(value: Delta["before"]) {
 
 function CellChange({ change }: { readonly change: Delta }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_1rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b py-2 text-sm tabular-nums last:border-0">
+    <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_1rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b py-2 text-body tabular-nums last:border-0">
       <span className="break-all font-medium">
         {change.sheet}!{change.address}
       </span>
@@ -49,12 +49,12 @@ function CellChange({ change }: { readonly change: Delta }) {
         {change.shownAfter ?? display(change.after)}
       </span>
       {change.previousFormula !== undefined ? (
-        <code className="col-span-4 text-xs break-all text-fg-3 line-through">
+        <code className="col-span-4 text-caption break-all text-fg-3 line-through">
           {change.previousFormula}
         </code>
       ) : null}
       {change.formula !== undefined ? (
-        <code className="col-span-4 text-xs break-all text-fg-2">{change.formula}</code>
+        <code className="col-span-4 text-caption break-all text-fg-2">{change.formula}</code>
       ) : null}
     </div>
   );
@@ -64,7 +64,7 @@ export function Consumers({ output }: { readonly output: OutputInfo }): ReactNod
   const names = output.consumers.slice(0, 5);
   const more = output.consumers.length - names.length;
   return (
-    <p className="text-xs text-fg-2">
+    <p className="text-caption text-fg-2">
       {names.length > 0 ? `Used by ${names.join(", ")}` : "No formulas or apps use this range yet."}
       {more > 0 ? ` and ${String(more)} more` : ""}
     </p>
@@ -83,7 +83,7 @@ function Changes({ view, timezone }: { readonly view: DraftView; readonly timezo
           const tab = view.app?.workbook?.sheets.find((s) => s.id === output.sheetId);
           return (
             <section key={output.id} className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-body">
                 {output.protected ? (
                   <LockKeyholeIcon aria-label="Protected" className="size-3.5 text-fg-2" />
                 ) : null}
@@ -104,12 +104,12 @@ function Changes({ view, timezone }: { readonly view: DraftView; readonly timezo
           </div>
         ) : null}
         {review.total > review.changes.length ? (
-          <p className="text-xs text-fg-2">
+          <p className="text-caption text-fg-2">
             Showing the first {review.changes.length} of {review.total} changes.
           </p>
         ) : null}
         {view.changes.length > 0 ? (
-          <details className="text-xs text-fg-2">
+          <details className="text-caption text-fg-2">
             <summary className="cursor-pointer">Change history · {view.changes.length}</summary>
             {view.changes.map((line) => (
               <div key={line.id} className="mt-2">
@@ -211,7 +211,7 @@ function Review({
         {current.state === "failed" ? <p role="alert">{current.message}</p> : null}
         {current.state === "loading" ? <p role="status">Checking changes…</p> : null}
         {view ? <Changes view={view} timezone={timezone} /> : null}
-        <Problem text={problem} className="text-sm text-destructive" />
+        <Problem text={problem} className="text-body text-destructive" />
         {stale ? <Button onClick={reopen}>Reload newer draft</Button> : null}
         {view && !stale ? <Actions {...{ busy, discard, finish, view, setDiscard }} /> : null}
       </DialogContent>

@@ -38,7 +38,7 @@ export function RolePicker(props: RolePickerProps): ReactNode {
         <button
           type="button"
           aria-label={label}
-          className="flex min-h-8 w-full min-w-32 items-start justify-between gap-2 rounded-control border px-2 py-1 text-left text-[13px] hover:bg-hover"
+          className="flex min-h-8 w-full min-w-32 items-start justify-between gap-2 rounded-control border px-2 py-1 text-left text-label hover:bg-hover"
         >
           <span className="flex flex-wrap items-center gap-1">
             <span className="px-1 py-0.5 text-foreground">{ROLE_NAMES[role]}</span>
@@ -78,7 +78,7 @@ function Admin({ label, admin, onAdmin }: AdminProps): ReactNode {
           onAdmin(on === true);
         }}
       />
-      <Label htmlFor={id} className="flex-col items-start gap-0.5 text-[13px]">
+      <Label htmlFor={id} className="flex-col items-start gap-0.5 text-label">
         Admin
         <span className="leading-snug font-normal text-fg-2">
           Manages people, groups, and scopes, with any role
@@ -115,7 +115,7 @@ function Roles({ label, role, onRole }: Pick<RolePickerProps, "label" | "role" |
             className="mt-0.5"
             onFocus={stayUnpicked}
           />
-          <Label htmlFor={`${label}-${value}`} className="flex-col items-start gap-0.5 text-[13px]">
+          <Label htmlFor={`${label}-${value}`} className="flex-col items-start gap-0.5 text-label">
             {ROLE_NAMES[value]}
             <span className="leading-snug font-normal text-fg-2">{about}</span>
           </Label>

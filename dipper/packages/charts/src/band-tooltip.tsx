@@ -98,12 +98,12 @@ export function BandTooltip({
     <div
       ref={ref}
       role="tooltip"
-      className="pointer-events-none fixed z-50 w-max max-w-[min(18rem,100vw)] rounded-control bg-popover px-3 py-2 text-xs font-medium text-popover-foreground shadow-pop tabular-nums wrap-anywhere"
+      className="pointer-events-none fixed z-50 w-max max-w-[min(18rem,100vw)] rounded-control bg-popover px-3 py-2 text-caption font-medium text-popover-foreground shadow-pop tabular-nums wrap-anywhere"
     >
       <dl className="grid min-w-40 grid-cols-2 gap-x-7 gap-y-2">
         <div className="relative">
-          <dt className="text-xs font-normal text-fg-2">{fromStage}</dt>
-          <dd className="mt-0.5 text-sm font-semibold">
+          <dt className="text-caption font-normal text-fg-2">{fromStage}</dt>
+          <dd className="mt-0.5 text-body font-semibold">
             {from}
             <svg
               aria-hidden="true"
@@ -118,12 +118,12 @@ export function BandTooltip({
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-normal text-fg-2">{toStage}</dt>
-          <dd className="mt-0.5 text-sm font-semibold">{to}</dd>
+          <dt className="text-caption font-normal text-fg-2">{toStage}</dt>
+          <dd className="mt-0.5 text-body font-semibold">{to}</dd>
         </div>
         <div className="col-span-2 flex items-baseline justify-between gap-4 border-t border-line-faint pt-1.5">
           <dt className="font-normal text-fg-2 first-letter:uppercase">{unit}</dt>
-          <dd className="text-sm font-semibold tabular-nums">{count}</dd>
+          <dd className="text-body font-semibold tabular-nums">{count}</dd>
         </div>
       </dl>
     </div>,

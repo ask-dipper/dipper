@@ -53,9 +53,9 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
   const trend = byMonth !== null && byMonth.rows.length > 1;
   return (
     <div className="min-w-0 overflow-x-auto">
-      <table className="w-full text-[13px]">
+      <table className="w-full text-label">
         {total === null ? null : (
-          <thead className="text-[12.5px] text-fg-3">
+          <thead className="text-caption text-fg-3">
             <tr>
               <th scope="col" className="pb-1 text-left font-medium">
                 Metric
@@ -80,7 +80,7 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
                 <th scope="row" className="py-2 text-left align-middle font-medium text-foreground">
                   {titleOf(metric)}
                   {fewer === undefined ? null : (
-                    <span className="block text-xs font-normal text-fg-3">{fewer}</span>
+                    <span className="block text-caption font-normal text-fg-3">{fewer}</span>
                   )}
                 </th>
                 {trend ? (
@@ -93,7 +93,7 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
                   </td>
                 ) : null}
                 {total === null ? null : (
-                  <td className="py-2 pl-3 text-right align-middle text-[14px] font-semibold tabular-nums">
+                  <td className="py-2 pl-3 text-right align-middle text-body font-semibold tabular-nums">
                     {column === undefined || row === undefined
                       ? "–"
                       : formatCell(row[column.name] ?? null, column)}
@@ -115,7 +115,7 @@ function SplitBy({ dimensions, all }: { dimensions: readonly Member[]; all: read
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-[12.5px] text-fg-3">Split by</p>
+      <p className="text-caption text-fg-3">Split by</p>
       <ul className="flex flex-wrap gap-1.5">
         {dimensions.map((dimension) => {
           const fewer = fewerThan(dimension, all);
@@ -123,7 +123,7 @@ function SplitBy({ dimensions, all }: { dimensions: readonly Member[]; all: read
             <li
               key={dimension.name}
               title={dimension.name}
-              className="max-w-full rounded-chip bg-sunken px-2 py-1 text-[12.5px] leading-snug wrap-anywhere text-fg-2"
+              className="max-w-full rounded-chip bg-sunken px-2 py-1 text-caption leading-snug wrap-anywhere text-fg-2"
             >
               {titleOf(dimension)}
               {fewer === undefined ? null : <span className="text-fg-3">{` · ${fewer}`}</span>}
@@ -167,7 +167,7 @@ export function CubePreviewCard({ preview }: { readonly preview: CubePreviewResu
       ]}
     >
       {hidden === undefined ? null : (
-        <p className="text-[13px] text-pretty wrap-anywhere text-fg-2">{hidden}</p>
+        <p className="text-label text-pretty wrap-anywhere text-fg-2">{hidden}</p>
       )}
       <Metrics preview={preview} metrics={metrics} all={all} />
       <SplitBy dimensions={dimensions} all={all} />
@@ -189,7 +189,7 @@ export function CubePreviewCard({ preview }: { readonly preview: CubePreviewResu
           </More>
         )}
         <More label={`The file, ${file}`}>
-          <pre className="overflow-x-auto rounded bg-sunken px-3 py-2.5 font-mono text-[12px] leading-snug">
+          <pre className="overflow-x-auto rounded-chip bg-sunken px-3 py-2.5 font-mono text-caption leading-snug">
             {preview.definition}
           </pre>
         </More>

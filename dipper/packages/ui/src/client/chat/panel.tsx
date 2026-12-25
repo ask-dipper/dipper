@@ -97,8 +97,8 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
     <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 pb-6 text-center">
       <Pond />
       <div className="flex flex-col gap-1">
-        <p className="text-[18px] font-semibold tracking-tight">What should we dig into?</p>
-        <p className="text-[13.5px] text-fg-2">
+        <p className="text-title font-semibold tracking-tight">What should we dig into?</p>
+        <p className="text-body text-fg-2">
           Ask about your brand’s data, or find an app.
           {starters.length === 0 ? null : " Choose a starter to send it."}
         </p>
@@ -116,7 +116,7 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
               onClick={() => {
                 onPick(starter);
               }}
-              className="group/starter flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
+              className="group/starter flex items-center gap-2 rounded-card border bg-card px-3 py-2 text-left text-label text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
               title={starterLabel(starter)}
             >
               <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
@@ -499,7 +499,7 @@ function ComposerNote({
   return (
     <p
       role="status"
-      className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] text-fg-3"
+      className="mt-2 flex items-center justify-center gap-1.5 text-caption text-fg-3"
     >
       {off === undefined ? null : `${WHY_NO_CHAT[off]} It takes no new messages.`}
       {off === undefined && starting ? "Sending your first message…" : null}

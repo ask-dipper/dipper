@@ -150,9 +150,9 @@ function FailedLocations({ load }: Pick<LoadsCardProps, "load">) {
 function Notes({ problem, said }: { problem: string | undefined; said: string | undefined }) {
   return (
     <>
-      <Problem text={problem} className="text-[13px] text-bad" />
+      <Problem text={problem} className="text-label text-bad" />
       {said === undefined ? null : (
-        <p role="status" className="text-[13px] text-fg-2">
+        <p role="status" className="text-label text-fg-2">
           {said}
         </p>
       )}

@@ -112,7 +112,7 @@ export function SourceIcon({ kind, name }: SourceIconProps): ReactNode {
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-lg",
+        "flex size-7 shrink-0 items-center justify-center rounded-control",
         TONE_CLASS[tone],
       )}
     >

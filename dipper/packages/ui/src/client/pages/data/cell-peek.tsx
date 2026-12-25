@@ -70,7 +70,7 @@ function useCellOpen(span: RefObject<HTMLSpanElement | null>) {
   };
 }
 
-const CUT_NOTE = "mt-2 text-[12px] text-fg-3";
+const CUT_NOTE = "mt-2 text-caption text-fg-3";
 
 /** What the card says: the value, a note if it was cut before it reached the page, and Copy. */
 function FullValue({ text, cutAt }: { text: string; cutAt?: number | undefined }): ReactNode {
@@ -82,7 +82,7 @@ function FullValue({ text, cutAt }: { text: string; cutAt?: number | undefined }
       <div data-full-value className="max-h-80 max-w-[32rem] overflow-auto">
         <pre
           className={cn(
-            "text-[12.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground",
+            "text-caption leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground",
             shown.json ? "font-mono" : "font-sans",
           )}
         >
@@ -110,7 +110,7 @@ function FullValue({ text, cutAt }: { text: string; cutAt?: number | undefined }
           <CopyIcon aria-hidden="true" />
           Copy
         </Button>
-        <p role="status" className="text-[12px] text-fg-2">
+        <p role="status" className="text-caption text-fg-2">
           {status}
         </p>
       </div>

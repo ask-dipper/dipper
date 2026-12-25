@@ -68,7 +68,7 @@ export function ShortcutsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         onCloseAutoFocus={onClosed}
-        className="rounded-2xl bg-popover shadow-pop sm:max-w-md"
+        className="rounded-card bg-popover shadow-pop sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
@@ -76,13 +76,13 @@ export function ShortcutsDialog({
         </DialogHeader>
         {shortcuts(reach).map(({ heading, rows }) => (
           <section key={heading} aria-label={heading} className="flex flex-col gap-1">
-            <h3 className="text-[12px] font-semibold tracking-wide text-fg-3 uppercase">
+            <h3 className="text-caption font-semibold tracking-wide text-fg-3 uppercase">
               {heading}
             </h3>
             <dl className="flex flex-col">
               {rows.map(({ keys, does }) => (
                 <div key={does} className="flex items-center justify-between gap-4 py-1.5">
-                  <dt className="text-[13.5px]">{does}</dt>
+                  <dt className="text-body">{does}</dt>
                   <dd className="flex items-center gap-1">
                     {keys.map((key) => (
                       <Kbd key={key}>{key}</Kbd>

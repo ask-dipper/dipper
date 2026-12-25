@@ -12,7 +12,7 @@ import { CalloutDialog, type CalloutChange } from "./callout-dialog.tsx";
 const TILTS = ["-rotate-1", "rotate-1", "-rotate-[0.5deg]"] as const;
 
 const NOTE =
-  "w-52 max-w-full rounded-sm bg-warning-bg px-3 py-2.5 text-[12.5px] leading-snug text-foreground shadow-pop";
+  "w-52 max-w-full rounded-chip bg-warning-bg px-3 py-2.5 text-caption leading-snug text-foreground shadow-pop";
 
 /**
  * Over the card's lower right corner, from the box the card sits in. The notes start no higher
@@ -132,7 +132,7 @@ function NoteList({ notes, pinned, choose }: NoteListProps): ReactNode {
         >
           {note.text}
           {note.by === undefined ? null : (
-            <span className="mt-1.5 block text-[11px] text-fg-2">{note.by}</span>
+            <span className="mt-1.5 block text-badge text-fg-2">{note.by}</span>
           )}
           {choose === undefined ? null : <NoteActions note={note} choose={choose} />}
         </li>

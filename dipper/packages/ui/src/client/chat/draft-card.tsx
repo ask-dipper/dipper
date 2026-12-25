@@ -41,31 +41,31 @@ export function DraftCard(props: DraftCardProps): ReactNode {
   return (
     <section
       aria-label={`Draft ${kind}: ${title}`}
-      className="flex min-w-0 flex-col gap-4 rounded-panel border bg-background p-4 text-sm"
+      className="flex min-w-0 flex-col gap-4 rounded-card border bg-background p-4 text-body"
     >
       <header className="flex min-w-0 flex-col gap-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded bg-sunken px-2 py-1 font-medium">Draft {kind}</span>
+        <p className="flex flex-wrap items-center gap-2 text-caption">
+          <span className="rounded-chip bg-sunken px-2 py-1 font-medium">Draft {kind}</span>
           {only === undefined ? null : (
             <span className="wrap-anywhere text-fg-2">Only for {only}</span>
           )}
         </p>
-        <h3 className="text-base font-semibold wrap-anywhere text-foreground">{title}</h3>
-        <p className="text-[13px] text-pretty wrap-anywhere text-fg-2">{description}</p>
+        <h3 className="text-lead font-semibold wrap-anywhere text-foreground">{title}</h3>
+        <p className="text-label text-pretty wrap-anywhere text-fg-2">{description}</p>
       </header>
       {children}
-      <dl className="flex min-w-0 flex-col gap-2 rounded bg-sunken px-3 py-2.5">
+      <dl className="flex min-w-0 flex-col gap-2 rounded-chip bg-sunken px-3 py-2.5">
         {definition.map(([label, text]) => (
           <div key={label} className="flex flex-col gap-0.5">
-            <dt className="text-[12.5px] font-medium text-fg-3">{label}</dt>
-            <dd className="font-mono text-[12px] leading-snug wrap-anywhere text-foreground">
+            <dt className="text-caption font-medium text-fg-3">{label}</dt>
+            <dd className="font-mono text-caption leading-snug wrap-anywhere text-foreground">
               {text}
             </dd>
           </div>
         ))}
       </dl>
       {warnings.map((warning) => (
-        <p key={warning} className="text-[13px] text-pretty wrap-anywhere text-fg-2">
+        <p key={warning} className="text-label text-pretty wrap-anywhere text-fg-2">
           {warning}
         </p>
       ))}
@@ -75,5 +75,5 @@ export function DraftCard(props: DraftCardProps): ReactNode {
 
 /** Why the person gets no numbers, where the draft would be hidden from their groups. */
 export function NoNumbers({ why }: { readonly why: string | undefined }): ReactNode {
-  return <p className="text-[13px] text-pretty wrap-anywhere text-fg-2">{why ?? "No numbers."}</p>;
+  return <p className="text-label text-pretty wrap-anywhere text-fg-2">{why ?? "No numbers."}</p>;
 }

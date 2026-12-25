@@ -190,7 +190,7 @@ function ActionsMenu({
         <DropdownMenuContent
           align="end"
           sideOffset={4}
-          className="w-48 rounded-(--theme-radius-control) p-1.5 shadow-pop"
+          className="w-48 rounded-control p-1.5 shadow-pop"
           onCloseAutoFocus={onCloseAutoFocus}
         >
           {children}
@@ -205,7 +205,7 @@ export function CustomLine(): ReactNode {
   return (
     <>
       <DropdownMenuSeparator />
-      <DropdownMenuLabel className="px-2.5 py-1 text-xs font-normal text-fg-3">
+      <DropdownMenuLabel className="px-2.5 py-1 text-caption font-normal text-fg-3">
         Custom component
       </DropdownMenuLabel>
     </>

@@ -33,7 +33,7 @@ function Body({ columns }: { columns: Load<readonly ModelColumn[]> }): ReactNode
     <Loaded load={columns} skeleton={<TableSkeleton />} heading="Couldn’t load the columns.">
       {(listed) =>
         listed.length === 0 ? (
-          <p className="py-6 text-[13px] text-fg-2">
+          <p className="py-6 text-label text-fg-2">
             dbt doesn’t describe this model’s columns yet. Describe them in its YAML file and they
             show here.
           </p>

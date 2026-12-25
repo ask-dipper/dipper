@@ -21,7 +21,7 @@ export function TooltipContent({ title, rows, children }: TooltipContentProps): 
     <div className="overflow-hidden">
       <div className="px-3 py-2.5">
         {title !== undefined && title !== "" ? (
-          <div className="mb-2 text-left font-chart-strong text-chart-tooltip-foreground text-chart-caption">
+          <div className="mb-2 text-left font-semibold text-chart-tooltip-foreground text-caption">
             {title}
           </div>
         ) : null}
@@ -36,9 +36,9 @@ export function TooltipContent({ title, rows, children }: TooltipContentProps): 
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: row.color }}
                 />
-                <span className="text-chart-tooltip-muted text-chart-body">{row.label}</span>
+                <span className="text-chart-tooltip-muted text-label">{row.label}</span>
               </div>
-              <span className="font-chart-strong text-chart-tooltip-foreground text-chart-body tabular-nums">
+              <span className="font-semibold text-chart-tooltip-foreground text-label tabular-nums">
                 {typeof row.value === "number" ? intFmt(row.value) : row.value}
               </span>
             </div>

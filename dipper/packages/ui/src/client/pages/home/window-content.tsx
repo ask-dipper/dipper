@@ -56,7 +56,7 @@ function note({ hub, tab }: Selection): ReactNode {
     return filter === undefined ? name : inputLabel(name, filter);
   });
   return labels.length ? (
-    <p className="text-[12px] text-fg-3">
+    <p className="text-caption text-fg-3">
       {listed(labels)} {labels.length === 1 ? "doesn’t" : "don’t"} apply to this tab.
     </p>
   ) : null;
@@ -171,7 +171,7 @@ function Open({ id, page, selection, initial, onInputs }: OpenProps): ReactNode 
             }}
           />
         ) : (
-          <p className="m-auto p-6 text-sm text-fg-2">This app was archived.</p>
+          <p className="m-auto p-6 text-body text-fg-2">This app was archived.</p>
         )
       }
     </Loaded>
@@ -201,7 +201,7 @@ function Hub({ hub, page }: { readonly hub: LiveHub; readonly page: WindowPage }
             type="button"
             key={each.app}
             aria-pressed={id === each.app}
-            className="rounded-full px-3.5 py-1.5 text-[13px] font-medium hover:bg-hover aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="rounded-full px-3.5 py-1.5 text-label font-medium hover:bg-hover aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             onClick={() => {
               pick(each.app);
             }}
@@ -220,7 +220,7 @@ function Hub({ hub, page }: { readonly hub: LiveHub; readonly page: WindowPage }
           selection={selection}
         />
       ) : (
-        <p className="m-auto text-sm text-fg-2">No apps to show.</p>
+        <p className="m-auto text-body text-fg-2">No apps to show.</p>
       )}
     </>
   );

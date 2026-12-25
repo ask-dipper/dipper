@@ -48,7 +48,7 @@ export function SortMenu({ order, opened, onPick }: SortMenuProps): ReactNode {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Sort: ${current}`}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] font-medium whitespace-nowrap text-fg-2 hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-label font-medium whitespace-nowrap text-fg-2 hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground"
       >
         <ArrowUpDownIcon aria-hidden="true" className="size-3.5 text-fg-3" />
         <span className="font-normal text-fg-3">Sort</span>
@@ -73,7 +73,7 @@ export function SortMenu({ order, opened, onPick }: SortMenuProps): ReactNode {
                 <DropdownMenuRadioItem
                   key={choice}
                   value={choice}
-                  className="rounded-lg px-2.5 py-1.5 pr-8 text-[13px]"
+                  className="rounded-control px-2.5 py-1.5 pr-8 text-label"
                 >
                   {label}
                 </DropdownMenuRadioItem>

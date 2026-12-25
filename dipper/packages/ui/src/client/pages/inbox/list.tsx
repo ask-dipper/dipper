@@ -37,7 +37,7 @@ function Source({ row }: { readonly row: InboxRow }) {
   return (
     <span
       aria-hidden
-      className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-fg-2"
+      className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-control bg-sunken text-fg-2"
     >
       <Icon className="size-4" />
     </span>
@@ -86,7 +86,7 @@ function Row({
           <span className="flex items-start gap-2">
             <span
               className={cn(
-                "line-clamp-2 min-w-0 flex-1 text-[14px] leading-5 wrap-anywhere",
+                "line-clamp-2 min-w-0 flex-1 text-body leading-5 wrap-anywhere",
                 loud || active ? "font-semibold" : "font-medium text-fg-2",
               )}
             >
@@ -98,8 +98,8 @@ function Row({
               </span>
             ) : null}
           </span>
-          <span className="truncate text-[13px] text-fg-2">{row.preview}</span>
-          <span className="flex gap-1 text-[12.5px] text-fg-3">
+          <span className="truncate text-label text-fg-2">{row.preview}</span>
+          <span className="flex gap-1 text-caption text-fg-3">
             <span className="truncate">{source(row, me)}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0 tabular-nums">
@@ -137,10 +137,10 @@ export function MessageList(props: ListProps): ReactNode {
         className="min-h-0 flex-1 overflow-y-auto px-2 pb-4"
         onKeyDown={openAlong}
       >
-        {!groups.length ? <p className="px-2.5 py-4 text-[13.5px] text-fg-2">No items.</p> : null}
+        {!groups.length ? <p className="px-2.5 py-4 text-body text-fg-2">No items.</p> : null}
         {groups.map(({ title, rows }) => (
           <section aria-label={title} className="not-first:mt-5" key={title}>
-            <h2 className="sticky top-0 z-1 flex items-center gap-2 bg-background px-2.5 py-2 text-[13px] font-semibold">
+            <h2 className="sticky top-0 z-1 flex items-center gap-2 bg-background px-2.5 py-2 text-label font-semibold">
               {title}
               {title === "Needs you" ? (
                 <span className={cn(STATUS_CHIP, "bg-warning-bg text-warning tabular-nums")}>

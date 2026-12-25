@@ -27,7 +27,7 @@ export function TopBarTitle({ title, menu }: TopBarTitleProps): ReactNode {
   }
   return createPortal(
     <>
-      <span className="truncate px-1 text-base font-semibold tracking-tight">{title}</span>
+      <span className="truncate px-1 text-lead font-semibold tracking-tight">{title}</span>
       {menu === undefined ? null : <TitleMenu title={title} menu={menu} />}
     </>,
     slot,

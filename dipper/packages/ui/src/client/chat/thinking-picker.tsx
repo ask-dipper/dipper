@@ -108,7 +108,7 @@ export function ThinkingPicker({ level, levels, disabled, select }: ThinkingCont
           disabled={disabled}
           aria-label={`Thinking: ${label}`}
           title="How much thinking Dipper uses for this conversation"
-          className="flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground disabled:opacity-50"
+          className="flex h-7 items-center gap-1 rounded-full px-2 text-caption font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground disabled:opacity-50"
         >
           <BrainIcon aria-hidden className="size-3.5 shrink-0" />
           <span>{label}</span>
@@ -117,8 +117,8 @@ export function ThinkingPicker({ level, levels, disabled, select }: ThinkingCont
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={`${MENU} w-72 p-3`}>
         <div className="flex items-baseline justify-between gap-3 px-0.5">
-          <span className="text-[13px] font-medium">{thinkingLabel(shown)}</span>
-          <span className="text-[12px] text-fg-3">{HINTS[shown]}</span>
+          <span className="text-label font-medium">{thinkingLabel(shown)}</span>
+          <span className="text-caption text-fg-3">{HINTS[shown]}</span>
         </div>
         <div
           className="-my-1 flex"
@@ -137,7 +137,7 @@ export function ThinkingPicker({ level, levels, disabled, select }: ThinkingCont
             />
           ))}
         </div>
-        <div className="flex justify-between px-0.5 text-[12px] text-fg-3">
+        <div className="flex justify-between px-0.5 text-caption text-fg-3">
           <span>Faster</span>
           <span>Deeper</span>
         </div>

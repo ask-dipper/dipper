@@ -212,7 +212,7 @@ export function SettingsPage({
   return (
     <main className="mx-auto grid w-full max-w-[1200px] items-start gap-8 px-6 pt-8 pb-16 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
       <div className="flex flex-col gap-5">
-        <h1 className="px-2.5 text-[28px] font-bold tracking-tight text-foreground">Settings</h1>
+        <h1 className="px-2.5 text-display font-bold tracking-tight text-foreground">Settings</h1>
         <Rail
           label="Settings"
           className="gap-6"

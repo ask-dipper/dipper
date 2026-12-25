@@ -1,7 +1,8 @@
 /*
   Dipper's look (concept/interface.md, concept/themes.md): one set of --theme-* tokens for the
-  interface and the charts. This is the only file that writes a color; colors.test.ts fails on one anywhere else,
-  and on one here outside a --theme-* token.
+  interface and the charts. This is the only file that writes a color, a type size, a corner or
+  a shadow: `pnpm check:tokens` fails on one anywhere else, and colors.test.ts on a color here
+  outside a --theme-* token.
 
   Rules the values keep:
   - The accent is for the bird, focus rings, and small marks, and a pale wash of it colors the
@@ -123,10 +124,22 @@
   /* Shape and depth */
   --theme-radius-card: 16px;
   --theme-radius-control: 12px;
+  --theme-radius-md: 10px;
   --theme-radius-chip: 8px;
+  --theme-radius-mark: 4px;
   --theme-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
   --theme-shadow-pop: 0 4px 12px rgb(16 24 40 / 0.08), 0 16px 40px rgb(16 24 40 / 0.12);
   --theme-shadow-panel: -8px 0 24px rgb(16 24 40 / 0.06);
+
+  /* Type sizes, each step named for its use (DESIGN.md, "Hierarchy"). There are no others. */
+  --theme-size-display: 1.75rem; /* 28px */
+  --theme-size-headline: 1.25rem; /* 20px */
+  --theme-size-title: 1.125rem; /* 18px */
+  --theme-size-lead: 1rem; /* 16px */
+  --theme-size-body: 0.875rem; /* 14px */
+  --theme-size-label: 0.8125rem; /* 13px */
+  --theme-size-caption: 0.78125rem; /* 12.5px */
+  --theme-size-badge: 0.6875rem; /* 11px */
 
   /* Type. The numbers font must have tabular figures (the `tnum` feature). */
   --theme-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;

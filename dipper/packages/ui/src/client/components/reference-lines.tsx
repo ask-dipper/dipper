@@ -53,7 +53,7 @@ export function MarkText({ mark, x, y, anchor }: MarkTextProps): ReactNode {
       x={x}
       y={y}
       textAnchor={anchor}
-      className="text-xs font-medium"
+      className="text-caption font-medium"
       fill={mark.color}
       stroke="var(--chart-background)"
       strokeWidth={3}
