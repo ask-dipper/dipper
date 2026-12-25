@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { builtInFunctions } from "./library.ts";
+import { builtInFunctions } from "./shared.ts";
 import { changeText, describeSource, readsCommands, usesOf } from "./source.ts";
 
 const SOURCE = `"""Orders per customer,

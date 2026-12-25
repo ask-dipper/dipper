@@ -1,9 +1,8 @@
-// Runs a derived dataset (concept/datasets.md#derived-datasets): its SQL over the rows of the
-// datasets declared above it, in the locked-down DuckDB, with the person's input values bound as
-// typed parameters. The upstreams are read as the person first, so the SQL sees only rows the
+// Runs a derived dataset (concept/datasets.md#derived-datasets): its SQL, in the locked-down DuckDB,
+// or its Python function (function-over.ts), over the rows of the datasets declared above it, with
+// the person's input values. The upstreams are read as the person first, so it sees only rows the
 // person may see.
-import { ROW_LIMIT, SQL_ROW_LIMIT } from "../cube/schema.ts";
-import type { SqlTable } from "../derived/tables.ts";
+import { ROW_LIMIT, SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
 import type { RunSql } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
 import { needsMainThread } from "../main-thread.ts";
@@ -14,7 +13,7 @@ import {
   type DatasetResult,
   isDerived,
   type App,
-  type DerivedDataset,
+  type SqlDataset,
 } from "@dipper/contracts";
 import type { ResolvedValue } from "./query.ts";
 
@@ -28,19 +27,46 @@ export interface Ran {
    * dates. Every other input keeps its current value in the comparison.
    */
   readonly compared?: Values | undefined;
+  /** What a function that reads these rows has to say of them, such as periods left out. */
+  readonly warnings?: readonly string[];
+}
+
+/** One upstream's rows for a period, under the name the calculation reads them by. */
+interface PeriodTable {
+  readonly name: string;
+  readonly result: QueryResult;
+}
+
+/** What a calculation returns for one period. */
+interface Worked extends QueryResult {
+  readonly warnings?: readonly string[];
+}
+
+/** Works out one period's rows from its tables, with the period's input values. */
+export type Calculate = (tables: readonly PeriodTable[], values: Values) => Promise<Worked>;
+
+/** The calculation of a dataset whose SQL runs in turn with the request's other runs. */
+export function sqlOver({ sql }: SqlDataset, inputs: App["inputs"], runSql: RunSql): Calculate {
+  const prepared = prepareSql(sql, inputs ?? {});
+  return async (tables, values) =>
+    runSql({
+      sql: prepared.sql,
+      tables,
+      parameters: sqlParameters(prepared, inputs ?? {}, values),
+    });
 }
 
 export interface DerivedRun {
   readonly app: App;
   /** The derived dataset's name in the app. */
   readonly name: string;
-  readonly dataset: DerivedDataset;
   /** The person's input values for the current period. */
   readonly values: Values;
   /** Runs a dataset declared above, as the person. */
   readonly upstream: (name: string) => Promise<Ran>;
-  /** Runs SQL over rows, in turn with the request's other runs and within its time limit. */
-  readonly runSql: RunSql;
+  readonly calculate: Calculate;
+  /** Whether a function works the rows out. SQL over a function's rows is Analysis without it. */
+  readonly analysis?: boolean;
 }
 
 interface Upstream extends Ran {
@@ -52,37 +78,30 @@ interface Upstream extends Ran {
 type Period = "current" | "comparison";
 
 /**
- * Runs the SQL over the upstreams' current rows and, when an upstream has a comparison period,
+ * Runs the calculation over the upstreams' current rows and, when an upstream has a comparison period,
  * again over their comparison rows. The runner has every upstream of a derived dataset that
  * compares fetch the comparison, so only an upstream that reads no compared date input has none,
  * and gives its current rows to both runs. Refuses an
- * upstream that is missing rows, since SQL over part of the data gives a wrong answer.
+ * upstream that is missing rows, since working from part of the data gives a wrong answer.
  */
 export async function runDerived(run: DerivedRun): Promise<Ran> {
-  needsMainThread("DuckDB");
-  const { app, name, values, runSql } = run;
-  const inputs = app.inputs ?? {};
+  needsMainThread("a calculation over rows");
+  const { name, values, calculate } = run;
   const upstreams = await loadUpstreams(run);
   const compared = upstreams.some((upstream) => upstream.result.comparison !== null)
     ? replacedDates(upstreams)
     : undefined;
-  const prepared = prepareSql(run.dataset.sql, inputs);
   // Both periods' tables are checked before either runs.
   const current = upstreams.map((upstream) => tableOf(name, upstream, "current"));
   const earlier = compared && upstreams.map((upstream) => tableOf(name, upstream, "comparison"));
   const [main, prior] = await Promise.all([
-    runSql({
-      sql: prepared.sql,
-      tables: current,
-      parameters: sqlParameters(prepared, inputs, values),
-    }),
-    earlier &&
-      runSql({
-        sql: prepared.sql,
-        tables: earlier,
-        parameters: sqlParameters(prepared, inputs, { ...values, ...compared }),
-      }),
+    calculate(current, values),
+    earlier && calculate(earlier, { ...values, ...compared }),
   ]);
+  const said = [...upstreams, main, ...(prior === undefined ? [] : [prior])];
+  const warnings = [...new Set(said.flatMap((each) => each.warnings ?? []))];
+  const analysis =
+    run.analysis === true || upstreams.some(({ result }) => result.analysis !== undefined);
   const period = periodOf(upstreams);
   return {
     result: {
@@ -93,8 +112,10 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
           ? null
           : { ...period.comparison, rows: prior.rows, truncated: prior.truncated },
       note: period.note,
+      ...(analysis ? { analysis: { label: "Analysis" as const, warnings } } : {}),
     },
     compared,
+    warnings,
   };
 }
 
@@ -104,7 +125,7 @@ async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstr
   if (names.length === 0) {
     throw new CommandError(
       "invalid_input",
-      `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it.`,
+      `Dataset ${name} is derived, so it needs to read a dataset declared above it.`,
     );
   }
   return Promise.all(
@@ -117,7 +138,7 @@ async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstr
 }
 
 /** One upstream's rows for a period, as a table under the dataset's name. */
-function tableOf(derived: string, upstream: Upstream, period: Period): SqlTable {
+function tableOf(derived: string, upstream: Upstream, period: Period): PeriodTable {
   const { columns, current, comparison } = upstream.result;
   const { rows, truncated } = period === "comparison" && comparison !== null ? comparison : current;
   if (truncated) {

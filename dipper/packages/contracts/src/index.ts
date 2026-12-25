@@ -20,6 +20,8 @@ export {
   boundsOf,
   compares,
   derivedProblems,
+  functionParams,
+  isAnalysis,
   prepareSql,
   readsDateRange,
   rewriteDerivedSql,
@@ -40,6 +42,7 @@ export {
   readsDataset,
 } from "./apps/reads.ts";
 export {
+  AnalysisMark,
   DatasetResult,
   DatasetSlice,
   ExportedFile,
@@ -184,7 +187,9 @@ export {
   CubeDataset,
   DatasetFilter,
   Dataset,
-  DerivedDataset,
+  type DerivedDataset,
+  FunctionDataset,
+  SqlDataset,
   DraftInfo,
   FoundApp,
   Input,

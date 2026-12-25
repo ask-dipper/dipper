@@ -62,7 +62,7 @@ export function bucketed(dataset: CubeDataset, unit: Unit): CubeDataset {
 /** Why a dataset can't be split into buckets for `sparkline: true`, or undefined when it can. */
 export function unbucketable(name: string, dataset: Dataset): string | undefined {
   if (isDerived(dataset)) {
-    return `dataset ${name} is derived, and Dipper can't split SQL by date. Name a dataset for the sparkline instead, such as one with the same SQL over rows by day.`;
+    return `dataset ${name} is worked out from other datasets, and Dipper can't split it by date. Name a dataset for the sparkline instead, such as one worked out the same way from rows by day.`;
   }
   if (dataset.timeDimension === undefined) {
     return `dataset ${name} has no timeDimension to split by date.`;

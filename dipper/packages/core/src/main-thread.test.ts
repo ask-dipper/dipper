@@ -47,10 +47,9 @@ it("hands back a derived dataset before it runs the datasets it reads", async ()
   const failed = runDerived({
     app: { id: "sales", title: "Sales", layout: [] },
     name: "total",
-    dataset: { source: "derived", sql: "SELECT 1 FROM orders" },
     values: {},
     upstream: count,
-    runSql: count,
+    calculate: count,
   });
   expect(await rejectionOf(failed)).toBeInstanceOf(NeedsMain);
   expect(ran).toBe(0);

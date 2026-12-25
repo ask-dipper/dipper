@@ -5,7 +5,8 @@ import {
   Component,
   COMPONENT_TYPES,
   CubeDataset,
-  DerivedDataset,
+  FunctionDataset,
+  SqlDataset,
   Input,
   MAX_TREE_DEPTH,
 } from "@dipper/contracts";
@@ -31,7 +32,12 @@ export interface AppEditHelpQuery {
 
 type JsonObject = Record<string, unknown>;
 
-const DATASET_SOURCES = ["cube", "derived"] as const;
+const DATASETS: Readonly<Record<string, object>> = {
+  cube: CubeDataset,
+  derived: SqlDataset,
+  function: FunctionDataset,
+};
+const DATASET_SOURCES = Object.keys(DATASETS);
 const INPUT_TYPES = ["date_range", "select", "number"] as const;
 
 const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
@@ -60,13 +66,15 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
 const DATASET_SUMMARIES: Readonly<Record<string, string>> = {
   cube: "Query Cube measures, dimensions, segments, timeDimension, filters, and compare.",
   derived: "DuckDB SQL SELECT over earlier datasets in the same app.",
+  function:
+    "A saved Python function's rows, such as a forecast, given earlier datasets in the same app. They are Analysis, never governed, and the page says so. It needs the code sandbox, and the app publishes once the function is published. An app has at most 8.",
 };
 
 const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
   date_range: "Date range picker with relative or fixed periods and optional comparison.",
   select:
     "Single or multi-select dropdown from static options or a Cube dimension. For optional segments, set multiple and segments to true, list segment names as options, and connect datasets with segmentInputs.",
-  number: "Numeric parameter referenced as $name in filters or derived SQL.",
+  number: "Numeric parameter referenced as $name in filters, derived SQL, or a function's params.",
 };
 
 function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonObject | undefined {
@@ -270,7 +278,8 @@ function componentHelpPage(type: string): Help {
 }
 
 function datasetHelpPage(source: string): Help {
-  if (source !== "cube" && source !== "derived") {
+  const schema = Object.hasOwn(DATASETS, source) ? DATASETS[source] : undefined;
+  if (schema === undefined) {
     return {
       error: `Unknown dataset source ${source}. Sources: ${DATASET_SOURCES.join(", ")}.`,
     };
@@ -278,7 +287,7 @@ function datasetHelpPage(source: string): Help {
   return helpPage({
     title: `app.edit dataset source: ${source}`,
     about: DATASET_SUMMARIES[source] ?? "",
-    schema: draft2020(source === "cube" ? CubeDataset : DerivedDataset),
+    schema: draft2020(schema),
     example: DATASET_EXAMPLES[source],
   });
 }

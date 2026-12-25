@@ -7,6 +7,7 @@ import {
   type DriverNodeOrigin,
   type ResolvedDriverNode,
   driverNodeTitle,
+  isDerived,
 } from "@dipper/core/browser";
 import type { Inputs } from "../../../api.ts";
 import { datesLabel } from "../../../data/periods.ts";
@@ -83,7 +84,7 @@ function createSelection(
   const title = driverNodeTitle(node);
   const subtitle = node.node.subtitle;
   const parent = parentMeta(node, ancestry.parent);
-  const dateMember = authored.source === "derived" ? undefined : authored.timeDimension?.dimension;
+  const dateMember = isDerived(authored) ? undefined : authored.timeDimension?.dimension;
   const comparisonDates = result.comparison?.dates;
   return {
     label: buildLabel(title, subtitle, result.current.dates),

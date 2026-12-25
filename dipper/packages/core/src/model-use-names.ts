@@ -6,7 +6,7 @@ import { canSee } from "./apps/permissions.ts";
 import { readApp } from "./apps/files.ts";
 import { personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
-import { usersOf } from "./functions/library.ts";
+import { usersOf } from "./apps/functions.ts";
 import { readHub, seen } from "./hubs/files.ts";
 import { canRead } from "./library/audience.ts";
 import { repoText } from "./repo/files.ts";
@@ -71,7 +71,7 @@ export async function folderUse(context: Context, noun: FolderNoun, id: string):
  * as a count, one for each app however many of its functions use it.
  */
 export async function functionUserNames(context: Context, name: string): Promise<string[]> {
-  const users = await usersOf(context.repoDir, name);
+  const users = await usersOf(context, name);
   const apps = new Set(users.flatMap(({ app }) => app ?? []));
   const uses = await Promise.all(
     [...apps].map(async (app) => [app, await folderUse(context, "app", app)] as const),

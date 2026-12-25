@@ -22,7 +22,8 @@ import {
 } from "../drafts/versioned.ts";
 import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
-import { bundleOf, functionFile, functionsUsedBy } from "../functions/library.ts";
+import { bundleOf, functionsUsedBy } from "../apps/functions.ts";
+import { functionFile } from "../functions/shared.ts";
 import { checkFunction } from "../functions/run.ts";
 import {
   FunctionDraft,
@@ -213,7 +214,7 @@ export const functionRemove = defineCommand({
       if (users.length > 0) {
         throw new CommandError(
           "invalid_input",
-          `${name} is used by ${users.join(", ")}. Change those first, with function.draft or app.custom.edit.`,
+          `${name} is used by ${users.join(", ")}. Change those first, with function.draft, app.edit or app.custom.edit.`,
         );
       }
     };

@@ -12,7 +12,7 @@ import { defineCommand, type Command, type Commands, type Context } from "../com
 import { checkedCall, failure, type Envelope } from "../kernel/command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { functionsUsedBy } from "../functions/library.ts";
+import { functionsUsedBy } from "../apps/functions.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";

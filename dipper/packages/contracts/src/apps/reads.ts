@@ -1,7 +1,7 @@
 // What a dataset reads: its inputs, so a page reruns a dataset only when one of them changes, and
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
 import { filterLeaves } from "./filters.ts";
-import { sqlInputs, walkDatasets } from "./derived.ts";
+import { functionInputs, sqlInputs, walkDatasets } from "./derived.ts";
 import { custom } from "./kinds/custom.ts";
 import type { Component, DataComponent } from "./kinds/index.ts";
 import type { Grouped } from "./kinds/parts.ts";
@@ -19,7 +19,7 @@ export function readsDataset(component: Component): component is DataComponent {
 
 /**
  * The members a dataset's rows are grouped by: its dimensions, then its time bucket, if any. None
- * for a derived dataset, whose SQL decides its rows.
+ * for a derived dataset, whose SQL or function decides its rows.
  */
 export function datasetGrouping(dataset: Dataset): string[] {
   if (isDerived(dataset)) {
@@ -77,11 +77,11 @@ export function datasetMembers(dataset: Dataset): string[] {
 
 /**
  * The dataset's date input, then the inputs its filters name, each once. For a derived dataset,
- * the inputs its SQL names.
+ * the inputs its SQL or its function's arguments name.
  */
 export function datasetInputs(dataset: Dataset): string[] {
   if (isDerived(dataset)) {
-    return sqlInputs(dataset.sql);
+    return dataset.source === "function" ? functionInputs(dataset) : sqlInputs(dataset.sql);
   }
   const refs = [
     dataset.timeDimension?.dateRange,

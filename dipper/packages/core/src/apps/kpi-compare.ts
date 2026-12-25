@@ -65,7 +65,7 @@ function sourceProblems(component: KpiComponent, datasets: Datasets): string[] {
     : [];
 }
 
-/** Whether a Cube dataset lacks the column. A derived dataset's are known only once its SQL runs. */
+/** Whether a Cube dataset lacks the column. A derived dataset's are known only once it runs. */
 function missingField(dataset: Dataset, field: string): boolean {
   if (isDerived(dataset)) {
     return false;

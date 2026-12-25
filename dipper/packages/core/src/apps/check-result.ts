@@ -1,6 +1,13 @@
 // The app.check result as seen in the browser and by the agent.
 import Type, { type Static } from "typebox";
-import { Change, DatasetResult, Name, COMPONENT_TYPES, THEME_COLORS } from "@dipper/contracts";
+import {
+  AnalysisMark,
+  Change,
+  DatasetResult,
+  Name,
+  COMPONENT_TYPES,
+  THEME_COLORS,
+} from "@dipper/contracts";
 import { Member } from "../cube/schema.ts";
 import { InputValues } from "./inputs.ts";
 
@@ -160,6 +167,7 @@ const Drawn = Type.Object(
       }),
     ),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
+    analysis: Type.Optional(AnalysisMark),
     note: Type.Optional(
       Type.String({
         description:

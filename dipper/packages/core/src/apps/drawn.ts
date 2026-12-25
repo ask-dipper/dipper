@@ -44,10 +44,12 @@ import {
   type Dataset,
   readsDataset,
   type DatasetResult,
+  isAnalysis,
 } from "@dipper/contracts";
 import { figuresOf, kpiChange } from "./check-figures.ts";
-import { problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
+import { analysisOf, problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
 import { drawDriverTree } from "./drawn-tree.ts";
+import { cardReads } from "./filter-sources.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
 import { customCards, filesIn, type CodeFiles } from "./components/code.ts";
 import { compileProblem } from "./components/draw.ts";
@@ -319,6 +321,8 @@ export interface DrawRequest {
   readonly app: App;
   /** The code of its custom components, to check it too. */
   readonly files?: CodeFiles | undefined;
+  /** Whether the app is its draft, which may use function drafts. */
+  readonly draft?: boolean | undefined;
   /** The viewer's input values. Missing inputs take their defaults. */
   readonly inputs: Readonly<Record<string, unknown>>;
   /** The ids of the components to check. All of them when left out. */
@@ -474,13 +478,26 @@ async function drawCustom(
   };
 }
 
+/** The component's check, marked when a function worked out any of what it shows. */
+async function marked(
+  component: Component,
+  drawn: Drawn,
+  { app, load }: DrawReads,
+): Promise<Drawn> {
+  const worked = cardReads(component)
+    .map(({ name }) => name)
+    .filter((name) => isAnalysis(app.datasets ?? {}, name));
+  const analysis = await analysisOf(worked, load);
+  return analysis === undefined ? drawn : { ...drawn, analysis };
+}
+
 /** What each component would show, in the order asked for. */
 export async function drawComponents(context: Context, request: DrawRequest): Promise<AppCheck> {
   const { app, inputs, expected, detail = false, expand = false, splits = [] } = request;
   const asked = chosen(app, request.components);
   checkSplits(asked, splits);
   const values = expected === undefined ? undefined : new Map<string, Actual[]>();
-  const run = datasetRunner(context, { app, inputs });
+  const run = datasetRunner(context, { app, inputs, draft: request.draft });
   const load = async (dataset: string): Promise<Loaded> =>
     problemOr(async () => ({ result: await run(dataset) }));
   const reads: DrawReads = { load, context, app, inputs };
@@ -526,10 +543,8 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     }
     return drawData(component);
   };
-  const components = checkLayout(
-    checkPresentation(await Promise.all(asked.map(draw)), displays),
-    app,
-  );
+  const drawn = await Promise.all(asked.map(async (each) => marked(each, await draw(each), reads)));
+  const components = checkLayout(checkPresentation(drawn, displays), app);
   return expected === undefined || values === undefined
     ? { components }
     : { components, verification: await verified(context, request, expected, components, values) };

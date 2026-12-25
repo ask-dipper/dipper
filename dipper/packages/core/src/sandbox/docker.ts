@@ -54,7 +54,7 @@ function stopContainer(docker: string, name: string, child: ChildProcess): void 
 
 const sandboxes = new WeakMap<SandboxConfig, Sandbox>();
 
-/** The same sandbox for every request, since what its runs returned is kept by it (functions/run.ts). */
+/** The same sandbox for every request, since what its runs returned is kept by it (functions/calculate.ts). */
 export function sandboxFor(config: SandboxConfig): Sandbox {
   const sandbox = sandboxes.get(config) ?? dockerSandbox(config);
   sandboxes.set(config, sandbox);

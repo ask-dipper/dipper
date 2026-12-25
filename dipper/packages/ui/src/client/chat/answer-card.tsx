@@ -2,6 +2,7 @@
 // components apps use, a "..." menu in its top-right corner headed by the plain line describing its
 // query, and under it the "as of" time and a link to the published app it is from if any. The rows are the ones saved with the
 // conversation, so the card draws the same answer every time.
+import { AnalysisLabel } from "../components/analysis-label.tsx";
 import { ANSWER, pathOf, readsDataset, type DataComponent } from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
@@ -99,15 +100,6 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       {answer.analysis === undefined ? null : <AnalysisLabel note={answer.result.note} />}
       <Below answer={answer} timezone={timezone} png={png} />
     </section>
-  );
-}
-
-function AnalysisLabel({ note }: { readonly note: string | null }): ReactNode {
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="rounded bg-sunken px-2 py-1 font-medium">Analysis</span>
-      {note === null ? null : <span className="text-fg-2">{note}</span>}
-    </p>
   );
 }
 

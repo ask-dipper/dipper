@@ -2,7 +2,7 @@
 // one, copies the answer's dataset and component into that app's draft, and opens the draft with
 // the new component highlighted. It isn't called pinning, which is for apps on the home page.
 import { Problem } from "../states/problem.tsx";
-import { ANSWER, boundOf, readsDataset, type AnswerParts } from "@dipper/core/browser";
+import { ANSWER, boundOf, isDerived, readsDataset, type AnswerParts } from "@dipper/core/browser";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
@@ -20,7 +20,7 @@ export function partsOf(answer: ShownAnswer): AnswerParts | undefined {
   const dataset = datasets?.[ANSWER];
   const fill = Array.isArray(layout) ? undefined : layout.fill;
   // An answer's dataset is a Cube dataset: answer.show takes no other kind yet.
-  if (dataset === undefined || dataset.source === "derived") {
+  if (dataset === undefined || isDerived(dataset)) {
     return undefined;
   }
   if (fill === undefined || !readsDataset(fill)) {

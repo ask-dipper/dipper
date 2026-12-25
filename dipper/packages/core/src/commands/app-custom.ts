@@ -10,7 +10,7 @@ import {
   readCustomPackage,
 } from "../apps/custom/draft.ts";
 import { CreateCustomInput, EditCustomInput } from "../apps/custom/input.ts";
-import { runCustomPython } from "../functions/app-python.ts";
+import { runCustomPython } from "../apps/custom/python.ts";
 import { runCustomAppDataset, runCustomAppQuery } from "../apps/custom/read.ts";
 import {
   CustomBundleResult,

@@ -267,6 +267,7 @@ const CODE: Rule = {
     `- Return a computed result with dipper.answer: a sentence, and at most one table. Print only what you need to read.`,
     `- If a run fails, read its error, fix the script, and run it once more. Draft edits made before the error stay, so don't repeat them. Say so if it fails again.`,
     `- Numbers a script works out are Analysis, never governed metrics, and only shown queries stay governed. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,
+    `- To keep such a number on a dashboard, such as a forecast, save the calculation with function.draft and add a dataset with source: function over the app's own datasets. Its rows are Analysis too. The function is published before the app.`,
   ],
 };
 

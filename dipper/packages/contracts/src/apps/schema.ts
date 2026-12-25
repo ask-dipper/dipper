@@ -34,7 +34,7 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
 export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.ts";
 
 /** SQL over the datasets declared above it (concept/datasets.md#derived-datasets). */
-export const DerivedDataset = Type.Object(
+export const SqlDataset = Type.Object(
   {
     source: Type.Literal("derived"),
     sources: Type.Optional(
@@ -57,13 +57,61 @@ export const DerivedDataset = Type.Object(
   },
   strict,
 );
-export type DerivedDataset = Static<typeof DerivedDataset>;
+export type SqlDataset = Static<typeof SqlDataset>;
 
-export const Dataset = Type.Union([CubeDataset, DerivedDataset]);
+const PART = "[a-z][a-z0-9_]{0,63}";
+
+/** A Python function's rows, given the datasets declared above it (concept/datasets.md#function-datasets). */
+export const FunctionDataset = Type.Object(
+  {
+    source: Type.Literal("function"),
+    function: Type.String({
+      pattern: `^(?:builtins\\.${PART}\\.${PART}|workspace\\.${PART})$`,
+      description:
+        "A function everyone here shares: builtins.stats.trend for one Dipper ships, or workspace.forecast. It can't be one that reads for itself with dipper.query or dipper.call.",
+    }),
+    tables: Type.Record(Type.String({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }), Name, {
+      minProperties: 1,
+      description:
+        "The dataset each table argument gets, by argument name, such as { data: weekly }. Each is declared above. The function gets every row, without unfinished periods. Its columns are the dataset's: orders.net_revenue, and orders.ordered_at.week for a week.",
+    }),
+    params: Type.Optional(
+      Type.Record(Type.String(), Type.Unknown(), {
+        description:
+          "Its other arguments, by name. A whole value may be an input: $horizon, $range.start or $range.end. An input without a value is left out, so the function's own default holds.",
+      }),
+    ),
+    table: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "Which table to show, by name, when the function returns several.",
+      }),
+    ),
+    includeIncomplete: Type.Optional(
+      Type.Boolean({
+        description:
+          "Keep unfinished periods, and allow gaps between them. By default unfinished ones are left out, and a series with a missing period is refused.",
+      }),
+    ),
+    compare: Type.Optional(
+      Type.Boolean({
+        description:
+          "Also runs the function over the period in the date input's compare. The datasets it reads fetch that period for it and need no change.",
+      }),
+    ),
+  },
+  strict,
+);
+export type FunctionDataset = Static<typeof FunctionDataset>;
+
+/** A dataset worked out from datasets declared above it, with SQL or Python. */
+export type DerivedDataset = SqlDataset | FunctionDataset;
+
+export const Dataset = Type.Union([CubeDataset, SqlDataset, FunctionDataset]);
 export type Dataset = Static<typeof Dataset>;
 
 export function isDerived(dataset: Dataset): dataset is DerivedDataset {
-  return dataset.source === "derived";
+  return dataset.source === "derived" || dataset.source === "function";
 }
 
 // Inputs (concept/datasets.md#inputs).
