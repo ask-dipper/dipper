@@ -459,6 +459,15 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 5. Restore the prior schedule state and confirm the next scheduled run succeeds. Until it runs,
    record that check as pending.
 
+### Check that a stack works
+
+`pnpm dipper host doctor <client>` checks the containers, the web app, Dagster, free disk space, and
+whether any job's last run failed. Containers can all be healthy while no job can start, so it also
+starts Dipper Connectors' `scaffold_check` in each code location, which reads and writes no business
+data. It prints one line for each check and exits with 1 when something needs fixing.
+`pnpm client:restart` starts the same test jobs last. If they fail, it leaves the app running and
+exits with 1.
+
 ### Back up a stack
 
 `pnpm dipper host backup --client <client>` copies the stack's database and Dipper's data folder into
