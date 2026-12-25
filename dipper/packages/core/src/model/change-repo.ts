@@ -47,7 +47,7 @@ export async function changeRepoFile<T>(
   });
 }
 
-type ChangeFile = <T>(
+export type ChangeFile = <T>(
   file: string,
   edit: (before: string | undefined) => Edited<T> | Promise<Edited<T>>,
 ) => Promise<T>;

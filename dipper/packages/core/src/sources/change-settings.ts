@@ -30,8 +30,7 @@ import { datasetOf, onSource, type TablePlace } from "./table-change.ts";
 
 /** Settings with commands of their own. */
 const ELSEWHERE: Readonly<Record<string, string>> = {
-  schedule:
-    "source.schedule.add gives a first schedule, and load.cadence.set, load.time.set, and load.schedule.apply change one",
+  schedule: "source.schedule.add gives a first schedule, and load.schedule.apply changes one",
   tables: "source.table.add, source.table.set, and source.table.remove change its tables",
   retain_from: "load.history.trim.apply sets it with the trim it belongs to",
 };

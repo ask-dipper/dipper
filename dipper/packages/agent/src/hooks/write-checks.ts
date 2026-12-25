@@ -28,7 +28,7 @@ export function chatWrite(name: string): Command | undefined {
 
 const ListedCall = Type.Object(
   {
-    command: Type.String({ description: "The command's name, such as load.time.set." }),
+    command: Type.String({ description: "The command's name, such as load.schedule." }),
     input: Type.Optional(
       Type.Record(Type.String(), Type.Unknown(), { description: "The command's input." }),
     ),

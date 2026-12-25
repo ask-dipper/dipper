@@ -4,7 +4,9 @@ import { expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { HistoryLoad, LoadRun, OneRun } from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { sampleApi } from "../../../../stories/sample.ts";
 import { ApiError } from "../../api.ts";
+import { DataHealthPage } from "./data-health.tsx";
 import { EmptyTable } from "./empty-table.tsx";
 import { FirstSchedule } from "./first-schedule.tsx";
 import { HistoryRunning } from "./history-run.tsx";
@@ -148,6 +150,27 @@ it("cancels a history load after saying what stays", () => {
   click("Cancel this history load…");
   click("Cancel history load");
   expect(canceled).toBe(1);
+});
+
+it("changes how often a load runs from its row, once the new cadence is confirmed", async () => {
+  const samples = sampleApi();
+  const applied: unknown[] = [];
+  const api = sampleApi({
+    ...samples,
+    applySchedules: async (request, version) => {
+      applied.push(request, version);
+      return samples.applySchedules(request, version);
+    },
+  });
+  render(<DataHealthPage api={api} runsLoads now={HEALTH_NOW} />);
+  const often = { name: /^How often Shopify orders Keep up to date runs: Hourly/u };
+  fireEvent.click(await screen.findByRole("button", often));
+  fireEvent.click(await screen.findByRole("radio", { name: "Daily" }));
+  expect(applied).toEqual([]);
+  click("Run daily");
+  const now = { name: /^How often Shopify orders Keep up to date runs: Daily/u };
+  expect(await screen.findByRole("button", now)).toBeTruthy();
+  expect(applied).toMatchObject([{ changes: [{ cadence: "daily" }] }, "sample"]);
 });
 
 it("reviews schedule changes before applying them, and Back clears why one failed", async () => {

@@ -145,7 +145,7 @@ test("source.set refuses what another command changes, and names that command.",
   const { context, clientYaml } = await setup();
   const loop = "loop_returns";
   const refused: [object, string][] = [
-    [{ ...VENDOR, settings: { schedule: { refresh: "daily" } } }, "load.cadence.set"],
+    [{ ...VENDOR, settings: { schedule: { refresh: "daily" } } }, "load.schedule.apply"],
     [{ ...VENDOR, settings: { tables: {} } }, "source.table.add"],
     [{ ...VENDOR, settings: { colour: "red" } }, "takes no setting named colour"],
     [{ ...VENDOR, settings: { billing_project: null } }, "billing_project"],
@@ -217,7 +217,7 @@ test("source.table.set changes one table, and guards how its rows are kept.", as
   expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
   expect(await clientYaml()).toBe(YAML.replace("keep_history: false", "keep_history: true"));
   for (const [key, message] of [
-    ["schedule.refresh", "load.cadence.set"],
+    ["schedule.refresh", "load.schedule.apply"],
     ["header_aliases.Name", "Give the whole of header_aliases"],
   ] as const) {
     const dotted = { ...input, settings: { [key]: "x" } };

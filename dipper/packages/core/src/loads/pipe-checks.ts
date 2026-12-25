@@ -66,7 +66,7 @@ export const pipeCheckBranch = (pipe: string): string => `dipper/source-check/${
 /** Dipper Connectors' job that checks a pipe's draft. */
 export const PIPE_CHECK_JOB = "source_check" satisfies NonLoadJob;
 
-/** How often a newly published pipe's schedule runs, until load.cadence.set changes it. */
+/** How often a newly published pipe's schedule runs, until load.schedule.apply changes it. */
 export const FIRST_CADENCE = "daily";
 
 /** The version a check of the published pipe carries, which no draft has. */

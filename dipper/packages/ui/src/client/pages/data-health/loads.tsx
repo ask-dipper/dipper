@@ -44,7 +44,6 @@ export type LoadCommands = HistoryChanges["api"] &
     | "listLoads"
     | "switchSchedule"
     | "addSchedule"
-    | "setCadence"
     | "startLoad"
     | "previewSchedules"
     | "applySchedules"
@@ -213,6 +212,22 @@ function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits[
   };
 }
 
+async function setCadence(
+  api: LoadCommands,
+  load: string,
+  schedule: string,
+  cadence: string,
+): Promise<OneLoad> {
+  const request = { changes: [{ load, schedule, cadence }] };
+  const { version } = await api.previewSchedules(request);
+  await api.applySchedules(request, version);
+  const now = (await api.listLoads()).loads.find((each) => each.name === load);
+  if (now === undefined) {
+    throw new ApiError("The load is no longer available.");
+  }
+  return now;
+}
+
 async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
   let list: LoadList;
   try {
@@ -252,7 +267,7 @@ async function writeSchedule(
     load =
       "on" in edit
         ? await api.switchSchedule(name, schedule.name, edit.on)
-        : await api.setCadence(name, schedule.name, edit.cadence);
+        : await setCadence(api, name, schedule.name, edit.cadence);
   } catch (error) {
     failure =
       error instanceof ApiError ? error : new ApiError(errorMessage(error), { cause: error });
