@@ -61,6 +61,12 @@ describe("grantTargetOf", () => {
       "Turn on source meta (eu)",
     ],
     [
+      "source.set",
+      { source: "meta", settings: { schedule: { refresh: "daily" } } },
+      "source:meta",
+      "Add schedule for meta",
+    ],
+    [
       "source.table.add",
       { source: "meta", table: "ads" },
       "source:meta:ads",
@@ -107,6 +113,7 @@ describe("grantTargetOf", () => {
       },
     ],
     ["source.add", { source: "meta", connection: "" }],
+    ["source.set", { source: "meta", settings: { account: "2" } }],
     ["source.table.add", { source: "meta", table: "ads", connection: "" }],
     ["source.table.add", { source: "meta" }],
     ["access.edit", { ops: [] }],

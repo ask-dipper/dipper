@@ -3,7 +3,7 @@
 // auto-allowable by accident. Never list one that destroys something, changes access, reaches outside
 // Dipper, or changes a routine. A call that can change who sees something, as changesWhoSees in
 // auto-allow.ts says, is never granted.
-import { changesWhoSees } from "../auto-allow.ts";
+import { changesWhoSees, givesOnlySchedule } from "../auto-allow.ts";
 import { presetChanges } from "../loads/calendar.ts";
 import type { RoutineGrant } from "./schema.ts";
 
@@ -231,7 +231,10 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "source.declare": singlePolicy("load", "load:", "Declare raw tables for"),
   "source.add": sourcePolicy("Turn on source"),
   "source.table.add": { derive: sourceTableAddTarget },
-  "source.schedule.add": sourcePolicy("Add schedule for"),
+  "source.set": {
+    derive: (fields) =>
+      givesOnlySchedule(fields) ? sourcePolicy("Add schedule for").derive(fields) : undefined,
+  },
 };
 
 /** The command's policy and the call's fields, when a grant may cover this call. */

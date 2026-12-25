@@ -169,7 +169,7 @@ export const Load = Type.Object({
       },
       {
         description:
-          "This configured source can take its first schedule with source.schedule.add. For a per-table source this sets the connection default.",
+          "This configured source can take its first schedule with source.set. For a per-table source this sets the connection default.",
       },
     ),
   ),

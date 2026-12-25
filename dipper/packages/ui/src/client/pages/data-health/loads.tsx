@@ -199,15 +199,8 @@ interface ChangedLoad {
 
 function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits["addSchedule"] {
   return async (input) => {
-    const { load, next } = await changes.api.addSchedule(input);
-    const refresh = load?.schedules.find((s) => s.role === undefined || s.role === "refresh");
-    say(
-      refresh === undefined
-        ? next
-        : refresh.on
-          ? "Schedule added. It’s on."
-          : "Schedule added. It’s off until you switch it on.",
-    );
+    const { next } = await changes.api.addSchedule(input);
+    say(`Schedule added. ${next}`);
     changes.started();
   };
 }
