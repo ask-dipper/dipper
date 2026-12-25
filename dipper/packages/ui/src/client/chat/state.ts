@@ -14,8 +14,6 @@ import {
   type McpToolUsed,
   type OpenQuestions,
   type ApprovalMode,
-  type Speed,
-  type ThinkingLevel,
   type ToolDisplay,
 } from "@dipper/agent/browser";
 import { Value } from "typebox/value";
@@ -51,10 +49,6 @@ export interface ChatView {
   readonly conversation?: string | undefined;
   /** Whether the conversation is opening, with nothing of it to show yet. */
   readonly opening?: boolean | undefined;
-  readonly speed?: Speed | undefined;
-  readonly speeds?: readonly Speed[] | undefined;
-  readonly thinking?: ThinkingLevel | undefined;
-  readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
   /** How the conversation's writes are approved, and the modes it can have. */
   readonly approval?: ApprovalMode | undefined;
   readonly approvals?: readonly ApprovalMode[] | undefined;
@@ -92,15 +86,7 @@ export interface ChatView {
 /** What the view keeps of a conversation the server sent. */
 export type Detail = Pick<
   ConversationDetail,
-  | "history"
-  | "questions"
-  | "speed"
-  | "speeds"
-  | "thinking"
-  | "thinkingLevels"
-  | "approval"
-  | "approvals"
-  | "following"
+  "history" | "questions" | "approval" | "approvals" | "following"
 >;
 
 export type ChatAction =
@@ -312,7 +298,7 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 }
 
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, speed, speeds, thinking, thinkingLevels, following } = detail;
+  const { history, questions, following } = detail;
   const { approval, approvals } = detail;
   const saved = new Set(
     history.flatMap((item) =>
@@ -349,10 +335,6 @@ function withDetail(view: ChatView, detail: Detail) {
     // A history read again is most often the same, and then nothing draws again.
     history: Value.Equal(view.history, history) ? view.history : history,
     questions,
-    speed,
-    speeds,
-    thinking,
-    thinkingLevels,
     approval,
     approvals,
     following,
@@ -377,7 +359,7 @@ function withDetail(view: ChatView, detail: Detail) {
 
 /** What to keep of the view's conversation to show it again at once. None before it loads. */
 export function detailOf(view: ChatView): Detail | undefined {
-  const { history, questions, speed, speeds, thinking, thinkingLevels } = view;
+  const { history, questions } = view;
   const { approval, approvals, following } = view;
   // A run in progress, and what the person just sent, come back with the stream and a fresh read.
   return history.length === 0
@@ -385,10 +367,6 @@ export function detailOf(view: ChatView): Detail | undefined {
     : {
         history: [...history],
         questions: [...questions],
-        ...(speed === undefined ? {} : { speed }),
-        ...(speeds === undefined ? {} : { speeds: [...speeds] }),
-        ...(thinking === undefined ? {} : { thinking }),
-        ...(thinkingLevels === undefined ? {} : { thinkingLevels: [...thinkingLevels] }),
         ...(approval === undefined ? {} : { approval }),
         ...(approvals === undefined ? {} : { approvals: [...approvals] }),
         ...(following === undefined ? {} : { following: [...following] }),

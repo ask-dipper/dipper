@@ -10,13 +10,11 @@ There is no separate Analyze view. A chat button sits on every page, including t
 - **The person's own messages** sit on a pale wash of their accent color ([settings](settings.md)), a little stronger in dark mode, with the usual text color. The agent's answers stay on plain cards, so the two tell apart at a glance.
 - When the agent refers to a component on the page, Dipper scrolls it into view and highlights it. The words that refer to it light up in the accent color for as long as the highlight stays, a few seconds, and several references take turns in the order they were written.
 
-## Thinking and Fast
+## Automatic reasoning
 
-Anyone using chat can choose how much thinking the AI model uses for their conversation, from faster to deeper. The picker offers only levels the model supports; it is hidden when there is no choice. A new conversation starts at the client’s default (normally High), adjusted to a supported level. Reopening a conversation keeps its choice; changing it does not change anyone’s default. Unsupported choices are refused. The picker uses the conversation’s current model; it does not switch to a fallback model to honor a level.
+When the workspace [routes the first message](models-and-usage.md#routing-the-first-message), the router chooses the regular or fast model for the conversation. Chat uses the workspace default for that model, adjusted to a supported level. People have no per-conversation reasoning or provider speed setting. [Usage limits](models-and-usage.md#caps) still apply.
 
-The agent can change its own level too. Its `set_thinking` tool raises or lowers the level when a task turns out to need more reasoning or less. The level holds until the person's next message that reaches the model, which puts it back to the default for the conversation's model. A routine's run doesn't reset it. A level the person chose in the picker is pinned: the agent's request is refused and nothing resets it. A conversation from before pinning was recorded counts as pinned, since its level may be the person's own choice. Where the client [routes the first message](models-and-usage.md#routing-the-first-message), the conversation's model is the one that message was routed to.
-
-**Speed** is separate: on a supported local Codex model a Developer can ask the provider to answer sooner. Every such model offers Fast, the provider’s priority service, and where the stack’s `DIPPER_ULTRAFAST` setting turns it on, the models the provider serves at Ultrafast offer that as well; a bolt in the chat steps through the speeds the model offers. A new conversation starts at Standard, and its speed persists when that conversation reopens. Neither setting overrides [usage limits](models-and-usage.md#caps).
+The agent can use `set_thinking` to raise or lower reasoning for the rest of a turn. The next user message that reaches the model restores the default. Routine runs leave the level alone.
 
 ## Ask about a bar or a line point
 

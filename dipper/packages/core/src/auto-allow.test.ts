@@ -140,6 +140,15 @@ describe("mayAutoAllow", () => {
     expect(mayAutoAllow(apply, { undo: "latest", version })).toBe(false);
   });
 
+  it("lets a source's first schedule be judged, but no other setting", () => {
+    const set = named("source.set");
+    const schedule = { refresh: "daily" };
+    expect(mayAutoAllow(set, { source: "meta", settings: { schedule } })).toBe(true);
+    for (const settings of [{ schedule, account: "2" }, { account: "2" }, {}]) {
+      expect(mayAutoAllow(set, { source: "meta", settings })).toBe(false);
+    }
+  });
+
   it("never judges a command that isn't listed", () => {
     expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
   });

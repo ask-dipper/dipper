@@ -15,7 +15,6 @@ import { KeyForm } from "../sources/schemas.ts";
 import { BarSelection } from "./bar-selection.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
-import { ThinkingLevel } from "../ai/thinking.ts";
 
 /** The tool of an MCP server that a step called (concept/mcp-servers.md), for the chat to name. */
 export const McpToolUsed = Type.Object({ server: McpServerId, tool: McpToolName });
@@ -164,21 +163,6 @@ export const ToolDisplay = Type.Object({
 });
 export type ToolDisplay = Static<typeof ToolDisplay>;
 
-/** The default thinking level and the levels the chat's AI model supports. */
-export const ThinkingOptions = Type.Object({
-  default: ThinkingLevel,
-  levels: Type.Array(ThinkingLevel, { minItems: 1 }),
-});
-export type ThinkingOptions = Static<typeof ThinkingOptions>;
-
-/** How quickly the AI model's provider serves a conversation's requests. */
-export const Speed = Type.Union([
-  Type.Literal("standard"),
-  Type.Literal("fast"),
-  Type.Literal("ultrafast"),
-]);
-export type Speed = Static<typeof Speed>;
-
 /**
  * How a conversation settles a write that asks first (concept/commands.md): Manual
  * asks the person every time, Auto lets a decision model spare the question when the person's own
@@ -196,9 +180,6 @@ export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   reason: Type.Optional(ChatOffReason),
   images: Type.Boolean(),
-  /** The speeds the person can choose for a new conversation, slowest first. Omitted for no choice. */
-  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
-  thinking: Type.Optional(ThinkingOptions),
   /** The approval modes a new conversation can have, with the one it starts in. */
   approvals: Type.Optional(
     Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 2 }) }),
@@ -261,18 +242,10 @@ export type HistoryItem = Static<typeof HistoryItem>;
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
   ...ConversationSummary.properties,
-  /** Omitted when the person or the conversation's model has no speed choice. */
-  speed: Type.Optional(Speed),
-  /** The speeds the conversation's model offers, slowest first. Omitted when there is no choice. */
-  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   /** The approval mode in force for the conversation's writes. */
   approval: Type.Optional(ApprovalMode),
   /** The approval modes the conversation can have. */
   approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 2 })),
-  /** Omitted when the conversation's model has no thinking level choice. */
-  thinking: Type.Optional(ThinkingLevel),
-  /** The thinking levels the conversation's model supports. Omitted when there is no choice. */
-  thinkingLevels: Type.Optional(Type.Array(ThinkingLevel, { minItems: 1 })),
   /** The runs Dipper follows for it, while any haven't ended (concept/chat.md#a-followed-run). */
   following: Type.Optional(Type.Array(FollowedRun)),
   history: Type.Array(HistoryItem),

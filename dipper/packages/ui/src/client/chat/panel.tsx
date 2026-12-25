@@ -291,10 +291,7 @@ interface TranscriptProps {
   readonly rows: Row[];
 }
 
-const settingDisabled = (chat: ChatController): boolean =>
-  chat.thinking?.disabled === true ||
-  chat.speed?.disabled === true ||
-  chat.approval?.disabled === true;
+const settingDisabled = (chat: ChatController): boolean => chat.approval?.disabled === true;
 
 function liveReply(row: Row, view: ChatController["view"]): boolean {
   if (row.kind === "answer") {
@@ -561,7 +558,6 @@ function Composer({
         // so does opening or closing a preview, and each ask for a new conversation.
         focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
-        thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />
       <ComposerNote starting={starting === true} off={off} inInbox={inInbox} />

@@ -26,8 +26,6 @@ import {
   type Answer,
   type PageContext,
   type ApprovalMode,
-  type Speed,
-  type ThinkingLevel,
 } from "@dipper/agent/browser";
 
 interface OutgoingMessage extends Message {
@@ -47,11 +45,10 @@ export interface Watcher {
   readonly onDrop: (closed: boolean) => void;
 }
 
-/** One setting of a conversation to change. The server takes one at a time. */
-export type ConversationSetting =
-  | { readonly speed: Speed }
-  | { readonly thinking: ThinkingLevel }
-  | { readonly approval: ApprovalMode };
+/** A change to the conversation's approval mode. */
+export interface ConversationSetting {
+  readonly approval: ApprovalMode;
+}
 
 /** A thumbs up or down, with what the person wrote about it. */
 interface NewRating {
@@ -76,11 +73,7 @@ export interface ChatApi extends Pick<
   /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
-  readonly create: (options?: {
-    readonly speed?: Speed;
-    readonly thinking?: ThinkingLevel;
-    readonly approval?: ApprovalMode;
-  }) => Promise<ConversationSummary>;
+  readonly create: (options?: { readonly approval?: ApprovalMode }) => Promise<ConversationSummary>;
   readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
@@ -124,7 +117,7 @@ const readStatus = async (): Promise<ChatStatus> =>
 let reading: Promise<ChatStatus> | undefined;
 
 /**
- * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
+ * Whether chat is set up, and reads images, read once and shared by everything
  * that asks, until Settings changes it, the person comes back to the tab (`forgetStatus`), or a new
  * page loads, as when switching people. A read that failed is asked again, and so is chat that was off, which an admin may have
  * turned on elsewhere.

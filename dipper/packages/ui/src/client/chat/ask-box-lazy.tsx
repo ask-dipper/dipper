@@ -3,30 +3,24 @@
 // chat closed never downloads it. Once loaded, an ask box draws with it at once.
 import type { ComponentProps, ReactNode } from "react";
 import { onDemand } from "../states/on-demand.ts";
-import { cn } from "../../vendor/shadcn/utils.ts";
 import type { AskBox as LoadedAskBox } from "./ask-box.tsx";
 
 /**
  * The box's outline and placeholder, the size the empty box takes, for the moment its editor takes
  * to load. It takes no typing: the editor takes the keyboard as soon as it shows.
  */
-function PendingAskBox({
-  placeholder,
-  context,
-  thinking,
-}: ComponentProps<typeof LoadedAskBox>): ReactNode {
-  const withToolbar = thinking !== undefined;
+function PendingAskBox({ placeholder, context }: ComponentProps<typeof LoadedAskBox>): ReactNode {
   return (
     <div
       aria-busy="true"
       className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card"
     >
       {context}
-      <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
+      <div className="flex min-w-0 items-end gap-2">
         <p className="my-2 min-h-5 min-w-0 flex-1 self-center truncate text-body leading-5 text-fg-3">
           {placeholder}
         </p>
-        <div className={cn("size-9 shrink-0", withToolbar ? "mt-1" : "")} />
+        <div className="size-9 shrink-0" />
       </div>
     </div>
   );

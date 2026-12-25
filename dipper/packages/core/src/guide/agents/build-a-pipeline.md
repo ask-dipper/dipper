@@ -1,7 +1,7 @@
 ---
 description: Connect a source or continue a pipeline from loading through modeling to freshness.
 for: developers
-commands: [source.add, source.pipe.draft, source.schedule.add]
+commands: [source.add, source.pipe.draft, source.set]
 ---
 
 Work through the pipeline in this order. Scheduling is optional: a successful first load lets

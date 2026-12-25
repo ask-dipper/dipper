@@ -218,7 +218,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "source.pipe.remove",
   "source.pipe.test",
   "source.remove",
-  "source.schedule.add",
   "source.set",
   "source.table.add",
   "source.table.data.remove",
