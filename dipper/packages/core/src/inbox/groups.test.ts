@@ -9,6 +9,7 @@ import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
 import { answer } from "../test/result.ts";
+import { renameInMessage } from "./rename.ts";
 import { InboxItem, InboxList } from "./schema.ts";
 
 const cube = salesCube();
@@ -265,6 +266,42 @@ it("a chart from Dipper checks every participant, stores no rows, and requires c
   const hidden = answer(InboxItem, await runCommand("inbox.get", { id: item.id }, ana));
   expect(hidden.messages.at(-1)?.text).toContain("Access changed");
   expect(hidden.messages.at(-1)?.attachments).toBeUndefined();
+});
+
+it("a shared chart and Dipper's answers keep working once what they show has a new name", async () => {
+  chartCatalog();
+  const mine = { ...graph, date: "orders.placed", title: "Orders" };
+  const text = "Is orders.count right?";
+  const shared = await send(text, ["@ana"], { attachments: [mine] });
+  plan = graph;
+  cube.replies.push(...[52, 52, 52, 52].map(table));
+  const drawn = await send("@Dipper could you draw a chart of November orders?");
+  plan = query;
+  cube.replies.push(...[42, 42, 42, 42].map(table));
+  const told = await send("@Dipper how many orders?");
+  await send("Nothing here names a metric", ["@ana"]);
+
+  const names: Record<string, string> = {
+    "orders.count": "purchases.total",
+    "orders.placed": "purchases.placed",
+  };
+  const swap = (value: string) =>
+    value.replaceAll(/orders\.(?:count|placed)/gu, (name) => names[name] ?? name);
+  expect(await maya.inbox?.rewrite((message) => renameInMessage(message, swap))).toBe(3);
+
+  cube.members.set("everyone", [
+    { name: "purchases.total", kind: "measure", title: "Orders", shortTitle: "Orders" },
+    { name: "purchases.placed", kind: "dimension", type: "time" },
+  ]);
+  cube.cubeMeta.set("purchases", { date: "placed" });
+  const now = async ({ id }: InboxItem) =>
+    answer(InboxItem, await runCommand("inbox.get", { id }, ana));
+  const chart = { ...mine, measure: "purchases.total", date: "purchases.placed" };
+  const first = await now(shared);
+  expect(first).toMatchObject({ version: shared.version, messages: [{ text }] });
+  expect(first.messages[0]?.attachments).toEqual([chart]);
+  expect((await now(drawn)).messages.at(-1)?.attachments).toEqual([chart]);
+  expect((await now(told)).messages.at(-1)?.text).toContain("42");
 });
 
 it("no chart for incompatible access, invalid dates, model-supplied labels or differing results", async () => {

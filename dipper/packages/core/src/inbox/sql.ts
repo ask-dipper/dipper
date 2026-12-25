@@ -1,11 +1,12 @@
 import Type from "typebox";
 import { InboxPermission } from "./content.ts";
 import { rowsOf, type Sql } from "../db/sql.ts";
-import { InboxItem, InboxRow, type InboxThread } from "./schema.ts";
+import { InboxItem, InboxRow, InboxThread } from "./schema.ts";
 import {
   preserve,
   type Delivery,
   delivered,
+  rewritten,
   rowOf,
   type InboxStore,
   type Arrival,
@@ -32,6 +33,10 @@ const MEMBER = `INSERT INTO inbox_member
 const MARK = `UPDATE inbox_member SET done = coalesce($3,done),
   unread = coalesce($4, CASE WHEN coalesce($3,done) THEN false ELSE unread END)
   WHERE person = $1 AND thread = $2 AND ($5::integer IS NULL OR version = $5) RETURNING thread`;
+
+/** The threads that name something in the Cube model, held until their messages are changed. */
+const NAMING = `SELECT body AS item FROM inbox_thread WHERE jsonb_path_exists(body,
+  '$.messages[*] ? (exists(@.query) || @.attachments[*].kind == "chart")') FOR UPDATE`;
 
 const Next = Type.Object({ routine: Type.String(), thread: Type.String(), message: Type.String() });
 const ENQUEUE = `INSERT INTO inbox_trigger (routine,thread,message,sender)
@@ -156,6 +161,20 @@ export function sqlInbox(sql: Sql): InboxStore {
       return rowsOf(InboxItem, rows.map(itemOf))[0];
     },
     save: async (thread, readBy, arrivals) => save(sql, thread, readBy, arrivals),
+    rewrite: async (change) =>
+      sql.transaction(async (tx) => {
+        const { rows } = await tx.query(NAMING);
+        const changed = rowsOf(InboxThread, rows.map(itemOf)).flatMap(
+          (thread) => rewritten(thread, change) ?? [],
+        );
+        for (const thread of changed) {
+          await tx.query("UPDATE inbox_thread SET body = $2::jsonb WHERE id = $1", [
+            thread.id,
+            JSON.stringify(thread),
+          ]);
+        }
+        return changed.length;
+      }),
     mark: async (person, { id, done, unread, version }) => {
       const result = await sql.query(MARK, [person, id, done, unread, version]);
       return result.rows.length > 0;

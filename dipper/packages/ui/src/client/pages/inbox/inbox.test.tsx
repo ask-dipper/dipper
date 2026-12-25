@@ -1,9 +1,10 @@
 import { expect, it } from "bun:test";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { InboxItem, InboxMark, InboxSend } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import { ApiError, type Api } from "../../api.ts";
+import { reportInboxChanged } from "../../data/change-signal.ts";
 import { InboxPage } from "./inbox.tsx";
 
 const me = "maya@acme.com",
@@ -77,6 +78,28 @@ it("marks the open message read, moves it to Done and undoes without affecting a
     expect(calls.at(-1)).toMatchObject({ id: "one", version: 2, done: false });
   });
   expect(await screen.findByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
+});
+
+it("keeps the list beside a thread that moves to Done while it is open", async () => {
+  let done = false;
+  setup({
+    inboxList: async () => {
+      const rows = [
+        { ...one(), done },
+        { ...one(), id: "two", subject: "Refunds this week" },
+      ];
+      return Promise.resolve({ items: rows.map((row) => ({ ...row, preview: "" })), unread: 1 });
+    },
+  });
+  const list = await screen.findByRole("region", { name: "Inbox" });
+  await within(list).findByText("Orders since Saturday");
+  done = true;
+  act(reportInboxChanged);
+  await waitFor(() => {
+    expect(within(list).queryByText("Orders since Saturday")).toBeNull();
+  });
+  expect(within(list).getByText("Refunds this week")).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
 });
 
 it("a reply names everyone, an outside mention needs an explicit history confirmation", async () => {
