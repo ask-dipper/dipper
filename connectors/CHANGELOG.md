@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a client's own pipe now only reads, so its key can't change anything
+  in the tool. It sends a GET, and a POST only to a path its file lists in the
+  new `reads`, such as `reads: [oauth/token, tickets/search]`. Any other method is
+  refused, and so is a change hidden in a read, such as a GraphQL mutation
+  ([ADR 0108](docs/adrs/0108-let-a-clients-pipes-only-read.md)). The library's own
+  sources don't change. Upgrade step: in each `pipes/<name>.yaml` whose settings
+  or Python send a POST, list those paths in `reads`. Until then its load fails
+  and names the address to add.
+
 - Breaking: a lake now moves to a bucket, or back to disk, only with the host's
   `lake-cutover`. The `lake_move` and `lake_rollback` jobs and the
   `ducklake_relocation` section of `contract.json` are gone. `lake-cutover`

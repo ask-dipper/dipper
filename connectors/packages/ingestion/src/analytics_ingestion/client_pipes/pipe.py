@@ -20,7 +20,8 @@ The rules keep a pipe's key with its hosts. A secret is never written in the
 file: it names a value in the pipe's settings file as ``{setting: <name>}``,
 and only the sign-in may name one. ``base_url`` uses HTTPS and one of the
 hosts, and no other value may hold an address, so every request starts at a
-listed host; ``HostBoundSession`` refuses any other, redirects included.
+listed host; ``bound_session`` refuses any other, redirects included. A pipe
+only reads: a POST goes only to a path the file lists in ``reads``.
 
 A resource may name a function in ``pipes/<pipe>.py`` instead of an endpoint
 (``code_rules``); the code may name only the settings ``python.settings``
@@ -46,12 +47,15 @@ from analytics_ingestion.client_pipes.code_rules import (
     is_code_resource,
     mapping,
 )
+from analytics_ingestion.client_pipes.reads import read_addresses
 from analytics_ingestion.kit.host_names import host_names
 
 MAX_RESOURCES = 50
 # Headers that carry a sign-in, which belongs in client.auth with a setting.
 SIGN_IN_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
-TOP_KEYS = frozenset({"hosts", "client", "resource_defaults", "resources", "python"})
+TOP_KEYS = frozenset(
+    {"hosts", "client", "reads", "resource_defaults", "resources", "python"}
+)
 CLIENT_KEYS = frozenset({"base_url", "auth", "headers", "paginator"})
 # Each sign-in dlt offers that a pipe may use, its secret fields, and its
 # plain ones.
@@ -66,11 +70,13 @@ AUTH: Mapping[str, tuple[frozenset[str], frozenset[str]]] = {
 class Pipe:
     """A parsed pipe: its name, hosts and REST API settings with each secret
     still a ``{setting: ...}`` reference, and the resources its Python file
-    yields. ``settings`` lists only the resources the settings describe."""
+    yields. ``settings`` lists only the resources the settings describe, and
+    ``reads`` the addresses where a POST only reads."""
 
     name: str
     hosts: frozenset[str]
     settings: Mapping[str, object] = field(repr=False)
+    reads: frozenset[str] = frozenset()
     code: tuple[CodeResource, ...] = ()
     code_settings: frozenset[str] = frozenset()
     python: str | None = field(default=None, repr=False)
@@ -135,7 +141,14 @@ def _hosts(value: object) -> frozenset[str]:
         raise PipeError(str(error)) from None
 
 
-def _base_url(value: object, hosts: frozenset[str]) -> None:
+def _reads(value: object, base_url: str, hosts: frozenset[str]) -> frozenset[str]:
+    try:
+        return read_addresses(value, base_url, hosts)
+    except ValueError as error:
+        raise PipeError(str(error)) from None
+
+
+def _base_url(value: object, hosts: frozenset[str]) -> str:
     if not isinstance(value, str):
         raise PipeError("client.base_url must be an https address")
     parts = urlsplit(value)
@@ -143,6 +156,7 @@ def _base_url(value: object, hosts: frozenset[str]) -> None:
         raise PipeError("client.base_url must be an https address with no user or port")
     if parts.hostname not in hosts:
         raise PipeError("client.base_url must use one of hosts")
+    return value
 
 
 def _auth(value: object) -> None:
@@ -252,7 +266,7 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
     client = mapping(settings.get("client"), "client")
     if set(client) - CLIENT_KEYS:
         raise PipeError(f"client may set only {', '.join(sorted(CLIENT_KEYS))}")
-    _base_url(client.get("base_url"), hosts)
+    base_url = _base_url(client.get("base_url"), hosts)
     if "auth" in client:
         _auth(client["auth"])
     _headers(client.get("headers"))
@@ -268,12 +282,13 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
     body = {
         key: value
         for key, value in settings.items()
-        if key not in ("hosts", "python", "resources")
+        if key not in ("hosts", "python", "reads", "resources")
     }
     return Pipe(
         name,
         hosts,
         {**body, "resources": described},
+        reads=_reads(settings.get("reads"), base_url, hosts),
         code=coded,
         code_settings=named,
         python=python,

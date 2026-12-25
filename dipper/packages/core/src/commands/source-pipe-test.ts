@@ -12,11 +12,11 @@ import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { calculationTurn } from "../sandbox/turns.ts";
-import { readPipeCodeRules } from "../toolkit/library.ts";
+import { readPipeCodeRules, type PipeCodeRules } from "../toolkit/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-import { NamedPipe } from "../pipes/schema.ts";
+import { NamedPipe, type PipeDraft } from "../pipes/schema.ts";
 import { parsedJson } from "../json.ts";
 
 /** The most the saved pages may hold together, so a trial fits in a run. */
@@ -59,6 +59,16 @@ const Tried = Type.Object({
   capped: Type.Boolean({ description: "True when it stopped at 1,000 rows." }),
 });
 
+/** What the code may import, name and send, as Dipper Connectors would hold it to. */
+const trialRules = (
+  { client, reads = [], python }: PipeDraft,
+  { imports, onlyReads }: PipeCodeRules,
+): Readonly<Record<string, unknown>> => ({
+  settings: python?.settings ?? [],
+  imports,
+  ...(onlyReads ? { base_url: client.base_url, reads } : {}),
+});
+
 /** The script a trial runs: Dipper's harness, with the trial as JSON. */
 function scriptFor(trial: Readonly<Record<string, unknown>>): string {
   // A JSON string is a Python string too, so the trial goes in as one literal.
@@ -81,7 +91,7 @@ function triedOf(answer: string | undefined): Static<typeof Tried> {
 
 export const sourcePipeTest = defineCommand({
   name: "source.pipe.test",
-  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Dipper Connectors' rules, so an import or a name Dipper Connectors would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
+  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Dipper Connectors' rules, so an import, a name, or a POST Dipper Connectors would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
   guidance:
     "Use after source.pipe.draft whenever the draft holds code, before draft.check: one call for each resource that names a function, with pages for its sign-in, each page of rows, and the last page.",
   input: Type.Object(
@@ -110,7 +120,7 @@ export const sourcePipeTest = defineCommand({
     }
     const kept = await readDraft(PIPE_DRAFTS, context, pipe);
     mustBeVersion(kept, expected);
-    const { code, resources, python } = kept.definition;
+    const { code, resources } = kept.definition;
     const named = resources.find((each) => each.name === resource)?.python;
     if (code === undefined || named === undefined) {
       throw new CommandError(
@@ -122,12 +132,11 @@ export const sourcePipeTest = defineCommand({
       throw new CommandError("invalid_input", "The pages hold more than 1 MB. Save fewer rows.");
     }
     const trial = {
+      ...trialRules(kept.definition, await readPipeCodeRules(sourcesOf(context))),
       code,
       function: named,
       pages,
       since: since ?? null,
-      settings: python?.settings ?? [],
-      imports: (await readPipeCodeRules(sourcesOf(context))).imports,
     };
     const { done } = await calculationTurn(context.sandbox, context.person.email, {
       code: scriptFor(trial),

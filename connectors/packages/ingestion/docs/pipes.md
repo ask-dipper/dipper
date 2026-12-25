@@ -27,6 +27,20 @@ resources:
   exact set of hosts must also match the approval inside the key, including
   when checking an earlier commit. [Confirm existing pipe hosts](../../../docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
   on the first migration. A host change requires a new key approval.
+- **Reads only.** A pipe can't change anything in the tool
+  ([ADR 0108](../../../docs/adrs/0108-let-a-clients-pipes-only-read.md)). It
+  sends a GET, and a POST only to a path the file lists in `reads`, for a
+  search, a report or a sign-in that trades a secret for a token:
+
+  ```yaml
+  reads: [oauth/token, tickets/search]
+  ```
+
+  Each is a path under `base_url`, or a whole address at one of `hosts`, and
+  matches exactly. Any other method is refused before it is sent, and so is a
+  request that names another method in a header, a parameter or its body, or
+  that holds a GraphQL mutation. Give the pipe a read-only key where the tool
+  has one: nothing here can tell what a GET does.
 - **Checking a draft.** With `ANALYTICS_CLIENT_REPO` set, the startable job
   `source_check` takes a commit or branch (`ref`) and the pipe's `name`, and
   loads at most 1,000 rows per resource within 10 minutes into
@@ -52,6 +66,7 @@ resources:
   ([ADR 0051](../../../docs/adrs/0051-run-a-pipes-python-in-a-process-of-its-own.md)):
 
   ```yaml
+  reads: [token]
   python: {settings: [client_secret]}
   resources:
     - name: tickets

@@ -225,6 +225,7 @@ def client_pipes() -> dict[str, object]:
         "folder_default": DEFAULT_FOLDER,
         "file": "<folder>/<pipe>.yaml",
         "settings_file": "<pipe>.json",
+        "reads": "reads",
         "python": {
             "file": "<folder>/<pipe>.py",
             "resource": {"python": "<function>"},

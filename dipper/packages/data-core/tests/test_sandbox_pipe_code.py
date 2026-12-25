@@ -92,6 +92,17 @@ def test_a_request_no_page_answers_stops_the_trial() -> None:
         _try(pages=PAGES[:2])
 
 
+def test_a_post_goes_only_to_a_path_the_draft_lists_as_reading() -> None:
+    base = {"base_url": "https://api.example.com/v1/"}
+    assert _try(**base, reads=["/token"])["rows"] == 2
+    assert _try(**base, reads=["https://api.example.com/v1/token/"])["rows"] == 2
+    with pytest.raises(HttpError, match="can't POST to token"):
+        _try(**base, reads=["tokens"])
+    code = "def tickets(http, since=None):\n    http.request('DELETE', 'tickets/1')\n    yield {}\n"
+    with pytest.raises(HttpError, match="can't send DELETE"):
+        _try(**base, reads=[], code=code)
+
+
 def test_a_setting_the_draft_does_not_list_is_refused() -> None:
     with pytest.raises(HttpError, match="doesn't list client_secret"):
         _try(settings=[])

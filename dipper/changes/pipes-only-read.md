@@ -1,0 +1,1 @@
+- A connector you build for your own tool now only reads, so its key can't change anything there. Its draft lists each path where a POST only reads, such as a sign-in for a token, and Dipper Connectors refuses the rest. Upgrade step: with the Dipper Connectors release that adds this, list those paths in `reads` in each file under `pipes/` that sends a POST.

@@ -1,8 +1,9 @@
-"""Send a pipe's requests only to the hosts its file lists.
+"""Send a pipe's requests only to the hosts its file lists, and only to read.
 
 ``bound_session`` is dlt's retrying session with an adapter that refuses any
 request to another host or over plain HTTP before it leaves the process,
-redirects and pagination links included. A deployment may also route runs
+redirects and pagination links included, and any that could change something
+there (``reads``). A deployment may also route runs
 through an egress proxy; this check holds without one.
 """
 
@@ -15,6 +16,7 @@ from dlt.sources.helpers.requests import Client, Session
 from requests import PreparedRequest, Response
 from requests.exceptions import InvalidURL
 
+from analytics_ingestion.client_pipes.reads import change_problem
 from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
 
 if TYPE_CHECKING:
@@ -30,10 +32,15 @@ class HostRefused(InvalidURL):
     """A request to a host the pipe doesn't list. Never retried."""
 
 
+class ChangeRefused(InvalidURL):
+    """A request that could change something in the tool. Never retried."""
+
+
 class HostBoundAdapter(StandardReasonAdapter):
-    def __init__(self, hosts: frozenset[str]) -> None:
+    def __init__(self, hosts: frozenset[str], reads: frozenset[str]) -> None:
         super().__init__()
         self.hosts: frozenset[str] = hosts
+        self.reads: frozenset[str] = reads
 
     @override
     def send(
@@ -51,10 +58,14 @@ class HostBoundAdapter(StandardReasonAdapter):
                 f"The pipe may reach only {', '.join(sorted(self.hosts))} over "
                 f"https, not {parts.scheme}://{parts.hostname}"
             )
+        problem = change_problem(request, self.reads)
+        if problem is not None:
+            raise ChangeRefused(problem)
         return super().send(request, stream, timeout, verify, cert, proxies)
 
 
-def bound_session(hosts: frozenset[str]) -> Session:
-    """A retrying session, as dlt's REST client makes, bound to ``hosts``."""
+def bound_session(hosts: frozenset[str], reads: frozenset[str]) -> Session:
+    """A retrying session, as dlt's REST client makes, bound to ``hosts``,
+    that sends a POST only to the addresses in ``reads``."""
     session = Client(raise_for_status=False).session
-    return mounted(session, HostBoundAdapter(hosts))
+    return mounted(session, HostBoundAdapter(hosts, reads))

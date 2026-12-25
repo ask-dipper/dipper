@@ -126,6 +126,14 @@ export const PipeDraft = Type.Object(
       description:
         "The key form's fields: one for each setting the sign-in or python.settings names, all secret.",
     }),
+    reads: Type.Optional(
+      Type.Array(Type.String({ pattern: "^[^\\s?#]+$", maxLength: 500 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          "A pipe only reads: Dipper Connectors sends a GET, and a POST only to a path listed here, whole, such as oauth/token or tickets/search. Each is a path under base_url, or an https address at one of hosts. List a POST only when the API's docs say that it changes nothing: a sign-in for a token, a search, a report, or a GraphQL query.",
+      }),
+    ),
     python: Type.Optional(
       Type.Object(
         { settings: Type.Array(SettingName, { maxItems: 10 }) },
@@ -141,7 +149,7 @@ export const PipeDraft = Type.Object(
         minLength: 1,
         maxLength: MAX_CODE,
         description:
-          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since=None), that yields rows as dicts or lists of dicts. since is the cursor's last value. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Dipper Connectors to the pipe's hosts with the pipe's sign-in, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Dipper Connectors allows.",
+          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since=None), that yields rows as dicts or lists of dicts. since is the cursor's last value. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Dipper Connectors to the pipe's hosts with the pipe's sign-in, a POST only to a path in reads, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Dipper Connectors allows.",
       }),
     ),
   },

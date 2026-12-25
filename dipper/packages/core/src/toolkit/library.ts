@@ -74,6 +74,8 @@ const Contract = Type.Object({
     forms: Type.Record(Type.String(), Form),
   }),
   client_pipes: Type.Object({
+    /** From the first version whose pipes only read. */
+    reads: Type.Optional(Type.String()),
     python: Type.Object({ imports: Type.Array(Type.String()) }),
   }),
 });
@@ -252,9 +254,12 @@ export async function readClientSettings(
   return (await readContract(setup)).client_yaml.settings;
 }
 
-/** Dipper Connectors' rules for a pipe's Python: the modules its code may import. */
+/** Dipper Connectors' rules for a pipe's Python. */
 export interface PipeCodeRules {
+  /** The modules its code may import. */
   readonly imports: readonly string[];
+  /** Whether a pipe only reads. Versions before that rule let it send anything. */
+  readonly onlyReads: boolean;
 }
 
 /**
@@ -272,7 +277,8 @@ export async function trimWarnings(
 
 /** The rules for a pipe's Python. */
 export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRules> {
-  return (await readContract(setup)).client_pipes.python;
+  const { python, reads } = (await readContract(setup)).client_pipes;
+  return { imports: python.imports, onlyReads: reads !== undefined };
 }
 
 /** The tables Dipper Connectors publishes for each source. */
