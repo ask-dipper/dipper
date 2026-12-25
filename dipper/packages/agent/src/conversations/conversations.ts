@@ -3,14 +3,13 @@
 // theirs answers as if it didn't exist.
 import { personKey, withoutTags, type ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import {
-  ProviderDoc,
-  type Conversation,
-  type ConversationId,
-  type Cursor,
-  type Harness,
-  type ModelRef,
-  type Tx,
+import type {
+  Conversation,
+  ConversationId,
+  Cursor,
+  Harness,
+  ModelRef,
+  Tx,
 } from "@earendil-works/pi-durable";
 import {
   type ConversationInfo,
@@ -85,18 +84,6 @@ export async function unrecordedConversations(store: Store): Promise<Kept[]> {
   return kept;
 }
 
-/**
- * Gives a conversation faster than Standard its provider session ID now. Each request is matched
- * to the conversation by that ID from a hook that can only read, and Pi Durable would otherwise
- * make it only once the first request is under way, too late for that request to go faster.
- */
-export async function openProviderSession(
-  tx: Parameters<Parameters<Conversation["commit"]>[0]>[0],
-  id: Conversation["id"],
-): Promise<void> {
-  await tx.doc(ProviderDoc, id);
-}
-
 /** Makes a conversation for the person. */
 export async function createConversation(
   store: Store,
@@ -104,8 +91,7 @@ export async function createConversation(
   options: CreateConversationOptions & { readonly investigation?: true } = {},
 ): Promise<ConversationSummary> {
   const title = options.title ?? "";
-  const speed = options.speed ?? "standard";
-  const thinkingLevel = options.thinking ?? store.thinking;
+  const thinkingLevel = store.thinking;
   const approval = options.approval ?? store.approval;
   const owner = personKey(email);
   const at = store.now().toISOString();
@@ -120,7 +106,6 @@ export async function createConversation(
           title,
           createdAt: at,
           updatedAt: at,
-          thinkingPinned: options.thinking !== undefined,
         });
         // Saved now, before the first turn, so a later change of settings can't change it.
         if (options.investigation) {
@@ -128,10 +113,6 @@ export async function createConversation(
         }
         if (approval !== undefined) {
           info.approval = approval;
-        }
-        if (speed !== "standard") {
-          info.speed = speed;
-          await openProviderSession(tx, id);
         }
         await indexConversation(tx, id, info);
         // Made now, so a watch of the questions has a document to attach to.

@@ -76,7 +76,6 @@ export async function startSupportAgent(options: {
     model: options.model,
     modelIds: options.modelIds,
     models: checkedModels(options.models, options.workspace.check),
-    localCodex: true,
     backend: workspaceBackend(options.workspace),
   });
 }
