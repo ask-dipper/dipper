@@ -2,7 +2,7 @@
 // email, the in-app agent, and the Home mirror. The web server's timers and the schedule commands
 // make the same passes here. Each pass runs under a lease, so a person can ask for one while a
 // timer is going, and keeps when it ran, which schedule.status reads.
-import { runAlertNow } from "../alerts/scheduler.ts";
+import { runAlertNow } from "../alerts/task.ts";
 import type { Alert, AlertRunner, AlertRunNow } from "../alerts/schema.ts";
 import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
@@ -19,16 +19,11 @@ import {
   type ScheduleStatus,
 } from "../schedule/passes.ts";
 import { startWorker, type Worker } from "../kernel/worker.ts";
+import type { Caller } from "../kernel/types.ts";
+import { alertParts, mailFor } from "./alerts.ts";
 import { kernelOf } from "./kernel.ts";
-import {
-  alertParts,
-  mailFor,
-  passesOf,
-  type Pass,
-  type ScheduleServices,
-  type ScheduleStores,
-  type Setting,
-} from "./work.ts";
+import type { ScheduleServices, ScheduleStores, Setting } from "./setting.ts";
+import { passesOf, type Pass } from "./work.ts";
 
 const MINUTE_MS = 60_000;
 /** How many turns a pass misses before its status says it is late. */
@@ -234,11 +229,15 @@ async function statusOf(opened: Opened): Promise<ScheduleStatus> {
   };
 }
 
-async function alertNow(opened: Opened, alert: Alert): Promise<AlertRunNow | "running"> {
+async function alertNow(
+  opened: Opened,
+  alert: Alert,
+  by: Caller,
+): Promise<AlertRunNow | "running"> {
   const report = (error: unknown): void => {
     opened.services.report("alerts", error);
   };
-  return runAlertNow({ ...alertParts(opened, opened.alone), now: clock, report }, alert);
+  return runAlertNow(kernelOf(opened, clock, report), alertParts(opened, report), alert, by);
 }
 
 /** Opens the passes over a client's stores. Nothing runs until a timer or a person asks. */
@@ -251,11 +250,11 @@ export function openSchedule(
     services.report("alerts", error);
   });
   const setting = { config, stores, services };
-  const opened: Opened = { ...setting, alone, passes: passesOf(setting, alone) };
+  const opened: Opened = { ...setting, alone, passes: passesOf(setting) };
   return {
     status: async () => statusOf(opened),
     run: async (name) => runNow(opened, name),
-    runAlert: async (alert) => alertNow(opened, alert),
+    runAlert: async (alert, by) => alertNow(opened, alert, by),
     canMake: (name) => opened.passes[name].missing === undefined,
     onTimer: async (name, turn) => onTimer(opened, name, turn),
     startWork: () =>

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { withAlertRuns } from "./alerts/history.ts";
 import { memoryAlerts } from "./alerts/store.ts";
 import type { Alert } from "./alerts/schema.ts";
 import { memoryAppDrafts } from "./apps/drafts/draft.ts";
@@ -110,7 +111,7 @@ beforeEach(async () => {
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),
-    alerts: memoryAlerts(),
+    alerts: withAlertRuns(memoryAlerts(), memoryWork()),
     routines,
     libraryDir: await mkdtemp(join(tmpdir(), "library-")),
   };

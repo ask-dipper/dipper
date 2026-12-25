@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { Line, NOTED, Run } from "./schema.ts";
-import type { Save, WorkStore } from "./store.ts";
+import { MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
 
 type Kind = "text" | "json" | "time";
 
@@ -124,18 +124,27 @@ const Total = Type.Object({
   total: Type.Union([Type.Number(), Type.Null()]),
 });
 
-const FORGET = `DELETE FROM run WHERE ended < $1 AND NOT EXISTS (
+const FORGET = `DELETE FROM run WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT EXISTS (
     SELECT 1 FROM run AS above WHERE above.id = run.parent AND above.ended IS NULL
   )
   RETURNING id`;
 
+const NEEDING = `SELECT ${RUN_ROW} FROM run
+  WHERE (stuck OR state = 'unknown') AND ($1::text IS NULL OR $1 IN (person, asked_by))
+    AND NOT ($2 AND EXISTS (SELECT 1 FROM run_log WHERE run_log.run = run.id AND what = 'told'))
+  ORDER BY seq DESC LIMIT ${String(MOST_NEEDING)}`;
+
 type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
 
-function sqlHistory(sql: Sql, runs: ReadRuns): Pick<WorkStore, "from" | "newest" | "total"> {
+function sqlHistory(
+  sql: Sql,
+  runs: ReadRuns,
+): Pick<WorkStore, "from" | "newest" | "needing" | "total"> {
   return {
     from: async (origin) =>
       runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
     newest: async (origins, each) => runs(NEWEST, [origins, each]),
+    needing: async ({ of = null, untold = false } = {}) => runs(NEEDING, [of, untold]),
     total: async (origins, field) =>
       new Map(
         rowsOf(Total, (await sql.query(TOTAL, [origins, field])).rows).map((row) => [
@@ -202,6 +211,6 @@ export function sqlWork(sql: Sql): WorkStore {
           [origin, NOTED],
         );
       }),
-    forget: async (before) => (await sql.query(FORGET, [before])).rows.length,
+    forget: async (before, task) => (await sql.query(FORGET, [before, task ?? null])).rows.length,
   };
 }

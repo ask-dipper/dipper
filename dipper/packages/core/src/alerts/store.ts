@@ -1,11 +1,8 @@
-// Where alerts and their runs live (concept/alerts.md): in the stack's Postgres beside the pins
-// (sql.ts), or in memory where there is no database. Whoever starts a surface hands the store to
-// commands.
+// Where alerts live (concept/alerts.md): in the stack's Postgres beside the pins (sql.ts), or in
+// memory where there is no database. The kernel keeps their runs (history.ts). Whoever starts a
+// surface hands the store to commands.
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
-import type { Alert, AlertRun } from "./schema.ts";
-
-/** An alert as it is written. Its newest run comes from its runs. */
-export type StoredAlert = Omit<Alert, "lastRun">;
+import type { Alert, AlertRun, StoredAlert } from "./schema.ts";
 
 /** An alert's new state, and when it changed. */
 type StateChange = Pick<StoredAlert, "state" | "pausedReason" | "updatedAt">;
@@ -23,37 +20,18 @@ export interface AlertStore {
    * made since it was read is kept. Resolves with whether it wrote.
    */
   readonly setState: (id: string, change: StateChange, prev: string) => Promise<boolean>;
-  /** Removes the alert and its runs, if there is one. */
+  /** Removes the alert, if there is one. */
   readonly remove: (id: string) => Promise<void>;
-  readonly addRun: (id: string, run: AlertRun) => Promise<void>;
   /** The alert's runs, newest first, at most `limit`. */
   readonly runs: (id: string, limit: number) => Promise<AlertRun[]>;
-  /** Removes every alert's runs from before the instant, and says how many. */
-  readonly forgetRuns: (before: string) => Promise<number>;
+  /** Deletes old runs from the table that they were kept in before the kernel had them. */
+  readonly forgetCopied: (before: string) => Promise<number>;
 }
 
-type Runs = Pick<AlertStore, "addRun" | "runs" | "forgetRuns">;
-
-/** The runs of the alerts in memory, kept only for an alert there is. */
-function memoryRuns(runs: Map<string, AlertRun[]>, has: (id: string) => boolean): Runs {
-  return {
-    addRun: async (id, run) => {
-      if (has(id)) {
-        runs.set(id, [...(runs.get(id) ?? []), { ...run, at: isoInstant(run.at) }]);
-      }
-      return Promise.resolve();
-    },
-    runs: async (id, limit) => Promise.resolve((runs.get(id) ?? []).toReversed().slice(0, limit)),
-    forgetRuns: async (before) => {
-      let forgotten = 0;
-      for (const [id, all] of runs) {
-        const kept = all.filter(({ at }) => at >= isoInstant(before));
-        forgotten += all.length - kept.length;
-        runs.set(id, kept);
-      }
-      return Promise.resolve(forgotten);
-    },
-  };
+/** The alerts alone, without their runs. */
+export interface AlertTable extends Omit<AlertStore, "get" | "list" | "runs"> {
+  readonly get: (id: string) => Promise<StoredAlert | undefined>;
+  readonly list: (owner?: string) => Promise<StoredAlert[]>;
 }
 
 function normalize(alert: StoredAlert): StoredAlert {
@@ -65,21 +43,11 @@ function normalize(alert: StoredAlert): StoredAlert {
 }
 
 /** Alerts in memory. They last as long as the process. */
-export function memoryAlerts(): AlertStore {
+export function memoryAlerts(): AlertTable {
   const alerts = new Map<string, StoredAlert>();
-  const runs = new Map<string, AlertRun[]>();
-  const { listMatching, ...crud } = memoryItemStore<StoredAlert, Alert, StateChange>(alerts, {
+  const { listMatching, ...crud } = memoryItemStore<StoredAlert, StoredAlert, StateChange>(alerts, {
     normalize,
-    hydrate: (alert) => {
-      const last = runs.get(alert.id)?.at(-1);
-      return {
-        ...alert,
-        lastRun: last === undefined ? null : { at: last.at, outcome: last.outcome },
-      };
-    },
-    onRemove: (id) => {
-      runs.delete(id);
-    },
+    hydrate: (alert) => alert,
   });
   return {
     ...crud,
@@ -90,6 +58,6 @@ export function memoryAlerts(): AlertStore {
       return Promise.resolve();
     },
     list: async (owner) => listMatching((alert) => owner === undefined || alert.owner === owner),
-    ...memoryRuns(runs, (id) => alerts.has(id)),
+    forgetCopied: async () => Promise.resolve(0),
   };
 }

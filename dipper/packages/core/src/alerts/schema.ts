@@ -5,6 +5,7 @@ import { AppId } from "@dipper/contracts";
 import { Cell, QueryInput, QueryResult } from "../cube/schema.ts";
 import { DateRangeValue } from "../dates/expression.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
+import type { Caller } from "../kernel/types.ts";
 import { SAME_AS } from "../strict.ts";
 import { Preset, TRIGGERED } from "./preset.ts";
 
@@ -141,6 +142,10 @@ export const Alert = Type.Object({
 });
 export type Alert = Static<typeof Alert>;
 
+/** An alert as its table keeps it. Its newest run comes from the kernel's runs (history.ts). */
+export const StoredAlert = Type.Omit(Alert, ["lastRun"]);
+export type StoredAlert = Static<typeof StoredAlert>;
+
 /** An alert as the commands return it, with its schedule read for a person. */
 export const AlertView = Type.Object({
   ...Alert.properties,
@@ -169,6 +174,24 @@ export const AlertRun = Type.Object({
 });
 export type AlertRun = Static<typeof AlertRun>;
 
+/** The kernel's task that runs an alert's check. */
+export const ALERT_TASK = "command:alert.run";
+
+/** What a run of it takes. `at` is when it started. */
+export const AlertWork = Type.Object(
+  { alert: Type.String(), at: Type.String(), asked: Type.Optional(Type.Boolean()) },
+  { additionalProperties: false },
+);
+export type AlertWork = Static<typeof AlertWork>;
+
+/** What a run came to: its record, or null when the alert was paused or changed first. */
+export const AlertResult = Type.Object({
+  run: Type.Union([AlertRun, Type.Null()]),
+  stopped: Type.Union([Type.String(), Type.Null()]),
+  message: Type.Boolean(),
+});
+export type AlertResult = Static<typeof AlertResult>;
+
 /** What running an alert now did, before the command says who may read it. */
 export interface AlertRunNow {
   /** The run as it is kept, or undefined when the alert was paused instead of run. */
@@ -182,7 +205,7 @@ export interface AlertRunNow {
 /** Runs one alert outside its schedule, for alert.run. The process that opens the passes has it. */
 export interface AlertRunner {
   /** Runs the alert's check now as its owner. Resolves with "running" when one is going. */
-  readonly runAlert: (alert: Alert) => Promise<AlertRunNow | "running">;
+  readonly runAlert: (alert: Alert, by: Caller) => Promise<AlertRunNow | "running">;
 }
 
 /**

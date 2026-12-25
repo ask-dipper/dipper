@@ -1,6 +1,9 @@
 // One scenario for the alert store, which the stack test plays against Postgres.
-import type { AlertRun } from "./schema.ts";
-import type { AlertStore, StoredAlert } from "./store.ts";
+import { newRun, over } from "../kernel/moves.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import { originOf, withAlertRuns } from "./history.ts";
+import { ALERT_TASK, type AlertRun, type StoredAlert } from "./schema.ts";
+import type { AlertTable } from "./store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -46,15 +49,23 @@ const failedRun: AlertRun = {
   sent: false,
 };
 
+/** Keeps a run of the alert as the kernel does once it is over. */
+export async function addAlertRun(work: WorkStore, id: string, run: AlertRun): Promise<void> {
+  const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+  const about = { id: `r_alert:${id}:${run.at}`, task: ALERT_TASK, origin: originOf(id) };
+  const started = newRun({ ...about, ...by, input: { alert: id, at: run.at } }, run.at);
+  const result = { run, stopped: null, message: run.sent };
+  await work.add(over(started, "done", run.at, { result }), []);
+}
+
 /** Creates, changes, runs, and removes alerts, and reads it all back. */
-export async function playAlerts(store: AlertStore): Promise<unknown> {
+export async function playAlerts(table: AlertTable, work: WorkStore): Promise<unknown> {
+  const store = withAlertRuns(table, work);
   await store.create(alert("b", SAM, B_MADE));
   await store.create(created);
   await store.create(alert("c", MAYA, "2026-11-18T12:00:02.000Z"));
-  await store.addRun("a", falseRun);
-  await store.addRun("a", failedRun);
-  // A run of an alert that is gone is dropped.
-  await store.addRun("gone", { ...falseRun, at: "2026-11-19T14:00:00.000Z", outcome: "true" });
+  await addAlertRun(work, "a", falseRun);
+  await addAlertRun(work, "a", failedRun);
   const [first] = await store.list(SAM);
   if (first !== undefined) {
     const { lastRun: _lastRun, ...stored } = first;
@@ -85,7 +96,9 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
     runs: await store.runs("a", 10),
     newestRun: await store.runs("a", 1),
   };
-  await store.forgetRuns("2026-11-19T00:00:00.000Z");
+  // Another task's runs are kept for longer.
+  await work.forget("2026-11-20T00:00:00.000Z", "command:routine.run");
+  await work.forget("2026-11-19T00:00:00.000Z", ALERT_TASK);
   const kept = await store.runs("a", 10);
   await store.remove("a");
   await store.remove("never-made");
@@ -93,7 +106,6 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
     ...answers,
     keptAfterForget: kept.map(({ at }) => at),
     afterRemove: (await store.list()).map(({ id }) => id),
-    runsAfterRemove: await store.runs("a", 10),
   };
 }
 
@@ -119,5 +131,4 @@ export const ALERT_ANSWERS = {
   newestRun: [failedRun],
   keptAfterForget: ["2026-11-19T14:00:00.000Z"],
   afterRemove: ["b", "c"],
-  runsAfterRemove: [],
 };

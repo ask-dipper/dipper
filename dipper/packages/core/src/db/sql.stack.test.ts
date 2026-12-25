@@ -337,7 +337,7 @@ it("keeps feedback as memory does, pointing at the conversation without its word
 
 it("keeps alerts and their runs as memory does", async () => {
   const sql = connect();
-  expect(await playAlerts(sqlAlerts(sql))).toEqual(ALERT_ANSWERS);
+  expect(await playAlerts(sqlAlerts(sql), sqlWork(sql))).toEqual(ALERT_ANSWERS);
 });
 
 it("keeps routines and their runs as memory does", async () => {

@@ -6,6 +6,7 @@ import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts"
 import { runId, start } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
+import { startEach } from "../tasks/due.ts";
 import { memoOf, originOf } from "./history.ts";
 import { PLAIN_TASK, ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
@@ -131,19 +132,9 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
 
 /** Starts each routine that is due, and gives the runs it started. */
 export async function startDue(parts: DueParts): Promise<string[]> {
-  const started: string[] = [];
-  for (const routine of await parts.store.list()) {
-    if (parts.signal?.aborted === true) {
-      break;
-    }
-    if (routine.state !== "active" || !(parts.chat || routine.task)) {
-      continue;
-    }
-    try {
-      started.push(...[await attend(parts, routine)].flatMap((id) => id ?? []));
-    } catch (error) {
-      parts.report(error);
-    }
-  }
-  return started;
+  const routines = await parts.store.list();
+  const able = routines.filter(
+    ({ state, task }) => state === "active" && (parts.chat || Boolean(task)),
+  );
+  return startEach(able, async (routine) => attend(parts, routine), parts);
 }

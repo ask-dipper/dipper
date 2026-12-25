@@ -91,6 +91,7 @@ export const Happened = Type.Enum([
   "settled",
   "stuck",
   "taken_over",
+  "told",
 ]);
 export type Happened = Static<typeof Happened>;
 
@@ -130,4 +131,8 @@ export const isAsking = ({
   state === "waiting" && question !== null && yes === null;
 
 const OVER: ReadonlySet<RunState> = new Set<RunState>(["done", "failed", "unknown", "stopped"]);
+/** Whether it needs someone: its person can't do it, or nobody knows if its change happened. */
+export const needsSomeone = ({ stuck, state }: Pick<Run, "stuck" | "state">): boolean =>
+  stuck || state === "unknown";
+
 export const isOver = ({ state }: Pick<Run, "state">): boolean => OVER.has(state);

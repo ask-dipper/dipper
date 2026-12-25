@@ -1,0 +1,441 @@
+// What a person hears from an alert over days of its life, however it is scheduled and stored: played
+// through the passes a server makes, over a fake Cube.
+import { afterEach, beforeEach, expect, it, setDefaultTimeout, setSystemTime } from "bun:test";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { readAccessFile } from "../access/file.ts";
+import { coverageReply } from "../cube/fake.ts";
+import { openSchedule } from "../passes/open.ts";
+import type { OpenStores } from "../store-types.ts";
+import { memoryStores } from "../stores.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import type { AlertRun, StoredAlert } from "./schema.ts";
+
+// Each check runs its SQL for real, so days of them take seconds.
+setDefaultTimeout(30_000);
+
+const HOUR = 3_600_000;
+/** Midnight in New York, where the client is. */
+const START = Date.parse("2026-11-18T05:00:00.000Z");
+const OWNER = "sam@acme.com";
+const orders = [{ name: "orders.count", kind: "measure", type: "number" } as const];
+
+const fake = fakeCube((cube) => {
+  cube.members.set("everyone", orders);
+  cube.members.set("finance", orders);
+  cube.cubeMeta.clear();
+});
+
+let stores: OpenStores;
+beforeEach(() => {
+  stores = memoryStores((error) => {
+    throw error;
+  });
+});
+afterEach(() => {
+  setSystemTime();
+});
+
+interface Life {
+  readonly alert: Partial<StoredAlert>;
+  readonly hours: number;
+  /** How many orders there are in this hour, or undefined when Cube is down. */
+  readonly orders: (hour: number) => number | undefined;
+  /** How far the data went in this hour. Unset, nobody knows. */
+  readonly until?: (hour: number) => string;
+  /** Whether the server is up. */
+  readonly up?: (hour: number) => boolean;
+  readonly mailDown?: (hour: number) => boolean;
+  readonly config?: string;
+  /** What someone does at the start of this hour. */
+  readonly meanwhile?: (hour: number, repoDir: string) => Promise<void>;
+}
+
+const annotated = (members: string[]) => ({
+  measures: Object.fromEntries(members.map((name) => [name, { title: name, type: "number" }])),
+  dimensions: {},
+  timeDimensions: {},
+});
+
+function replyTo(
+  life: Life,
+  hour: number,
+): (query: unknown) => Record<string, unknown> | undefined {
+  return (query) => {
+    if (JSON.stringify(query).includes("coverage.source")) {
+      return coverageReply({ shop: life.until?.(hour) ?? null });
+    }
+    const count = life.orders(hour);
+    return count === undefined
+      ? undefined
+      : { annotation: annotated(["orders.count"]), data: [{ "orders.count": String(count) }] };
+  };
+}
+
+const hourOf = (at: string | number): string => {
+  const hour = Math.floor((new Date(at).getTime() - START) / HOUR);
+  return `day ${String(Math.floor(hour / 24))} ${String(hour % 24).padStart(2, "0")}h`;
+};
+
+/** Plays it, and gives what was sent and what each run came to, oldest first. */
+async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state: unknown }> {
+  const config = `timezone: America/New_York\nweek_start: monday\n${life.config ?? ""}`;
+  const repoDir = await clientRepoWith("dipper.config.yaml", config, false);
+  if (life.until !== undefined) {
+    fake.cubeMeta.set("orders", { sources: ["shop"] });
+    fake.cubeMeta.set("coverage", { report_coverage: true });
+  }
+  const at = new Date(START).toISOString();
+  await stores.alerts.create({
+    ...{ id: "low", owner: OWNER, name: "Low", note: null, app: null, channel: "email" },
+    ...{ query: { measures: ["orders.count"] }, schedule: "0 9 * * *", options: {} },
+    sql: "SELECT orders_count AS value, orders_count < 10 AS triggered FROM result",
+    ...{ state: "active", pausedReason: null, createdAt: at, updatedAt: at },
+    ...life.alert,
+  });
+  const sent: string[] = [];
+  let hour = 0;
+  const schedule = openSchedule({ repoDir, cube: fake.cube }, stores, {
+    report: () => undefined,
+    mail: async ({ subject }) => {
+      if (life.mailDown?.(hour) === true) {
+        throw new Error("The mail server is down.");
+      }
+      sent.push(`${hourOf(Date.now())} ${subject}`);
+      return Promise.resolve();
+    },
+  });
+  for (; hour < life.hours; hour += 1) {
+    setSystemTime(new Date(START + hour * HOUR + 30_000));
+    await life.meanwhile?.(hour, repoDir);
+    fake.replies.length = 0;
+    fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, hour)));
+    if (life.up?.(hour) !== false) {
+      // The second pass of the hour has nothing to do.
+      await schedule.onTimer("alerts", { now: () => new Date() });
+      setSystemTime(new Date(START + hour * HOUR + 90_000));
+      await schedule.onTimer("alerts", { now: () => new Date() });
+    }
+  }
+  const runs = (await stores.alerts.runs("low", 500)).toReversed();
+  const { state, pausedReason } = (await stores.alerts.get("low")) ?? {};
+  return { sent, runs: inSpans(runs), state: [state, pausedReason] };
+}
+
+/** The runs, with a row of the same answer as one span. */
+function inSpans(runs: readonly AlertRun[]): string[] {
+  const spans: { from: string; what: string; count: number }[] = [];
+  for (const { at, outcome, sent } of runs) {
+    const what = `${outcome}${sent ? " sent" : ""}`;
+    const last = spans.at(-1);
+    if (last?.what === what) {
+      last.count += 1;
+    } else {
+      spans.push({ from: hourOf(at), what, count: 1 });
+    }
+  }
+  return spans.map(
+    ({ from, what, count }) => `${from} ${what}${count > 1 ? ` x${String(count)}` : ""}`,
+  );
+}
+const day = (hour: number): number => Math.floor(hour / 24);
+
+const HOURLY = { schedule: "0 * * * *" };
+
+it("sends when it turns true, again each day while it is, and once it clears", async () => {
+  const options = { repeatEveryHours: 24, notifyWhenClear: true };
+  const between = (hour: number) => (hour >= 10 && hour < 60 ? 3 : 50);
+  expect(await play({ alert: { ...HOURLY, options }, hours: 72, orders: between }))
+    .toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 01h false x9",
+        "day 0 10h true sent",
+        "day 0 11h true x23",
+        "day 1 10h true sent",
+        "day 1 11h true x23",
+        "day 2 10h true sent",
+        "day 2 11h true",
+        "day 2 12h false sent",
+        "day 2 13h false x11",
+      ],
+      "sent": [
+        "day 0 10h Alert: Low",
+        "day 1 10h Still true: Low",
+        "day 2 10h Still true: Low",
+        "day 2 12h Back to normal: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("sends once for each turn to true, and nothing while it stays true or clears", async () => {
+  const low = (hour: number) => ([2, 3, 6].includes(day(hour)) ? 3 : 50);
+  expect(await play({ alert: {}, hours: 24 * 8, orders: low })).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h false x2",
+        "day 2 09h true sent",
+        "day 3 09h true",
+        "day 4 09h false x2",
+        "day 6 09h true sent",
+        "day 7 09h false",
+      ],
+      "sent": [
+        "day 2 09h Alert: Low",
+        "day 6 09h Alert: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("tries a message that couldn't go out again, and expires only once it has", async () => {
+  const life = {
+    alert: { options: { expireAfterSending: true } },
+    hours: 24 * 7,
+    orders: (hour: number) => (day(hour) >= 2 ? 3 : 50),
+    mailDown: (hour: number) => day(hour) < 4,
+  };
+  expect(await play(life)).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h false x2",
+        "day 2 09h true x2",
+        "day 4 09h true sent",
+      ],
+      "sent": [
+        "day 4 09h Alert: Low",
+      ],
+      "state": [
+        "expired",
+        null,
+      ],
+    }
+  `);
+});
+
+it("says once that its check fails, and pauses after a week of that", async () => {
+  const broken = (hour: number) => (day(hour) === 0 ? 50 : undefined);
+  expect(await play({ alert: {}, hours: 24 * 14, orders: broken })).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h false",
+        "day 1 09h failed",
+        "day 2 09h failed sent",
+        "day 3 09h failed x5",
+        "day 8 09h failed sent",
+      ],
+      "sent": [
+        "day 2 09h Alert not running: Low",
+        "day 8 09h Alert paused: Low",
+      ],
+      "state": [
+        "paused",
+        "Its check failed on every run for 7 days. The last failure: Cube failed (500): No reply queued.",
+      ],
+    }
+  `);
+});
+
+it("says nothing when it recovers, nor sends again for what its owner was told", async () => {
+  const broken = (hour: number) => (hour >= 2 && hour < 7 ? undefined : 3);
+  expect(await play({ alert: HOURLY, hours: 12, orders: broken })).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 01h true sent",
+        "day 0 02h failed x2",
+        "day 0 04h failed sent",
+        "day 0 05h failed x2",
+        "day 0 07h true x5",
+      ],
+      "sent": [
+        "day 0 01h Alert: Low",
+        "day 0 04h Alert not running: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("skips a check whose data hasn't moved, so stale data sends nothing", async () => {
+  const life = {
+    alert: {},
+    hours: 24 * 5,
+    orders: (hour: number) => (day(hour) < 2 ? 50 : 3),
+    until: (hour: number) => `2026-11-${day(hour) < 3 ? "17" : "21"}T05:00:00.000Z`,
+  };
+  expect(await play(life)).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h false",
+        "day 1 09h skipped x2",
+        "day 3 09h true sent",
+        "day 4 09h skipped",
+      ],
+      "sent": [
+        "day 3 09h Alert: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("runs once for the times it missed while the server was down", async () => {
+  const up = (hour: number) => hour < 5 || hour > 50;
+  expect(await play({ alert: HOURLY, hours: 24 * 3, orders: () => 3, up })).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 01h true sent",
+        "day 0 02h true x24",
+      ],
+      "sent": [
+        "day 0 01h Alert: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("holds what falls in the quiet period, and runs once after it", async () => {
+  const config = 'alerts:\n  quiet: { start: "22:00", end: "06:00" }\n';
+  const low = (hour: number) => (hour > 23 ? 3 : 50);
+  expect(await play({ alert: HOURLY, hours: 32, orders: low, config })).toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 06h false x16",
+        "day 1 06h true sent",
+        "day 1 07h true",
+      ],
+      "sent": [
+        "day 1 06h Alert: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});
+
+it("pauses without a word when its owner leaves", async () => {
+  const meanwhile = async (hour: number, repoDir: string) => {
+    if (hour === 24) {
+      const listed = await readAccessFile(repoDir);
+      await writeFile(join(repoDir, "access.yaml"), listed.replace(/^.*sam@acme.com.*\n/mu, ""));
+    }
+  };
+  expect(await play({ alert: {}, hours: 24 * 4, orders: () => 3, meanwhile }))
+    .toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h true sent",
+      ],
+      "sent": [
+        "day 0 09h Alert: Low",
+      ],
+      "state": [
+        "paused",
+        "Its owner is no longer listed in access.yaml.",
+      ],
+    }
+  `);
+});
+
+it("pauses at once and says why when its owner can no longer see what it reads", async () => {
+  fake.members.set("everyone", []);
+  const meanwhile = async (hour: number, repoDir: string) => {
+    if (hour === 24) {
+      const listed = await readAccessFile(repoDir);
+      const moved = listed.replace(/(sam@acme.com.*groups: )\[finance\]/u, "$1[]");
+      await writeFile(join(repoDir, "access.yaml"), moved);
+    }
+  };
+  expect(await play({ alert: {}, hours: 24 * 4, orders: () => 3, meanwhile }))
+    .toMatchInlineSnapshot(`
+      {
+        "runs": [
+          "day 0 09h true sent",
+        ],
+        "sent": [
+          "day 0 09h Alert: Low",
+          "day 1 09h Alert paused: Low",
+        ],
+        "state": [
+          "paused",
+          "Its owner can no longer see what it reads. You can't query orders.count. It is hidden from your groups.",
+        ],
+      }
+    `);
+});
+
+it("pauses one whose schedule can't be read, and runs nothing for a paused one", async () => {
+  expect(await play({ alert: { schedule: "nonsense" }, hours: 24, orders: () => 3 }))
+    .toMatchInlineSnapshot(`
+    {
+      "runs": [],
+      "sent": [
+        "day 0 00h Alert paused: Low",
+      ],
+      "state": [
+        "paused",
+        "Its schedule, nonsense, isn't one Dipper can run.",
+      ],
+    }
+  `);
+  await stores.alerts.remove("low");
+  expect(await play({ alert: { state: "paused" }, hours: 48, orders: () => 3 }))
+    .toMatchInlineSnapshot(`
+    {
+      "runs": [],
+      "sent": [],
+      "state": [
+        "paused",
+        null,
+      ],
+    }
+  `);
+});
+
+it("waits for its next time after someone changes it", async () => {
+  const meanwhile = async (hour: number) => {
+    if (hour === 33) {
+      const change = { state: "active", pausedReason: null } as const;
+      const updatedAt = new Date().toISOString();
+      await stores.alerts.setState("low", { ...change, updatedAt }, new Date(START).toISOString());
+    }
+  };
+  expect(await play({ alert: {}, hours: 24 * 3, orders: () => 3, meanwhile }))
+    .toMatchInlineSnapshot(`
+    {
+      "runs": [
+        "day 0 09h true sent",
+        "day 2 09h true",
+      ],
+      "sent": [
+        "day 0 09h Alert: Low",
+      ],
+      "state": [
+        "active",
+        null,
+      ],
+    }
+  `);
+});

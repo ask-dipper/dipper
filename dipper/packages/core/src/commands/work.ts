@@ -1,15 +1,16 @@
-// run.answer, run.retry, run.settle and run.take_over: what a person does about Dipper's own work that didn't
+// run.needing, run.answer, run.retry, run.settle and run.take_over: what a person does about Dipper's own work that didn't
 // end well (concept/work.md). run.get and run.cancel (runs.ts) take the same runs.
 import Type from "typebox";
 import { defineCommand, type Command, type Commands } from "../command.ts";
 import { requestKernel } from "../inbox/task.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
-import { WorkRun } from "../tasks/schema.ts";
+import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
+import { workNeeding } from "../tasks/needing.ts";
 import { readWork } from "../tasks/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
 import { answer, retry, settle, takeOver } from "../kernel/runs.ts";
 import { advance } from "../kernel/steps.ts";
-import { strict } from "../strict.ts";
+import { NOTHING, strict } from "../strict.ts";
 
 const WorkId = Type.String({ pattern: "^r_", description: "The work's id, which starts r_." });
 const Note = Type.Optional(
@@ -18,6 +19,20 @@ const Note = Type.Optional(
 
 /** Only a person can say what they saw, or put their own access behind someone's work. */
 const BY_HAND = { effects: "write", role: "viewer", mcp: false, agent: false } as const;
+
+const runNeeding = defineCommand({
+  name: "run.needing",
+  description:
+    "Lists Dipper's own work that needs someone, newest first and 200 at most: work that is stuck because its person can no longer do it, and changes that were cut off, so they may or may not have happened. Says what each came from, whose it is, why, and since when, and never what it said. You see your own and what you asked for. An admin sees everyone's.",
+  guidance:
+    "Use for 'is anything stuck' or 'what is waiting for an admin'. For stuck work, its person tries again with run.retry once they have access, or an admin uses run.take_over or run.cancel. For a change that may have happened, a person checks, then says so with run.settle. Never guess whether it happened.",
+  input: NOTHING,
+  output: Type.Object({ work: Type.Array(WorkNeeding) }),
+  effects: "read",
+  mcp: "analyst",
+  role: "viewer",
+  run: async (_input, context) => ({ result: { work: await workNeeding(context) } }),
+});
 
 const runSettle = defineCommand({
   ...BY_HAND,
@@ -91,5 +106,5 @@ export function workCommands(commands: Commands): Command[] {
       return { result: await readWork(context, id) };
     },
   });
-  return [runRetry, runAnswer, runSettle, runTakeOver];
+  return [runNeeding, runRetry, runAnswer, runSettle, runTakeOver];
 }

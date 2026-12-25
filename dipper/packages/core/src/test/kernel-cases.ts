@@ -12,6 +12,7 @@ import {
   start,
   stop,
   takeOver,
+  told,
   type Want,
 } from "../kernel/runs.ts";
 import type { Run } from "../kernel/schema.ts";
@@ -313,6 +314,63 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await yes(k, id, OMAR);
     expect([made, await runOf(k, id)]).toMatchObject([[{}], { state: "done", person: "omar" }]);
     expect(await happened(k, id)).toContain("taken_over");
+  },
+
+  "lists work that needs someone until it no longer does, and once until an admin was told": async (
+    store,
+  ) => {
+    const may = new Set(["ana"]);
+    const barred = (person: string) => (may.has(person) ? undefined : `${person} can't add.`);
+    const k = kitchen(store, [changing([], { barred })]);
+    const fine = await go(k, "command:list.add");
+    const id = await go(k, "command:list.add");
+    await drain(k);
+    await answer(k, ANA, id, { yes: true, seen: await seenOf(k, id) });
+    may.delete("ana");
+    await wear(k);
+    const ids = async (which?: Parameters<WorkStore["needing"]>[0]) =>
+      (await store.needing(which)).map((run) => run.id);
+    expect(fine).not.toBe(id);
+    expect(await Promise.all([ids(), ids({ of: "ana" }), ids({ of: "ben" })])).toMatchObject([
+      [id],
+      [id],
+      [],
+    ]);
+    expect(await ids({ untold: true })).toEqual([id]);
+    await told(k, id);
+    expect(await Promise.all([ids(), ids({ untold: true })])).toEqual([[id], []]);
+    await stop(k, OMAR, id);
+    expect(await ids()).toEqual([]);
+  },
+
+  "is taken over only with all it is part of, so an admin never finishes what isn't theirs": async (
+    store,
+  ) => {
+    const may = new Set(["ana", "omar"]);
+    const own = taskFor(
+      "command:her.own",
+      async (_input, { runs }) => {
+        const add = { step: "add", task: "command:list.add", input: {} } as const;
+        return Promise.resolve(
+          runs.length === 0 ? { wait: { runs: true }, start: [add] } : { result: 1 },
+        );
+      },
+      { barred: (person) => (person === "ana" ? undefined : "This is only ever Ana's.") },
+    );
+    const add = changing([], { barred: (person) => (may.has(person) ? undefined : "No access.") });
+    const k = kitchen(store, [own, add]);
+    const top = await go(k, "command:her.own");
+    await drain(k);
+    const [child] = await store.children(top);
+    const id = child?.id ?? "";
+    await answer(k, ANA, id, { yes: true, seen: await seenOf(k, id) });
+    may.delete("ana");
+    await wear(k);
+    expect((await runOf(k, id)).stuck).toBe(true);
+    expect(await refusal(takeOver(k, OMAR, id))).toMatch("only ever Ana's");
+    const others = { ...k, tasks: new Map([[add.name, add]]) };
+    expect(await refusal(takeOver(others, OMAR, id))).toMatch(/only as its own person/);
+    expect((await runOf(k, id)).person).toBe("ana");
   },
 
   "carries on partway through under whoever took it over, without starting again": async (

@@ -395,4 +395,23 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // A routine can run a task in place of a prompt or a skill (concept/routines.md).
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS task jsonb"],
+  // Alerts' runs are the kernel's too (alerts/history.ts). Theirs are copied, so an alert still
+  // knows what its owner was told, and left where they were.
+  [
+    `INSERT INTO run (id, task, input, person, asked_by, via, origin, state, change, passed, began,
+        stuck, poked, result, tries, created, ended)
+      SELECT 'r_alert:' || r.alert || ':run:' || r.id, 'command:alert.run',
+        jsonb_build_object('alert', r.alert, 'at', said.at), o.owner, o.owner, 'clock',
+        'alert:' || r.alert, 'done', false, true, false, false, false,
+        jsonb_build_object('stopped', NULL, 'message', r.sent, 'run', jsonb_build_object(
+          'at', said.at, 'outcome', r.outcome, 'row', r.check_row, 'asOf', r.as_of,
+          'error', r.error, 'sent', r.sent)),
+        0, r.at, r.at
+      FROM alert_run r JOIN alert o ON o.id = r.alert CROSS JOIN LATERAL (SELECT
+        to_char(r.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
+      ) said
+      ORDER BY r.at, r.id
+      ON CONFLICT (id) DO NOTHING`,
+    "CREATE INDEX IF NOT EXISTS run_needs ON run (seq) WHERE stuck OR state = 'unknown'",
+  ],
 ];

@@ -3,7 +3,8 @@
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
-import { memoryAlerts } from "./alerts/store.ts";
+import { withAlertRuns } from "./alerts/history.ts";
+import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
@@ -33,7 +34,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "homeMirror" | "routines"> & {
+type DomainStores = Omit<Stores, "usage" | "homeMirror" | "alerts" | "routines"> & {
+  readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
 };
@@ -46,6 +48,7 @@ function opened(
   return {
     usage: log,
     ...rest,
+    alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: usage.rollUp,
     settled: log.settled,

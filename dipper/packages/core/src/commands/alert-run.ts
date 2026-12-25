@@ -7,6 +7,7 @@ import { AlertRun, type Alert, type AlertRunNow } from "../alerts/schema.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { alertsOf, owned } from "./alerts.ts";
+import { callerOf } from "../tasks/open.ts";
 import { scheduleOf } from "./schedule.ts";
 
 /** The alert, for its owner or a developer, who sees none of what its check finds. */
@@ -69,7 +70,7 @@ export const alertRun = defineCommand({
   role: "viewer",
   run: async ({ id }, context) => {
     const alert = await runnable(context, id);
-    const ran = await scheduleOf(context).runAlert(alert);
+    const ran = await scheduleOf(context).runAlert(alert, callerOf(context));
     if (ran === "running") {
       throw new CommandError("conflict", "The alert is running now. alert.runs shows its result.");
     }

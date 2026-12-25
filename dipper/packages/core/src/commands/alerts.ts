@@ -12,13 +12,17 @@ import {
   MAX_ACTIVE,
   RemovedAlert,
   type Alert,
+  type StoredAlert,
 } from "../alerts/schema.ts";
 import { scheduleInWords } from "../schedule/words.ts";
-import type { AlertStore, StoredAlert } from "../alerts/store.ts";
+import { originOf } from "../alerts/history.ts";
+import type { AlertStore } from "../alerts/store.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { personOf } from "../access/person.ts";
+import { forgetFrom } from "../kernel/runs.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
 import { plainActive } from "../routines/validate.ts";
 
 export const alertsOf = (context: Context): AlertStore => kept(context.alerts, "Alerts are");
@@ -245,6 +249,8 @@ export const alertRemove = defineCommand({
   role: "viewer",
   run: async ({ id }, context) => {
     await found(context, id);
+    // Its runs hold what the check read, so they go with it.
+    await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
     await alertsOf(context).remove(id);
     return { result: { id } };
   },
