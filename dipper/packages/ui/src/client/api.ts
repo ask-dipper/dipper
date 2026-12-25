@@ -427,6 +427,11 @@ interface Sharing {
   readonly groups?: readonly string[];
 }
 
+interface AppDetails extends Look {
+  readonly title?: string;
+  readonly description?: string | undefined;
+}
+
 const setApp = async (app: string, settings: object): Promise<AppSummary> =>
   run("app.set", { app, ...settings }, AppSettingsResult);
 
@@ -671,12 +676,12 @@ export const api = {
     run("app.workbook.refresh", { app, sheetId, revision, confirm }, WarehouseRefresh),
   editWorkbook: async (app: string, revision: number, ops: WorkbookOp[]): Promise<WorkbookSaved> =>
     run("app.workbook.edit", { app, revision, ops }, WorkbookSaved),
-  renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),
-  setAppDescription: async (app: string, description: string | null): Promise<AppSummary> =>
-    setApp(app, { description }),
-  // The picker sets both: one it leaves out goes back to the plain one.
-  setAppIcon: async (app: string, { icon, color }: Look): Promise<AppSummary> =>
-    setApp(app, { icon: icon ?? null, color: color ?? null }),
+  setAppDetails: async (app: string, details: AppDetails): Promise<AppSummary> =>
+    setApp(app, {
+      ...details,
+      ...("description" in details ? { description: details.description ?? null } : {}),
+      ...("color" in details ? { color: details.color ?? null } : {}),
+    }),
   setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
     setApp(app, { folder }),
   /** Renames a folder for everyone, with every app in it. */

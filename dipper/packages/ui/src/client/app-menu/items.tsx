@@ -1,10 +1,9 @@
 // The "⋯" menu's items for one app (concept/interface.md#app-and-hub-pages): Pin to Home and
-// Copy link for everyone, then what core says the person may do. Rename, Icon and color, Folder,
+// Copy link for everyone, then what core says the person may do. Edit details, Folder,
 // Visibility, Owner, Lock, and Archive each commit to the client repo like a publish. The items fit any shadcn dropdown
 // menu, such as the top bar's or a row's on the Apps page, inside an <AppMenuProvider>.
 import { pathOf } from "@dipper/core/browser";
 import {
-  AlignLeftIcon,
   ArchiveIcon,
   Trash2Icon,
   ArchiveRestoreIcon,
@@ -14,7 +13,6 @@ import {
   Link2Icon,
   LockIcon,
   LockOpenIcon,
-  PaletteIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -93,9 +91,7 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
     ? { kind: "unlock", icon: LockOpenIcon, label: "Unlock…" }
     : { kind: "lock", icon: LockIcon, label: "Lock…" };
   const settings: readonly Setting[] = [
-    { shown: can.edit, kind: "rename", icon: PencilIcon, label: "Rename…" },
-    { shown: can.edit, kind: "description", icon: AlignLeftIcon, label: "Edit description…" },
-    { shown: can.edit, kind: "icon", icon: PaletteIcon, label: "Icon and color…" },
+    { shown: can.edit, kind: "details", icon: PencilIcon, label: "Edit details…" },
     { shown: can.edit, kind: "folder", icon: FolderIcon, label: "Move to folder…" },
     { shown: can.setVisibility, kind: "visibility", icon: GlobeIcon, label: "Visibility…" },
     { shown: can.setOwner, kind: "owner", icon: UserRoundIcon, label: "Owner…" },
