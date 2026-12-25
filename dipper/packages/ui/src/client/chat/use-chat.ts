@@ -13,8 +13,6 @@ import {
 import type { OpenApp, OpenAppStore } from "../data/open-app.ts";
 import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
-import { setAccent } from "../theme/accent.ts";
-import { setMode } from "../theme/mode.ts";
 import { forgetStatus, type ChatApi } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
 import { useRoutines } from "./chat-routines.ts";
@@ -48,19 +46,6 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
     ...(open.workbook?.selection === undefined ? {} : { workbook: open.workbook.selection }),
     ...(selected === undefined ? {} : { selected }),
   };
-}
-
-/** Tells the rest of the app what an event means for it. */
-function tellApp(event: StreamEvent): void {
-  if (event.type === "run_end") {
-    reportAnswered();
-  }
-  if (event.type === "mode") {
-    setMode(event.mode);
-  }
-  if (event.type === "accent") {
-    setAccent(event.accent);
-  }
 }
 
 /** The commands a step ran that changed something: its own, or those of its script. */
@@ -129,7 +114,9 @@ function browserChatHost(store: OpenAppStore): ChatHost {
             askPanel("docked");
             follow(event, store.get());
           }
-          tellApp(event);
+          if (event.type === "run_end") {
+            reportAnswered();
+          }
           if (event.type === "questions_closed") {
             reportRoutinesChanged();
           }

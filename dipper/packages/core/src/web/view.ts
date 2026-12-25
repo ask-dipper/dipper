@@ -109,26 +109,3 @@ export const ViewOpened = Type.Object({
     }),
   ),
 });
-
-/** Light, dark, or the computer's own setting, as each browser shows Dipper. */
-const ViewMode = Type.Enum(["light", "dark", "system"], {
-  description: "light, dark, or system, which follows the computer's setting.",
-});
-
-export const ModeSet = Type.Object({ mode: ViewMode });
-
-/** The accent presets, in the order Appearance lists them. Coral is the default. */
-export const ACCENTS = ["coral", "tangerine", "forest", "ocean", "grape", "graphite"] as const;
-
-/** The accent color of the bird, focus rings, and small marks, as each browser shows Dipper. */
-const ViewAccent = Type.Enum([...ACCENTS], {
-  description: `One of the tested presets: ${ACCENTS.join(", ")}. Coral is the default.`,
-});
-
-export const AccentSet = Type.Object({ accent: ViewAccent });
-
-/** What view.set chose: the mode, the accent, or both. A choice left out stays as it is. */
-export const ViewSet = Type.Object({
-  mode: Type.Optional(ViewMode),
-  accent: Type.Optional(ViewAccent),
-});

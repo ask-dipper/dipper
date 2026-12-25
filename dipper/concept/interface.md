@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 

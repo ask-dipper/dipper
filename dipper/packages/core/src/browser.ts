@@ -315,16 +315,7 @@ export {
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
-export {
-  ACCENTS,
-  AccentSet,
-  findTopPage,
-  ModeSet,
-  pathOf,
-  topPage,
-  type TopPageId,
-  ViewOpened,
-} from "./web/view.ts";
+export { findTopPage, pathOf, topPage, type TopPageId, ViewOpened } from "./web/view.ts";
 export {
   isMentionKind,
   MENTION_KINDS,

@@ -55,7 +55,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
     theme: "Read the workspace's chart colors, and change them.",
-    view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
+    view: "Open links to apps or pages in Dipper's web app.",
     home: "Arrange the person's Home: add, move, resize and remove its widgets, shortcuts and folders, change its wallpaper, and choose its metrics and days.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
     alert:
@@ -274,10 +274,8 @@ function groupSummary(group: string, names: ReadonlySet<string>): string {
       ? "Read warehouse info, inspect catalog tables and columns, and run read-only SQL queries."
       : "Say which warehouse or data lake the workspace's data is in.";
   }
-  if (group === "view" && !names.has("view.set")) {
-    return names.has("view.screenshot")
-      ? "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts."
-      : "Open links to apps or pages in Dipper's web app.";
+  if (group === "view" && names.has("view.screenshot")) {
+    return "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts.";
   }
   return ABOUT.get(group) ?? `The ${group} commands.`;
 }

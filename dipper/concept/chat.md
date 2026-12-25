@@ -58,12 +58,11 @@ Each is shown differently:
 
 ## Starters
 
-An empty chat lists a few starters under its greeting. Each shows one thing the chat can do, so a new person learns it by trying. The greeting says that choosing one sends it as their message.
+An empty chat lists up to three starters under its greeting. Each shows one thing the chat can do, so a new person learns it by trying. The greeting says that choosing one sends it as their message.
 
 - **Chosen by the page and the role.** With no app open: one that opens an app, one that asks for a number, and a choice of onboarding, exploring available data, running a skill or "Anything unusual this week?". On an app: one about the app, one that shows another period if the app has a date input, "I'd like to make a change to this app" for editors, one about a component, one that runs a skill, and "Anything unusual this week?". An empty chat lists the first three that apply.
 - **Named after the person's own things.** Where it can, a starter names one: "Open Weekly sales and tell me how things are going" names one of the person's pinned or recent apps, or any app they can see when they have neither. "Tell me how Weekly sales is going" names the open app, `Explain "Revenue by week"` one of its components that has a title, and "Show me last quarter" a period other than the one the app shows. "What was Net revenue last week?" names a metric one of the person's apps reads, or any metric that isn't a target when none does. `Run the "Weekly review" skill` runs one of the skills the person can run, and sends "/weekly-review" as the ask box's / menu does ([skills](skills.md#how-they-run)). Without an app to name, offer "Help me get started with Dipper". Without a metric, offer "What data can I ask about?".
 - **Picked at random.** Each empty chat picks which app, component, period, metric, and skill to name. The names stay put while that chat is open, and a new chat picks again.
-- **Light and dark mode.** The fourth starter is "Switch to dark mode", or "Switch to light mode" for someone looking at dark mode. The agent switches with `view.set` ([commands](commands.md)), the same choice the avatar menu holds.
 - Starters that name a draft or an event come later.
 - Starters show only while the conversation has no message. Home's ask box has none.
 - **`/new` starts a new chat.** In the chat panel, the `/` menu lists `/new` above the skills, and sending exactly `/new` discards the current draft, including images, and starts a fresh conversation instead of sending anything to the agent. `/new` followed by other words is an ordinary message. Home's ask box always asks in a new conversation, so it has no `/new`.
@@ -224,8 +223,10 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 The agent can take a picture of an app, or one of its components, to see what it actually draws, such as a sparkline that is missing or a card that is empty. The person then needn't take and paste a screenshot themselves.
 
-- **`view.screenshot`** draws the published app on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
-- It doesn't show the person's own window: not a draft, not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
+- **`view.screenshot`** draws the published app, or its draft with `draft: true`, on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
+- A picture of the draft lets the agent look at a change before it is published. Only editors can take one.
+- An edit to a custom app or a custom component comes back with a picture of the draft, because only a picture says what code draws.
+- It doesn't show the person's own window: not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
 - The AI model is sent the picture as an image after the result's text, never its bytes as text. The chat shows the same picture under the step, and it opens full size in a new tab.
 - The picture is a JPEG with one pixel for each of the page's, and no larger than an image a person pastes. An app too tall or too large to send fails with a note to capture one component.
 - If the client's AI model can't read images, the command fails with a note saying so, and nothing is captured.
