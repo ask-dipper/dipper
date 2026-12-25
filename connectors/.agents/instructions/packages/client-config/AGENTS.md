@@ -17,8 +17,8 @@ depends on it, so a runtime change here runs every CI lane. Start with
   `history_trim` once on its declaration; `parse` and `schema` take the `Rules` it derives.
 - Unknown keys are errors and every error names the file and the setting's path
   (`reader.py`). Keep both: people and Dipper act on these messages.
-- `tests/fixtures/contract.json` records every setting users may rely on. After changing a
-  setting, update it and run `python3 scripts/contract.py --write` from `connectors/`;
+- `client_yaml` in `contract.json` records every setting users may rely on. After changing a
+  setting, rerun `tests/test_contract.py` with `UPDATE_CONTRACT=1`;
   removing or changing a setting is a breaking change that needs a CHANGELOG entry.
 - Spell a run or job tag once, in `run_tags.py`; Dipper reads these tags
   (checked: `scripts/run_tag_spellings.py`).

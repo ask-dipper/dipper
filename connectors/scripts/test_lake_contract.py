@@ -23,8 +23,9 @@ HOST_FILES = {
 }
 
 
-def record(path: str) -> dict[str, str]:
-    return cast(dict[str, str], json.loads((ROOT / path).read_text()))
+def section(name: str) -> dict[str, str]:
+    text = (ROOT / "contract.json").read_text()
+    return cast(dict[str, dict[str, str]], json.loads(text))[name]
 
 
 def mounted(variable: str) -> str:
@@ -40,7 +41,7 @@ class LakeContract(unittest.TestCase):
         self.assertIn(f"{variable}: ${{{variable}:-", COMPOSE)
 
     def test_backup_variables_reach_the_containers(self) -> None:
-        backup = record("packages/ingestion/tests/fixtures/lake_backup.json")
+        backup = section("ducklake_backup")
         self.assertEqual(
             backup["archive_credentials_host_env"],
             mounted(backup["archive_credentials_env"]),
@@ -54,14 +55,14 @@ class LakeContract(unittest.TestCase):
             self.assert_passed_through(backup[key])
 
     def test_storage_variables_reach_the_containers(self) -> None:
-        storage = record("packages/client-config/tests/fixtures/ducklake_storage.json")
+        storage = section("ducklake_storage")
         self.assertEqual(
             storage["settings_host_file_env"], mounted(storage["settings_file_env"])
         )
         self.assert_passed_through(storage["location_env"])
 
     def test_the_move_has_its_bucket_and_host_command(self) -> None:
-        move = record("packages/ingestion/tests/fixtures/lake_relocation.json")
+        move = section("ducklake_relocation")
         self.assert_passed_through(move["bucket_env"])
         command = ROOT / "scripts/platform.d" / f"{move['host_command']}.sh"
         (targets,) = cast(

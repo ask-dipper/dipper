@@ -52,7 +52,7 @@ without changing its app version:
   source's connector, and where a client's own pipes live
   ([ADR 0042](docs/adrs/0042-ship-a-contract-with-each-release.md),
   [ADR 0061](docs/adrs/0061-delete-data-through-named-jobs.md)).
-  `python3 scripts/contract.py` keeps it equal to the code.
+  Each package's `tests/test_contract.py` keeps it equal to the code.
 - Job, schedule and run tags name what Dipper may start, the dataset a load writes, a
   schedule's cadence and time of day, and a run's lane
   ([ADR 0046](docs/adrs/0046-tag-the-schedules-client-yaml-times.md),

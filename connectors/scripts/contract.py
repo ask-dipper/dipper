@@ -1,73 +1,35 @@
-"""Build and check ``contract.json``: what users of the toolkit may rely on.
+"""Hold a package's part of ``contract.json`` equal to its code, or rewrite it.
 
-Each package keeps a reviewed record of its part, and a test in that package
-keeps the record equal to the code:
+``contract.json`` lists what users of the toolkit may rely on (ADR 0042). Each
+of its sections is described by one package's code:
 
-* ``packages/transformations/tests/fixtures/contract/staging.json``: every
-  staging model with its columns, their types and their reviewed ``pii`` marks.
-* ``packages/ingestion/tests/fixtures/contract.json``: the coverage relation,
-  the jobs that are safe to start by hand and the roles a job can have, which
-  loads take history by day and how many days a run takes, the tags on
-  schedules whose cadence client.yaml sets and the roles a schedule can have,
-  the settings file of each source, and where a
-  client's own pipes live with the jobs that check a draft and load a
-  published pipe, the job that looks at a raw dataset, the jobs
-  sources declare beside their loads, and the jobs that delete what a source
-  or a check wrote.
-* ``packages/client-config/tests/fixtures/contract.json``: every setting
-  ``client.yaml`` accepts.
-* ``packages/transformations/tests/fixtures/contract/jobs.json``: the dbt jobs
-  that are safe to start by hand, with their run settings, and the metadata
-  labels a check of a draft reports.
-* ``packages/transformations/tests/fixtures/contract/drop_jobs.json``: which
-  of those dbt jobs delete, joined with ingestion's under ``drop_jobs``.
-* ``packages/ingestion/tests/fixtures/lake_relocation.json``: the jobs,
-  confirmation setting, bucket variable and host command that move a
-  DuckLake between disk and a bucket.
-* ``packages/ingestion/tests/fixtures/lake_backup.json``: how a DuckLake
-  backup is configured and run.
-* ``packages/client-config/tests/fixtures/ducklake_storage.json``: the
-  settings for DuckLake data in a bucket.
+* client-config: ``client_yaml``, every setting ``client.yaml`` accepts;
+* ingestion: ``coverage``, ``startable_jobs``, ``schedule_tags``,
+  ``secrets_folder``, ``client_pipes``, ``raw_look`` and ``source_jobs``;
+* transformations: ``staging``, every staging model with its columns, their
+  types and their reviewed ``pii`` marks, and ``dbt_jobs``;
+* ingestion and transformations: ``drop_jobs``, each its own jobs.
 
-``contract.json`` at the root joins them, so a release ships one
-file. Raw tables are not in it: staging is what users read, and ``raw_look``
-reads a raw dataset's tables from the warehouse. Joining committed
-JSON files needs no package installed.
+A test in that package builds its sections and gives them to this script as a
+JSON object on standard input. The script fails when the file differs. With
+``UPDATE_CONTRACT=1`` set it writes them instead. The three ``ducklake_*``
+sections are written by hand, and tests hold the code to them.
 
-``python3 scripts/contract.py [root]`` fails when ``contract.json``
-differs from the records. ``python3 scripts/contract.py --write`` rewrites it.
-A change needs a CHANGELOG entry. Removing, renaming or retyping an entry
-breaks users and needs a major version; a changed tuning value does not
-(ADR 0076). ``scripts/contract_changes.py`` finds such a change.
+Raw tables are not in the file: staging is what users read, and ``raw_look``
+reads a raw dataset's tables from the warehouse. A change needs a CHANGELOG
+entry. ``scripts/contract_changes.py`` finds one that breaks users (ADR 0076).
 """
 
+import difflib
 import json
+import os
 import re
 import sys
+from itertools import islice
 from pathlib import Path
 from typing import cast
 
-from generated import main
-
-CONTRACT = Path("contract.json")
-RECORDS = {
-    "ducklake_relocation": Path(
-        "packages/ingestion/tests/fixtures/lake_relocation.json"
-    ),
-    "ducklake_backup": Path("packages/ingestion/tests/fixtures/lake_backup.json"),
-    "ducklake_storage": Path(
-        "packages/client-config/tests/fixtures/ducklake_storage.json"
-    ),
-    "client_config": Path("packages/client-config/tests/fixtures/contract.json"),
-    "ingestion": Path("packages/ingestion/tests/fixtures/contract.json"),
-    "staging": Path("packages/transformations/tests/fixtures/contract/staging.json"),
-    "dbt_jobs": Path("packages/transformations/tests/fixtures/contract/jobs.json"),
-    "dbt_drop_jobs": Path(
-        "packages/transformations/tests/fixtures/contract/drop_jobs.json"
-    ),
-}
-# Bump when the layout of contract.json itself changes.
-FORMAT = 1
+CONTRACT = Path(__file__).resolve().parent.parent / "contract.json"
 # A column as json.dumps prints it, over several lines. Coverage's have no pii.
 COLUMN = re.compile(
     r'\{\n\s+("name": "[^"]*"),\n\s+("type": "[^"]*")'
@@ -75,43 +37,13 @@ COLUMN = re.compile(
 )
 
 
-def _read(path: Path) -> dict[str, object]:
-    try:
-        value = cast(object, json.loads(path.read_text()))
-    except OSError:
-        raise ValueError(f"{path}: contract record is missing") from None
-    if not isinstance(value, dict):
-        raise ValueError(f"{path}: expected a JSON object")
-    return cast(dict[str, object], value)
-
-
-def build(root: Path) -> str:
-    """The text ``contract.json`` must hold, from the records under ``root``."""
-    ingestion = _read(root / RECORDS["ingestion"])
-    client = _read(root / RECORDS["client_config"])
-    contract = {
-        "format": FORMAT,
-        "ducklake_relocation": _read(root / RECORDS["ducklake_relocation"]),
-        "ducklake_backup": _read(root / RECORDS["ducklake_backup"]),
-        "ducklake_storage": _read(root / RECORDS["ducklake_storage"]),
-        "staging": _read(root / RECORDS["staging"]),
-        "coverage": ingestion["coverage"],
-        "startable_jobs": ingestion["startable_jobs"],
-        "schedule_tags": ingestion["schedule_tags"],
-        "dbt_jobs": _read(root / RECORDS["dbt_jobs"]),
-        "client_yaml": client,
-        "secrets_folder": ingestion["secrets_folder"],
-        "client_pipes": ingestion["client_pipes"],
-        "raw_look": ingestion["raw_look"],
-        "source_jobs": ingestion["source_jobs"],
-        "drop_jobs": _drop_jobs(ingestion["drop_jobs"], root),
-    }
-    # Keep client_yaml.calendar readable, but print its identical copies
-    # under client_yaml.blocks.<block>.$defs on one line each.
+def render(contract: dict[str, object]) -> str:
+    """The text of ``contract.json``. A column takes one line, and so does each
+    copy of the calendar under ``client_yaml.blocks.<block>.$defs``, so that the
+    file stays below the 500 KB that a commit accepts."""
+    client = cast(dict[str, object], contract["client_yaml"])
     definitions = {"calendar": client["calendar"]}
     expanded = json.dumps(definitions, indent=2).replace("\n", "\n        ")
-    # A column takes one line too: the file stays below the 500 KB that a
-    # commit accepts.
     text = COLUMN.sub(_one_line, json.dumps(contract, indent=2))
     return (
         text.replace(f'"$defs": {expanded}', f'"$defs": {json.dumps(definitions)}')
@@ -123,29 +55,26 @@ def _one_line(column: re.Match[str]) -> str:
     return "{" + ", ".join(part for part in column.groups() if part) + "}"
 
 
-def _drop_jobs(ingestion: object, root: Path) -> dict[str, object]:
-    """Ingestion's drop jobs and the dbt ones, under one tag, by name."""
-    if not isinstance(ingestion, dict):
-        raise ValueError(f"{RECORDS['ingestion']}: drop_jobs is not an object")
-    record = cast(dict[str, object], ingestion)
-    jobs = record.get("jobs")
-    if not isinstance(jobs, dict):
-        raise ValueError(f"{RECORDS['ingestion']}: drop_jobs has no jobs")
-    merged = {**cast(dict[str, object], jobs), **_read(root / RECORDS["dbt_drop_jobs"])}
-    return {**record, "jobs": dict(sorted(merged.items()))}
+def main() -> int:
+    current = CONTRACT.read_text()
+    contract = cast(dict[str, object], json.loads(current))
+    expected = render({**contract, **cast(dict[str, object], json.load(sys.stdin))})
+    if expected == current:
+        return 0
+    if os.environ.get("UPDATE_CONTRACT"):
+        _ = CONTRACT.write_text(expected)
+        return 0
+    changed = difflib.unified_diff(
+        current.splitlines(), expected.splitlines(), "contract.json", "code", n=1
+    )
+    _ = sys.stderr.write(
+        "contract.json differs from the code. After a deliberate change, rerun this "
+        "test with UPDATE_CONTRACT=1 and add a CHANGELOG entry:\n"
+        + "\n".join(islice(changed, 40))
+        + "\n"
+    )
+    return 1
 
-
-ADVICE = (
-    "Add a CHANGELOG entry. Removing, renaming or retyping an entry breaks "
-    "users: bump the major version too.\n"
-)
 
 if __name__ == "__main__":
-    sys.exit(
-        main(
-            "contract.py",
-            lambda root: {str(CONTRACT): build(root)},
-            sys.argv[1:],
-            ADVICE,
-        )
-    )
+    sys.exit(main())

@@ -238,21 +238,18 @@ sample block of each source declaration in client-config.
 DBT_NAMESPACE=check python -m analytics_transformations.manifest_checks dbt/target/manifest.json
 ```
 
-### Contract record
+### Contract
 
-`tests/fixtures/contract/staging.json` lists every staging model with its
+`staging` in the repository's `contract.json`
+([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)) lists every staging model with its
 columns, their types and their `pii` marks, `true` or `false` as reviewed in the
 model YAML. A contract from an older release has no `pii`: its marks are unknown,
-not `false`. It is this package's part of the repository's
-`contract.json`
-([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)), and
-`tests/test_contract.py` keeps it equal to the model declarations. Every
+not `false`. `tests/test_contract.py` keeps it equal to the model declarations. Every
 staging column must declare a type and a `pii` mark. After a deliberate change, review the diff
 and regenerate:
 
 ```sh
 UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
-python3 ../../scripts/contract.py --write
 ```
 
 ### Model declarations
