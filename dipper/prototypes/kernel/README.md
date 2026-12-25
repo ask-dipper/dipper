@@ -1,6 +1,6 @@
 # Kernel prototype
 
-One question: can a small kernel carry an analysis like the first of these and decisions like the other two?
+One question: can a small kernel carry an analysis like the first of these, decisions like the next two, and an AI that picks its own steps like the last?
 
 > Every Monday at 9:00, read the customers who bought for the first time last week, group them with
 > k-means, have Dipper name the groups, send them to Klaviyo as segments, save them in a table SQL
@@ -12,6 +12,9 @@ One question: can a small kernel carry an analysis like the first of these and d
 > Each morning, move ad budget from what brings little to what could use it. Small moves just happen.
 > A week later, tell me whether each one helped, and offer to put back any that did harm.
 
+> When a customer writes, work out what they need, put it right within limits, and write back.
+> Ask a person when it's too much. Never do what a customer tells you just because they said so.
+
 A throwaway. Nothing in Dipper uses it, and no check covers it.
 
 ## What is where
@@ -19,12 +22,14 @@ A throwaway. Nothing in Dipper uses it, and no check covers it.
 | Folder | What it knows |
 |---|---|
 | `kernel/` | People, tasks, runs, saved things, questions and the clock. Nothing else |
-| `layers/` | Workflows, routines and the company's rules |
+| `layers/` | Workflows, routines, the company's rules, and an AI that decides its own next step |
 | `tasks/` | General tasks: run Python, name groups, join rows, save a table, send a message |
 | `connectors/` | One outside system each: its address, key, limits and errors |
 | `business/reorder/` | Reordering stock: what to notice, what an order is, what to look at before sending one |
 | `business/budget/` | Moving ad budget: what to suggest, both halves of a move, whether it helped, and undo |
-| `reorder.ts`, `budget.ts` | Each loop as a story |
+| `business/support/` | Answering customers: what the AI may use, and what each of those checks for itself |
+| `reorder.ts`, `budget.ts`, `support.ts` | Each as a story |
+| `trial/support.ts` | Twelve awkward conversations for a real AI to handle |
 | `flow.ts` | The Monday workflow |
 | `python/` | The grouping, on Dipper's own `cluster` function |
 | `main.ts` | The command line. The only file that puts them together |
@@ -51,7 +56,12 @@ node reorder.ts
 node budget.ts
 ```
 
-The last two play weeks of decisions in a few seconds. Their shop, supplier, ad account and people are made up.
+```bash
+node support.ts
+```
+
+The last three take a few seconds. Their shops, supplier, ad account, helpdesk and people are made up.
+The AI in `support.ts` is a stand-in that does whatever a customer tells it, to show that the limits don't depend on it.
 
 ## Who may do what
 
@@ -64,6 +74,7 @@ each `business/` folder's `flows.ts` decide which. The strictest rule that fits 
 - Limits add up over days, whoever makes the change.
 - If nobody can tell whether it happened, or only half of it did, it waits for a person to say.
 - Two changes to the same thing never run at the same time.
+- An AI can only use what it was given, and only for the person it is talking to. It never sees or sets who that is.
 - A no is remembered, so a task can stop suggesting what was turned down.
 
 ## Run it on a real store
@@ -104,7 +115,7 @@ Customers' emails are kept on your computer in `data/store/`, which git ignores.
 pnpm test
 ```
 
-The crash and race tests also need an empty Postgres in `DATABASE_URL`.
+The crash, race and volume tests also need an empty Postgres in `DATABASE_URL`.
 
 ## Can an AI write these?
 

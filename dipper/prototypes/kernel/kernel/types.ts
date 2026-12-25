@@ -87,11 +87,12 @@ export interface Call {
 export type Answer =
   /** What it starts as it ends runs on its own, and may outlive whatever started this. */
   | { readonly result: unknown; readonly start?: readonly Start[] }
-  | { readonly wait: Wait; readonly start?: readonly Start[]; readonly memo?: unknown };
+  /** `drop` withdraws runs it started, by id, unless one has already begun to change something. */
+  | { readonly wait: Wait; readonly start?: readonly Start[]; readonly drop?: readonly string[]; readonly memo?: unknown };
 
 export interface Wait {
   readonly until?: Date;
-  /** Wakes when any run it started ends. */
+  /** Wakes when any run it started ends, or has to ask a person. */
   readonly runs?: true;
 }
 
@@ -110,6 +111,8 @@ export interface Child {
   readonly step: string;
   readonly state: State;
   readonly error: string | null;
+  /** Whether it, or anything it started, is waiting for a person's answer. */
+  readonly asking: boolean;
 }
 
 export interface Question {
@@ -121,7 +124,7 @@ export interface Question {
   readonly because: string | null;
 }
 
-export interface Run extends Omit<Child, "step"> {
+export interface Run extends Omit<Child, "step" | "asking"> {
   readonly step: string | null;
   readonly task: string;
   readonly input: unknown;

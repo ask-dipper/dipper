@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Type from "typebox";
 import { answer, draft, publish, retry, settle, start, step, stop, work } from "../kernel/kernel.ts";
 import { savePerson } from "../kernel/store.ts";
-import { Later, Refused } from "../kernel/types.ts";
+import { Later, Refused, type Answer, type Call } from "../kernel/types.ts";
 import { ANA, asked, clock, go, kitchen, read, task } from "./kit.ts";
 
 const write = (log: unknown[], over = {}) =>
@@ -51,7 +51,7 @@ test("no means no, and a second answer counts for nothing", async () => {
   await answer(k, ANA, id, { yes: false, seen });
   await assert.rejects(answer(k, ANA, id, { yes: true, seen }), Refused);
   await settle(k);
-  assert.deepEqual([log, (await read(k, id)).error], [[], "You said no."]);
+  assert.deepEqual([log, (await read(k, id)).error], [[], "Ana said no."]);
 });
 
 test("a question nobody answers stops the run after six days", async () => {
@@ -271,4 +271,27 @@ test("what a finished task starts is its own run, for the same person, and only 
   k.time.pass(1000);
   await settle(k);
   assert.equal((await read(k, "other 1")).state, "done");
+});
+
+test("a run can withdraw what it started, but not what has begun, nor someone else's", async () => {
+  const wait = async (_input: unknown, { now, memo }: Call): Promise<Answer> =>
+    (memo === null ? { wait: { until: new Date(now.getTime() + 60_000) }, memo: 1 } : { result: 1 });
+  const k = await kitchen([
+    task("sleep", wait),
+    task("change", wait, { changes: true, ask: () => undefined }),
+    task("asks", async () => ({ result: 1 }), { changes: true }),
+    task("parent", async (input, { runs, memo }) => {
+      if (memo === null) return { wait: { runs: true }, start: ["sleep", "change", "asks"].map((name) => ({ step: name, task: name, input: {} })), memo: 1 };
+      return { wait: { runs: true }, drop: [...runs.map(({ id }) => id), (input as { other: string }).other, "nothing"], memo: 2 };
+    }),
+  ]);
+  const other = await go(k, "sleep");
+  const id = await go(k, "parent", { other });
+  await settle(k);
+  await start(k, ANA, { id, task: "parent", input: {}, wake: true });
+  await settle(k);
+  const states = await k.db.query("SELECT step, state, error FROM run WHERE parent = $1 ORDER BY seq", [id]);
+  assert.deepEqual(states.map(({ step, state }) => [step, state]), [["sleep", "stopped"], ["change", "waiting"], ["asks", "stopped"]]);
+  assert.equal(states[0]?.["error"], "Withdrawn.");
+  assert.equal((await read(k, other)).state, "waiting");
 });

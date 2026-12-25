@@ -159,7 +159,7 @@ test("no to Klaviyo saves nothing after it, and emails stay out of what the mode
   assert.ok(seen.length === 1 && !seen[0]?.includes("@") && !seen[0]?.includes("customer_id"));
   await answer(k, ANA, question?.id ?? "", { yes: false, seen: question?.question?.seen ?? "" });
   await k.on();
-  assert.match((await read(k, k.id)).error ?? "", /klaviyo: You said no/);
+  assert.match((await read(k, k.id)).error ?? "", /klaviyo: Ana said no/);
   assert.equal(await stepOf(k, "saved"), undefined);
 });
 

@@ -61,11 +61,14 @@ function taskOf(k: Kernel, name: string): Task {
   return task;
 }
 
-/** Starts a run as the caller. Who it is by is never input, so nobody can start one as someone else. */
+/**
+ * Starts a run as the caller. Who it is by is never input, so nobody can start one as someone else.
+ * With `wake`, one with this id that is already there looks again, for when something new came in.
+ */
 export async function start(
   k: Kernel,
   caller: Caller,
-  want: { readonly task: string; readonly input: unknown; readonly id?: string; readonly origin?: string },
+  want: { readonly task: string; readonly input: unknown; readonly id?: string; readonly origin?: string; readonly wake?: boolean },
 ): Promise<string> {
   const why = barred(await store.person(k.db, caller.person), taskOf(k, want.task));
   if (why !== undefined) {
@@ -74,7 +77,11 @@ export async function start(
   const id = want.id ?? randomUUID();
   // An "always" is kept for an origin, so an agent can't claim one to skip a question.
   const origin = caller.via === "agent" ? null : (want.origin ?? null);
-  await store.add(k.db, { ...want, ...caller, id, origin }, k.now());
+  const added = await store.add(k.db, { ...want, ...caller, id, origin }, k.now());
+  if (!added && want.wake === true) {
+    await mine(k, caller, id);
+    await store.wake(k.db, id, k.now());
+  }
   return id;
 }
 
@@ -207,6 +214,10 @@ async function begin(k: Kernel, run: Run, holder: string, task: Task, input: unk
            WHERE id = $1 AND holder = $2 AND ended IS NULL`,
           [run.id, holder, store.json(decided), later(k, task.askFor ?? ASK_FOR), store.json(factsOf(task, input))],
         );
+        // Whatever it is part of may want to say so, or do something else meanwhile. Nearest first.
+        for (let { parent } = run; parent !== null; parent = (await store.runOf(sql, parent))?.parent ?? null) {
+          await store.wake(sql, parent, k.now());
+        }
         return false;
       }
       because = decided;
@@ -265,6 +276,10 @@ async function pause(k: Kernel, run: Run, holder: string, answer: Extract<Answer
     throw new Refused(`${run.task} waits for nothing.`);
   }
   await k.db.tx(async (sql) => {
+    const families = [];
+    for (const id of answer.drop ?? []) {
+      families.push(await lockFamily(sql, id));
+    }
     const mine = await sql.query(
       `UPDATE run SET state = 'waiting', holder = NULL, lease = NULL, began = false, tries = 0, memo = $3,
          due = CASE WHEN poked AND $5 THEN $6 ELSE $4::timestamptz END
@@ -273,6 +288,12 @@ async function pause(k: Kernel, run: Run, holder: string, answer: Extract<Answer
     );
     if (mine.length === 0) {
       return;
+    }
+    for (const family of families) {
+      const [top] = family.slice(-1);
+      if (top?.parent === run.id && family.every(({ acted }) => acted === null)) {
+        await stopFamily(sql, k, top.id, "Withdrawn.");
+      }
     }
     for (const { step, task, input } of answer.start ?? []) {
       const { person, via, origin } = run;
@@ -439,7 +460,7 @@ export async function answer(
     throw new Refused("It changed since you looked. Look again.");
   }
   if (!want.yes) {
-    const who = question.by === null ? "You" : (await store.person(k.db, caller.person))?.name;
+    const who = (await store.person(k.db, caller.person))?.name;
     return end(k, run, null, { state: "stopped", error: `${who ?? "Someone"} said no.${want.note ? ` ${want.note}` : ""}`, no: caller.person });
   }
   const task = taskOf(k, run.task);
@@ -462,6 +483,21 @@ export async function answer(
 const FAMILY = `WITH RECURSIVE family AS (
   SELECT id FROM run WHERE id = $1 UNION ALL SELECT run.id FROM run JOIN family ON run.parent = family.id)`;
 
+/** Holds a run and all it started, last started first, the order in which runs end. So nothing jams. */
+async function lockFamily(sql: Sql, id: string): Promise<Pick<Run, "id" | "parent" | "acted">[]> {
+  return (await sql.query(
+    `${FAMILY} SELECT id, parent, acted FROM run WHERE id IN (SELECT id FROM family) ORDER BY seq DESC FOR UPDATE`, [id],
+  )) as unknown as Pick<Run, "id" | "parent" | "acted">[];
+}
+
+async function stopFamily(sql: Sql, k: Kernel, id: string, why: string): Promise<void> {
+  await sql.query(
+    `${FAMILY} UPDATE run SET error = $2, state = CASE WHEN state = 'running' AND acted IS NOT NULL THEN 'unknown' ELSE 'stopped' END, ended = $3, due = NULL, holder = NULL, lease = NULL, question = NULL
+     WHERE id IN (SELECT id FROM family) AND ended IS NULL`,
+    [id, why, k.now()],
+  );
+}
+
 async function mine(k: Kernel, caller: Caller, id: string): Promise<Run> {
   const run = await store.runOf(k.db, id);
   if (run?.person !== caller.person) {
@@ -474,11 +510,8 @@ async function mine(k: Kernel, caller: Caller, id: string): Promise<Run> {
 export async function stop(k: Kernel, caller: Caller, id: string): Promise<void> {
   const run = await mine(k, caller, id);
   await k.db.tx(async (sql) => {
-    await sql.query(
-      `${FAMILY} UPDATE run SET error = $2, state = CASE WHEN state = 'running' AND acted IS NOT NULL THEN 'unknown' ELSE 'stopped' END, ended = $3, due = NULL, holder = NULL, lease = NULL, question = NULL
-       WHERE id IN (SELECT id FROM family) AND ended IS NULL`,
-      [id, "You stopped it.", k.now()],
-    );
+    await lockFamily(sql, id);
+    await stopFamily(sql, k, id, "You stopped it.");
     if (run.parent !== null) {
       await store.wake(sql, run.parent, k.now());
     }

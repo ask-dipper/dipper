@@ -39,7 +39,11 @@ export async function runOf(sql: Sql, id: string): Promise<Run | undefined> {
 
 export async function childrenOf(sql: Sql, id: string): Promise<Child[]> {
   return (await sql.query(
-    "SELECT id, step, state, error FROM run WHERE parent = $1 ORDER BY seq", [id],
+    `SELECT id, step, state, error, ended IS NULL AND EXISTS (
+       WITH RECURSIVE family AS (SELECT id, question FROM run each WHERE each.id = run.id
+         UNION ALL SELECT each.id, each.question FROM run each JOIN family ON each.parent = family.id)
+       SELECT 1 FROM family WHERE question IS NOT NULL) AS asking
+     FROM run WHERE parent = $1 ORDER BY seq`, [id],
   )) as unknown as Child[];
 }
 
@@ -64,7 +68,7 @@ export async function add(sql: Sql, run: NewRun, now: Date): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Wakes a run because one it started ended. One that is busy looks again when it next waits. */
+/** Wakes a run because one it started ended, or something new came in. One that is busy looks again when it next waits. */
 export async function wake(sql: Sql, id: string, now: Date): Promise<void> {
   await sql.query(
     `UPDATE run SET poked = true, due = CASE WHEN state = 'waiting' AND question IS NULL THEN $2 ELSE due END
