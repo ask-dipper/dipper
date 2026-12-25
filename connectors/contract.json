@@ -9504,6 +9504,7 @@
     "folder_default": "pipes",
     "file": "<folder>/<pipe>.yaml",
     "settings_file": "<pipe>.json",
+    "reads": "reads",
     "python": {
       "file": "<folder>/<pipe>.py",
       "resource": {

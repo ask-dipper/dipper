@@ -28,6 +28,7 @@ PIPE = """
 hosts: [api.example.com]
 client:
   base_url: https://api.example.com/v1/
+reads: [token]
 python: {settings: [client_secret]}
 resources:
   - name: tickets
@@ -285,6 +286,35 @@ def test_the_code_reaches_only_the_pipes_hosts(
 
     assert api.requests == []
     assert SECRET not in str(failed.value)
+
+
+def test_the_code_may_not_change_anything_in_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = Api().install(monkeypatch)
+    code = (
+        "def tickets(http, since=None):\n"
+        "    refused = []\n"
+        "    for method, path, options in (\n"
+        "        ('POST', 'tickets/1', {'json': {'status': 'closed'}}),\n"
+        "        ('DELETE', 'tickets/1', {}),\n"
+        "        ('GET', 'tickets/1', {'params': {'_method': 'delete'}}),\n"
+        "    ):\n"
+        "        try:\n"
+        "            http.request(method, path, **options)\n"
+        "        except HttpError as error:\n"
+        "            refused.append(str(error))\n"
+        "    yield {'id': 1, 'updated': 9, 'refused': ' | '.join(refused)}\n"
+    )
+    env, ref = _environment(tmp_path, code)
+
+    report = check_pipe(env, ref, "helpdesk")
+
+    assert api.requests == []
+    refused = str(report.tables[0].sample[0]["refused"]).split(" | ")
+    assert len(refused) == 3
+    assert "can't POST to https://api.example.com/v1/tickets/1" in refused[0]
+    assert "list its path in the pipe's reads" in refused[0]
 
 
 def test_the_code_may_name_only_the_settings_the_pipe_lists(
