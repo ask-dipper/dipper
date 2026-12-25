@@ -48,6 +48,7 @@ export const Run = Type.Object({
   state: RunState,
   /** When it next moves. Null while it waits for a person or for its own runs. */
   due: Text,
+  /** What its person was last shown. It is open until they say yes. */
   question: OrNull(Question),
   /** The question its person said yes to. */
   yes: Text,
@@ -116,6 +117,14 @@ export const Line = Type.Object({
   error: Text,
 });
 export type Line = Static<typeof Line>;
+
+/** Whether it waits for its person's answer. */
+export const isAsking = ({
+  state,
+  question,
+  yes,
+}: Pick<Run, "state" | "question" | "yes">): boolean =>
+  state === "waiting" && question !== null && yes === null;
 
 const OVER: ReadonlySet<RunState> = new Set<RunState>(["done", "failed", "unknown", "stopped"]);
 export const isOver = ({ state }: Pick<Run, "state">): boolean => OVER.has(state);

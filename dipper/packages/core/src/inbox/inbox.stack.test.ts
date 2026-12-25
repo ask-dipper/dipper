@@ -76,9 +76,11 @@ it("two processes racing for Dev's approval execute one exact load and share the
   const answers = await Promise.all([allow(dev, item), allow(second, item)]);
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
-  const receipt = await maya.inbox.get(sender, item.id);
-  expect(receipt?.messages[0]?.request?.state).toBe("succeeded");
-  expect(receipt?.messages).toEqual((await second.inbox.get(recipient, item.id))?.messages);
+  const seenBy = async (as: Context) =>
+    answer(InboxItem, await runCommand("inbox.get", { id: item.id }, as));
+  const receipt = await seenBy(maya);
+  expect(receipt.messages[0]?.request?.state).toBe("succeeded");
+  expect(receipt.messages).toEqual((await seenBy(second)).messages);
   expect(await maya.inbox.mark(sender, { id: item.id, version: item.version, done: true })).toBe(
     false,
   );

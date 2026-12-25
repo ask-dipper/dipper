@@ -3,10 +3,20 @@ import { expect, it, spyOn } from "bun:test";
 import type { PassName } from "@dipper/core";
 import { startTimers } from "./timers.ts";
 
+/** A loop over work that waits, which says when it was stopped. */
+const loop = (stopped: () => void = () => undefined) => ({
+  stop: async () => {
+    stopped();
+    return Promise.resolve();
+  },
+});
+
 it("makes each pass the process can make as it starts", async () => {
   const made: PassName[] = [];
   const signals: (AbortSignal | undefined)[] = [];
+  let stopped = 0;
   const schedule = {
+    startWork: () => loop(() => (stopped += 1)),
     canMake: (pass: PassName) => pass !== "home_mirror",
     onTimer: async (pass: PassName, { signal }: { readonly signal?: AbortSignal | undefined }) => {
       made.push(pass);
@@ -25,8 +35,10 @@ it("makes each pass the process can make as it starts", async () => {
     "summaries",
     "trim_builds",
     "usage_rollup",
+    "work",
   ]);
   await Promise.all(stops.map(async (stop) => stop()));
+  expect(stopped).toBe(1);
   expect(signals.every((signal) => signal?.aborted === true)).toBe(true);
 });
 
@@ -40,6 +52,7 @@ it("deletes old runs each minute while a long pass over the alerts goes on", asy
   const made: PassName[] = [];
   const stops = startTimers(
     {
+      startWork: () => loop(),
       canMake: (pass) => pass === "alerts" || pass === "retention",
       onTimer: async (pass) => {
         made.push(pass);

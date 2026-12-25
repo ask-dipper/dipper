@@ -106,6 +106,7 @@ async function save(tx: Queries, { put = [], add = [], lines }: Save): Promise<v
 const CLAIM = `UPDATE run SET state = 'running', holder = $1, lease = $2, poked = false
   WHERE id = (
     SELECT id FROM run WHERE state IN ('ready', 'waiting') AND due <= $3 AND task = ANY($4)
+      AND ($5::text IS NULL OR id = $5)
     ORDER BY due, seq LIMIT 1 FOR UPDATE SKIP LOCKED
   )
   RETURNING ${RUN_ROW}`;
@@ -119,10 +120,10 @@ export function sqlWork(sql: Sql): WorkStore {
   const runs = async (text: string, values: readonly unknown[]): Promise<Run[]> =>
     rowsOf(Run, (await sql.query(text, values)).rows);
   return {
-    add: async (run, line) =>
+    add: async (run, lines) =>
       sql.transaction(async (tx) => {
         const added = await addRun(tx, run);
-        await addLines(tx, added ? [line] : []);
+        await addLines(tx, added ? lines : []);
         return added;
       }),
     read: async (id) => (await runs(`SELECT ${RUN_ROW} FROM run WHERE id = $1`, [id])).at(0),
@@ -132,8 +133,8 @@ export function sqlWork(sql: Sql): WorkStore {
         Line,
         (await sql.query(`SELECT ${LINE_ROW} FROM run_log WHERE run = $1 ORDER BY seq`, [id])).rows,
       ),
-    claim: async ({ tasks, now, holder, lease }) =>
-      (await runs(CLAIM, [holder, lease, now, tasks])).at(0),
+    claim: async ({ tasks, now, holder, lease, only = null }) =>
+      (await runs(CLAIM, [holder, lease, now, tasks, only])).at(0),
     cut: async (tasks, now) =>
       runs(`SELECT ${RUN_ROW} FROM run WHERE state = 'running' AND lease < $1 AND task = ANY($2)`, [
         now,
@@ -156,6 +157,20 @@ export function sqlWork(sql: Sql): WorkStore {
           await save(tx, made);
         }
         return made !== undefined;
+      }),
+    from: async (origin) =>
+      runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
+    clear: async (origin) =>
+      sql.transaction(async (tx) => {
+        await tx.query(
+          `UPDATE run SET input = 'null', memo = NULL, result = NULL, question = NULL, error = NULL
+           WHERE origin = $1`,
+          [origin],
+        );
+        await tx.query(
+          "UPDATE run_log SET shown = NULL, target = NULL, error = NULL WHERE origin = $1",
+          [origin],
+        );
       }),
     forget: async (before) => (await sql.query(FORGET, [before])).rows.length,
   };

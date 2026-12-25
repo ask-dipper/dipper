@@ -20,7 +20,9 @@ import type { Alone } from "../schedule/lease.ts";
 import { ownerContext } from "./owner.ts";
 import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
+import { kernelOf } from "./kernel.ts";
 import { forgetOldRuns } from "./retention.ts";
+import { drain } from "../work/steps.ts";
 
 /** The stores the passes read and write. */
 export interface ScheduleStores extends CommandStores {
@@ -290,6 +292,11 @@ export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassNa
       about: "Deletes alert runs after 90 days, and routine runs and finished work after 365.",
       everyMinutes: 1,
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
+    },
+    work: {
+      about: "Does work that is due and that the web server, which looks each second, has missed.",
+      everyMinutes: 1,
+      run: async ({ now }) => drain(kernelOf(setting, now)),
     },
   };
 }

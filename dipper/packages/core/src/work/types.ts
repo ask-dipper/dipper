@@ -37,6 +37,8 @@ export interface Call {
   readonly id: string;
   readonly person: string;
   readonly now: Date;
+  /** The state of the target its person said yes to, or null when nobody was asked. */
+  readonly target: string | null;
   /** What the task kept the last time it waited, or null. */
   readonly memo: unknown;
   /** The runs it started, oldest first. */
@@ -123,7 +125,10 @@ export interface Kernel {
   readonly bell: Bell;
 }
 
-/** Something the caller got wrong, or that did nothing. Trying again would not help. */
+/**
+ * Something the caller got wrong, or that did no more than it says. Trying again would not help. Its
+ * words are for whoever asked, so they hold nobody's data.
+ */
 export class Refused extends Error {}
 
 /** It did nothing, and may work soon, such as when a system says to slow down. */

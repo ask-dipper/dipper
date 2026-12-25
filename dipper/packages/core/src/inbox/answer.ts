@@ -3,76 +3,54 @@ import { readAccessFile } from "../access/file.ts";
 import { personOf } from "../access/person.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { fieldsOf } from "../json.ts";
+import { callerOf, refusing } from "../tasks/open.ts";
+import { answer, askAgain, runId } from "../work/runs.ts";
+import { isAsking, type Run } from "../work/schema.ts";
+import { advance as carryOn, questionOf } from "../work/steps.ts";
 import { advance, changed, inboxOf, mine } from "./access.ts";
-import type { InboxAnswer, InboxCall, InboxRequest } from "./content.ts";
-import type { InboxItem } from "./schema.ts";
+import type { InboxAnswer, InboxRequest } from "./content.ts";
+import { asItStands } from "./progress.ts";
 import { review } from "./requests.ts";
+import type { InboxItem, InboxMessage } from "./schema.ts";
+import { needsAnswerFrom } from "./store.ts";
+import { openRun, requestKernel, shownOf, threadOf } from "./task.ts";
 
-function openRequest(item: InboxItem, input: InboxAnswer, person: string): InboxRequest {
+interface Open {
+  readonly item: InboxItem;
+  readonly message: InboxMessage;
+  readonly request: InboxRequest;
+}
+
+async function openRequest(context: Context, input: InboxAnswer): Promise<Open> {
+  const item = await mine(context, input.id);
   if (item.version !== input.version) {
     throw changed();
   }
-  const request = item.messages.find((m) => m.id === input.message)?.request;
-  if (!request || request.to !== person) {
+  const message = item.messages.find((m) => m.id === input.message);
+  if (!message?.request || message.request.to !== personOf(context)) {
     throw new CommandError("forbidden", "Only the person named on this request can answer.");
   }
+  const request = await asItStands(context.work, message.request);
   if (request.state !== "pending" && request.state !== "changed") {
     throw new CommandError("conflict", "This request already has an answer.");
   }
-  return request;
+  return { item, message, request };
 }
 
-function replace(context: Context, item: InboxItem, id: string, request: InboxRequest) {
+async function save(context: Context, { item, message }: Open, request: InboxRequest) {
   const thread = advance(item, context);
-  return { ...thread, messages: thread.messages.map((m) => (m.id === id ? { ...m, request } : m)) };
+  const messages = thread.messages.map((m) => (m.id === message.id ? { ...m, request } : m));
+  if (!(await inboxOf(context).save({ ...thread, messages }, personOf(context)))) {
+    throw changed();
+  }
 }
 
-type Outcome = Pick<InboxRequest, "state" | "result" | "investigationConversation">;
-
-const uncertain: Outcome = {
-  state: "uncertain",
-  result:
-    "Approved. It may have run. Check the result before taking further action. Dipper won’t retry.",
-};
-
-/** Only share the receipt. A command result can contain the approver's private information. */
-function receipt(
-  command: InboxCall["command"],
-  result: unknown,
-): { text: string; stopped?: boolean } {
-  if (command === "pin.add") {
-    return { text: "Pinned to Home." };
-  }
-  if (command === "pin.remove") {
-    return { text: "Unpinned from Home." };
-  }
-  if (command === "load.schedule") {
-    return { text: "Schedule updated." };
-  }
-  const job = command === "load.history.start" ? "History load" : "Load";
-  const fields = fieldsOf(result);
-  const run = fieldsOf(fields.get("run") ?? fields.get("historyLoad"));
-  const id = run.get("id");
-  if (typeof id === "string") {
-    // A successful start call can already report an unsuccessful run.
-    const status = String(run.get("status"));
-    return {
-      text: `${job} · ${id} · ${status}`,
-      stopped: ["failed", "canceled", "canceling"].includes(status),
-    };
-  }
-  if (command === "load.history.start" && fields.get("runs") === 0) {
-    return { text: "All requested days were already loaded. Nothing started." };
-  }
-  return { text: `${job} requested.` };
-}
-
+/** Opens a private chat about the question. It changes nothing, so the kernel has no part in it. */
 async function investigate(
   context: Context,
   { id, message }: InboxAnswer,
   text: string,
-): Promise<Outcome> {
+): Promise<Pick<InboxRequest, "state" | "result" | "investigationConversation">> {
   const chats = context.conversations;
   if (!chats?.notice || chats.offReason()) {
     return { state: "failed", result: "Approved, but chat is unavailable." };
@@ -96,66 +74,76 @@ async function investigate(
   };
 }
 
-async function execute(
-  context: Context,
-  commands: Commands,
-  input: InboxAnswer,
-  request: InboxRequest,
-): Promise<Outcome> {
-  const completed: string[] = [];
-  try {
-    if (request.investigation !== undefined) {
-      return await investigate(context, input, request.investigation);
+/** Says yes to exactly what the thread shows, and does it. A changed target is shown again. */
+async function allow(context: Context, commands: Commands, open: Open): Promise<void> {
+  const { item, request, message } = open;
+  const k = requestKernel(context, commands);
+  const person = findPerson(await readAccessFile(context.repoDir), personOf(context));
+  const live = await review({ ...context, person }, commands, request, person);
+  const id = await openRun(k, item.id, { ...message, request });
+  const run = await k.store.read(id);
+  if (run === undefined) {
+    throw changed();
+  }
+  const shown = shownOf(live);
+  if (run.question?.target !== live.target) {
+    await askAgain(k, id, shown);
+  }
+  if (request.target !== live.target) {
+    const result = "The target changed. Review it again before allowing.";
+    await save(context, open, { ...live, run: id, state: "changed", result });
+    return;
+  }
+  // The thread stops asking first. If Dipper stops here, the run still asks, and shows it.
+  const { result, ...asked } = request;
+  const answeredAt = context.now().toISOString();
+  await save(context, open, { ...asked, run: id, state: "allowed", answeredAt });
+  const { seen } = questionOf(run, shown);
+  await refusing(answer(k, callerOf(context), id, { yes: true, seen }));
+  await carryOn(k, id);
+}
+
+/** The thread, no longer waiting for this run's answer, or undefined when it didn't. */
+function answeredIn(item: InboxItem, run: Run): InboxMessage[] | undefined {
+  const waits = item.messages.find(({ request }) => request?.run === run.id);
+  if (waits?.request === undefined || !needsAnswerFrom([waits], waits.request.to)) {
+    return undefined;
+  }
+  const request = { ...waits.request, state: "allowed" as const };
+  return item.messages.map((m) => (m === waits ? { ...m, request } : m));
+}
+
+/**
+ * Stops a thread asking when the request's own work was answered or cancelled by its id. What the
+ * thread shows comes from the work, so this only takes it off the list of what waits.
+ */
+export async function noteAnswer(context: Context, run: Run | undefined): Promise<void> {
+  const thread = threadOf(run?.origin ?? "");
+  if (run === undefined || thread === undefined || isAsking(run)) {
+    return;
+  }
+  const store = inboxOf(context);
+  for (let saved = false; !saved;) {
+    const item = await store.get(run.person, thread);
+    const messages = item && answeredIn(item, run);
+    if (!item || !messages) {
+      return;
     }
-    const targets = request.target.split(".");
-    for (const [index, call] of (request.commands ?? []).entries()) {
-      const person = findPerson(await readAccessFile(context.repoDir), personOf(context));
-      const fresh = { ...context, person };
-      const live = await review(fresh, commands, { to: request.to, commands: [call] }, person);
-      if (targets[index] !== live.target) {
-        const reason = `The target for ${call.command} changed. This and later commands did not run. Send a new request for the remaining work.`;
-        return { state: "failed", result: [...completed, reason].join("\n") };
-      }
-      const result = await commands.run(call.command, call.input, fresh);
-      if (!result.ok) {
-        const reason = `Approved, but ${call.command} failed (${result.error.code}). No later commands ran.`;
-        return { state: "failed", result: [...completed, reason].join("\n") };
-      }
-      const step = receipt(call.command, result.result);
-      completed.push(step.text);
-      if (step.stopped === true) {
-        return { state: "failed", result: [...completed, "No later commands ran."].join("\n") };
-      }
-    }
-    return { state: "succeeded", result: completed.join("\n") };
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return {
-        state: "failed",
-        result: [
-          ...completed,
-          `Approved, but Dipper couldn’t finish (${error.code}). No later commands ran.`,
-        ].join("\n"),
-      };
-    }
-    return { ...uncertain, result: [...completed, uncertain.result].join("\n") };
+    const next = { ...advance(item, context), messages, updatedAt: item.updatedAt };
+    saved = await store.save(next, { preserve: true });
   }
 }
 
-async function finish(context: Context, input: InboxAnswer, outcome: Outcome): Promise<InboxItem> {
-  const store = inboxOf(context);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const current = await mine(context, input.id);
-    const request = current.messages.find((message) => message.id === input.message)?.request;
-    if (request?.state !== "uncertain") {
-      return current;
-    }
-    const next = replace(context, current, input.message, { ...request, ...outcome });
-    if (await store.save(next, { preserve: personOf(context) })) {
-      return mine(context, input.id);
-    }
+async function decline(context: Context, commands: Commands, open: Open): Promise<void> {
+  const { result, ...asked } = open.request;
+  const answeredAt = context.now().toISOString();
+  await save(context, open, { ...asked, state: "declined", answeredAt });
+  const k = requestKernel(context, commands);
+  const run = await k.store.read(runId(open.message.id));
+  if (run !== undefined && isAsking(run)) {
+    const seen = run.question?.seen ?? "";
+    await refusing(answer(k, callerOf(context), run.id, { yes: false, seen }));
   }
-  throw changed();
 }
 
 export async function answerRequest(
@@ -163,43 +151,24 @@ export async function answerRequest(
   commands: Commands,
   input: InboxAnswer,
 ): Promise<InboxItem> {
-  const owner = personOf(context);
-  const item = await mine(context, input.id);
-  const request = openRequest(item, input, owner);
-  const person = findPerson(await readAccessFile(context.repoDir), owner);
+  const open = await openRequest(context, input);
+  const { investigation, commands: calls } = open.request;
   const answeredAt = context.now().toISOString();
-  const save = async (next: InboxRequest) => {
-    if (!(await inboxOf(context).save(replace(context, item, input.message, next), owner))) {
-      throw changed();
-    }
-  };
   if (input.decision === "accept") {
-    if (request.investigation === undefined || request.commands !== undefined) {
+    if (investigation === undefined || calls !== undefined) {
       throw new CommandError(
         "invalid_input",
         "Only questions can be taken on personally. Review the commands before allowing them.",
       );
     }
-    await save({ ...request, state: "accepted", answeredAt });
-    return mine(context, input.id);
+    await save(context, open, { ...open.request, state: "accepted", answeredAt });
+  } else if (input.decision === "decline") {
+    await decline(context, commands, open);
+  } else if (investigation === undefined) {
+    await allow(context, commands, open);
+  } else {
+    const started = await investigate(context, input, investigation);
+    await save(context, open, { ...open.request, ...started, answeredAt });
   }
-  if (input.decision === "decline") {
-    const { result, ...proposal } = request;
-    await save({ ...proposal, state: "declined", answeredAt });
-    return mine(context, input.id);
-  }
-  const live = await review({ ...context, person }, commands, request, person);
-  if (request.target !== live.target) {
-    await save({
-      ...live,
-      state: "changed",
-      result: "The target changed. Review it again before allowing.",
-    });
-    return mine(context, input.id);
-  }
-  // This comparison and transition commit *before* any command runs. An interrupted
-  // process leaves a terminal receipt, so a second answer can never take over its work.
-  await save({ ...request, ...uncertain, answeredAt });
-  const outcome = await execute(context, commands, input, request);
-  return finish(context, input, outcome);
+  return mine(context, input.id);
 }

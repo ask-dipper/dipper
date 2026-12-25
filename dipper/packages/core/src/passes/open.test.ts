@@ -1,15 +1,24 @@
 // The scheduled passes over stores in memory: what each does without the web server, what is kept
 // and logged of it, and that two processes never make the same one at once.
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { findPerson } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import type { Context } from "../command.ts";
+import { InboxItem } from "../inbox/schema.ts";
+import { WorkRun } from "../tasks/schema.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
+import { testContext } from "../test/context.ts";
+import { answer } from "../test/result.ts";
 import { alertDelivery } from "../alerts/deliver.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
 import type { SendMail } from "../email.ts";
-import type { OpenStores } from "../store-types.ts";
+import { commandStoresOf, type OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
@@ -92,6 +101,77 @@ const ordersAre = (count: number): void => {
 
 it("keeps leases and passes in memory", async () => {
   expect(await playPasses(memoryPasses())).toEqual(PASS_ANSWERS);
+});
+
+describe("work that waits", () => {
+  const SAM = "sam@acme.com";
+
+  /** Maya asks Sam to pin the sales app, and Sam says yes to a process that then dies. */
+  async function allowed(): Promise<{ readonly id: string; readonly dev: Context }> {
+    const access = await readAccessFile(config.repoDir);
+    const as = (email: string) =>
+      testContext({
+        ...commandStoresOf(stores),
+        ...{ repoDir: config.repoDir, cube: config.cube, person: findPerson(access, email) },
+      });
+    const request = { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] };
+    const item = answer(
+      InboxItem,
+      await runCommand("inbox.send", { to: [SAM], text: "Pin it", request }, as("maya@acme.com")),
+    );
+    const dying = { ...stores.work, claim: async () => Promise.reject(new Error("Killed")) };
+    const { id, version, messages } = item;
+    const yes = { id, version, message: messages[0]?.id, decision: "allow" };
+    await runCommand("inbox.answer", yes, { ...as(SAM), work: dying }).catch(() => undefined);
+    return { id, dev: as(SAM) };
+  }
+  const requestIn = async (id: string, as: Context) =>
+    answer(InboxItem, await runCommand("inbox.get", { id }, as)).messages[0]?.request;
+
+  it("is done by the next pass, as whoever said yes, when the process they answered died", async () => {
+    const { id, dev } = await allowed();
+    expect(await requestIn(id, dev)).toMatchObject({ state: "allowed" });
+    expect(await open().run("work")).toEqual({ pass: "work", acted: 1, errors: [] });
+    expect(await requestIn(id, dev)).toMatchObject({
+      state: "succeeded",
+      result: "Pinned to Home.",
+    });
+    expect((await runCommand("pin.list", {}, dev)).ok).toBe(true);
+    expect(await open().run("work")).toEqual({ pass: "work", acted: 0, errors: [] });
+  });
+
+  it("is done by the server's own loop, which stops with it", async () => {
+    const { id, dev } = await allowed();
+    const loop = open().startWork();
+    while ((await requestIn(id, dev))?.state === "allowed") {
+      await Bun.sleep(5);
+    }
+    await loop.stop(1000);
+    expect(await requestIn(id, dev)).toMatchObject({ state: "succeeded" });
+    expect(reported).toEqual([]);
+  });
+
+  it("waits for an admin when whoever said yes has lost access, and runs as that admin", async () => {
+    const { id, dev } = await allowed();
+    const run = (await requestIn(id, dev))?.run ?? "";
+    const path = join(config.repoDir, "access.yaml");
+    const listed = await readAccessFile(config.repoDir);
+    await writeFile(path, listed.replace(/^.*sam@acme.com.*\n/mu, ""));
+    await open().run("work");
+    const maya = { ...dev, person: findPerson(listed, "maya@acme.com") };
+    expect(await stores.work.read(run)).toMatchObject({ stuck: true, person: SAM });
+    expect(await runCommand("run.take_over", { run }, maya)).toMatchObject({
+      ok: true,
+      result: { state: "waiting", stuck: false, person: "maya@acme.com" },
+    });
+    const { seen, asks } = answer(WorkRun, await runCommand("run.get", { run }, maya));
+    expect(asks).toContain("Pin to Home");
+    expect((await runCommand("run.answer", { run, seen: "old", yes: true }, maya)).ok).toBe(false);
+    expect(await runCommand("run.answer", { run, seen, yes: true }, maya)).toMatchObject({
+      ok: true,
+      result: { state: "done", outcome: "Pinned to Home." },
+    });
+  });
 });
 
 describe("a timer's pass", () => {

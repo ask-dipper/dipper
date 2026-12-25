@@ -1,6 +1,6 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
 import { componentCommands } from "./commands/component.ts";
-import type { Command, Context } from "./command.ts";
+import type { Command, Commands, Context } from "./command.ts";
 import type { Envelope, Failure } from "./kernel/command.ts";
 import type { Surface } from "./kernel/caller.ts";
 import { accessGet } from "./commands/access.ts";
@@ -260,10 +260,17 @@ import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
+import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
+
+/** Every command, for one that runs others, and for work that runs them later. */
+export const everyCommand: Commands = {
+  run: async (name, input, context) => runCommand(name, input, context),
+  find: (name) => byName.get(name),
+};
 
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
@@ -507,6 +514,7 @@ export const commands: readonly Command[] = [
   loadCadenceSet,
   loadTimeSet,
   ...runCommands,
+  ...workCommands(everyCommand),
   ...dagsterCommands,
   sourceList,
   sourceTables,
@@ -530,7 +538,7 @@ export const commands: readonly Command[] = [
   sourceRemove,
   sourceDataRemove,
   sourceScheduleAdd,
-  ...inboxCommands({ run: runCommand, find: (name) => byName.get(name) }),
+  ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   guideList,
   guideGet,

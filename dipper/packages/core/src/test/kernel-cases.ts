@@ -4,9 +4,9 @@ import { expect } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
 import { newBell } from "../work/bell.ts";
-import { answer, retry, settle, start, stop, takeOver, type Want } from "../work/runs.ts";
+import { answer, askAgain, retry, settle, start, stop, takeOver, type Want } from "../work/runs.ts";
 import type { Run } from "../work/schema.ts";
-import { claim, drain, perform } from "../work/steps.ts";
+import { advance, claim, drain, perform } from "../work/steps.ts";
 import type { WorkStore } from "../work/store.ts";
 import {
   defineTask,
@@ -214,6 +214,34 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await drain(k);
     expect(made).toHaveLength(1);
     expect((await k.store.lines(id))[1]).toMatchObject({ what: "began", because: "Approve all" });
+  },
+
+  "asks at once what its person was shown already, and shows it again when that changed": async (
+    store,
+  ) => {
+    const made: unknown[] = [];
+    let target = "one";
+    const k = kitchen(store, [changing(made, { target: () => target })]);
+    const shown = { words: "Add one", target: "one" };
+    // Postgres gives the keys of an object back in its own order.
+    const input = { long: 1, a: 2 };
+    const id = await go(k, "command:list.add", { as: "ben", shown, origin: "thread", input });
+    expect(await runOf(k, id)).toMatchObject({ state: "waiting", question: shown });
+    const old = await seenOf(k, id);
+    target = "two";
+    await askAgain(k, id, { words: "Add two", target });
+    expect(await refusal(answer(k, BEN, id, { yes: true, seen: old }))).toMatch(/it changed/);
+    await answer(k, BEN, id, { yes: true, seen: await seenOf(k, id) });
+    expect(await advance(k, id)).toMatchObject({ state: "done" });
+    expect((await k.store.lines(id)).flatMap(({ shown: words }) => words ?? [])).toEqual([
+      ...["Add one", "Add two", "Add two"],
+    ]);
+
+    await k.store.clear("thread");
+    expect((await k.store.from("thread")).map((run) => [run.id, run.input])).toEqual([[id, null]]);
+    const lines = await k.store.lines(id);
+    expect(lines.every((line) => line.shown === null && line.target === null)).toBe(true);
+    expect(lines.map(({ by }) => by)).toContain("ben");
   },
 
   "starts one run for one key, and none under a key that other work has": async (store) => {
