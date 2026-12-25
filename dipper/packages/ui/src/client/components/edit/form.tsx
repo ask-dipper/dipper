@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
 import type { SendOp } from "../../data/app-edit.ts";
-import { ComponentSettings } from "../../custom-component/settings.tsx";
+import { ComponentSettings } from "./custom-settings.tsx";
 import { useAhead } from "./ahead.ts";
 import { AxisBounds, axesTitle, takesAxes } from "./axis-bounds.tsx";
 import { AxisScales } from "./axis-scales.tsx";

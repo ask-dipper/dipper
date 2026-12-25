@@ -55,7 +55,10 @@ function copyConversationId(id: string, notify: ShowToast): void {
   );
 }
 
-interface RecentProps extends Pick<ChatController, "conversations" | "current" | "select"> {
+interface RecentProps extends Pick<
+  ChatController,
+  "conversations" | "current" | "select" | "readAhead"
+> {
   readonly routines: ReadonlyMap<string, RoutineView> | undefined;
   readonly onRemove: (id: string) => void;
   /** Copies the open conversation's ID. Left out for people the menu doesn't offer it to. */
@@ -98,17 +101,23 @@ function RecentItem({
   current,
   routine,
   select,
+  readAhead,
 }: {
   readonly conversation: ChatController["conversations"][number];
   readonly current: string | undefined;
   readonly routine: RoutineView | undefined;
   readonly select: (id: string) => void;
+  readonly readAhead: (id: string) => void;
 }): ReactNode {
   const { id, title, unread, waiting } = conversation;
   return (
     <DropdownMenuItem
       className={MENU_ITEM}
       aria-current={id === current ? "true" : undefined}
+      // The menu focuses the item under the pointer, as the arrow keys do.
+      onFocus={() => {
+        readAhead(id);
+      }}
       onSelect={() => {
         select(id);
       }}
@@ -134,7 +143,11 @@ function RecentList({
   current,
   routines,
   select,
-}: Pick<RecentProps, "conversations" | "current" | "routines" | "select">): ReactNode {
+  readAhead,
+}: Pick<
+  RecentProps,
+  "conversations" | "current" | "routines" | "select" | "readAhead"
+>): ReactNode {
   return (
     <DropdownMenuGroup
       aria-label="Your conversations"
@@ -152,6 +165,7 @@ function RecentList({
             current={current}
             routine={routines?.get(conversation.id)}
             select={select}
+            readAhead={readAhead}
           />
         ))
       )}
@@ -164,6 +178,7 @@ const Recent = memo(function RecentMenu({
   current,
   routines,
   select,
+  readAhead,
   onRemove,
   onCopyId,
 }: RecentProps): ReactNode {
@@ -208,6 +223,7 @@ const Recent = memo(function RecentMenu({
           current={current}
           routines={routines}
           select={select}
+          readAhead={readAhead}
         />
         {current === undefined ? null : (
           <OpenItems id={current} onRemove={onRemove} onCopyId={onCopyId} />
@@ -411,6 +427,7 @@ export function ChatHeader({
           current={chat.current}
           routines={chat.routines?.byConversation}
           select={chat.select}
+          readAhead={chat.readAhead}
           onRemove={setRemoving}
           onCopyId={copyId ? copyIdToClipboard : undefined}
         />

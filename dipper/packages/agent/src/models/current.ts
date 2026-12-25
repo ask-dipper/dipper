@@ -9,7 +9,7 @@ import {
   DEFAULT_ROUTER_SAMPLE_RATE,
   DEFAULT_ROUTER_THRESHOLD,
   type ModelRouterConfig,
-} from "../conversations/router.ts";
+} from "./router.ts";
 import { defaultThinkingOf, thinkingOptionsOf } from "../conversations/thinking.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { inboxWriter } from "../usage/inbox-writer.ts";

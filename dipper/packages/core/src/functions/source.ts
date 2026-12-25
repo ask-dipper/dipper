@@ -1,6 +1,6 @@
 // What Dipper reads from a function's source without running it: what it says it does, how to call
 // it, which functions it uses, and whether it reads through commands. Python itself checks the rest
-// in the sandbox (dipper_data_core.functions.runtime).
+// in the sandbox (dipper_data_core.sandbox.function_run).
 
 /** What function.list says of a function. */
 export interface Described {

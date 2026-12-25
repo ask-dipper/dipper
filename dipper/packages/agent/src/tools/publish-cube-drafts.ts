@@ -8,7 +8,7 @@ import { runAs } from "../command-runtime/run-as.ts";
 import { CommandError, DRAFT_KINDS, JoinInput, resultOf, type RunAsk } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
-import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
+import { PUBLISH_CUBE_DRAFTS } from "../content/command-names.ts";
 import { failed, said } from "../content/blocks.ts";
 import { batchQuestion } from "../hooks/approval.ts";
 import { DRAFTED } from "../hooks/wordings.ts";

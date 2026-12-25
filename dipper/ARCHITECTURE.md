@@ -366,7 +366,8 @@ flowchart TB
 
 - Every surface reaches commands through the registry. Core reads reusable app definitions
   from `@dipper/contracts`, and the browser uses chart primitives from `@dipper/charts`.
-- The original audit found folder cycles in 31 of 42 core folders and 9 of 10 agent folders.
+- The original audit found folder cycles in 31 of 42 core folders and 9 of 10 agent folders. The
+  agent has none now.
   The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
   catches file-level cycles.
 - **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the

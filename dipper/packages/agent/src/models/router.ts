@@ -5,8 +5,8 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Conversation, Harness, ModelRef } from "@earendil-works/pi-durable";
 import { MOST_CHARACTERS } from "../hooks/judge.ts";
-import { InfoDoc, type RoutingRecord } from "./docs.ts";
-import { defaultThinkingOf } from "./thinking.ts";
+import { InfoDoc, type RoutingRecord } from "../conversations/docs.ts";
+import { defaultThinkingOf } from "../conversations/thinking.ts";
 import type { ThinkingLevel } from "@dipper/core";
 
 export const DEFAULT_ROUTER_SAMPLE_RATE = 1;

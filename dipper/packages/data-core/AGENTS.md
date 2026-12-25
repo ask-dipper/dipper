@@ -6,13 +6,13 @@ rules apply here too.
 
 - `src/dipper_data_core/functions/` holds saved functions. `stats/` has the nine Dipper ships as
   `builtins.stats.*`: one file each, which `function.get` shows people as a model to copy, so keep
-  them readable. `runtime.py` runs one function in a fresh container and parses what goes in and
-  comes out with pydantic, `library.py` loads the functions a run was sent, and
-  `packages/core/src/functions/run.ts` starts the run
+  them readable. `library.py` loads the functions a run was sent
   ([concept/functions.md](../../concept/functions.md)).
 - `src/dipper_data_core/sandbox/` runs inside a code run's container, which has no network: the
   script talks to Dipper over standard input and output, one JSON line each way
-  ([concept/sandbox.md](../../concept/sandbox.md)). `pipe_code.py` tries a custom pipe's Python
+  ([concept/sandbox.md](../../concept/sandbox.md)). `function_run.py` runs one function in a fresh
+  container and parses what goes in and comes out with pydantic, and
+  `packages/core/src/functions/run.ts` starts the run. `pipe_code.py` tries a custom pipe's Python
   offline against saved pages.
 - Tests are `tests/test_*.py`. Many build Acme's lake and dbt marts first
   (`fixtures/client/generator`, `fixtures/client/transform`), so they are slow; run one with

@@ -1,6 +1,6 @@
 import { escapeClosingTag, type SummaryWriter } from "@dipper/core";
 import type { ImageContent, Models } from "@earendil-works/pi-ai";
-import { labeledOutput } from "../command-runtime/result-label.ts";
+import { labeledOutput } from "../content/result-label.ts";
 import type { HostUse } from "./host-use.ts";
 import { writeOnce, writerModel } from "./writer-call.ts";
 

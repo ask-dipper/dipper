@@ -408,9 +408,10 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       failed: list.failure,
       ask,
       open: pick,
+      readAhead: session.readAhead,
       askAbout,
     }),
-    [conversations, list.failure, ask, pick, askAbout],
+    [conversations, list.failure, ask, pick, session, askAbout],
   );
   if (!available && !open) {
     return { ...UNAVAILABLE, off, store, setPage, listMetrics: api.metrics };

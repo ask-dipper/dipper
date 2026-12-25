@@ -21,14 +21,14 @@ import { readTables, type ReadTables } from "./tables.ts";
 /** How long reading the tables may take in all. */
 const READ_MS = 30_000;
 
-const CODE = "from dipper_data_core.functions.runtime import main\nmain()\n";
+const CODE = "from dipper_data_core.sandbox.function_run import main\nmain()\n";
 
 /** Room for several tables of 10,000 rows. */
 const BYTES_OUT = 32 * 1024 * 1024;
 const READING: Limits = { ...LIMITS, bytesOut: BYTES_OUT };
 const PURE: Limits = { ...READING, waitMs: 0, calls: 0, bytesIn: 0 };
 
-/** What the sandbox answers (dipper_data_core.functions.runtime.Returned). */
+/** What the sandbox answers (dipper_data_core.sandbox.function_run.Returned). */
 const Returned = Type.Object({
   summary: Type.Union([Type.String(), Type.Null()]),
   warnings: Type.Array(Type.String()),

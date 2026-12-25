@@ -1,6 +1,6 @@
 // The rows a component offers as "Export what's shown", checked before the page gets them, so the
-// code's author hears what is wrong. The page checks them again (custom-component/messages.ts in
-// packages/ui), with the same limits.
+// code's author hears what is wrong. The page checks them again
+// (components/kinds/custom/messages.ts in packages/ui), with the same limits.
 import type { Cell, OfferedDownload } from "./types.ts";
 
 const MOST_ROWS = 10_000;

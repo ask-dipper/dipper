@@ -1,1 +1,1 @@
-"""Saved Python functions: how a run loads and calls them, and the ones Dipper ships."""
+"""Saved Python functions: how a run loads them, and the ones Dipper ships."""

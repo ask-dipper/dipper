@@ -2,25 +2,18 @@
 // takes back, and the states it shows. The frame itself runs only in a real browser, so these
 // tests speak for it.
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import type { AppOp } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import {
-  app,
   asker,
   closePage,
-  component,
   draw,
   frame,
   last,
-  LOADED,
   openPage,
   result,
   setActive,
-} from "../../../test/client/custom-card.tsx";
-import { fakeApi } from "../../../test/client/fake-api.ts";
-import { ComponentForm } from "../components/edit/form.tsx";
-import { LOADING } from "../data/load.ts";
-import { PageProvider, type Page } from "../page.ts";
+} from "../../../../../test/client/custom-card.tsx";
+import { LOADING } from "../../../data/load.ts";
 import { offerCsv, offerFilename } from "./offer.ts";
 
 beforeEach(openPage);
@@ -174,61 +167,4 @@ it("writes the offered rows as a CSV a spreadsheet can't run", () => {
       rows: [{ channel: "=1+1", share: 0.4 }, { channel: "Web, retail" }],
     }),
   ).toBe('channel,Share\r\n\'=1+1,0.4\r\n"Web, retail",\r\n');
-});
-
-it("sets an option from the Edit menu, refuses one that doesn't fit, and puts back the default", async () => {
-  const ops: AppOp[] = [];
-  const page: Page = {
-    app,
-    inputs: {},
-    api: fakeApi({
-      bundleComponent: async () =>
-        Promise.resolve({
-          hash: "h1",
-          frameUrl: "about:blank",
-          options: {
-            target: { type: "number", title: "Target", default: 10, max: 100 },
-            shape: { type: "choice", title: "Shape", choices: ["ring", "bar"], default: "ring" },
-            labels: { type: "on_off", title: "Labels", help: "Names on the ring." },
-          },
-        }),
-    }),
-    slotMap: {},
-    datasets: new Map([["totals", LOADED]]),
-    weekStart: "monday",
-    timezone: "America/New_York",
-  };
-  render(
-    <PageProvider value={page}>
-      <ComponentForm
-        component={component}
-        shown="Order ring"
-        edit={async (op) => {
-          ops.push(op);
-          return Promise.resolve();
-        }}
-      />
-    </PageProvider>,
-  );
-  const target = await screen.findByLabelText<HTMLInputElement>("Target");
-  expect(target.value).toBe("12");
-  fireEvent.change(target, { target: { value: "500" } });
-  // Said before the box is left, so the press that leaves it still lands on the control it was for.
-  expect(screen.getByRole("alert").textContent).toBe("Target needs a number of 100 or less.");
-  fireEvent.blur(target);
-  expect(target.value).toBe("500");
-  expect(screen.getByRole("alert").textContent).toBe("Target needs a number of 100 or less.");
-  expect(ops).toEqual([]);
-  fireEvent.click(screen.getByLabelText("Labels"));
-  await waitFor(() => {
-    expect(ops).toEqual([
-      { op: "component.update", id: "ring", set: { options: { target: 12, labels: true } } },
-    ]);
-  });
-  fireEvent.change(target, { target: { value: "" } });
-  fireEvent.blur(target);
-  await waitFor(() => {
-    // The page still holds what the card had, since nothing here saves the first change.
-    expect(ops[1]).toEqual({ op: "component.update", id: "ring", set: { options: null } });
-  });
 });

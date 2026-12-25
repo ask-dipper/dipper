@@ -23,7 +23,7 @@ import {
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
-import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
+import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
 

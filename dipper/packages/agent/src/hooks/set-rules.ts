@@ -11,13 +11,7 @@ import { fits, resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
-import {
-  ASK_TOGETHER,
-  CODE_RUN,
-  inputOf,
-  sourceOf,
-  type Call,
-} from "../command-runtime/command-names.ts";
+import { ASK_TOGETHER, CODE_RUN, inputOf, sourceOf, type Call } from "../content/command-names.ts";
 import { isPipeDraft } from "../conversations/write-input.ts";
 import { chatWrite, TogetherInput } from "./write-checks.ts";
 

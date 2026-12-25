@@ -26,7 +26,7 @@ import {
 import type { Models } from "@earendil-works/pi-ai";
 import type { ModelRef } from "@earendil-works/pi-durable";
 import { jevJudge, type Judge } from "../hooks/judge.ts";
-import { hostUse, type HostUse } from "../usage/host-use.ts";
+import { hostUse, type HostKeys, type HostUse } from "../usage/host-use.ts";
 import { aiCatalog, findIn } from "./catalog.ts";
 import { liveModels, type LiveModels } from "./live-models.ts";
 import { modelRef } from "./model-ref.ts";
@@ -60,16 +60,6 @@ export interface ModelSettings {
   readonly judge?: Judge | undefined;
   /** Optional Turn-1 binary model router (fast vs. primary). */
   readonly router?: RouterSettings | undefined;
-}
-
-/** The host's AI keys, the ones set on the server. */
-export interface HostKeys {
-  /** Whether the model's next request would go out on one, by the settings last read. */
-  readonly on: (model: ModelRef) => boolean;
-  /** Whether the server has one for the provider, whatever key is saved over it. */
-  readonly held: (provider: string) => boolean;
-  /** The use that ran on one. */
-  readonly use: HostUse;
 }
 
 export interface LiveSettings {

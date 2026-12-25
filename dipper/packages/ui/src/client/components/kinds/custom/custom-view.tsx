@@ -5,23 +5,23 @@ import { cardReads, custom, type CustomComponent, type DraftView } from "@dipper
 import { MessageCircleIcon } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
-import { Button } from "../../vendor/shadcn/button.tsx";
-import type { ComponentBundle, Inputs } from "../api.ts";
-import { Frame } from "../components/frame.tsx";
-import { useLoad, type Load } from "../data/load.ts";
-import { useReportDrawn } from "../data/ready.tsx";
-import { useSearch } from "../navigation/location.tsx";
-import { usePageChat } from "../page-chat.ts";
-import { usePage } from "../page.ts";
-import { Block, Shape } from "../states/skeleton.tsx";
-import { TileError, TileRestricted } from "../states/tile-states.tsx";
+import { Button } from "../../../../vendor/shadcn/button.tsx";
+import type { ComponentBundle, Inputs } from "../../../api.ts";
+import { Frame } from "../../frame.tsx";
+import { useLoad, type Load } from "../../../data/load.ts";
+import { useReportDrawn } from "../../../data/ready.tsx";
+import { useSearch } from "../../../navigation/location.tsx";
+import { usePageChat } from "../../../page-chat.ts";
+import { usePage } from "../../../page.ts";
+import { Block, Shape } from "../../../states/skeleton.tsx";
+import { TileError, TileRestricted } from "../../../states/tile-states.tsx";
 import { ComponentFrame, type FrameHandlers } from "./component-frame.tsx";
 import { useCustomCards } from "./context.ts";
 import type { Offer } from "./messages.ts";
 import { offerDownload } from "./offer.ts";
 import { dataOf, inputsOf, resultsOf, sentNow, type Sent } from "./sent.ts";
 import { checkedInput, useBurst } from "./set-input.ts";
-import { useKept } from "./use-kept.ts";
+import { useKept } from "../../../data/use-kept.ts";
 import { useNear } from "./use-near.ts";
 
 /** How long the code may take to draw data it has been given, while the page shows. */

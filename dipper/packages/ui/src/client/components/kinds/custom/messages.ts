@@ -3,7 +3,7 @@
 // doesn't takes the last one back.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { SandboxErrorEvent, SandboxKeyEvent } from "../custom-app/bridge.ts";
+import { SandboxErrorEvent, SandboxKeyEvent } from "../../../browser/sandbox-events.ts";
 
 /** The most rows "Export what's shown" holds. packages/app-kit/src/offer.ts has the same limits. */
 const MOST_OFFERED = 10_000;

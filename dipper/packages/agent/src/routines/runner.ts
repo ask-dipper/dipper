@@ -40,7 +40,7 @@ import { ModelNotReady } from "../errors.ts";
 import type { Runtime } from "../runtime.ts";
 import { reachedLimit, whyStopped, type Spending } from "../usage/spending.ts";
 import { routineLine, routineTurnPrompt } from "./routine-entry.ts";
-import { ROUTINE_ENTRY } from "./routine-entry-data.ts";
+import { ROUTINE_ENTRY } from "../conversations/routine-entry-data.ts";
 import { awaitSettled, waitingOn } from "./settled.ts";
 
 const bgContext = BACKGROUND_CONTEXT;

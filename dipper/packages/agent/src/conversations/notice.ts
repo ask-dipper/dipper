@@ -2,7 +2,7 @@
 import Type from "typebox";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { maskContacts, type Conversations } from "@dipper/core";
-import { labeledText } from "../command-runtime/result-label.ts";
+import { labeledText } from "../content/result-label.ts";
 import {
   createConversation,
   findConversation,

@@ -9,14 +9,14 @@ import {
   type OptionValue,
 } from "@dipper/core/browser";
 import { useCallback, useId, useState, type ReactNode } from "react";
-import { MENU_BOX } from "../components/edit/title-box.tsx";
-import { useKeptBox } from "../components/edit/typed.ts";
-import { update, type SendOp } from "../data/app-edit.ts";
-import { useLoad } from "../data/load.ts";
-import { Choice } from "../inputs/fields.tsx";
-import { usePage } from "../page.ts";
-import { Problem } from "../states/problem.tsx";
-import { useKept } from "./use-kept.ts";
+import { MENU_BOX } from "./title-box.tsx";
+import { useKeptBox } from "./typed.ts";
+import { update, type SendOp } from "../../data/app-edit.ts";
+import { useLoad } from "../../data/load.ts";
+import { Choice } from "../../inputs/fields.tsx";
+import { usePage } from "../../page.ts";
+import { Problem } from "../../states/problem.tsx";
+import { useKept } from "../../data/use-kept.ts";
 
 interface SettingsProps {
   readonly component: CustomComponent;

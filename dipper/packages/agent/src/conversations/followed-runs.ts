@@ -13,8 +13,8 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Harness, Tx } from "@earendil-works/pi-durable";
-import { FOLLOWED, FollowedDoc, without } from "../conversations/docs.ts";
-import { instructionIdFor } from "../conversations/turn-instruction.ts";
+import { FOLLOWED, FollowedDoc, without } from "./docs.ts";
+import { instructionIdFor } from "./turn-instruction.ts";
 
 const context = BACKGROUND_CONTEXT;
 

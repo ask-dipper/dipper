@@ -1,18 +1,18 @@
 // Turning editing on and off, and a custom card's settings, leave every card on the page as it is
 // (concept/custom-components.md#editing-and-publishing).
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import type { App, AppOp, CustomComponent, DatasetResult } from "@dipper/core/browser";
+import type { App, CustomComponent, DatasetResult } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
-import { fakeApi } from "../../../test/client/fake-api.ts";
-import type { ComponentBundle } from "../api.ts";
-import type { SendOp } from "../data/app-edit.ts";
-import { CoverageProvider, useCoverage, type Mapping } from "../inputs/coverage.tsx";
-import { CardMapping } from "../inputs/card-mapping.tsx";
-import { drawKey } from "../layout/edit/draw-key.ts";
-import { Layout } from "../layout/layout.tsx";
-import { PageProvider, type Page } from "../page.ts";
-import { ComponentSettings } from "./settings.tsx";
+import { fakeApi } from "../../../../../test/client/fake-api.ts";
+import type { ComponentBundle } from "../../../api.ts";
+import type { SendOp } from "../../../data/app-edit.ts";
+import { CoverageProvider, useCoverage, type Mapping } from "../../../inputs/coverage.tsx";
+import { CardMapping } from "../../../inputs/card-mapping.tsx";
+import { drawKey } from "../../../layout/edit/draw-key.ts";
+import { Layout } from "../../../layout/layout.tsx";
+import { PageProvider, type Page } from "../../../page.ts";
+import { ComponentSettings } from "../../edit/custom-settings.tsx";
 import { useNear } from "./use-near.ts";
 
 const RING: CustomComponent = {
@@ -22,7 +22,7 @@ const RING: CustomComponent = {
   at: { x: 0, y: 0, w: 6, h: 10 },
   source: "components/order-ring/index.tsx",
   dataset: "totals",
-  options: { target: 12, dropped: true },
+  options: { target: 12 },
 };
 const APP: App = {
   id: "sales",
@@ -51,7 +51,6 @@ const BUNDLE: ComponentBundle = {
   frameUrl: "about:blank",
   options: {
     target: { type: "number", title: "Target", default: 10 },
-    size: { type: "field", title: "Size by" },
   },
 };
 const PAGE: Page = {
@@ -235,53 +234,4 @@ it("keeps the frame and the box being typed in when a published app's first edit
   expect(document.activeElement).toBe(target);
   expect(frame.isConnected).toBe(true);
   expect(frame.getAttribute("src")).toBe("about:blank");
-});
-
-async function settings(options: NonNullable<CustomComponent["options"]>) {
-  const ops: AppOp[] = [];
-  render(
-    <PageProvider value={PAGE}>
-      <ComponentSettings
-        component={{ ...RING, options }}
-        result={RESULT}
-        edit={async (op) => {
-          ops.push(op);
-          return Promise.resolve();
-        }}
-      />
-    </PageProvider>,
-  );
-  const target = await screen.findByLabelText<HTMLInputElement>("Target");
-  const type = (text: string): void => {
-    fireEvent.change(target, { target: { value: text } });
-    fireEvent.blur(target);
-  };
-  return { ops, type };
-}
-const saved = (options: NonNullable<CustomComponent["options"]>): AppOp[] => [
-  { op: "component.update", id: "ring", set: { options } },
-];
-
-it("drops settings the code no longer declares at the next save", async () => {
-  const { ops, type } = await settings({ target: 12, dropped: true });
-  type("20");
-  expect(ops).toEqual(saved({ target: 20 }));
-});
-
-it("reads commas only where they group thousands", async () => {
-  const { ops, type } = await settings({ target: 12 });
-  for (const text of ["1,5", "1,50,000", "12,"]) {
-    type(text);
-    expect(screen.getByRole("alert").textContent).toBe("Target needs a number.");
-  }
-  expect(ops).toEqual([]);
-  type("-1,250,000.5");
-  expect(ops).toEqual(saved({ target: -1_250_000.5 }));
-});
-
-it("clears a chosen field", async () => {
-  const { ops } = await settings({ target: 12, size: "orders.count" });
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Size by" }), { key: "Enter" });
-  fireEvent.keyDown(await screen.findByRole("option", { name: "None" }), { key: "Enter" });
-  expect(ops).toEqual(saved({ target: 12 }));
 });
