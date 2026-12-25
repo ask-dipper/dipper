@@ -1,16 +1,15 @@
 """What users of the toolkit may rely on in ``client.yaml``: every setting it
 accepts, by the mapping that holds it.
 
-``tests/fixtures/contract.json`` is the reviewed record. The repository's
-``contract.json`` is built from it and from the other packages' records
-(``scripts/contract.py``). After a deliberate change, review the diff and
-regenerate with::
+The repository's ``contract.json`` records them (``scripts/contract.py``). After
+a deliberate change, review the diff and regenerate with::
 
     UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
 """
 
 import json
-import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import cast
 
@@ -29,7 +28,7 @@ from analytics_client_config import (
 from analytics_client_config.platform import PLATFORM_SETTINGS
 from analytics_client_config.schema import Schema, calendar_schema
 
-SNAPSHOT = Path(__file__).parent / "fixtures" / "contract.json"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "contract.py"
 
 
 def _index_block(path: str, block: Schema, found: dict[str, list[str]]) -> None:
@@ -90,7 +89,7 @@ def test_every_setting_of_a_source_and_its_tables_has_a_description() -> None:
     assert missing == []
 
 
-def test_the_contract_record_matches_the_code() -> None:
+def test_the_contract_matches_the_code() -> None:
     record = {
         "version": VERSION,
         "path": {"variable": CONFIG_VARIABLE, "default": str(DEFAULT_PATH)},
@@ -102,11 +101,14 @@ def test_the_contract_record_matches_the_code() -> None:
         "settings": settings(),
         "blocks": DEFAULT_REGISTRY.blocks,
     }
-    found = json.dumps(record, indent=2) + "\n"
-    if os.environ.get("UPDATE_CONTRACT"):
-        _ = SNAPSHOT.write_text(found)
-    assert SNAPSHOT.is_file(), "No contract record; see this module's docstring"
-    assert json.loads(SNAPSHOT.read_text()) == record
+    held = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input=json.dumps({"client_yaml": record}),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert held.returncode == 0, held.stderr
 
 
 def test_settings_include_nested_schedules_and_audits() -> None:

@@ -14,14 +14,12 @@ from analytics_client_config.ducklake_storage import (
     storage_location,
 )
 
+CONTRACT = Path(__file__).resolve().parents[3] / "contract.json"
+
 
 def test_storage_contract(tmp_path: Path) -> None:
-    record = cast(
-        dict[str, object],
-        json.loads(
-            (Path(__file__).parent / "fixtures/ducklake_storage.json").read_text()
-        ),
-    )
+    contract = cast(dict[str, dict[str, object]], json.loads(CONTRACT.read_text()))
+    record = contract["ducklake_storage"]
     assert record["location_env"] == DATA_PATH
     assert record["settings_file_env"] == SETTINGS_PATH
     assert record["settings_fields"] == list(SETTINGS_FIELDS)

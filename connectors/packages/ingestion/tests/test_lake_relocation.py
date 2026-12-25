@@ -1,6 +1,5 @@
 """A retry must verify existing destination files before the catalog can switch."""
 
-import json
 from pathlib import Path
 from typing import cast
 
@@ -12,6 +11,7 @@ from analytics_ingestion.backup.store import Disk
 from analytics_ingestion.defs.lake_relocation import Approval, build_definitions
 from analytics_ingestion.kit.lake_relocation.state import MOVE_BUCKET
 from analytics_ingestion.kit.lake_relocation.transfer import copy_inventory
+from tests.contract import section
 from tests.test_contract import describe
 from tests.test_lake_maintenance_job import LAKE
 
@@ -33,8 +33,7 @@ def test_resume_preserves_existing_objects_and_rejects_conflict(tmp_path: Path) 
 
 
 def test_only_configured_ducklake_clients_offer_the_confirmed_jobs() -> None:
-    record = Path(__file__).parent / "fixtures" / "lake_relocation.json"
-    contract = cast(dict[str, str], json.loads(record.read_text()))
+    contract = cast(dict[str, str], section("ducklake_relocation"))
     env = {"ANALYTICS_ENVIRONMENT": "development", contract["bucket_env"]: "s3://a/b/"}
     assert contract["bucket_env"] == MOVE_BUCKET
     # scripts/test_lake_contract.py holds host_command to scripts/platform,

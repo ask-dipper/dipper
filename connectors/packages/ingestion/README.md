@@ -176,7 +176,7 @@ check that writes only its own scratch dataset, a deletion that refuses
 while what it deletes is in use, or a confirmed preparation that changes
 nothing a reader or a load uses. Every tagged job has a description, and each
 of its run settings has one. A source that `client.yaml` does not list
-registers no job. `tests/fixtures/contract.json` records each source's jobs, and
+registers no job. The toolkit's `contract.json` records each source's jobs, and
 `tests/test_contract.py` lists the jobs that no source brings;
 `tests/test_lake_relocation.py` holds the two lake jobs to the same promise,
 since the contract's fixture client sets no move bucket.
@@ -273,19 +273,19 @@ checks before loading, so a source that freezes its columns loads a column a
 release newly declares, and still fails on one it doesn't declare.
 
 
-## Contract record
+## Contract
 
-`tests/fixtures/contract.json` is ingestion's part of the toolkit's
-`contract.json`: the coverage relation, the tagged jobs with their run
+Ingestion's sections of the toolkit's `contract.json`
+([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)) list
+the coverage relation, the tagged jobs with their run
 settings, the roles a job or a schedule can have, each source's settings file
 and, under `secrets_folder.forms`, the form for each file a person may fill in. `secrets_folder.encryption`
 describes the [encrypted representation](../../docs/encrypted-source-settings.md)
-of the same settings. `tests/test_contract.py` keeps it
+of the same settings. `tests/test_contract.py` keeps them
 equal to the code. After a deliberate change, review the diff and regenerate:
 
 ```sh
 UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
-python3 ../../scripts/contract.py --write
 ```
 
 ## Settings forms

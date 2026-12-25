@@ -7,7 +7,8 @@ Date: 2026-11-17
 Accepted by the owner on 2026-11-17. The major-version rule is amended by
 [0076](0076-reserve-major-versions-for-shape-changes.md). Extended by
 [0101](0101-keep-a-role-tag-and-a-raw-data-tag-on-every-load.md),
-which says what the job role tag and its values promise.
+which says what the job role tag and its values promise. The package records are
+removed by the [addendum of 2026-12-25](#addendum-2026-12-25).
 
 ## Context
 
@@ -97,3 +98,11 @@ Each staging column also carries `pii`, the reviewed personal-data mark its
 model YAML must declare, as `true` or `false`. The package's record takes it
 from the dbt manifest. The key is always written, so a contract without it is
 from an older release, whose marks are unknown. Adding the key is not breaking.
+
+## Addendum: 2026-12-25
+
+`contract.json` is now the only record. Each package kept its own part as a
+second file, 26,000 generated lines in all, that `scripts/contract.py` joined, so
+every contract change appeared twice in review and took two commands. A package's
+test now compares its sections of `contract.json` with the code directly, and
+rewrites them with `UPDATE_CONTRACT=1`. What the file holds is unchanged.

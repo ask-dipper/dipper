@@ -3,16 +3,12 @@ safe to start by hand, the roles a job can have and which jobs load history
 by day, the tags on schedules whose cadence client.yaml sets and the roles a
 schedule can have, the coverage relation and the settings files.
 
-``tests/fixtures/contract.json`` is the reviewed record. The repository's
-``contract.json`` is built from it and from the other packages' records
-(``scripts/contract.py``). After a deliberate change, review the diff and
-regenerate with::
+The repository's ``contract.json`` records them (``scripts/contract.py``). After
+a deliberate change, review the diff and regenerate with::
 
     UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
 """
 
-import json
-import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TypedDict, cast, get_args
@@ -62,6 +58,7 @@ from analytics_ingestion.kit import coverage, raw_look
 from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
 from analytics_ingestion.registry import default_registry
+from tests.contract import hold, section
 from tests.source_environment import (
     EXTENSIV_CONNECTION,
     SHEETS_CONNECTION,
@@ -70,7 +67,6 @@ from tests.source_environment import (
 )
 from tests.test_source_contract import SOURCE_JOBS, load
 
-SNAPSHOT = Path(__file__).parent / "fixtures" / "contract.json"
 # The fixture client's connection of each connection source; a client names
 # its own.
 CONNECTIONS = {
@@ -167,11 +163,9 @@ def test_every_startable_job_distinguishes_loads_from_lookups_and_maintenance(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Only a source's own jobs should be offered as loads."""
-    record = cast(
-        dict[str, dict[str, dict[str, dict[str, object]]]],
-        json.loads(SNAPSHOT.read_text()),
+    by_source = cast(
+        dict[str, dict[str, object]], section("startable_jobs")["by_source"]
     )
-    by_source = record["startable_jobs"]["by_source"]
     owned = {job for jobs in by_source.values() for job in jobs}
     loaded = load(monkeypatch, tmp_path)
     found = startable(loaded)
@@ -332,7 +326,10 @@ def drop_jobs() -> dict[str, object]:
     # What a load that the job can confirm reports when it fails.
     refused = dict(source_table_empty.REFUSED_LOAD)
     jobs[source_table_empty.JOB_NAME]["refused_load"] = refused
-    return {"tag": STARTABLE, "jobs": jobs}
+    # The transformations package holds the dbt jobs to its own code.
+    listed = cast(dict[str, dict[str, object]], section("drop_jobs")["jobs"])
+    jobs |= {name: job for name, job in listed.items() if name.startswith("dbt_")}
+    return {"tag": STARTABLE, "jobs": dict(sorted(jobs.items()))}
 
 
 @pytest.mark.parametrize(
@@ -443,11 +440,7 @@ def fragment(monkeypatch: pytest.MonkeyPatch, root: Path) -> dict[str, object]:
     }
 
 
-def test_the_contract_record_matches_the_code(
+def test_the_contract_matches_the_code(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    found = json.dumps(fragment(monkeypatch, tmp_path), indent=2) + "\n"
-    if os.environ.get("UPDATE_CONTRACT"):
-        _ = SNAPSHOT.write_text(found)
-    assert SNAPSHOT.is_file(), "No contract record; see this module's docstring"
-    assert SNAPSHOT.read_text() == found
+    hold(**fragment(monkeypatch, tmp_path))

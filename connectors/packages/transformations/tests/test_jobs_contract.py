@@ -2,18 +2,14 @@
 the jobs that may be started by hand, with each op's run settings, what a check
 of a draft reports, and which jobs delete (ADR 0061).
 
-This test keeps ``tests/fixtures/contract/jobs.json`` and
-``tests/fixtures/contract/drop_jobs.json``, the reviewed records, equal to
-the definitions; ``scripts/contract.py`` joins them into ``contract.json`` as
-``dbt_jobs`` and, beside ingestion's, ``drop_jobs``. After a deliberate
-change, review the diff and regenerate with::
+These tests keep ``dbt_jobs`` and this package's part of ``drop_jobs`` in the
+repository's ``contract.json`` equal to the definitions
+(``scripts/contract.py``). After a deliberate change, review the diff and
+regenerate with::
 
     UPDATE_CONTRACT=1 uv run pytest tests/test_jobs_contract.py
 """
 
-import json
-import os
-from pathlib import Path
 from typing import cast
 
 from analytics_client_config.run_tags import JOB_ROLE, LOADS_RAW, RUN_LANE, STARTABLE
@@ -27,9 +23,8 @@ from analytics_transformations.defs import (
     dbt_model_drop,
     dbt_rules,
 )
+from tests.contract import hold, section
 
-SNAPSHOT = Path(__file__).parent / "fixtures" / "contract" / "jobs.json"
-DROPS = SNAPSHOT.with_name("drop_jobs.json")
 # Each drop job and what its run reports.
 DROP_METADATA = {
     dbt_check_drop.JOB_NAME: dbt_check_drop.METADATA,
@@ -99,7 +94,7 @@ def test_no_job_here_says_it_loads_raw_data() -> None:
     } == set()
 
 
-def test_the_jobs_record_matches_the_code() -> None:
+def test_the_contracts_jobs_match_the_code() -> None:
     # A check reports the same labels whether it passes or fails.
     report = dbt_check.Report(None, "", (), config_from_ref=False)
     labels = list(report.metadata())
@@ -108,11 +103,7 @@ def test_the_jobs_record_matches_the_code() -> None:
         "metadata": {dbt_check.JOB_NAME: labels, dbt_rules.JOB_NAME: labels},
         "jobs": jobs(),
     }
-    text = json.dumps(record, indent=2) + "\n"
-    if os.environ.get("UPDATE_CONTRACT"):
-        _ = SNAPSHOT.write_text(text)
-    assert SNAPSHOT.is_file(), "No contract record; see this module's docstring"
-    assert SNAPSHOT.read_text() == text
+    hold(dbt_jobs=record)
 
 
 def drop_jobs() -> dict[str, dict[str, object]]:
@@ -127,9 +118,9 @@ def drop_jobs() -> dict[str, dict[str, object]]:
     }
 
 
-def test_the_drop_jobs_record_matches_the_code() -> None:
-    text = json.dumps(drop_jobs(), indent=2) + "\n"
-    if os.environ.get("UPDATE_CONTRACT"):
-        _ = DROPS.write_text(text)
-    assert DROPS.is_file(), "No contract record; see this module's docstring"
-    assert DROPS.read_text() == text
+def test_the_contracts_drop_jobs_match_the_code() -> None:
+    record = section("drop_jobs")
+    # Ingestion holds the other jobs to its own code.
+    listed = cast(dict[str, object], record["jobs"])
+    others = {name: job for name, job in listed.items() if not name.startswith("dbt_")}
+    hold(drop_jobs={**record, "jobs": dict(sorted({**others, **drop_jobs()}.items()))})
