@@ -2,7 +2,7 @@
 // together, in the order the person picked, or else A to Z, except Recently opened, which puts the
 // app the person opened last first (concept/interface.md).
 import { type AppSummary, type HubSummary, type RecentApp, matchScore } from "@dipper/core/browser";
-import { orderOf, type LibraryView, type Order, type QuickFilter, type Sort } from "./view.ts";
+import type { LibraryView, QuickFilter } from "./view.ts";
 
 /** One row of the list: an app, or a hub, which holds apps and opens as a page of its own. */
 export type Item =
@@ -54,31 +54,7 @@ export function itemsOf(apps: readonly AppSummary[], hubs: readonly HubSummary[]
   ];
 }
 
-/** A to Z by name. A hub comes before an app of the same name. */
-const byTitle = (a: Item, b: Item): number =>
-  summaryOf(a).title.localeCompare(summaryOf(b).title, "en-US", { sensitivity: "base" }) ||
-  b.kind.localeCompare(a.kind) ||
-  summaryOf(a).id.localeCompare(summaryOf(b).id);
-
-/** Z to A by name. Rows of one name keep the order A to Z gives them. */
-const byTitleBack = (a: Item, b: Item): number =>
-  summaryOf(b).title.localeCompare(summaryOf(a).title, "en-US", { sensitivity: "base" }) ||
-  byTitle(a, b);
-
-/** By a time, oldest first, or newest first when `newest`. Rows of one time go A to Z. */
-function byTime(key: "updatedAt" | "createdAt", newest: boolean): (a: Item, b: Item) => number {
-  const at = (item: Item): number => Date.parse(summaryOf(item)[key]);
-  return (a, b) => (newest ? at(b) - at(a) : at(a) - at(b)) || byTitle(a, b);
-}
-
-const ORDERS: Record<Sort, (a: Item, b: Item) => number> = {
-  "updated-desc": byTime("updatedAt", true),
-  "updated-asc": byTime("updatedAt", false),
-  "created-desc": byTime("createdAt", true),
-  "created-asc": byTime("createdAt", false),
-  "title-asc": byTitle,
-  "title-desc": byTitleBack,
-};
+const byName = new Intl.Collator("en-US", { sensitivity: "base" }).compare;
 
 function isOwner(item: Item, email: string | null): boolean {
   return email !== null && appOf(item)?.owner?.toLowerCase() === email.toLowerCase();
@@ -102,9 +78,8 @@ function matches(item: Item, query: string): boolean {
 /** The apps the person opened, the one they opened last first. */
 function byOpened(items: readonly Item[], opened: readonly RecentApp[]): Item[] {
   const byId = new Map(items.flatMap((item) => (item.kind === "app" ? [[item.app.id, item]] : [])));
-  return opened
-    .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-    .flatMap(({ id }) => byId.get(id) ?? []);
+  // app.recent already returns the most recently opened app first.
+  return opened.flatMap(({ id }) => byId.get(id) ?? []);
 }
 
 /** The filter's hubs and apps, in no order. Recently opened holds the apps the person opened. */
@@ -123,26 +98,34 @@ function kept(items: readonly Item[], filter: QuickFilter, marks: Marks): readon
   }
 }
 
-function ordered(items: readonly Item[], order: Order): Item[] {
-  // Recently opened comes from `kept` with the app opened last first.
-  return order === "opened" ? [...items] : items.toSorted(ORDERS[order]);
-}
-
 /** The rows to list: the filter's hubs and apps that match the search, in the view's order. */
 export function rowsOf(
   items: readonly Item[],
   view: Pick<LibraryView, "filter" | "query" | "sort">,
   marks: Marks,
-): Item[] {
-  const rows = ordered(kept(items, view.filter, marks), orderOf(view));
-  return view.query.trim() === "" ? rows : rows.filter((item) => matches(item, view.query));
+): readonly Item[] {
+  const keptRows = kept(items, view.filter, marks);
+  const query = view.query.trim();
+  const rows = query === "" ? keptRows : keptRows.filter((item) => matches(item, query));
+  if (view.filter === "recent") {
+    return rows;
+  }
+  const date = view.sort?.date;
+  return rows.toSorted((a, b) => {
+    const left = summaryOf(a);
+    const right = summaryOf(b);
+    const newest = date ? Date.parse(right[date]) - Date.parse(left[date]) : 0;
+    return (
+      newest ||
+      byName(left.title, right.title) ||
+      b.kind.localeCompare(a.kind) ||
+      left.id.localeCompare(right.id)
+    );
+  });
 }
 
-/**
- * The rows with each folder's apps gathered into it, folders first. By name, the folders follow
- * the names' order. By time, each comes where its first app would. The apps keep their order.
- */
-export function foldersOf(rows: readonly Item[], order: Order): (Folder | Item)[] {
+/** Folders come first, A–Z. Apps inside them keep the selected order. */
+export function foldersOf(rows: readonly Item[]): (Folder | Item)[] {
   const folders = new Map<string, { name: string; apps: AppSummary[] }>();
   const loose: Item[] = [];
   for (const row of rows) {
@@ -164,10 +147,8 @@ export function foldersOf(rows: readonly Item[], order: Order): (Folder | Item)[
     name,
     apps,
   }));
-  if (order === "title-asc" || order === "title-desc") {
-    gathered.sort((a, b) => a.name.localeCompare(b.name, "en-US", { sensitivity: "base" }));
-  }
-  return [...(order === "title-desc" ? gathered.toReversed() : gathered), ...loose];
+  gathered.sort((a, b) => byName(a.name, b.name));
+  return [...gathered, ...loose];
 }
 
 /** How many rows each filter holds, for the counts beside them. Missing until its marks load. */

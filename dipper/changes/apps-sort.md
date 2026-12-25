@@ -1,0 +1,1 @@
+- Apps now sorts by name A–Z, last updated or created (newest first). Folders stay alphabetical, and Recently opened always lists the last app opened first. Links with retired sort options fall back to A–Z. Upgrade step: none.
