@@ -6,9 +6,6 @@ commands:
     load.schedule,
     load.schedule.preview,
     load.schedule.apply,
-    load.cadence.preview,
-    load.cadence.set,
-    load.time.set,
     source.schedule.add,
   ]
 ---
@@ -25,6 +22,9 @@ with `command.describe` before proposing the change.
 
 ## Choose the smallest change
 
+Every change but a switch or a first schedule goes through `load.schedule.preview`,
+then `load.schedule.apply`.
+
 - **Switch only:** use `load.schedule` for the named schedule. An audit waits while
   its refresh is off; changing the refresh does not flip audit switches. Off doesn't
   cancel queued or running work. Never remove a source to pause refreshes.
@@ -32,12 +32,12 @@ with `command.describe` before proposing the change.
   Use `source.schedule.add` only for a source that's on but has no schedule. The new
   schedule starts off. Enable it separately only when requested. If every tab has
   its own override, a new connection default may affect future tabs only.
-- **Preset interval:** use `load.cadence.preview`, show the recommendation and any
-  overlap warning, then `load.cadence.set` with the reviewed input. Faster than daily
-  removes a fixed refresh time. Moving to daily or weekly can remove a daily audit
-  and its time. For a daily or weekly timeSetting use `load.time.set` in the
-  schedule's time zone. A tab-specific change overrides its inherited timing.
-- **Windows, pauses, skips, dependencies or a batch:** use `load.schedule.preview`.
+- **How often or what time:** give a `cadence`, an `at`, or both for one schedule. A
+  time of day needs a daily or weekly refresh, or an audit, and is in the schedule's
+  time zone. Show the recommendation and any overlap warning. Faster than daily
+  removes a fixed refresh time. Moving to daily or weekly removes the daily audit's
+  settings. A tab-specific change overrides its inherited timing.
+- **Windows, pauses, skips, dependencies or a batch:** use the same command.
   Include one change per schedule, including audits for a whole-load pause.
   Keep at least one audit window enabled or reset to the preset. Use a timed
   pause instead of removing every audit start.

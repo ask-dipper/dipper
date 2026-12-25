@@ -58,7 +58,7 @@ export const sourceTableSet = defineCommand({
   name: "source.table.set",
   description: `Changes settings of one table a source lists, for developers, such as a Google Sheets tab's header_row or exclude_columns, or whether a BigQuery table's deleted rows go. ${HOW} A setting that says how the table's rows are kept, such as its primary_key, changes only while the table isn't loaded. A tab's spreadsheet, tab, and daily_snapshots stay as they were when it was added.`,
   guidance:
-    "Use when a developer asks to change how one table of a source loads. source.list's tableTakes describes the settings. Say what it is now and ask. For how often it loads, use load.cadence.set.",
+    "Use when a developer asks to change how one table of a source loads. source.list's tableTakes describes the settings. Say what it is now and ask. For how often it loads, use load.schedule.preview.",
   input: Type.Object(
     {
       ...place,

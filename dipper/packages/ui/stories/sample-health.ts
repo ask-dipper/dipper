@@ -1,6 +1,6 @@
 // Made-up loads for the Data health page's stories and tests: Acme on the morning
 // of November 18, 2026, in New York.
-import type { LoadList } from "@dipper/core/browser";
+import { presetChanges, type LoadList } from "@dipper/core/browser";
 import type { HealthCommands } from "../src/client/stack-api.ts";
 
 /** The time the page's stories and tests read "today" from. */
@@ -178,7 +178,10 @@ const SAMPLE_TIMES: Readonly<Record<string, { readonly when: string; readonly cr
 type OneSchedule = LoadList["loads"][number]["schedules"][number];
 
 /** Each test or story gets its own loads, so a later read or write sees the earlier changes. */
-export function sampleLoads(): Pick<HealthCommands, "listLoads" | "switchSchedule" | "setCadence"> {
+export function sampleLoads(): Pick<
+  HealthCommands,
+  "listLoads" | "switchSchedule" | "previewSchedules" | "applySchedules"
+> {
   let current = ACME_LOADS;
   const edit = (load: string, schedule: string, change: (each: OneSchedule) => OneSchedule) => {
     const found = current.loads.find((each) => each.name === load);
@@ -196,18 +199,23 @@ export function sampleLoads(): Pick<HealthCommands, "listLoads" | "switchSchedul
     listLoads: async () => Promise.resolve(current),
     switchSchedule: async (load, schedule, on) =>
       Promise.resolve(edit(load, schedule, (each) => ({ ...each, on }))),
-    setCadence: async (load, schedule, cadence) => {
-      const times = SAMPLE_TIMES[cadence];
-      if (times === undefined) {
-        throw new Error(`The sample data can't run ${load} ${cadence}.`);
-      }
-      return Promise.resolve(
-        edit(load, schedule, (each) =>
+    previewSchedules: async () => Promise.resolve({ version: "sample", changes: [] }),
+    // The sample changes only how often a schedule runs.
+    applySchedules: async (request) => {
+      const changed = presetChanges(request).flatMap((change) => {
+        const cadence = "cadence" in change ? change.cadence : undefined;
+        const times = cadence === undefined ? undefined : SAMPLE_TIMES[cadence];
+        if (cadence === undefined || times === undefined) {
+          return [];
+        }
+        edit(change.load, change.schedule, (each) =>
           each.cadence === undefined
             ? each
             : { ...each, ...times, cadence: { ...each.cadence, current: cadence } },
-        ),
-      );
+        );
+        return [change.schedule];
+      });
+      return Promise.resolve({ changed });
     },
   };
 }

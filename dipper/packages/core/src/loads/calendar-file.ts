@@ -1,12 +1,13 @@
-// Paths come from Dagster, never from the chat. Only a refresh or audit
-// beneath a source or pipe may receive a calendar. Check the tag against
-// client.yaml before writing; a stale location is not a safe editing base.
+// What client.yaml says of one schedule: how often it runs, its time of day and its calendar.
+// Paths come from Dagster, never from the chat. Only a refresh or audit beneath a source or pipe
+// may be edited.
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
 import { Calendar } from "./calendar.ts";
-import { withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
+import { isTimed } from "./cadence.ts";
+import { withoutAuditSlot, withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
 import type { LoadSchedule } from "./runner.ts";
 
 const PATH =
@@ -26,23 +27,45 @@ export function calendarPath(
   return setting.replace(/\.(refresh|at)$/u, ".calendar");
 }
 
+/** Each schedule's settings together, so an edit, its undo and its check all speak of one thing. */
+export interface ScheduleSetting {
+  /** Unset for an audit, whose interval is fixed. */
+  readonly cadence: string | undefined;
+  /** Unset, Dipper Connectors picks the time. */
+  readonly at: string | undefined;
+  readonly calendar: Calendar;
+}
+
 function schedulePath(path: string): string {
   return path.replace(/(?:\.audits\.(daily|weekly))?\.calendar$/u, "");
 }
+
+export const dailyAuditPath = (path: string): string =>
+  `${schedulePath(path)}.audits.daily.calendar`;
+
+const beside = (path: string, field: string): string => path.replace(/calendar$/u, field);
 
 function inherited(path: string): string {
   return path.replace(/\.tables\.[a-z0-9_]+\.schedule/u, ".schedule");
 }
 
-export function readCalendar(text: string, path: string): Calendar {
+/** The settings that apply at a calendar's path. A tab without a schedule has its connection's. */
+export function readSetting(text: string, path: string): ScheduleSetting {
   const doc = parseClientYaml(text);
-  const base = schedulePath(path);
-  const effective = doc.hasIn(base.split(".")) ? path : inherited(path);
-  const raw = sourceBlock(doc, effective.split(".")) ?? {};
-  if (!Value.Check(Calendar, raw)) {
+  const effective = doc.hasIn(schedulePath(path).split(".")) ? path : inherited(path);
+  const calendar = sourceBlock(doc, effective.split(".")) ?? {};
+  if (!Value.Check(Calendar, calendar)) {
     throw new CommandError("invalid_input", `Invalid calendar at ${path}.`);
   }
-  return raw;
+  const textAt = (field: string) => {
+    const value: unknown = doc.getIn(beside(effective, field).split("."));
+    return typeof value === "string" ? value : undefined;
+  };
+  return {
+    cadence: path.includes(".audits.") ? undefined : textAt("refresh"),
+    at: textAt("at"),
+    calendar,
+  };
 }
 
 function withOwnSchedule(text: string, base: string): string {
@@ -58,41 +81,41 @@ function withOwnSchedule(text: string, base: string): string {
   return withScheduleValue(text, base, original);
 }
 
-function writeAudit(text: string, base: string, slot: string, value: Calendar): string {
+/** Writes one field, first adding the audit it belongs to where client.yaml doesn't have it. */
+function withField(text: string, setting: string, value: unknown): string {
+  const [, base, slot, field] =
+    /^(.+)\.audits\.(daily|weekly)\.(at|calendar)$/u.exec(setting) ?? [];
+  if (value === undefined || base === undefined || slot === undefined || field === undefined) {
+    return withScheduleValue(text, setting, value);
+  }
   const doc = parseClientYaml(text);
   const audits = `${base}.audits`;
-  const path = `${audits}.${slot}`;
   if (!doc.hasIn(audits.split("."))) {
-    return withScheduleValue(text, audits, { [slot]: { calendar: value } });
+    return withScheduleValue(text, audits, { [slot]: { [field]: value } });
   }
-  if (!doc.hasIn(path.split("."))) {
-    return withScheduleValue(text, path, { calendar: value });
-  }
-  return withScheduleValue(text, `${path}.calendar`, value);
+  return doc.hasIn([...audits.split("."), slot])
+    ? withScheduleValue(text, setting, value)
+    : withScheduleValue(text, `${audits}.${slot}`, { [field]: value });
 }
 
-export function writeCalendar(
-  text: string,
-  path: string,
-  previous: Calendar,
-  value: Calendar,
-): string {
-  if (!isDeepStrictEqual(readCalendar(text, path), previous)) {
-    throw new CommandError(
-      "conflict",
-      `Dagster and client.yaml disagree about ${path}. Reload the schedules before editing.`,
-    );
-  }
-  if (isDeepStrictEqual(previous, value)) {
+/** Changes only the settings that differ. A daily or weekly refresh can't have a daily audit. */
+export function writeSetting(text: string, path: string, next: ScheduleSetting): string {
+  const now = readSetting(text, path);
+  if (isDeepStrictEqual(now, next)) {
     return text;
   }
   const base = schedulePath(path);
-  const owned = withOwnSchedule(text, base);
-  if (!Object.keys(value).length) {
-    return withScheduleValue(owned, path, undefined);
+  let result = withOwnSchedule(text, base);
+  if (next.cadence !== undefined && next.cadence !== now.cadence) {
+    result = withScheduleValue(result, `${base}.refresh`, next.cadence);
+    result = isTimed(next.cadence) ? withoutAuditSlot(result, base, "daily") : result;
   }
-  const slot = /\.audits\.(daily|weekly)\.calendar$/u.exec(path)?.[1];
-  return slot === undefined
-    ? withScheduleValue(owned, path, value)
-    : writeAudit(owned, base, slot, value);
+  if (next.at !== now.at) {
+    result = withField(result, beside(path, "at"), next.at);
+  }
+  if (!isDeepStrictEqual(next.calendar, now.calendar)) {
+    const calendar = Object.keys(next.calendar).length > 0 ? next.calendar : undefined;
+    result = withField(result, path, calendar);
+  }
+  return result;
 }

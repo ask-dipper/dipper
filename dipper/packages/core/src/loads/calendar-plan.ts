@@ -6,19 +6,30 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { fileAt, fileLog } from "../repo/git.ts";
 import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
-import { calendarPath, readCalendar, writeCalendar } from "./calendar-file.ts";
+import { calendarPath, readSetting, type ScheduleSetting, writeSetting } from "./calendar-file.ts";
 import { intervalOf } from "./cadence.ts";
 import { baseWindow } from "./calendar.ts";
 import { resumeAt, possibleStarts, shortestGap, validateCalendar } from "./calendar-times.ts";
-import { calendarWords } from "./calendar-words.ts";
 import type {
   Calendar,
   CalendarEdit,
   CalendarPreview,
   CalendarRequest,
   CalendarTiming,
+  PresetEdit,
 } from "./calendar.ts";
+import { calendarWords } from "./calendar-words.ts";
 import { mustChangeSchedule } from "./connection-allows.ts";
+import {
+  checkCadence,
+  checkDailyAudits,
+  clockOf,
+  fits,
+  preset,
+  presetWarnings,
+  pickedWords,
+  timingAfter,
+} from "./preset.ts";
 import { loadListing } from "./guard.ts";
 import {
   canPrecede,
@@ -38,23 +49,31 @@ const conflict = () =>
     "The schedule settings changed. Preview the current schedules before trying again.",
   );
 
+const notEditable = ({ name }: LoadSchedule) =>
+  new CommandError(
+    "not_set_up",
+    `${name} has no editable timing here. Check the connected Dipper Connectors version and the schedule in client.yaml.`,
+  );
+
 interface Target {
   load: Load;
   schedule: LoadSchedule;
+  /** Where client.yaml keeps its calendar, beside its cadence and time of day. */
   path: string;
+  /** The clock Dagster has now. */
   timing: CalendarTiming;
+  from: ScheduleSetting;
 }
 
 export interface Planned extends Target {
-  next: Calendar;
+  to: ScheduleSetting;
   skipAt?: number;
 }
 
 function find(
   { loads, failedLocations }: LoadList,
-  settings: ScheduleSettings,
-  job: string,
-  name: string,
+  before: { readonly text: string; readonly settings: ScheduleSettings },
+  { load: job, schedule: name }: { readonly load: string; readonly schedule: string },
 ): Target {
   const load = loads.find((item) => item.name === job);
   const schedule = load?.schedules.find((item) => item.name === name);
@@ -65,14 +84,19 @@ function find(
     throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
   }
   mustChangeSchedule(schedule);
-  const path = calendarPath(job, schedule, settings);
-  if (!schedule.calendar || path === undefined) {
+  const path = calendarPath(job, schedule, before.settings);
+  if (path === undefined) {
+    throw notEditable(schedule);
+  }
+  const timing = clockOf(schedule);
+  const from = readSetting(before.text, path);
+  if (!isDeepStrictEqual(from.calendar, timing.value)) {
     throw new CommandError(
-      "not_set_up",
-      `${schedule.name} has no editable calendar here. Check the connected Dipper Connectors version and the schedule in client.yaml.`,
+      "conflict",
+      `Dagster and client.yaml disagree about ${path}. Reload the schedules before editing.`,
     );
   }
-  return { load, schedule, path, timing: schedule.calendar };
+  return { load, schedule, path, timing, from };
 }
 
 function minimum(schedule: LoadSchedule): number {
@@ -112,9 +136,13 @@ function shifted(timing: CalendarTiming, minutes: number): Calendar {
   return { ...value, rules: value.rules ?? [baseWindow(cron)], offsetMinutes };
 }
 
-function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "next" | "skipAt"> {
-  const { timing } = target;
+/** What the edit makes of the calendar, with the start a skip leaves out. */
+function edited(target: Target, input: Exclude<CalendarEdit, PresetEdit>, now: Date) {
+  const { timing, schedule } = target;
   const { value } = timing;
+  if (schedule.calendar === undefined) {
+    throw notEditable(schedule);
+  }
   if ("calendar" in input) {
     return { next: input.calendar };
   }
@@ -132,6 +160,14 @@ function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "
     return { next: pause(value, resumeAt(input.pauseUntil, value.zone ?? timing.zone), now) };
   }
   return skipNext(target, now);
+}
+
+function planned(target: Target, input: CalendarEdit, now: Date): Planned {
+  if ("cadence" in input || "at" in input) {
+    return { ...target, to: preset(target, input, now) };
+  }
+  const { next, ...skip } = edited(target, input, now);
+  return { ...target, to: { ...target.from, calendar: next }, ...skip };
 }
 
 function skipNext(target: Target, now: Date) {
@@ -157,7 +193,7 @@ function regularInputs(loads: readonly Load[], plans: readonly Planned[]) {
     // Only regular runs can satisfy another load's dependency.
     for (const schedule of load.schedules.filter((s) => !isAudit(s))) {
       const plan = plans.find((item) => item.schedule === schedule);
-      const calendar = plan?.next ?? schedule.calendar?.value;
+      const calendar = plan?.to.calendar ?? schedule.calendar?.value;
       for (const name of calendar?.after ?? []) {
         needs.add(name);
       }
@@ -190,10 +226,9 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
     }
     seen.add(job);
   }
-  for (const plan of plans) {
-    visit(plan.load.name, new Set());
-    for (const input of plan.next.after ?? []) {
-      visit(input, new Set());
+  for (const { load, to } of plans.filter((plan) => plan.to.calendar.after)) {
+    for (const name of [load.name, ...(to.calendar.after ?? [])]) {
+      visit(name, new Set());
     }
   }
 }
@@ -201,11 +236,11 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
 // Check the destination of both a change and an undo. An old calendar with
 // no enabled windows must remain readable so a developer can repair it.
 function checkAuditWindows(plans: Planned[], undoing: boolean): void {
-  for (const { path, next } of plans) {
+  for (const { path, to } of plans) {
     if (
       path.startsWith("sources.") &&
       path.includes(".schedule.audits.") &&
-      next.rules?.every((rule) => rule.enabled === false) === true
+      to.calendar.rules?.every((rule) => rule.enabled === false) === true
     ) {
       const action = undoing ? "Undo would" : "This change would";
       throw invalid(
@@ -215,7 +250,7 @@ function checkAuditWindows(plans: Planned[], undoing: boolean): void {
   }
 }
 
-function windowWarnings({ next, schedule, timing }: Planned): string[] {
+function windowWarnings({ to: { calendar: next }, schedule, timing }: Planned): string[] {
   const warnings: string[] = [];
   if (next.rules) {
     const gap = shortestGap(next.rules);
@@ -238,7 +273,8 @@ function windowWarnings({ next, schedule, timing }: Planned): string[] {
 }
 
 function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): string[] {
-  const { next, timing, load, schedule } = plan;
+  const { timing, load, schedule } = plan;
+  const next = plan.to.calendar;
   if (
     !startsLoad(schedule, load.schedules) ||
     next.pauseUntil === undefined ||
@@ -268,17 +304,17 @@ function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): str
 }
 
 function warn(plan: Planned): string[] {
-  const { load, schedule, next } = plan;
+  const { load, schedule, to } = plan;
   const warnings: string[] = [];
   if (!schedule.on) {
     warnings.push("This schedule stays off. Turning it on is a separate step.");
   }
-  if (next.after) {
+  if (to.calendar.after) {
     warnings.push(
       "Wait for all inputs to succeed on the same local day and for the minimum interval since the previous start. Run once that day, even after a retry.",
     );
   }
-  warnings.push(...windowWarnings(plan));
+  warnings.push(...windowWarnings(plan), ...presetWarnings(plan));
   if (schedule.role !== undefined && schedule.role !== "refresh") {
     warnings.push(
       "An audit waits while its refresh is off. Less frequent checks can delay corrections.",
@@ -293,9 +329,9 @@ function warn(plan: Planned): string[] {
 }
 
 function review(plan: Planned, now: Date): CalendarPreview["changes"][number] {
-  const { load, schedule, timing, next } = plan;
-  const after = { ...timing, value: next };
-  const zone = next.zone ?? timing.zone;
+  const { load, schedule, timing } = plan;
+  const after = timingAfter(plan);
+  const zone = plan.to.calendar.zone ?? timing.zone;
   const clock = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,
     weekday: "short",
@@ -306,33 +342,38 @@ function review(plan: Planned, now: Date): CalendarPreview["changes"][number] {
     hourCycle: "h23",
     timeZoneName: "shortOffset",
   });
-  const instants = startsLoad(schedule, load.schedules) ? possibleStarts(after, now, 5) : [];
+  const instants =
+    after !== undefined && startsLoad(schedule, load.schedules)
+      ? possibleStarts(after, now, 5)
+      : [];
   return {
     load: load.name,
     schedule: schedule.name,
     title: `${load.title} · ${schedule.title}`,
     on: schedule.on,
     before: calendarWords(timing, now),
-    after: calendarWords(after, now),
+    after: after === undefined ? pickedWords(plan) : calendarWords(after, now),
     zone,
     next: instants.map((at) => clock.format(new Date(at))),
     warnings: [...warn(plan), ...missedStarts(plan, now, clock)],
   };
 }
 
-function batch(plans: Planned[], text: string): string {
-  const seen = new Set<string>();
-  let result = text;
-  for (const plan of plans) {
-    if (seen.has(plan.path)) {
-      throw invalid("Include each schedule only once in a batch.");
-    }
-    seen.add(plan.path);
-    validateCalendar(plan.next, minimum(plan.schedule));
-    result = writeCalendar(result, plan.path, plan.timing.value, plan.next);
+function check(plans: readonly Planned[]): void {
+  const paths = plans.map(({ path }) => path);
+  if (new Set(paths).size !== paths.length) {
+    throw invalid("Include each schedule only once in a batch.");
   }
-  return result;
+  for (const { schedule, from, to } of plans) {
+    checkCadence(schedule, from, to);
+    if (Object.keys(to.calendar).length > 0) {
+      validateCalendar(to.calendar, minimum(schedule));
+    }
+  }
 }
+
+const batch = (text: string, plans: readonly Pick<Planned, "path" | "to">[]): string =>
+  plans.reduce((result, { path, to }) => writeSetting(result, path, to), text);
 
 /** Skip only a recorded, exact reversal of a failed calendar operation. */
 async function lastBatch(repoDir: string) {
@@ -373,38 +414,32 @@ async function undo(repoDir: string, commit: string, listing: LoadList, before: 
   if (prior === undefined || current !== before) {
     throw conflict();
   }
-  const settings = scheduleSettings(before);
+  const now = { text: before, settings: scheduleSettings(before) };
   const plans = last.message
     .slice(PREFIX.length)
     .split(", ")
     .map((pair) => {
-      const [job = "", name = ""] = pair.split("/");
-      const target = find(listing, settings, job, name);
-      if (!isDeepStrictEqual(readCalendar(before, target.path), target.timing.value)) {
-        throw conflict();
-      }
-      return { ...target, next: readCalendar(prior, target.path) };
+      const [load = "", schedule = ""] = pair.split("/");
+      const target = find(listing, now, { load, schedule });
+      return { ...target, to: readSetting(prior, target.path) };
     });
   // Don't trust a commit subject to authorize a whole-file restore. Only the
-  // exact output of replaying the named calendar changes may be reversed.
-  const replay = plans.map((plan) => ({
-    ...plan,
-    timing: { ...plan.timing, value: plan.next },
-    next: readCalendar(before, plan.path),
-  }));
-  if (batch(replay, prior) !== before) {
+  // exact output of replaying the named schedules' changes may be reversed.
+  const replayed = batch(
+    prior,
+    plans.map(({ path, from }) => ({ path, to: from })),
+  );
+  if (replayed !== before) {
     throw conflict();
   }
   return { plans, text: prior, message: `Undo ${last.message}` };
 }
 
 function changes(listing: LoadList, edits: CalendarEdit[], before: string, now: Date) {
-  const settings = scheduleSettings(before);
-  const plans = edits.map((edit) => {
-    const target = find(listing, settings, edit.load, edit.schedule);
-    return { ...target, ...edited(target, edit, now) };
-  });
-  const text = batch(plans, before);
+  const file = { text: before, settings: scheduleSettings(before) };
+  const plans = edits.map((edit) => planned(find(listing, file, edit), edit, now));
+  checkDailyAudits(plans, before, now);
+  const text = batch(before, plans);
   const message =
     PREFIX + plans.map(({ load, schedule }) => `${load.name}/${schedule.name}`).join(", ");
   return { plans, text, message };
@@ -424,6 +459,7 @@ export async function calendarPlan(
     "undo" in request
       ? await undo(context.repoDir, request.undo, listing, before)
       : changes(listing, request.changes, before, now);
+  check(result.plans);
   checkAuditWindows(result.plans, "undo" in request);
   // Dipper Connectors validates inputs within one code location's definitions.
   for (const location of new Set(result.plans.map((plan) => plan.load.location))) {
@@ -448,15 +484,21 @@ export function settled(
   loads: readonly Load[],
   restore: boolean,
 ): boolean {
-  return plans.every(({ load, schedule, timing, next }) => {
+  return plans.every((plan) => {
+    const { load, schedule, timing, from, to } = plan;
     const current = loads
       .find((item) => item.name === load.name && item.location === load.location)
       ?.schedules.find((s) => s.name === schedule.name);
     // A switch may change independently outside Dipper. Never roll back
     // a verified clock because someone switched its schedule.
-    return isDeepStrictEqual(current?.calendar, {
-      ...timing,
-      value: restore ? timing.value : next,
-    });
+    if (current === undefined) {
+      return false;
+    }
+    const { cron, zone, value } = clockOf(current);
+    return (
+      zone === timing.zone &&
+      isDeepStrictEqual(value, (restore ? from : to).calendar) &&
+      (restore ? cron === timing.cron : fits(cron, plan))
+    );
   });
 }
