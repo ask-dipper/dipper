@@ -227,6 +227,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "source.table.empty.apply",
   "source.table.empty.preview",
   "source.table.empty.status",
+  "source.table.key.check",
   "source.table.options",
   "source.table.remove",
   "source.table.set",

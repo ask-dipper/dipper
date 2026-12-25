@@ -4,7 +4,7 @@
 import { cadenceInWords, listed, fieldsOf } from "@dipper/core";
 import { isPipeDraft } from "../conversations/write-input.ts";
 import type { WritePreview } from "../runtime.ts";
-import { always, type Fields, type Worded, type Wording } from "./approval.ts";
+import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
 
 /** The source a command names, with its connection when it gives one: google_sheets.catalog. */
 function sourceNamed(fields: Fields): string {
@@ -154,6 +154,11 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you, then Dagster loads the client again. Its load and schedule stop. The data it loaded stays, and so does its key.",
   ),
   "source.declare": declareWording,
+  "source.table.key.check": always(
+    (fields) =>
+      `Check the key ${listed(textsOf(fields.get("primary_key")))} on ${tableNamed(fields)}, from ${String(fields.get("from"))} to ${String(fields.get("to"))}?`,
+    "Dipper Connectors reads the table's rows for those days at the source, which bills for the read. It reports only counts, and loads and changes nothing.",
+  ),
   "source.table.add": always(
     (fields) => `Load the table ${tableNamed(fields)}?`,
     "Dipper adds the table to the source in client.yaml as you, with the settings shown, then Dagster loads the client again. A setting that says how the table is kept can't be changed later. Nothing loads until its load next runs.",

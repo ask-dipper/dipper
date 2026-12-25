@@ -60,11 +60,13 @@ export function databaseConnection(url: string, file: string | undefined): strin
   return connection.href;
 }
 
-// A direct invocation by stack/up.sh provisions the file. Reading config never creates one.
+// A direct invocation by stack/up.sh provisions the file. Reading config never creates one. No
+// top-level await: every read worker loads this module, and Node can abort the whole server when a
+// worker ends while it loads what imports one (packages/server/src/read-worker.test.ts).
 if (import.meta.main) {
   const file = process.argv[2];
   if (file === undefined || file === "") {
     throw new Error("Pass the stack's private Postgres password file path.");
   }
-  await prepareStackPassword(file);
+  void prepareStackPassword(file);
 }
