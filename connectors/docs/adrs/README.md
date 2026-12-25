@@ -83,9 +83,9 @@ rules for implementing those choices.
 | 0070 | [Declare each source once in each package](0070-declare-each-source-once-in-each-package.md) | Accepted; amended in place for jobs beside loads and dbt macros (2026-12-23) |
 | 0071 | [List and drop a connection's tables one way](0071-list-and-drop-a-connections-tables-one-way.md) | Accepted; exclusive resource amended in place (2026-12-06) |
 | 0072 | [Protect client models when dropping source staging](0072-protect-client-models-when-dropping-source-staging.md) | Accepted |
-| 0073 | [Migrate breaking raw schema changes after an upgrade](0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md) | Accepted; job and sensor amended by 0074 |
-| 0074 | [Run every after-upgrade step in one job](0074-run-every-after-upgrade-step-in-one-job.md) | Accepted; exclusive resource amended in place (2026-12-06) |
-| 0075 | [Rehearse raw upgrades](0075-rehearse-raw-upgrades.md) | Accepted |
+| 0073 | [Migrate breaking raw schema changes after an upgrade](0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md) | Superseded by 0106 |
+| 0074 | [Run every after-upgrade step in one job](0074-run-every-after-upgrade-step-in-one-job.md) | Accepted; amended by 0106; exclusive resource amended in place (2026-12-06) |
+| 0075 | [Rehearse raw upgrades](0075-rehearse-raw-upgrades.md) | Accepted; amended by 0106 |
 | 0076 | [Reserve major versions for shape changes](0076-reserve-major-versions-for-shape-changes.md) | Accepted; fix-only releases amended by 0082 |
 | 0077 | [Pair source refreshes with described audit schedules](0077-pair-source-refreshes-with-described-audit-schedules.md) | Accepted; starting state amended by 0088, which run reads a table by 0089; amended by 0100 |
 | 0078 | [Keep a week of DuckLake history](0078-keep-a-week-of-ducklake-history.md) | Accepted; settle period amended in place (2026-12-06); amended by 0090 |
@@ -116,6 +116,7 @@ rules for implementing those choices.
 | 0103 | [Confirm an emptied source table through a reviewed job](0103-confirm-an-emptied-source-table-through-a-reviewed-job.md) | Accepted |
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 | 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside DuckLake and Snowflake |
+| 0106 | [Keep no raw schema migration code](0106-keep-no-raw-schema-migration-code.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 
 ## Convention
 

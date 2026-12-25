@@ -15,8 +15,8 @@ from analytics_ingestion.backup.archive import relative_key
 from analytics_ingestion.backup.store import Disk, Objects, request
 from analytics_ingestion.kit.lake_relocation.state import Settings
 from analytics_ingestion.kit.lake_relocation.transfer import Location
-from analytics_ingestion.kit.migration_gates import sql_client
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.sql_client import sql_client
 
 
 def quote(name: str) -> str:

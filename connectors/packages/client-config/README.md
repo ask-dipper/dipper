@@ -33,8 +33,7 @@ schedules and audit times. Dipper uses the index to discover sources.
 | `options.py` | The blocks several connectors' sources share: `Windowed` and `Refreshed` |
 | `connections.py` | Reading named connections and the tables one lists, whatever the connector |
 | `tables.py` | A SQL connection reads each `SqlTable` as a `SqlSnapshot` (replace or keep history) or a `SqlWindowedTable` (merge on a key and optionally prune deletions) |
-| `migrations.py` | Canonical raw dataset/target names and resolution of the ordered renames in each source's `legacy_raw_schemas`, including `<connection>` templates (`SchemaRename`, `renames_for_source`, `renames_for_config`, `migration_fingerprint`) |
-| `legacy_state.py` | Payload-free detection of pending legacy dlt load packages and atomic status-file helpers (`pending_legacy_roots`, `pending_migration_sources`, `write_pending_status`, `read_pending_status`) |
+| `raw_names.py` | The one rule that names a source's raw schema and its state folder (`raw_dataset_name`, `raw_target_name`) |
 | `ducklake_storage.py` | Where a DuckLake keeps its Parquet data, a folder or a bucket, and the bucket's writer file, for writers and dbt alike |
 | `environments.py` | The `ANALYTICS_ENVIRONMENT` values, listed once for every package |
 | `run_tags.py` | The run and job tags every code location spells the same way |

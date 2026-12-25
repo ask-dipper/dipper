@@ -27,14 +27,12 @@ from analytics_client_config import (
     load,
     raw_dataset_name,
     raw_target_name,
-    renames_for_source,
 )
 from analytics_client_config.run_tags import WORK_LANE, startable_tags
 from pydantic import Field
 
 from analytics_ingestion.kit.dagster import hold
 from analytics_ingestion.kit.drop import DropFailed, drop_table, table_hints
-from analytics_ingestion.kit.migrated_schema import restore_migrated_schema
 from analytics_ingestion.kit.raw_assets import table_path
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.sql import KEYS_OF, KEYS_SUFFIX
@@ -123,7 +121,6 @@ def drop(
     if target(env, raw_target_name(source.name)).existing() is None:
         return left(source, table, {}), []
     pipeline = windowed_pipeline(source.name, env)
-    restore_migrated_schema(pipeline, renames_for_source(source.name, load(env)))
     names = left(source, table, table_hints(pipeline, f"{table}{KEYS_SUFFIX}"))
     return names, [name for name in names if drop_table(pipeline, name)]
 

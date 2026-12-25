@@ -7,7 +7,7 @@ the upgrade, read in the candidate's ingestion image.
                                holds every one of those tables, columns and
                                rows unchanged
 
-A count alone would pass a migration that kept the rows and lost their values.
+A count alone would pass an upgrade that kept the rows and lost their values.
 """
 
 import json
@@ -16,11 +16,11 @@ import sys
 from collections.abc import Sequence
 from typing import TypedDict, cast
 
-from analytics_client_config import raw_dataset_name, renames_for_source
+from analytics_client_config import raw_dataset_name
 from dlt.destinations.sql_client import SqlClientBase
 
-from analytics_ingestion.kit.migration_gates import schemata, sql_client
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.sql_client import sql_client
 
 SOURCE = "shopify_orders"
 
@@ -84,17 +84,12 @@ def main(arguments: list[str]) -> int:
     with sql_client(where.destination(), current) as client:
         match arguments:
             case ["snapshot"]:
-                known = [current, *(r.old_schema for r in renames_for_source(SOURCE))]
-                existing = schemata(client)
-                holds = [existing[n.lower()] for n in known if n.lower() in existing]
-                before = read(client, holds[0], {}) if len(holds) == 1 else {}
+                before = read(client, current, {})
                 if not any(table["rows"] for table in before.values()):
                     _ = sys.stderr.write(
-                        f"The previous release's {SOURCE} rows are under none, or "
-                        f"more than one, of the raw schemas this release knows "
-                        f"({', '.join(known)}); the warehouse has "
-                        f"{', '.join(sorted(existing.values()))}. A renamed raw "
-                        "schema needs a declared migration (legacy_raw_schemas)" + "\n"
+                        f"The previous release loaded no {SOURCE} rows into "
+                        f"{current}. A release cannot rename a raw schema "
+                        "without code that moves the rows (ADR 0106)" + "\n"
                     )
                     return 1
                 _ = sys.stdout.write(json.dumps(before) + "\n")

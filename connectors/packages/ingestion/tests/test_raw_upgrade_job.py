@@ -10,7 +10,7 @@ from typing import cast
 import dagster as dg
 import dlt
 import pytest
-from analytics_client_config import MIGRATION_STATUS_VARIABLE, parse
+from analytics_client_config import parse
 from analytics_client_config.run_tags import (
     EXCLUSIVE_RESOURCE,
     FINGERPRINT_TAG,
@@ -18,13 +18,11 @@ from analytics_client_config.run_tags import (
     WORK_LANE,
 )
 
-from analytics_ingestion.client import client_config
 from analytics_ingestion.declared_columns import DECLARED
 from analytics_ingestion.defs import raw_upgrade as module
-from analytics_ingestion.kit.migrations import MigrationConflictError
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.writes import open_writes
-from analytics_ingestion.source_data import migrate_source, owned
+from analytics_ingestion.source_data import owned
 from tests.dagster_runs import report
 from tests.duckdb_reads import raw_rows
 from tests.source_environment import write_environment
@@ -50,9 +48,9 @@ def _environment(
     return env
 
 
-def _older_orders(env: Mapping[str, str], dataset: str = "raw_shopify_orders") -> Path:
-    """Load ``orders`` into ``dataset`` with two of its declared columns, as
-    an older release would have; the local DuckDB file."""
+def _older_orders(env: Mapping[str, str]) -> Path:
+    """Load ``orders`` with two of its declared columns, as an older release
+    would have; the local DuckDB file."""
     where = target(env, "shopify_orders")
     hints = DECLARED["shopify_orders"]["orders"]
     rows = dlt.resource(
@@ -60,24 +58,15 @@ def _older_orders(env: Mapping[str, str], dataset: str = "raw_shopify_orders") -
         name="orders",
         columns={name: hints[name] for name in OLDER},
     )
-    _ = open_writes(where.pipeline(where.source, dataset)).run(rows)
+    _ = open_writes(where.pipeline(where.source, "raw_shopify_orders")).run(rows)
     return where.duckdb_path
 
 
-def _orders_columns(database: Path, schema: str = "raw_shopify_orders") -> set[str]:
+def _orders_columns(database: Path) -> set[str]:
     rows = raw_rows(
         database,
         "select column_name from information_schema.columns "
-        f"where table_schema = '{schema}' and table_name = 'orders'",
-    )
-    return {str(name) for (name,) in rows}
-
-
-def _schemata(database: Path) -> set[str]:
-    rows = raw_rows(
-        database,
-        "select schema_name from information_schema.schemata "
-        "where catalog_name = current_database()",
+        "where table_schema = 'raw_shopify_orders' and table_name = 'orders'",
     )
     return {str(name) for (name,) in rows}
 
@@ -114,28 +103,6 @@ def _added(result: dg.ExecuteInProcessResult) -> dict[str, list[str]]:
     return cast(dict[str, list[str]], report(result)["added"])
 
 
-@pytest.mark.usefixtures("schema_renames")
-def test_one_run_migrates_then_adds_declared_columns(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    env = _environment(tmp_path, monkeypatch)
-    database = _older_orders(env, "shopify_orders_raw")
-
-    result = _execute("shopify_orders", _resource(env, "shopify_orders"))
-
-    assert result.success
-    assert "shopify_orders_raw" not in _schemata(database)
-    assert raw_rows(database, "select order_id from raw_shopify_orders.orders") == [
-        ("o",)
-    ]
-    assert "retail_location_id" in _orders_columns(database)
-    migrated = cast(list[dict[str, object]], report(result)["migrated"])
-    assert [item["new_schema"] for item in migrated] == ["raw_shopify_orders"]
-    declared = set(DECLARED["shopify_orders"]["orders"])
-    assert set(_added(result)["orders"]) == declared - OLDER
-    assert report(result)["source"] == "shopify_orders"
-
-
 def test_an_older_table_gets_the_declared_columns(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -145,7 +112,6 @@ def test_an_older_table_gets_the_declared_columns(
     result = _execute("shopify_orders", _resource(env, "shopify_orders"))
 
     assert result.success
-    assert report(result)["migrated"] == []
     declared = set(DECLARED["shopify_orders"]["orders"])
     assert set(_added(result)["orders"]) == declared - OLDER
     assert "retail_location_id" in _orders_columns(database)
@@ -160,17 +126,16 @@ def test_a_source_never_loaded_gets_nothing(
 
     assert result.success
     assert report(result)["added"] == {}
-    assert report(result)["migrated"] == []
     assert not target(env, "shopify_orders").duckdb_path.exists()
 
 
-def test_inferred_connection_without_a_rename_has_no_upgrade() -> None:
+def test_a_source_that_infers_its_columns_has_no_upgrade() -> None:
     config = parse(
         "version: 1\nclient: example\nreporting_time_zone: UTC\nwarehouse: ducklake\n"
         "sources:\n  google_sheets:\n    store:\n"
         "      tables: {items: {spreadsheet_id: s, tab_id: 0}}\n"
     )
-    assert module.fingerprint(config, "google_sheets.store") is None
+    assert module.fingerprint("google_sheets.store") is None
     assert not module.build_definitions(config).jobs
     assert not module.build_definitions(config).sensors
 
@@ -203,27 +168,25 @@ def test_run_refuses_unlisted_and_stepless_sources(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     env = _environment(tmp_path, monkeypatch, ORDERS + _IMPACT)
-    database = _older_orders(env, "shopify_orders_raw")
+    database = _older_orders(env)
 
     assert "client.yaml doesn't turn klaviyo on" in _failure(
         _execute("klaviyo", {EXCLUSIVE_RESOURCE: "klaviyo"})
     )
-    assert "impact_radius declares no raw schema migration and no columns" in _failure(
+    assert "impact_radius declares no columns" in _failure(
         _execute("impact_radius", _resource(env, "impact_radius"))
     )
-    assert "shopify_orders_raw" in _schemata(database)
-    assert _orders_columns(database, "shopify_orders_raw") == OLDER | {
+    assert _orders_columns(database) == OLDER | {
         "_dlt_load_id",
         "_dlt_id",
     }
 
 
-@pytest.mark.usefixtures("schema_renames")
 def test_an_untagged_run_takes_its_sources_tag_or_waits_for_its_load(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     env = _environment(tmp_path, monkeypatch)
-    database = _older_orders(env, "shopify_orders_raw")
+    database = _older_orders(env)
     with dg.instance_for_test() as instance:
         load = dg.DagsterRun(
             "shopify_orders_load", "load", tags={EXCLUSIVE_RESOURCE: "shopify-orders"}
@@ -231,7 +194,7 @@ def test_an_untagged_run_takes_its_sources_tag_or_waits_for_its_load(
         _ = instance.add_run(load.with_status(dg.DagsterRunStatus.STARTED))
         refused = _execute("shopify_orders", {}, instance)
         assert "run load" in _failure(refused)
-        assert "shopify_orders_raw" in _schemata(database)
+        assert "retail_location_id" not in _orders_columns(database)
 
         instance.report_run_canceled(instance.get_run_by_id("load") or load)
         result = _execute("shopify_orders", {EXCLUSIVE_RESOURCE: "klaviyo"}, instance)
@@ -239,23 +202,7 @@ def test_an_untagged_run_takes_its_sources_tag_or_waits_for_its_load(
 
     assert result.success
     assert held is not None and held.tags[EXCLUSIVE_RESOURCE] == "shopify-orders"
-    assert "shopify_orders_raw" not in _schemata(database)
     assert "retail_location_id" in _orders_columns(database)
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_a_migration_conflict_fails_without_retry_and_adds_nothing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    env = _environment(tmp_path, monkeypatch)
-    database = _older_orders(env)
-    # Both the legacy and the current schema hold data: nothing says which wins.
-    _ = _older_orders(env, "shopify_orders_raw")
-
-    message = _failure(_execute("shopify_orders", _resource(env, "shopify_orders")))
-
-    assert "shopify_orders_raw" in message
-    assert "retail_location_id" not in _orders_columns(database)
 
 
 def test_a_run_queued_for_other_work_changes_nothing(
@@ -265,7 +212,7 @@ def test_a_run_queued_for_other_work_changes_nothing(
     database = _older_orders(env)
     tags = _resource(env, "shopify_orders")
     stale = {**tags, FINGERPRINT_TAG: "shopify_orders:stale"}
-    current = module.fingerprint(client_config(), "shopify_orders")
+    current = module.fingerprint("shopify_orders")
 
     message = _failure(_execute("shopify_orders", stale))
 
@@ -363,25 +310,6 @@ def test_a_fingerprint_changes_with_a_declared_column() -> None:
     assert module.columns_fingerprint(dict(DECLARED["shopify_orders"])) == before
 
 
-@pytest.mark.usefixtures("schema_renames")
-def test_a_fingerprint_changes_with_a_declared_rename(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _ = _environment(tmp_path, monkeypatch, TWO)
-    config = client_config()
-    before = module.fingerprint(config, "shopify_orders")
-
-    def no_renames(_source: str, _config: object) -> tuple[()]:
-        return ()
-
-    monkeypatch.setattr(module, "renames_for_source", no_renames)
-
-    assert before is not None
-    assert module.fingerprint(config, "shopify_orders") not in (None, before)
-    # Klaviyo declares columns and no rename, so its fingerprint stays.
-    assert module.fingerprint(config, "klaviyo") is not None
-
-
 # The sensor as Dagster runs it.
 
 
@@ -402,7 +330,6 @@ def test_a_first_tick_asks_with_the_source_s_resource_tag(
     all_sources.mkdir()
     orders_load = load(monkeypatch, all_sources).resolve_job_def("shopify_orders_load")
     _ = _environment(tmp_path, monkeypatch, TWO)
-    config = client_config()
     sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
 
     with dg.instance_for_test() as instance:
@@ -419,7 +346,7 @@ def test_a_first_tick_asks_with_the_source_s_resource_tag(
     assert orders.tags[EXCLUSIVE_RESOURCE] == orders_load.tags[EXCLUSIVE_RESOURCE]
     for source, request in requests.items():
         assert request.tags[FINGERPRINT_TAG] == (
-            f"{source}:{module.fingerprint(config, source)}"
+            f"{source}:{module.fingerprint(source)}"
         )
     # Nothing ran yet, so a restart asks again under the same keys.
     assert {r.run_key for r in again.run_requests or []} == {
@@ -461,39 +388,3 @@ def test_definitions_omit_job_and_sensor_without_a_step(
 
     assert list(loaded.jobs or []) == []
     assert list(loaded.sensors or []) == []
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_sensor_tick_publishes_pending_status(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    env = _environment(tmp_path, monkeypatch, TWO)
-    status_file = tmp_path / "artifacts" / "raw-migrations-pending.json"
-    monkeypatch.setenv(MIGRATION_STATUS_VARIABLE, str(status_file))
-    full_env = {**env, MIGRATION_STATUS_VARIABLE: str(status_file)}
-
-    where = target(full_env, "shopify_orders")
-    legacy = where.pipeline("shopify_orders_legacy", "shopify_orders_raw")
-    _ = legacy.extract(dlt.resource([{"secret_row": "do-not-leak"}], name="orders"))
-
-    sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
-    with dg.instance_for_test() as instance:
-        _ = sensor.evaluate_tick(dg.build_sensor_context(instance=instance))
-
-    raw_text = status_file.read_text(encoding="utf-8")
-    assert "do-not-leak" not in raw_text
-    assert str(where.root) not in raw_text
-    assert json.loads(raw_text) == {"pending_sources": ["shopify_orders"]}
-
-    with pytest.raises(MigrationConflictError, match="pending"):
-        _ = migrate_source(full_env, "shopify_orders")
-    assert json.loads(status_file.read_text(encoding="utf-8")) == {
-        "pending_sources": ["shopify_orders"]
-    }
-
-    _ = legacy.normalize()
-    _ = legacy.load()
-    _ = migrate_source(full_env, "shopify_orders")
-    assert json.loads(status_file.read_text(encoding="utf-8")) == {
-        "pending_sources": []
-    }

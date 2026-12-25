@@ -70,7 +70,7 @@ AFTER_LOADS = "analytics/after-loads"
 # A windowed table's scheduled refresh reads its partitions from this instant
 # on (``kit.incremental`` in ingestion).
 READ_FROM = "analytics/read_from"
-# The migration plan requested by the raw upgrade sensor.
+# The declared columns the raw upgrade sensor asked a run to add.
 FINGERPRINT_TAG = "analytics/raw-upgrade-fingerprint"
 
 

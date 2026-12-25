@@ -4,6 +4,9 @@ Date: 2026-12-02
 
 ## Status
 
+Amended by [0106](0106-keep-no-raw-schema-migration-code.md): a recorded name
+may not change, so there is no migration to declare.
+
 Accepted by the owner on 2026-12-02. Adds checks for
 [0073](0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md) and
 [0074](0074-run-every-after-upgrade-step-in-one-job.md); changes neither.
