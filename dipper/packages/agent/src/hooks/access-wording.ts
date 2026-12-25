@@ -4,20 +4,21 @@
 import { listed, fieldsOf } from "@dipper/core";
 import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
 
-const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";
+const NOW = "Takes effect straight away.";
+const COMMITS = "Dipper commits the change to access.yaml as you.";
 
 /** What Dipper says when a change gives people pii, which shows customer names and emails. */
 const PII = "They will see customer names and emails everywhere in Dipper.";
 
 const sentences = (...parts: (string | undefined)[]): string =>
-  [...parts.filter((part) => part !== undefined && part !== ""), COMMITS].join(" ");
+  [...parts.filter((part) => part !== undefined && part !== ""), NOW].join(" ");
 
 function createWording(input: unknown): Wording {
   const fields = fieldsOf(input);
   const people = textsOf(fields.get("people"));
   return {
     question: `Add the group ${String(fields.get("group"))}?`,
-    allowing: sentences(
+    effect: sentences(
       `For "${String(fields.get("description"))}".`,
       people.length === 0 ? "With nobody in it yet." : `With ${listed(people)} in it.`,
     ),
@@ -30,7 +31,7 @@ const describing =
     const fields = fieldsOf(input);
     return {
       question: `Change what the ${noun} ${String(fields.get(noun))} is for?`,
-      allowing: sentences(`To "${String(fields.get("description"))}".`),
+      effect: sentences(`To "${String(fields.get("description"))}".`),
     };
   };
 
@@ -45,10 +46,10 @@ function scopeCreateWording(input: unknown): Wording {
   const holders = holdersOf(fields);
   return {
     question: `Add the scope ${String(fields.get("scope"))}?`,
-    allowing: sentences(
+    effect: sentences(
       `For "${String(fields.get("description"))}".`,
       holders === "" ? "With nobody holding it yet." : `Given to ${holders}.`,
-      "It hides nothing until a cube's access policy names it.",
+      "It hides nothing until some data is set to need it.",
     ),
   };
 }
@@ -60,7 +61,7 @@ function scopeGiveWording(input: unknown): Wording {
     textsOf(fields.get("groups")).length > 0 ? "Everyone in a group that carries it holds it." : "";
   return {
     question: `Give ${scope} to ${holdersOf(fields)}?`,
-    allowing: sentences(everyone, scope === "pii" ? PII : undefined),
+    effect: sentences(everyone, scope === "pii" ? PII : undefined),
   };
 }
 
@@ -68,8 +69,8 @@ function removeWording(input: unknown): Wording {
   const group = String(fieldsOf(input).get("group"));
   return {
     question: `Remove the group ${group}?`,
-    allowing: sentences(
-      `Everyone in it leaves it. Apps, hubs, events, and skills stop naming it, and each cube's access policy line for ${group} goes, in one commit. People who saw something only through ${group} no longer see it.`,
+    effect: sentences(
+      `Everyone in it leaves it. Apps, hubs, events, and skills stop naming it. People who saw something only through ${group} no longer see it.`,
     ),
   };
 }
@@ -78,9 +79,7 @@ function scopeRemoveWording(input: unknown): Wording {
   const scope = String(fieldsOf(input).get("scope"));
   return {
     question: `Remove the scope ${scope}?`,
-    allowing: sentences(
-      `Nobody holds ${scope} any more, and it comes out of access.yaml, in one commit.`,
-    ),
+    effect: sentences(`Nobody holds ${scope} any more.`),
   };
 }
 
@@ -93,7 +92,7 @@ function personAddWording(input: unknown): Wording {
   const scopes = textsOf(fields.get("scopes"));
   return {
     question: `Let ${String(fields.get("email"))} sign in to Dipper as ${article(role)} ${String(role)}${fields.get("admin") === true ? " and an admin" : ""}?`,
-    allowing: sentences(
+    effect: sentences(
       groups.length === 0 ? "In no group." : `In the groups ${listed(groups)}.`,
       scopes.length === 0 ? undefined : `With the scopes ${listed(scopes)}.`,
       scopes.includes("pii") ? PII : undefined,
@@ -116,7 +115,7 @@ function personChangeWording(input: unknown): Wording {
     ...(becomes.length === 0 ? [] : [`Make ${email} ${becomes.join(" and ")}`]),
     ...(admin === false ? [`${becomes.length === 0 ? "Take" : "take"} admin from ${email}`] : []),
   ];
-  return { question: `${parts.join(", and ")}?`, allowing: sentences() };
+  return { question: `${parts.join(", and ")}?`, effect: sentences() };
 }
 
 /** Each op's wording, by its name in access.edit. */
@@ -135,9 +134,7 @@ const WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "group.rename": always(
     (fields) => `Rename the group ${String(fields.get("group"))} to ${String(fields.get("to"))}?`,
-    sentences(
-      "Every app, hub, event, skill, and cube access policy that names it changes with it, in one commit.",
-    ),
+    sentences("Everything that names it changes with it."),
   ),
   "group.remove": removeWording,
   "scope.create": scopeCreateWording,
@@ -149,9 +146,7 @@ const WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "scope.rename": always(
     (fields) => `Rename the scope ${String(fields.get("scope"))} to ${String(fields.get("to"))}?`,
-    sentences(
-      "Everyone who holds it keeps it under the new name, and each cube access policy that names it changes with it, in one commit.",
-    ),
+    sentences("Everyone who holds it keeps it under the new name."),
   ),
   "scope.remove": scopeRemoveWording,
   "person.add": personAddWording,
@@ -165,12 +160,13 @@ const WORDINGS: Readonly<Record<string, Worded>> = {
 /** The op's wording, from its name under op. */
 function opWording(op: unknown): Wording | undefined {
   const name = fieldsOf(op).get("op");
-  return typeof name === "string" ? WORDINGS[name]?.(op) : undefined;
+  const worded = typeof name === "string" ? WORDINGS[name]?.(op) : undefined;
+  return worded && { ...worded, details: COMMITS };
 }
 
 /**
- * access.edit's wording: one op's own, or for several, each one's question in order, since they
- * commit together.
+ * access.edit's wording: one op's own, or for several, a line for each in order, with all its own
+ * question would say, since they commit together.
  */
 function editWording(input: unknown): Wording | undefined {
   const ops = fieldsOf(input).get("ops");
@@ -179,13 +175,14 @@ function editWording(input: unknown): Wording | undefined {
   if (wordings.length === 1) {
     return only;
   }
-  const questions = wordings.map((each) => each?.question ?? "Change access.yaml?");
+  const lines = wordings.map((each) => {
+    const { question = "Change who can sign in?", effect = "" } = each ?? {};
+    return `- ${[question.replace(/\?$/u, "."), effect.replace(NOW, "")].join(" ").trim()}`;
+  });
   return {
     question: `Make these ${String(wordings.length)} changes to who can sign in and what they see?`,
-    allowing: sentences(
-      questions.map((each) => each.replace(/\?$/u, ".")).join(" "),
-      "All of them happen, or none does.",
-    ),
+    effect: `${lines.join("\n")}\n\n${sentences("All of them happen, or none does.")}`,
+    details: COMMITS,
   };
 }
 
@@ -194,6 +191,6 @@ export const ACCESS_WORDINGS: Readonly<Record<string, Worded>> = {
   "access.edit": editWording,
   "access.person.invite": always(
     (fields) => `Email ${String(fields.get("email"))} an invite?`,
-    "Dipper emails them that you invited them, with a link to the sign-in page. Nothing in access.yaml changes.",
+    "Dipper emails them that you invited them, with a link to sign in. What they can see stays the same.",
   ),
 };

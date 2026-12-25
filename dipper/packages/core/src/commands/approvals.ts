@@ -12,7 +12,10 @@ import { KINDS } from "./draft.ts";
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   guidance:
     "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: draftSummary,
+  summary: async (context, app, version) => {
+    const summary = await draftSummary(context, app, version);
+    return summary === undefined ? undefined : { summary };
+  },
 };
 
 /** The same for draft.publish, by the kind of draft its input names. */

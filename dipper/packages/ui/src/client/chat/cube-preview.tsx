@@ -12,7 +12,7 @@ import { Sparkline } from "../components/sparkline.tsx";
 import { columnLabel, formatCell, formatCount } from "../data/format.ts";
 import { DraftCard, Period } from "./draft-card.tsx";
 import { MonthTable } from "./month-table.tsx";
-import { More } from "./more.tsx";
+import { More } from "../components/more.tsx";
 
 type Member = CubePreviewResult["members"][number];
 

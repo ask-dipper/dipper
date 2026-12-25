@@ -17,6 +17,9 @@ export const dimensionDraftSummary = summaryOf(
     const plan = await planDimension(context, definition);
     const cautions = plan.cautions.map((caution) => ` ${caution}`).join("");
     const subject = subjectOf({ ...plan, ...definition, noun: "dimension" });
-    return `${subject} to split and filter by. Reads ${column ?? sql ?? ""} as a ${type}.${cautions}`;
+    return {
+      summary: `${subject} to split and filter by.${cautions}`,
+      details: `Reads ${column ?? sql ?? ""} as a ${type}.`,
+    };
   },
 );

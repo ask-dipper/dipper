@@ -370,7 +370,55 @@ export const Questions: Story = {
   },
 };
 
-/** Dipper asks before a write that takes effect straight away, with the same form. */
+/** A long change to allow, as Dipper asks about it, with its AI summary where one is given. */
+const publishing = (summary?: string | null) =>
+  sampleChat({
+    history: [{ type: "person", text: "Publish the repeat customer metric." }],
+    questions: [
+      {
+        id: "write-call-3",
+        kind: "write",
+        questions: [
+          {
+            header: "Permission",
+            question: "Publish the metric orders.repeat_customers?",
+            effect:
+              'Adds the metric "Repeat customers" to orders, for everyone to query. People who bought at least twice, less those whose orders were all cancelled. Takes effect straight away.',
+            details: [
+              "Calculated as a count of different values of {CUBE}.customer_id, where {CUBE}.customer_order_number > 1 AND NOT {CUBE}.is_cancelled.",
+              "",
+              "draft.publish",
+              "  kind: metric",
+              "  name: orders.repeat_customers",
+              "  version: 3",
+            ].join("\n"),
+            ...(summary === undefined ? {} : { summary }),
+            options: [
+              { label: "Allow", description: "" },
+              { label: "Don't allow", description: "" },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+/** A fast AI model sums up a long change above Dipper's own words. */
+export const AskingWithASummary: Story = {
+  args: {
+    chat: publishing(
+      "Everyone will be able to see how many customers have bought more than once. Cancelled orders don’t count.",
+    ),
+  },
+};
+
+/** The buttons work while the summary is written. */
+export const AskingWhileTheSummaryIsWritten: Story = { args: { chat: publishing(null) } };
+
+/** Dipper's own words are enough when there is no summary, as with AI chat over its limit. */
+export const AskingWithoutASummary: Story = { args: { chat: publishing() } };
+
+/** A short change needs no summary. */
 export const AskingBeforeAWrite: Story = {
   args: {
     chat: sampleChat({
@@ -382,14 +430,12 @@ export const AskingBeforeAWrite: Story = {
           questions: [
             {
               header: "Permission",
-              question: "Rename the app weekly-sales?",
+              question: "Rename Weekly sales to Weekly revenue?",
+              effect: "Takes effect straight away.",
+              details: "app.set\n  app: weekly-sales\n  title: Weekly revenue",
               options: [
-                {
-                  label: "Allow",
-                  description:
-                    'Run app.set with {"app":"weekly-sales","title":"Weekly revenue"} once.',
-                },
-                { label: "Don't allow", description: "Don't run it." },
+                { label: "Allow", description: "" },
+                { label: "Don't allow", description: "" },
               ],
             },
           ],
@@ -413,13 +459,11 @@ export const AskingBeforeAnMcpTool: Story = {
               header: "Permission",
               question: "Run send_reply in Gorgias?",
               sends: `"ticket_id": 4821\n"text": "Hi Priya,\\n\\n${"Your refund is on its way, and it reaches your card within five working days. ".repeat(12)}"\n"close_ticket": true`,
+              effect:
+                "As sam@acme.com, with your own sign-in. At mcp.gorgias.com. This tool can make changes. Sends the 3 values shown. Takes effect there straight away.",
               options: [
-                {
-                  label: "Allow",
-                  description:
-                    "As sam@acme.com, with your own sign-in. At mcp.gorgias.com. This tool can make changes. Sends the 3 values above. Takes effect there straight away.",
-                },
-                { label: "Don't allow", description: "Don't run it." },
+                { label: "Allow", description: "" },
+                { label: "Don't allow", description: "" },
               ],
             },
           ],
@@ -468,12 +512,11 @@ export const LongText: Story = {
             {
               header: "Permission",
               question: `Start ${LONG_SCHEDULE} at 23:55, on the schedule ${LONG_SCHEDULE}?`,
+              effect: `The time is in the schedule's time zone. ${LONG_SCHEDULE} stays on or off as it was. Takes effect straight away.`,
+              details: `Dipper commits the change to client.yaml as you, then Dagster loads ${LONG_SCHEDULE} again.`,
               options: [
-                {
-                  label: "Allow",
-                  description: `The time is in the schedule's time zone. Dipper commits the change to client.yaml as you, then Dagster loads ${LONG_SCHEDULE} again. Whether the schedule stays as it was. Takes effect straight away.`,
-                },
-                { label: "Don't allow", description: "Don't run it." },
+                { label: "Allow", description: "" },
+                { label: "Don't allow", description: "" },
               ],
             },
           ],

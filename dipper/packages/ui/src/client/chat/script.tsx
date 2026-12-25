@@ -2,7 +2,7 @@
 // and behind "The script" what the agent wrote, what it printed, and the commands it called.
 import { AI_NOTE, type DatasetResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { More } from "./more.tsx";
+import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { counted, formatCount, formatNumber } from "../data/format.ts";
 import type { Script } from "@dipper/agent/browser";

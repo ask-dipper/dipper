@@ -5,12 +5,19 @@
 // each other go in one draft.publish, so they are checked together and land in one commit, as
 // drafts that rely on each other must (concept/metrics.md#adding-a-metric).
 import { runAs } from "../command-runtime/run-as.ts";
-import { CommandError, DRAFT_KINDS, JoinInput, resultOf, type RunAsk } from "@dipper/core";
+import {
+  CommandError,
+  DRAFT_KINDS,
+  exactCall,
+  JoinInput,
+  resultOf,
+  type RunAsk,
+} from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { PUBLISH_CUBE_DRAFTS } from "../content/command-names.ts";
 import { failed, said } from "../content/blocks.ts";
-import { batchQuestion } from "../hooks/approval.ts";
+import { batchQuestion, detailsOf } from "../hooks/approval.ts";
 import { DRAFTED } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
@@ -86,16 +93,24 @@ const stale = (name: string): CommandError =>
     `Couldn't review this version of ${name}. Read the draft again before asking to publish.`,
   );
 
+/** What the question says of one change, and what its Details add. */
+interface Line {
+  readonly line: string;
+  readonly details?: string | undefined;
+}
+
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
-async function draftLine(as: AgentContext, draft: Draft): Promise<string> {
+async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
   const current = await versionOf(as, draft);
-  const { summary } = await as.preview(PUBLISH, draft);
+  const { summary, details } = await as.preview(PUBLISH, draft);
   if (summary !== undefined) {
-    return summary;
+    return { line: summary, details };
   }
   // A dbt draft's question says nothing of its changes, so only the version ties the Allow to it.
   if (DBT.has(draft.kind) && current === draft.version) {
-    return `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`;
+    return {
+      line: `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`,
+    };
   }
   throw stale(draft.name);
 }
@@ -113,8 +128,8 @@ function joinLine({ cube, to, column, to_column: toColumn, columns }: Join): str
   return `Join ${cube} to ${to}${on}.`;
 }
 
-async function lineOf(as: AgentContext, change: Change): Promise<string> {
-  return isJoin(change) ? joinLine(change) : draftLine(as, change);
+async function lineOf(as: AgentContext, change: Change): Promise<Line> {
+  return isJoin(change) ? { line: joinLine(change) } : draftLine(as, change);
 }
 
 /** "Publish these 3 cubes?", "Add these 2 joins?", or a count of changes when the kinds differ. */
@@ -193,9 +208,12 @@ export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
         const asks = asksOf(drafts);
         const question = batchQuestion({
           question: wording(drafts),
-          lines,
+          lines: lines.map(({ line }) => line),
           after: afterWords(drafts, asks),
-          none: "Make none of them.",
+          details: detailsOf(
+            ...lines.map(({ details }) => details),
+            ...asks.map(({ command, input }) => exactCall(command, input)),
+          ),
         });
         await keepBatch(runtime, api, { asks, question }, context);
       } catch (error) {

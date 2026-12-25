@@ -1,8 +1,10 @@
 import {
   addressed,
+  explainChange,
   feedbackFooter,
   runCommand,
   skillsFor,
+  type Asked,
   type Context,
   type RoutineRunner,
 } from "@dipper/core";
@@ -33,6 +35,9 @@ export function hostedBackend(
         run: async (name, input, call, answered) =>
           runCommand(name, input, { ...owner, ...call, inboxApproved: answered }),
         prompt: () => promptContent(owner),
+        ...(owner.quickWriter === undefined
+          ? {}
+          : { explain: async (asked: Asked) => explainChange({ run: runCommand }, owner, asked) }),
         preview: async (name, input, detail) => {
           if (
             name === "feedback.file" &&

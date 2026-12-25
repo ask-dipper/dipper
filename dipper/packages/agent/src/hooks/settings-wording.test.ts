@@ -9,7 +9,7 @@ test("A question about settings names each one and its new value.", () => {
     ask("settings.set", { settings: { week_start: "sunday", "usage.ceiling": null } }),
   ).toMatchObject({
     question: "Change week_start and usage.ceiling for the whole workspace?",
-    allowing: containing('week_start: "sunday"\nusage.ceiling: taken out'),
+    effect: containing("week_start: sunday\nusage.ceiling: taken out"),
   });
   expect(
     ask("source.table.set", {
@@ -27,11 +27,11 @@ test("A question about settings names each one and its new value.", () => {
     question: "Give klaviyo a schedule, running every 30 minutes?",
   });
   expect(ask("theme.palette.set", { palette: "dipper" })).toMatchObject({
-    allowing: "New palette: dipper.",
+    effect: "New palette: dipper.",
   });
   const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
   expect(ask("dbt.project.edit", macro)).toMatchObject({
     question: "Save a draft of transform/macros/tax.sql?",
-    allowing: containing("Replace:\n1.2\nWith:\n1.25"),
+    effect: containing("The new text is under Details."),
   });
 });

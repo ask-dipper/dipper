@@ -235,12 +235,30 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   return toolsAfter(view, event);
 }
 
+/** The open question with its summary, or without the place kept for one that didn't come. */
+function summarized(
+  { questions: [asked, ...others], ...open }: OpenQuestions,
+  { summary }: { readonly summary?: string },
+): OpenQuestions {
+  if (asked === undefined) {
+    return { ...open, questions: others };
+  }
+  const { summary: _place, ...question } = asked;
+  return {
+    ...open,
+    questions: [summary === undefined ? question : { ...question, summary }, ...others],
+  };
+}
+
 function questionsAfter(view: ChatView, event: StreamEvent): readonly OpenQuestions[] {
   if (event.type === "questions") {
     const known = view.questions.some(({ id }) => id === event.id);
     return known
       ? view.questions
       : [...view.questions, { id: event.id, kind: event.kind, questions: event.questions }];
+  }
+  if (event.type === "question_summary") {
+    return view.questions.map((open) => (open.id === event.id ? summarized(open, event) : open));
   }
   if (event.type === "questions_closed") {
     return view.questions.filter(({ id }) => id !== event.id);

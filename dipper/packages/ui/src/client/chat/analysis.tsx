@@ -2,7 +2,7 @@
 // values and its tables behind "How this was worked out" for whoever wants them.
 import type { DatasetResult, FunctionResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { More } from "./more.tsx";
+import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { formatNumber } from "../data/format.ts";
 

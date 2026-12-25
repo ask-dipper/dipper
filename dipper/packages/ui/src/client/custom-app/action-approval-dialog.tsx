@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
-import { Tag } from "../components/tag.tsx";
+import { ApprovalDetails } from "../components/approval-words.tsx";
 
 interface ActionApprovalDialogProps {
   readonly preview: CustomActionPreview | null;
@@ -23,25 +23,15 @@ interface ActionApprovalDialogProps {
 function ActionApprovalBody({ preview }: { readonly preview: CustomActionPreview }): ReactNode {
   return (
     <div className="flex flex-col gap-3 text-label">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Tag tone="accent">{preview.command}</Tag>
-        <Tag tone="plain">requires {preview.role}</Tag>
-      </div>
       <p className="text-foreground">{preview.summary}</p>
-      <div className="flex flex-col gap-1">
-        <span className="text-badge font-semibold uppercase tracking-wide text-fg-3">
-          Exact inputs
-        </span>
-        <pre className="max-h-56 overflow-auto rounded-control border bg-sunken p-3 font-mono text-caption text-foreground">
-          {JSON.stringify(preview.input, null, 2)}
-        </pre>
-      </div>
+      {/* The app's own code chose these inputs, so they show without being asked for. */}
+      <ApprovalDetails startsOpen text={`${preview.details}\n\nNeeds the ${preview.role} role.`} />
       {preview.canApprove ? null : (
         <div
           role="alert"
           className="rounded-control border bg-warning-bg px-3 py-2 text-foreground"
         >
-          {preview.reason ?? `You don't have permission to run ${preview.command}.`}
+          {preview.reason ?? "You don't have permission to do this."}
         </div>
       )}
     </div>
@@ -66,12 +56,12 @@ export function ActionApprovalDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldAlertIcon aria-hidden="true" className="size-4 text-brand-strong" />
-            Confirm Dipper action
+            Allow this change?
           </DialogTitle>
           <DialogDescription>
             {preview === null
               ? ""
-              : `${preview.appTitle} is asking Dipper to run a command as you. Review the exact command and inputs before approving.`}
+              : `${preview.appTitle} is asking to do this as you. The app chose what is under Details, so check it first.`}
           </DialogDescription>
         </DialogHeader>
         {preview === null ? null : <ActionApprovalBody preview={preview} />}
@@ -92,7 +82,7 @@ export function ActionApprovalDialog({
               onDecision(true);
             }}
           >
-            Approve &amp; run
+            Allow
           </Button>
         </DialogFooter>
       </DialogContent>

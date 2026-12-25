@@ -74,7 +74,7 @@ export function modelsWording(input: unknown, shown?: WritePreview): Wording {
   );
   return {
     question: questionOf(to, changes.length),
-    allowing: [
+    effect: [
       ...(to === undefined ? [] : [switchWords(to, shown?.summary)]),
       ...changes,
       ...(to === undefined ? ["New chats use them straight away."] : []),

@@ -330,6 +330,7 @@ describe("dispatchBridgeCall", () => {
         description: "Creates an app in a draft.",
         role: "editor" as const,
         input,
+        details: "app.create",
         canApprove: true,
       }),
     );

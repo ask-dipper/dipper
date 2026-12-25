@@ -133,7 +133,7 @@ it("tells the host once that a person reached their limit, without saying who", 
 });
 
 it("asks about a change with every amount in it", () => {
-  const { allowing } = limitsWording({
+  const { effect } = limitsWording({
     workspaceUsd: 150,
     personUsd: null,
     people: [
@@ -141,7 +141,7 @@ it("asks about a change with every amount in it", () => {
       { email: MAYA, usd: null },
     ],
   });
-  expect(allowing).toBe(
+  expect(effect).toBe(
     "The agent stops for everyone at $150 a month. Each person has no limit unless they have their own. The agent stops for sam@acme.com at $0 a month. maya@acme.com goes back to the limit for each person. Takes effect straight away.",
   );
 });

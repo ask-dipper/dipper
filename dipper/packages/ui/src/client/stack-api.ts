@@ -231,9 +231,9 @@ function metricAndDraftCommands(run: Run) {
     /** The drafts of one kind nobody has published yet, for the people who may publish them. */
     listKeptDrafts: async (kind: string): Promise<ListedDraft[]> =>
       run("draft.list", { kind }, Type.Array(ListedDraft)),
-    /** What publishing the draft would do, in Dipper's own words, or null when there is nothing to say. */
-    keptDraftSummary: async (draft: SeenDraft): Promise<string | null> =>
-      (await run("draft.summary", draft, DraftSummary)).summary,
+    /** What publishing the draft would do, in Dipper's own words, null when there is nothing to say. */
+    keptDraftSummary: async (draft: SeenDraft): Promise<DraftSummary> =>
+      run("draft.summary", draft, DraftSummary),
     publishKeptDraft: async (draft: PublishedDraft): Promise<void> => {
       await run("draft.publish", draft, DraftNamed);
     },

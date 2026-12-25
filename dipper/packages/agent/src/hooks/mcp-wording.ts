@@ -1,7 +1,7 @@
 // What Dipper asks before calling an outside MCP server's tool, or changing which servers the chat
 // can use and what their tools may do (concept/mcp-servers.md). The words are Dipper's own: a
 // server's own title or description of a tool never reaches the question.
-import { fieldsOf, listed } from "@dipper/core";
+import { fieldsOf, listed, seen } from "@dipper/core";
 import type { WritePreview } from "../runtime.ts";
 import type { Wording } from "./approval.ts";
 
@@ -20,22 +20,16 @@ const useText = (use: unknown): string => USE[textOf(use)] ?? textOf(use);
 const nameOf = (input: unknown, shown?: WritePreview): string =>
   shown?.title ?? String(fieldsOf(input).get("server"));
 
-/** Characters that don't show, break a line, or turn text around, which JSON leaves as they are. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
-
-/** The character as JSON would escape it: two escapes for one beyond the first 65,536. */
-const escaped = (char: string): string =>
-  char
-    .split("")
-    .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
-    .join("");
+/** The text on one line, with whatever wouldn't show written out. */
+const plainly = (text: string): string =>
+  seen(text.replaceAll("\n", String.raw`\u000a`).replaceAll("\t", String.raw`\u0009`));
 
 /**
  * An argument on one line, as JSON, so nothing in it can pass for a line of Dipper's own or push
  * the next one out of sight.
  */
 const argumentLine = ([key, value]: readonly [string, unknown]): string =>
-  `${JSON.stringify(key)}: ${JSON.stringify(value)}`.replaceAll(UNSEEN, escaped);
+  plainly(`${JSON.stringify(key)}: ${JSON.stringify(value)}`);
 
 function callWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
@@ -43,9 +37,9 @@ function callWording(input: unknown, shown?: WritePreview): Wording {
   const count = `${String(sent.length)} ${sent.length === 1 ? "value" : "values"}`;
   return {
     question: `Run ${String(fields.get("tool"))} in ${nameOf(input, shown)}?`,
-    allowing: [
+    effect: [
       shown?.summary,
-      sent.length === 0 ? "Sends nothing with it." : `Sends the ${count} above.`,
+      sent.length === 0 ? "Sends nothing with it." : `Sends the ${count} shown.`,
       "Takes effect there straight away.",
     ]
       .filter(Boolean)
@@ -66,7 +60,7 @@ function useLines(input: unknown): string[] {
       : [`${String(label)}: ${use === null ? "follow the workspace’s limit" : useText(use)}.`],
   );
   const tools = [...fieldsOf(fields.get("tools"))].map(([name, use]) => {
-    const tool = name.replaceAll(UNSEEN, escaped);
+    const tool = plainly(name);
     return use === null ? `${tool}: same as its group.` : `${tool}: ${useText(use)}.`;
   });
   return [...groups, ...tools];
@@ -76,7 +70,7 @@ const usesWording =
   (who: string) =>
   (input: unknown, shown?: WritePreview): Wording => ({
     question: `Change what ${nameOf(input, shown)}’s tools may do for ${who}?`,
-    allowing: [...useLines(input), "Holds in every chat and routine, straight away."].join("\n"),
+    effect: [...useLines(input), "Holds in every chat and routine, straight away."].join("\n"),
   });
 
 /** What applies once an optional setting is cleared, where that isn't nothing. */
@@ -111,25 +105,25 @@ function settingLines(input: unknown): string[] {
     // Escape before formatting: some list formatters add their own direction marks
     // around an item containing a bidirectional control.
     const said = Array.isArray(value)
-      ? listed(value.map((item: unknown) => textOf(item).replaceAll(UNSEEN, escaped)))
+      ? listed(value.map((item: unknown) => plainly(textOf(item))))
       : textOf(value);
     const shown = key === "signIn" ? (signIn[said] ?? said) : said;
-    return [`${label}: ${shown.replaceAll(UNSEEN, escaped)}`];
+    return [`${label}: ${plainly(shown)}`];
   });
 }
 
 const addWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Add the MCP server ${nameOf(input, shown)}?`,
-  allowing: [
+  effect: [
     ...settingLines(input),
-    ...(shown?.summary?.split("\n").map((line) => line.replaceAll(UNSEEN, escaped)) ?? []),
+    ...(shown?.summary?.split("\n").map((line) => plainly(line)) ?? []),
     "Everyone in the workspace can use it in chat. Tools that only read run without asking, and all others ask first.",
   ].join("\n"),
 });
 
 const editWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Change the MCP server ${nameOf(input, shown)}?`,
-  allowing: [
+  effect: [
     ...settingLines(input),
     ...(fieldsOf(input).has("url")
       ? ["Saved keys and sign-ins stop working, so people sign in again."]
@@ -141,7 +135,7 @@ const editWording = (input: unknown, shown?: WritePreview): Wording => ({
 
 const removeWording = (input: unknown, shown?: WritePreview): Wording => ({
   question: `Remove the MCP server ${nameOf(input, shown)}?`,
-  allowing:
+  effect:
     shown?.summary === undefined
       ? "The chat can’t use it any more. This also deletes its key, everyone’s sign-ins to it, and what its tools may do."
       : `The chat can’t use it any more. This also deletes everyone’s sign-ins to it, and what its tools may do. ${shown.summary}`,

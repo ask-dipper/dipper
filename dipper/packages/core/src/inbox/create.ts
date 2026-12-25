@@ -6,6 +6,7 @@ import { changed, inboxOf, mine, recipient, workspace } from "./access.ts";
 import type { InboxItem } from "./schema.ts";
 import { inboxAction, type Proposal } from "./content.ts";
 import { notifyRecipient } from "./notify.ts";
+import { explainChange } from "../ai-calls/explain.ts";
 import { review } from "./requests.ts";
 import { runId } from "../kernel/runs.ts";
 import { openRun, requestKernel } from "./task.ts";
@@ -27,6 +28,11 @@ export async function createRequest(
     throw new CommandError("forbidden", "Confirm this request first.");
   }
   const request = await review(context, commands, { ...input, to }, person);
+  const summary = await explainChange(commands, context, {
+    question: `Allow this request from ${starter}?`,
+    effect: request.description,
+    details: request.details ?? "",
+  });
   const id = randomUUID();
   const at = context.now().toISOString();
   const first = request.commands[0];
@@ -36,7 +42,7 @@ export async function createRequest(
     at,
     author: "Dipper",
     text: "Approval requested",
-    request: { ...request, run: runId(id) },
+    request: { ...request, ...(summary === undefined ? {} : { summary }), run: runId(id) },
   };
   // Persist the reviewed proposal first. An interrupted start can resume with the same work key.
   if (

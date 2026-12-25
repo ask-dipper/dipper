@@ -72,6 +72,12 @@ export const AgentEvent = Type.Union([
     ok: Type.Boolean(),
   }),
   Type.Object({ type: Type.Literal("questions"), ...OpenQuestions.properties }),
+  /** The AI summary of an open question is written, or, without one, won't be. */
+  Type.Object({
+    type: Type.Literal("question_summary"),
+    id: Type.String(),
+    summary: Type.Optional(Type.String()),
+  }),
   Type.Object({ type: Type.Literal("questions_closed"), id: Type.String(), by: Type.String() }),
   /**
    * The agent opened a page with view.open: the client goes to `path`, or sets only `inputs` when

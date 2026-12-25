@@ -1,6 +1,8 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export type { QuickRequest, QuickWriter } from "./ai-calls/quick-writer.ts";
 export { addressed } from "./inbox/access.ts";
+export { exactCall, seen } from "./calls/exact-call.ts";
+export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";
 export { queryPreview } from "./chat/query-preview.ts";

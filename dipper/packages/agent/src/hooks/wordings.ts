@@ -8,8 +8,8 @@ import {
   scheduleInWords,
   TaskCall,
   DRAFT_KINDS,
-  draftPublishApproval,
   draftsIn,
+  exactCall,
   listed,
   routineAction,
   type RunAsk,
@@ -18,7 +18,7 @@ import {
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
   InboxProposal,
-  proposalText,
+  proposedActions,
   Audience,
   audienceText,
   cronOf,
@@ -36,14 +36,25 @@ import {
   editWorkbookWording,
   warehouseRequests,
 } from "./workbook-wording.ts";
-import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
+import { CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
 import { writeTarget } from "../conversations/write-input.ts";
-import { batchQuestion, type Worded, type Wording } from "./approval.ts";
+import {
+  batchQuestion,
+  briefly,
+  detailsOf,
+  textsOf,
+  YES_OR_NO,
+  type Worded,
+  type Wording,
+} from "./approval.ts";
 import { modelsWording } from "./ai-wording.ts";
 import { limitsWording } from "./limits-wording.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
+import { PLAIN_WORDINGS } from "./plain-wording.ts";
 import { SETTINGS_WORDINGS } from "./settings-wording.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
+
+const EFFECT = "Takes effect straight away.";
 
 function timing(input: unknown) {
   const asked = fieldsOf(input).get("schedule");
@@ -56,36 +67,33 @@ function alertWording(input: unknown): Wording {
   const preset = d.get("preset");
   const watched = Value.Check(Preset, preset) ? presetName(preset, preset.measure) : undefined;
   const name = d.has("name") ? d.get("name") : watched;
+  const note = d.get("note");
   return {
     question: `Activate the alert “${String(name)}”?`,
-    allowing: [
+    effect: [
       timing(input),
       d.get("channel") === "inbox"
-        ? "Tell me in my inbox when this check becomes true."
+        ? "Tells you in your inbox when it becomes true."
         : d.get("channel") === "email"
-          ? "Email me when this check becomes true."
-          : "Tell me in my inbox and by email when this check becomes true.",
-      watched ?? String(d.get("sql")),
-      JSON.stringify(d.get("query")),
-      JSON.stringify(d.get("options")),
-      d.get("app"),
-      d.get("note"),
+          ? "Emails you when it becomes true."
+          : "Tells you in your inbox and by email when it becomes true.",
+      watched === undefined ? undefined : `Watches for ${watched}.`,
+      ...briefly(typeof note === "string" ? [note] : []),
     ]
       .filter(Boolean)
-      .join("\n\n"),
+      .join("\n"),
   };
 }
 function skillWording(input: unknown): Wording {
   const d = fieldsOf(input);
   const editing = d.has("id");
   const visibility = editing
-    ? `Changes the live method for everyone with access to ${String(d.get("id"))}. Withdraws any pending review.`
-    : `Intended audience · ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
+    ? `Changes how it works for everyone with access to ${String(d.get("id"))}. Withdraws any pending review.`
+    : `Meant for ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
+  const said = [d.get("title"), d.get("description")].filter((each) => typeof each === "string");
   return {
     question: editing ? "Apply these skill changes?" : "Save this skill privately?",
-    allowing: [d.get("title"), d.get("description"), d.get("instructions"), visibility].join(
-      "\n\n",
-    ),
+    effect: [briefly(said).join("\n"), visibility].filter(Boolean).join("\n\n"),
   };
 }
 function shareWording(input: unknown): Wording | undefined {
@@ -96,7 +104,7 @@ function shareWording(input: unknown): Wording | undefined {
   }
   return {
     question: "Change who can use this skill?",
-    allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · No data access is granted.`,
+    effect: `${String(data.get("id"))}\n${audienceText(sharing)} · No data access is granted.`,
   };
 }
 
@@ -106,20 +114,19 @@ function shareWording(input: unknown): Wording | undefined {
  */
 function issueWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
-  const text = [fields.get("title"), fields.get("body")].filter((each) => typeof each === "string");
+  const text = [fields.get("title"), fields.get("body"), shown?.summary];
   return {
     question: "File this issue with the Dipper team?",
-    allowing: [...text, shown?.summary, "Goes to the Dipper team’s private GitHub inbox."]
-      .filter(Boolean)
-      .join("\n\n"),
+    effect: "Goes to the Dipper team’s private GitHub inbox.",
+    sends: text.filter((each) => typeof each === "string").join("\n\n"),
   };
 }
 
 /** Deleting a removed dbt model's leftover table, which can't be undone. */
 const dbtCleanupWording: Worded = (input) => ({
   question: `Delete the leftover warehouse table for ${String(fieldsOf(input).get("model"))}?`,
-  allowing:
-    "This permanently deletes the removed model’s leftover table or view. Dipper checks that nothing still reads it. No files change.",
+  effect:
+    "This deletes the removed model’s leftover table for good. Dipper first checks that nothing still reads it.",
 });
 
 /** Publishing past checks that failed on live data or couldn't run. Any other publish asks plainly. */
@@ -128,14 +135,14 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
   return Array.isArray(checks)
     ? {
         question: asking("app.publish", input, shown?.title).replace("?", " anyway?"),
-        allowing: `These saved checks failed against live data or couldn’t run: ${listed(checks.map(String))}. Takes effect straight away.`,
+        effect: `These saved checks failed against live data or couldn’t run: ${listed(checks.map(String))}. Takes effect straight away.`,
       }
     : undefined;
 };
 
 /** What a routine without AI does each time. The person's yes to it is the routine's permission. */
 const taskWording = (name: string) => (input: unknown) => {
-  const { task, schedule: _schedule, ...rest } = Object.fromEntries(fieldsOf(input));
+  const task = fieldsOf(input).get("task");
   if (!Value.Check(TaskCall, task)) {
     return undefined;
   }
@@ -144,13 +151,12 @@ const taskWording = (name: string) => (input: unknown) => {
   const each = [does.question.replace(/\?$/, "."), ...sentencesOf(does)].join(" ");
   return {
     question: asking(name, input, undefined),
-    allowing: [
+    effect: [
       timing(input),
       `Each time it runs: ${each}`,
       routineAction(task) === undefined
         ? "It changes nothing."
         : "It does exactly this, as you, and doesn’t ask again. Changing what it does asks you first.",
-      details(name, rest),
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -159,10 +165,17 @@ const taskWording = (name: string) => (input: unknown) => {
 
 const requestWording: Worded = (input) =>
   Value.Check(InboxProposal, input)
-    ? { question: `Ask ${input.to} for approval?`, allowing: proposalText(input) }
+    ? {
+        question: `Ask ${input.to} for approval?`,
+        effect: [
+          ...proposedActions(input.commands).map((action) => `- ${action}`),
+          "\nNothing runs until they allow it. It then runs with their access.",
+        ].join("\n"),
+      }
     : undefined;
 /** Every command with words of its own. Any other write gets the plain question. */
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
+  ...Object.entries(PLAIN_WORDINGS),
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
   ...Object.entries(SETTINGS_WORDINGS),
@@ -185,14 +198,14 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
     "app.remove",
     (input) => ({
       question: `Delete the app ${String(fieldsOf(input).get("app"))}?`,
-      allowing: "This removes the app. Its file stays in Git history.",
+      effect: "This removes the app. Its file stays in Git history.",
     }),
   ],
   [
     "app.folder.rename",
     (input) => ({
       question: `Rename the folder ${String(fieldsOf(input).get("folder"))} to ${String(fieldsOf(input).get("to"))}?`,
-      allowing: "Everyone sees the new name on the Apps page. Who can see each app stays the same.",
+      effect: "Everyone sees the new name on the Apps page. Who can see each app stays the same.",
     }),
   ],
   ["feedback.file", issueWording],
@@ -290,11 +303,16 @@ export const DRAFTED: ReadonlyMap<string, string> = new Map(
   DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
 );
 
+/** A name from code as words that start a sentence: "Week start" for week_start or weekStart. */
+function inWords(name: string): string {
+  const words = name.replaceAll(/[._]/g, " ").replaceAll(/([a-z])([A-Z])/g, "$1 $2");
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
+}
+
 /** What the command does, as a verb, such as "Publish" for app.publish. */
 function verbOf(name: string): string {
   const action = actionOf(name);
-  const words = action.replaceAll(/[._]/g, " ");
-  return VERBS[name] ?? VERBS[action] ?? words.charAt(0).toUpperCase() + words.slice(1);
+  return VERBS[name] ?? VERBS[action] ?? inWords(action);
 }
 
 /**
@@ -320,8 +338,8 @@ function kindAsking(name: string, kind: string, target: string): string {
 function asking(name: string, input: unknown, title: string | undefined): string {
   const { label, key } = writeTarget(name, input);
   const verb = name === "app.set" ? settingVerb(input).verb : verbOf(name);
-  if (key === "app" && title !== undefined) {
-    return `${verb} ${title}?`;
+  if (title !== undefined) {
+    return key === "app" ? `${verb} ${title}?` : `${verb} the ${label} ${title}?`;
   }
   const fields = fieldsOf(input);
   const target = fields.get(key);
@@ -334,29 +352,59 @@ function asking(name: string, input: unknown, title: string | undefined): string
 }
 
 /**
- * Other fields the question leaves out: discard counters, and the kind and the value the question's
+ * Other fields the question leaves out, such as the kind and the value the question's
  * own words already state.
  */
 const UNSHOWN: Readonly<Record<string, readonly string[]>> = {
-  "app.discard": ["version"],
-  "app.restore_version": ["replace", "version"],
-  "draft.discard": ["kind", "version"],
+  "app.restore_version": ["replace"],
+  "draft.discard": ["kind"],
   "draft.publish": ["kind"],
   "model.rename": ["kind"],
+  "term.publish": ["id"],
+  "event.publish": ["id"],
+  "hub.save": ["id"],
 };
 
-/** What else the input holds, such as `title "Weekly revenue"`, so the person sees all they allow. */
-function details(name: string, input: unknown): string {
-  const unshown = [writeTarget(name, input).key, ...(UNSHOWN[name] ?? [])];
-  if (draftPublishApproval(name, input) !== undefined) {
-    unshown.push("version");
+/** What Dipper checks the call against, which says nothing to the person. Details hold it. */
+const INTERNAL = ["version", "revision", "commit", "confirm", "grantId"];
+
+/** The value as words, or undefined when it holds more than a word or a list of them. */
+function saidValue(value: unknown): string | undefined {
+  if (value === null) {
+    return "none";
   }
+  if (Array.isArray(value)) {
+    const texts = textsOf(value);
+    return texts.length === value.length && texts.length > 0 ? listed(texts) : undefined;
+  }
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : undefined;
+}
+
+/** A setting's value in a few plain words, or undefined when it is too long or nested for that. */
+function valueInWords(value: unknown): string | undefined {
+  const said = saidValue(value);
+  return said === undefined || said.length > 80 || said.includes("\n") ? undefined : said;
+}
+
+/**
+ * What else the input holds that a glance takes in, such as "Title: Weekly revenue.". The rest is
+ * under Details with the whole call, and the words say so.
+ */
+function settingsInWords(name: string, input: unknown): string {
+  const unshown = [writeTarget(name, input).key, ...INTERNAL, ...(UNSHOWN[name] ?? [])];
   if (name === "app.set" && settingVerb(input).says) {
     unshown.push(...Object.keys(SAID_SETTINGS));
   }
   const rest = [...fieldsOf(input)].filter(([key]) => !unshown.includes(key));
-  const parts = rest.map(([key, value]) => `${key.replaceAll("_", " ")} ${JSON.stringify(value)}`);
-  return parts.length === 0 ? "" : `With ${parts.join(", ")}. `;
+  const said = rest.map(([key, value]) => ({ key: inWords(key), value: valueInWords(value) }));
+  const plain = said.filter(({ value }) => value !== undefined);
+  const long = said.filter(({ value }) => value === undefined).map(({ key }) => key.toLowerCase());
+  return [
+    ...plain.map(({ key, value }) => `${key}: ${String(value)}.`),
+    ...(long.length === 0 ? [] : [`See Details for its ${listed(long)}.`]),
+  ].join(" ");
 }
 
 function draftNamed(draft: unknown): string {
@@ -375,7 +423,7 @@ function togetherWording(drafts: readonly unknown[], summary: string | undefined
   const lines = summary ?? drafts.map((draft) => `- ${draftNamed(draft)}`).join("\n");
   return {
     question: `Publish these ${String(drafts.length)} drafts together?`,
-    allowing: `${lines}\n\nDipper publishes them in one commit, or none of them if any can't run.`,
+    effect: `${lines}\n\nDipper publishes them in one commit, or none of them if any can't run.`,
   };
 }
 
@@ -385,45 +433,47 @@ function writeWording(name: string, input: unknown, { title, summary }: WritePre
   if (together !== undefined) {
     return togetherWording(together, summary);
   }
-  const changes = summary === undefined ? "" : `${summary} `;
   return {
     question: asking(name, input, title),
-    allowing: `${changes}${details(name, input)}Takes effect straight away.`,
+    effect: [summary, settingsInWords(name, input), EFFECT].filter(Boolean).join(" "),
   };
 }
 
 /** The question Dipper asks before a write or external command. */
 export function writeQuestion(name: string, input: unknown, shown: WritePreview): Question {
-  const { question, allowing, sends } =
+  const { question, effect, details, sends } =
     wordingOf(name, input, shown) ?? writeWording(name, input, shown);
   const warehouse = name === "app.workbook.edit" ? warehouseRequests(input) : undefined;
   return {
     header: "Permission",
     ...(warehouse ? { warehouse } : {}),
-    ...(sends === undefined ? {} : { sends }),
     question,
-    options: [
-      { label: ALLOW, description: allowing },
-      { label: "Don't allow", description: "Don't run it." },
-    ],
+    effect,
+    // All that a call sends is shown in the open, so the exact call would only say it again.
+    ...(sends === undefined
+      ? { details: detailsOf(details, shown.details, exactCall(name, input)) }
+      : { sends }),
+    options: YES_OR_NO,
   };
 }
 
 /** The question Dipper asks before creating a recurring routine. */
 export function routineCreateQuestion(name: string, input: unknown): Question {
+  const prompt = fieldsOf(input).get("prompt");
   return {
     header: "Permission",
     question: `${asking(name, input, undefined)} ${timing(input)}`,
+    effect:
+      typeof prompt === "string" ? briefly([`Each time, it is asked: ${prompt}`]).join("") : "",
+    details: exactCall(name, input),
     options: [
       {
         label: CREATE_AND_TEST,
-        description: `${details(name, input)}Creates the routine, opens its conversation, and runs it now so you can verify it and grant permissions.`,
+        description:
+          "Runs it once now, so you can check it and choose what it may do without asking.",
       },
-      {
-        label: CREATE_ONLY,
-        description: "Creates the routine on its schedule without running it now.",
-      },
-      { label: "Don't allow", description: "Don't create it." },
+      { label: CREATE_ONLY, description: "Waits for its first scheduled time." },
+      { label: "Don't allow", description: "" },
     ],
   };
 }
@@ -449,13 +499,12 @@ function batchWording(asks: readonly RunAsk[]): string {
     : `Make these ${count} changes?`;
 }
 
-const EFFECT = "Takes effect straight away.";
 const AFTER = "Each takes effect straight away, one by one.";
 
-/** What a change's own question says under Allow, a sentence each, without the words all share. */
-function sentencesOf(question: Question): string[] {
-  const allowing = (question.options[0]?.description ?? "").replace(EFFECT, "").trim();
-  return allowing === "" ? [] : allowing.split(/(?<=[.!?])\s+/);
+/** What a change's own question says it does, a sentence each, without the words all share. */
+function sentencesOf({ effect = "" }: Question): string[] {
+  const said = effect.replace(EFFECT, "").trim();
+  return said === "" ? [] : said.split(/(?<=[.!?])\s+/);
 }
 
 /** Why changes asked about together can't be put to the person. */
@@ -506,7 +555,7 @@ export async function togetherQuestion(
     question: batchWording(asks),
     lines,
     after: [...shared, AFTER].join(" "),
-    none: "Run none of them.",
+    details: detailsOf(...own.map(({ details, sends }) => details ?? sends)),
   });
 }
 
@@ -519,13 +568,13 @@ export async function runQuestion(
   if ("refused" in previewed) {
     return previewed;
   }
-  const named = previewed.shown.map(
-    ({ command, input, shown }) => writeQuestion(command, input, shown).question,
+  const own = previewed.shown.map(({ command, input, shown }) =>
+    writeQuestion(command, input, shown),
   );
   return batchQuestion({
     question: batchWording(asks),
-    lines: named.map((each) => each.replace(/\?$/, "")),
+    lines: own.map(({ question }) => question.replace(/\?$/, "")),
     after: AFTER,
-    none: "Run none of them.",
+    details: detailsOf(...own.map(({ details, sends }) => details ?? sends)),
   });
 }
