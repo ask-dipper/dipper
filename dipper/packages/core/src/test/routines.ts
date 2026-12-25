@@ -32,7 +32,8 @@ type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone">
 
 /**
  * Looks for what is due, as each minute does, then moves it until it waits: once to start the turn,
- * and once more a minute later to see how it went. Gives how many started.
+ * and once more half a minute later to see how it went. The jump stays under the kernel's lease of a
+ * minute, or a second server would take a run the first is still starting. Gives how many started.
  */
 export async function dueRoutines(place: Place, runner: RoutineRunner): Promise<number> {
   if ((await runner.off()) !== undefined) {
@@ -49,7 +50,7 @@ export async function dueRoutines(place: Place, runner: RoutineRunner): Promise<
   };
   const started = await startDue({ kernel, store, timezone: place.timezone, report });
   await drain(kernel);
-  later = 60_000;
+  later = 30_000;
   await drain(kernel);
   return started.length;
 }
