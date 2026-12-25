@@ -11,6 +11,7 @@ import { Problem } from "../states/problem.tsx";
 import { useAction, type Action } from "../data/action.ts";
 import { CopyAnswer } from "./copy-answer.tsx";
 import { useFeedback } from "./feedback-tools.ts";
+import { TextArea } from "../components/text-area.tsx";
 
 const QUIET_ACTIONS = "[@media(hover:hover)]:opacity-0 hover:opacity-100 focus-within:opacity-100";
 
@@ -39,7 +40,7 @@ function FeedbackBox({ rating, action, onSend }: BoxProps): ReactNode {
         Sending shares your thumbs {rating} and this conversation with the Dipper team, who read
         them to make answers better.
       </p>
-      <textarea
+      <TextArea
         aria-label="Comment (optional)"
         placeholder={rating === "up" ? "What was good? (optional)" : "What was wrong? (optional)"}
         value={comment}
@@ -48,7 +49,7 @@ function FeedbackBox({ rating, action, onSend }: BoxProps): ReactNode {
         onChange={(event) => {
           setComment(event.target.value);
         }}
-        className="resize-none rounded-control border bg-background px-2.5 py-2 text-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="resize-none text-label"
       />
       <Problem text={problem === undefined ? undefined : "That didn’t send. Try again."} />
       <Button type="submit" size="sm" disabled={busy} className="self-end">

@@ -164,7 +164,7 @@ function PopoverBody({
 
 function triggerClass(active: boolean, emphasized: boolean): string {
   const base =
-    "flex size-6 shrink-0 items-center justify-center rounded-md outline-none transition-opacity duration-150 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none";
+    "flex size-6 shrink-0 items-center justify-center rounded-md outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none";
   if (active) {
     return cn(base, "bg-sunken text-foreground opacity-100 hover:bg-hover");
   }

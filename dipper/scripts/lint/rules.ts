@@ -94,6 +94,13 @@ export default definePlugin({
         "Literal[value=/^(date|datetime-local|time|month|week)$/]",
       "Use DayPopover (pages/data-health/day-picker.tsx) or Calendar, not a browser date picker.",
     ),
+    // A field built by hand has its own corner, padding and focus ring, and a browser's own dropdown
+    // ignores the app's design, so each kind of field is one shared component.
+    "no-hand-built-fields": forbid(
+      "JSXOpeningElement[name.name=/^(textarea|select)$/]",
+      "Use TextArea (components/text-area.tsx) for a box of text, and Choice " +
+        "(inputs/fields.tsx) or a dropdown menu for a list.",
+    ),
     // toLocaleDateString, toLocaleTimeString and a Date's toLocaleString use the time zone of
     // the machine that runs them, so a viewer elsewhere sees another day than the workspace
     // (packages/ui/AGENTS.md). A number's toLocaleString is fine, so only a new Date's is read.

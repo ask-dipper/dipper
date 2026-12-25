@@ -202,8 +202,8 @@ it on that surface so its children inherit the local value.
 
 ### Named Rules
 
-**The Tokens Only Rule.** `tokens.css` is the only file that writes a color, a type size, a corner
-or a shadow. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
+**The Tokens Only Rule.** `tokens.css` is the only file that writes a color, a type size, a corner,
+a shadow or how long a transition takes. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
 Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`, `border-line-strong`,
 `text-label`, `rounded-control`, `shadow-pop`.
 
@@ -305,7 +305,9 @@ settles.
 - **Reveal** (600ms): data arriving, once: a chart drawing in, or a KPI counting up to its value.
 
 Everything eases out, quick to start and soft to land (`cubic-bezier(0.32, 0.72, 0, 1)`), so the
-answer to a press is felt in the first frame. Nothing bounces or overshoots.
+answer to a press is felt in the first frame. Nothing bounces or overshoots. A transition is Quick
+unless it says `duration-move`, and a stylesheet reads `--theme-quick`, `--theme-move` and
+`--theme-ease`.
 
 ### Named Rules
 

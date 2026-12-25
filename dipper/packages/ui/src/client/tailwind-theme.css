@@ -33,6 +33,11 @@
   --shadow-pop: var(--theme-shadow-pop);
   --shadow-panel: var(--theme-shadow-panel);
 
+  /* Every transition is a quick one unless it says duration-move, for a change of place or size. */
+  --default-transition-duration: var(--theme-quick);
+  --default-transition-timing-function: var(--theme-ease);
+  --transition-duration-move: var(--theme-move);
+
   /* A loading line shows only once a load takes a moment, so a quick one doesn't flash
      (states/skeleton.tsx, LoadingLine). */
   --animate-late: late 150ms ease-out 400ms both;

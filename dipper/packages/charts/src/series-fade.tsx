@@ -14,5 +14,8 @@ export function useSeriesFade(dataKey: string): {
   readonly style: { readonly transition: string };
 } {
   const faded = useContext(FadedSeries).has(dataKey);
-  return { opacity: faded ? FADED_OPACITY : 1, style: { transition: "opacity 0.15s ease-in-out" } };
+  return {
+    opacity: faded ? FADED_OPACITY : 1,
+    style: { transition: "opacity var(--theme-quick) var(--theme-ease)" },
+  };
 }
