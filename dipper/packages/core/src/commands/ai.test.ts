@@ -2,7 +2,7 @@
 // workspace's AI models, and how choosing one changes dipper.config.yaml.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CHAT_OFF, routingChosen } from "../ai/settings-file.ts";
 import type { RoutineRunner } from "../routines/runner.ts";
 import { runDueRoutines } from "../routines/scheduler.ts";

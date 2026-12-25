@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { memoryLedger } from "../usage/memory.ts";

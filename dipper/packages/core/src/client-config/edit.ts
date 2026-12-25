@@ -1,10 +1,10 @@
 // How a command changes dipper.config.yaml: the rest of the file and its comments stay, and a change
 // Dipper couldn't read back is refused (concept/edit-lifecycle.md).
-import { isMap, parseDocument, type Document } from "yaml";
+import { parseDocument, type Document } from "yaml";
 import { canonical } from "../json.ts";
 import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
-import { checkClientConfig, readClientConfig, type ClientConfig } from "../context.ts";
+import { checkClientConfig, readClientConfig, type ClientConfig } from "./file.ts";
 import { CommandError } from "../errors.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 
@@ -21,21 +21,6 @@ export async function checkConfig(
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     throw new CommandError("invalid_file", `${about} ${why}`);
-  }
-}
-
-/** Removes what is at the path, if anything, and each map this leaves empty, but the top `keep`. */
-export function removeIn(doc: Document, path: readonly string[], keep = path.length - 1): void {
-  if (!doc.hasIn(path)) {
-    return;
-  }
-  doc.deleteIn(path);
-  for (let length = path.length - 1; length > keep; length -= 1) {
-    const above = doc.getIn(path.slice(0, length));
-    if (!isMap(above) || above.items.length > 0) {
-      return;
-    }
-    doc.deleteIn(path.slice(0, length));
   }
 }
 

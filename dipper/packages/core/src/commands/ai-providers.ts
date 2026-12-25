@@ -24,7 +24,7 @@ import {
 import { TYPESAFE } from "../ai-presets.ts";
 import { aiSettings, keyStatusOf, providerIdOf, roleModels, rolesOf } from "../ai/settings.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { readClientConfig, type ClientConfig } from "../context.ts";
+import { readClientConfig, type ClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { strict } from "../strict.ts";

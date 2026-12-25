@@ -18,7 +18,7 @@ import { aiSettings, findModel, keyStatusOf, knownModels, type AiConfig } from "
 import { configuredModels } from "../ai/settings-file.ts";
 import { pricedByDipper, type AiCatalog, type AiTrial } from "../ai/ai-catalog.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
 import { NOTHING, strict } from "../strict.ts";

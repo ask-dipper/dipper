@@ -6,7 +6,7 @@ import { runDueAlerts, type SchedulerParts } from "../alerts/scheduler.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { mailOf, type SendMail } from "../email.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";

@@ -5,10 +5,15 @@ import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { hostLimitUsd } from "../ai/host.ts";
 import { heldLimitUsd, onHostKey } from "../ai/host-key.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { inTurn } from "../in-turn.ts";
-import type { SummaryWriter } from "../apps/summary-writer.ts";
-import { alertsCrossed, limitCheck, type HostKeyLimits, type LimitReached } from "../usage/caps.ts";
+import {
+  alertsCrossed,
+  limitCheck,
+  type HostKeyLimits,
+  type LimitReached,
+  type UsageAlert,
+} from "../usage/caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "../usage/ledger.ts";
 
 export async function withWriter<T>(
@@ -49,7 +54,7 @@ export async function bookGeneration(
   }: {
     ctx: Context;
     ledger: UsageLedger;
-    writer: Pick<SummaryWriter, "alert">;
+    writer: { readonly alert?: (event: UsageAlert) => void };
     model: string;
   },
   kind: "summary" | "test" | "inbox",

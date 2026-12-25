@@ -2,9 +2,10 @@
 // provider's requests go (concept/models-and-usage.md#providers-and-keys). A key goes with the
 // address it was entered for, so a change of address deletes it in the same step.
 import { isMap, isSeq, type Document } from "yaml";
-import { editClientConfig, removeIn, type Around } from "../client-config/edit.ts";
+import { editClientConfig, type Around } from "../client-config/edit.ts";
+import { removeIn } from "../repo/yaml-edit.ts";
 import type { Context } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
 import { checkBaseUrl } from "../ai/base-url.ts";

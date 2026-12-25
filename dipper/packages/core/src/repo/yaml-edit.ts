@@ -1,9 +1,16 @@
 // Changes single values in a settings file and leaves the rest, comments included, as it was.
-import { type Document, isCollection, isScalar, parseDocument } from "yaml";
-import { removeIn } from "../client-config/edit.ts";
+import {
+  type Document,
+  isCollection,
+  isMap,
+  isScalar,
+  type Node,
+  parseDocument,
+  Scalar,
+  visit,
+} from "yaml";
 import { CommandError } from "../errors.ts";
 import { printYaml } from "./yaml-print.ts";
-import { quoted } from "../toolkit/client-yaml.ts";
 
 function documentOf(text: string, file: string): Document {
   const doc = parseDocument(text);
@@ -20,6 +27,37 @@ function openParents(doc: Document, path: readonly string[]): void {
     if (isScalar(parent) && parent.value === null) {
       doc.setIn(path.slice(0, end), doc.createNode({}));
     }
+  }
+}
+
+/**
+ * The block as a YAML node, its dates and times in double quotes, as client.yaml writes them, so
+ * YAML readers take them as text rather than as timestamps of their own.
+ */
+export function quoted(doc: Document, block: unknown): Node {
+  const node = doc.createNode(block);
+  visit(node, {
+    Scalar(_key, scalar) {
+      if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
+        scalar.type = Scalar.QUOTE_DOUBLE;
+      }
+    },
+  });
+  return node;
+}
+
+/** Removes what is at the path, if anything, and each map this leaves empty, but the top `keep`. */
+export function removeIn(doc: Document, path: readonly string[], keep = path.length - 1): void {
+  if (!doc.hasIn(path)) {
+    return;
+  }
+  doc.deleteIn(path);
+  for (let length = path.length - 1; length > keep; length -= 1) {
+    const above = doc.getIn(path.slice(0, length));
+    if (!isMap(above) || above.items.length > 0) {
+      return;
+    }
+    doc.deleteIn(path.slice(0, length));
   }
 }
 

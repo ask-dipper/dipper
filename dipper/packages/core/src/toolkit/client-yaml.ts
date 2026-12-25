@@ -3,8 +3,9 @@
 // Dipper Connectors publishes for it, and leaves the rest of the file, comments included, as it was.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { Document, isMap, isNode, isScalar, parseDocument, Scalar, visit, type Node } from "yaml";
+import { Document, isMap, isNode, isScalar, parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
+import { quoted } from "../repo/yaml-edit.ts";
 import type { Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 
@@ -177,22 +178,6 @@ export function withSource(
   }
   doc.setIn(path, quoted(doc, block));
   return doc.toString();
-}
-
-/**
- * The block as a YAML node, its dates and times in double quotes, as client.yaml writes them, so
- * YAML readers take them as text rather than as timestamps of their own.
- */
-export function quoted(doc: Document, block: unknown): Node {
-  const node = doc.createNode(block);
-  visit(node, {
-    Scalar(_key, scalar) {
-      if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
-        scalar.type = Scalar.QUOTE_DOUBLE;
-      }
-    },
-  });
-  return node;
 }
 
 /** The block as client.yaml holds it, under its path below sources. */

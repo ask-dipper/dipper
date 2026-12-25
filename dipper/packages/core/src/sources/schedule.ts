@@ -18,10 +18,10 @@ import {
   clientBlocks,
   type ClientBlocks,
   parseClientYaml,
-  quoted,
   type ScheduleBlock,
   sourceBlock,
 } from "../toolkit/client-yaml.ts";
+import { quoted } from "../repo/yaml-edit.ts";
 import { hasPerTableLoads, loadNameForTable, type Placement } from "../toolkit/placement.ts";
 import type { AddedSchedule } from "./schemas.ts";
 

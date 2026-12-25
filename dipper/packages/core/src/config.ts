@@ -179,6 +179,11 @@ export function serverAddresses(config: Pick<Config, "webUrl" | "publicUrl">): s
   return [...new Set([publicUrl, webUrl].filter((url) => url !== undefined))];
 }
 
+/** The address people open Dipper's pages at: the public one, or else the web server's. */
+export function pagesUrlOf(config: Config): string | undefined {
+  return serverAddresses(config)[0];
+}
+
 /** Hostnames of this machine, as URL writes them. */
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

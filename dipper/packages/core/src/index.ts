@@ -35,18 +35,14 @@ export {
   aiNetworkOf,
   decisionSettings,
   jevModel,
+  pagesUrlOf,
   readTestStack,
   serverAddresses,
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export {
-  contextFor,
-  isTimeZone,
-  pagesUrlOf,
-  readClientConfig,
-  type ContextOptions,
-} from "./context.ts";
+export { contextFor, type ContextOptions } from "./context.ts";
+export { isTimeZone, readClientConfig } from "./client-config/file.ts";
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
 export { aiKeysOf, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";

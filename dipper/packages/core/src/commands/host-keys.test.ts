@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { AiCatalog } from "../ai/ai-catalog.ts";
 import type { Context } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { aiAdmin, fakeCatalog } from "../test/ai.ts";
 import { limitMessage, type UsageAlert } from "../usage/caps.ts";
 import type { LedgerRun } from "../usage/ledger.ts";

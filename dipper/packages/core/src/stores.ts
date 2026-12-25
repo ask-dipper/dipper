@@ -22,7 +22,7 @@ import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
-import { readClientConfig } from "./context.ts";
+import { readClientConfig } from "./client-config/file.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 

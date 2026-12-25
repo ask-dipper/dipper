@@ -4,7 +4,6 @@
 import { pricedByDipper } from "./ai-catalog.ts";
 import type { Context } from "../command.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking.ts";
-import type { ClientConfig } from "../context.ts";
 import { signedIn } from "../surface.ts";
 import { RESERVED_PROVIDERS, TYPESAFE } from "../ai-presets.ts";
 import { resolveProviders, type ResolvedProvider } from "./providers.ts";
@@ -23,10 +22,17 @@ import {
   DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
   routingChosen,
+  type AiProvidersSettings,
+  type ClientModels,
 } from "./settings-file.ts";
 
 /** The parts of the client's config that are about AI. */
-export type AiConfig = Pick<ClientConfig, "models" | "aiProviders">;
+export interface AiConfig {
+  /** The in-app agent's AI models. Unset, the host names one. */
+  readonly models: ClientModels | undefined;
+  /** The AI providers admins added or gave another address, by ID. */
+  readonly aiProviders: AiProvidersSettings;
+}
 
 /** The provider half of provider/model. */
 export const providerIdOf = (model: string): string => model.slice(0, model.indexOf("/"));

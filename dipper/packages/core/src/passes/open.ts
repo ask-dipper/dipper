@@ -3,10 +3,10 @@
 // make the same passes here. Each pass runs under a lease, so a person can ask for one while a
 // timer is going, and keeps when it ran, which schedule.status reads.
 import { runAlertNow } from "../alerts/scheduler.ts";
-import type { Alert, AlertRunNow } from "../alerts/schema.ts";
+import type { Alert, AlertRunner, AlertRunNow } from "../alerts/schema.ts";
 import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { leases, type Alone } from "../schedule/lease.ts";
 import type { PassEnd, PassRecord } from "../schedule/pass-store.ts";
@@ -40,7 +40,7 @@ interface Turn {
 }
 
 /** The passes as the process that opened them uses them. */
-export interface OpenSchedule extends Schedule {
+export interface OpenSchedule extends Schedule, AlertRunner {
   /** Whether this process has what the pass needs. It may still be off, as while chat is. */
   readonly canMake: (pass: PassName) => boolean;
   /**

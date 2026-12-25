@@ -5,7 +5,7 @@ import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { mayRaiseWorkspace } from "../ai/host-key.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { needsWebServer } from "../kept.ts";

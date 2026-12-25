@@ -10,7 +10,7 @@ import { readAccessFile } from "../access/file.ts";
 import { aroundModels, checkBackup } from "./ai.ts";
 import { CONFIG_FILE, editClientConfig } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
-import { clientSettingsOf, isTimeZone, type ClientConfig } from "../context.ts";
+import { clientSettingsOf, isTimeZone, type ClientConfig } from "../client-config/file.ts";
 import { loadMeta } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
 import { homeMetricProblems } from "../home/tile.ts";

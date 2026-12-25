@@ -9,7 +9,7 @@ import { mayRaiseWorkspace, usesHostKey } from "../ai/host-key.ts";
 import { NOTHING } from "../strict.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { type Caps, ownLimit, personLimit } from "../usage/caps.ts";
-import { readClientConfig, type ClientConfig } from "../context.ts";
+import { readClientConfig, type ClientConfig } from "../client-config/file.ts";
 import { kept } from "../kept.ts";
 import { setLimits } from "../settings/limits.ts";
 import { monthIn, type PersonSpend } from "../usage/ledger.ts";

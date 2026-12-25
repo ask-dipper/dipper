@@ -33,6 +33,7 @@ import type { Feature } from "./features.ts";
 import type { SchemaUpdate } from "./tables/update.ts";
 import type { Quiet } from "./schedule/cron.ts";
 import type { Schedule } from "./schedule/passes.ts";
+import type { AlertRunner } from "./alerts/schema.ts";
 import type { Invites } from "./access/invites.ts";
 import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
@@ -200,7 +201,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   /** Runs scheduled prompts and skills in chat conversations (concept/routines.md). */
   readonly routineRunner?: RoutineRunner | undefined;
   /** The scheduled passes, for schedule.* and alert.run. Unset where nothing keeps alerts. */
-  readonly schedule?: Schedule | undefined;
+  readonly schedule?: (Schedule & AlertRunner) | undefined;
   /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
   readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
   /**

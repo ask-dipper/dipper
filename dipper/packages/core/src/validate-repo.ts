@@ -10,7 +10,7 @@ import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
 import { definitionsOf } from "./cube/definitions.ts";
 import type { Context } from "./command.ts";
-import { readClientConfig } from "./context.ts";
+import { readClientConfig } from "./client-config/file.ts";
 import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
