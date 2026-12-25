@@ -9,7 +9,7 @@ import type { CubeQuery } from "./cube/schema.ts";
 import { modelFiles, VIEWS_DIR } from "./model/model.ts";
 import { writeChecked } from "./model/publish.ts";
 import type { SqlContext } from "./model/refs.ts";
-import { filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
+import { changeFile, filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
 import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
@@ -54,7 +54,7 @@ export const Renamed = Type.Object({
   }),
   also: Type.Array(Type.String(), {
     description:
-      "What it renamed outside the repo: drafts of apps and hubs, alerts, and people's Home.",
+      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, and people's Home.",
   }),
 });
 export type Renamed = Static<typeof Renamed>;
@@ -157,11 +157,13 @@ async function resolveFiles(
 ): Promise<readonly [Rewritten, ...Rewritten[]]> {
   const [own, ...otherModel] = planned.modelFiles;
   const views = await renameViewSources(repoDir, planned.view);
-  const others = (await filesNaming(repoDir, planned.matches)).map(({ file, text }) => ({
-    file,
-    before: text,
-    text: planned.swap(text),
-  }));
+  const others = (await filesNaming(repoDir, planned.matches))
+    .map(({ file, text }) => ({
+      file,
+      before: text,
+      text: changeFile(file, text, planned.swap),
+    }))
+    .filter(({ before, text }) => text !== before);
   return [own, ...otherModel, ...views, ...others];
 }
 

@@ -35,7 +35,7 @@ export const AudienceChange = Type.Object({
   }),
   uses: Type.Array(Type.String(), {
     description:
-      "When a group loses the cube: the apps, hubs, skills, settings files, other metrics, drafts, alerts, and people's Home that use it, and show those people nothing from it after.",
+      "When a group loses the cube: the apps, hubs, skills, functions, settings files, other metrics, drafts, alerts, and people's Home that use it, and show those people nothing from it after.",
   }),
 });
 export type AudienceChange = Static<typeof AudienceChange>;
