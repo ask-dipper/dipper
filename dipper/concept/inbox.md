@@ -9,7 +9,6 @@
 - A [routine](routines.md) with news, a question or a failure opens its existing private conversation. Answering there resumes the same run. If it asks another question, the thread reopens even if you marked the first one Done. A delayed notice cannot replace a newer question or completed report. Quiet runs stay in history. When an answered run finishes quietly or waits for a background job, its question moves to Done. A new question or report brings the conversation back.
 - Each [alert](alerts.md#sending) using Inbox has one private thread. Each delivery adds a notice without asking a model. When chat is available you can follow up in that conversation. When chat is unavailable, Inbox shows the stored notices directly. The next successful delivery brings the conversation up to date without duplicating earlier notices. Alerts can reach Inbox without a model or email service.
 - A [workflow](workflows.md#a-run) opens one private thread for a run when a step asks before it changes something, or when the run fails. The thread links to the run's steps. No model writes it.
-- An [order](reordering.md) opens one private thread for each person who may agree to it, and one for whoever sent it, which says how it went and later how it turned out. No model writes them.
 - `inbox.list` lists your inbox, Done or both. With `countOnly` it returns just the unread count and an empty list. `inbox.get` reads a thread without changing it. `inbox.mark` changes your own read or Done state. Include the thread version to leave newer arrivals alone.
 
 ## Sending a message

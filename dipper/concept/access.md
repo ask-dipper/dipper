@@ -65,11 +65,11 @@ Admins and developers change `access.yaml` from Dipper, in the chat and the CLI,
 
 ### Renaming and removing a group
 
-A group's name is in more files than `access.yaml`, so renaming or removing one changes each file that names it, in one commit as the person, and its op goes in an `access.edit` of its own: `access.yaml` and its people, apps, `events.yaml`, `rules.yaml`, skills, and the access policies of the Cube model's cubes and views. A change made this way never leaves a file that names a group `access.yaml` doesn't declare. Built-in groups can't be renamed or removed.
+A group's name is in more files than `access.yaml`, so renaming or removing one changes each file that names it, in one commit as the person, and its op goes in an `access.edit` of its own: `access.yaml` and its people, apps, `events.yaml`, skills, and the access policies of the Cube model's cubes and views. A change made this way never leaves a file that names a group `access.yaml` doesn't declare. Built-in groups can't be renamed or removed.
 
 - **`group.rename`** swaps each name in place, so every other character of each file stays, comments included. The new name must be free.
 - **`group.remove`** takes the group out of every list that names it and drops each cube's access policy line for it. An app left with no group shows only to its owner and admins, as a new one does. People who saw something only through the group no longer see it.
-- **A removal that would open or close something by accident is refused.** An event or a skill only for the group, which would be left with no group, and a cube or view whose only access policy line is the group's, since a cube with no access policy is open to everyone. A policy line that names the group among others is refused too, so I change it by hand. A [rule](rules.md) that needs the group's yes stops the removal too, since it would then ask for less. The refusal says which file to change first.
+- **A removal that would open or close something by accident is refused.** An event or a skill only for the group, which would be left with no group, and a cube or view whose only access policy line is the group's, since a cube with no access policy is open to everyone. A policy line that names the group among others is refused too, so I change it by hand. The refusal says which file to change first.
 - **Drafts** keep the old name until they are published, when the usual check refuses a group `access.yaml` lacks.
 
 ### Renaming and removing a scope

@@ -12,7 +12,6 @@ import type { McpVault } from "./mcp/vault.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
 import type { WorkStore } from "./kernel/store.ts";
-import type { OrderStore } from "./orders/store.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
 
@@ -36,8 +35,6 @@ export interface CommandStores {
   readonly passes: PassStore;
   /** Work that waits, repeats or changes something, and its log (concept/work.md). */
   readonly work: WorkStore;
-  /** Orders to suppliers, with every version of each (concept/reordering.md). */
-  readonly orders: OrderStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */

@@ -62,7 +62,7 @@ const FOLDERS = [
 ] as const;
 
 /** The files at the client repo's top that can name one. */
-const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md", "orders.yaml"];
+const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md"];
 
 /** The keys a query holds its members under, for cross-join checks. */
 const QUERY_KEYS = ["measures", "dimensions", "segments"];

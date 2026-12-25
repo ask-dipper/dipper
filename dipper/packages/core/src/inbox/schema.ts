@@ -24,7 +24,7 @@ export type InboxMessage = Static<typeof InboxMessage>;
 
 const Header = {
   id: Type.String(),
-  source: Type.Enum(["routine", "alert", "workflow", "order", "message"]),
+  source: Type.Enum(["routine", "alert", "workflow", "message"]),
   subject: Type.String(),
   starter: Type.String(),
   participants: Type.Array(Type.String()),

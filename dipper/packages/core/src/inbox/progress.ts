@@ -13,13 +13,11 @@ type Standing = Pick<InboxRequest, "state"> & Partial<InboxRequest>;
 
 /** A run that asks is waiting for this answer, again if what it would do has changed. */
 function asking(request: InboxRequest, { question, person }: Run): Standing {
-  // A question that others may answer stays with whoever this thread asks.
-  const to = question?.by === undefined ? person : request.to;
   if (question === null || question.target === request.target) {
-    return { state: request.state === "changed" ? "changed" : "pending", to };
+    return { state: request.state === "changed" ? "changed" : "pending", to: person };
   }
   return {
-    ...{ to, state: "changed", description: question.words, target: question.target },
+    ...{ to: person, state: "changed", description: question.words, target: question.target },
     result: "The target changed. Review it again before allowing.",
   };
 }

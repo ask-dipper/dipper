@@ -4,8 +4,6 @@ import {
   InboxList,
   InboxPeople,
   InboxPermission,
-  OrderRow,
-  OrderView,
   QueryResult,
   RoutineView,
   WorkRun,
@@ -18,7 +16,6 @@ import {
 import Type from "typebox";
 import type { Run } from "./stack-api.ts";
 
-const Orders = Type.Object({ setUp: Type.Boolean(), orders: Type.Array(OrderRow) });
 const Id = Type.Object({ id: Type.String() });
 
 function buildInboxCommands(run: Run) {
@@ -39,19 +36,6 @@ function buildInboxCommands(run: Run) {
     workRetry: async (id: string) => run("run.retry", { run: id }, WorkRun),
     runSettle: async (id: string, happened: boolean) =>
       run("run.settle", { run: id, happened }, WorkRun),
-    workAnswer: async (id: string, seen: string, yes: boolean) =>
-      run("run.answer", { run: id, seen, yes }, WorkRun),
-    orderList: async () => run("order.list", {}, Orders),
-    orderGet: async (order: string) => run("order.get", { order }, OrderView),
-    orderSuggest: async () => run("order.suggest", {}, Type.Object({ summary: Type.String() })),
-    orderChange: async (input: {
-      readonly order: string;
-      readonly after: number;
-      readonly quantity: number;
-      readonly note: string;
-    }) => run("order.change", input, OrderView),
-    orderSend: async (order: string, version: number) =>
-      run("order.send", { order, version }, OrderView),
     inboxRemove: async (id: string, version: number) =>
       run("inbox.remove", { id, version, confirm: true }, Id),
     inboxChart: async (id: string, message: string, attachment: number, signal?: AbortSignal) =>

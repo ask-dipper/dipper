@@ -1,8 +1,6 @@
 // What a publish or a remove says in the question before it runs (concept/commands.md, "The
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
-import { orderSummary } from "./orders.ts";
-import { rulesSummary } from "./rules.ts";
 import { draftSummary } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
@@ -69,9 +67,8 @@ async function discardSummary(as: Context, input: unknown): Promise<string | und
 }
 
 /**
- * What the call does, in Dipper's own words, for one whose question says so: what a remove deletes,
- * such as a dbt snapshot's history or the changes in an app's draft, the order one sends, or the
- * rules one sets. Undefined for any other call.
+ * What the call deletes, in Dipper's own words, for a remove whose question says so, such as a
+ * dbt snapshot's history or the changes in an app's draft. Undefined for any other call.
  */
 export async function removeSummary(
   as: Context,
@@ -80,12 +77,6 @@ export async function removeSummary(
 ): Promise<string | undefined> {
   if (discardsAppDraft(name, input)) {
     return discardSummary(as, input);
-  }
-  if (name === "rules.publish") {
-    return rulesSummary(input);
-  }
-  if (name === "order.send") {
-    return orderSummary(as, input);
   }
   const snapshot = name === "dbt.snapshot.remove" ? fieldsOf(input).get("snapshot") : undefined;
   return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;

@@ -2,8 +2,7 @@
 // (concept/access.md#renaming-and-removing-a-group). A rename swaps each name in place, so every
 // other character of the file stays. A removal takes the group out of every list that names it,
 // and drops a cube's access policy line for it, and is refused where that would leave an event, a
-// skill, or a cube or view with no group at all, since none of those has a safe empty meaning, and
-// where a rule asks for its yes, since the rule would then ask for less.
+// skill, or a cube or view with no group at all, since none of those has a safe empty meaning.
 import {
   isMap,
   isPair,
@@ -23,8 +22,7 @@ import { lineEnd, printYaml } from "../repo/yaml-print.ts";
  * What a file is, which decides where in it a group is named. "scopes" is access.yaml read for a
  * scope: people's and groups' scopes, and the scope's own entry.
  */
-export type GroupFileKind =
-  "access" | "scopes" | "app" | "hub" | "events" | "skill" | "model" | "rules";
+export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "events" | "skill" | "model";
 
 /** Where each kind of file names a group, as dotted paths with * for a list's items. */
 const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
@@ -34,7 +32,6 @@ const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
   hub: [/^access\.groups\.\*$/],
   events: [/^\*\.access\.groups\.\*$/],
   skill: [/^access\.groups\.\*$/],
-  rules: [/^[\w.]+\.(?:rules\.\*\.then|otherwise)\.approve\.\*$/],
   model: [
     /^(cubes|views)\.\*\.access_policy\.\*\.group$/,
     /^(cubes|views)\.\*\.access_policy\.\*\.groups\.\*$/,
@@ -170,10 +167,6 @@ function removeFromLists(kind: GroupFileKind, text: string, group: string, file:
     return {
       refused: `${what} in ${file} is only for ${group}. Give it another group or remove it first.`,
     };
-  }
-  if (lists.length > 0 && kind === "rules") {
-    // Without it the rule would ask for less, or for nobody.
-    return { refused: `A rule in ${file} needs a yes from ${group}. Change that rule first.` };
   }
   const splices = lists.flatMap(({ seq, kept }) => listSplices(yaml, seq, kept, group));
   return { text: spliced(text, splices, at) };

@@ -3,18 +3,8 @@
 import { commandsOn } from "@dipper/core";
 import { expect, test } from "bun:test";
 
-/** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, alerts, orders, and scripts. */
-const DESCRIBED = new Set([
-  "app",
-  "hub",
-  "event",
-  "term",
-  "context",
-  "load",
-  "alert",
-  "code",
-  "order",
-]);
+/** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, alerts, and scripts. */
+const DESCRIBED = new Set(["app", "hub", "event", "term", "context", "load", "alert", "code"]);
 
 /** Additional write command groups described in DeveloperDisclosure for the developer MCP scope. */
 const DEVELOPER_DESCRIBED = new Set([

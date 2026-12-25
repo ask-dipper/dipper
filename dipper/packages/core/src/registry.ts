@@ -108,8 +108,6 @@ import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
-import { rulesGet, rulesPublish } from "./commands/rules.ts";
-import { orderCommands } from "./commands/orders.ts";
 import { workflowCommands } from "./commands/workflows.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
@@ -286,7 +284,6 @@ export const commands: readonly Command[] = [
   ...componentCommands,
   ...functionCommands({ run: async (...input) => runCommand(...input) }),
   ...workflowCommands(everyCommand),
-  ...orderCommands,
   metricList,
   ...draftKeptCommands,
   metricDraft,
@@ -331,8 +328,6 @@ export const commands: readonly Command[] = [
   eventRemove,
   contextGet,
   contextPublish,
-  rulesGet,
-  rulesPublish,
   workspaceValidate(everyCommand),
   skillList,
   skillGet,

@@ -5,18 +5,8 @@ import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
 import { again, childOf, lineOf, over, unpassed, waiting, woken } from "./moves.ts";
 import { isAsking, isOver, type Line, type Question, type Run } from "./schema.ts";
-import type { Acted, Among, Save } from "./store.ts";
-import {
-  Later,
-  Refused,
-  type Answer,
-  type Kernel,
-  type Person,
-  type Shown,
-  type Task,
-  type Verdict,
-} from "./types.ts";
-import { agreed, amongOf, needs, weigh, type Weighing } from "./weigh.ts";
+import type { Save } from "./store.ts";
+import { Later, Refused, type Answer, type Kernel, type Shown, type Task } from "./types.ts";
 
 const TRIES = 5;
 const CUT_OFF = "Dipper stopped partway.";
@@ -53,21 +43,16 @@ export function questionOf(run: Pick<Run, "id" | "person">, { words, target }: S
 async function held(
   k: Kernel,
   run: Run,
-  work: (now: Run, parent: Run | undefined, others: readonly Acted[]) => Save | undefined,
-  among?: Among,
+  work: (now: Run, parent: Run | undefined) => Save | undefined,
 ): Promise<boolean> {
   const { id, holder, parent } = run;
-  return k.store.change(
-    parent === null ? [id] : [id, parent],
-    (runs, others) => {
-      const now = runs.get(id);
-      // Someone else has it, or it was stopped while it worked. What this try found is dropped.
-      return now === undefined || now.holder !== holder
-        ? undefined
-        : work(now, parent === null ? undefined : runs.get(parent), others);
-    },
-    among,
-  );
+  return k.store.change(parent === null ? [id] : [id, parent], (runs) => {
+    const now = runs.get(id);
+    // Someone else has it, or it was stopped while it worked. What this try found is dropped.
+    return now === undefined || now.holder !== holder
+      ? undefined
+      : work(now, parent === null ? undefined : runs.get(parent));
+  });
 }
 
 interface Ending {
@@ -87,122 +72,35 @@ async function end(k: Kernel, run: Run, { result, outcome }: Ending): Promise<vo
   }));
 }
 
-/** What is read before a run is held to begin it. Looking can be slow. */
-interface Before {
-  readonly change: boolean;
-  /** What it would do now, or null when nothing can ask about it any more. */
-  readonly question: Question | null;
-  /** What to weigh it with, when it says anything of itself. */
-  readonly weighing: Weighing | undefined;
-  /** Whoever said yes, as they are now. */
-  readonly agreedBy: Person | undefined;
-}
-
-/** Whether there is nothing left to look at or weigh, since a yes covers it or it has begun. */
-const settled = (run: Run, task: Task, change: boolean): boolean =>
-  run.passed && (!change || task.act === undefined || run.acted !== null);
-
-async function weighingOf(k: Kernel, run: Run, task: Task): Promise<Weighing | undefined> {
-  const act = await task.act?.(run.input, run.person);
-  return act && { act, rules: await k.rules(run.task), now: k.now() };
-}
-
-async function before(k: Kernel, run: Run, task: Task): Promise<Before> {
-  const change = task.changes(run.input);
-  if (settled(run, task, change)) {
-    return { change, question: null, weighing: undefined, agreedBy: undefined };
-  }
-  const weighing = change ? await weighingOf(k, run, task) : undefined;
-  const asks = change || run.askedBy !== run.person;
-  return {
-    ...{ change, weighing },
-    question: asks ? questionOf(run, await task.look(run.input, run.person)) : null,
-    agreedBy: run.agreed === null ? undefined : await k.person(run.agreed),
-  };
-}
-
-/** How soon to look again when something else is changing the same thing. */
-const BUSY_MS = 2000;
-
-/** Asks what it would do, and lets go. */
-function asking(row: Run, question: Question, change: boolean, now: string): Save {
-  const { words: shown, seen, target, because } = question;
-  return {
-    put: [waiting(row, { question, yes: null, agreed: null, change, act: row.act })],
-    lines: [lineOf(row, "asked", now, { shown, seen, target, because: because ?? null })],
-  };
-}
-
-interface Weighed {
-  readonly began: boolean;
-  readonly save: Save;
-}
-
-/** What to ask, and of whom, when it still needs a yes. */
-function askFor(
-  row: Run,
-  { change, question, agreedBy }: Before,
-  verdict: Verdict | undefined,
-): Question | undefined {
-  const by = needs(row, change, verdict);
-  if (by === null || question === null || agreed(row, question, by, agreedBy)) {
-    return undefined;
-  }
-  return {
-    ...question,
-    ...(by === "own" ? {} : { by: [...by] }),
-    ...(verdict === undefined ? {} : { because: verdict.because }),
-  };
-}
-
-/** Begins it, with the line that says so the first time. */
-function begun(row: Run, change: boolean, verdict: Verdict | undefined, now: string): Weighed {
-  const first = change && (row.tries > 0 || row.memo === null);
-  const because = row.agreed ?? verdict?.because ?? null;
-  const acted = change ? (row.acted ?? now) : null;
-  return {
-    began: true,
-    save: {
-      put: [{ ...row, began: true, change, passed: true, acted }],
-      lines: first ? [lineOf(row, "began", now, { seen: row.yes, because })] : [],
-    },
-  };
-}
-
-/** A run weighed under the lock: asked about, put off, or begun. */
-function weighed(k: Kernel, run: Run, found: Before, others: readonly Acted[]): Weighed {
-  const { change, weighing } = found;
-  const row = weighing === undefined ? run : { ...run, act: weighing.act };
-  const verdict = weighing && weigh(row, weighing, others);
-  if (verdict === "busy") {
-    const put = { ...again(run, at(k, BUSY_MS), ""), error: null, tries: run.tries };
-    return { began: false, save: { put: [put], lines: [] } };
-  }
-  const asks = askFor(row, found, verdict);
-  return asks === undefined
-    ? begun(row, change, verdict, at(k))
-    : { began: false, save: asking(row, asks, change, at(k)) };
-}
-
 /**
  * Marks that it begins, or asks and lets go. From here a change may have happened, so one that is
  * cut off is not simply done again. The yes is compared where it is kept, as it begins.
  */
 async function begin(k: Kernel, run: Run, task: Task): Promise<boolean> {
-  const found = await before(k, run, task);
+  const change = task.changes(run.input);
+  const asks = !run.passed && (change || run.askedBy !== run.person);
+  // Looking can be slow, so it is done before anything is held.
+  const question = asks ? questionOf(run, await task.look(run.input, run.person)) : null;
   let began = false;
-  await held(
-    k,
-    run,
-    (row, parent, others) => {
-      const made = weighed(k, row, found, others);
-      ({ began } = made);
-      const asks = made.save.put?.some(isAsking) === true;
-      const wake = asks && parent !== undefined ? [woken(parent, at(k))] : [];
-      return { put: [...(made.save.put ?? []), ...wake], lines: made.save.lines };
-    },
-    found.weighing && amongOf(run, found.weighing),
-  );
+  await held(k, run, (row, parent) => {
+    const now = at(k);
+    if (question !== null && row.yes !== question.seen) {
+      const { words: shown, seen, target } = question;
+      return {
+        put: [
+          waiting(row, { question, yes: null, agreed: null, change }),
+          ...(parent === undefined ? [] : [woken(parent, now)]),
+        ],
+        lines: [lineOf(row, "asked", now, { shown, seen, target })],
+      };
+    }
+    began = true;
+    const first = change && (row.tries > 0 || row.memo === null);
+    return {
+      put: [{ ...row, began, change, passed: true }],
+      lines: first ? [lineOf(row, "began", now, { seen: row.yes, because: row.agreed })] : [],
+    };
+  });
   return began;
 }
 
@@ -296,9 +194,8 @@ function leftBy(k: Kernel, row: Run, error: unknown): { readonly put: Run; reado
     const said = state === "unknown" ? `${words} ${IN_DOUBT}` : words;
     // The words of a refusal are for whoever asked too.
     const outcome = error instanceof Refused ? error.logged : null;
-    const nothing = didNothing(row, error) && row.memo === null;
     return {
-      put: { ...over(row, state, now, { error: said }), acted: nothing ? null : row.acted },
+      put: over(row, state, now, { error: said }),
       line: lineOf(row, state, now, { error: said, outcome }),
     };
   }

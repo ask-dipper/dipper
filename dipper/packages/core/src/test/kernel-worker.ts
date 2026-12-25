@@ -50,10 +50,9 @@ export function crashKernel(sql: Sql): Kernel {
   return {
     store: sqlWork(sql),
     tasks: new Map(crashTasks(sql).map((task) => [task.name, task])),
-    person: async (name) => Promise.resolve({ name, admin: false, groups: [] }),
+    person: async (name) => Promise.resolve({ name, admin: false }),
     now: () => new Date(),
     leaseMs: 1500,
-    rules: async () => Promise.resolve(undefined),
     bell: newBell(),
   };
 }

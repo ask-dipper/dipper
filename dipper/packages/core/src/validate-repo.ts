@@ -1,7 +1,7 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
-// events.yaml, mcp.yaml, rules.yaml, orders.yaml, context.md, skills, functions, shared components, workflows, and the Cube model's dates.
-import { accessNames, DIPPER_GROUP, parseAccess } from "./access/access.ts";
+// events.yaml, mcp.yaml, context.md, skills, functions, shared components, workflows, and the Cube model's dates.
+import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
 import { validateHubs } from "./hubs/validate.ts";
@@ -15,8 +15,6 @@ import { loadMeta } from "./cube/client.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
-import { checkOrdersFile, ORDERS_FILE } from "./orders/file.ts";
-import { checkRulesFile, RULES_FILE } from "./rules/file.ts";
 import type { Repo } from "./repo-validation.ts";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./brand-context.ts";
 import { scopeProblems } from "./events/scope.ts";
@@ -55,8 +53,6 @@ export async function validateRepo(
     validateTerms(repo),
     validateEvents(repo, client.timezone),
     validateMcp(config.repoDir),
-    validateRules(config.repoDir, repo.groups),
-    validateOrders(config.repoDir, access),
     validateBrandContext(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
@@ -116,21 +112,6 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
   return checked === undefined
     ? []
     : [{ file: MCP_FILE, problems: "problems" in checked ? checked.problems : [] }];
-}
-
-async function validateRules(repoDir: string, groups: readonly string[]): Promise<FileReport[]> {
-  const checked = await checkRulesFile(repoDir, groups);
-  return checked === undefined
-    ? []
-    : [{ file: RULES_FILE, problems: "problems" in checked ? checked.problems : [] }];
-}
-
-async function validateOrders(repoDir: string, access: string): Promise<FileReport[]> {
-  const people = parseAccess(access).people.map(({ email }) => email);
-  const checked = await checkOrdersFile(repoDir, people);
-  return checked === undefined
-    ? []
-    : [{ file: ORDERS_FILE, problems: "problems" in checked ? checked.problems : [] }];
 }
 
 /** Warns about numbers Dipper can calculate in context.md, and about its length. */

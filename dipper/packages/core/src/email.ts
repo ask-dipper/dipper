@@ -14,17 +14,7 @@ export interface Mail {
   readonly text: string;
   /** What the email is, for the error when Postmark refuses it, such as "the sign-in email". */
   readonly what: string;
-  /** Who a reply goes to. */
-  readonly replyTo?: string;
-  readonly files?: readonly {
-    readonly name: string;
-    readonly type: string;
-    readonly text: string;
-  }[];
 }
-
-/** Postmark said no, so the email certainly didn't go. After any other failure it may have. */
-export class MailRefused extends Error {}
 
 export type SendMail = (mail: Mail) => Promise<void>;
 
@@ -33,7 +23,7 @@ export type SendMail = (mail: Mail) => Promise<void>;
  * token. Rejects when Postmark refuses an email.
  */
 export function postmarkMail(token: string, from: string): SendMail {
-  return async ({ to, subject, text, what, replyTo, files = [] }) => {
+  return async ({ to, subject, text, what }) => {
     const response = await fetch(POSTMARK_URL, {
       method: "POST",
       headers: {
@@ -47,22 +37,11 @@ export function postmarkMail(token: string, from: string): SendMail {
         Subject: subject,
         TextBody: text,
         MessageStream: "outbound",
-        ...(replyTo === undefined ? {} : { ReplyTo: replyTo }),
-        ...(files.length === 0
-          ? {}
-          : {
-              Attachments: files.map((file) => ({
-                Name: file.name,
-                ContentType: file.type,
-                Content: Buffer.from(file.text).toString("base64"),
-              })),
-            }),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {
-      const words = `Postmark didn't send ${what} (${String(response.status)}).`;
-      throw response.status < 500 ? new MailRefused(words) : new Error(words);
+      throw new Error(`Postmark didn't send ${what} (${String(response.status)}).`);
     }
   };
 }

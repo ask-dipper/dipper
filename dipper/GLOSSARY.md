@@ -36,13 +36,13 @@ _Today_: its steps run one after another, with no branches and no loops ([workfl
 One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
 _Not_: what was run, which is the task, workflow, or job
 _Avoid_: job (for one time it ran), execution
-_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines, alerts, workflows, orders, and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), and Inbox requests and routines use it. Dagster keeps the data stack's runs, which the `run.*` commands read, and alerts keep their own (#929). Only a chat's question or an Inbox request can wait for a yes (#927)
 
 **Routine**:
 A person's task or workflow with its inputs and a **trigger**: a time, a coworker's message, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, or one command, function or workflow without AI, on a time, a message, or an alert that turns true
+_Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or a message (#929)
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
@@ -349,18 +349,6 @@ _Avoid_: allow always (as a global setting), permission override
 
 **Quiet run**:
 A recurring routine run that found nothing noteworthy to report, recorded with its summary under a collapsed divider and without marking the conversation unread.
-
-## Rules and orders
-
-**Rule**:
-What the company lets happen in its name without a question, whose yes it needs, or what never may. It is about one command, and admins write it.
-_Not_: a person's access, which says what they may do at all; an approval mode, which is one person's setting for their own chat; an alert's condition
-_Avoid_: policy, guardrail, workflow approval
-
-**Order**:
-How many of one product to buy from a supplier, with the reason. Each change is a new **version**. It is open, waiting for a yes, sent, or decided against.
-_Not_: what a customer bought, which is always a "customer order" where both could be meant
-_Avoid_: purchase order, PO, replenishment
 
 ## Changes
 

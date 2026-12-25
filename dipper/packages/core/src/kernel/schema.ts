@@ -28,28 +28,8 @@ export const Question = Type.Object({
   words: Type.String({ description: "What it would do, as its person is shown it." }),
   seen: Type.String({ description: "Names exactly what was shown. A yes counts only for this." }),
   target: Type.String({ description: "The state of what it would change." }),
-  by: Type.Optional(
-    Type.Array(Type.String(), {
-      description:
-        "The groups whoever answers must be in, all of them, when it isn't its own person.",
-    }),
-  ),
-  because: Type.Optional(Type.String({ description: "The rule that asks, in words." })),
 });
 export type Question = Static<typeof Question>;
-
-/** What a change says about itself, for the company's rules and for the checks that it happens once. */
-export const Act = Type.Object({
-  /** What rules can look at, such as what it costs. They hold nobody's data. */
-  facts: Type.Record(Type.String(), Type.Union([Type.String(), Type.Number()])),
-  /** What may be done only once, ever, such as one order. */
-  once: Text,
-  /** What it changes. Two changes to the same thing never run at the same time. */
-  touches: Type.Array(Type.String()),
-  /** Whose work it is besides its person's. None of them can be the one who agrees. */
-  authors: Type.Array(Type.String()),
-});
-export type Act = Static<typeof Act>;
 
 export const Run = Type.Object({
   id: Type.String(),
@@ -74,10 +54,6 @@ export const Run = Type.Object({
   yes: Text,
   /** Who said yes, or the setting that let it go ahead unasked. */
   agreed: Text,
-  /** What it said about itself when it was last weighed. */
-  act: OrNull(Act),
-  /** When a change began that happened or may have. */
-  acted: Text,
   /** Whether it changes anything outside its own run, once that is known. */
   change: Type.Boolean(),
   /** Whether it has passed its question. It isn't asked again each time it waits. */
