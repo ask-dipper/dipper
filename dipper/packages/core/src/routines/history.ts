@@ -18,12 +18,24 @@ export const originOf = (routine: string): string => `routine:${routine}`;
 
 /** A run that is just starting says nothing yet, so a few more are read than are asked for. */
 const STARTING = 5;
+/** More times than an hourly routine is skipped in the 7 days that a run of it can wait. */
+const WAITING = 200;
 /** More than a year of runs, an hour apart. */
 const ALL = 10_000;
 
 /** What the run has kept while its turn goes on or waits, or undefined before that. */
 export const memoOf = ({ memo }: Pick<Run, "memo">): RoutineMemo | undefined =>
   Value.Check(RoutineMemo, memo) ? memo : undefined;
+
+/** The runs of these routines whose turn started and that aren't over, oldest first. */
+export async function openRuns(
+  work: WorkStore,
+  routines: readonly Pick<StoredRoutine, "id">[],
+): Promise<Run[]> {
+  const origins = routines.map(({ id }) => originOf(id));
+  const runs = await work.newest(origins, WAITING);
+  return runs.filter((run) => !isOver(run) && memoOf(run) !== undefined).toReversed();
+}
 
 type Went = Omit<RoutineRun, "at">;
 
@@ -110,12 +122,8 @@ export function withRuns(table: RoutineTable, work: WorkStore): RoutineStore {
         .slice(0, limit);
     },
     waiting: async (conversation) => {
-      const here = await table.list({ conversation });
-      const runs = await work.newest(
-        here.map(({ id }) => originOf(id)),
-        STARTING,
-      );
-      return runs.some((run) => !isOver(run) && memoOf(run)?.waiting === true);
+      const runs = await openRuns(work, await table.list({ conversation }));
+      return runs.some((run) => memoOf(run)?.waiting === true);
     },
   };
 }

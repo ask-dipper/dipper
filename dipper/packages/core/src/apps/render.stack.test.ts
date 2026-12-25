@@ -260,10 +260,20 @@ describe("a custom component's frame", () => {
   }, 30_000);
 
   it("keeps its size and pixel ratio while a PDF is made", async () => {
+    // The browser closes once it has the PDF, often before a resize that printing causes. So its code
+    // makes one as printing starts, and waits until each request is answered. The answer itself is
+    // refused, since a sandboxed frame has no origin.
     const ratios = `<script>
-      const say = (what) => { new Image().src = "/heard/" + what + devicePixelRatio; };
+      const say = (what) => {
+        const request = new XMLHttpRequest();
+        request.open("GET", "/heard/" + what + devicePixelRatio, false);
+        try { request.send(); } catch {}
+      };
       addEventListener("resize", () => say("resize"));
-      addEventListener("beforeprint", () => say("print"));
+      addEventListener("beforeprint", () => {
+        say("print");
+        dispatchEvent(new Event("resize"));
+      });
     </script>`;
     const heard: string[] = [];
     const page = withComponent({ ratios });
