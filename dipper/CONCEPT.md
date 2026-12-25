@@ -57,13 +57,13 @@ Principles:
 
 ## Concepts
 
-Everything in Dipper is made of eleven things, defined in the [glossary](GLOSSARY.md#concepts): dataset, metric, task, workflow, run, routine, connector, component, app, conversation, and context.
+Everything in Dipper is made of ten things, defined in the [glossary](GLOSSARY.md#concepts): dataset, metric, task, run, routine, connector, component, app, conversation, and context.
 
-A task is one thing Dipper can do. A workflow joins tasks. A run is one time a task, a workflow, or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
+A task is one thing Dipper can do. A run is one time a task or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
 
 Alert, skill, and function are everyday words for kinds of these. An [alert](concept/alerts.md) is a routine that sends a message when a condition turns true, a [skill](concept/skills.md) is a task written in plain English, and a [function](concept/functions.md) is a task written in Python. Until the glossary's _Today_ lines for them are gone, each works as its own page says.
 
-Two things apply to all eleven. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
+Two things apply to all ten. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
 
 ## Architecture
 
@@ -72,7 +72,7 @@ Two things apply to all eleven. **State** is every version of every item, which 
 | Surfaces | Web UI (React and Vite on a small Node server, shadcn), CLI, external MCP | Thin adapters over commands |
 | Commands | TypeScript + TypeBox | One definition of every action, including role checks |
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
-| Agent | Pi Durable | Chat, drafts, multiplayer |
+| Agent | Pi Durable | Chat, shared by everyone in it |
 | Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: nine for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
