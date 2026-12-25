@@ -38,10 +38,10 @@ prints the account, ports and address it would use, and stops there.
 - **What it makes:** an account named after the client with everything under `/srv/<client>`, its repo
   on the latest stable releases, its passwords, encrypted for this machine, and system services
   named `<client>-…`. Only root, whoever owns the checkout you ran it from, and the client's account
-  can reach its local ports.
+  can reach its local ports. With `--url`, any account can reach the web app's, which has sign-in.
 - **Backups:** `<client>-backup.timer` runs [`host backup`](#back-up-a-stack) at 1:30 AM and keeps the
   last seven copies in `/srv/<client>/.dipper/backups/daily`. They are on the same disk and leave out the lake,
-  the client's repo and the source keys, so copy all of those somewhere else.
+  the client's repo and its passwords. Copy the backups, the repo and the lake somewhere else.
 
 If it stops, fix what it names and run the same command again. It keeps what it already made. Restart the
 client later with `sudo systemctl start <client>-restart`. The steps below are for a Mac, another

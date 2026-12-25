@@ -91,7 +91,7 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
   [
     "backup",
     {
-      usage: "backup [--client <client>] [--to <folder>]",
+      usage: "backup [--client <client>] [--to <folder>] [--database -]",
       about:
         "Copy the stack's database and Dipper's data folder into a private folder, with the steps to restore them.",
       run: ["stack/client.sh", "bash", "stack/backup.sh"],

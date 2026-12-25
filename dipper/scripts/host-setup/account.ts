@@ -14,6 +14,9 @@ export interface Account {
     words?: readonly string[],
     options?: RunOptions & { readonly docker?: true },
   ) => Promise<string>;
+  /** Reads or writes a file as the account, so no link in its folders reaches a file of root's. */
+  readonly read: (path: string) => Promise<string>;
+  readonly write: (path: string, text: string, mode: number) => Promise<void>;
 }
 
 export function accountOf(machine: Machine, client: string, uid: number): Account {
@@ -22,8 +25,13 @@ export function accountOf(machine: Machine, client: string, uid: number): Accoun
     `XDG_RUNTIME_DIR=/run/user/${String(uid)}`,
     `PATH=${PATH}`,
   ];
-  return {
+  const account: Account = {
     uid,
+    read: async (path) => account.run("/", 'cat -- "$1"', [path]),
+    write: async (path, text, mode) => {
+      const line = 'cat >"$1.new" && chmod "$2" "$1.new" && mv -T "$1.new" "$1"';
+      await account.run("/", `umask 077; ${line}`, [path, mode.toString(8)], { input: text });
+    },
     run: async (cwd, line, words = [], { docker, ...options } = {}) => {
       const bash = ["/bin/bash", "-euo", "pipefail", "-c", line, "setup", ...words];
       if (docker !== true) {
@@ -44,4 +52,5 @@ export function accountOf(machine: Machine, client: string, uid: number): Accoun
       );
     },
   };
+  return account;
 }

@@ -29,6 +29,8 @@ if (typeof asked === "string") {
 if (process.platform !== "linux" || process.getuid?.() !== 0) {
   refuse("Run this with sudo, on the Linux machine that will run the client.");
 }
+// The client's containers read its repo as other accounts. Each private file sets its own mode.
+process.umask(0o022);
 const signIn = readSignIn(asked.signIn);
 // Whoever keeps this checkout looks after the machine, so they reach the client's ports too.
 const keeper = statSync(ROOT).uid;

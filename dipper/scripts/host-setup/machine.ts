@@ -1,7 +1,7 @@
 // The Linux machine `dipper host setup` changes: programs to run, as root or as the client's own
 // account, and files to write.
 import { spawn } from "node:child_process";
-import { chmod, chown, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -17,12 +17,11 @@ export interface Machine {
   readonly run: (program: string, args: readonly string[], options?: RunOptions) => Promise<string>;
   readonly exists: (path: string) => boolean;
   readonly read: (path: string) => Promise<string>;
-  /** Writes a file whole, with its folder. */
-  readonly write: (
-    path: string,
-    text: string,
-    options: { readonly mode: number; readonly uid?: number },
-  ) => Promise<void>;
+  /**
+   * Writes a file of root's whole, with its folder. Never use it in a folder the client's account
+   * can change, where a link could send it elsewhere: Account writes those.
+   */
+  readonly write: (path: string, text: string, mode: number) => Promise<void>;
   readonly say: (text: string) => void;
 }
 
@@ -53,19 +52,12 @@ async function run(
   return Buffer.concat(out).toString().trim();
 }
 
-async function write(
-  path: string,
-  text: string,
-  { mode, uid }: { readonly mode: number; readonly uid?: number },
-): Promise<void> {
+async function write(path: string, text: string, mode: number): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const next = `${path}.new`;
   await writeFile(next, text, { mode });
   // An existing file keeps its mode, and umask narrows a new one's.
   await chmod(next, mode);
-  if (uid !== undefined) {
-    await chown(next, uid, uid);
-  }
   await rename(next, path);
 }
 

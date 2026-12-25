@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { askedFrom, signInFrom, type Asked } from "./choices.ts";
-import { clientEnv, filesOf, freeOffset, placesOf, portsAt, type Choices } from "./layout.ts";
+import { clientEnv, filesOf, freeOffset, portsAt, type Choices } from "./layout.ts";
 import type { Machine } from "./machine.ts";
 import { makePasswords } from "./secrets.ts";
 import { setUp } from "./setup.ts";
@@ -87,8 +87,10 @@ describe("the files", () => {
   test("keep the client's local ports to the accounts named", () => {
     expect(text(".nft")).toContain("table inet dipper_beta_blankets {");
     expect(text(".nft")).toContain(
-      "{ 3040, 4040, 4790, 5210, 5472, 8120 } meta skuid != { 0, 1001, 1010 } reject",
+      "{ 3040, 4040, 4790, 5472, 8120 } meta skuid != { 0, 1001, 1010 } reject",
     );
+    const [served] = filesOf({ ...CHOICES, tailscale: true }, 1010, [0]);
+    expect(served?.text).toContain("8120, 5210 }");
   });
 
   test("serve the web app where the firewall and the proxy expect it", () => {
@@ -115,7 +117,10 @@ interface Call {
 }
 
 /** A machine with every tool, whose files are these, and which records what is run and written. */
-function fake(files: Readonly<Record<string, string>> = {}) {
+function fake(
+  files: Readonly<Record<string, string>> = {},
+  more: Readonly<Record<string, string>> = {},
+) {
   const calls: Call[] = [];
   const written = new Map<string, string>();
   const said: string[] = [];
@@ -123,6 +128,7 @@ function fake(files: Readonly<Record<string, string>> = {}) {
     tailscale: JSON.stringify({ Self: { DNSName: "host-01.example.ts.net." } }),
     ss: "LISTEN 0 4096 127.0.0.1:3010 0.0.0.0:*",
     ls: "gamma.json",
+    ...more,
   };
   const machine: Machine = {
     run: async (program, args, options) => {
@@ -166,7 +172,7 @@ describe("setting up", () => {
     // Port 3010 is busy, and gamma has 20.
     expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
     expect(written.size).toBe(0);
-    const looks = /^(?:which|id|ls|ss|tailscale status) /u;
+    const looks = /^(?:which|id|ls|ss|tailscale status|docker ps|docker inspect) /u;
     expect(calls.filter(({ line }) => !looks.test(line))).toEqual([]);
   });
 
@@ -210,10 +216,16 @@ describe("the credentials", () => {
     expect(lines).not.toContain(reader);
   });
 
-  test("are kept when they exist, since the databases hold them", async () => {
-    const { machine, calls } = fake({ "/etc/credstore.encrypted/beta-blankets-web": "" });
-    await makePasswords(machine, CHOICES, []);
-    expect(calls).toEqual([]);
-    expect(placesOf("beta-blankets").secrets).toBe("/run/beta-blankets");
+  test("keep their passwords on a later run, and take its sign-in settings", async () => {
+    const before = "PGPASSWORD=kept\nDIPPER_GOOGLE_CLIENT_ID=old\nDIPPER_GOOGLE_CLIENT_SECRET=old";
+    const { machine, calls } = fake(
+      { "/etc/credstore.encrypted/beta-blankets-web": "" },
+      { "systemd-creds": before },
+    );
+    await makePasswords(machine, CHOICES, before.split("\n").slice(1));
+    expect(calls.map(({ input }) => input)).toEqual([undefined]);
+    const google = ["DIPPER_GOOGLE_CLIENT_ID=new", "DIPPER_GOOGLE_CLIENT_SECRET=new"];
+    await makePasswords(machine, CHOICES, google);
+    expect(calls.at(-1)?.input).toBe(`PGPASSWORD=kept\n${google.join("\n")}\n`);
   });
 });

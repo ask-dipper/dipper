@@ -17,12 +17,12 @@ export interface Choices {
   readonly tailscale: boolean;
 }
 
-/** One file, who owns it, and who may read it. */
+/** One file, and who may read it. */
 export interface HostFile {
   readonly path: string;
   readonly text: string;
   readonly mode: number;
-  /** The client's account owns it. Left out, root does. */
+  /** The client's account owns it and writes it. Left out, root does. */
   readonly own?: true;
 }
 
@@ -42,15 +42,15 @@ export const portsAt = (offset: number): Ports => ({
 /** The port Tailscale serves a client's web app on. */
 export const tailscalePort = (offset: number): number => 8400 + offset;
 
-/**
- * The lowest offset whose ports are all free. Every tenth one leaves room to read a port as its
- * client's.
- */
+const TENS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+
+/** The first of these offsets whose ports are all free. Tens make a client's ports easy to spot. */
 export function freeOffset(
   busy: ReadonlySet<number>,
   taken: ReadonlySet<number>,
+  offsets: readonly number[] = TENS,
 ): number | undefined {
-  return [10, 20, 30, 40, 50, 60, 70, 80, 90].find(
+  return offsets.find(
     (offset) =>
       !taken.has(offset) &&
       [...Object.values(portsAt(offset)), tailscalePort(offset)].every((port) => !busy.has(port)),
@@ -152,16 +152,21 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 `;
 
-/** Every account can reach this machine's loopback ports, and Dagster's has no sign-in. */
-const firewall = ({ client, offset }: Choices, accounts: readonly number[]): string => {
+/**
+ * Every account can reach this machine's loopback ports and its containers' own addresses, and
+ * Dagster has no sign-in. The web app has one, and a proxy of yours has an account of its own.
+ */
+const firewall = ({ client, offset, tailscale }: Choices, accounts: readonly number[]): string => {
   const table = `inet dipper_${client.replaceAll("-", "_")}`;
-  const ports = Object.values(portsAt(offset)).join(", ");
+  const { web: webPort, ...others } = portsAt(offset);
+  const ports = [...Object.values(others), ...(tailscale ? [webPort] : [])].join(", ");
   return `table ${table}
 delete table ${table}
 table ${table} {
  chain local_clients {
   type filter hook output priority -110; policy accept;
   ip daddr 127.0.0.1 tcp dport { ${ports} } meta skuid != { ${accounts.join(", ")} } reject
+  oifname "br-*" tcp dport 3000 meta skuid != 0 reject
  }
 }
 `;
@@ -186,19 +191,8 @@ ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|PGPASS
 `;
 };
 
-/** How a system service runs one of Dipper's commands as the client's account, with Docker. */
-const asClient = (client: string, uid: number): string => {
-  const { checkout, repo, secrets } = placesOf(client);
-  return `Type=oneshot
-User=${client}
-SupplementaryGroups=docker
-WorkingDirectory=${checkout}/dipper
-Environment=XDG_RUNTIME_DIR=/run/user/${String(uid)} DIPPER_ENV_FILE=${secrets}/web.conf
-Environment=PATH=${PATH}
-BindReadOnlyPaths=/run/${client}-cube-config/client.conf:${repo}/.env`;
-};
-
 const restart = (client: string, uid: number): string => {
+  const { checkout, repo, secrets } = placesOf(client);
   const needs = `docker.service user@${String(uid)}.service ${client}-private.service ${client}-cube-config.service`;
   const containers = ["postgres", "transformations", "ingestion", "webserver", "daemon"]
     .map((service) => `analytics-${client}-${service}-1`)
@@ -208,9 +202,15 @@ Description=Restart ${client} from its pinned Dipper and Dipper Connectors relea
 Requires=${needs}
 After=${needs}
 [Service]
-${asClient(client, uid)}
+Type=oneshot
+User=${client}
+SupplementaryGroups=docker
 UMask=0022
-EnvironmentFile=${placesOf(client).secrets}/dagster.conf
+WorkingDirectory=${checkout}/dipper
+EnvironmentFile=${secrets}/dagster.conf
+Environment=XDG_RUNTIME_DIR=/run/user/${String(uid)} DIPPER_ENV_FILE=${secrets}/web.conf
+Environment=PATH=${PATH}
+BindReadOnlyPaths=/run/${client}-cube-config/client.conf:${repo}/.env
 Environment=DIPPER_SANDBOX_DOCKER_HOST=unix://${SANDBOX_SOCKET}
 TimeoutStartSec=40min
 ExecStart=/bin/bash -ec "pnpm client:restart ${client}"
@@ -220,22 +220,34 @@ ExecStartPost=/usr/bin/docker update --restart unless-stopped ${containers}
 
 const BACKUPS_KEPT = 7;
 
-/** Copies the client's chats, accounts and data folder each night, and keeps the last few. */
-const backup = (client: string, uid: number): string => {
-  const { home, repo } = placesOf(client);
+/**
+ * Copies the client's chats, accounts and data folder, and keeps the last few. It runs each night
+ * from files the client's account can change, so that account gets no Docker: root copies the
+ * database and hands it over.
+ */
+const backup = (client: string): string => {
+  const { home, repo, checkout, secrets } = placesOf(client);
   const folder = `${home}/.dipper/backups/daily`;
+  const postgres = `dipper-${client}-postgres-1`;
+  const dump = `/run/${client}-backup/database.dump`;
+  const env = `env -i HOME=${home} PATH=${PATH} DIPPER_ENV_FILE=${secrets}/web.conf DIPPER_CLIENT_DIR=${repo}`;
   // Each copy's folder is named by its time, so the oldest sort first.
   const prune = `cd ${folder} && ls -d 20*Z | head -n -${String(BACKUPS_KEPT)} | xargs -r rm -rf --`;
   return `[Unit]
 Description=Back up ${client}'s Dipper chats, accounts and data on this machine
-Requires=docker.service ${client}-cube-config.service
-After=docker.service ${client}-cube-config.service
+Requires=docker.service ${client}-credentials.service
+After=docker.service ${client}-credentials.service
 [Service]
-${asClient(client, uid)}
+Type=oneshot
+RuntimeDirectory=${client}-backup
+RuntimeDirectoryMode=0700
 UMask=0077
+WorkingDirectory=${checkout}/dipper
 TimeoutStartSec=1h
-ExecStart=/bin/bash -ec "pnpm dipper host backup --client ${repo} --to ${folder}"
-ExecStart=/bin/bash -ec "${prune}"
+ExecStart=/bin/bash -ec "docker exec ${postgres} pg_dump --username=dipper --dbname=dipper --format=custom >${dump}"
+ExecStart=/bin/bash -ec "docker exec -i ${postgres} pg_restore --list <${dump} >/dev/null"
+ExecStart=/bin/bash -ec "runuser -u ${client} -- ${env} stack/client.sh bash stack/backup.sh --to ${folder} --database - <${dump}"
+ExecStart=/bin/bash -ec "runuser -u ${client} -- /bin/bash -ec '${prune}'"
 `;
 };
 
@@ -265,7 +277,7 @@ WantedBy=default.target
 `;
 
 const sandboxAccess = (client: string): string => `[Service]
-ExecStartPost=/usr/bin/setfacl -m u:${client}:rw ${SANDBOX_SOCKET}
+ExecStartPost=-/usr/bin/setfacl -m u:${client}:rw ${SANDBOX_SOCKET}
 `;
 
 const connectorsEnv = ({ client, offset }: Choices): string => {
@@ -303,7 +315,7 @@ export function filesOf(
     unit(`${client}-private.service`, privatePorts(client)),
     unit(`${client}-cube-config.service`, cubeSettings(client)),
     unit(`${client}-restart.service`, restart(client, uid)),
-    unit(`${client}-backup.service`, backup(client, uid)),
+    unit(`${client}-backup.service`, backup(client)),
     unit(`${client}-backup.timer`, backupTimer(choices)),
     unit(`dipper-sandbox-docker.service.d/${client}.conf`, sandboxAccess(client)),
     { path: join(userUnits, webService), text: web(choices), mode: 0o644, own: true },

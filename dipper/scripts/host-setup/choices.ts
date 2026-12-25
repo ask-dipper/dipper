@@ -114,6 +114,7 @@ const SIGN_IN = [
   ["DIPPER_GOOGLE_CLIENT_ID", "DIPPER_GOOGLE_CLIENT_SECRET"],
   ["DIPPER_POSTMARK_TOKEN", "DIPPER_EMAIL_FROM"],
 ] as const;
+export const SIGN_IN_NAMES: readonly string[] = SIGN_IN.flat();
 
 /**
  * The sign-in lines of the file, or why they can't be used. No message holds a value. Settings
@@ -125,9 +126,8 @@ export function signInFrom(text: string): { readonly lines: readonly string[] } 
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
   const names = lines.map((line) => /^([A-Z_]+)=.+$/u.exec(line)?.[1]);
-  const known: readonly string[] = SIGN_IN.flat();
-  if (names.some((name) => name === undefined || !known.includes(name))) {
-    return `The sign-in file may hold only ${known.join(", ")}, each with a value.`;
+  if (names.some((name) => name === undefined || !SIGN_IN_NAMES.includes(name))) {
+    return `The sign-in file may hold only ${SIGN_IN_NAMES.join(", ")}, each with a value.`;
   }
   const halves = SIGN_IN.map((pair) => pair.filter((name) => names.includes(name)).length);
   return halves.includes(1) || !halves.includes(2)

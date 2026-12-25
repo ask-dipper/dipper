@@ -73,11 +73,22 @@ async function takenOffsets(machine: Machine): Promise<ReadonlySet<number>> {
   return new Set(all.map(({ offset }) => offset));
 }
 
-/** The ports something on this machine listens on. */
+/** The ports containers publish, even stopped ones, which need theirs back when they start. */
+async function containerPorts(machine: Machine): Promise<readonly number[]> {
+  const ids = (await machine.run("docker", ["ps", "--all", "--quiet"])).split("\n");
+  if (ids[0] === "") {
+    return [];
+  }
+  const format = "{{json .HostConfig.PortBindings}}";
+  const bindings = await machine.run("docker", ["inspect", "--format", format, ...ids]);
+  return [...bindings.matchAll(/"HostPort":"(\d+)"/gu)].map((match) => Number(match[1]));
+}
+
+/** The ports something on this machine listens on, or will. */
 async function busyPorts(machine: Machine): Promise<ReadonlySet<number>> {
   const listeners = await machine.run("ss", ["-Hltn"]);
   const ports = listeners.split("\n").map((line) => /:(\d+)$/u.exec(line.split(/\s+/u)[3] ?? ""));
-  return new Set(ports.map((match) => Number(match?.[1])));
+  return new Set([...ports.map((match) => Number(match?.[1])), ...(await containerPorts(machine))]);
 }
 
 const Tailnet = Type.Object({ Self: Type.Object({ DNSName: Type.String() }) });
@@ -101,12 +112,10 @@ async function newChoices(machine: Machine, asked: Asked): Promise<Choices> {
   const busy = await busyPorts(machine);
   const taken = await takenOffsets(machine);
   const wanted = asked.offset;
-  const clash =
-    wanted !== undefined && Object.values(portsAt(wanted)).some((port) => busy.has(port));
-  if (wanted !== undefined && (clash || taken.has(wanted))) {
+  const offset = freeOffset(busy, taken, wanted === undefined ? undefined : [wanted]);
+  if (offset === undefined && wanted !== undefined) {
     throw new Error(`Another program or client uses the ports of --offset ${String(wanted)}.`);
   }
-  const offset = wanted ?? freeOffset(busy, taken);
   if (offset === undefined) {
     throw new Error("No port offset is free on this machine. Give one with --offset.");
   }
@@ -137,7 +146,7 @@ async function choicesFor(machine: Machine, asked: Asked): Promise<Choices> {
 
 /** Makes the account, its folders, and lets its services run while nobody is signed in. */
 async function makeAccount(machine: Machine, client: string): Promise<Account> {
-  const { home, data, connectors, repo, checkout, userUnits } = placesOf(client);
+  const { home, connectors, repo, checkout, userUnits } = placesOf(client);
   const find = async () => machine.run("id", ["-u", client]);
   const uid = await find().catch(async () => {
     await machine.run("useradd", [
@@ -145,33 +154,27 @@ async function makeAccount(machine: Machine, client: string): Promise<Account> {
     ]);
     return find();
   });
-  const folders = [
-    home,
-    ...[`${home}/.dipper`, `${home}/.dipper/clients`, data, connectors],
-    ...[dirname(checkout), dirname(repo)],
-    ...[`${home}/.config`, `${home}/.config/systemd`, userUnits],
-  ];
-  await machine.run("install", ["-d", "-m", "0700", "-o", client, "-g", client, ...folders]);
+  await machine.run("install", ["-d", "-m", "0700", "-o", client, "-g", client, home]);
+  const account = accountOf(machine, client, Number(uid));
+  const folders = [connectors, dirname(checkout), dirname(repo), userUnits];
+  await account.run(home, 'umask 077; mkdir -p -- "$@"', folders);
   await machine.run("loginctl", ["enable-linger", client]);
-  return accountOf(machine, client, Number(uid));
+  return account;
 }
 
-/** Gives the client its own checkout, at the commit this command runs from. */
+/** Gives the client its own checkout, and moves it to the commit this command runs from. */
 async function makeCheckout(
   machine: Machine,
   { client, account, commit }: { client: string; account: Account; commit: string },
 ): Promise<void> {
   const { checkout } = placesOf(client);
   if (!machine.exists(checkout)) {
-    const clone = [
-      'rm -rf "$1.new"',
-      'git clone --quiet --no-checkout "$2" "$1.new"',
-      'git -C "$1.new" fetch --quiet origin "$3"',
-      'git -C "$1.new" checkout --quiet --detach "$3"',
-      'mv "$1.new" "$1"',
-    ];
-    await account.run(dirname(checkout), clone.join(" && "), [checkout, ORIGIN, commit]);
+    const clone =
+      'rm -rf "$1.new"; git clone --quiet --no-checkout "$2" "$1.new"; mv "$1.new" "$1"';
+    await account.run(dirname(checkout), clone, [checkout, ORIGIN]);
   }
+  const move = 'git fetch --quiet --no-tags origin "$1"; git checkout --quiet --detach "$1"';
+  await account.run(checkout, move, [commit]);
   await account.run(`${checkout}/dipper`, "pnpm install --frozen-lockfile", [], { show: true });
 }
 
@@ -195,21 +198,24 @@ async function makeRepo(
 ): Promise<{ dipper: string; connectors: string }> {
   const { client, timezone, admin, adminRole, offset } = choices;
   const { repo, checkout, webService } = placesOf(client);
-  const { uid } = account;
-  if (!machine.exists(`${repo}/client.yaml`)) {
-    const release = (await machine.read(`${checkout}/dipper/VERSION`)).trim();
+  if (!machine.exists(repo)) {
+    const release = (await account.read(`${checkout}/dipper/VERSION`)).trim();
     await fetchTag(account, checkout, `v${release}`);
+    // Made elsewhere and moved in whole, so a run that stops half way leaves nothing in the way.
+    const folder = `${dirname(repo)}/.new/${client}`;
+    await account.run(dirname(repo), 'rm -rf -- "$1"', [folder]);
     await account.run(
       `${checkout}/dipper`,
       'pnpm client:new "$1" --warehouse ducklake --timezone "$2" --admin "$3" --admin-role "$4" --offset "$5"',
-      [repo, timezone, admin, adminRole, String(offset)],
+      [folder, timezone, admin, adminRole, String(offset)],
       { show: true },
     );
+    await account.run(dirname(repo), 'mv -T -- "$1" "$2"', [folder, repo]);
   }
-  const pins = await machine.read(`${repo}/dipper.env`);
+  const pins = await account.read(`${repo}/dipper.env`);
   if (!pins.includes("\nDIPPER_WEB_SERVICE=")) {
-    const text = `${pins.trimEnd()}\n# The systemd --user service that runs the live web app.\nDIPPER_WEB_SERVICE=${webService}\n`;
-    await machine.write(`${repo}/dipper.env`, text, { mode: 0o644, uid });
+    const text = `${pins}\n# The systemd --user service that runs the live web app.\nDIPPER_WEB_SERVICE=${webService}\n`;
+    await account.write(`${repo}/dipper.env`, text, 0o644);
   }
   await account.run(
     repo,
@@ -217,22 +223,23 @@ async function makeRepo(
     [admin],
   );
   if (!machine.exists(`${repo}/.env`)) {
-    const text = clientEnv(await machine.read(`${repo}/.env.example`), choices);
-    await machine.write(`${repo}/.env`, text, { mode: 0o600, uid });
+    const text = clientEnv(await account.read(`${repo}/.env.example`), choices);
+    await account.write(`${repo}/.env`, `${text}\n`, 0o600);
   }
   return {
     dipper: valueOf(pins, "DIPPER_VERSION"),
-    connectors: valueOf(await machine.read(`${repo}/toolkit.env`), "TOOLKIT_VERSION"),
+    connectors: valueOf(await account.read(`${repo}/toolkit.env`), "TOOLKIT_VERSION"),
   };
 }
 
 async function writeFiles(
   machine: Machine,
   choices: Choices,
-  { uid, admins }: { readonly uid: number; readonly admins: readonly number[] },
+  { account, admins }: { readonly account: Account; readonly admins: readonly number[] },
 ): Promise<void> {
+  const { uid } = account;
   for (const { path, text, mode, own } of filesOf(choices, uid, [0, ...admins, uid])) {
-    await machine.write(path, text, own === true ? { mode, uid } : { mode });
+    await (own === true ? account : machine).write(path, text, mode);
   }
 }
 
@@ -240,7 +247,9 @@ async function writeFiles(
 async function turnOn(machine: Machine, client: string, account: Account): Promise<void> {
   const { home, webService } = placesOf(client);
   await machine.run("systemctl", ["daemon-reload"]);
-  await machine.run("systemctl", ["enable", "--now", ...servicesOf(client)]);
+  await machine.run("systemctl", ["enable", ...servicesOf(client)]);
+  // A restart, so a later run's changes take effect.
+  await machine.run("systemctl", ["restart", ...servicesOf(client)]);
   await machine.run("setfacl", ["-m", `u:${client}:rw`, SANDBOX_SOCKET]);
   await machine.run("systemctl", ["start", `user@${String(account.uid)}.service`]);
   await account.run(home, 'systemctl --user daemon-reload; systemctl --user enable "$1"', [
@@ -279,7 +288,7 @@ ${client} is running at ${url}. What is left:
          : `\n  2. Point your proxy or tunnel for ${url} at http://127.0.0.1:${String(portsAt(offset).web)}.`
      }
   ${tailscale ? "2" : "3"}. Sign in, and add an AI key in Settings and the sources in chat.
-  ${tailscale ? "3" : "4"}. Copy backups off this machine. Setup backs up chats, accounts and Dipper's data each night to\n     ${placesOf(client).home}/.dipper/backups/daily, and leaves out the lake and the source keys.`;
+  ${tailscale ? "3" : "4"}. Copy backups off this machine. Setup backs up chats, accounts and Dipper's data each night to\n     ${placesOf(client).home}/.dipper/backups/daily, and leaves out the lake,\n     the client's repo and its passwords.`;
 
 /** Sets the client up, or with --dry-run says what it would do. */
 export async function setUp(
@@ -304,7 +313,7 @@ export async function setUp(
     machine.say(`\n== ${text}`);
   };
   // First, so a run that stops half way is known to be setup's own.
-  await machine.write(registry, `${JSON.stringify(choices, null, 2)}\n`, { mode: 0o600 });
+  await machine.write(registry, `${JSON.stringify(choices, null, 2)}\n`, 0o600);
   step("Account and folders");
   const account = await makeAccount(machine, client);
   step("Dipper's checkout");
@@ -321,7 +330,7 @@ export async function setUp(
   const image = `analytics-ingestion:${pins.connectors}`;
   await makeSourceKey(machine, client, { uid: account.uid, image });
   step("Services");
-  await writeFiles(machine, choices, { uid: account.uid, admins });
+  await writeFiles(machine, choices, { account, admins });
   await turnOn(machine, client, account);
   step(`First start, which takes several minutes (journalctl -fu ${client}-restart)`);
   await start(machine, choices);

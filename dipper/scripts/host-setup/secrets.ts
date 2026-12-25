@@ -9,6 +9,7 @@ import {
   type Choices,
   type Secret,
 } from "./layout.ts";
+import { SIGN_IN_NAMES } from "./choices.ts";
 import type { Machine } from "./machine.ts";
 
 const random = (): string => randomBytes(32).toString("hex");
@@ -20,9 +21,24 @@ async function keep(machine: Machine, client: string, secret: Secret, text: stri
   });
 }
 
+/** A later run's sign-in settings replace the first's. The passwords stay: databases hold them. */
+async function updateSignIn(
+  machine: Machine,
+  client: string,
+  signIn: readonly string[],
+): Promise<void> {
+  const args = ["decrypt", `--name=${client}-web`, credentialPath(client, "web"), "-"];
+  const before = (await machine.run("systemd-creds", args)).trim().split("\n");
+  const own = before.filter((line) => !SIGN_IN_NAMES.includes(line.split("=")[0] ?? ""));
+  const after = [...own, ...signIn];
+  if (after.join("\n") !== before.join("\n")) {
+    await keep(machine, client, "web", `${after.join("\n")}\n`);
+  }
+}
+
 /**
  * The passwords and sign-in settings. The web app's credential is written last, so having it means
- * having them all, and a later run makes no new ones: the databases keep the first.
+ * having them all.
  */
 export async function makePasswords(
   machine: Machine,
@@ -30,6 +46,7 @@ export async function makePasswords(
   signIn: readonly string[],
 ): Promise<void> {
   if (machine.exists(credentialPath(client, "web"))) {
+    await updateSignIn(machine, client, signIn);
     return;
   }
   await machine.run("install", ["-d", "-m", "0700", CREDENTIALS]);
@@ -51,7 +68,8 @@ const TOOL = "analytics_ingestion.kit.prepare_settings";
 
 /**
  * The key pair source keys are encrypted with (connectors/docs/encrypted-source-settings.md). Dipper
- * gets the public half, which is put in place last, and ingestion alone the private one.
+ * gets the public half and ingestion alone the private one. The folder is made whole beside the
+ * client's, then moved in, so root writes nothing through a folder the client's account can change.
  */
 export async function makeSourceKey(
   machine: Machine,
@@ -64,6 +82,8 @@ export async function makeSourceKey(
     return;
   }
   const work = await machine.run("mktemp", ["-d", "-p", "/run", "dipper-setup.XXXXXXXX"]);
+  // Beside the client's folder, so one rename puts the finished folder in place.
+  const ready = await machine.run("mktemp", ["-d", "-p", "/srv", ".dipper-setup.XXXXXXXX"]);
   const container = String(CONTAINER_USER);
   const tool = async (mounts: readonly string[], ...args: readonly string[]) =>
     machine.run("docker", [
@@ -94,10 +114,12 @@ export async function makeSourceKey(
     ]);
     // New files take the folder's group, which is how ingestion reads the keys Dipper saves.
     const shared = ["-o", String(uid), "-g", container];
-    await machine.run("install", ["-d", "-m", "2750", ...shared, settings]);
+    const folder = `${ready}/source-settings`;
+    await machine.run("install", ["-d", "-m", "2750", ...shared, folder]);
     const made = `${work}/next/source-settings.pub`;
-    await machine.run("install", ["-m", "0640", ...shared, made, publicKey]);
+    await machine.run("install", ["-m", "0640", ...shared, made, `${folder}/source-settings.pub`]);
+    await machine.run("mv", ["-T", folder, settings]);
   } finally {
-    await machine.run("rm", ["-rf", work]);
+    await machine.run("rm", ["-rf", work, ready]);
   }
 }
