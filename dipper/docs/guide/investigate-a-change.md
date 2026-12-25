@@ -60,6 +60,20 @@ Ask Dipper to keep it: “Save that as a function we can all run.” Dipper writ
 
 Ask “Which functions can I run?” to see yours beside the nine that come with Dipper.
 
+## Read from another tool
+
+A saved function can read straight from another tool’s API, such as today’s spend from your
+ad platform, when no load brings that data in yet.
+
+1. A developer or an admin adds the tool under **Outside APIs** in **Settings → AI and API
+   keys**, with a read-only key.
+2. Ask Dipper for the function: “Save a function that gets this week’s spend for each
+   campaign from the ads API.” Dipper adds the key as each request goes out. The function and
+   the chat never see it.
+3. A developer or an admin publishes the function, and then anyone who can run it can ask for it.
+
+A key added here only reads. Dipper refuses any request meant to change something in the tool.
+
 ## Turning a finding into a dashboard chart
 
 If you say “Show that as a chart,” Dipper charts the rows it already calculated

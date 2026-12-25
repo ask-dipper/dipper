@@ -159,12 +159,20 @@ interface FieldProps {
   readonly label: string;
   readonly value: string;
   readonly placeholder: string;
-  readonly hint?: string;
+  readonly hint?: string | undefined;
   readonly maxLength?: number;
   readonly onChange: (value: string) => void;
 }
 
-function Field({ label, value, placeholder, hint, maxLength, onChange }: FieldProps): ReactNode {
+/** A labelled text field, with a line under it that says what the value means. */
+export function Field({
+  label,
+  value,
+  placeholder,
+  hint,
+  maxLength,
+  onChange,
+}: FieldProps): ReactNode {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">

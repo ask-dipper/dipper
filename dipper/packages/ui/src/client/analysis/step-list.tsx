@@ -124,8 +124,9 @@ export function StepList(): ReactNode {
           <HandEdits edit={send}>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <p className="text-label text-fg-2">
-                Steps run only when you run them, and only you see what they return. Numbers from
-                warehouse tables and Python aren’t checked like your metrics.
+                {runs === undefined
+                  ? "This is what the last run returned. Numbers from warehouse tables and Python aren’t checked like your metrics."
+                  : "Steps run only when you run them. Once you publish, others see what your last run returned, without the code, and only the columns you pick."}
               </p>
               <Problem text={stopped} />
               <Steps steps={steps} runs={runs} send={send} />

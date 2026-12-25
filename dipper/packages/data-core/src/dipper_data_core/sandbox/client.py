@@ -2,7 +2,8 @@
 
 `dipper.call` runs a command as the person who asked, with their role and groups, and
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
-rows in the run's result, where they stay governed. `dipper.function` returns a saved function, or
+rows in the run's result, where they stay governed. `dipper.http` reads an outside API through a
+connection, in a saved function alone (outside.py). `dipper.function` returns a saved function, or
 one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
 answer: text, and at most one table, which the chat shows labeled Not governed.
 """
@@ -14,9 +15,10 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from dipper_data_core.functions.library import function
+from dipper_data_core.sandbox.outside import Http
 from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
 
-__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "query"]
+__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "http", "query"]
 
 
 class CommandFailedError(Exception):
@@ -74,6 +76,15 @@ def call(command: str, command_input: Mapping[str, JsonValue] | None = None) -> 
     result says it was asked, and Dipper asks the person about it after the run.
     """
     return _send(Call(call=command, input=dict(command_input or {})))
+
+
+def http(connection: str) -> Http:
+    """An outside API to read, by the ID of a connection that connection.list gives.
+
+    Dipper adds the key and refuses anything that could make a change. It works only in a saved
+    function, run with function.run.
+    """
+    return Http(connection, call)
 
 
 def _send(message: Call) -> JsonValue:

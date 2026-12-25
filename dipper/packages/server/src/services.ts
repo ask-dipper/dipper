@@ -3,6 +3,7 @@
 // ones, whether it came from the web app, the CLI over HTTP, the chat, or /mcp, so a command never
 // works on one of them alone (concept/commands.md). A new service is one more line here.
 import {
+  openConnections,
   proxyWebReader,
   storeMigration,
   type Config,
@@ -42,13 +43,15 @@ function reportDraft(error: unknown): void {
 
 /** The services of this server, for the web app, the CLI, the chat, and /mcp alike. */
 export function servicesFor(
-  config: Pick<Config, "outboundProxyUrl" | "auth"> & Partial<Pick<Config, "repoDir">>,
+  config: Pick<Config, "outboundProxyUrl" | "auth" | "publicUrl" | "webUrl"> &
+    Partial<Pick<Config, "repoDir">>,
   { stores, mcp, signIn, agent, schedule, capture }: ServiceParts,
 ): Services {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
   const { outboundProxyUrl } = config;
   const web = outboundProxyUrl === undefined ? undefined : proxyWebReader(outboundProxyUrl);
+  const connections = openConnections(config, stores.keychain);
   const migrateStores = storeMigration(config, reportStores);
   return async () => ({
     ...(await agent()),
@@ -61,6 +64,7 @@ export function servicesFor(
     heldAnswers,
     feedback: stores.feedback,
     mcp,
+    connections,
     web,
     capture,
     code: codeTools,

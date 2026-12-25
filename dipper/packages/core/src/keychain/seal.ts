@@ -1,25 +1,26 @@
-// Seals what the vault keeps, so a copy of the database alone holds no usable key or sign-in
-// (concept/mcp-servers.md#sign-ins-and-keys).
+// Seals what the keychain keeps, so a copy of the database alone holds no usable key or sign-in
+// (concept/connections.md#the-keychain).
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
-import type { VaultRow } from "./vault.ts";
+import type { KeychainRow } from "./store.ts";
 
+/** Made when the keychain held only MCP servers' keys. Another name would open none of them. */
 const KEY_DOMAIN = "dipper:mcp-credentials:v1";
 const CIPHER = "aes-256-gcm";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 export interface Seal {
-  readonly seal: (row: VaultRow, text: string) => string;
+  readonly seal: (row: KeychainRow, text: string) => string;
   /** The text, or undefined when another key sealed it, or it was sealed for another row. */
-  readonly open: (row: VaultRow, sealed: string) => string | undefined;
+  readonly open: (row: KeychainRow, sealed: string) => string | undefined;
 }
 
 /** What the text is sealed to, so a row copied over another person's opens as nothing. */
-const boundTo = ({ server, owner, kind }: VaultRow): Buffer =>
+const boundTo = ({ server, owner, kind }: KeychainRow): Buffer =>
   Buffer.from(JSON.stringify([server, owner, kind]));
 
 /**
- * Seals with a key made from Dipper's sign-in secret. Without one there is no sign-in and the vault
+ * Seals with a key made from Dipper's sign-in secret. Without one there is no sign-in and the keychain
  * is in memory, so a key made up now lasts as long as what it seals.
  */
 export function sealWith(secret: string | undefined): Seal {

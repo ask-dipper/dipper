@@ -2,7 +2,7 @@ import Type from "typebox";
 import type { Person } from "../access/access.ts";
 import { publishedView } from "../apps/workbook/state.ts";
 import { findApp } from "../apps/files.ts";
-import { appCan } from "../apps/permissions.ts";
+import { appCan, withCodeFor } from "../apps/permissions.ts";
 import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "@dipper/contracts";
 import { listSummaries } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
@@ -38,7 +38,7 @@ export const appList = defineCommand({
  */
 function opened(app: App, person: Person, draft: DraftInfo | undefined): OpenedApp {
   const can = appCan(app, person);
-  const { archived, ...live } = app;
+  const { archived, ...live } = withCodeFor(app, person);
   if (archived !== undefined) {
     return { id: app.id, title: app.title, archived, can };
   }

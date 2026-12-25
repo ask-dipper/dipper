@@ -1,6 +1,7 @@
 // Checks on an app's function datasets (concept/datasets.md#function-datasets): what the app's file
 // alone says, and before it is published, whether its functions are there and take what it gives.
 import {
+  isDerived,
   isUngoverned,
   kpi,
   type App,
@@ -21,10 +22,12 @@ const LIVE = new Set(["custom", "driver_tree", "dynamic_summary"]);
 /** What an app may hold only as an analysis, or not as one (concept/analyses.md#steps). */
 export function analysisProblems(app: App, components: readonly Component[]): string[] {
   if (app.analysis !== true) {
-    return Object.entries(app.datasets ?? {}).flatMap(([name, { source }]) =>
-      source === "python" || source === "warehouse"
-        ? [`Dataset ${name} has source: ${source}, which only an analysis can have.`]
-        : [],
+    return Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) =>
+      dataset.source === "python" || dataset.source === "warehouse"
+        ? [`Dataset ${name} has source: ${dataset.source}, which only an analysis can have.`]
+        : isDerived(dataset) && dataset.shared !== undefined
+          ? [`Dataset ${name} has shared, which only an analysis's step takes.`]
+          : [],
     );
   }
   const whole = [
@@ -108,4 +111,4 @@ export async function publishedFunctionProblems(app: App, repoDir: string): Prom
 }
 
 export const readsForItself = (name: string, used: string): string =>
-  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;
+  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query, dipper.http or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;

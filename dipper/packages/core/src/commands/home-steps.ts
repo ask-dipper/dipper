@@ -77,7 +77,7 @@ const CHECKS: Readonly<Record<HomeStepId, Check>> = {
     homeDesks === undefined ? undefined : (await homeDesks.get(STARTER)) !== undefined,
   ask: async ({ conversations, person }) => some(conversations?.list(person.email)),
   pin: async (context) => some(context.homeDesks && pinsShown(context)),
-  // Only someone signed in learns of their connected apps, as in connection.list.
+  // Only someone signed in learns of their connected apps, as in connected_app.list.
   connect: async ({ accounts, person, surface }) =>
     signedIn(surface) ? some(accounts?.connections(person.email)) : undefined,
   alert: async (context) => some(context.alerts?.list(personOf(context))),

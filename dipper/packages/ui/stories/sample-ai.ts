@@ -9,6 +9,7 @@ import type {
   AiProvider,
   AiProviderInput,
   AiSettings,
+  ConnectionList,
   KeyForm,
   KeyStatus,
   SourceKey,
@@ -513,6 +514,50 @@ function sourceReplies(first: SourceKeyList): Partial<Api> {
   };
 }
 
+const MAIL: ConnectionList["connections"][number] = {
+  id: "klaviyo",
+  title: "Klaviyo",
+  url: "https://a.klaviyo.com/api",
+  header: "Authorization: Klaviyo-API-Key {key}",
+  reads: ["/campaign-values-reports"],
+  savedBy: "maya@acme.com",
+  savedAt: "2026-11-03T15:20:00.000Z",
+  usedBy: ["workspace.campaign_results"],
+};
+
+/** The outside APIs functions read, one of which has to be saved again. */
+export const APIS: ConnectionList = {
+  connections: [MAIL],
+  unreadable: ["gorgias"],
+  canSave: true,
+};
+
+type ApiCalls = Pick<Api, "listApis" | "saveApi" | "removeApi">;
+
+function sampleApis(): ApiCalls {
+  let list = APIS;
+  const drop = (id: string): void => {
+    list = {
+      ...list,
+      connections: list.connections.filter((each) => each.id !== id),
+      unreadable: list.unreadable.filter((each) => each !== id),
+    };
+  };
+  return {
+    listApis: async () => Promise.resolve(list),
+    saveApi: async ({ connection: id, title, url, header, reads }) => {
+      drop(id);
+      const saved = { ...MAIL, id, title, url, header, reads: [...reads], usedBy: [] };
+      list = { ...list, connections: [...list.connections, saved] };
+      return Promise.resolve();
+    },
+    removeApi: async (id) => {
+      drop(id);
+      return Promise.resolve();
+    },
+  };
+}
+
 /**
  * An Api whose AI settings, limits, and connection keys change as the page changes them. The key
  * "wrong" is refused, and one for Acme's gateway can't be checked.
@@ -527,5 +572,6 @@ export function sampleAi(
     ...aiReplies(settings),
     ...usageReplies(usage),
     ...sourceReplies(sources),
+    ...sampleApis(),
   };
 }

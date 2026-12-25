@@ -118,7 +118,6 @@ test("a developer keeps an answer as an analysis and runs it again from its page
       .waitFor({ timeout: 30_000 });
   }
   await step("typical_wait").getByRole("cell", { name: "refund" }).waitFor();
-  expect(await page.getByRole("button", { name: /^Publish/ }).count()).toBe(0);
 
   // Python stays as it ran until the step it reads runs again.
   const code = step("returns_by_week").getByRole("textbox", { name: "Code of returns_by_week" });
@@ -153,5 +152,27 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   await added.waitFor({ timeout: 30_000 });
   const last = await step("typical_wait").boundingBox();
   expect((await added.boundingBox())?.y).toBeGreaterThan(last?.y ?? Infinity);
+
+  await page.getByRole("button", { name: "Run all", disabled: false }).waitFor();
+
+  // Others see its rows without the code, and only the columns picked for them.
+  const others = step("by_outcome").getByRole("group", { name: /others see$/ });
+  await others.getByRole("button", { name: "outcome" }).click();
+  await others.getByRole("button", { name: "outcome", pressed: true }).waitFor();
+  await page.getByRole("button", { name: /^Publish/ }).click();
+  await page.getByRole("complementary", { name: "Draft" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Edit", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Settings for How do returns end?" }).click();
+  await page.getByRole("menuitem", { name: /Visibility/ }).click();
+  const sees = page.getByRole("dialog", { name: "Who sees How do returns end?" });
+  await sees.getByRole("radio", { name: /^Workspace/ }).click();
+  await sees.getByRole("button", { name: "Save" }).click();
+  await sees.waitFor({ state: "detached" });
+  await browser.signInAs("sam@acme.com");
+  await browser.goto(`/apps/${app}`);
+  await step("typical_wait").getByRole("cell", { name: "[hidden]" }).first().waitFor();
+  await step("by_outcome").getByText("Restricted").waitFor();
+  expect(await page.getByRole("textbox", { name: /^Code of/ }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: /^(Run|Edit|Publish)/ }).count()).toBe(0);
   expect(browser.errors).toEqual([]);
 }, 180_000);

@@ -33,7 +33,7 @@ import {
 import type { McpRecords, SecretRecord } from "./records.ts";
 import type { McpPage, McpSaved, McpStatus } from "./schema.ts";
 import { signInFetch } from "./sign-in-fetch.ts";
-import { WORKSPACE } from "./vault.ts";
+import { WORKSPACE } from "../keychain/store.ts";
 
 const LIST_TIMEOUT_MS = 30_000;
 const CALL_TIMEOUT_MS = 60_000;

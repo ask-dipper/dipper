@@ -82,6 +82,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
+    connection:
+      "List the outside APIs that functions can read, and save or remove the key for one.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
       "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
@@ -103,7 +105,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     access: "Read people, roles, and groups.",
     person: "Change your own name.",
     token: "Make, list, and revoke personal API tokens.",
-    connection: "List and disconnect the apps that act as you, such as Claude.",
+    connected_app: "List and disconnect the apps that act as you, such as Claude.",
     session: "List where you are signed in, and sign a browser or CLI out.",
     ai: "Read and choose the AI models the workspace uses, and manage their providers.",
     usage: "Read this month's AI model spend, set where it stops, and see how much Dipper is used.",

@@ -463,9 +463,9 @@ function tokenCommands(run: Run) {
 function accountCommands(run: Run) {
   return {
     listConnections: async (everyone: boolean): Promise<ConnectionInfo[]> =>
-      run("connection.list", { everyone }, Type.Array(ConnectionInfo)),
+      run("connected_app.list", { everyone }, Type.Array(ConnectionInfo)),
     revokeConnection: async (id: string): Promise<void> => {
-      await run("connection.revoke", { id }, RevokedAccess);
+      await run("connected_app.revoke", { id }, RevokedAccess);
     },
     listSessions: async (everyone: boolean): Promise<SessionInfo[]> =>
       run("session.list", { everyone }, Type.Array(SessionInfo)),

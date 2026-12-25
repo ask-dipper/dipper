@@ -1,6 +1,14 @@
 // One step of an analysis (concept/analyses.md): what it runs, when it last ran for this person,
 // and the components that show its rows. The person changes each in place.
-import { isDerived, isPython, type Component } from "@dipper/core/browser";
+import {
+  boundOf,
+  HIDDEN,
+  HIDDEN_CODE,
+  isDerived,
+  isPython,
+  readsDataset,
+  type Component,
+} from "@dipper/core/browser";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -13,6 +21,8 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { CARD } from "../components/card-style.ts";
 import { ROW_HEIGHT } from "../components/data-table.tsx";
 import { CardMenu } from "../components/edit/menu.tsx";
+import { useReportDrawn } from "../data/ready.tsx";
+import { TileRestricted } from "../states/tile-states.tsx";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { Segmented, TOGGLE } from "../components/segmented.tsx";
 import { counted } from "../data/format.ts";
@@ -31,6 +41,7 @@ import {
   SHAPES,
   showAs,
   toggleRead,
+  toggleShared,
   type Shape,
 } from "./step-edits.ts";
 import { codeOf, isAdded, kindOf, type Step } from "./steps.ts";
@@ -113,6 +124,41 @@ function Reads({ step, runs }: { readonly step: DataStep; readonly runs: Runs })
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** The step's columns, each a button that shows it to the people the analysis is shared with. */
+function Shares({ step, runs }: { readonly step: DataStep; readonly runs: Runs }): ReactNode {
+  const { name, dataset } = step;
+  const columns = loadedValue(useDataset(name))?.columns ?? [];
+  if (!isDerived(dataset) || columns.length === 0) {
+    return null;
+  }
+  return (
+    <div role="group" aria-label={`Columns of ${name} others see`} className="flex flex-wrap gap-1">
+      <span
+        className="self-center pr-1 text-caption text-fg-2"
+        title="Once this is published. The rest show [hidden]."
+      >
+        Others see
+      </span>
+      {columns.map((column) => (
+        <button
+          key={column.name}
+          type="button"
+          aria-pressed={dataset.shared?.includes(column.name) === true}
+          className={`${TOGGLE} font-mono text-caption`}
+          onClick={() => {
+            const op = toggleShared(name, dataset, column.name);
+            if (op !== undefined) {
+              void runs.edit(op);
+            }
+          }}
+        >
+          {column.name}
+        </button>
+      ))}
     </div>
   );
 }
@@ -202,6 +248,22 @@ function useHeight({ type, at }: Component, step: string): number {
     : Math.min(height, (rows + 1) * (ROW_HEIGHT + 1) + UNDER_ROWS);
 }
 
+/** Whether a chart or a number draws a column kept from the person, and so would look like none. */
+function useHidden(component: Component, step: string): boolean {
+  const result = loadedValue(useDataset(step));
+  if (result === undefined || component.type === "table" || !readsDataset(component)) {
+    return false;
+  }
+  const shown = boundOf(component).shown(result.columns);
+  return result.current.rows.some((row) => shown.some((name) => row[name] === HIDDEN));
+}
+
+/** In place of a component the person can't be shown. */
+function Hidden({ id }: { readonly id: string }): ReactNode {
+  useReportDrawn(id, true);
+  return <TileRestricted />;
+}
+
 /** One component at its own height, under its title. The step's card is its frame. */
 function Shown({
   component,
@@ -212,13 +274,14 @@ function Shown({
 }): ReactNode {
   const { id, title } = component;
   const height = useHeight(component, step);
+  const hidden = useHidden(component, step);
   const drawn = (
     <div className="flex min-w-0 flex-col gap-2">
       {title === undefined ? null : (
         <h3 className="text-body font-medium wrap-anywhere text-fg-2">{title}</h3>
       )}
       <div style={{ height: px(height) }}>
-        <ComponentView component={component} />
+        {hidden ? <Hidden id={id} /> : <ComponentView component={component} />}
       </div>
     </div>
   );
@@ -234,27 +297,33 @@ function Shown({
   );
 }
 
-function Header({
-  step,
-  runs,
-  open,
-  onOpen,
-}: StepProps & { readonly open: boolean; readonly onOpen: () => void }): ReactNode {
+interface HeaderProps extends StepProps {
+  /** Whether the step shows what it runs. Undefined for someone who may not see that. */
+  readonly open: boolean | undefined;
+  readonly onOpen: () => void;
+}
+
+function Header({ step, runs, open, onOpen }: HeaderProps): ReactNode {
   const { name, dataset } = step;
   const status = useStatus(name);
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
+  const Chevron = open === true ? ChevronDownIcon : ChevronRightIcon;
+  const label = <span className="truncate font-mono font-medium">{name}</span>;
   return (
     <header className="group/header flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-label">
-      <button
-        type="button"
-        aria-expanded={open}
-        title={open ? "Hide what it runs" : "Show what it runs"}
-        onClick={onOpen}
-        className="flex min-w-0 items-center gap-1.5 rounded-control hover:text-foreground"
-      >
-        <Chevron aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-        <span className="truncate font-mono font-medium">{name}</span>
-      </button>
+      {open === undefined ? (
+        label
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          title={open ? "Hide what it runs" : "Show what it runs"}
+          onClick={onOpen}
+          className="flex min-w-0 items-center gap-1.5 rounded-control hover:text-foreground"
+        >
+          <Chevron aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
+          {label}
+        </button>
+      )}
       <span className="text-fg-2">{kindOf(dataset)}</span>
       <span className="ml-auto text-caption text-fg-2">{status.text}</span>
       {runs === undefined ? null : (
@@ -285,9 +354,10 @@ interface StepCardProps {
 
 export function StepCard({ step, steps }: StepCardProps): ReactNode {
   const { name, components } = step;
-  const [open, setOpen] = useState(true);
+  const [unfolded, setOpen] = useState(true);
   const { ran } = useStatus(name);
   const runs = useRuns();
+  const open = codeOf(step.dataset).text === HIDDEN_CODE ? undefined : unfolded;
   return (
     <section aria-label={name} className={`flex min-w-0 flex-col gap-3 p-4 ${CARD}`}>
       <Header
@@ -295,10 +365,10 @@ export function StepCard({ step, steps }: StepCardProps): ReactNode {
         runs={runs}
         open={open}
         onOpen={() => {
-          setOpen(!open);
+          setOpen(!unfolded);
         }}
       />
-      {open ? <Code step={step} runs={runs} /> : null}
+      {open === true ? <Code step={step} runs={runs} /> : null}
       <Problem
         text={runs?.problem?.step === name ? runs.problem.text : undefined}
         className="whitespace-pre-wrap"
@@ -309,6 +379,7 @@ export function StepCard({ step, steps }: StepCardProps): ReactNode {
           {components.map((component) => (
             <Shown key={component.id} component={component} step={name} />
           ))}
+          {runs === undefined ? null : <Shares step={step} runs={runs} />}
         </>
       ) : null}
     </section>

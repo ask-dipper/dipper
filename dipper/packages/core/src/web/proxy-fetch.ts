@@ -1,6 +1,6 @@
-// The fetch MCP servers are reached with. Like web.read (web/proxy-reader.ts), every request goes
-// through Smokescreen, the stack's outbound proxy, which refuses private and internal addresses:
-// an MCP server names the addresses its sign-in uses, so they are untrusted. Only https.
+// The fetch that connections and MCP servers are reached with. Like web.read (proxy-reader.ts),
+// every request goes through Smokescreen, the stack's outbound proxy, which refuses private and
+// internal addresses: people type them, and an MCP server names those its sign-in uses. Only https.
 import type { IncomingMessage } from "node:http";
 import { Agent, request as httpsRequest } from "node:https";
 import type { FetchLike } from "@modelcontextprotocol/client";
@@ -33,7 +33,7 @@ function failure(at: URL, error: Error): Error {
   return code === "ECONNREFUSED"
     ? new CommandError(
         "upstream",
-        "Dipper's outbound proxy isn't running, so it can't reach MCP servers.",
+        "Dipper's outbound proxy isn't running, so it can't reach other tools.",
         { cause: error },
       )
     : error;
@@ -65,7 +65,12 @@ function bodyOf(response: IncomingMessage): ReadableStream<Uint8Array<ArrayBuffe
       size += next.value.length;
       if (size > MAX_BYTES) {
         response.destroy();
-        controller.error(new CommandError("upstream", "The MCP server's answer is too long."));
+        controller.error(
+          new CommandError(
+            "upstream",
+            "The answer is over 5 MB, the most Dipper reads at once. Ask for less.",
+          ),
+        );
         return;
       }
       controller.enqueue(new Uint8Array(next.value));

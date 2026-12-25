@@ -52,7 +52,10 @@ export async function checkFunction(
 export async function runFunction(
   context: Context,
   { name, tables = {}, params = {} }: Omit<FunctionRunInput, "draft">,
-  { find, readsFor }: { readonly find: Find; readonly readsFor: (name: string) => Talk["call"] },
+  {
+    find,
+    readsFor,
+  }: { readonly find: Find; readonly readsFor: (name: string, bundle: Bundle) => Talk["call"] },
 ): Promise<{ result: FunctionResult; asOf: string | null }> {
   // Refused before any table is read.
   const sandbox = sandboxOf(context);
@@ -66,7 +69,7 @@ export async function runFunction(
   const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
   const given = { name, tables: input.sent, params };
   const { returned, ms } = bundle.reads
-    ? await reading({ context, sandbox, bundle, given, call: readsFor(name) })
+    ? await reading({ context, sandbox, bundle, given, call: readsFor(name, bundle) })
     : await calculated(context, bundle, given);
   return {
     result: {

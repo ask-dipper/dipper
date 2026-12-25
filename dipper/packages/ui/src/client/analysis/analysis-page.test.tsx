@@ -1,9 +1,16 @@
-import type { App, DatasetResult } from "@dipper/core/browser";
+import {
+  HIDDEN_CODE,
+  type App,
+  type AppCan,
+  type DatasetResult,
+  type OpenedApp as LiveApp,
+} from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { SETTING } from "../../../stories/sample-custom-app.ts";
 import { draftView, failing, fakeApi } from "../../../test/client/fake-api.ts";
 import type { Api } from "../api.ts";
+import type { Opened } from "../drafts/open.ts";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 
 const REASONS = "select reason, count(*) as returns from lake.raw.returns";
@@ -37,11 +44,22 @@ const kept = (
   ran,
 });
 
-function open(commands: Partial<Api>) {
+const NO_CHANGES: AppCan = {
+  edit: false,
+  setVisibility: false,
+  setOwner: false,
+  lock: false,
+  archive: false,
+  restore: false,
+};
+
+const UNPUBLISHED: Opened = { app: undefined, draft: draftView(ANALYSIS, { published: false }) };
+
+function open(commands: Partial<Api>, opened = UNPUBLISHED) {
   render(
     <OpenedApp
       id={ANALYSIS.id}
-      opened={{ app: undefined, draft: draftView(ANALYSIS, { published: false }) }}
+      opened={opened}
       api={fakeApi({ listPins: async () => Promise.resolve([]), ...commands })}
       reopen={vi.fn()}
       setting={SETTING}
@@ -80,12 +98,12 @@ describe("AnalysisPage", () => {
       REASONS,
     );
     expect(screen.getByText("Mostly size.")).toBeDefined();
-    expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Publish/ })).toBeDefined();
     expect(runAnalysis).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Run all" }));
     await waitFor(() => {
-      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, undefined);
+      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, undefined, true);
     });
     expect(await (await step("reasons")).findByText("Too small")).toBeDefined();
     expect((await step("top")).getByText(/^1 row, ran /)).toBeDefined();
@@ -108,7 +126,7 @@ describe("AnalysisPage", () => {
     expect(await top.findByText(/Changed since\.$/)).toBeDefined();
     fireEvent.click(top.getByRole("button", { name: "Run top" }));
     await waitFor(() => {
-      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, "top");
+      expect(runAnalysis).toHaveBeenCalledWith(ANALYSIS.id, "top", true);
     });
     const reasons = await step("reasons");
     expect(await reasons.findByText("There is no table lake.raw.returns.")).toBeDefined();
@@ -157,5 +175,53 @@ describe("AnalysisPage", () => {
     expect(await top.findByText("SQL can't read $range here.")).toBeDefined();
     expect(box).toHaveProperty("value", "select $range");
     expect(runAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("picks the columns others see, which hide until then", async () => {
+    const editApp = vi.fn(async () =>
+      Promise.resolve(draftView(ANALYSIS, { published: false, version: 2 })),
+    );
+    open({
+      editApp,
+      runDataset: async () =>
+        Promise.resolve(
+          kept([{ reason: "Too small", returns: 41 }], { at: "2026-12-01", changed: false }),
+        ),
+    });
+    const columns = within(
+      await (await step("reasons")).findByRole("group", { name: "Columns of reasons others see" }),
+    );
+    const reason = columns.getByRole("button", { name: "reason" });
+    expect(reason.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(reason);
+    await waitFor(() => {
+      expect(editApp).toHaveBeenCalledWith(ANALYSIS.id, [
+        { op: "dataset.update", name: "reasons", set: { shared: ["reason"] } },
+      ]);
+    });
+  });
+
+  it("shows others the published rows, with no code and nothing to run or edit", async () => {
+    const { datasets = {} } = ANALYSIS;
+    const app: LiveApp = {
+      ...ANALYSIS,
+      datasets: Object.fromEntries(
+        Object.keys(datasets).map((name) => [name, { source: "derived", sql: HIDDEN_CODE }]),
+      ),
+      can: NO_CHANGES,
+    };
+    const runDataset = vi.fn(async () =>
+      Promise.resolve(
+        kept([{ reason: "Too small", returns: "[hidden]" }], { at: "2026-12-01", changed: false }),
+      ),
+    );
+    open({ runDataset }, { app, draft: undefined });
+    const reasons = await step("reasons");
+    expect(await reasons.findByText("Too small")).toBeDefined();
+    expect(reasons.queryAllByRole("button", { name: /reasons/ })).toEqual([]);
+    expect(screen.queryByText(HIDDEN_CODE)).toBeNull();
+    for (const name of [/Run/, /Edit/, /Publish/]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
   });
 });
