@@ -33,7 +33,7 @@ const DOORS: ReadonlyMap<string, string> = new Map([
 const INTERFACES = [
   ["packages/core/src/store-types.ts", "OpenStores"],
   ["packages/core/src/command.ts", "Context"],
-  ["packages/core/src/command.ts", "Command"],
+  ["packages/core/src/kernel/command.ts", "Command"],
 ] as const;
 
 function interfaceType(tree: Tree, file: string, name: string): ts.Type {
