@@ -64,7 +64,9 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
   expect(await question.innerText()).toContain(dev);
 
   expect(await question.innerText()).toContain("Pin to Home");
-  expect(await question.innerText()).toContain('pin.add {"app":"weekly-sales"}');
+  expect(await question.innerText()).not.toContain("pin.add");
+  await question.getByRole("button", { name: "Details" }).click();
+  expect(await question.innerText()).toMatch(/pin\.add\s+input:\s+app: weekly-sales/);
   expect(await stores.inbox.list(dev)).toHaveLength(0);
   await question
     .getByRole("radio", { name: /^Allow\b/ })
@@ -93,8 +95,8 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
   const receipt = page.getByRole("region", { name: "Request", exact: true });
   expect(await receipt.innerText()).toContain("Weekly sales");
   expect(await receipt.innerText()).not.toContain("pin.add");
-  await receipt.getByText("Exact command").click();
-  expect(await receipt.innerText()).toContain('pin.add {"app":"weekly-sales"}');
+  await receipt.getByRole("button", { name: "Details" }).click();
+  expect(await receipt.innerText()).toMatch(/pin\.add\s+app: weekly-sales/);
   await page.getByRole("button", { name: "Discuss privately" }).click();
   const privateChat = page.getByRole("complementary", { name: "Ask Dipper" });
   await privateChat.getByText(/Only you and Dipper can see this chat/).waitFor();

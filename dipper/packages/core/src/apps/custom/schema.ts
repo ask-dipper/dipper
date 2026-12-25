@@ -87,6 +87,8 @@ export const CustomActionPreview = Type.Object(
     description: Type.String(),
     role: Type.Enum(["viewer", "editor", "developer"]),
     input: Type.Record(Type.String(), Type.Unknown()),
+    /** The exact call, as the person reads it. */
+    details: Type.String(),
     canApprove: Type.Boolean(),
     reason: Type.Optional(Type.String()),
   },

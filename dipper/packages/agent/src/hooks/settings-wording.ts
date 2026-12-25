@@ -2,18 +2,20 @@
 // that is on, or the dbt project's own files, in Dipper's own words: which settings, and their new values (concept/settings.md).
 import { fieldsOf, givesOnlySchedule, listed } from "@dipper/core";
 import { cadenceInWords } from "@dipper/core/browser";
-import type { Worded, Wording } from "./approval.ts";
+import { briefly, type Worded, type Wording } from "./approval.ts";
 
-/** Each setting the call names with its new value, one a line. */
+/** Each setting the call names, and its new value on a line, as far as a glance takes in. */
 function valuesOf(input: unknown): { names: string[]; lines: string } {
   const settings = [...fieldsOf(fieldsOf(input).get("settings"))];
   return {
     names: settings.map(([name]) => name),
-    lines: settings
-      .map(([name, value]) =>
-        value === null ? `${name}: taken out` : `${name}: ${JSON.stringify(value)}`,
-      )
-      .join("\n"),
+    lines: briefly(
+      settings.map(([name, value]) =>
+        value === null
+          ? `${name}: taken out`
+          : `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
+      ),
+    ).join("\n"),
   };
 }
 
@@ -21,7 +23,8 @@ function workspaceWording(input: unknown): Wording {
   const { names, lines } = valuesOf(input);
   return {
     question: `Change ${listed(names)} for the whole workspace?`,
-    allowing: `${lines}\n\nDipper checks the whole file, then saves the change as you.`,
+    effect: `${lines}\n\nIt changes for everyone.`,
+    details: "Dipper checks the whole settings file, then saves the change as you.",
   };
 }
 
@@ -29,7 +32,7 @@ function paletteWording(input: unknown): Wording {
   const palette = fieldsOf(input).get("palette");
   return {
     question: "Change the colors of every chart in the workspace?",
-    allowing: Array.isArray(palette)
+    effect: Array.isArray(palette)
       ? `New colors, in order: ${palette.join(", ")}.`
       : `New palette: ${String(palette)}.`,
   };
@@ -44,31 +47,27 @@ function sourceWording(input: unknown): Wording {
     const refresh = fieldsOf(fieldsOf(fields.get("settings")).get("schedule")).get("refresh");
     return {
       question: `Give ${place} a schedule, running ${cadenceInWords(String(refresh)).toLowerCase()}?`,
-      allowing:
-        "Dipper adds the schedule to client.yaml as you, then Dagster loads it again. The schedule stays off until you switch it on.",
+      effect: "The schedule stays off until you switch it on.",
+      details:
+        "Dipper adds the schedule to client.yaml as you, then Dagster reads that file again.",
     };
   }
   const of = typeof table === "string" ? `${table} of ${place}` : place;
   return {
     question: `Change ${listed(names)} of ${of}?`,
-    allowing: `${lines}\n\nDipper changes client.yaml as you, then Dagster loads the client again. What is loaded already stays as it is, and the next load uses the change.`,
+    effect: `${lines}\n\nWhat is loaded already stays as it is. The next load uses the change.`,
+    details: "Dipper changes client.yaml as you, then Dagster reads that file again.",
   };
 }
 
-/** A macro reaches every model that uses it, in a check too, so the whole change is shown. */
+/** A macro reaches every model that uses it, in a check too, so the question says where to read it. */
 function projectWording(input: unknown): Wording {
   const fields = fieldsOf(input);
-  const edits = fields.get("edits");
-  const text = fields.get("text");
-  const shown = Array.isArray(edits)
-    ? edits
-        .map((edit: unknown) => fieldsOf(edit))
-        .map((edit) => `Replace:\n${String(edit.get("old"))}\nWith:\n${String(edit.get("new"))}`)
-        .join("\n\n")
-    : String(text);
   return {
     question: `Save a draft of ${String(fields.get("file"))}?`,
-    allowing: `${shown}\n\nOnly the draft changes. A check then builds the whole dbt project with it, away from the tables people read.`,
+    effect:
+      "Only the draft changes. The tables people read stay as they are until it is published. The new text is under Details.",
+    details: "A check then builds the whole dbt project with it, away from the tables people read.",
   };
 }
 

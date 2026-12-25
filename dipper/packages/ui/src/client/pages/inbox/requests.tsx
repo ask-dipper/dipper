@@ -3,6 +3,7 @@ import type { InboxAnswer, InboxItem, InboxMessage, InboxRequest } from "@dipper
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 
+import { ApprovalWords } from "../../components/approval-words.tsx";
 import { useAction } from "../../data/action.ts";
 import { Problem } from "../../states/problem.tsx";
 import { COLUMN, who, withReview, type Reader, type Update } from "./model.ts";
@@ -43,7 +44,11 @@ export function Receipt({
       <p className={cn("text-label font-semibold", warn ? "text-warning" : "text-fg-2")}>
         {heading}
       </p>
-      <CommandDetail request={request} />
+      <ApprovalWords
+        summary={request.summary}
+        effect={request.description}
+        details={request.details}
+      />
       {result !== undefined ? (
         <p className="text-label wrap-anywhere whitespace-pre-wrap">{result}</p>
       ) : null}
@@ -71,34 +76,6 @@ async function submitDecision(
   );
   update(changed);
 }
-/** The server's description includes the exact command after its human-readable
- * target and plan. Keep those inputs available without repeating the whole request. */
-function CommandDetail({ request }: { readonly request: InboxRequest }) {
-  const lines = request.description.split("\n");
-  const only = request.commands.length === 1 ? request.commands[0] : undefined;
-  const input = lines.at(-1);
-  const concise =
-    only !== undefined &&
-    lines.length > 1 &&
-    ["pin.add", "pin.remove", "load.history.start"].includes(only.command) &&
-    input?.startsWith(`${only.command} {`) === true;
-  return (
-    <div className="min-h-0 overflow-y-auto text-label wrap-anywhere text-fg-2">
-      <p className="whitespace-pre-wrap">
-        {concise ? lines.slice(0, -1).join("\n") : request.description}
-      </p>
-      {concise ? (
-        <details>
-          <summary className="cursor-pointer py-1 text-caption hover:text-foreground">
-            Exact command
-          </summary>
-          <code className="text-caption whitespace-pre-wrap">{input}</code>
-        </details>
-      ) : null}
-    </div>
-  );
-}
-
 function ReviewChanges({
   request,
   busy,
@@ -115,7 +92,11 @@ function ReviewChanges({
           ? "The target changed. Check it again."
           : "Allow this request?"}
       </h3>
-      <CommandDetail request={request} />
+      <ApprovalWords
+        summary={request.summary}
+        effect={request.description}
+        details={request.details}
+      />
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button
           size="sm"

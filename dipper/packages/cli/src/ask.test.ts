@@ -93,7 +93,7 @@ it("prints how to see the warehouse rows an answer would add, as the page shows 
 });
 
 it("prints all that a call to an outside service would send, before the ways to answer", async () => {
-  const options = [{ label: "Allow", description: "Sends the 2 values above." }];
+  const options = [{ label: "Allow", description: "Sends the 2 values shown." }];
   const sends = '{\n  "to": "ann@example.com",\n  "bcc": "bob@example.com"\n}';
   const { out } = await asked([
     {
@@ -108,6 +108,29 @@ it("prints all that a call to an outside service would send, before the ways to 
   ]);
   expect(out).toContain('"bcc": "bob@example.com"');
   expect(out.indexOf("bcc")).toBeLessThan(out.indexOf("conversation.answer"));
+});
+
+it("prints what an approval does and its exact call, without waiting for a summary", async () => {
+  const options = [
+    { label: "Allow", description: "" },
+    { label: "Don't allow", description: "" },
+  ];
+  const question = {
+    ...{ header: "Permission", question: "Publish Sales?", options },
+    ...{ effect: "Everyone sees it.", details: "app.publish\n  app: sales" },
+  };
+  const printed = async (summary: string | null) => {
+    const questions = [{ id: "q1", kind: "write" as const, questions: [{ ...question, summary }] }];
+    return (await asked([{ questions }])).out;
+  };
+  const out = await printed(null);
+  expect(out).toContain("Everyone sees it.");
+  expect(out).toContain("app.publish\n      app: sales");
+  expect(out).not.toContain("Summary");
+  expect(out).not.toContain("Allow: ");
+  expect(await printed("A new report goes out.")).toContain(
+    "Summary by AI: A new report goes out.",
+  );
 });
 
 it("keeps control characters in a reply from reaching the terminal", async () => {

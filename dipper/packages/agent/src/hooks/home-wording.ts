@@ -35,7 +35,7 @@ const homeWording: Worded = (input) => {
   const parts = [metricsWords(fields.get("metrics")), rangeWords(fields.get("range"))];
   return {
     question: "Change your Home?",
-    allowing: [
+    effect: [
       ...parts.filter((part) => part !== undefined),
       "Only you see it. Takes effect straight away.",
     ].join(" "),
@@ -88,7 +88,7 @@ const layout: Worded = (input) => {
   const count = edits.length > 1 ? `Apply ${String(edits.length)} changes. ` : "";
   return {
     question: resetting ? "Start over on Home?" : "Change your Home layout?",
-    allowing: count + [...new Set(details)].join(" "),
+    effect: count + [...new Set(details)].join(" "),
   };
 };
 export const HOME_WORDINGS: Readonly<Record<string, Worded>> = {
@@ -96,7 +96,7 @@ export const HOME_WORDINGS: Readonly<Record<string, Worded>> = {
   "home.layout.edit": layout,
   "home.starter.set": () => ({
     question: "Set the team’s starting Home?",
-    allowing: [
+    effect: [
       "Copy your layout for new people and anyone who chooses Start over.",
       "Personal notes, links, conversations, personal skills, window positions and filters stay private.",
     ].join(" "),

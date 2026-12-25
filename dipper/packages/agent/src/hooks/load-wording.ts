@@ -35,10 +35,11 @@ function switchWording(input: unknown): Wording {
   const [load, schedule, on] = [fields.get("load"), fields.get("schedule"), fields.get("on")];
   return {
     question: `Switch ${on === true ? "on" : "off"} the schedule ${String(schedule)} of ${String(load)}?`,
-    allowing:
+    effect:
       on === true
-        ? "Only this switch changes. Pauses and exceptions still apply. Audits wait while the refresh is off. Takes effect straight away."
-        : "This stops future starts, not queued or running work. Audits wait while the refresh is off. Disabling an audit can leave older data uncorrected. Takes effect straight away.",
+        ? "It loads new data from its next scheduled time. Pauses and exceptions still apply."
+        : "It stops starting on its own until someone switches it back on. Anything queued or running now still finishes. If this schedule corrects older data, that data can stay wrong while it is off.",
+    details: "Audits wait while the refresh is off.",
   };
 }
 
@@ -53,12 +54,10 @@ function calendarWording(input: unknown, shown?: WritePreview): Wording {
     : `Apply the reviewed changes to ${listed(names)}?`;
   return {
     question,
-    allowing: [
-      shown?.summary,
-      "Dipper saves these schedules together in one commit and verifies them in Dagster. Queued and running work continues.",
-    ]
+    effect: [shown?.summary, "Anything queued or running now still finishes."]
       .filter(Boolean)
       .join("\n\n"),
+    details: "Dipper saves these schedules together in one commit and checks them in Dagster.",
   };
 }
 
@@ -79,7 +78,8 @@ function historyWording(input: unknown): Wording {
   const reload = fields.get("reload") === true;
   return {
     question: `Load the history of ${String(fields.get("load"))} ${spanInWords(fields.get("from"), fields.get("to"))}?`,
-    allowing: `${reload ? "Days already loaded are loaded again." : "Days already loaded are left out."} Dagster loads the rest a few days a run, and the runs wait their turn. The load's schedule skips its refreshes until it ends. Stopping it keeps the days loaded so far. Takes effect straight away.`,
+    effect: `${reload ? "Days already loaded are loaded again." : "Days already loaded are skipped."} The normal schedule waits until this finishes. You can stop it partway and keep the days loaded so far.`,
+    details: "Dagster loads a few days in each run, and the runs wait their turn.",
   };
 }
 
@@ -98,7 +98,8 @@ function declareWording(input: unknown): Wording {
       : `Tell dbt about the raw ${one ? "table" : "tables"} ${listed(tables)}?`;
   return {
     question,
-    allowing: `Dipper commits a note of ${one ? "this table and its columns" : "these tables and their columns"} to the client repo as you, marking the columns you said hold personal data and keeping any other declared tables as they are, so a dbt model can read ${one ? "it" : "them"}. Nothing is loaded or built.`,
+    effect: `Models can then be built on ${one ? "it" : "them"}. The columns you said hold personal data are marked. Nothing is loaded or built now.`,
+    details: `Dipper commits a note of ${one ? "this table and its columns" : "these tables and their columns"} to the client repo as you, and keeps any other declared tables as they are.`,
   };
 }
 
@@ -109,55 +110,66 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   "load.history.extend": always(
     (fields) =>
       `Move the history start for ${String(fields.get("load"))} back to ${String(fields.get("from"))}?`,
-    "Older days become available to load. This does not start a backfill, delete data, or change any schedule.",
+    "Older days become available to load. Nothing loads yet, nothing is deleted, and no schedule changes.",
   ),
   "load.history.start": historyWording,
   "load.history.cancel": always(
     (fields) => `Stop the history load ${String(fields.get("id"))}?`,
-    "Dagster starts no more of its runs and stops those queued or running. Days it already loaded stay loaded. Takes effect straight away.",
+    "Days it already loaded stay. The rest don’t load.",
+    "Dagster starts no more of its runs and stops those queued or running.",
   ),
-  "source.add": always((fields) => {
-    const runs = cadenceOf(fields);
-    return `Turn on ${sourceNamed(fields)}${runs === undefined ? "" : `, running ${runs}`}?`;
-  }, "Dipper adds it to client.yaml as you, with the settings shown, then Dagster loads it again. Its schedule stays off until you switch it on."),
+  "source.add": always(
+    (fields) => {
+      const runs = cadenceOf(fields);
+      return `Turn on ${sourceNamed(fields)}${runs === undefined ? "" : `, running ${runs}`}?`;
+    },
+    "Its schedule stays off until you switch it on.",
+    "Dipper adds it to client.yaml as you, with the settings below, then Dagster reads that file again.",
+  ),
   "source.remove": always(
     (fields) => `Turn off ${sourceNamed(fields)}?`,
-    "Dipper takes it out of client.yaml as you, then Dagster loads it again. Its load and schedule stop, and its cleaned tables stop updating. The data it loaded stays, and so does its key.",
+    "It stops loading new data, and its cleaned tables stop updating. The data it loaded stays, and so does its key.",
+    "Dipper takes it out of client.yaml as you, then Dagster reads that file again.",
   ),
   "source.data.remove": always(
     (fields) => `Delete the data ${sourceNamed(fields)} loaded?`,
-    "Dipper Connectors deletes its raw tables, its cleaned tables, its record of where it stopped, and its freshness. It can't be undone: turned on again, it loads from the start, as far back as the tool still has its data. Its key stays.",
+    "Everything it loaded is deleted, and it can't be undone. Turned on again, it loads from the start, as far back as the tool still has its data. Its key stays.",
+    "Dipper Connectors deletes its raw tables, its cleaned tables, its record of where it stopped, and its freshness.",
   ),
   "source.key.remove": always(
     (fields) => `Remove the key for ${sourceNamed(fields)}?`,
-    "Dipper deletes it from Dipper Connectors' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
+    "It can't be undone: to turn the source on again, someone enters the key again. Any other source that uses the same key file loses it too.",
+    "Dipper deletes it from Dipper Connectors' settings.",
   ),
   "source.pipe.remove": always(
     (fields) => `Unpublish the pipe ${String(fields.get("pipe"))}?`,
-    "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you, then Dagster loads the client again. Its load and schedule stop. The data it loaded stays, and so does its key.",
+    "It stops loading new data. The data it loaded stays, and so does its key.",
+    "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you. Then Dagster reads that file again.",
   ),
   "source.declare": declareWording,
   "source.table.key.check": always(
     (fields) =>
       `Check the key ${listed(textsOf(fields.get("primary_key")))} on ${tableNamed(fields)}, from ${String(fields.get("from"))} to ${String(fields.get("to"))}?`,
-    "Dipper Connectors reads the table's rows for those days at the source, which bills for the read. It reports only counts, and loads and changes nothing.",
+    "This reads the table's rows for those days at the source, which bills for the read. It only counts them, and changes nothing.",
   ),
   "source.table.add": always(
     (fields) => `Load the table ${tableNamed(fields)}?`,
-    "Dipper adds the table to the source in client.yaml as you, with the settings shown, then Dagster loads the client again. A setting that says how the table is kept can't be changed later. Nothing loads until its load next runs.",
+    "Its rows arrive the next time the source loads. How the table is kept can't be changed later.",
+    "Dipper adds the table to the source in client.yaml as you, with the settings below, then Dagster reads that file again.",
   ),
   "source.table.remove": always(
     (fields) => `Stop loading the table ${tableNamed(fields)}?`,
-    "Dipper takes the table out of client.yaml and out of what dbt was told, in one commit as you, then Dagster loads the client again. The rows it already loaded stay in the warehouse.",
+    "New rows stop arriving. The rows it already loaded stay.",
+    "Dipper takes the table out of client.yaml and out of what dbt was told, in one commit as you. Then Dagster reads that file again.",
   ),
   "source.table.data.remove": always(
     (fields) => `Delete the rows the table ${tableNamed(fields)} loaded? It can't be undone.`,
-    "Dipper starts the job that deletes the removed table, with every row and kept copy in it. The source's other tables are untouched.",
+    "Every row and saved copy of it goes. The source's other tables stay as they are.",
   ),
   "source.table.empty.apply": always(
     (fields) =>
       `Delete the ${rowsNamed(fields)} of ${tableNamed(fields)}, which its source has emptied? It can't be undone.`,
-    "Dipper Connectors reads the source again first, and deletes nothing if it lists a row or the count changed. The table and the source's other tables stay. Reports keep the old rows until the source's next load and build succeed.",
+    "Dipper checks the source again first, and deletes nothing if it has rows again or the count changed. The table itself stays. Reports keep the old rows until the next load and build.",
   ),
 };
 
@@ -165,7 +177,8 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
 const pipeWording = always(
   (fields) =>
     `Publish the pipe ${String(fields.get("name"))}, version ${String(fields.get("version"))}?`,
-  "Dipper commits it to the client repo as you, with its Python file if it has one and a note of its tables for dbt, marking the columns you said hold personal data, and lists its load in client.yaml, with its schedule off. From then on it may send its key to the hosts its check named.",
+  "From then on it may send its key to the web addresses its check named. Its schedule stays off until you switch it on. The columns you said hold personal data are marked.",
+  "Dipper commits it to the client repo as you, with its Python file if it has one and a note of its tables for dbt, and lists its load in client.yaml.",
 );
 
 /** A draft.publish of a client's own pipe has its own words; other kinds take the plain ones. */

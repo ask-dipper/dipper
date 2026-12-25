@@ -175,6 +175,20 @@ function linesOf(item: Item, conversation: string, run: string): string[] {
   }
 }
 
+/** What a person is asked to allow: what it does, a summary by AI when one is ready, and the call. */
+function approvalLines({
+  effect = "",
+  summary,
+  details = "",
+}: Pick<OpenSet["questions"][number], "effect" | "summary" | "details">): string[] {
+  const indented = (text: string): string[] => text.split("\n").map((line) => `    ${line}`);
+  return [
+    ...(typeof summary === "string" ? [`  Summary by AI: ${summary}`] : []),
+    ...(effect === "" ? [] : ["  What it does:", ...indented(effect)]),
+    ...(details === "" ? [] : ["  Details:", ...indented(details)]),
+  ];
+}
+
 /**
  * A set of questions with the commands that answer it: one for each choice of a single question.
  * Several are answered together, so they share one command, with the first choice of each filled in.
@@ -185,7 +199,7 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
   const [only, ...more] = questions;
   const single = only !== undefined && more.length === 0;
   const asked = questions.map(
-    ({ question, options, multiSelect, sends, warehouse = [] }, place) => {
+    ({ question, options, multiSelect, sends, warehouse = [], ...words }, place) => {
       // The page shows these rows before anyone can allow them.
       const previews = warehouse.flatMap(({ app, revision, source }) => [
         "  See the warehouse rows it would add first:",
@@ -197,11 +211,17 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
           ? []
           : ["  What it sends:", ...sends.split("\n").map((at) => `    ${at}`)];
       const choices = options.flatMap(({ label, description }) => [
-        `  - ${label}: ${description}`,
+        `  - ${label}${description === "" ? "" : `: ${description}`}`,
         ...(single ? [`    ${command([{ question: place, picked: [label] }])}`] : []),
       ]);
       const several = multiSelect === true ? " (picked can hold several)" : "";
-      return [`Dipper asks: ${question}${several}`, ...sending, ...previews, ...choices].join("\n");
+      return [
+        `Dipper asks: ${question}${several}`,
+        ...approvalLines(words),
+        ...sending,
+        ...previews,
+        ...choices,
+      ].join("\n");
     },
   );
   if (single) {

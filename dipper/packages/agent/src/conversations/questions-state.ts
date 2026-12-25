@@ -80,6 +80,28 @@ export async function openQuestions(tx: Tx, id: ConversationId, set: OpenSet): P
   doc.open.push(taskId === undefined ? set : { ...set, taskId });
 }
 
+/**
+ * Puts the AI summary into an open question, or takes away its place when there is none. What the
+ * question asks, and the call kept with it, stay as they are. A question answered meanwhile is
+ * left alone.
+ */
+export async function summarizeQuestion(
+  tx: Tx,
+  id: ConversationId,
+  { set, summary }: { readonly set: string; readonly summary: string | undefined },
+): Promise<void> {
+  const doc = await tx.doc(QuestionsDoc, id);
+  const question = doc.open.find((open) => open.id === set)?.questions[0];
+  if (question === undefined) {
+    return;
+  }
+  if (summary === undefined) {
+    delete question.summary;
+  } else {
+    question.summary = summary;
+  }
+}
+
 export async function askedInRun(api: HookApi, ctx: Context): Promise<boolean> {
   const doc = await questionSnapshot(api, api.conversationId, ctx);
   return doc?.open.some((set) => set.taskId === api.taskId) ?? false;

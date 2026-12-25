@@ -32,8 +32,8 @@ export const receiptOf = (result: unknown): string | undefined =>
   Value.Check(Receipt, result) ? result.text : undefined;
 
 /** What the approver is shown, as the kernel keeps it. */
-export const shownOf = ({ description, target }: InboxRequest): Shown => ({
-  words: description,
+export const shownOf = ({ description, details, target }: InboxRequest): Shown => ({
+  words: [description, details].filter(Boolean).join("\n\n"),
   target,
 });
 

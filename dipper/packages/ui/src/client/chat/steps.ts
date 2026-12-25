@@ -234,6 +234,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "access.edit": ["Changed people and groups", "Changing people and groups"],
   "access.person.invite": ["Emailed an invite", "Emailing an invite"],
   "source.list": ["Listed the sources", "Listing the sources"],
+  "connection.list": ["Listed the outside APIs", "Listing the outside APIs"],
   "source.tables": ["Read a source's tables", "Reading a source's tables"],
   "source.raw.look": ["Looked at raw tables", "Looking at raw tables"],
   "source.declare": ["Told dbt about raw tables", "Telling dbt about raw tables"],

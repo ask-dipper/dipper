@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import type { Context, Envelope, FeedbackStore } from "@dipper/core";
+import type { Asked, Context, Envelope, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -18,6 +18,8 @@ export interface GapReports {
 export interface WritePreview {
   readonly title: string | undefined;
   readonly summary: string | undefined;
+  /** How it works, such as a metric's SQL, for the question's Details. */
+  readonly details?: string | undefined;
   readonly sheets?: ReadonlyMap<string, string>;
   /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
   readonly refusal?: string;
@@ -57,6 +59,8 @@ export type AgentContext = Pick<
       answered: boolean,
     ) => Promise<Envelope>;
     readonly prompt: () => PromptContent;
+    /** A fast AI model's summary of a question. Left out, there is no model to write one. */
+    readonly explain?: (asked: Asked) => Promise<string | undefined>;
     readonly preview: (
       name: string,
       input: unknown,
@@ -103,6 +107,8 @@ export interface Runtime {
    * can't end while its hook waits for it.
    */
   readonly stopRun: (conversationId: ConversationId) => void;
+  /** Starts work that nothing waits for. A failure is reported, unless closing caused it. */
+  readonly inBackground: (work: () => Promise<void>) => void;
 }
 
 /** Throws the error on its own, as an uncaught error the host's process handler sees. */

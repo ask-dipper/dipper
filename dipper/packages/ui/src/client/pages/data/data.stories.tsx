@@ -45,7 +45,7 @@ const withDrafts = {
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
     previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
     previewCubeReviewDraft: async () => Promise.resolve(ORDERS_REVIEW_PREVIEW),
-    keptDraftSummary: async () => Promise.resolve(null),
+    keptDraftSummary: async () => Promise.resolve({ summary: null, details: null }),
   }),
 };
 

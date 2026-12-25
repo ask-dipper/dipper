@@ -1,11 +1,18 @@
-// A line in a chat card that opens to show more, such as a preview's months or a cube's file.
+// A line in a card that opens to show more, such as a preview's months or a cube's file.
 import { ChevronRightIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 
+interface MoreProps {
+  readonly label: string;
+  readonly children: ReactNode;
+  /** Shows it from the start, for what someone must not miss. */
+  readonly startsOpen?: boolean;
+}
+
 /** A line that opens to show more, closed until someone asks. */
-export function More({ label, children }: { label: string; children: ReactNode }): ReactNode {
-  const [open, setOpen] = useState(false);
+export function More({ label, children, startsOpen = false }: MoreProps): ReactNode {
+  const [open, setOpen] = useState(startsOpen);
   const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">

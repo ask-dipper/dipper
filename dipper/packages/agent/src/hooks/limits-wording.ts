@@ -32,7 +32,7 @@ export function limitsWording(input: unknown): Wording {
   const people = fields.get("people");
   return {
     question: "Change the AI spending limits?",
-    allowing: [
+    effect: [
       ...(fields.has("workspaceUsd") ? [workspaceWords(fields.get("workspaceUsd"))] : []),
       ...(fields.has("personUsd") ? [defaultWords(fields.get("personUsd"))] : []),
       ...(Array.isArray(people) ? people.map(personWords) : []),

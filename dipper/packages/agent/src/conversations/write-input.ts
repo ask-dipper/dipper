@@ -13,6 +13,7 @@ const PARTS = [
   { of: "dbt.snapshot.", label: "dbt snapshot", key: "snapshot" },
   { of: "dbt.project.", label: "dbt project file", key: "file" },
   { of: "dbt.seed.", label: "dbt seed", key: "seed" },
+  { of: "dbt.", label: "dbt model", key: "model" },
   { of: "cube.view.", label: "Cube view", key: "view" },
 ] as const;
 
@@ -27,8 +28,10 @@ export function writeTarget(
   if (name === "routine.create") {
     return { label: "routine", key: "name" };
   }
-  if (name.startsWith("routine.")) {
-    return { label: "routine", key: "id" };
+  for (const label of ["routine", "alert"]) {
+    if (name.startsWith(`${label}.`)) {
+      return { label, key: "id" };
+    }
   }
   if (name.startsWith("pin.")) {
     const noun = fieldsOf(input).has("hub") ? "hub" : "app";
@@ -41,5 +44,8 @@ export function writeTarget(
     return { label: "model", key: "name" };
   }
   const group = commandGroup(name);
-  return PARTS.find(({ of }) => name.startsWith(of)) ?? { label: group, key: group };
+  const fields = fieldsOf(input);
+  // A term, an event or a hub being saved goes by its title, and a skill by its ID.
+  const key = [group, "title", "id"].find((each) => typeof fields.get(each) === "string");
+  return PARTS.find(({ of }) => name.startsWith(of)) ?? { label: group, key: key ?? group };
 }

@@ -453,7 +453,8 @@ test("a sent request is work that waits for Dev, and the log keeps what he was s
   const id = runIn(item);
   const asked = answer(WorkRun, await runCommand("run.get", { run: id }, dev));
   expect(asked).toMatchObject({ state: "waiting", person: recipient });
-  expect(asked.asks).toBe(item.messages[0]?.request?.description ?? "");
+  const { description, details } = item.messages[0]?.request ?? {};
+  expect(asked.asks).toBe(`${description ?? ""}\n\n${details ?? ""}`);
   await allow(item);
   const lines = await work().lines(id);
   expect(lines.map(({ what, by, via }) => [what, by, via])).toEqual([

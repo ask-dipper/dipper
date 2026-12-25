@@ -12,7 +12,7 @@ import { Sparkline } from "../components/sparkline.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { DraftCard, NoNumbers, Period } from "./draft-card.tsx";
 import { monthOf, MonthTable } from "./month-table.tsx";
-import { More } from "./more.tsx";
+import { More } from "../components/more.tsx";
 
 type Table = NonNullable<MetricPreviewResult["total"]>;
 type Row = Table["rows"][number];

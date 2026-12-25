@@ -14,7 +14,7 @@ test("Checking a key names the columns, the table and the days, and says the sou
   expect(wording?.question).toBe(
     "Check the key order_id and line_id on shipments of bigquery.vendor, from 2026-11-01 to 2026-11-03?",
   );
-  expect(wording?.allowing).toContain("bills for the read");
+  expect(wording?.effect).toContain("bills for the read");
 });
 
 test("Confirming an emptied table names the source, the table and the rows that go.", () => {

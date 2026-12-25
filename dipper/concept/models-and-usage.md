@@ -100,7 +100,7 @@ A [dynamic summary](apps.md#dynamic-summaries) on an app runs on the fast model:
 
 - Pi Durable keeps token and cost totals for each conversation in its `pi.usage` document, priced from pi-ai's catalog of AI models, or from the price an admin entered for a model the catalog lacks. Failed and retried attempts count.
 - [AI columns](functions.md#ai-columns) use the same kind of call, one or two for each `ai.ask`, for the person who asked. They count toward the same limits as chat.
-- A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view.
+- A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view. The [summary on an approval](commands.md) counts the same way, for whoever asked for the change.
 - After each run, Dipper adds the run's cost to a usage ledger in the stack's Postgres, by client, person, surface (chat), and month in the client's time zone.
 - The unit is AI model cost in US dollars at list price, not tokens, so moving between a cheap and an expensive AI model is counted fairly.
 - Questions asked in Claude or ChatGPT through the [external MCP](external-mcp.md) use the person's own Claude or ChatGPT plan and cost nothing here.

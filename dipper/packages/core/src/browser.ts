@@ -5,7 +5,7 @@ export {
   InboxAnswer,
   InboxRequest,
   Proposal as InboxProposal,
-  proposalText,
+  proposedActions,
 } from "./inbox/content.ts";
 export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";

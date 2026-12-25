@@ -1,7 +1,7 @@
 // What publishing a metric's or a segment's draft adds, in Dipper's own words, for whoever is asked to allow it
 // (concept/commands.md, "The in-app agent asks before a write"). The words come from the draft,
 // never from the AI model, so a description of the metric can't differ from the metric.
-import { summaryOf } from "../drafts/versioned.ts";
+import { summaryOf, type DraftTold } from "../drafts/versioned.ts";
 import { listed } from "../listed.ts";
 import { planMetric, planSegment } from "./plan.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "./stored.ts";
@@ -42,11 +42,11 @@ export function subjectOf(said: Omit<Said, "retires" | "description" | "how">): 
   return `${does} ${cube}${used}, for ${who}`;
 }
 
-function sentence(said: Said): string {
+function told(said: Said): DraftTold {
   const { retires, noun, description, how } = said;
   const terms = retires.map((term) => `"${term.title}"`).join(", ");
   const retiring = terms === "" ? "" : ` Removes the term ${terms}, which the ${noun} replaces.`;
-  return `${subjectOf(said)} to query. ${description} ${how}.${retiring}`;
+  return { summary: `${subjectOf(said)} to query. ${description}${retiring}`, details: `${how}.` };
 }
 
 /** The metric the draft would add: its title, cube, description, calculation, and who would see it. */
@@ -54,7 +54,7 @@ export const metricDraftSummary = summaryOf(METRIC_DRAFTS, async ({ definition }
   const { type, sql, filter } = definition;
   const taken = sql === undefined ? "a count of rows" : `${TAKES[type] ?? ""} ${sql}`.trim();
   const where = filter === undefined ? "" : `, where ${filter}`;
-  return sentence({
+  return told({
     ...(await planMetric(context, definition)),
     ...definition,
     noun: "metric",
@@ -64,7 +64,7 @@ export const metricDraftSummary = summaryOf(METRIC_DRAFTS, async ({ definition }
 
 /** The segment the draft would add, as metricDraftSummary says a metric. */
 export const segmentDraftSummary = summaryOf(SEGMENT_DRAFTS, async ({ definition }, context) =>
-  sentence({
+  told({
     ...(await planSegment(context, definition)),
     ...definition,
     noun: "segment",

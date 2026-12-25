@@ -123,9 +123,10 @@ export const LongPublishSummary: Story = {
     api: sampleApi(
       sampleModelDrafts({
         keptDraftSummary: async () =>
-          Promise.resolve(
-            `This change affects ${Array.from({ length: 100 }, (_, i) => `sales report ${String(i + 1)}`).join(", ")}.`,
-          ),
+          Promise.resolve({
+            summary: `This change affects ${Array.from({ length: 100 }, (_, i) => `sales report ${String(i + 1)}`).join(", ")}.`,
+            details: null,
+          }),
       }),
     ),
   },

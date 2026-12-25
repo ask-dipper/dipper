@@ -11,10 +11,11 @@ const asking = (sends: string): OpenQuestions => ({
     {
       header: "Permission",
       question: "Run send_reply in Gorgias?",
+      effect: "Sends the 2 values shown.",
       sends,
       options: [
-        { label: "Allow", description: "Sends the 2 values above." },
-        { label: "Don't allow", description: "Don't run it." },
+        { label: "Allow", description: "" },
+        { label: "Don't allow", description: "" },
       ],
     },
   ],

@@ -59,6 +59,9 @@ export const DraftSummary = Type.Object({
     description:
       "What publishing the draft would do, in Dipper's own words. Null when its kind says nothing of it, or the draft is no longer at the version read.",
   }),
+  details: Type.Union([Type.String(), Type.Null()], {
+    description: "How it works, such as a metric's SQL, for someone who wants to check it.",
+  }),
 });
 export type DraftSummary = Static<typeof DraftSummary>;
 

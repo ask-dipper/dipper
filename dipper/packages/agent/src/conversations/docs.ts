@@ -9,8 +9,8 @@ import {
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandCall, PendingGrant } from "@dipper/core";
-import { ApprovalMode, FollowedRun } from "../browser.ts";
-import { AnswerSchema, AskInput } from "./questions.ts";
+import { ApprovalMode, FollowedRun, OpenQuestions } from "../browser.ts";
+import { AnswerSchema } from "./questions.ts";
 
 /**
  * A document kept once per conversation. `fork` says whether a copied conversation starts with
@@ -157,7 +157,8 @@ const Open = Type.Object({
    * a write.
    */
   kind: Type.Union([Type.Literal("ask"), Type.Literal("host"), Type.Literal("write")]),
-  questions: AskInput.properties.questions,
+  /** An `ask` was checked as it was asked. Dipper's own questions say more than one may. */
+  questions: OpenQuestions.properties.questions,
   host: Type.Optional(Type.String()),
   /** The write a "write" set asks about. */
   call: Type.Optional(CommandCall),
