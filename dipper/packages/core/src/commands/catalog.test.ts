@@ -28,7 +28,15 @@ it("lets chat start only the table jobs that change nothing without confirmation
 });
 
 it("says which commands can be waited on before a CLI starts them", async () => {
-  const context = { ...fake.as("omar@acme.com", repoDir), workspaceDagster: true };
+  const unexpected = async () => Promise.reject(new Error("Describing a command starts nothing."));
+  const loads = {
+    list: unexpected,
+    locations: unexpected,
+    start: unexpected,
+    switchSchedule: unexpected,
+    reload: unexpected,
+  };
+  const context = { ...fake.as("omar@acme.com", repoDir), loads };
   const reply = await runCommand("command.describe", { name: "load.start" }, context);
   expect(reply).toMatchObject({ ok: true, result: { name: "load.start", starts: "run" } });
 });

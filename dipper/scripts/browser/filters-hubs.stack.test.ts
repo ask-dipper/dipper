@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Browser E2E: dashboard filter re-querying + URL persistence, and hub tab navigation + group
 // visibility against Acme's live Cube.
 import { describe, expect, test } from "bun:test";

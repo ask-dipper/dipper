@@ -503,7 +503,7 @@ function PannedWorld({
       className={cn(
         "absolute top-0 left-0 origin-top-left will-change-transform",
         viewport.animateTransform
-          ? "transition-transform duration-200 ease-out motion-reduce:transition-none"
+          ? "transition-transform duration-move motion-reduce:transition-none"
           : "",
       )}
       style={{

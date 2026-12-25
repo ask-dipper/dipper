@@ -56,7 +56,7 @@ export const BADGE =
 /** Asks Dipper to promote every ready placeholder. */
 export function PromoteAll({ onClick }: { readonly onClick: () => void }): ReactNode {
   return (
-    <Button type="button" variant="outline" size="xs" data-dipper-launch="" onClick={onClick}>
+    <Button type="button" variant="outline" size="xs" onClick={onClick}>
       Promote all
     </Button>
   );

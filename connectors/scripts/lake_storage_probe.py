@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from analytics_ingestion.kit.lake_maintenance import Keep, maintain
-from analytics_ingestion.kit.migration_gates import sql_client
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.sql_client import sql_client
 
 
 def main() -> None:

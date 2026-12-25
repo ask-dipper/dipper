@@ -37,7 +37,6 @@ function GapChip({ title, missing }: { title: string; missing: readonly string[]
       type="button"
       {...says}
       className={`${says.className} cursor-pointer hover:underline`}
-      data-dipper-launch=""
       onClick={() => {
         asks.draftMetric(title, missing);
       }}
@@ -58,7 +57,6 @@ function ReadyChip({ title }: { title: string }): ReactNode {
           type="button"
           variant="outline"
           size="xs"
-          data-dipper-launch=""
           onClick={() => {
             asks.promote(title);
           }}

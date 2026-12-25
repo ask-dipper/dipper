@@ -20,7 +20,6 @@
     "setup:native": "NODE_USE_ENV_PROXY=1 node scripts/setup-native.ts",
     "setup:duckdb": "bash scripts/setup-duckdb.sh",
     "dipper": "node packages/cli/src/launch.ts",
-    "support": "node scripts/support.ts",
     "agent:ask": "DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" stack/client.sh node scripts/agent-ask.ts",
     "thread": "node scripts/thread/main.ts",
     "jev:calibrate": "stack/client.sh node scripts/jev/main.ts",

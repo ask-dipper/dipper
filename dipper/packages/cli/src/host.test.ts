@@ -43,10 +43,6 @@ describe("dipper host", () => {
       ["stack/client.sh", "bash", "stack/backup.sh"],
     ],
     [
-      ["support", "https://juno.example.org", "--as", "dev@example.org"],
-      ["node", "scripts/support.ts"],
-    ],
-    [
       ["thread", "865", "--full"],
       ["node", "scripts/thread/main.ts"],
     ],

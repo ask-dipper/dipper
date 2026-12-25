@@ -49,8 +49,6 @@ import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from 
 import { useAttachments } from "./use-attachments.ts";
 import { FloatingSuggestions } from "./floating-suggestions.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
-import { ModelPicker } from "./model-picker.tsx";
-import type { ModelControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   /** Let the editor's menus escape a scrolling widget. */
@@ -74,7 +72,6 @@ interface AskBoxProps {
   readonly focusOn?: string | undefined;
   /** Escape in the box with no menu open over it, which takes the keyboard out of the box. */
   readonly onEscape?: (() => void) | undefined;
-  readonly model?: ModelControl | undefined;
 }
 
 /** Takes the images and CSV files among pasted or dropped files. True when it took any. */
@@ -472,40 +469,15 @@ interface AskInputRowProps {
   readonly empty: boolean;
   readonly onSend: () => void;
   readonly onStop: (() => void) | undefined;
-  readonly model: ModelControl | undefined;
 }
 
-function AskInputRow({
-  editor,
-  addFile,
-  empty,
-  onSend,
-  onStop,
-  model,
-}: AskInputRowProps): ReactNode {
-  const withToolbar = model !== undefined;
+function AskInputRow({ editor, addFile, empty, onSend, onStop }: AskInputRowProps): ReactNode {
   return (
-    <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
-      <EditorContent
-        editor={editor}
-        className={withToolbar ? "min-w-0 pr-2.5" : "min-w-0 flex-1 self-center"}
-      />
-      <div
-        className={
-          withToolbar
-            ? "mt-1 flex min-w-0 items-center justify-between gap-2"
-            : "flex shrink-0 items-center gap-2"
-        }
-      >
-        {withToolbar ? (
-          <div className="flex min-w-0 items-center">
-            <ModelPicker {...model} />
-          </div>
-        ) : null}
-        <div className="flex items-center gap-2">
-          <AttachButton add={addFile} />
-          <RoundButton empty={empty} onSend={onSend} onStop={onStop} />
-        </div>
+    <div className="flex min-w-0 items-end gap-2">
+      <EditorContent editor={editor} className="min-w-0 flex-1 self-center" />
+      <div className="flex shrink-0 items-center gap-2">
+        <AttachButton add={addFile} />
+        <RoundButton empty={empty} onSend={onSend} onStop={onStop} />
       </div>
     </div>
   );
@@ -562,7 +534,6 @@ export function AskBox(props: AskBoxProps): ReactNode {
   return (
     <div
       ref={anchor}
-      data-dipper-composer=""
       {...dropOn(attached.add)}
       className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
     >
@@ -579,7 +550,6 @@ export function AskBox(props: AskBoxProps): ReactNode {
         empty={empty || attached.preparing || props.blocked === true}
         onSend={send}
         onStop={onStop}
-        model={props.model}
       />
     </div>
   );

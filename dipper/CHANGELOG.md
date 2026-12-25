@@ -372,11 +372,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## 0.7.4
 
 - Expand View activity on the first reply to see which commands Dipper preloaded or why it continued without them. Upgrade step: none.
-- Dipper Pi on macOS asks once per chat. Send follow-ups in the Ask box with Enter or Send. Each draft still needs approval. Upgrade step: update the workspace, then [reinstall and reload Dipper Pi](DEVELOPMENT.md#developer-chat-on-a-mac).
+- Dipper Pi on macOS asks once per chat. Send follow-ups in the Ask box with Enter or Send. Each draft still needs approval. Upgrade step: update the workspace, then reinstall and reload Dipper Pi.
 
 ## 0.7.3
 
-- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](DEVELOPMENT.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
+- Developers on macOS can use `pnpm support` to set up a Chrome tab for Ask with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
 - Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
 
 ## 0.7.2

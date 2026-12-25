@@ -20,7 +20,6 @@ from analytics_client_config import (
     load,
     raw_dataset_name,
     raw_target_name,
-    renames_for_source,
 )
 from analytics_client_config.pipe_repository import PipeRepository
 from analytics_client_config.pipes import NAME as PIPE_NAME
@@ -30,8 +29,6 @@ from analytics_ingestion.client_pipes.load import dataset_name as pipe_dataset
 from analytics_ingestion.declared_columns import declared
 from analytics_ingestion.kit.add_columns import add_columns
 from analytics_ingestion.kit.drop import drop_coverage, drop_dataset, drop_staging
-from analytics_ingestion.kit.migration_gates import sync_pending_status
-from analytics_ingestion.kit.migrations import MigrationResult, migrate_target
 from analytics_ingestion.kit.raw_assets import pipe_path, source_prefix
 from analytics_ingestion.kit.runtime import (
     Target,
@@ -169,21 +166,9 @@ def drop_source(env: Mapping[str, str], what: Owned) -> Dropped:
     return Dropped(datasets, staging, coverage, state)
 
 
-def migrate_source(env: Mapping[str, str], source: str) -> list[MigrationResult]:
-    """Execute declared raw schema migrations for ``source``."""
-    config = load(env)
-    renames = renames_for_source(source, config)
-    _ = sync_pending_status(env, config)
-    try:
-        return migrate_target(env, source, renames)
-    finally:
-        _ = sync_pending_status(env, config)
-
-
 def add_declared_columns(env: Mapping[str, str], source: str) -> dict[str, list[str]]:
     """Add to ``source``'s existing raw tables the columns it declares that
-    they lack (``kit.add_columns``); the names added, by table. The caller
-    migrates the source's legacy raw schemas first (``defs.raw_upgrade``)."""
+    they lack (``kit.add_columns``); the names added, by table."""
     what = owned(env, source)
     columns = declared(source)
     if what is None or columns is None:

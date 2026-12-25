@@ -13,10 +13,8 @@ from analytics_client_config.sources.google_sheets import SheetTab
 from analytics_ingestion.definitions import defs
 from analytics_ingestion.defs.source_table_drop import JOB_NAME, METADATA, job
 from analytics_ingestion.google_sheets import source
-from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.kit.windowed import pipeline as windowed_pipeline
-from analytics_ingestion.source_data import migrate_source
 from tests import bigquery_fakes
 from tests.bigquery_fakes import FakeBigQuery
 from tests.client_files import write_client
@@ -139,53 +137,6 @@ def test_a_drop_deletes_one_tabs_table_and_forgets_its_asset(
     assert rows(tmp_path, "select sku from raw_google_sheets_d.products", "d") == [
         ("Z-9",)
     ]
-
-
-@pytest.mark.parametrize("reload_products", ["none", "current", "before_fix"])
-@pytest.mark.usefixtures("schema_renames")
-def test_drop_after_migration_deletes_a_table_that_never_reloaded(
-    tmp_path: Path,
-    throttled_adapter: ThrottledAdapter,
-    monkeypatch: pytest.MonkeyPatch,
-    reload_products: str,
-) -> None:
-    _ = FakeSheets(tabs()).install(throttled_adapter, monkeypatch)
-    env = environment(tmp_path)
-    for name, value in env.items():
-        monkeypatch.setenv(name, value)
-
-    sheets = source.GOOGLE_SHEETS.connection("c")
-    # As release 1.x wrote it, before the connection's schema was renamed.
-    _ = (
-        target(env, "c")
-        .pipeline("c", "raw_c")
-        .run(source.read(env, sheets, (PRODUCTS, PRICES), WINDOW[1].date()))
-    )
-    env["ANALYTICS_CLIENT_CONFIG"] = str(write_client(monkeypatch, tmp_path, AFTER))
-    [migration] = migrate_source(env, "google_sheets.c")
-    assert "prices" in migration.tables_copied
-    current = source.snapshot("c", (PRODUCTS,), ZONE)
-    if reload_products == "current":
-        _ = load(current, env, WINDOW)
-    elif reload_products == "before_fix":
-        # Older releases ran the new pipeline without restoring the migrated schema.
-        pipeline = windowed_pipeline(current.name, env)
-        _ = pipeline.run(source.read(env, sheets, (PRODUCTS,), WINDOW[1].date()))
-        assert pipeline.default_schema.data_table_names() == ["products"]
-
-    result = report(job.execute_in_process(run_config=settings(PRICES_TABLE)))
-
-    assert result["dropped"] == ["prices"]
-    assert rows(tmp_path, TABLES, "c") == [("products",)]
-    if reload_products == "before_fix":
-        # The migration is not permanent authorization to delete this name.
-        with windowed_pipeline(current.name, env).sql_client() as client:
-            _ = client.execute_sql("create table raw_google_sheets_c.prices (id int)")
-        with pytest.raises(
-            dg.Failure, match="prices exists but is not in the dlt schema"
-        ):
-            _ = job.execute_in_process(run_config=settings(PRICES_TABLE))
-        assert rows(tmp_path, TABLES, "c") == [("prices",), ("products",)]
 
 
 def test_a_drop_run_again_finds_nothing(

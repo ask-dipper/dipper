@@ -101,14 +101,6 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
-    "support",
-    {
-      usage: "support <workspace address> --as <email>",
-      about: "Open a developer window on a client's workspace, on macOS.",
-      run: ["node", "scripts/support.ts"],
-    },
-  ],
-  [
     "thread",
     {
       usage: "thread <id> [--client <name>] [--ssh <host> --data-dir <path>] [--full]",

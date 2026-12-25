@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Browser E2E: Home, Apps, Data, Settings, and role/group access boundaries against
 // the real web server, built UI, and Acme's live Cube.
 import { mkdtemp, rm } from "node:fs/promises";

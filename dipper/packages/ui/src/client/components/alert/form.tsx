@@ -24,6 +24,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
+import { TextArea } from "../text-area.tsx";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
@@ -45,8 +46,6 @@ interface AlertFormProps {
 }
 
 const LABEL = "flex flex-col gap-1.5 text-label font-medium";
-const AREA =
-  "min-h-24 rounded-control border bg-background px-3 py-2 font-mono text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const COMPARISON_OPTIONS = Object.entries(COMPARISONS).map(([value, { words }]) => ({
   value,
@@ -314,8 +313,8 @@ function Advanced({
       <summary className="cursor-pointer font-medium text-fg-2">Advanced</summary>
       <label className={`${LABEL} mt-3`}>
         Check
-        <textarea
-          className={AREA}
+        <TextArea
+          className="min-h-24 font-mono text-caption"
           aria-label="Check SQL"
           spellCheck={false}
           value={sql}

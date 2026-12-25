@@ -16,6 +16,7 @@ import { useDrag } from "./drag.ts";
 import { NumberWidget, Freshness } from "./home-metrics.tsx";
 import { GettingStarted } from "./getting-started.tsx";
 import { AppIcon } from "./icons.tsx";
+import { TextArea } from "../../components/text-area.tsx";
 
 const AppWidget = lazy(async () => import("./app-widget.tsx"));
 
@@ -207,11 +208,11 @@ function Note({ item }: { readonly item: Extract<HomeTile, { kind: "note" }> }):
     setText(undefined);
   };
   return (
-    <textarea
+    <TextArea
       aria-label="Note on Home"
       value={text ?? item.text}
       maxLength={4000}
-      className="mt-3 min-h-0 flex-1 resize-none rounded-control bg-transparent text-body text-foreground focus-visible:outline-ring"
+      className="mt-3 min-h-0 flex-1 resize-none border-0 p-0 dark:bg-transparent"
       readOnly={!desktop.canSave}
       placeholder="Write a note…"
       onChange={(event) => {

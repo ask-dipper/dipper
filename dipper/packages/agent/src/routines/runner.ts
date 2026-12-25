@@ -63,7 +63,7 @@ export interface RoutineRunnerParts {
 }
 
 async function resolveOwnerContext(runtime: Runtime, owner: string): Promise<Context | undefined> {
-  return runtime.backend.routineContext?.(owner).catch(ifRefused(undefined, "forbidden"));
+  return runtime.backend.personContext(owner).catch(ifRefused(undefined, "forbidden"));
 }
 
 async function resolveTargetConversation(
@@ -257,10 +257,7 @@ async function prepareRun(
     return {
       outcome: "failed",
       conversation: routine.conversation,
-      error:
-        parts.runtime.backend.routineContext === undefined
-          ? "This chat cannot run routines."
-          : "Its owner is no longer listed in access.yaml.",
+      error: "Its owner is no longer listed in access.yaml.",
       fatal: true,
     };
   }

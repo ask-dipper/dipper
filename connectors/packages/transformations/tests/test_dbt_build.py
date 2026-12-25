@@ -459,31 +459,3 @@ def test_build_leaves_out_toolkit_staging_whose_raw_file_is_missing(
     found = _views(tmp_path / "warehouse.duckdb")
     assert "stg_shopify_orders__orders" in found
     assert not [view for view in found if "klaviyo" in view]
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_build_fails_fast_when_legacy_schema_is_unmigrated(tmp_path: Path) -> None:
-    _write_loaded(tmp_path / "warehouse.duckdb")
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")) as con:
-        _ = con.execute("create schema shopify_orders_raw")
-
-    with pytest.raises(dg.Failure, match="raw_upgrade"):
-        _ = module.build(dbt_env(tmp_path))
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_build_fails_fast_when_local_connection_file_is_unmigrated(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / "ingestion"
-    legacy = root / "oms" / "local" / "oms.duckdb"
-    legacy.parent.mkdir(parents=True)
-    duckdb.connect(str(legacy)).close()
-    env = {
-        **dbt_env(tmp_path),
-        **write_client(tmp_path / "config", "veracore"),
-        "DBT_RAW_ROOT": str(root),
-    }
-
-    with pytest.raises(dg.Failure, match="raw_upgrade"):
-        _ = module.build(env)

@@ -507,7 +507,7 @@ function SignInWay({
           <input
             type="radio"
             name={name}
-            className="mt-0.5 size-4 shrink-0 accent-foreground"
+            className="mt-0.5 size-4 shrink-0"
             checked={value === way.value}
             onChange={() => {
               onValue(way.value);

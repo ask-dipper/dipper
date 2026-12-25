@@ -1,5 +1,6 @@
 // The motion vocabulary (DESIGN.md, "Motion"): how long each kind of motion takes, and the one
-// easing they share, quick to start and soft to land. Each piece of motion says for itself what it
+// easing they share, quick to start and soft to land. Stylesheets and classes take the same values
+// from --theme-quick, move and ease in tokens.css. Each piece of motion says for itself what it
 // does with reduced motion on.
 import { useSyncExternalStore } from "react";
 

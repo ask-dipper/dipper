@@ -12,7 +12,7 @@ never falls back to a default silently.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -20,23 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from analytics_client_config.connections import connections
 from analytics_client_config.environments import ENVIRONMENTS, RUNTIME_ENVIRONMENTS
 from analytics_client_config.lanes import CADENCES, FASTEST, Cadence, Lane
-from analytics_client_config.legacy_state import (
-    MIGRATION_STATUS_VARIABLE,
-    pending_legacy_roots,
-    pending_migration_sources,
-    read_pending_status,
-    write_pending_status,
-)
-from analytics_client_config.migrations import (
-    SchemaRename,
-    migration_fingerprint,
-    raw_dataset_name,
-    raw_target_name,
-    renames_for_config,
-    renames_for_source,
-)
 from analytics_client_config.options import Refreshed, Windowed
-from analytics_client_config.pipe_repository import PipeRepository
 from analytics_client_config.pipes import Pipe, parse_pipes
 from analytics_client_config.platform import (
     Alerts,
@@ -47,6 +31,7 @@ from analytics_client_config.platform import (
     dbt,
     ducklake,
 )
+from analytics_client_config.raw_names import raw_dataset_name, raw_target_name
 from analytics_client_config.reader import ConfigError, Reader
 from analytics_client_config.schedules import (
     AUDIT_SLOTS,
@@ -160,11 +145,6 @@ class ClientConfig:
     # The client's own pipes that load on their own, by name (ADR 0050).
     pipes: Mapping[str, Pipe]
 
-    pipe_repository: PipeRepository = PipeRepository()
-
-    def was_published_pipe(self, name: str) -> bool:
-        return self.pipe_repository.was_published_pipe(name)
-
     def enabled(self, source: str) -> bool:
         return source in self.sources.enabled
 
@@ -247,10 +227,7 @@ def load(
             f"{path}: client configuration is unreadable; mount client.yaml "
             f"there or set {CONFIG_VARIABLE}"
         ) from None
-    return replace(
-        parse(text, str(path), registry=registry),
-        pipe_repository=PipeRepository.from_env(env),
-    )
+    return parse(text, str(path), registry=registry)
 
 
 __all__ = [
@@ -266,7 +243,6 @@ __all__ = [
     "FASTEST",
     "HISTORY_TRIM_SOURCES",
     "LANES",
-    "MIGRATION_STATUS_VARIABLE",
     "RUNTIME_ENVIRONMENTS",
     "SAMPLE_SOURCES",
     "SOURCE_NAMES",
@@ -286,7 +262,6 @@ __all__ = [
     "Pipe",
     "Refresh",
     "Refreshed",
-    "SchemaRename",
     "SlackAlerts",
     "SourceDeclaration",
     "SourceRegistry",
@@ -299,14 +274,7 @@ __all__ = [
     "allowed_audit_slots",
     "config_path",
     "load",
-    "migration_fingerprint",
     "parse",
-    "pending_legacy_roots",
-    "pending_migration_sources",
     "raw_dataset_name",
     "raw_target_name",
-    "read_pending_status",
-    "renames_for_config",
-    "renames_for_source",
-    "write_pending_status",
 ]

@@ -1,8 +1,8 @@
 /*
   Dipper's look (concept/interface.md, concept/themes.md): one set of --theme-* tokens for the
-  interface and the charts. This is the only file that writes a color, a type size, a corner or
-  a shadow: `pnpm check:tokens` fails on one anywhere else, and colors.test.ts on a color here
-  outside a --theme-* token.
+  interface and the charts. This is the only file that writes a color, a type size, a corner, a
+  shadow or how long a transition takes: `pnpm check:tokens` fails on one anywhere else, and
+  colors.test.ts on a color here outside a --theme-* token.
 
   Rules the values keep:
   - The accent is for the bird, focus rings, and small marks, and a pale wash of it colors the
@@ -140,6 +140,11 @@
   --theme-size-label: 0.8125rem; /* 13px */
   --theme-size-caption: 0.78125rem; /* 12.5px */
   --theme-size-badge: 0.6875rem; /* 11px */
+
+  /* Motion (DESIGN.md, "Motion"). motion.ts has the same values, for motion that code runs. */
+  --theme-quick: 150ms;
+  --theme-move: 240ms;
+  --theme-ease: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Type. The numbers font must have tabular figures (the `tnum` feature). */
   --theme-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
