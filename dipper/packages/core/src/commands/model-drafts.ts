@@ -36,7 +36,7 @@ export const Planned = {
   }),
   uses: Type.Array(Type.String(), {
     description:
-      "Everything that uses the one it changes: apps, hubs, skills, settings files, other metrics, drafts, alerts, and people's Home. Publishing changes what each shows, so tell the person before they publish. Empty for a new one.",
+      "Everything that uses the one it changes: apps, hubs, skills, functions, settings files, other metrics, drafts, alerts, and people's Home. Publishing changes what each shows, so tell the person before they publish. Empty for a new one.",
   }),
   retires: Type.Array(Type.Object({ id: Type.String(), title: Type.String() }), {
     description:

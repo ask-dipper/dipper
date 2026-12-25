@@ -14,8 +14,51 @@ export interface Described {
 const DOCSTRING = /^(?:\s|#[^\n]*\n)*[rR]?("""|''')([\s\S]*?)\1/;
 const RUN = /^def run\s*\(/m;
 
-/** One piece of Python at a time: a whole string, a comment, or a character. */
-const PIECE = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*|[^]/g;
+/** An f-string's {field}, which holds code, and may hold a dict or another field. */
+const FIELD = String.raw`\{(?!\{)(?:[^{}]|\{[^{}]*\})*\}`;
+
+/** What an f-string holds beside plain characters. */
+const IN_FORMATTED = String.raw`\{\{|${FIELD}|\\[^]`;
+
+/** One piece of Python at a time: a whole string, a comment, a word, or a character. */
+const PIECE = new RegExp(
+  [
+    String.raw`(?:[ft]r?|r[ft])(?:("""|''')(?:${IN_FORMATTED}|[^\\{])*?\1|"(?:${IN_FORMATTED}|[^"\\{\n])*"|'(?:${IN_FORMATTED}|[^'\\{\n])*')`,
+    String.raw`(?:br?|rb?|u)?(?:("""|''')(?:\\[^]|[^\\])*?\2|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*')`,
+    String.raw`#[^\n]*`,
+    String.raw`\w+`,
+    "[^]",
+  ].join("|"),
+  "gi",
+);
+
+/** An f-string's text and its fields, one at a time. */
+const FORMATTED_PART = new RegExp(String.raw`(?:\{\{|[^{])+|${FIELD}|\{`, "g");
+
+/**
+ * The source with its strings and comments changed, and its code as it was: in code,
+ * `orders.count()` calls a method of a variable, and only text can name the metric orders.count.
+ */
+export function changeText(source: string, change: (text: string) => string): string {
+  return source.replaceAll(PIECE, (piece) => {
+    if (/^(?:[ft]r?|r[ft])["']/i.test(piece)) {
+      return piece.replaceAll(FORMATTED_PART, (part) =>
+        /^\{(?!\{)/.test(part) ? changeText(part, change) : change(part),
+      );
+    }
+    return /^(?:#|[bru]{0,2}["'])/i.test(piece) ? change(piece) : piece;
+  });
+}
+
+/** Whether any of the source's strings or comments matches. */
+export function textMatches(source: string, matches: (text: string) => boolean): boolean {
+  let found = false;
+  changeText(source, (text) => {
+    found ||= matches(text);
+    return text;
+  });
+  return found;
+}
 
 /** What is inside the bracket before `start`, without its comments. */
 function toClosing(source: string, start: number): string | undefined {
