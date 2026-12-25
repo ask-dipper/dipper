@@ -32,6 +32,10 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
   Settings), `switch.tsx` (on or off), `notice.tsx` (a note), and `toast.tsx`.
   An error beside the form or list it belongs to is `Problem` in `src/client/states/problem.tsx`:
   write one with it, not with a new `role="alert"` paragraph.
+- `src/client/components/kinds/` draws each kind of tile. `custom/` there is the card an app's own
+  code draws, with the page's side of its frame's messages, and its settings in the Edit menu are
+  `components/edit/custom-settings.tsx`. A whole page of custom code is `src/client/custom-app/`. What
+  both frames may tell the page is in `src/client/browser/sandbox-events.ts`.
 - `src/client/data/` holds the shared words and hooks: `format.ts` (numbers, counts such as
   "1,234 rows", days, spans of days, and months), `clock.ts` (`useClock`: the client's time zone,
   which every time on a page is written in), `as-of.ts` (`formatAsOf`: "6:00 AM" or "Nov 8,

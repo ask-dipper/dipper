@@ -11,7 +11,7 @@ import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
-import { labeledText } from "../command-runtime/result-label.ts";
+import { labeledText } from "../content/result-label.ts";
 import type { Ran, RunAllowed } from "../conversations/write-answer.ts";
 
 function matchesFeedback(call: CommandCall, summary: string | undefined): boolean {

@@ -48,7 +48,7 @@ export const drawDriverTree = (component: DriverTreeComponent): Drawing => ({
 });
 
 const { View: CustomView } = onDemand(
-  async () => (await import("../../custom-component/custom-view.tsx")).CustomView,
+  async () => (await import("./custom/custom-view.tsx")).CustomView,
   PendingTile,
 );
 

@@ -14,7 +14,7 @@ from joserfc import jwe
 from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
 
-from analytics_ingestion.client_pipes.pipe import pipe_hosts
+from analytics_ingestion.kit.host_names import host_names
 from analytics_ingestion.kit.source_encryption import (
     ALGORITHMS,
     HEADER,
@@ -93,7 +93,7 @@ def _approvals(path: Path | None, files: list[Path]) -> dict[str, list[str]]:
         with path.open("rb") as stream:
             supplied: dict[str, object] = tomllib.load(stream)
         entries = {
-            f"{name}.json": sorted(pipe_hosts(hosts))
+            f"{name}.json": sorted(host_names(hosts))
             for name, hosts in supplied.items()
         }
     except ValueError:

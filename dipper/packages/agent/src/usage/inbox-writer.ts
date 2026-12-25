@@ -1,6 +1,6 @@
 import type { InboxWriter } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
-import { labeledText } from "../command-runtime/result-label.ts";
+import { labeledText } from "../content/result-label.ts";
 import type { HostUse } from "./host-use.ts";
 import { writeOnce, writerModel } from "./writer-call.ts";
 

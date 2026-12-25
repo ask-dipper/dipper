@@ -38,7 +38,7 @@ import {
   type Runtime,
   type WritePreview,
 } from "../runtime.ts";
-import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import { CODE_RUN, inputOf, sourceOf } from "../content/command-names.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
 

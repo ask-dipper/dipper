@@ -197,6 +197,8 @@ flowchart LR
     direction LR
     routesF["routes.tsx"] --> pagesF["pages"]
     pagesF --> shellF["shell"]
+    pagesF --> customF["custom-app"]
+    customF --> draftsF
     shellF --> chatF["chat"]
     shellF --> draftsF["drafts"]
     shellF --> navF["navigation"]
@@ -209,13 +211,15 @@ flowchart LR
     layoutP["layout"] --> compP["components"]
     layoutP --> dataP["data"]
     compP --> dataP
+    compP --> inputsP["inputs"]
+    inputsP --> dataP
     compP --> statesP["states"]
   end
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef base fill:#fff7e6,stroke:#d4a017,color:#3d2c00
-  class routesF,shellF,pagesF,chatF,draftsF,navF way
-  class compP,layoutP,statesP,dataP base
+  class routesF,shellF,pagesF,customF,chatF,draftsF,navF way
+  class compP,layoutP,statesP,dataP,inputsP base
 ```
 
 What this says:
@@ -228,6 +232,9 @@ What this says:
   Chat ranks names it already matched. The other three also try one spelling correction.
 - **The layout assembles tiles.** Both the layout and tiles use the shared app edit contract in
   `data/app-edit.ts`. Error feedback belongs to `states/`, which the components can render.
+- **Shared parts lean one way.** `custom-app/` uses `drafts/` and `components/`, `drafts/` uses
+  `components/`, and `components/` uses `inputs/`. None of them imports back. What the frames of
+  custom apps and custom components share is below them all, in `browser/sandbox-events.ts`.
 - **Some tiles compose page services.** The card frame uses page data and chat actions, and
   the driver tree can load splits. Their chart and layout primitives can be used without those
   services.

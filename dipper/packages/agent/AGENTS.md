@@ -14,15 +14,21 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   everything Dipper adds to Pi, `runtime.ts` is what hooks and tools reach, and `setup.ts` says
   where conversations are kept and how AI models are reached.
 - `conversations/` keeps a conversation: its documents (`docs.ts`), what the person sends
-  (`messages.ts`, with what is kept beside each in `message-entry.ts`), questions, the speed, and skills.
+  (`messages.ts`, with what is kept beside each in `message-entry.ts`), questions, the speed,
+  skills, and the runs it follows (`followed-runs.ts`). `followed-entry-data.ts` and
+  `routine-entry-data.ts` say what the entries `follow/` and `routines/` write hold.
   `chat/history.ts` and `chat/events.ts` assemble what the browser reads.
 - `sections/` is the prompt, in cache order: `rules.ts` holds Dipper's own instructions, routed to
   command sets, and `sets.ts` lists the command sets, by command group, that the command sections
-  are built from. `index.ts` orders the sections so what changes least comes first.
+  are built from. `tool-guidance.ts` says when to use the typed tools. `index.ts` orders the
+  sections so what changes least comes first.
 - `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
   every other command; `ask`, `plan`, `report_gap`, `publish_cube_drafts`, and
   `ask_together`, which asks once about several like changes, are not commands.
-- `command-runtime/` names the command tools and executes registry calls for tools and hooks.
+- `content/` is what every other folder may read: Pi's text blocks (`blocks.ts`), the tools' names
+  (`command-names.ts`), the label each result gets (`result-label.ts`), and Dipper's notes. It
+  imports no other folder.
+- `command-runtime/` executes registry calls for tools, hooks, and whatever else runs a command.
 - `hooks/` runs around tool calls: `writes.ts` asks the person before a write or an external
   command, worded by `wordings.ts`; `auto-allow.ts` skips that question as the conversation's approval
   mode says (`conversations/approval-mode.ts`): never in Manual; in Approve all, for the writes core lets
@@ -32,11 +38,12 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   `web.read` may open.
 - `phrases/` holds the few exact phrases Dipper settles without the AI model, and runs one.
 - `plans/` checks a plan's steps against the runs they stand for.
-- `follow/` keeps the runs the agent starts with their conversation, reads them every 15 seconds,
-  and tells the conversation when one ends (concept/chat.md#a-followed-run).
+- `follow/` reads the runs the agent started, every 15 seconds, and tells the conversation when
+  one ends (concept/chat.md#a-followed-run).
 - `attachments/` holds what a message carries: pasted images, CSV files, and a chart's bar.
 - `models/` holds the AI settings an admin changes while the agent runs: `live-settings.ts` reads
-  them, `providers.ts` puts keys and addresses on pi-ai's providers, `keep-model.ts` moves a
+  them, `providers.ts` puts keys and addresses on pi-ai's providers, `router.ts` picks the
+  fast or the regular model for a conversation's first message, `keep-model.ts` moves a
   conversation off a model that is gone, and `catalog.ts` answers the `ai.*` commands.
 - `usage/` records AI model spend against the month's limits, the workspace's and each person's,
   and traces each run.

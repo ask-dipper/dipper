@@ -1,8 +1,8 @@
 // "Export what's shown": the CSV of rows a custom component worked out. Dipper writes the file, so
 // the code can't start a download or choose anything but the name, columns and rows.
 import { csvHeader, csvRows } from "@dipper/core/browser";
-import type { Download } from "../components/exports.tsx";
-import { download } from "../download.ts";
+import type { Download } from "../../exports.tsx";
+import { download } from "../../../download.ts";
 import type { Offer } from "./messages.ts";
 
 /** A file name with nothing a file system or browser reads as more than a name. */

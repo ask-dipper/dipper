@@ -15,9 +15,9 @@ import {
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { labeledText } from "../command-runtime/result-label.ts";
+import { labeledText } from "../content/result-label.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
-import { ROUTINE_ENTRY, RoutineEntryData } from "./routine-entry-data.ts";
+import { ROUTINE_ENTRY, RoutineEntryData } from "../conversations/routine-entry-data.ts";
 
 /** Display-only receipt for a settled run. Quiet runs also update the divider. */
 export const ROUTINE_OUTCOME_ENTRY = "dipper.routine.outcome";

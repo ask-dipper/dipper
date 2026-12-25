@@ -65,7 +65,7 @@ import {
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
-import { applyTurnOneRouting, awaitsRouting } from "./conversations/router.ts";
+import { applyTurnOneRouting, awaitsRouting } from "./models/router.ts";
 import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
 import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";

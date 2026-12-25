@@ -167,7 +167,7 @@ it("lets every code run finish a calculation it calls while code runs hold every
   const replies: unknown[] = [];
   const sandbox: Sandbox = fakeSandbox(async (run) => {
     const start = await run.read();
-    if (start?.includes("dipper_data_core.functions") === true) {
+    if (start?.includes("dipper_data_core.sandbox.function_run") === true) {
       run.write(doneLine({ answer: JSON.stringify(returnedFixture()) }));
       return;
     }

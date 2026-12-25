@@ -28,7 +28,6 @@ lists, and never holds their values.
 """
 
 import base64
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import cast
@@ -47,9 +46,8 @@ from analytics_ingestion.client_pipes.code_rules import (
     is_code_resource,
     mapping,
 )
+from analytics_ingestion.kit.host_names import host_names
 
-HOST = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
-MAX_HOSTS = 10
 MAX_RESOURCES = 50
 # Headers that carry a sign-in, which belongs in client.auth with a setting.
 SIGN_IN_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
@@ -130,17 +128,11 @@ def _setting(value: object, where: str) -> str:
     return name
 
 
-def pipe_hosts(value: object) -> frozenset[str]:
-    """The exact DNS names permitted in a pipe or an offline approval."""
-    hosts = cast(list[object], value) if isinstance(value, list) else []
-    if not 1 <= len(hosts) <= MAX_HOSTS:
-        raise PipeError(f"hosts must list 1 to {MAX_HOSTS} hosts")
-    for host in hosts:
-        if not isinstance(host, str) or not HOST.fullmatch(host):
-            raise PipeError(
-                "Each host must be a lowercase DNS name, such as api.example.com"
-            )
-    return frozenset(cast(list[str], hosts))
+def _hosts(value: object) -> frozenset[str]:
+    try:
+        return host_names(value)
+    except ValueError as error:
+        raise PipeError(str(error)) from None
 
 
 def _base_url(value: object, hosts: frozenset[str]) -> None:
@@ -256,7 +248,7 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
     unknown = set(settings) - TOP_KEYS
     if unknown:
         raise PipeError(f"{name}.yaml may not set {', '.join(sorted(unknown))}")
-    hosts = pipe_hosts(settings.get("hosts"))
+    hosts = _hosts(settings.get("hosts"))
     client = mapping(settings.get("client"), "client")
     if set(client) - CLIENT_KEYS:
         raise PipeError(f"client may set only {', '.join(sorted(CLIENT_KEYS))}")

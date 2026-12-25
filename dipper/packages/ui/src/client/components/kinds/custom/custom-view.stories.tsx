@@ -3,12 +3,12 @@
 import type { CustomComponent, DatasetResult } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { fakeApi } from "../../../test/client/fake-api.ts";
-import { TOTALS, WEEKLY_SALES } from "../../../stories/sample.ts";
-import type { ComponentBundle } from "../api.ts";
-import { ComponentForm } from "../components/edit/form.tsx";
-import { LOADING, type Load } from "../data/load.ts";
-import { PageProvider, type Page } from "../page.ts";
+import { fakeApi } from "../../../../../test/client/fake-api.ts";
+import { TOTALS, WEEKLY_SALES } from "../../../../../stories/sample.ts";
+import type { ComponentBundle } from "../../../api.ts";
+import { ComponentForm } from "../../edit/form.tsx";
+import { LOADING, type Load } from "../../../data/load.ts";
+import { PageProvider, type Page } from "../../../page.ts";
 import { CustomView } from "./custom-view.tsx";
 
 const RING: CustomComponent = {

@@ -4,15 +4,10 @@ import { CommandError, Day, QueryInput, type ChartResult } from "@dipper/core";
 import type { Context } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import { Value } from "typebox/value";
-import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import { inputOf, sourceOf } from "../content/command-names.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { readTranscript, type Transcript } from "../content/transcript.ts";
-import {
-  resultName,
-  splitName,
-  tableKindOf,
-  type TableKind,
-} from "../command-runtime/result-label.ts";
+import { resultName, splitName, tableKindOf, type TableKind } from "../content/result-label.ts";
 import { chartTableOf } from "./shown.ts";
 
 interface Source {

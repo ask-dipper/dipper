@@ -13,7 +13,7 @@ import {
   type ConversationId,
   type Harness,
 } from "@earendil-works/pi-durable";
-import type { HostKeys } from "../models/live-settings.ts";
+import type { HostKeys } from "./host-use.ts";
 import { readUsage } from "./conversation.ts";
 import {
   newUse,
