@@ -1,6 +1,4 @@
-// Choosing the days Home's number tiles cover (concept/interface.md#home), at the top of the
-// metric picker: the last 7 completed days, or a number of completed weeks or months, with a
-// checkbox that adds the current one so far. Nothing changes until the picker saves.
+// Choosing the days Home's number tiles cover (concept/interface.md#home).
 import { HOME_RANGE_MAX, type HomeRange } from "@dipper/core/browser";
 import { useId, type ReactNode } from "react";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";

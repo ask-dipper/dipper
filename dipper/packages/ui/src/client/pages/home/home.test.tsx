@@ -124,7 +124,7 @@ it("lets people without a database open apps without offering to save changes", 
   show(api);
   await screen.findByRole("button", { name: "Weekly sales app" });
   expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Choose metrics/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Dates / })).toBeNull();
   expect(screen.queryByRole("button", { name: /Options for/ })).toBeNull();
 });
 

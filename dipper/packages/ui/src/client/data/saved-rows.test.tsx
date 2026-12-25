@@ -87,7 +87,12 @@ const TOKEN: TokenInfo = {
   lastUsedAt: null,
 };
 const MADE: NewToken = { ...TOKEN, id: "t2", name: "Laptop", token: "dipper_secret" };
-const NO_TILES: HomeMetrics = { ...SAMPLE_HOME_METRICS, chosen: true, metrics: [] };
+const CUSTOM_DATES: HomeMetrics = {
+  ...SAMPLE_HOME_METRICS,
+  chosen: true,
+  metrics: [],
+  range: { unit: "week", count: 4, current: false },
+};
 const { token: _secret, ...LAPTOP } = MADE;
 const [CUBE] = ACME_CUBES.cubes;
 const [METRIC] = ACME_METRICS.metrics;
@@ -154,7 +159,7 @@ const revoke = async (): Promise<void> => {
 };
 
 function homeCase(): Case {
-  const list = server(NO_TILES);
+  const list = server(CUSTOM_DATES);
   const api = sampleApi({
     listHomeMetrics: list.read,
     getHomeLayout: async () =>
@@ -174,20 +179,21 @@ function homeCase(): Case {
     listApps: async () => Promise.resolve([]),
     homeAttention: async () => Promise.resolve({ items: [], total: 0, unavailable: [] }),
     markHomeGreeting: async () => Promise.resolve({ first: false }),
-    setHome: async () => {
-      list.now = SAMPLE_HOME_METRICS;
+    setHome: async (change) => {
+      expect(change).toEqual({ range: null });
+      list.now = { ...SAMPLE_HOME_METRICS, chosen: true, metrics: [] };
       return Promise.resolve(list.now);
     },
   });
   return {
-    name: "Home's metrics",
+    name: "Home's dates",
     list,
     page: <HomePage api={api} now={new Date()} />,
     change: async () => {
-      await click(/^Dates .+Choose metrics/);
+      await click(/^Dates Last 4 completed weeks/);
       await click("Use default");
     },
-    changed: () => !has(/No metrics on Home yet/),
+    changed: () => has("Last 7 completed days"),
   };
 }
 
