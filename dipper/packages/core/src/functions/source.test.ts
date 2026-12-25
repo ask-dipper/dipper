@@ -30,6 +30,31 @@ describe("what a function's source says", () => {
     });
   });
 
+  it("reads the run Python keeps, not an example in the text, and the spaces inside quotes", () => {
+    const source = `"""Top customers.
+
+def run(data, days):
+    how a script might call it
+"""
+
+def run(old):
+    pass
+
+NOTE = """
+def run(noted):
+"""
+
+def run(
+    data: pd.DataFrame,
+    kind: Literal["new  customers", "all"] = "all",
+):
+    return data
+`;
+    expect(describeSource(source)).toMatchObject({
+      signature: 'run(data: pd.DataFrame, kind: Literal["new  customers", "all"] = "all")',
+    });
+  });
+
   it("says what is missing", () => {
     expect(describeSource("x = 1")).toEqual({
       problems: [

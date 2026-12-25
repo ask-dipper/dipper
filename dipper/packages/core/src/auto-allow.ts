@@ -1,20 +1,19 @@
 // Which calls the chat may run without the person's Allow when a decision model says their own
 // message asked for exactly that call (concept/commands.md, "It skips the question when the person
-// already asked"). Every command that asks first is classified here, and auto-allow.test.ts checks
-// the list against the registry, so a new command asks until someone decides otherwise.
+// already asked"). A command that isn't listed always asks, so a new one does until someone adds it.
+// Never list one that deletes warehouse data, changes who gets in or what an AI model may read,
+// reaches outside Dipper, or could approve the agent's own changes.
 import { asksFirst } from "./asks.ts";
-import { directConfirmation } from "./library/confirmation.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
 
 /**
- * "judge": the decision model may let the call run unasked. "never": the person is always asked.
- * "sees": the person is always asked, since the call carries who sees what it publishes.
+ * "judge": the decision model may let the call run unasked. "sees": the person is always asked,
+ * since the call carries who sees what it publishes.
  */
-export type AutoAllow = "judge" | "never" | "sees";
+type AutoAllow = "judge" | "sees";
 
 const JUDGE = "judge";
-const NEVER = "never";
 const SEES = "sees";
 
 export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
@@ -39,29 +38,18 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.folder.rename": JUDGE,
   "app.workbook.create": JUDGE,
   "app.workbook.edit": JUDGE,
-  "app.workbook.refresh": NEVER,
-  "theme.series.set": NEVER,
-  "usage.limits.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,
   "app.restore_version": JUDGE,
   "hub.save": JUDGE,
   "hub.remove": JUDGE,
-  "hub.restore": NEVER,
-  ...directConfirmation(NEVER),
   "pin.add": JUDGE,
   "pin.remove": JUDGE,
   "home.set": JUDGE,
   "home.mirror.refresh": JUDGE,
-  "home.offer.mark": NEVER,
-  "home.layout.edit": NEVER,
-  "home.starter.set": NEVER,
-  "home.greeting.mark": NEVER,
   // Loads and sources, where nothing in the warehouse is deleted.
   "load.start": JUDGE,
   "load.schedule": JUDGE,
-  "lake.move.start": NEVER,
-  "load.schedule.apply": NEVER,
   "load.history.extend": JUDGE,
   "load.history.start": JUDGE,
   "load.history.cancel": JUDGE,
@@ -77,78 +65,12 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Pausing an alert stops its emails, and removing one deletes only the alert.
   "alert.pause": JUDGE,
   "alert.remove": JUDGE,
-  // What deletes data in the warehouse.
-  "dbt.remove": NEVER,
-  "dbt.cleanup": NEVER,
-  "dbt.snapshot.remove": NEVER,
-  "dbt.project.edit": NEVER,
-  "dbt.seed.remove": NEVER,
-  "load.history.trim.apply": NEVER,
-  "load.history.trim.rebuild": NEVER,
-  "source.remove": NEVER,
-  "source.data.remove": NEVER,
-  "source.table.data.remove": NEVER,
-  "source.table.empty.apply": NEVER,
-  // Outside services: what the chat may reach there, and with whose sign-in.
-  "mcp.server.add": NEVER,
-  "mcp.server.edit": NEVER,
-  "mcp.server.remove": NEVER,
-  "mcp.limit.set": NEVER,
-  "mcp.choice.set": NEVER,
-  "mcp.call": NEVER,
-  "mcp.signin.start": NEVER,
-  "mcp.signin.finish": NEVER,
-  "mcp.signout": NEVER,
-  "mcp.secret.set": NEVER,
-  "mcp.secret.remove": NEVER,
-  // Who gets in, and with what.
-  "access.edit": NEVER,
-  "access.person.invite": NEVER,
+  // The person's own name.
   "person.name.set": JUDGE,
-  "connection.revoke": NEVER,
-  "session.revoke": NEVER,
-  "token.create": NEVER,
-  "token.revoke": NEVER,
-  "source.key.set": NEVER,
-  "source.key.remove": NEVER,
-  // Which AI models and providers read the workspace's conversations, and what they cost.
-  "ai.models.set": NEVER,
-  "ai.model.test": NEVER,
-  "ai.key.set": NEVER,
-  "ai.key.remove": NEVER,
-  "ai.provider.save": NEVER,
-  "ai.provider.remove": NEVER,
   // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it
   // to everyone, so whether the groups change or not, the person is asked.
   "event.publish": SEES,
   "skill.publish": SEES,
-  // What sends something outside Dipper, once or again and again.
-  "feedback.file": NEVER,
-  "alert.create": NEVER,
-  "alert.update": NEVER,
-  "alert.resume": NEVER,
-  // Routines: the question about one carries a choice only the person makes.
-  "routine.create": NEVER,
-  "routine.update": NEVER,
-  "routine.pause": NEVER,
-  "routine.resume": NEVER,
-  "routine.remove": NEVER,
-  "routine.run": NEVER,
-  "routine.grant.revoke": NEVER,
-  // Commands the agent doesn't run. One that chats, answers, or grants could approve its own changes.
-  "routine.grant.add": NEVER,
-  "conversation.create": NEVER,
-  "conversation.send": NEVER,
-  "conversation.answer": NEVER,
-  "conversation.withdraw": NEVER,
-  "conversation.stop": NEVER,
-  "conversation.read": NEVER,
-  "conversation.remove": NEVER,
-  "conversation.set": NEVER,
-  "conversation.rate": NEVER,
-  "app.add_answer": NEVER,
-  "app.summary": NEVER,
-  "metric.set_wording": NEVER,
 };
 
 /** The app.set fields that change who sees or owns an app, or lock it. */
@@ -191,7 +113,7 @@ function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): 
 
 /**
  * Whether the decision model may let this call run without the person's Allow. Never for an
- * external command, a command that isn't classified, or a change to who sees something.
+ * external command, a command that isn't listed, or a change to who sees something.
  */
 export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: unknown): boolean {
   return (

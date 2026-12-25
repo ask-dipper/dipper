@@ -32,6 +32,16 @@ Principles:
 - Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
 - Central core, per-client config.
 
+## Concepts
+
+Everything in Dipper is made of eleven things, defined in the [glossary](GLOSSARY.md#concepts): dataset, metric, task, workflow, run, routine, connector, component, app, conversation, and context.
+
+A task is one thing Dipper can do. A workflow joins tasks. A run is one time a task, a workflow, or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
+
+Alert, skill, and function are everyday words for kinds of these. An [alert](concept/alerts.md) is a routine that sends a message when a condition turns true, a [skill](concept/skills.md) is a task written in plain English, and a [function](concept/functions.md) is a task written in Python. Until the glossary's _Today_ lines for them are gone, each works as its own page says.
+
+Two things apply to all eleven. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
+
 ## Architecture
 
 | Layer | Tech | Role |
@@ -68,8 +78,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
 | | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
-| | [The guide](concept/guide.md) | Public articles for people and separate task guides for agents |
-| | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. None ships today |
+| | [The guide](concept/guide.md) | Public articles for people and separate agent guides for Dipper |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
@@ -108,8 +117,6 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Dipper Connectors stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Dipper Connectors. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
-
-### Planned Context work
 
 ## Open questions
 

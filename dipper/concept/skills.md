@@ -78,7 +78,7 @@ The agent uses personal skills only on explicit request. The steps of any skill 
 
 ## Built-in skills
 
-Dipper ships two built-in workflows. A person can ask for help getting started, exploring available data or investigating a change directly, without picking a skill.
+Dipper ships one built-in skill. A person can ask for help getting started, exploring available data or investigating a change directly, without picking a skill.
 
 | Skill | Who can run it | What it does |
 |---|---|---|

@@ -8,7 +8,7 @@ const Summary = { name: Type.String(), description: Type.String() };
 export const guideList = defineCommand({
   name: "guide.list",
   description:
-    "Lists Dipper’s task guides for agents on this connection. Load the relevant instructions with guide.get before substantial work.",
+    "Lists Dipper’s guides for agents on this connection. Load the relevant instructions with guide.get before substantial work.",
   input: Type.Object({}, { additionalProperties: false }),
   output: Type.Array(Type.Object(Summary)),
   effects: "read",
