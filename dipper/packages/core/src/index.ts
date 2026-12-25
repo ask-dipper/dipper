@@ -249,7 +249,7 @@ export {
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
-export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
+export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
 export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
 export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";

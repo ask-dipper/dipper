@@ -2,12 +2,11 @@
 // Each person picks one per browser, from the tested presets in styles.css. A preset is the
 // `data-accent` attribute on <html>; coral, the default, is no attribute. index.html sets the
 // attribute before the first paint, so a page never flashes coral while this module loads.
-import { ACCENTS } from "@dipper/core/browser";
 import { store } from "../data/store.ts";
 import { storedChoice, type KeptKey } from "../browser/stored.ts";
 
-/** The presets, in the order Appearance lists them. view.set takes the same ones. */
-export { ACCENTS };
+/** The presets, in the order Appearance lists them. */
+export const ACCENTS = ["coral", "tangerine", "forest", "ocean", "grape", "graphite"] as const;
 
 /** A person's choice of accent. */
 export type Accent = (typeof ACCENTS)[number];
@@ -39,7 +38,7 @@ const stored = storedChoice(ACCENT_KEY, ACCENTS, "coral");
  * Sets this browser's accent, and keeps it for the next visit. In a browser that blocks storage,
  * the choice lasts until the page closes.
  */
-export function setAccent(next: Accent): void {
+function setAccent(next: Accent): void {
   stored.write(next);
   show(next);
 }

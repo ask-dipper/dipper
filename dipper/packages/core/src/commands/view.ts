@@ -12,7 +12,7 @@ import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
 import { HubId } from "../hubs/schema.ts";
-import { pathOf, TOP_PAGES, topPage, type TopPageId, ViewOpened, ViewSet } from "../web/view.ts";
+import { pathOf, TOP_PAGES, topPage, type TopPageId, ViewOpened } from "../web/view.ts";
 
 type ViewPage = "app" | "hub" | TopPageId;
 
@@ -164,17 +164,4 @@ export const viewOpen = defineCommand({
     const { pagesUrl } = context;
     return { result: pagesUrl === undefined ? result : { ...result, url: pagesUrl + result.path } };
   },
-});
-
-export const viewSet = defineCommand({
-  name: "view.set",
-  description:
-    "Changes how the web app looks in the browser the person is chatting from: mode switches between light mode, dark mode, and system, which follows the computer's setting, and accent changes the accent color the bird, focus rings, and small marks use. A choice left out stays as it is. It changes nothing for anyone else, and the browser remembers it, as when the person picks it in the avatar menu or under Appearance in Settings. Outside the chat it only answers with what it chose, since there is no page to change.",
-  input: Type.Object({ ...ViewSet.properties }, { additionalProperties: false, minProperties: 1 }),
-  output: ViewSet,
-  effects: "read",
-  role: "viewer",
-  mcp: false,
-  example: { mode: "dark", accent: "ocean" },
-  run: async (input) => Promise.resolve({ result: input }),
 });

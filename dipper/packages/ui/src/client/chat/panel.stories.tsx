@@ -86,7 +86,6 @@ export const Empty: Story = {
         metrics: [],
         skills: [],
         editor: true,
-        dark: false,
         roll,
       }),
   },

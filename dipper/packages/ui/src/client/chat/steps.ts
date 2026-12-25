@@ -321,7 +321,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   ],
   "view.screenshot": ["Took a screenshot of an app", "Taking a screenshot of an app"],
   "view.open": ["Changed what you're looking at", "Changing what you're looking at"],
-  "view.set": ["Changed how Dipper looks", "Changing how Dipper looks"],
 };
 
 /**
