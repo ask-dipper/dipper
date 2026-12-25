@@ -81,3 +81,57 @@ it("files a shortcut directly on a full desktop without displacing any neighbour
   expect(filed.items.slice(1)).toEqual(items.slice(1));
   expect(() => arrange(filed, { op: "add", item, into: "1" })).toThrow(/different ID/);
 });
+
+const wide: HomeTile = {
+  id: "sales",
+  kind: "component",
+  app: "weekly-sales",
+  component: "rev",
+  x: 2,
+  y: 0,
+  w: 4,
+  h: 3,
+};
+const total: HomeTile = { id: "total", kind: "number", metric: "a.b", x: 0, y: 0, w: 2, h: 2 };
+const spots = (items: readonly HomeTile[]) =>
+  items.map(({ id, x, y, w, h }) => `${id} ${[x, y, w, h].join(",")}`);
+
+it("places several items exactly where asked, where moves one by one would step aside", () => {
+  const layout: HomeLayout = { ...initialLayout([], []), items: [total, wide] };
+  const swap = [
+    { id: "total", x: 4, y: 0 },
+    { id: "sales", x: 0, y: 0 },
+  ];
+  const moved = swap.reduce((desk, to) => arrange(desk, { op: "move", ...to }), layout);
+  expect(spots(moved.items)).toEqual(["total 6,0,2,2", "sales 0,0,4,3"]);
+  const placed = arrange(layout, { op: "place", items: swap });
+  expect(spots(placed.items)).toEqual(["total 4,0,2,2", "sales 0,0,4,3"]);
+});
+
+it("moves what a placed item lands on to the nearest free spot and leaves the rest", () => {
+  const layout = { ...initialLayout([], []), items: [total, wide, { ...icon, x: 11, y: 5 }] };
+  const items = [{ id: "total", x: 2, y: 0, w: 3, h: 1 }];
+  expect(spots(arrange(layout, { op: "place", items }).items)).toEqual([
+    "total 2,0,3,1",
+    "sales 2,1,4,3",
+    "one 11,5,1,1",
+  ]);
+});
+
+it("refuses a placement it can't keep exactly and says why", () => {
+  const folder: HomeTile = {
+    ...{ id: "f", kind: "folder", name: "Reports", x: 11, y: 0, w: 1, h: 1 },
+    inside: [{ id: "filed", kind: "app", target: "sales" }],
+  };
+  const layout = { ...initialLayout([], []), items: [total, wide, folder] };
+  const place = (...items: { id: string; x: number; y: number; w?: number; h?: number }[]) =>
+    arrange(layout, { op: "place", items });
+  const at = { x: 0, y: 0 };
+  expect(() => place({ id: "total", ...at }, { id: "sales", x: 1, y: 1 })).toThrow(
+    /total and sales overlap/,
+  );
+  expect(() => place({ id: "total", ...at, w: 6 })).toThrow(/total can be 2×1 to 4×3/);
+  expect(() => place({ id: "sales", x: 9, y: 0 })).toThrow(/sales.*12 columns/);
+  expect(() => place({ id: "total", ...at }, { id: "total", x: 5, y: 0 })).toThrow(/total.*once/);
+  expect(() => place({ id: "filed", ...at })).toThrow(/filed is in a folder/);
+});

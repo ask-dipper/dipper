@@ -114,6 +114,13 @@ const Coordinate = {
   w: Type.Optional(Size.w),
   h: Type.Optional(Size.h),
 };
+/** command.describe lists each op with the first sentence of its description. */
+const about = (description: string) => ({ ...strict, description });
+const Placement = Type.Object(
+  { id: Id, ...Spot, w: Type.Optional(Size.w), h: Type.Optional(Size.h) },
+  strict,
+);
+export type HomePlacement = Static<typeof Placement>;
 export const HomeEdit = Type.Union([
   Type.Object(
     {
@@ -126,24 +133,62 @@ export const HomeEdit = Type.Union([
           "Put a new shortcut directly in a visible folder or together with another shortcut.",
       }),
     },
-    strict,
+    about(
+      "Adds a widget, shortcut or folder, in the first free spot unless x and y say where. Give the item a new id.",
+    ),
   ),
-  Type.Object({ op: Type.Literal("move"), id: Id, ...Coordinate }, strict),
-  Type.Object({ op: Type.Literal("file"), id: Id, into: Id }, strict),
+  Type.Object(
+    {
+      op: Type.Literal("place"),
+      items: Type.Array(Placement, { minItems: 1, maxItems: DESK_COLUMNS * DESK_ROWS }),
+    },
+    about(
+      "Puts several items exactly where you say, all at once. Use it to swap items or rearrange Home. Leave out w and h to keep a size. Anything else they land on moves to the nearest free spot. It is refused, and says why, when two of them overlap, one doesn't fit, or a size isn't one the item can have.",
+    ),
+  ),
+  Type.Object(
+    { op: Type.Literal("move"), id: Id, ...Coordinate },
+    about(
+      "Moves or resizes one item the way dragging it does. A smaller item steps around a larger one, so it can land beside the spot you gave. Use place for an exact spot. Moving a shortcut that is in a folder takes it out.",
+    ),
+  ),
+  Type.Object(
+    { op: Type.Literal("file"), id: Id, into: Id },
+    about("Moves a shortcut into a folder, or onto another shortcut to make a folder of the two."),
+  ),
   Type.Object(
     { op: Type.Literal("rename"), id: Id, name: Type.Union([Name, Type.Null()]) },
-    strict,
+    about("Renames a shortcut or folder on Home only. Null clears the name."),
   ),
-  Type.Object({ op: Type.Literal("remove"), id: Id }, strict),
+  Type.Object(
+    { op: Type.Literal("remove"), id: Id },
+    about(
+      "Removes an item. A folder takes its shortcuts with it, and removing the last shortcut to an app or hub unpins it.",
+    ),
+  ),
   Type.Object(
     { op: Type.Literal("write"), id: Id, text: Type.String({ maxLength: 4000 }) },
-    strict,
+    about("Replaces the text of a note."),
   ),
-  Type.Object({ op: Type.Literal("wallpaper"), scene: Scene, sky: Sky }, strict),
-  Type.Object({ op: Type.Literal("window"), box: HomeWindow }, strict),
-  Type.Object({ op: Type.Literal("filter"), id: Type.Optional(Id), inputs: Values }, strict),
-  Type.Object({ op: Type.Literal("tidy") }, strict),
-  Type.Object({ op: Type.Literal("reset") }, strict),
+  Type.Object(
+    { op: Type.Literal("wallpaper"), scene: Scene, sky: Sky },
+    about("Changes the wallpaper and its time of day. A sky of now follows the clock."),
+  ),
+  Type.Object(
+    { op: Type.Literal("window"), box: HomeWindow },
+    about("Saves where an app's or hub's window opens, in pixels."),
+  ),
+  Type.Object(
+    { op: Type.Literal("filter"), id: Type.Optional(Id), inputs: Values },
+    about(
+      "Replaces the filters the app widgets share, or with id one widget's own. The names and values are under bindings in home.layout.get.",
+    ),
+  ),
+  Type.Object({ op: Type.Literal("tidy") }, about("Closes the gaps between items.")),
+  Type.Object(
+    { op: Type.Literal("reset") },
+    about("Starts over from the team's layout, on its own. It can't be undone."),
+  ),
 ]);
 export type HomeEdit = Static<typeof HomeEdit>;
 
