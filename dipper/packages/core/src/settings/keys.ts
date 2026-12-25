@@ -111,8 +111,8 @@ export const SAID: Readonly<Record<string, Said>> = {
   "models.fallback": model(
     "The backup AI model. No run moves to it yet, and its provider can't be removed while it is named.",
   ),
-  "models.thinking": model("How long the regular model thinks until a person chooses.", MODELS),
-  "models.fast_thinking": model("How long the fast model thinks until a person chooses.", MODELS),
+  "models.thinking": model("How long the regular model thinks before it answers.", MODELS),
+  "models.fast_thinking": model("How long the fast model thinks before it answers.", MODELS),
   "models.router.sample_rate": model(
     "The share of new conversations whose first message may go to the fast model, from 0 to 1. ai.models.set turns this on and off.",
     { unset: 1 },

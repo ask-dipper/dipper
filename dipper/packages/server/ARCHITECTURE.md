@@ -30,7 +30,7 @@ flowchart LR
   srv --> boundary["request-boundary.ts<br/>browser requests"]
   boundary --> signin["sign-in.ts, oauth.ts<br/>Better Auth"]
   boundary --> person["person.ts<br/>identify the caller"]
-  person --> routes["commands.ts, chat.ts, support.ts"]
+  person --> routes["commands.ts, chat.ts"]
   boundary --> client["client.ts<br/>Vite or the built client"]
 
   timers --> passes["Core's openSchedule<br/>what each pass does"]
