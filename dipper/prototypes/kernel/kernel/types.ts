@@ -34,6 +34,10 @@ export interface Task {
   readonly facts?: (input: never) => Facts;
   /** What this may be done to only once, ever, such as one order. A second run is refused. */
   readonly once?: (input: never) => string;
+  /** What it works on. Two changes that touch the same thing never run at the same time. */
+  readonly touches?: (input: never) => readonly string[];
+  /** How long its question stays open, in milliseconds, when a late yes would be no use. */
+  readonly askFor?: number;
   readonly run: (input: never, call: Call) => Promise<Answer>;
 }
 
@@ -44,8 +48,9 @@ export interface Act {
   readonly task: string;
   readonly facts: Facts;
   readonly caller: Caller;
-  /** A fact added up over every such change in the last days, this one included, whoever made them. */
-  readonly total: (fact: string, days: number) => Promise<number>;
+  /** A fact added up over every such change in the last days, this one included, whoever made them.
+      With `per`, only over those where that fact is the same as here. */
+  readonly total: (fact: string, days: number, per?: string) => Promise<number>;
 }
 
 /** Let it, ask first, or never. `by` is what whoever says yes must be able to do. Null asks the person it is for. */
@@ -71,6 +76,8 @@ export interface Call {
   readonly thing: (kind: string, name: string, version?: number) => Promise<Thing | undefined>;
   /** The newest version of each, published or not. */
   readonly things: (kind: string) => Promise<readonly Thing[]>;
+  /** What came of every run of a task in the last days, newest first, whoever it was for. */
+  readonly past: (task: string, days: number) => Promise<readonly Past[]>;
   /** Saves a version after the one it was made from, and refuses if someone saved another since. */
   readonly save: (want: Pick<Thing, "kind" | "name" | "body">, after?: number) => Promise<number>;
   readonly publish: (kind: string, name: string, version: number) => Promise<void>;
@@ -78,7 +85,8 @@ export interface Call {
 
 /** Done, or waiting. A load, a question and a week's sleep are all just waiting. */
 export type Answer =
-  | { readonly result: unknown }
+  /** What it starts as it ends runs on its own, and may outlive whatever started this. */
+  | { readonly result: unknown; readonly start?: readonly Start[] }
   | { readonly wait: Wait; readonly start?: readonly Start[]; readonly memo?: unknown };
 
 export interface Wait {
@@ -88,7 +96,7 @@ export interface Wait {
 }
 
 export interface Start {
-  /** Its name among its parent's runs. Starting the same step twice starts it once. */
+  /** Its name among its parent's runs, or its id when it runs on its own. The same one twice starts once. */
   readonly step: string;
   readonly task: string;
   /** Can point at a sibling's result with `{ $run, path }`, so rows are stored once. */
@@ -126,6 +134,8 @@ export interface Run extends Omit<Child, "step"> {
   readonly yes: string | null;
   /** Who said yes, and the rule that let it or asked. Kept for good, with the facts it was decided on. */
   readonly agreed: string | null;
+  /** Who said no. */
+  readonly no: string | null;
   readonly because: string | null;
   readonly facts: Facts | null;
   readonly acted: Date | null;
@@ -136,6 +146,8 @@ export interface Run extends Omit<Child, "step"> {
   readonly created: Date;
   readonly ended: Date | null;
 }
+
+export type Past = Pick<Run, "id" | "state" | "facts" | "agreed" | "no" | "created" | "acted" | "ended">;
 
 /** Something saved: a workflow, a routine, later an app. Each version is kept. */
 export interface Thing {

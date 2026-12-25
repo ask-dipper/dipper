@@ -25,7 +25,14 @@ export const tasks = [
 export const pay = task("pay", async ({ order }: { order: string }) => { await log("pay", order); await nap(20); return { result: 1 }; }, {
   changes: true, ask: () => undefined, once: ({ order }: { order: string }) => order, facts: () => ({ cost: 400 }),
 });
+/** Works on two of four things. Whether two ever overlap is read from the times it kept. */
+export const shift = task("shift", async ({ on }: { on: string[] }, { id }) => {
+  const [row] = await db.query("INSERT INTO shift (run, things, began) VALUES ($1, $2, clock_timestamp()) RETURNING id", [id, on]);
+  await nap(25);
+  await db.query("UPDATE shift SET ended = clock_timestamp() WHERE id = $1", [row?.["id"]]);
+  return { result: 1 };
+}, { changes: true, safeAgain: true, ask: () => undefined, touches: ({ on }: { on: string[] }) => on });
 if (import.meta.main) {
-  const k = await kernel(db, [...tasks, pay], { leaseMs: 1500, rules });
+  const k = await kernel(db, [...tasks, pay, shift], { leaseMs: 1500, rules });
   await work(k, { signal: new AbortController().signal, lanes: 3, everyMs: 30, onError: () => undefined });
 }

@@ -1,6 +1,6 @@
 # Kernel prototype
 
-One question: can a small kernel carry both an analysis like the first of these and a decision like the second?
+One question: can a small kernel carry an analysis like the first of these and decisions like the other two?
 
 > Every Monday at 9:00, read the customers who bought for the first time last week, group them with
 > k-means, have Dipper name the groups, send them to Klaviyo as segments, save them in a table SQL
@@ -8,6 +8,9 @@ One question: can a small kernel carry both an analysis like the first of these 
 
 > When a bestseller runs low, draft the order. Let one person change it and another agree to it,
 > within limits. Send it once. When it arrives, tell me whether the forecast held.
+
+> Each morning, move ad budget from what brings little to what could use it. Small moves just happen.
+> A week later, tell me whether each one helped, and offer to put back any that did harm.
 
 A throwaway. Nothing in Dipper uses it, and no check covers it.
 
@@ -20,7 +23,8 @@ A throwaway. Nothing in Dipper uses it, and no check covers it.
 | `tasks/` | General tasks: run Python, name groups, join rows, save a table, send a message |
 | `connectors/` | One outside system each: its address, key, limits and errors |
 | `business/reorder/` | Reordering stock: what to notice, what an order is, what to look at before sending one |
-| `reorder.ts` | The reorder loop as a story |
+| `business/budget/` | Moving ad budget: what to suggest, both halves of a move, whether it helped, and undo |
+| `reorder.ts`, `budget.ts` | Each loop as a story |
 | `flow.ts` | The Monday workflow |
 | `python/` | The grouping, on Dipper's own `cluster` function |
 | `main.ts` | The command line. The only file that puts them together |
@@ -43,18 +47,24 @@ node main.ts try
 node reorder.ts
 ```
 
-The second plays five weeks of reordering in a few seconds. Its shop, supplier and people are made up.
+```bash
+node budget.ts
+```
+
+The last two play weeks of decisions in a few seconds. Their shop, supplier, ad account and people are made up.
 
 ## Who may do what
 
 A change goes ahead, asks the person it is for, asks someone else, or never happens. The rules in
-`business/reorder/flows.ts` decide which. The strictest rule that fits wins.
+each `business/` folder's `flows.ts` decide which. The strictest rule that fits wins.
 
 - Nobody can agree to what is done in their own name, and an agent can agree to nothing.
 - A yes is for exactly what was shown. Change the order and it is asked again.
 - Rules, limits, and the approver's own rights are looked at again just before it happens.
 - Limits add up over days, whoever makes the change.
-- If nobody can tell whether it happened, it waits for a person to say.
+- If nobody can tell whether it happened, or only half of it did, it waits for a person to say.
+- Two changes to the same thing never run at the same time.
+- A no is remembered, so a task can stop suggesting what was turned down.
 
 ## Run it on a real store
 

@@ -51,6 +51,16 @@ async function onTheWay(call: Call, sku: string): Promise<string[]> {
   return found.flat();
 }
 
+/** The same, from the record itself: it knows of one sent a moment ago, or that may have been. */
+async function alsoSent(call: Call, sku: string): Promise<string | undefined> {
+  for (const { id, state, facts, acted } of await call.past("order.send", 365)) {
+    const order = String(facts?.["order"]);
+    if (id === call.id || acted === null || state === "failed" || facts?.["sku"] !== sku) continue;
+    if ((await call.thing("outcome", order)) === undefined) return order;
+  }
+  return undefined;
+}
+
 const Drafts = Type.Object({
   count: Type.Number(), title: Type.String(), body: Type.String(),
   orders: Type.Array(Type.Object({ name: Type.String(), order: Order })),
@@ -152,7 +162,8 @@ const send = (stock: Stock, supplier: Supplier): Task => ({
   changes: true, // And not safe again: a second email is a second order.
   needs: "orders.write",
   once: ({ order }: Static<typeof Send>) => order,
-  facts: ({ body: { sku, supplier: from, quantity, price } }: Static<typeof Send>) => ({ sku, supplier: from, quantity, cost: round(quantity * price) }),
+  touches: ({ body }: Static<typeof Send>) => [`product ${body.sku}`],
+  facts: ({ order, body: { sku, supplier: from, quantity, price } }: Static<typeof Send>) => ({ order, sku, supplier: from, quantity, cost: round(quantity * price) }),
   ask: ({ order, body: { title, supplier: from, quantity, price, suggested, why, note } }: Static<typeof Send>) =>
     [
       `Order ${count(quantity)} ${title} from ${from} for ${money(quantity * price)} (${order}).`,
@@ -169,7 +180,7 @@ const send = (stock: Stock, supplier: Supplier): Task => ({
     if (item === undefined) throw new Refused(`${body.title} is no longer sold.`);
     if (item.supplier !== body.supplier) throw new Refused(`${body.title} now comes from ${item.supplier}.`);
     if (item.price !== body.price) throw new Refused(`The price went from ${money(body.price)} to ${money(item.price)}. Look at it again.`);
-    const [other] = await onTheWay(call, body.sku);
+    const other = await alsoSent(call, body.sku);
     if (other !== undefined) throw new Refused(`${other} is already on its way.`);
     if (needed(item) < 0.8 * Math.min(body.quantity, body.suggested)) {
       throw new Refused(`It isn't needed as much any more: there are ${count(item.on_hand)} in stock. Look at it again.`);

@@ -314,3 +314,17 @@ test("no rule and no always can stop a change of rules from being asked", async 
   assert.equal((await questions(k, "fay")).length, 1);
   assert.equal((await thing(k.db, "rules", "order.send"))?.version, 2);
 });
+
+test("two orders for one product at the same moment: one goes", async () => {
+  const slow: string[] = [];
+  const k = await waiting({ supplier: async ({ name }) => { slow.push(name); await new Promise((go) => setTimeout(go, 40)); } });
+  const first = await thing(k.db, "order", k.order, 1);
+  await draft(k, "ana", { kind: "order", name: "second", body: first?.body });
+  await submit(k, ANA, "second", 1);
+  await settle(k);
+  await yes(k, FAY, false);
+  await yes(k, FAY, false);
+  for (let round = 0; round < 10; round += 1) { await Promise.all([step(k), step(k), step(k)]); k.pass(1000); }
+  assert.equal(slow.length, 1);
+  assert.match(k.mail.map(({ body }) => body).join("\n"), /already on its way/);
+});

@@ -124,7 +124,7 @@ test("a change that failed partway is never repeated by itself, unless it is saf
   assert.deepEqual([done, (await read(k, send)).state], [1, "unknown"]);
   const put = await go(k, "put");
   for (let round = 0; round < 10; round += 1) { await settle(k); k.time.pass(60_000); }
-  assert.deepEqual([done, (await read(k, put)).state], [6, "failed"]);
+  assert.deepEqual([done, (await read(k, put)).state], [6, "unknown"]);
   await retry(k, ANA, send);
   await settle(k);
   assert.equal(done, 7);
@@ -255,4 +255,20 @@ test("publishing something older than what is in use is refused, not quietly don
   await publish(k, "metric", "big orders", theirs);
   await assert.rejects(publish(k, "metric", "big orders", mine), /after you started/);
   await publish(k, "metric", "big orders", await save("over 500, renamed"));
+});
+
+test("what a finished task starts is its own run, for the same person, and only once", async () => {
+  const k = await kitchen([
+    task("one", async () => ({ result: 1, start: [{ step: "other 1", task: "other", input: { n: 1 } }] })),
+    task("other", async (_input, { now, memo }) => (memo === null ? { wait: { until: new Date(now.getTime() + 1000) }, memo: 1 } : { result: 2 })),
+  ]);
+  await go(k, "one");
+  const again = await go(k, "one");
+  await settle(k);
+  assert.equal((await read(k, again)).state, "done");
+  const other = await read(k, "other 1");
+  assert.deepEqual([other.state, other.parent, other.person, other.input], ["waiting", null, "ana", { n: 1 }]);
+  k.time.pass(1000);
+  await settle(k);
+  assert.equal((await read(k, "other 1")).state, "done");
 });

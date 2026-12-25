@@ -18,6 +18,8 @@ const Condition = Type.Object(
     fact: Type.String(),
     /** Adds it up over every such change in this many days, this one included. */
     days: Type.Optional(Type.Integer({ minimum: 1 })),
+    /** With `days`, adds up only the changes where this fact is the same, such as one customer. */
+    per: Type.Optional(Type.String()),
     max: Type.Optional(Type.Number()),
     over: Type.Optional(Type.Number()),
     is: Type.Optional(Type.String()),
@@ -38,8 +40,8 @@ type Condition = Static<typeof Condition>;
 const thenWords = (then: Then): string =>
   typeof then === "object" ? `needs a yes from someone with ${then.approve.join(" and ")}`
     : { go: "goes ahead", ask: "asks you", never: "is never allowed" }[then];
-function whenWords({ fact, days, max, over, is }: Condition): string {
-  const what = days === undefined ? fact : `${fact} over ${String(days)} days`;
+function whenWords({ fact, days, per, max, over, is }: Condition): string {
+  const what = days === undefined ? fact : `${fact} in ${days === 1 ? "a day" : `${String(days)} days`}${per === undefined ? "" : ` for one ${per}`}`;
   const limits = [
     max === undefined ? "" : `is up to ${max.toLocaleString("en-US")}`,
     over === undefined ? "" : `is over ${over.toLocaleString("en-US")}`,
@@ -49,13 +51,12 @@ function whenWords({ fact, days, max, over, is }: Condition): string {
 }
 const ruleWords = ({ when, then }: Rules["rules"][number]): string => `When ${when.map(whenWords).join(" and ")}, it ${thenWords(then)}.`;
 
-async function holds({ fact, days, max, over, is }: Condition, act: Act): Promise<boolean> {
+async function holds({ fact, days, per, max, over, is }: Condition, act: Act): Promise<boolean> {
   const value = fact === "via" ? act.caller.via : act.facts[fact];
   // A rule nobody can check must stop things, not wave them through.
-  if (value === undefined || (is === undefined && typeof value !== "number")) {
-    throw new Refused(`A rule for ${act.task} looks at ${fact}, which it doesn't say.`);
-  }
-  const number = days === undefined ? Number(value) : await act.total(fact, days);
+  const missing = value === undefined || (is === undefined && typeof value !== "number") ? fact : per !== undefined && act.facts[per] === undefined ? per : undefined;
+  if (missing !== undefined) throw new Refused(`A rule for ${act.task} looks at ${missing}, which it doesn't say.`);
+  const number = days === undefined ? Number(value) : await act.total(fact, days, per);
   return (is === undefined || value === is) && (max === undefined || number <= max) && (over === undefined || number > over);
 }
 

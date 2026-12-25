@@ -8,7 +8,7 @@ import { Value } from "typebox/value";
 import type { Db, Sql } from "./db.ts";
 import * as store from "./store.ts";
 import { Later, Refused } from "./types.ts";
-import type { Answer, Call, Caller, Facts, Person, Question, Rules, Run, Task, Thing } from "./types.ts";
+import type { Answer, Call, Caller, Facts, Person, Question, Rules, Run, Start, Task, Thing } from "./types.ts";
 
 const TRIES = 5;
 const DAY = 86_400_000;
@@ -95,8 +95,8 @@ async function recover(k: Kernel): Promise<void> {
   const cut = await k.db.query("SELECT * FROM run WHERE state = 'running' AND lease < $1", [k.now()]);
   for (const run of cut as unknown as (Run & { began: boolean; holder: string })[]) {
     const task = k.tasks.get(run.task);
-    const safe = !run.began || task === undefined || !task.changes || task.safeAgain === true;
-    if (safe && run.tries < TRIES) {
+    const nothing = !run.began || task === undefined || !task.changes;
+    if ((nothing || task.safeAgain === true) && run.tries < TRIES) {
       await k.db.query(
         `UPDATE run SET state = 'ready', due = $3, holder = NULL, began = false, tries = tries + 1
          WHERE id = $1 AND holder = $2 AND state = 'running'`,
@@ -104,8 +104,8 @@ async function recover(k: Kernel): Promise<void> {
       );
     } else {
       await end(k, run, run.holder, {
-        state: safe ? "failed" : "unknown",
-        error: safe
+        state: nothing ? "failed" : "unknown",
+        error: nothing
           ? `It was cut off ${String(TRIES)} times.`
           : "Dipper stopped partway, so this change may or may not have happened. Check before trying again.",
       });
@@ -155,8 +155,9 @@ async function mayAnswer(sql: Sql, id: string | null, run: Run, by: Question["by
 /** What the rules and the person say: a question to put first, or why it may go ahead now. */
 async function decide(k: Kernel, sql: Sql, run: Run, task: Task, input: unknown): Promise<Question | string | null> {
   const facts = factsOf(task, input);
-  const total = async (fact: string, days: number): Promise<number> =>
-    Number(facts[fact] ?? 0) + (await store.total(sql, task.name, fact, later(k, -days * DAY), run.id));
+  const total = async (fact: string, days: number, per?: string): Promise<number> =>
+    Number(facts[fact] ?? 0) +
+    (await store.total(sql, task.name, fact, later(k, -days * DAY), run.id, [per ?? null, facts[per ?? ""]]));
   const act = { task: task.name, facts, caller: { person: run.person, via: run.via }, total };
   const verdict = await k.rules?.(act, async (kind, name, version) => store.thing(sql, kind, name, version));
   if (verdict?.then === "never") {
@@ -187,14 +188,24 @@ async function decide(k: Kernel, sql: Sql, run: Run, task: Task, input: unknown)
 async function begin(k: Kernel, run: Run, holder: string, task: Task, input: unknown): Promise<boolean> {
   return k.db.tx(async (sql) => {
     let because: string | null = null;
+    const touches = [...(task.touches?.(input as never) ?? [])].sort();
     if (task.changes) {
-      await sql.query("SELECT pg_advisory_xact_lock(hashtext($1))", [task.name]);
+      for (const each of [task.name, ...touches]) {
+        await sql.query("SELECT pg_advisory_xact_lock(hashtext($1))", [each]);
+      }
+      if (touches.length > 0 && (await store.busy(sql, touches, run.id))) {
+        await sql.query(
+          "UPDATE run SET state = 'ready', due = $3, holder = NULL, lease = NULL WHERE id = $1 AND holder = $2 AND ended IS NULL",
+          [run.id, holder, later(k, 1000)],
+        );
+        return false;
+      }
       const decided = await decide(k, sql, run, task, input);
       if (typeof decided === "object" && decided !== null) {
         await sql.query(
-          `UPDATE run SET state = 'waiting', question = $3, yes = NULL, agreed = NULL, due = $4, holder = NULL, lease = NULL
+          `UPDATE run SET state = 'waiting', question = $3, yes = NULL, agreed = NULL, facts = $5, due = $4, holder = NULL, lease = NULL
            WHERE id = $1 AND holder = $2 AND ended IS NULL`,
-          [run.id, holder, store.json(decided), later(k, ASK_FOR)],
+          [run.id, holder, store.json(decided), later(k, task.askFor ?? ASK_FOR), store.json(factsOf(task, input))],
         );
         return false;
       }
@@ -205,10 +216,10 @@ async function begin(k: Kernel, run: Run, holder: string, task: Task, input: unk
       throw new Refused(`${once} was already done, or may have been.`);
     }
     const mine = await sql.query(
-      `UPDATE run SET began = true, question = NULL, because = $3, facts = $4, once = $5,
+      `UPDATE run SET began = true, question = NULL, because = $3, facts = $4, once = $5, touches = $8,
          acted = CASE WHEN $6 THEN coalesce(acted, $7) END
        WHERE id = $1 AND holder = $2 AND ended IS NULL RETURNING id`,
-      [run.id, holder, because, task.changes ? store.json(factsOf(task, input)) : null, once, task.changes, k.now()],
+      [run.id, holder, because, task.changes ? store.json(factsOf(task, input)) : null, once, task.changes, k.now(), store.json(touches)],
     );
     return mine.length > 0;
   });
@@ -218,17 +229,17 @@ const factsOf = (task: Task, input: unknown): Facts => task.facts?.(input as nev
 const targetOf = (task: Task, input: unknown): string => task.target?.(input as never) ?? "";
 
 type Outcome =
-  | { readonly state: "done"; readonly result: unknown }
-  | { readonly state: "failed" | "unknown" | "stopped"; readonly error: string };
+  | { readonly state: "done"; readonly result: unknown; readonly start?: readonly Start[] | undefined }
+  | { readonly state: "failed" | "unknown" | "stopped"; readonly error: string; readonly no?: string };
 
 /** Ends a run, tells its parent, and drops what its own runs gave once nothing can need it. */
 async function end(k: Kernel, run: Run, holder: string | null, outcome: Outcome): Promise<void> {
   await k.db.tx(async (sql) => {
     const given = "result" in outcome ? store.json(outcome.result) : null;
     const rows = await sql.query(
-      `UPDATE run SET state = $3, result = $4, error = $5, ended = $6, due = NULL, holder = NULL, lease = NULL, question = NULL
+      `UPDATE run SET state = $3, result = $4, error = $5, ended = $6, no = $7, due = NULL, holder = NULL, lease = NULL, question = NULL
        WHERE id = $1 AND holder IS NOT DISTINCT FROM $2 AND ended IS NULL RETURNING id`,
-      [run.id, holder, outcome.state, given, "error" in outcome ? outcome.error : null, k.now()],
+      [run.id, holder, outcome.state, given, "error" in outcome ? outcome.error : null, k.now(), "no" in outcome ? outcome.no : null],
     );
     // Someone else has it now, or it was stopped while it worked. What this process found is dropped.
     if (rows.length === 0) {
@@ -236,6 +247,10 @@ async function end(k: Kernel, run: Run, holder: string | null, outcome: Outcome)
     }
     if (outcome.state === "done") {
       await sql.query("UPDATE run SET result = NULL, input = 'null', memo = NULL WHERE parent = $1", [run.id]);
+      const { person, via, origin } = run;
+      for (const { step, task, input } of outcome.start ?? []) {
+        await store.add(sql, { id: step, task, input, person, via, origin }, k.now());
+      }
     }
     if (run.parent !== null) {
       await store.wake(sql, run.parent, k.now());
@@ -289,7 +304,7 @@ async function attempt(k: Kernel, run: Run, holder: string): Promise<void> {
   }
   const result = await filled(k.db, answer.result, run.id);
   check(task, "output", result);
-  return end(k, run, holder, { state: "done", result });
+  return end(k, run, holder, { state: "done", result, start: answer.start });
 }
 
 function check(task: Task, side: "input" | "output", value: unknown): void {
@@ -311,6 +326,7 @@ async function callOf(k: Kernel, run: Run): Promise<Call> {
     result: async (id, path) => resultOf(k.db, id, path, run.id),
     thing: async (kind, name, version) => store.thing(k.db, kind, name, version),
     things: async (kind) => store.things(k.db, kind),
+    past: async (task, days) => store.past(k.db, task, later(k, -days * DAY)),
     save: async (want, after) => draft(k, run.via === "person" ? run.person : `Dipper for ${run.person}`, want, after),
     publish: async (kind, name, version) => publish(k, kind, name, version),
   };
@@ -321,10 +337,12 @@ async function failed(k: Kernel, run: Run, holder: string, error: unknown): Prom
   const task = k.tasks.get(run.task);
   const [now] = await k.db.query("SELECT began FROM run WHERE id = $1 AND holder = $2", [run.id, holder]);
   const again = task !== undefined && (!task.changes || task.safeAgain === true || now?.["began"] === false);
-  if (error instanceof Refused || (again && run.tries + 1 >= TRIES)) {
+  // Out of tries, a change may still have got partway, so only one that says no is sure to have failed.
+  const nothing = task?.changes !== true || now?.["began"] === false || error instanceof Later;
+  if (error instanceof Refused || (nothing && run.tries + 1 >= TRIES)) {
     return end(k, run, holder, { state: "failed", error: messageOf(error) });
   }
-  if (!again) {
+  if (!again || run.tries + 1 >= TRIES) {
     return end(k, run, holder, {
       state: "unknown",
       error: `${messageOf(error)} The change may or may not have happened. Check before trying again.`,
@@ -422,7 +440,7 @@ export async function answer(
   }
   if (!want.yes) {
     const who = question.by === null ? "You" : (await store.person(k.db, caller.person))?.name;
-    return end(k, run, null, { state: "stopped", error: `${who ?? "Someone"} said no.${want.note ? ` ${want.note}` : ""}` });
+    return end(k, run, null, { state: "stopped", error: `${who ?? "Someone"} said no.${want.note ? ` ${want.note}` : ""}`, no: caller.person });
   }
   const task = taskOf(k, run.task);
   await k.db.tx(async (sql) => {
@@ -487,7 +505,7 @@ export async function retry(k: Kernel, caller: Caller, id: string): Promise<void
   await mine(k, caller, id);
   await k.db.tx(async (sql) => {
     await sql.query(
-      `${FAMILY} UPDATE run SET state = 'ready', due = $2, error = NULL, ended = NULL, tries = 0, began = false, yes = NULL, agreed = NULL, acted = NULL
+      `${FAMILY} UPDATE run SET state = 'ready', due = $2, error = NULL, ended = NULL, tries = 0, began = false, yes = NULL, agreed = NULL, no = NULL, acted = NULL
        WHERE id IN (SELECT id FROM family) AND state IN ('failed', 'unknown', 'stopped')`,
       [id, k.now()],
     );

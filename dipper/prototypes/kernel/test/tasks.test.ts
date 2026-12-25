@@ -17,7 +17,7 @@ import { ANA, asked, clock, go, kitchen, MONDAY, read, stepOf } from "./kit.ts";
 
 const call = (over: Partial<Call> = {}): Call => ({
   id: "r1", person: "ana", now: MONDAY, memo: null, runs: [], result: async () => null, thing: async () => undefined,
-  things: async () => [], save: async () => 1, publish: async () => undefined, ...over,
+  things: async () => [], past: async () => [], save: async () => 1, publish: async () => undefined, ...over,
 });
 type Week = { count: number; rows: Customer[]; left_out: Record<string, number>; revenue: number; from: string; to: string };
 const resultOf = async <T>(task: Task, input: unknown): Promise<T> => {

@@ -13,6 +13,9 @@ const ALLOWED: Record<string, readonly string[]> = {
   "connectors/klaviyo": ["kernel"],
   "connectors/stock": ["kernel", "connectors/supplier"],
   "connectors/supplier": [],
+  "connectors/ads": ["kernel"],
+  "business/reorder": ["kernel", "layers", "tasks", "connectors/stock", "connectors/supplier"],
+  "business/budget": ["kernel", "layers", "tasks", "connectors/ads"],
 };
 const files = (folder: string): string[] =>
   readdirSync(resolve(ROOT, folder)).filter((name) => name.endsWith(".ts")).map((name) => `${folder}/${name}`);
@@ -30,9 +33,9 @@ for (const [folder, allowed] of Object.entries(ALLOWED)) {
 
 test("the kernel and what is built on it never name an outside system or another task", () => {
   for (const file of files("kernel")) {
-    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo|python|"workflow|"routine|message\.send|spend|stock|supplier|finance|reorder/i, file);
+    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo|python|"workflow|"routine|message\.send|spend|stock|supplier|finance|reorder|budget|campaign|undo\b/i, file);
   }
   for (const file of [...files("layers"), ...files("tasks")]) {
-    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo|stock|supplier|reorder/i, file);
+    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo|stock|supplier|reorder|budget|campaign/i, file);
   }
 });
