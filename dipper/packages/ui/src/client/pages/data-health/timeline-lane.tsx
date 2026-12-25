@@ -90,7 +90,7 @@ export function LaneRow({ lane, window, ticks, clock, selected, select }: LaneRo
               }}
               className={cn(
                 "absolute top-1/2 h-5 min-w-[5px] -translate-y-1/2 rounded-mark outline-offset-2",
-                "hover:outline-2 hover:outline-border-strong focus-visible:outline-2 focus-visible:outline-ring",
+                "hover:outline-2 hover:outline-line-strong focus-visible:outline-2 focus-visible:outline-ring",
                 "aria-pressed:outline-2 aria-pressed:outline-foreground",
                 LOOK[bar.kind],
               )}
