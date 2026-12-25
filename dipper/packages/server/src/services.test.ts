@@ -113,7 +113,10 @@ async function serve() {
   const routineRunner = {
     createConversation: async () => Promise.resolve("c1"),
     hasConversation: async () => Promise.resolve(true),
+    off: async () => Promise.resolve(undefined),
     start: startRoutine,
+    look: async () => Promise.resolve(undefined),
+    turnEnds: async () => Promise.resolve(),
   };
   const running: { agent?: { routineRunner: typeof routineRunner } } = {};
   const stores = memoryStores(() => undefined);

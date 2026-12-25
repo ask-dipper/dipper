@@ -1,13 +1,11 @@
 // A routine may span several idle turns while a confirmation or a followed run is open.
+import { setTimeout as after } from "node:timers/promises";
 import {
   formatQuietRoutineDivider,
   type RoutineWait,
-  recordRoutineOutcome,
-  type Routine,
-  type RoutineRunner,
-  type RoutineRunOptions,
   type RoutineTurnResult,
-  type RoutineStore,
+  type StartedTurn,
+  type StoredRoutine,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable";
@@ -42,22 +40,33 @@ export async function waitingOn(
   return (followed.conversations[id]?.runs.length ?? 0) > 0 ? "followed_run" : undefined;
 }
 
+/** How long a turn that was just sent gets to begin, before it is asked how it stands. */
+const BEGINS_MS = 1000;
+
+/** Whether it is idle now. */
+async function isIdle(conversation: Conversation): Promise<boolean> {
+  const stop = new AbortController();
+  const late = after(BEGINS_MS, false, { signal: stop.signal }).catch(() => false);
+  const idle = conversation.waitForIdle(bgContext).then(() => true);
+  return Promise.race([idle, late]).finally(() => {
+    stop.abort();
+  });
+}
+
 interface SettledInput {
   readonly conversation: Conversation;
-  readonly routine: Routine;
-  readonly options: RoutineRunOptions;
-  readonly timezone: string;
-  readonly beforeCost: number | undefined;
+  readonly routine: StoredRoutine;
+  readonly started: StartedTurn;
 }
 
 // Queued inputs have an entry only once placed. Look it up after the run is idle.
 async function startingCost(input: SettledInput): Promise<number | undefined> {
-  if (input.beforeCost !== undefined) {
-    return input.beforeCost;
+  const { conversation, started } = input;
+  if (started.turn.beforeCost !== null) {
+    return started.turn.beforeCost;
   }
-  const { conversation, options } = input;
   return conversation.commit(async (tx) => {
-    const turn = await tx.submissionByRequest(conversation.id, options.requestId);
+    const turn = await tx.submissionByRequest(conversation.id, started.requestId);
     if (turn?.type !== "input" || turn.entry === undefined) {
       return undefined;
     }
@@ -72,7 +81,8 @@ async function applySettledOutcome(
   requestId: string,
   preview?: string | null,
 ): Promise<number> {
-  const { conversation, routine, options, timezone } = input;
+  const { conversation, routine, started } = input;
+  const { timezone } = started.turn;
   const conversationId = conversation.id;
   return conversation.commit(async (tx) => {
     const existing = await tx.submissionByRequest(conversationId, requestId);
@@ -86,12 +96,12 @@ async function applySettledOutcome(
       kind: ROUTINE_OUTCOME_ENTRY,
       data: {
         routineId: routine.id,
-        requestId: options.requestId,
+        requestId: started.requestId,
         quiet,
         costUsd,
         line: quiet
-          ? formatQuietRoutineDivider(options.at.toISOString(), timezone)
-          : routineLine(routine, timezone, options.at),
+          ? formatQuietRoutineDivider(started.at.toISOString(), timezone)
+          : routineLine(routine, timezone, started.at),
       },
     });
     await tx.createSubmission({
@@ -141,97 +151,52 @@ async function classifySettled(input: SettledInput) {
   };
 }
 
-export async function awaitSettled(store: Store, input: SettledInput): Promise<RoutineTurnResult> {
-  const { conversation, options } = input;
-  await conversation.waitForIdle(bgContext);
-  const busy = await conversation.commit(
-    async (tx) => waitingOn(tx, conversation.id, String(conversation.id)),
-    bgContext,
-  );
-  const beforeCost = await startingCost(input);
-  const afterCost = (await usageOf(store.harness, conversation.id)).costUsd;
-  let costUsd = beforeCost === undefined ? 0 : Math.max(0, afterCost - beforeCost);
-  const classified =
-    busy === undefined
-      ? await classifySettled(input)
-      : {
-          outcome: "waiting" as const,
-          summary: null,
-          error: null,
-          continuation: {
-            beforeCost: beforeCost ?? afterCost,
-            timezone: input.timezone,
-            delivery: input.routine.delivery,
-            updatedAt: input.routine.updatedAt,
-          },
-        };
-  let questionId: string | undefined;
-  // Question notifications must not claim the final outcome of a multi-turn run.
-  if (busy === undefined) {
-    costUsd = await applySettledOutcome(
-      input,
-      classified.outcome,
-      costUsd,
-      `${options.requestId}:outcome`,
-      classified.summary,
-    );
-  } else if (busy === "question") {
-    const questions = await questionSnapshot(store.harness, conversation.id, bgContext);
-    const question = questions?.open[0];
-    if (question !== undefined) {
-      questionId = question.id;
-      await applySettledOutcome(
-        input,
-        classified.outcome,
-        costUsd,
-        `${options.requestId}:question:${question.id}`,
-      );
-    }
+/** Tells the chat of the question the run waits for, once, and names it. */
+async function askedIn(
+  store: Store,
+  input: SettledInput,
+  costUsd: number,
+): Promise<string | undefined> {
+  const { conversation, started } = input;
+  const questions = await questionSnapshot(store.harness, conversation.id, bgContext);
+  const question = questions?.open[0];
+  if (question !== undefined) {
+    // It must not claim the final outcome of a run of several turns.
+    const asked = `${started.requestId}:question:${question.id}`;
+    await applySettledOutcome(input, "waiting", costUsd, asked);
   }
-  const result: RoutineTurnResult = {
-    ...classified,
-    ...(questionId !== undefined ? { questionId } : {}),
-    conversation: String(conversation.id),
-    costUsd,
-  };
-  if (options.onSettled !== undefined) {
-    await options.onSettled(result);
-  }
-  return result;
+  return question?.id;
 }
 
-/** Settles a waiting request even if the agent was reopened between turns. */
-export async function finishWaiting(
+/** How a routine's turn stands, or undefined while one goes on in its conversation. */
+export async function lookAt(
   store: Store,
-  conversation: Conversation,
-  owner: string,
-  {
-    routines,
-    runner,
-  }: { readonly routines: RoutineStore | undefined; readonly runner: RoutineRunner | undefined },
-): Promise<boolean> {
-  if (routines === undefined) {
-    return false;
+  input: SettledInput,
+): Promise<RoutineTurnResult | undefined> {
+  const { conversation, started } = input;
+  if (!(await isIdle(conversation))) {
+    return undefined;
   }
-  let handled = false;
-  for (const pending of await routines.waiting(String(conversation.id))) {
-    const current = await routines.get(pending.routineId);
-    if (current?.owner !== owner) {
-      continue;
-    }
-    const { requestId, continuation } = pending;
-    const { beforeCost, timezone, delivery, updatedAt } = continuation;
-    const routine = { ...current, delivery, updatedAt };
-    const options = { requestId, at: new Date(pending.at) };
-    const result = await awaitSettled(store, {
-      conversation,
-      routine,
-      options,
-      beforeCost,
-      timezone,
-    });
-    await recordRoutineOutcome(routines, routine, { ...options, result, runner });
-    handled = true;
+  const id = String(conversation.id);
+  const waits = await conversation.commit(
+    async (tx) => waitingOn(tx, conversation.id, id),
+    bgContext,
+  );
+  if (waits === "busy") {
+    return undefined;
   }
-  return handled;
+  const before = await startingCost(input);
+  const { costUsd: now } = await usageOf(store.harness, conversation.id);
+  const spent = before === undefined ? 0 : Math.max(0, now - before);
+  if (waits !== undefined) {
+    const questionId = waits === "question" ? await askedIn(store, input, spent) : undefined;
+    return {
+      ...{ outcome: "waiting", summary: null, error: null, conversation: id, costUsd: spent },
+      ...(questionId === undefined ? {} : { questionId }),
+    };
+  }
+  const went = await classifySettled(input);
+  const said = `${started.requestId}:outcome`;
+  const costUsd = await applySettledOutcome(input, went.outcome, spent, said, went.summary);
+  return { ...went, conversation: id, costUsd };
 }

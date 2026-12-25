@@ -14,7 +14,10 @@ import { onlyMe } from "./library/share-schema.ts";
 import { renameInStores, usesOf } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
-import { memoryRoutines, type RoutineStore, type StoredRoutine } from "./routines/store.ts";
+import { withRuns } from "./routines/history.ts";
+import type { StoredRoutine } from "./routines/schema.ts";
+import { memoryRoutines, type RoutineStore } from "./routines/store.ts";
+import { memoryWork } from "./work/store.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { personalSkills } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
@@ -103,7 +106,7 @@ beforeEach(async () => {
     await writeFile(join(repoDir, file), text);
   }
   await commitAll(repoDir, "Add hidden things");
-  routines = memoryRoutines();
+  routines = withRuns(memoryRoutines(), memoryWork());
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),

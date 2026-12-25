@@ -1,5 +1,5 @@
 // Shared store CRUD helpers for scheduled items (alerts and routines) in memory and Postgres.
-import Type, { type Static, type TSchema } from "typebox";
+import type { Static, TSchema } from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
 
 /** Normalizes any ISO instant to the canonical UTC ISO-8601 form. */
@@ -67,7 +67,6 @@ interface SqlItemQueries {
   readonly get: string;
   readonly setState: string;
   readonly remove: string;
-  readonly forgetRuns: string;
 }
 
 export interface SqlItemSpec<Stored, S extends TSchema> {
@@ -87,13 +86,9 @@ export interface SqlItemCrud<Stored, Hydrated> {
   readonly get: (id: string) => Promise<Hydrated | undefined>;
   readonly setState: (id: string, change: SqlStateChange, prev: string) => Promise<boolean>;
   readonly remove: (id: string) => Promise<void>;
-  readonly forgetRuns: (before: string) => Promise<number>;
 }
 
-/** What a forgetRuns query answers: how many runs it deleted. */
-const Forgotten = Type.Object({ runs: Type.Integer() });
-
-/** Shared create/get/setState/remove/forgetRuns against Postgres. */
+/** Shared create/get/setState/remove against Postgres. */
 export function sqlItemStore<Stored, S extends TSchema>(
   sql: Sql,
   spec: SqlItemSpec<Stored, S>,
@@ -116,10 +111,6 @@ export function sqlItemStore<Stored, S extends TSchema>(
     },
     remove: async (id) => {
       await sql.query(queries.remove, [id]);
-    },
-    forgetRuns: async (before) => {
-      const [gone] = rowsOf(Forgotten, (await sql.query(queries.forgetRuns, [before])).rows);
-      return gone?.runs ?? 0;
     },
   };
 }

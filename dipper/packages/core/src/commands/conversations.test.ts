@@ -9,6 +9,8 @@ import type { Context } from "../command.ts";
 import type { Surface } from "../kernel/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
+import { withRuns } from "../routines/history.ts";
+import { memoryWork } from "../work/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
@@ -19,7 +21,7 @@ function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Contex
     person: findPerson(ACCESS, email),
     cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
     repoDir: "fixtures/client",
-    routines: memoryRoutines(),
+    routines: withRuns(memoryRoutines(), memoryWork()),
     ...parts,
   });
 }
@@ -155,7 +157,7 @@ const grantsOf = async (context: Context, id: string): Promise<Routine["grants"]
   (await context.routines?.get(id))?.grants ?? [];
 
 it("adds one standing permission, for its owner alone", async () => {
-  const routines = memoryRoutines();
+  const routines = withRuns(memoryRoutines(), memoryWork());
   const context = contextOf({ routines });
   const id = await recurring(context);
   const grant = { id, command: "app.publish", input: { app: "sales" } };

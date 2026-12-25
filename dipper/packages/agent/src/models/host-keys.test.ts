@@ -16,7 +16,7 @@ import {
   readClientConfig,
   runCommand,
   type Config,
-  type Routine,
+  type StoredRoutine,
   type UsageAlert,
   type UsageLedger,
 } from "@dipper/core";
@@ -294,7 +294,7 @@ describe("the host's limit", () => {
       ledger: await spentOnHost(at.spent),
       ...(at.limit === undefined ? {} : { limit: at.limit }),
     });
-    const routine: Routine = {
+    const routine: StoredRoutine = {
       id: "r-1",
       name: "Morning numbers",
       owner: SAM,
@@ -311,8 +311,6 @@ describe("the host's limit", () => {
       createdAt: "2026-11-17T14:00:00.000Z",
       updatedAt: "2026-11-17T14:00:00.000Z",
       grants: [],
-      lastRun: null,
-      spendUsd: 0,
     };
     const started = await agent.routineRunner.start(routine, {
       requestId: "routine:r-1",

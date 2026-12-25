@@ -1,5 +1,6 @@
 // Runs and their log in the stack's Postgres. Work under way holds no connection: only taking a
 // run, saving it, and keeping a claim use one.
+import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { Line, Run } from "./schema.ts";
 import type { Save, WorkStore } from "./store.ts";
@@ -111,14 +112,42 @@ const CLAIM = `UPDATE run SET state = 'running', holder = $1, lease = $2, poked 
   )
   RETURNING ${RUN_ROW}`;
 
+const NEWEST = `SELECT ${RUN_ROW} FROM unnest($1::text[]) AS wanted(name) CROSS JOIN LATERAL (
+    SELECT * FROM run WHERE run.origin = wanted.name AND run.parent IS NULL
+    ORDER BY run.created DESC, run.seq DESC LIMIT $2
+  ) AS newest ORDER BY origin, created DESC, seq DESC`;
+
+const TOTAL = `SELECT origin, sum(coalesce(result->>$2, memo->>$2)::double precision) AS total
+  FROM run WHERE origin = ANY($1) AND parent IS NULL GROUP BY origin`;
+const Total = Type.Object({
+  origin: Type.String(),
+  total: Type.Union([Type.Number(), Type.Null()]),
+});
+
 const FORGET = `DELETE FROM run WHERE ended < $1 AND NOT EXISTS (
     SELECT 1 FROM run AS above WHERE above.id = run.parent AND above.ended IS NULL
   )
   RETURNING id`;
 
+type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
+
+function sqlHistory(sql: Sql, runs: ReadRuns): Pick<WorkStore, "from" | "newest" | "total"> {
+  return {
+    from: async (origin) =>
+      runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
+    newest: async (origins, each) => runs(NEWEST, [origins, each]),
+    total: async (origins, field) =>
+      new Map(
+        rowsOf(Total, (await sql.query(TOTAL, [origins, field])).rows).map((row) => [
+          row.origin,
+          row.total ?? 0,
+        ]),
+      ),
+  };
+}
+
 export function sqlWork(sql: Sql): WorkStore {
-  const runs = async (text: string, values: readonly unknown[]): Promise<Run[]> =>
-    rowsOf(Run, (await sql.query(text, values)).rows);
+  const runs: ReadRuns = async (text, values) => rowsOf(Run, (await sql.query(text, values)).rows);
   return {
     add: async (run, lines) =>
       sql.transaction(async (tx) => {
@@ -158,8 +187,7 @@ export function sqlWork(sql: Sql): WorkStore {
         }
         return made !== undefined;
       }),
-    from: async (origin) =>
-      runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
+    ...sqlHistory(sql, runs),
     clear: async (origin) =>
       sql.transaction(async (tx) => {
         await tx.query(

@@ -11,7 +11,7 @@ import { mailOf, type SendMail } from "../email.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
-import { runDueRoutines } from "../routines/scheduler.ts";
+import { startDue } from "../routines/due.ts";
 import type { CommandStores } from "../store-types.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
@@ -22,7 +22,7 @@ import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { forgetOldRuns } from "./retention.ts";
-import { drain } from "../work/steps.ts";
+import { advance, drain } from "../work/steps.ts";
 
 /** The stores the passes read and write. */
 export interface ScheduleStores extends CommandStores {
@@ -131,32 +131,22 @@ function throughAgent(
 
 function routinesPass(setting: Setting): Pass {
   const { config, stores, services } = setting;
-  // Held across passes, so a routine whose turn is still going isn't started again.
-  const inFlight = new Map<string, Promise<void>>();
   return {
     about: "Starts each routine that is due, as its owner.",
     everyMinutes: 1,
     ...throughAgent(setting, "Starting routines needs", "routineRunner"),
     run: async ({ now, signal, report }) => {
       const runner = (await services.agent?.())?.routineRunner;
-      if (runner === undefined) {
+      // While chat is off, routines stay due and nothing is recorded.
+      if (runner === undefined || (await runner.off()) !== undefined) {
         return 0;
       }
-      return runDueRoutines(
-        {
-          store: stores.routines,
-          runner,
-          settings: async () => {
-            const { timezone } = await readClientConfig(config.repoDir);
-            return { timezone };
-          },
-          contextOf: async (owner) => ownerContext(config, owner, stores),
-          now,
-          report,
-          signal,
-        },
-        inFlight,
-      );
+      const { timezone } = await readClientConfig(config.repoDir);
+      const kernel = kernelOf(setting, now);
+      const store = stores.routines;
+      const started = await startDue({ kernel, store, timezone, report, signal });
+      await Promise.all(started.map(async (id) => advance(kernel, id)));
+      return started.length;
     },
   };
 }
@@ -289,7 +279,8 @@ export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassNa
     trim_builds: trimBuildsPass(setting),
     usage_rollup: rollupPass(setting),
     retention: {
-      about: "Deletes alert runs after 90 days, and routine runs and finished work after 365.",
+      about:
+        "Deletes alert runs after 90 days, and finished work, such as routine runs, after 365.",
       everyMinutes: 1,
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
     },

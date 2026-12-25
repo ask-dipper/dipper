@@ -1,17 +1,8 @@
-// Where routines and their runs live (concept/routines.md): in the stack's Postgres (sql.ts),
-// or in memory where there is no database.
-import type { InboxStore, LatestNotice } from "../inbox/store.ts";
+// Where routines live (concept/routines.md): in the stack's Postgres (sql.ts), or in memory where
+// there is no database. Their runs are the kernel's (history.ts).
+import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
-import type {
-  Routine,
-  RoutineGrant,
-  RoutineRun,
-  RoutineContinuation,
-  WaitingRoutine,
-} from "./schema.ts";
-
-/** A routine as stored. Its newest run and total spend come from its runs. */
-export type StoredRoutine = Omit<Routine, "lastRun" | "spendUsd">;
+import type { Routine, RoutineGrant, RoutineRun, StoredRoutine } from "./schema.ts";
 
 /** A routine's new state, and when it changed. */
 type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "updatedAt">;
@@ -43,14 +34,17 @@ interface RoutineFilter {
   readonly conversation?: string | undefined;
 }
 
-interface RoutineRunFilter {
+export interface RoutineRunFilter {
   readonly limit: number;
   readonly query?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
 }
 
-/** Owners are emails in lowercase, and times are ISO 8601 instants. */
+/**
+ * Routines, with what their runs say of them (withRuns). Owners are emails in lowercase, and times
+ * are ISO 8601 instants.
+ */
 export interface RoutineStore {
   readonly inbox?: InboxStore;
   readonly create: (routine: StoredRoutine) => Promise<void>;
@@ -78,20 +72,23 @@ export interface RoutineStore {
   readonly setState: (id: string, change: RoutineStateChange, prev: string) => Promise<boolean>;
   /** Links a one-off routine's newly created conversation without bumping `updatedAt`. */
   readonly setConversation: (id: string, conversation: string) => Promise<void>;
-  /** Removes the routine and its runs, if present. */
+  /** Removes the routine, if present. */
   readonly remove: (id: string) => Promise<void>;
-  /** Inserts a run, advances its open question or finishes its waiting row. Duplicate outcomes do nothing. */
-  readonly addRun: (
-    id: string,
-    run: RoutineRun,
-    requestId?: string,
-    continuation?: RoutineContinuation,
-  ) => Promise<boolean>;
-  readonly waiting: (conversation: string) => Promise<WaitingRoutine[]>;
+  /** Deletes old runs from the table that they were kept in before the kernel had them. */
+  readonly forgetCopied: (before: string) => Promise<number>;
   /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
   readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;
-  /** Deletes runs strictly older than the given instant. */
-  readonly forgetRuns: (before: string) => Promise<number>;
+  /** Whether a run waits in this conversation, so it will say how the turn there went. */
+  readonly waiting: (conversation: string) => Promise<boolean>;
+}
+
+/** The routines alone, without their runs. */
+export interface RoutineTable extends Omit<
+  RoutineStore,
+  "inbox" | "get" | "list" | "runs" | "waiting"
+> {
+  readonly get: (id: string) => Promise<StoredRoutine | undefined>;
+  readonly list: (filter?: RoutineFilter) => Promise<StoredRoutine[]>;
 }
 
 function copyRoutine(routine: StoredRoutine): StoredRoutine {
@@ -106,143 +103,6 @@ function copyRoutine(routine: StoredRoutine): StoredRoutine {
   };
 }
 
-function inDateWindow(at: string, from: string | undefined, to: string | undefined): boolean {
-  const afterFrom = from === undefined || at >= isoInstant(from);
-  const beforeTo = to === undefined || at <= isoInstant(to);
-  return afterFrom && beforeTo;
-}
-
-function matchesQuery(run: RoutineRun, needle: string | undefined): boolean {
-  if (needle === undefined || needle === "") {
-    return true;
-  }
-  const summary = run.summary?.toLowerCase() ?? "";
-  const error = run.error?.toLowerCase() ?? "";
-  return summary.includes(needle) || error.includes(needle);
-}
-
-function matchesRun(run: RoutineRun, filter: RoutineRunFilter): boolean {
-  return (
-    inDateWindow(run.at, filter.from, filter.to) && matchesQuery(run, filter.query?.toLowerCase())
-  );
-}
-
-function sortedRuns(entries: readonly RoutineRun[]): RoutineRun[] {
-  return entries
-    .map((run, order) => ({ run, order }))
-    .toSorted((a, b) => b.run.at.localeCompare(a.run.at) || b.order - a.order)
-    .map(({ run }) => run);
-}
-
-interface StoredRun {
-  readonly run: RoutineRun;
-  readonly requestId: string | undefined;
-  readonly continuation: RoutineContinuation | undefined;
-}
-
-interface MemoryRoutines extends RoutineStore {
-  readonly latestNotice: (id: string) => LatestNotice | undefined;
-}
-
-type RunMethods = Pick<
-  MemoryRoutines,
-  "waiting" | "addRun" | "runs" | "forgetRuns" | "latestNotice"
->;
-
-function hasNotice({ run, continuation }: StoredRun): boolean {
-  return (
-    run.outcome !== "skipped" &&
-    run.outcome !== "quiet" &&
-    (run.outcome !== "waiting" || continuation?.questionId !== undefined)
-  );
-}
-
-function latestNotice(runs: StoredRun[]): LatestNotice | undefined {
-  // On equal timestamps, the last inserted row wins, as in Postgres.
-  let latest: StoredRun | undefined;
-  for (const row of runs) {
-    if (!hasNotice(row)) {
-      continue;
-    }
-    if (!latest || row.run.at >= latest.run.at) {
-      latest = row;
-    }
-  }
-  return (
-    latest && {
-      requestId: latest.requestId ?? null,
-      waiting: latest.run.outcome === "waiting",
-      questionId: latest.continuation?.questionId ?? null,
-    }
-  );
-}
-
-function mayRecord(existing: StoredRun | undefined, run: RoutineRun, next?: RoutineContinuation) {
-  if (!existing) {
-    return true;
-  }
-  const another = next?.questionId !== existing.continuation?.questionId;
-  return existing.run.outcome === "waiting" && (run.outcome !== "waiting" || another);
-}
-
-function memoryRoutineRuns(
-  runLog: Map<string, StoredRun[]>,
-  hasRoutine: (id: string) => boolean,
-): RunMethods {
-  return {
-    latestNotice: (id) => latestNotice(runLog.get(id) ?? []),
-    addRun: async (id, run, requestId, continuation) => {
-      const list = runLog.get(id) ?? [];
-      const existing =
-        requestId === undefined ? undefined : list.find((row) => row.requestId === requestId);
-      if (!hasRoutine(id) || !mayRecord(existing, run, continuation)) {
-        return Promise.resolve(false);
-      }
-      const row = {
-        run: { ...run, at: existing?.run.at ?? isoInstant(run.at) },
-        requestId,
-        continuation,
-      };
-      runLog.set(
-        id,
-        existing === undefined
-          ? [...list, row]
-          : list.map((item) => (item === existing ? row : item)),
-      );
-      return Promise.resolve(true);
-    },
-    waiting: async (conversation) =>
-      Promise.resolve(
-        [...runLog].flatMap(([routineId, list]) =>
-          list.flatMap(({ run, requestId, continuation }) =>
-            run.conversation === conversation &&
-            run.outcome === "waiting" &&
-            requestId !== undefined &&
-            continuation !== undefined
-              ? [{ routineId, requestId, at: run.at, continuation }]
-              : [],
-          ),
-        ),
-      ),
-    runs: async (id, filter) =>
-      Promise.resolve(
-        sortedRuns((runLog.get(id) ?? []).map(({ run }) => run))
-          .filter((run) => matchesRun(run, filter))
-          .slice(0, filter.limit),
-      ),
-    forgetRuns: async (before) => {
-      const cutoff = isoInstant(before);
-      let forgotten = 0;
-      for (const [id, list] of runLog) {
-        const kept = list.filter(({ run }) => run.at >= cutoff);
-        forgotten += list.length - kept.length;
-        runLog.set(id, kept);
-      }
-      return Promise.resolve(forgotten);
-    },
-  };
-}
-
 function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined): boolean {
   return (
     (filter?.owner === undefined || routine.owner === filter.owner) &&
@@ -250,32 +110,19 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
   );
 }
 
-function hydrateRoutine(routine: StoredRoutine, runs: StoredRun[]): Routine {
-  const entries = runs.map(({ run }) => run);
-  const newest = sortedRuns(entries)[0];
-  const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
-  return {
-    ...copyRoutine(routine),
-    lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
-    spendUsd,
-  };
-}
-
 /** Routines in memory. They last as long as the process. */
 export function memoryRoutines(
   keepSenders?: (id: string, senders: readonly string[]) => void,
-): MemoryRoutines {
+): RoutineTable {
   const routines = new Map<string, StoredRoutine>();
-  const runLog = new Map<string, StoredRun[]>();
   const { listMatching, ...crud } = memoryItemStore<
     StoredRoutine,
-    Routine,
+    StoredRoutine,
     RoutineStateChange | RoutineSettings
   >(routines, {
     normalize: copyRoutine,
-    hydrate: (routine) => hydrateRoutine(routine, runLog.get(routine.id) ?? []),
+    hydrate: copyRoutine,
     onRemove: (id) => {
-      runLog.delete(id);
       keepSenders?.(id, []);
     },
   });
@@ -289,12 +136,12 @@ export function memoryRoutines(
       }
       return changed;
     },
+    forgetCopied: async () => Promise.resolve(0),
     ...memoryRoutineEdits(routines),
-    ...memoryRoutineRuns(runLog, (id) => routines.has(id)),
   };
 }
 
-type EditMethods = Pick<RoutineStore, "setGrants" | "setText" | "setConversation">;
+type EditMethods = Pick<RoutineTable, "setGrants" | "setText" | "setConversation">;
 
 function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
   return {

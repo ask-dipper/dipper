@@ -17,7 +17,7 @@ import {
   grantMatches,
   mayRun,
   type Command,
-  type Routine,
+  type StoredRoutine,
   type RunAsk,
   fieldsOf,
 } from "@dipper/core";
@@ -122,7 +122,7 @@ function writeOpenSpec(
   key: CommandCall,
   input: unknown,
   shown: WritePreview,
-  routine: Routine | undefined,
+  routine: StoredRoutine | undefined,
 ): WriteSpec | { block: string } {
   if (shown.refusal !== undefined) {
     return { block: shown.refusal };

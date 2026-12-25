@@ -5,6 +5,7 @@ import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
+import { sqlWork } from "../work/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
@@ -341,7 +342,7 @@ it("keeps alerts and their runs as memory does", async () => {
 
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
-  expect(await playRoutines(sqlRoutines(sql))).toEqual(ROUTINE_ANSWERS);
+  expect(await playRoutines(sqlRoutines(sql), sqlWork(sql))).toEqual(ROUTINE_ANSWERS);
 });
 
 it("keeps the scheduled passes and their leases as memory does", async () => {

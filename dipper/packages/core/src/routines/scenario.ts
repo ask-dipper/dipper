@@ -1,6 +1,11 @@
 // One scenario for the routine store, which the stack test plays against Postgres.
 import type { RoutineRun } from "./schema.ts";
-import type { RoutineStore, StoredRoutine } from "./store.ts";
+import { memoOf, originOf, withRuns } from "./history.ts";
+import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
+import type { RoutineStore, RoutineTable } from "./store.ts";
+import { newRun, over, waiting } from "../work/moves.ts";
+import { runId, wake } from "../work/runs.ts";
+import type { WorkStore } from "../work/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -62,20 +67,22 @@ const run2: RoutineRun = {
   costUsd: 0.5,
 };
 
-async function seedRoutines(store: RoutineStore): Promise<void> {
+/** A run of the kernel's that ended as this one did. */
+async function addRun(work: WorkStore, id: string, run: RoutineRun): Promise<void> {
+  const { at } = run;
+  const input = { routine: id, at };
+  const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+  const key = runId(`routine:${id}:${at}`);
+  const started = newRun({ id: key, task: ROUTINE_TASK, input, ...by, origin: originOf(id) }, at);
+  await work.add(over(started, "done", at, { result: run }), []);
+}
+
+async function seedRoutines(store: RoutineStore, work: WorkStore): Promise<void> {
   await store.create(routine("b", SAM, B_MADE));
   await store.create(aCreated);
   await store.create(routine("c", MAYA, "2026-11-18T12:00:02.000Z"));
-  await store.addRun("a", run1);
-  await store.addRun("a", run2);
-  await store.addRun("gone", {
-    at: "2026-11-19T14:00:00.000Z",
-    outcome: "ran",
-    summary: "Ignored",
-    error: null,
-    conversation: null,
-    costUsd: 1,
-  });
+  await addRun(work, "a", run1);
+  await addRun(work, "a", run2);
 }
 
 async function editRoutines(store: RoutineStore): Promise<void> {
@@ -157,75 +164,58 @@ async function concurrentEdits(store: RoutineStore) {
   return { configuration, permissions, words, latest };
 }
 
-const continuation = {
-  beforeCost: 3,
-  timezone: "UTC",
-  delivery: "always",
-  updatedAt: B_MADE,
-} as const;
+const WAITING: RoutineMemo = {
+  conversation: "conv-b",
+  turn: { beforeCost: 3, timezone: "UTC", delivery: "always", updatedAt: B_MADE },
+  waiting: true,
+  questionId: null,
+  costUsd: 1,
+};
 
-async function resumeRun(store: RoutineStore) {
-  const request = "test-request";
-  const run = {
-    at: DONE_AT,
-    conversation: "conv-b",
-    summary: null,
-    error: null,
-    costUsd: 1,
-    outcome: "waiting",
-  } as const;
-  await store.addRun("b", run, request, continuation);
-  const waiting = await store.waiting("conv-b");
-  const finished = await store.addRun(
-    "b",
-    { ...run, outcome: "ran", summary: "Orders", costUsd: 4 },
-    request,
-  );
-  const repeated = await store.addRun("b", { ...run, outcome: "failed" }, request);
-  return {
-    waiting,
-    finished,
-    repeated,
-    remaining: await store.waiting("conv-b"),
-    rows: await store.runs("b", { limit: 10 }),
-  };
+/** A run that waits, is woken by a turn in its conversation, and ends. */
+async function resumeRun(store: RoutineStore, work: WorkStore) {
+  const about = { id: "r_wait", task: ROUTINE_TASK, input: { routine: "b", at: DONE_AT } };
+  const by = { person: SAM, askedBy: SAM, via: "clock", origin: originOf("b") } as const;
+  const run = waiting(newRun({ ...about, ...by }, DONE_AT), { memo: WAITING });
+  await work.add(run, []);
+  const waits = await store.runs("b", { limit: 10 });
+  const spent = (await store.get("b"))?.spendUsd;
+  const inChats = [await store.waiting("conv-1"), await store.waiting("conv-b")];
+  await wake(work, [run.id], DONE_AT);
+  const woken = await work.read(run.id);
+  return { waits, spent, inChats, due: woken?.due, memo: woken && memoOf(woken) };
 }
 
 /** Creates, updates, runs, searches, and removes routines, returning the observed results. */
-export async function playRoutines(store: RoutineStore): Promise<unknown> {
-  await seedRoutines(store);
+export async function playRoutines(table: RoutineTable, work: WorkStore): Promise<unknown> {
+  const store = withRuns(table, work);
+  await seedRoutines(store, work);
   await editRoutines(store);
   const answers = await readAnswers(store);
-  await store.forgetRuns("2026-11-19T00:00:00.000Z");
+  await work.forget("2026-11-19T00:00:00.000Z");
   const kept = await store.runs("a", { limit: 10 });
+  await work.clear(originOf("a"));
   await store.remove("a");
   await store.remove("never-made");
   return {
     ...answers,
-    resumed: await resumeRun(store),
+    resumed: await resumeRun(store, work),
     keptAfterForget: kept.map(({ at }) => at),
     afterRemove: (await store.list()).map(({ id }) => id),
-    runsAfterRemove: await store.runs("a", { limit: 10 }),
+    runsAfterClear: await store.runs("a", { limit: 10 }),
     concurrentEdits: await concurrentEdits(store),
   };
 }
 
 export const ROUTINE_ANSWERS = {
   resumed: {
-    waiting: [{ routineId: "b", requestId: "test-request", at: DONE_AT, continuation }],
-    finished: true,
-    repeated: false,
-    remaining: [],
-    rows: [
+    waits: [
       {
-        at: DONE_AT,
-        conversation: "conv-b",
-        summary: "Orders",
-        error: null,
-        costUsd: 4,
-        outcome: "ran",
+        ...{ at: DONE_AT, outcome: "waiting", summary: null, error: null },
+        ...{ conversation: "conv-b", costUsd: 1 },
       },
     ],
+    ...{ spent: 1, inChats: [false, true], due: DONE_AT, memo: WAITING },
   },
   setState: [true, false, false],
   sam: [
@@ -259,7 +249,7 @@ export const ROUTINE_ANSWERS = {
   bounded: [run1],
   keptAfterForget: ["2026-11-19T14:00:00.000Z"],
   afterRemove: ["b", "c"],
-  runsAfterRemove: [],
+  runsAfterClear: [],
   concurrentEdits: {
     configuration: [true, false],
     permissions: [true, false],

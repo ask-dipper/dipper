@@ -33,8 +33,8 @@ const RoutineLastRun = Type.Object({
   outcome: RoutineRunOutcome,
 });
 
-/** A routine as the store keeps it, including its newest run and total spend. */
-export const Routine = Type.Object({
+/** A routine as its table keeps it. */
+export const StoredRoutine = Type.Object({
   id: Type.String(),
   /** The owner's email, in lowercase. */
   owner: Type.String(),
@@ -53,6 +53,12 @@ export const Routine = Type.Object({
   pausedReason: Type.Union([Type.String(), Type.Null()]),
   createdAt: Type.String(),
   updatedAt: Type.String(),
+});
+export type StoredRoutine = Static<typeof StoredRoutine>;
+
+/** A routine with its newest run and total spend, which come from its runs. */
+export const Routine = Type.Object({
+  ...StoredRoutine.properties,
   lastRun: Type.Union([RoutineLastRun, Type.Null()]),
   spendUsd: Type.Number(),
 });
@@ -86,24 +92,6 @@ export const RoutineView = Type.Object({
 });
 export type RoutineView = Static<typeof RoutineView>;
 
-/** The original turn settings needed when an answer or a followed run resumes it. */
-export const RoutineContinuation = Type.Object({
-  questionId: Type.Optional(Type.String()),
-  beforeCost: Type.Number(),
-  timezone: Type.String(),
-  delivery: RoutineDelivery,
-  updatedAt: Type.String(),
-});
-export type RoutineContinuation = Static<typeof RoutineContinuation>;
-
-export const WaitingRoutine = Type.Object({
-  routineId: Type.String(),
-  requestId: Type.String(),
-  at: Type.String(),
-  continuation: RoutineContinuation,
-});
-export type WaitingRoutine = Static<typeof WaitingRoutine>;
-
 /** One execution attempt of a routine. */
 export const RoutineRun = Type.Object({
   at: Type.String(),
@@ -114,6 +102,47 @@ export const RoutineRun = Type.Object({
   costUsd: Type.Union([Type.Number(), Type.Null()]),
 });
 export type RoutineRun = Static<typeof RoutineRun>;
+
+/** The kernel's task that runs a routine, and what it takes. */
+export const ROUTINE_TASK = "command:routine.run";
+export const RoutineWork = Type.Object({
+  routine: Type.String(),
+  /** When it was started, which is the time its run shows. */
+  at: Type.String(),
+  /** The message that started it. */
+  message: Type.Optional(Type.String()),
+  /** Whether its owner started it, so it runs even while the routine is paused. */
+  manual: Type.Optional(Type.Boolean()),
+});
+export type RoutineWork = Static<typeof RoutineWork>;
+
+/** What a turn that started needs to say how it went, however much later that is. */
+const RoutineTurn = Type.Object({
+  /** What its conversation had cost before, or null where that is read once the turn is over. */
+  beforeCost: Type.Union([Type.Number(), Type.Null()]),
+  timezone: Type.String(),
+  delivery: RoutineDelivery,
+  updatedAt: Type.String(),
+});
+export type RoutineTurn = Static<typeof RoutineTurn>;
+
+/** What a run keeps while its turn goes on, or waits for an answer or a followed run. */
+export const RoutineMemo = Type.Object({
+  conversation: Type.String(),
+  turn: RoutineTurn,
+  waiting: Type.Boolean(),
+  questionId: Type.Union([Type.String(), Type.Null()]),
+  costUsd: Type.Union([Type.Number(), Type.Null()]),
+});
+export type RoutineMemo = Static<typeof RoutineMemo>;
+
+/** What a routine's run comes to, with why one that never started didn't. */
+export const RoutineResult = Type.Object({
+  ...RoutineRun.properties,
+  /** Whether it was stopped by a limit, or by the routine being gone for good. */
+  refused: Type.Optional(Type.Enum(["conflict", "forbidden", "not_found", "upstream"])),
+});
+export type RoutineResult = Static<typeof RoutineResult>;
 
 /** A removed routine's ID, as routine.remove returns it. */
 export const RemovedRoutine = Type.Object({ id: Type.String() });

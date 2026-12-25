@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelNotReady, openAgent } from "@dipper/agent";
-import { CHAT_OFF, fixtureRepo, type Routine } from "@dipper/core";
+import { CHAT_OFF, fixtureRepo, type StoredRoutine } from "@dipper/core";
 import { afterEach, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { call } from "../test/http-harness.ts";
@@ -18,7 +18,7 @@ afterEach(closeServers);
 const turn = { now: () => new Date() };
 
 /** A routine whose time has passed. */
-const DUE: Omit<Routine, "lastRun" | "spendUsd"> = {
+const DUE: StoredRoutine = {
   id: "due",
   owner: "maya@acme.com",
   name: "Morning numbers",

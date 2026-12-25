@@ -6,7 +6,7 @@ import {
   memoryLedger,
   startFakeCube,
   type Caps,
-  type Routine,
+  type StoredRoutine,
   type UsageAlert,
 } from "@dipper/core";
 import { afterAll, describe, expect, it, onTestFinished } from "bun:test";
@@ -75,7 +75,7 @@ it("skips a routine whose owner is at their limit, and says which limit it was",
   const start = async (caps: Caps) => {
     const agent = await agentWith(caps);
     const { id } = await agent.create(SAM);
-    const routine: Routine = {
+    const routine: StoredRoutine = {
       id: "r-1",
       name: "Morning numbers",
       owner: SAM,
@@ -92,8 +92,6 @@ it("skips a routine whose owner is at their limit, and says which limit it was",
       createdAt: "2026-11-17T14:00:00.000Z",
       updatedAt: "2026-11-17T14:00:00.000Z",
       grants: [],
-      lastRun: null,
-      spendUsd: 0,
     };
     return agent.routineRunner.start(routine, {
       requestId: "routine:r-1",

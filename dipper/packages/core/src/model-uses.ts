@@ -46,7 +46,7 @@ import {
   type Use,
 } from "./model-use-names.ts";
 import { Routine } from "./routines/schema.ts";
-import type { StoredRoutine } from "./routines/store.ts";
+import type { StoredRoutine } from "./routines/schema.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */

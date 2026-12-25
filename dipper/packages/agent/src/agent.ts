@@ -89,8 +89,8 @@ import {
 import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
-import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
+import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
 import {
@@ -392,6 +392,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     beforeRun: before.take,
     routines: setup.routines,
     late,
+    turns: turnEnds(),
   });
 }
 
@@ -446,6 +447,8 @@ interface Accounts {
   readonly beforeRun: (id: string) => Promise<void>;
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
+  /** Told as each turn that a message, an answer or a followed run started ends. */
+  readonly turns: TurnEnds;
 }
 
 /** Starts following the runs the agent starts in chat (concept/chat.md#a-followed-run). */
@@ -507,7 +510,7 @@ async function startsRun(store: Store, accounts: Accounts, id: string): Promise<
 /** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
 function afterRunner(
   store: Store,
-  { recorder, onError, routines, late }: Accounts,
+  { recorder, onError, routines, turns }: Accounts,
   closed: () => boolean,
 ): (email: string, id: string, carries?: boolean) => Promise<void> {
   return async (email, id, carries = true) => {
@@ -517,14 +520,10 @@ function afterRunner(
     }
     // In the background, so send doesn't wait for the agent's answer. Failures go to onError.
     onceIdle(conversation, { onError, closed }, async () => {
-      if (
-        !(await finishWaiting(store, conversation, personKey(email), {
-          routines,
-          runner: late.runner,
-        }))
-      ) {
+      if ((await routines?.waiting(id)) !== true) {
         await markUnread(store, conversation.id, true, await finishedReply(conversation));
       }
+      turns.ended(id);
     });
   };
 }
@@ -579,6 +578,7 @@ function openRoutineRunner(
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
     },
+    turns: accounts.turns,
     onError: accounts.onError,
     closed,
   });

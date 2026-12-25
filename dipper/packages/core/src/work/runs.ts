@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
 import { inDoubt, lineOf, newRun, over, restarted, revived, waiting, woken } from "./moves.ts";
 import { isAsking, isOver, type Happened, type Line, type Run } from "./schema.ts";
-import type { Save } from "./store.ts";
+import type { Save, WorkStore } from "./store.ts";
 import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
 import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
 
@@ -46,6 +46,8 @@ export async function start(k: Kernel, caller: Caller, want: Want): Promise<stri
 
 /** The id of the run that a key starts. */
 export const runId = (key: string): string => `r_${key}`;
+/** The key that a run was started with. */
+export const keyOf = (id: string): string => id.slice(runId("").length);
 
 async function add(k: Kernel, by: Caller, run: Run, shown: Shown | undefined): Promise<string> {
   const { id, task, person, created, agreed: because } = run;
@@ -227,12 +229,17 @@ export async function forgetFrom(k: Kernel, by: Caller, origin: string): Promise
   await k.store.clear(origin);
 }
 
+/** Has these look again now, because what they waited for has moved on. */
+export async function wake(store: WorkStore, ids: readonly string[], now: string): Promise<void> {
+  await store.change(ids, (rows) => ({
+    put: [...rows.values()].map((row) => woken(row, now)),
+    lines: [],
+  }));
+}
+
 async function wakeParent(k: Kernel, { parent }: Run): Promise<void> {
   if (parent !== null) {
-    await k.store.change([parent], (rows) => ({
-      put: [...rows.values()].map((row) => woken(row, at(k))),
-      lines: [],
-    }));
+    await wake(k.store, [parent], at(k));
   }
 }
 
