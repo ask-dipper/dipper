@@ -7,18 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from analytics_transformations.manifest_values import mapping, read_json, sequence, text
-from tests.model_build import Staging, rows
+from tests.model_build import Staging, raw_row, raw_tables, rows
 
 # Real dbt project nodes these tests execute (ADR 0026).
 pytestmark = pytest.mark.dbt("+stg_fairing__responses", "+stg_fairing__questions")
-INVENTORY = (
-    Path(__file__).parents[1]
-    / "src"
-    / "analytics_transformations"
-    / "source_fields.json"
-)
-TIMES = {"inserted_at", "updated_at", "response_provided_at", "published_at"}
 RESPONSE = {
     "id": "'r1'",
     "response_id": "'7'",
@@ -48,31 +40,12 @@ QUESTION = {
 }
 
 
-def table(name: str, values: dict[str, str]) -> str:
-    """Every column dbt declares for ``name``, set from ``values`` or null."""
-    inventory = mapping(read_json(INVENTORY))
-    names = [
-        text(found)
-        for found in sequence(inventory[f"source.analytics_toolkit.fairing.{name}"])
-    ]
-    empty = {
-        found: "cast(null as timestamptz)"
-        if found in TIMES
-        else "cast(null as varchar)"
-        for found in names
-    }
-    selected = ", ".join(
-        f"{values.get(found, empty[found])} as {found}" for found in names
-    )
-    return f"create table raw_fairing.{name} as select {selected};\n"
-
-
 STAGING = Staging(
     ("fairing",),
     namespace="fairing",
-    raw="create schema raw_fairing;\n"
-    + table("responses", RESPONSE)
-    + table("questions", QUESTION),
+    raw=raw_tables("fairing")
+    + raw_row("raw_fairing.responses", RESPONSE)
+    + raw_row("raw_fairing.questions", QUESTION),
 )
 
 

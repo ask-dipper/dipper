@@ -9,17 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from analytics_transformations.manifest_values import mapping, read_json, sequence, text
-from tests.model_build import Staging, rows
+from tests.model_build import Staging, raw_row, raw_tables, rows
 
 # Real dbt project nodes these tests execute (ADR 0026).
 pytestmark = pytest.mark.dbt("+stg_northbeam__ad_attribution_daily")
-INVENTORY = (
-    Path(__file__).parents[1]
-    / "src"
-    / "analytics_transformations"
-    / "source_fields.json"
-)
 SALE = {
     "date": "date '2026-11-21'",
     "campaign_name": "'Holiday'",
@@ -55,26 +48,15 @@ SALE = {
 }
 
 
-def select(values: dict[str, str]) -> str:
-    """Every column dbt declares for the sales table, from ``values``."""
-    inventory = mapping(read_json(INVENTORY))
-    names = [
-        text(found)
-        for found in sequence(inventory["source.analytics_toolkit.northbeam.sales"])
-    ]
-    return "select " + ", ".join(f"{values[name]} as {name}" for name in names)
-
-
 def sale(values: dict[str, str]) -> str:
     """Insert a sale that differs from ``SALE`` in ``values``."""
-    return f"insert into raw_northbeam.sales {select(SALE | values)};\n"
+    return raw_row("raw_northbeam.sales", SALE | values)
 
 
 STAGING = Staging(
     ("northbeam",),
     namespace="northbeam",
-    raw="create schema raw_northbeam;\n"
-    f"create table raw_northbeam.sales as {select(SALE)};\n",
+    raw=raw_tables("northbeam") + sale({}),
 )
 
 

@@ -188,10 +188,8 @@ blocking weight as consumer safety.
   prevents and explain why native tooling or an existing check is insufficient.
   Its benefit must justify the contributor's authoring and maintenance burden.
 - Generate mechanically derivable metadata. Native test severity determines
-  blocking behavior; composite-key tests are matched by their columns. Generate
-  proposed source-field inventories.
-- Generation does not approve a change. Review source retirements; never
-  silently replace the reviewed inventory. Privacy decisions,
+  blocking behavior; composite-key tests are matched by their columns.
+- Generation does not approve a change. Review source retirements. Privacy decisions,
   business meaning, grain and consequential correctness checks remain explicit.
 
 ## Transformation naming
@@ -262,7 +260,8 @@ that deferred gate.
 
 ## Personal-data classification and exposure
 
-- Every root-project dbt model, source, seed and snapshot column declares
+- Every root-project dbt model, seed and snapshot column, and every column of a
+  client's own source, declares
   `config.meta.pii: true` or `config.meta.pii: false`. Strings, nulls, missing declarations and model-wide defaults are not decisions.
 - The initial restricted PII category covers personal names, email, phone,
   street addresses, precise coordinates and free text that can contain personal
@@ -275,12 +274,10 @@ that deferred gate.
   through lineage.
 - *(checked: transformation model checks)* Missing
   classifications fail, including disabled
-  definitions. The current declared-field inventory has no legacy exceptions.
-  New or changed fields require declarations and existing declarations cannot be
-  removed while keeping the field. The reviewed transformation
-  `source_fields.json` inventory guards against deleting source declarations,
-  including disabled sources. Generate proposed additions alongside new source declarations;
-  remove entries only for reviewed retirement from ingestion and consumers.
+  definitions. The toolkit's raw columns carry no classification: ingestion
+  declares them, no consumer reads them directly, and the staging column that
+  exposes one carries its own
+  ([ADR 0107](docs/adrs/0107-declare-each-raw-column-once.md)).
   These checks do not discover arbitrary undeclared warehouse columns.
 - Classification, exposure approval and a user's access grant are separate.
   Until the platform has named-user

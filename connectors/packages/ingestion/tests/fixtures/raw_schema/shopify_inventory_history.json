@@ -1,0 +1,44 @@
+{
+  "inventory_history": {
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "ending_units": {
+      "data_type": "bigint",
+      "nullable": true
+    },
+    "inventory_item_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "location_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "starting_units": {
+      "data_type": "bigint",
+      "nullable": true
+    }
+  }
+}

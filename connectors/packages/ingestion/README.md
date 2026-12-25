@@ -303,31 +303,20 @@ are in `client.yaml`, not in the files.
 `tests/fixtures/raw_schema/<source>.json` lists every raw table a source
 declares, with each column's dlt type and nullability. Shopify inventory
 also includes dlt's own `_dlt_loads` schema because staging reads the time
-of each completed batch. Every Shopify source
-(from each model module's `TABLES`) and Loop Returns have one;
-`tests/test_raw_schema.py` builds each from
-`analytics_ingestion.declared_columns`, keeps it equal to the declarations and
-fails when a Shopify model module has no snapshot. It also writes
-`tests/fixtures/raw_schema_sources.json`, which names each source's snapshot
-for the shared check, and `tests/fixtures/raw_schema_names.json`, which
-lists each current schema and the names from before 2.1. Regenerating adds a new
-source, and the test refuses a changed name. Review the diff and regenerate
-after a deliberate change with:
+of each completed batch. `tests/test_raw_schema.py` builds each from
+`analytics_ingestion.declared_columns` and keeps it equal to the declarations.
+It also writes `tests/fixtures/raw_schema_names.json`, which lists each current
+schema and the names from before 2.1. Regenerating adds a new source, and the
+test refuses a changed name. After a deliberate change, regenerate both files
+from this folder, then the columns the transformations package reads, and
+review the diff:
 
 ```sh
 UPDATE_RAW_SCHEMA_SNAPSHOT=1 uv run pytest tests/test_raw_schema.py
+python3 ../../scripts/raw_columns.py --write
 ```
 
-The shared check `scripts/raw_columns.py` (run by
-`scripts/platform ci check` and `local check`) compares the snapshots' column
-names with the transformations source-field inventory, which the model checks
-keep equal to the dbt source declarations. For each table a dbt source
-declares, the names must match exactly, apart from dlt's `_dlt_*` columns, so
-add or remove a raw column on both sides in one change. It covers the
-`shopify_orders`, `shopify_customers`, `shopify_products`,
-`shopify_inventory`, `shopify_sessions`, `shopify_landing_pages`,
-`shopify_costs`, `shopify_inventory_history`, `shopify_gift_cards`,
-`shopify_store_credit_summaries`, `shopify_store_credit_transactions`,
-`shopify_subscriptions` and `loop_returns` dbt sources.
-BigQuery, Snowflake and Google Sheets connections have no toolkit dbt sources. A new dbt source fails the check until it is mapped
-to a snapshot or listed as not covered in the script.
+The dbt sources list no columns of their own
+([ADR 0107](../../docs/adrs/0107-declare-each-raw-column-once.md)). The shared
+check `scripts/raw_columns.py`, which `scripts/platform ci check` and
+`local check` run, fails when the generated file is out of date.

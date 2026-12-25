@@ -11,9 +11,10 @@ needs no credentials or network. It stops at the first failure:
 3. ``dbt parse`` and the manifest checks, which govern the client's nodes and
    the toolkit nodes its sources enable.
 4. ``dbt build`` on a scratch local DuckDB target. Each enabled source reads
-   an empty table with the columns and types its declaration names, so the
-   build checks SQL, contracts and tests without data; dbt unit tests in the
-   client project check its logic.
+   an empty table with the columns and types ingestion declares, or for a
+   client's own source the ones its YAML declares, so the build checks SQL,
+   contracts and tests without data; dbt unit tests in the client project
+   check its logic.
 5. Check that each compiled model reads only what its ``ref()`` and
    ``source()`` calls declare (``compiled_reads``).
 
@@ -39,6 +40,7 @@ from analytics_client_config import ConfigError, raw_dataset_name
 from analytics_transformations.client_dbt import ENABLED_SOURCES, dbt_env, executable
 from analytics_transformations.manifest_checks import check_compiled, check_manifest
 from analytics_transformations.manifest_values import mapping, read_json, text
+from analytics_transformations.raw_columns import toolkit_columns
 
 NAMESPACE = "client_check"
 
@@ -58,7 +60,8 @@ def create_raw(
     raw_root: Path,
     enabled: Sequence[str] = (),
 ) -> None:
-    """Create every source in ``manifest`` as an empty table of its declared columns.
+    """Create every source in ``manifest`` as an empty table of its raw columns:
+    a toolkit source's from ``raw_columns``, a client's from its declaration.
 
     A source in the warehouse's own database is created there. A source in
     database ``raw_<name>`` is created in ``<name>/local/<name>.duckdb`` under
@@ -68,11 +71,13 @@ def create_raw(
     ``ANALYTICS_ENABLED_SOURCES`` entries: ``<source>.<name>`` in
     ``raw_<source>_<name>``, in that dataset's file.
     """
+    toolkit = toolkit_columns()
     tables: defaultdict[Path, list[str]] = defaultdict(list)
     for unique_id, value in mapping(mapping(manifest).get("sources")).items():
         source = mapping(value)
         name = unique_id.split(".", 2)[-1]
-        columns = ", ".join(_declared_columns(name, source))
+        types = toolkit.get(unique_id) or _declared_columns(name, source)
+        columns = ", ".join(f"{_quote(key)} {kind}" for key, kind in types.items())
         identifier = _quote(text(source.get("identifier")))
         locations = (
             _connection_locations(source, raw_root, enabled)
@@ -95,16 +100,17 @@ def create_raw(
             raise CheckFailed(f"Cannot create raw tables in {path}: {error}") from None
 
 
-def _declared_columns(name: str, source: Mapping[str, object]) -> list[str]:
-    columns: list[str] = []
-    for column, declaration in mapping(source.get("columns", {})).items():
-        data_type = mapping(declaration).get("data_type")
+def _declared_columns(name: str, source: Mapping[str, object]) -> dict[str, object]:
+    columns = {
+        column: mapping(declaration).get("data_type")
+        for column, declaration in mapping(source.get("columns", {})).items()
+    }
+    for column, data_type in columns.items():
         if not isinstance(data_type, str) or not data_type.strip():
             raise CheckFailed(
                 f"Source {name}: column {column} declares no data_type, "
                 "which the empty raw table needs"
             )
-        columns.append(f"{_quote(column)} {data_type}")
     if not columns:
         raise CheckFailed(f"Source {name} declares no columns")
     return columns

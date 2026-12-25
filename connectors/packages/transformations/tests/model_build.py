@@ -29,6 +29,7 @@ from analytics_transformations.manifest_values import (
     sequence,
     text,
 )
+from analytics_transformations.raw_columns import toolkit_columns
 from tests.client_files import write_client
 
 ROOT = Path(__file__).parents[1]
@@ -124,6 +125,25 @@ class Staging:
         for name, value in write_client(database.parent, *self.sources).items():
             monkeypatch.setenv(name, value)
         return build_models(database, namespace=self.namespace)
+
+
+def raw_tables(source: str) -> str:
+    """SQL that creates every raw table of toolkit ``source``, empty, with the
+    columns and types ingestion declares."""
+    prefix = f"source.analytics_toolkit.{source}."
+    created = [f"create schema raw_{source};"]
+    for key, columns in toolkit_columns().items():
+        if key.startswith(prefix):
+            declared = ", ".join(f"{name} {kind}" for name, kind in columns.items())
+            table = key.removeprefix(prefix)
+            created.append(f"create table raw_{source}.{table} ({declared});")
+    return "\n".join(created) + "\n"
+
+
+def raw_row(table: str, values: Mapping[str, str]) -> str:
+    """SQL that inserts one row, each value an SQL expression, the rest null."""
+    names, found = ", ".join(values), ", ".join(values.values())
+    return f"insert into {table} ({names}) values ({found});\n"
 
 
 def rows(database: Path, sql: str) -> list[tuple[object, ...]]:

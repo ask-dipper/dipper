@@ -3,7 +3,7 @@
 # targets: local ci
 
 sh scripts/check-versions.sh || exit $?
-# Raw column names in ingestion and the dbt sources change together.
+# The raw columns transformations reads equal the ones ingestion declares.
 python3 scripts/raw_columns.py || exit $?
 # Ingestion's shared-staging sources and dbt's meta.connections sources agree.
 python3 scripts/staging_agreement.py || exit $?

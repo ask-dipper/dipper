@@ -2,12 +2,10 @@
 without the records Gorgias's delete events name."""
 
 from pathlib import Path
-from typing import cast
 
 import pytest
-import yaml
 
-from tests.model_build import Staging, rows
+from tests.model_build import Staging, raw_row, raw_tables, rows
 
 # Real dbt project nodes these tests execute (ADR 0026).
 pytestmark = pytest.mark.dbt(
@@ -21,8 +19,6 @@ pytestmark = pytest.mark.dbt(
     "+stg_gorgias__teams",
     "+stg_gorgias__tags",
 )
-SOURCES = Path(__file__).parents[1] / "dbt/models/staging/gorgias/_gorgias__sources.yml"
-TYPES = {"timestamp with time zone": "timestamptz"}
 READ = "timestamptz '2026-01-11 12:00:00+00'"
 # Each table's rows: the columns set, the rest null.
 ROWS: dict[str, list[dict[str, str]]] = {
@@ -103,36 +99,16 @@ ROWS: dict[str, list[dict[str, str]]] = {
 }
 
 
-def raw_tables() -> dict[str, dict[str, str]]:
-    """Each raw table's columns and DuckDB types, as dbt declares them."""
-    found = cast(dict[str, object], yaml.safe_load(SOURCES.read_text()))
-    [source] = cast(list[dict[str, object]], found["sources"])
-    return {
-        str(table["name"]): {
-            str(column["name"]): TYPES.get(
-                str(column["data_type"]), str(column["data_type"])
-            )
-            for column in cast(list[dict[str, object]], table["columns"])
-        }
-        for table in cast(list[dict[str, object]], source["tables"])
-    }
-
-
-def raw_sql() -> str:
-    statements = ["create schema raw_gorgias;"]
-    for table, columns in raw_tables().items():
-        declared = ", ".join(f"{name} {kind}" for name, kind in columns.items())
-        statements.append(f"create table raw_gorgias.{table} ({declared});")
-        for row in ROWS[table]:
-            values = {**row, "_synced_at": READ}
-            statements.append(
-                f"insert into raw_gorgias.{table} ({', '.join(values)}) "
-                f"values ({', '.join(values.values())});"
-            )
-    return "\n".join(statements)
-
-
-STAGING = Staging(("gorgias",), namespace="gorgias", raw=raw_sql())
+STAGING = Staging(
+    ("gorgias",),
+    namespace="gorgias",
+    raw=raw_tables("gorgias")
+    + "".join(
+        raw_row(f"raw_gorgias.{table}", {**row, "_synced_at": READ})
+        for table, found in ROWS.items()
+        for row in found
+    ),
+)
 
 
 def test_records_come_through_renamed_with_utc_instants(
