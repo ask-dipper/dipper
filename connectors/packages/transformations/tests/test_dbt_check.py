@@ -375,16 +375,3 @@ def test_check_fails_when_skips_leave_zero_nodes_to_build(tmp_path: Path) -> Non
     models = failure.value.metadata["skipped_models"]
     assert isinstance(tables, dg.JsonMetadataValue) and tables.data
     assert isinstance(models, dg.JsonMetadataValue) and models.data
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_check_fails_fast_on_unmigrated_legacy_schema(tmp_path: Path) -> None:
-    repo = toolkit_repository(tmp_path)
-    _write_loaded(tmp_path / "warehouse.duckdb")
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")) as con:
-        _ = con.execute("create schema shopify_orders_raw")
-
-    with pytest.raises(dg.Failure, match="raw_upgrade") as failure:
-        _ = module.check(mounted_env(tmp_path, repo), "HEAD", "legacy")
-
-    assert failure.value.metadata["step"] == dg.MetadataValue.text("build")

@@ -85,7 +85,7 @@ class RoutingTests(unittest.TestCase):
             (["scripts/release-names.env"], True),
             (["scripts/release_ref.py"], True),
             (["deploy/compose/compose.yaml"], True),
-            (["packages/ingestion/src/analytics_ingestion/kit/migrations.py"], True),
+            (["packages/ingestion/src/analytics_ingestion/kit/add_columns.py"], True),
             (["packages/ingestion/tests/fixtures/raw_schema_names.json"], True),
             (["README.md", "packages/ingestion/tests/upgrade_rows.py"], True),
             # Every other change leaves the rehearsal to the nightly run.

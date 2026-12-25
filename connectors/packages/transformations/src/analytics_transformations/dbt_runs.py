@@ -22,20 +22,11 @@ import sys
 import threading
 from collections import deque
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
 import dagster as dg
-from analytics_client_config import (
-    MIGRATION_STATUS_VARIABLE,
-    ClientConfig,
-    load,
-    pending_migration_sources,
-    raw_target_name,
-    read_pending_status,
-    renames_for_config,
-)
 
 from analytics_transformations.client_dbt import dbt_env, executable
 from analytics_transformations.manifest_values import mapping, read_json, sequence, text
@@ -190,14 +181,9 @@ class Unloaded:
 TOOLKIT = "package:analytics_toolkit"
 MISSING_RAW = "analytics-missing-raw "
 SKIPPED_MODEL = "analytics-skipped-model "
-PENDING_MIGRATION = "analytics-pending-migration "
 PRESENT_VIEW = "analytics-present-view "
 PRESENT_TABLE = "analytics-present-table "
 RAW_LOADED = "analytics-raw-loaded "
-
-
-class PendingMigrationError(RuntimeError):
-    """Raised when an enabled source still has an unmigrated legacy schema."""
 
 
 def _marked(output: str, mark: str) -> tuple[str, ...]:
@@ -209,63 +195,10 @@ def _marked(output: str, mark: str) -> tuple[str, ...]:
     return tuple(found)
 
 
-def _pending_details(lines: Sequence[str]) -> str:
-    parts_list: list[str] = []
-    for line in lines:
-        parts = line.split()
-        if len(parts) >= 3:
-            parts_list.append(f"{parts[0]} ({parts[1]} -> {parts[2]})")
-        else:
-            parts_list.append(line)
-    return ", ".join(parts_list)
-
-
-def _check_pending_packages(
-    env: Mapping[str, str], config: ClientConfig, migrated_sources: set[str]
-) -> None:
-    pending: set[str] = set()
-    raw_root = env.get("DBT_RAW_ROOT", "").strip()
-    if raw_root:
-        root_path = Path(raw_root)
-        if root_path.is_dir():
-            pending.update(
-                pending_migration_sources(root_path, config, environment="local")
-            )
-    status_path = env.get(MIGRATION_STATUS_VARIABLE, "").strip()
-    if status_path:
-        try:
-            recorded = read_pending_status(Path(status_path))
-        except ValueError as error:
-            raise PendingMigrationError(str(error)) from error
-        pending.update(source for source in recorded if source in migrated_sources)
-    if pending:
-        listed = ", ".join(sorted(pending))
-        raise PendingMigrationError(
-            f"Pending legacy load packages block dbt ({listed}). "
-            "Complete or discard them and run raw_upgrade."
-        )
-
-
 def unloaded(env: Mapping[str, str], where: Where, *, views: bool = False) -> Unloaded:
-    """Fail fast on unmigrated legacy schemas or pending packages, else return
-    missing toolkit raw tables and, with ``views``, the views and tables
-    already built and each source's load mark."""
-    config = load(env)
-    declared = renames_for_config(config)
-    _check_pending_packages(env, config, {rename.source for rename in declared})
-    renames = [
-        {**asdict(rename), "new_target": raw_target_name(rename.source)}
-        for rename in declared
-    ]
-    output = run_operation(
-        env, "analytics_missing_raw_tables", {"renames": renames, "views": views}, where
-    )
-    pending = _marked(output, PENDING_MIGRATION)
-    if pending:
-        raise PendingMigrationError(
-            f"Unmigrated legacy raw data blocks dbt ({_pending_details(pending)}). "
-            "Run raw_upgrade or wait for raw_upgrade_after_release."
-        )
+    """The toolkit's raw tables that have not loaded and, with ``views``, the
+    views and tables already built and each source's load mark."""
+    output = run_operation(env, "analytics_missing_raw_tables", {"views": views}, where)
     return Unloaded(
         _marked(output, MISSING_RAW),
         _marked(output, SKIPPED_MODEL),

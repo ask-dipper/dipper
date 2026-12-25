@@ -236,47 +236,31 @@ does not establish ownership. The caller starts only `source_drop`.
 
 ## Raw data after an upgrade
 
-A release can change what a client's raw data must look like in two ways. It
-can rename raw schemas or local DuckDB targets
-([ADR 0073](../../docs/adrs/0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md)),
-and it can declare a raw column that the client's tables don't have yet
+A release can declare a raw column that a client's tables don't have yet
 ([ADR 0066](../../docs/adrs/0066-add-declared-raw-columns-after-an-upgrade.md));
 dlt adds such a column only on the source's next load, and until then a dbt
-build that reads it fails. One job, `raw_upgrade`, does both for a source, and
-one sensor starts it
+build that reads it fails. The `raw_upgrade` job adds it, and one sensor starts
+the job
 ([ADR 0074](../../docs/adrs/0074-run-every-after-upgrade-step-in-one-job.md)).
 
 The `raw_upgrade_after_release` sensor ships running, ticks every 30 seconds
-and starts `raw_upgrade` for each enabled source whose declared renames or
-declared columns changed since that job last succeeded for it, including on a
-stack's first start. A failed run is asked for again, up to three runs per
-change. Job and sensor register while `client.yaml` turns on a source that
-declares a rename or its columns.
+and starts `raw_upgrade` for each enabled source whose declared columns changed
+since that job last succeeded for it, including on a stack's first start. A
+failed run is asked for again, up to three runs per change. Job and sensor
+register while `client.yaml` turns on a source that declares its columns.
 
-A `raw_upgrade` run takes one source and works in a fixed order: it migrates
-the source's legacy raw schemas, then adds the declared columns, so the
-columns land on the tables the migration moved. A source that declares only
-one of the two gets that one. The run loads no rows, so it starts no dbt
-build. Its run metadata lists the schemas migrated and the columns added by
-table. It refuses a source `client.yaml` doesn't turn on and a source with
-neither a declared rename nor declared columns. It holds the source's
-`analytics/exclusive-resource` tag, as every job that writes a source's data
-does (`kit.dagster.hold`): a run started without it takes it, and refuses
-while a run of the source is queued or running. It also refuses a run the
-sensor asked for before what the source declares changed, such as before a
-`client.yaml` edit; the sensor asks again.
+A `raw_upgrade` run takes one source. It loads no rows, so it starts no dbt
+build. Its run metadata lists the columns added by table. It refuses a source
+`client.yaml` doesn't turn on and a source that declares no columns. It holds
+the source's `analytics/exclusive-resource` tag, as every job that writes a
+source's data does (`kit.dagster.hold`): a run started without it takes it, and
+refuses while a run of the source is queued or running. It also refuses a run
+the sensor asked for before what the source declares changed; the sensor asks
+again. It is not a startable job; to run it by hand, give it the source.
 
-It is not a startable job; to run it by hand, give it the source. The job refuses a source with tables under both a legacy schema and
-its current one, and no job settles that yet
-([ADR 0075](../../docs/adrs/0075-rehearse-raw-upgrades.md)). `source_drop`
-refuses when turning the source off disables staging a client model reads.
-Otherwise, on a shared warehouse, by hand: back up both copies; drop the
-source's current raw schema and dlt's `<raw schema>_staging` beside it, after
-confirming each holds only this source's rows; start this job for the
-source; and load again the days the current schema held. The legacy copy is
-kept. A reload cannot bring back rows the upstream no longer keeps, and
-coverage claims those days until it finishes. Two copies in separate local
-DuckDB files have no tested way out.
+A release never renames a raw schema: a test refuses a new name, because
+nothing would move the rows a client already loaded
+([ADR 0106](../../docs/adrs/0106-keep-no-raw-schema-migration-code.md)).
 
 ### Declared columns
 
@@ -290,58 +274,6 @@ A windowed load also puts each table's declared columns in the schema dlt
 checks before loading, so a source that freezes its columns loads a column a
 release newly declares, and still fails on one it doesn't declare.
 
-### Raw schema migrations
-
-The migration from pre-2.1 schema names has expired. A lake that still
-uses those names needs `raw_upgrade` on a release that supports the rename
-before upgrading.
-
-When a release renames raw schemas or local DuckDB targets,
-each affected source declares the renames in its `legacy_raw_schemas` in
-`analytics_client_config.sources`. A connection source with no entry has no
-schema to migrate.
-
-Before running any schema migration, `raw_upgrade` refuses legacy state
-folders that still hold pending dlt load packages. On Snowflake, it executes
-`ALTER SCHEMA ... RENAME TO ...`. On DuckDB and DuckLake, it verifies every
-object in the legacy schema is a base table (refusing views, sequences,
-non-internal functions and types, and explicit indexes), copies all base tables
-(including `_dlt_*`) with their column types, defaults, and supported
-constraints (`NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK`; refusing
-`FOREIGN KEY`), verifies exact per-table row counts, columns, and constraints,
-drops the legacy schema with `CASCADE`, and records append-only `'started'` and
-`'completed'` rows in `pipelines.raw_migrations`. On local DuckDB targets for
-named connections, it checkpoints any WAL on `<old_target>.duckdb`, records its
-SHA-256 digest in `pipelines.raw_migration_files` alongside `'started'` in the
-staged copy at `<new_target>.duckdb`, completes the in-database swap, and
-deletes the legacy file only after verifying the recorded digest still matches.
-Interrupted DuckDB/DuckLake runs resume when the latest ledger status is
-`'started'` (including finalizing `'completed'` receipts if cutover finished
-before recording completion) and any local copy matches its receipt; unexpected
-dual-schema states or unverified dual files raise `MigrationConflictError`
-without overwriting or deleting data.
-
-After a completed rename, the first snapshot can prune a migrated table before
-that table reloads. `source_table_drop` can also delete a removed table even
-if an older release reloaded only the other tables after the rename. To fill
-missing definitions, the pipeline looks up the schema recorded by the last
-successful dlt load before the rename and checks that the table still has
-its recorded columns. It keeps newer definitions and does not copy cursors.
-If neither schema identifies the named table, the job fails without deleting
-it or its asset history. Check its ownership rather than retrying the drop.
-
-Until migration completes, source loads (`kit.windowed.load` and
-`kit.partitioned`), `dbt_build`, and `dbt_check` all fail
-fast with `PendingMigrationError` whenever an enabled source still has an
-unmigrated legacy schema, local file, or pending legacy load package.
-`raw_upgrade_after_release` and
-`migrate_source` also publish payload-free pending-package source names to
-`ANALYTICS_MIGRATION_STATUS_FILE` when set so `transformations` can fail fast
-without reading `ingestion-state`. Named connections whose name collides with a
-toolkit source name, a listed or previously published pipe, another enabled connection, or
-another enabled connection's canonical target name are skipped by automatic
-migration rather than guessed. If two enabled sources claim the same legacy
-schema or local file, neither moves it.
 
 ## Contract record
 
@@ -380,10 +312,9 @@ of each completed batch. Every Shopify source
 fails when a Shopify model module has no snapshot. It also writes
 `tests/fixtures/raw_schema_sources.json`, which names each source's snapshot
 for the shared check, and `tests/fixtures/raw_schema_names.json`, which
-lists each current schema and every earlier name. Regenerating keeps the
-earlier names. The test requires a migration for each earlier name except
-the specific pre-2.1 names retired in `tests/test_raw_schema.py`. Review the
-diff and regenerate after a deliberate change with:
+lists each current schema and the names from before 2.1. Regenerating adds a new
+source, and the test refuses a changed name. Review the diff and regenerate
+after a deliberate change with:
 
 ```sh
 UPDATE_RAW_SCHEMA_SNAPSHOT=1 uv run pytest tests/test_raw_schema.py

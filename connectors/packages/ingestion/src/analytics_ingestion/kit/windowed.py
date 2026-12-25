@@ -31,19 +31,13 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from analytics_client_config import (
-    CONFIG_VARIABLE,
-    DEFAULT_PATH,
     raw_dataset_name,
     raw_target_name,
-    renames_for_source,
 )
-from analytics_client_config import load as load_config
 from dlt.common.schema.utils import normalize_table_identifiers
 from dlt.extract.source import DltSource
 from dlt.pipeline.pipeline import Pipeline
 
-from analytics_ingestion.kit.migrated_schema import restore_migrated_schema
-from analytics_ingestion.kit.migrations import require_migrated
 from analytics_ingestion.kit.progress import attempt
 from analytics_ingestion.kit.prune import Listing, prune
 from analytics_ingestion.kit.runtime import target
@@ -267,14 +261,7 @@ def load(
         start, end = _utc_window(source.name, window)
         names = [table.name for table in source.tables] if tables is None else tables
         chosen = [source.table(name).name for name in names]
-        config = (
-            load_config(env)
-            if env.get(CONFIG_VARIABLE, "").strip() or DEFAULT_PATH.is_file()
-            else None
-        )
         opened = pipeline(source.name, env)
-        renames = renames_for_source(source.name, config)
-        require_migrated(opened, source.name, renames, env)
         timing.opening(pending=opened.has_pending_data)
         writes = open_writes(opened)
         timing.recovered()
@@ -283,12 +270,6 @@ def load(
         dlt_source = (
             window_read.source if isinstance(window_read, WindowRead) else window_read
         )
-        if not opened.default_schema_name or any(
-            (parent := source.table(name).prunes)
-            and parent not in opened.default_schema.tables
-            for name in chosen
-        ):
-            restore_migrated_schema(opened, renames, dlt_source.schema.name)
         read = dlt_source.with_resources(*chosen)
         for name in chosen:
             _ = read.resources[name].apply_hints(

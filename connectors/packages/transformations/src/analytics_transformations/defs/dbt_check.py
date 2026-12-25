@@ -13,8 +13,7 @@ it, reading the rest from that build (``dbt_state``, ADR 0079). It then checks
 that each model it compiled reads only what its ``ref()`` and ``source()``
 calls declare (``compiled_reads``), a rule failure like the manifest checks'.
 
-Like ``dbt_build``, it fails fast when an enabled source still has an
-unmigrated legacy raw schema, and skips toolkit staging whose raw tables have
+Like ``dbt_build``, it skips toolkit staging whose raw tables have
 not loaded yet (logging one warning and reporting ``skipped_raw_tables`` and
 ``skipped_models``). Client models built on skipped staging or missing client
 sources still fail the check, and a check whose exclusions leave zero models or

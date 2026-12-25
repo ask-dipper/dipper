@@ -10,7 +10,6 @@ import dlt
 import duckdb
 import pytest
 from analytics_client_config import SOURCE_NAMES
-from analytics_client_config import load as load_config
 from analytics_client_config.run_tags import (
     DATASET,
     EXCLUSIVE_RESOURCE,
@@ -25,10 +24,9 @@ from analytics_ingestion.defs.source_drop import JOB_NAME, METADATA, job, wipe
 from analytics_ingestion.defs.staging_ownership import Claim
 from analytics_ingestion.kit.coverage import publish
 from analytics_ingestion.kit.drop import DropFailed, drop_coverage, drop_staging
-from analytics_ingestion.kit.migrations import MigrationConflictError
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.writes import open_writes
-from analytics_ingestion.source_data import migrate_source, owned
+from analytics_ingestion.source_data import owned
 from tests.dagster_runs import report
 from tests.pipe_fakes import PIPE, client_repo, commit
 from tests.source_environment import SOURCES, write_environment
@@ -99,26 +97,6 @@ def test_a_drop_deletes_the_source_and_forgets_its_assets(
         ]
     assert not root.exists()
     assert (kept / "fairing.duckdb").is_file()
-
-
-@pytest.mark.usefixtures("schema_renames")
-def test_a_drop_clears_a_source_loaded_under_both_raw_schema_names(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # A drop clears both schemas when raw_upgrade refuses the conflict.
-    env = _environment(tmp_path, monkeypatch)
-    root = _loaded(env, "shopify_orders", "shopify_orders_raw", "raw_shopify_orders")
-    with pytest.raises(MigrationConflictError):
-        _ = migrate_source(env, "shopify_orders")
-    with dg.instance_for_test() as instance:
-        result = job.execute_in_process(
-            run_config=_settings("shopify_orders"), instance=instance
-        )
-
-    assert report(result)["datasets"] == ["raw_shopify_orders"]
-    # The local target is one file, so both copies went with it.
-    assert not root.exists()
-    assert migrate_source(env, "shopify_orders") == []
 
 
 def test_a_wipe_leaves_a_source_whose_name_differs_at_an_underscore(
@@ -256,7 +234,7 @@ def _published_then_removed(root: Path, folder: str = "pipes") -> Path:
     return repo
 
 
-def test_config_and_drop_recognize_the_same_removed_pipe(
+def test_a_drop_knows_a_pipe_the_repository_once_had(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _published_then_removed(tmp_path, "custom/pipes")
@@ -266,10 +244,7 @@ def test_config_and_drop_recognize_the_same_removed_pipe(
         "ANALYTICS_CLIENT_REPO": str(repo),
         "ANALYTICS_CLIENT_PIPES_FOLDER": "custom/pipes",
     }
-    config = load_config(env)
-    assert config.was_published_pipe("helpdesk")
     assert owned(env, "helpdesk") is not None
-    assert not config.was_published_pipe("never_published")
     assert owned(env, "never_published") is None
 
 

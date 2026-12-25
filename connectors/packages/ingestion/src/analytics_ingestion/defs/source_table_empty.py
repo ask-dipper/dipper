@@ -20,7 +20,6 @@ import dagster as dg
 from analytics_client_config import (
     load,
     raw_target_name,
-    renames_for_source,
 )
 from analytics_client_config.run_tags import WORK_LANE, startable_tags
 from dlt.common.destination.exceptions import DestinationException
@@ -34,7 +33,6 @@ from analytics_ingestion.defs.sources import (
 )
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.dagster import hold, run_setting
-from analytics_ingestion.kit.migrated_schema import restore_migrated_schema
 from analytics_ingestion.kit.partitioned import EPOCH
 from analytics_ingestion.kit.prune import (
     CONFIRM_JOB,
@@ -142,7 +140,6 @@ def _operate(
     pipeline = windowed.pipeline(source.name, env)
     if pipeline.has_pending_data:
         raise ValueError(f"{source.name} has an unfinished load. Run its load first.")
-    restore_migrated_schema(pipeline, renames_for_source(source.name, load(env)))
     began = datetime.now(UTC).replace(microsecond=0)
     if reviewed is None:
         return preview_emptied(pipeline, found.keys, began)

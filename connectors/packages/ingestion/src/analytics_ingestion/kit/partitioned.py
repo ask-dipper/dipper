@@ -103,7 +103,6 @@ from analytics_ingestion.kit.dagster import (
     load_job,
     require_files,
 )
-from analytics_ingestion.kit.migrations import PendingMigrationError
 from analytics_ingestion.kit.partitioned_schedules import (
     RANGE_END,
     RANGE_START,
@@ -316,12 +315,10 @@ def stoppable_load(
     source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
 ) -> Metadata:
     """``load``, failing for good when its run is cancelled or reaches its
-    max runtime, when a breaking schema migration is still pending, or when a
-    key listing would delete a whole table: a retry only reads it all again."""
+    max runtime, or when a key listing would delete a whole table: a retry
+    only reads it all again."""
     try:
         return load(source, os.environ, window, tables)
-    except PendingMigrationError as error:
-        raise dg.Failure(str(error), allow_retries=False) from None
     except PruneRefused as error:
         raise dg.Failure(str(error), error.facts, allow_retries=False) from None
     except dg.DagsterExecutionInterruptedError as error:
