@@ -199,7 +199,7 @@ describe("the external MCP", () => {
 
 /** What no profile may offer (concept/external-mcp.md#profiles), by group or by whole name. */
 const NEVER_ON_MCP =
-  /^(?:(?:ai\.key|ai\.provider|answer|connection|export|mcp|session|token)\..+|ai\.model\.test|app\.add_answer|source\.key\.set|view\.set|web\.read)$/u;
+  /^(?:(?:ai\.key|ai\.provider|answer|connected_app|export|mcp|session|token)\..+|ai\.model\.test|app\.add_answer|connection\.(?:read|remove|save)|source\.key\.set|view\.set|web\.read)$/u;
 
 it("offers no MCP profile a command that takes a secret, grants access, or needs the chat or a browser", () => {
   const never = commands.filter(
@@ -207,7 +207,13 @@ it("offers no MCP profile a command that takes a secret, grants access, or needs
   );
   // A renamed key command would leave the pattern, and this check, behind.
   const names = new Set(never.map(({ name }) => name));
-  const known = ["ai.key.set", "mcp.secret.set", "source.key.set", "token.create"];
+  const known = [
+    "ai.key.set",
+    "connection.save",
+    "mcp.secret.set",
+    "source.key.set",
+    "token.create",
+  ];
   expect(known.filter((name) => !names.has(name))).toEqual([]);
   expect(never.filter(({ mcp }) => mcp !== false).map(({ name }) => name)).toEqual([]);
 });

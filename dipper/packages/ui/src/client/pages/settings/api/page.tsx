@@ -10,7 +10,8 @@ import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { SettingsPanel, Section } from "../parts.tsx";
-import { ConnectionsSection } from "./connections.tsx";
+import { ApisSection } from "./apis.tsx";
+import { ConnectionsSection, type ConnectionsProps } from "./connections.tsx";
 import { useFresh } from "./fresh.ts";
 import { JevSection } from "./jev.tsx";
 import { LimitsSection } from "./limits.tsx";
@@ -104,16 +105,28 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
               onHost={settings !== undefined && onHostKey(settings) !== undefined}
             />
           </div>
-          <div data-part="connections" className="scroll-mt-20">
-            <ConnectionsSection
-              {...{ api, opened, reader, toast }}
-              canEnter={session.signedIn && !session.picked}
-            />
-          </div>
+          <Keys
+            {...{ api, opened, reader, toast }}
+            canEnter={session.signedIn && !session.picked}
+          />
         </>
       )}
       {shown}
     </SettingsPanel>
+  );
+}
+
+/** The keys Dipper reaches other tools with: to load their data, and for functions to read. */
+function Keys(props: ConnectionsProps): ReactNode {
+  return (
+    <>
+      <div data-part="connections" className="scroll-mt-20">
+        <ConnectionsSection {...props} />
+      </div>
+      <div data-part="apis" className="scroll-mt-20">
+        <ApisSection {...props} />
+      </div>
+    </>
   );
 }
 

@@ -45,6 +45,11 @@ export type Surface =
       readonly within?: Exclude<Surface, { readonly name: "sandbox" }>;
       /** True for a script that only reads, such as code.read's. */
       readonly readOnly?: true;
+      /**
+       * The connections a saved function's run may read through, by the IDs its source names
+       * (concept/connections.md). Unset for any other script, which reaches no outside API.
+       */
+      readonly connections?: readonly string[];
     };
 
 /** The sets of commands an MCP connection can be offered (concept/external-mcp.md#profiles). */

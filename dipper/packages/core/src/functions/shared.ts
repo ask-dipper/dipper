@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { readsCommands, usesOf } from "./source.ts";
+import { connectionsIn, readsCommands, usesOf } from "./source.ts";
 import { functionDrafts } from "./stored.ts";
 
 const BUILT_IN = "builtins.";
@@ -133,13 +133,40 @@ export interface Bundle {
   readonly sources: Readonly<Record<string, string>>;
   /** Whether any of them reads through commands. */
   readonly reads: boolean;
+  /** The connections any of them reads outside APIs through (concept/connections.md). */
+  readonly connections: readonly string[];
+  /** Those that are drafts, which nobody has published. */
+  readonly drafts: readonly string[];
+}
+
+/** What is gathered on the way: the sources, and which are drafts. */
+interface Gathered {
+  readonly sources: Record<string, string>;
+  readonly drafts: string[];
+}
+
+function gathered({ sources, drafts }: Gathered): Bundle {
+  const each = Object.values(sources);
+  return {
+    sources,
+    reads: each.some(readsCommands),
+    connections: [...new Set(each.flatMap(connectionsIn))],
+    drafts,
+  };
+}
+
+function add({ sources, drafts }: Gathered, { name, source, draftVersion }: Found): void {
+  sources[name] = source;
+  if (draftVersion !== undefined) {
+    drafts.push(name);
+  }
 }
 
 /** Everything these sources use, and what those use in turn. */
 async function gather(
   find: Find,
   { source, from }: { readonly source: string; readonly from: readonly string[] },
-  sources: Record<string, string>,
+  into: Gathered,
 ): Promise<void> {
   const here = from.at(-1);
   for (const name of usesOf(source)) {
@@ -154,26 +181,26 @@ async function gather(
     }
     const found = await find(name);
     if (!name.startsWith(BUILT_IN)) {
-      sources[name] = found.source;
-      await gather(find, { source: found.source, from: [...from, name] }, sources);
+      add(into, found);
+      await gather(find, { source: found.source, from: [...from, name] }, into);
     }
   }
 }
 
 /** Everything the source uses, by the names it writes out. `from` is the function it belongs to. */
 export async function usedBundle(find: Find, source: string, from?: string): Promise<Bundle> {
-  const sources: Record<string, string> = {};
-  await gather(find, { source, from: from === undefined ? [] : [from] }, sources);
-  return { sources, reads: Object.values(sources).some(readsCommands) };
+  const into: Gathered = { sources: {}, drafts: [] };
+  await gather(find, { source, from: from === undefined ? [] : [from] }, into);
+  return gathered(into);
 }
 
 /** The function itself with everything it uses. */
-export async function wholeBundle(find: Find, { name, source }: Found): Promise<Bundle> {
-  const used = await usedBundle(find, source, name);
-  return name.startsWith(BUILT_IN)
-    ? used
-    : {
-        sources: { ...used.sources, [name]: source },
-        reads: used.reads || readsCommands(source),
-      };
+export async function wholeBundle(find: Find, found: Found): Promise<Bundle> {
+  const { name, source } = found;
+  const into: Gathered = { sources: {}, drafts: [] };
+  await gather(find, { source, from: [name] }, into);
+  if (!name.startsWith(BUILT_IN)) {
+    add(into, found);
+  }
+  return gathered(into);
 }

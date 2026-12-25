@@ -2,13 +2,20 @@
 // governed data. function.draft and function.remove are beside them (function-drafts.ts).
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import type { Envelope } from "../calls/command.ts";
+import { mayRun, type Envelope } from "../calls/command.ts";
+import { CODE_PUBLISHERS } from "../drafts/authored.ts";
 import { CommandError } from "../errors.ts";
 import { appFunctions, finder, findFunction } from "../apps/functions.ts";
 import { runFunction } from "../functions/run.ts";
 import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
-import { builtInFunctions, workspaceFunctions, type Found } from "../functions/shared.ts";
-import { describeSource, usesOf } from "../functions/source.ts";
+import {
+  appOf,
+  builtInFunctions,
+  workspaceFunctions,
+  type Bundle,
+  type Found,
+} from "../functions/shared.ts";
+import { connectionsIn, describeSource, usesOf } from "../functions/source.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import type { Talk } from "../sandbox/converse.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
@@ -64,6 +71,9 @@ const functionGet = defineCommand({
     source: Type.String(),
     uses: Type.Array(Type.String()),
     usedBy: Type.Array(Type.String()),
+    connections: Type.Array(Type.String(), {
+      description: "The connections its own source reads outside APIs through.",
+    }),
     problems: Problems,
   }),
   effects: "read",
@@ -78,22 +88,64 @@ const functionGet = defineCommand({
       "problems" in found ? { description: "", signature: "" } : found;
     const usedBy = await functionUserNames(context, name);
     return {
-      result: { name, description, signature, source, uses: usesOf(source), usedBy, ...problems },
+      result: {
+        name,
+        description,
+        signature,
+        source,
+        uses: usesOf(source),
+        usedBy,
+        connections: connectionsIn(source),
+        ...problems,
+      },
     };
   },
 });
 
+/**
+ * Refuses a run that would reach an outside API with code nobody published. An app's own function
+ * is published by whoever edits the app, so only one everyone shares may, which a developer or an
+ * admin has read. They may try a draft first.
+ */
+function checkConnections({ person }: Context, name: string, bundle: Bundle): void {
+  if (bundle.connections.length === 0) {
+    return;
+  }
+  const own = Object.keys(bundle.sources).find((each) => appOf(each) !== undefined);
+  if (own !== undefined) {
+    throw new CommandError(
+      "forbidden",
+      `${own} is an app's own function, which can't read from an outside API. Save it for everyone with function.draft first.`,
+    );
+  }
+  const [draft] = bundle.drafts;
+  if (draft !== undefined && !mayRun(person, CODE_PUBLISHERS)) {
+    throw new CommandError(
+      "forbidden",
+      `${name} reads from an outside API, so until ${draft} is published only a developer or an admin can run it.`,
+    );
+  }
+}
+
 /** Runs the reads a function makes, as the person, and nothing else. */
-function readerFor(run: RunCommand, context: Context, name: string): Talk["call"] {
+function readerFor(
+  run: RunCommand,
+  context: Context,
+  { name, bundle }: { readonly name: string; readonly bundle: Bundle },
+): Talk["call"] {
   const within = context.surface;
+  const { connections } = bundle;
+  checkConnections(context, name, bundle);
   // Its run would wait for a place the script itself holds.
   if (within.name === "sandbox") {
     throw new CommandError(
       "invalid_input",
-      `${name} reads through commands, so a script calls it directly: dipper.function("${name}")(...).`,
+      connections.length > 0
+        ? `${name} reads from an outside API, so run it by itself with function.run, not from a script.`
+        : `${name} reads through commands, so a script calls it directly: dipper.function("${name}")(...).`,
     );
   }
-  const surface = { name: "sandbox", within, readOnly: true } as const;
+  const surface = { name: "sandbox", within, readOnly: true, connections } as const;
   return async (command, input, { signal }) => run(command, input, { ...context, surface, signal });
 }
 
@@ -134,7 +186,7 @@ export function functionCommands({ run }: { readonly run: RunCommand }): Command
       run: async (input, context) =>
         runFunction(context, input, {
           find: finder(context, input.draft ?? false),
-          readsFor: (name) => readerFor(run, context, name),
+          readsFor: (name, bundle) => readerFor(run, context, { name, bundle }),
         }),
     }),
     functionDraft,

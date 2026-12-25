@@ -4,7 +4,7 @@ import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { PinnedApp } from "../home/pins.ts";
 import type { McpChoiceStore } from "../mcp/choices.ts";
-import type { McpVault, VaultRow } from "../mcp/vault.ts";
+import type { Keychain, KeychainRow } from "../keychain/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -96,8 +96,8 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
 }
 
 /** Sealed rows for two people and the workspace, one replaced, then removed by person and server. */
-export async function playMcpVault(vault: McpVault): Promise<unknown> {
-  const rows: VaultRow[] = [
+export async function playKeychain(vault: Keychain): Promise<unknown> {
+  const rows: KeychainRow[] = [
     { server: "gorgias", owner: SAM, kind: "tokens" },
     { server: "gmail", owner: SAM, kind: "tokens" },
     { server: "gorgias", owner: MAYA, kind: "tokens" },
@@ -110,13 +110,14 @@ export async function playMcpVault(vault: McpVault): Promise<unknown> {
   }
   await vault.set({ server: "gorgias", owner: SAM, kind: "tokens" }, "sealed-again");
   const kept = await read();
+  const tokens = (await vault.list("tokens")).map(({ server, owner }) => `${server} ${owner}`);
   // The workspace's owner is an empty name, which must not match everyone.
   await vault.remove({ server: "gorgias", owner: "" });
   const withoutClient = await read();
   await vault.remove({ owner: SAM });
   const withoutSam = await read();
   await vault.remove({ server: "gorgias" });
-  return { kept, withoutClient, withoutSam, withoutServer: await read() };
+  return { kept, tokens, withoutClient, withoutSam, withoutServer: await read() };
 }
 
 /** A first edit, racing browsers, a workspace default, a model rename and a daily greeting. */

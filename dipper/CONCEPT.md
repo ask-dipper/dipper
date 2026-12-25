@@ -20,7 +20,7 @@ Business intelligence is one use: orders come in, become models and metrics, and
 
 | Step | Built | Not built |
 |---|---|---|
-| Bring in | [Connectors](concept/connectors.md), a client's own pipes, and [tables a client already has](concept/data-stack.md#who-runs-the-stack) | Files from chat as data, and pushed data |
+| Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
 | Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets | Sending a table's rows to a tool on a schedule |
@@ -93,6 +93,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
+| | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read through them, what a reading key can do, the keychain |
 | | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |

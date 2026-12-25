@@ -104,6 +104,10 @@ from, such as Shopify or Klaviyo, with who entered it and when. Add or replace
 one here. Entering a key doesn’t turn a source on: a developer does that when
 they [connect the tool](connect-a-tool.md).
 
+**Outside APIs** holds the tools your saved functions can
+[read from directly](analysis.md#read-from-another-tool). A developer or an admin adds one with
+its address and a read-only key.
+
 You can also ask Dipper in chat which models you use, or to change them. Keys
 and addresses change only on this page.
 

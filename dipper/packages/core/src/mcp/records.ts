@@ -2,12 +2,13 @@
 // Each is kept with the address it is for, and counts for nothing once the server's address changes,
 // so an edit to mcp.yaml can't send a key or a sign-in to another host.
 import type { StoredOAuthClientInformation, StoredOAuthTokens } from "@modelcontextprotocol/client";
-import Type, { type Static, type TSchema } from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { McpServer } from "./file.ts";
 import { sharedProvider } from "./known.ts";
-import type { Seal } from "./seal.ts";
-import { WORKSPACE, type McpVault, type VaultRow } from "./vault.ts";
+import { sealedRecords } from "../keychain/records.ts";
+import type { Seal } from "../keychain/seal.ts";
+import { WORKSPACE, type Keychain, type KeychainRow } from "../keychain/store.ts";
 
 const OptionalText = Type.Optional(Type.String());
 
@@ -88,7 +89,7 @@ export interface McpRecords {
   readonly removeSecret: (server: McpServer) => Promise<void>;
   /** Deletes every client secret the provider's servers share. */
   readonly removeShared: (provider: Provider) => Promise<void>;
-  readonly remove: McpVault["remove"];
+  readonly remove: Keychain["remove"];
 }
 
 const useOf = (server: McpServer): SecretRecord["use"] =>
@@ -106,7 +107,7 @@ const sharedRows = (provider: Provider): string => `@${provider}`;
  * Where a server's secret is kept, and the address it is for. One provider's servers that use the
  * same client share its secret, each at an address Dipper knows to be the provider's (known.ts).
  */
-function secretPlace(server: McpServer): { readonly row: VaultRow; readonly url: string } {
+function secretPlace(server: McpServer): { readonly row: KeychainRow; readonly url: string } {
   const provider = sharedProvider(server);
   return provider === undefined || server.clientId === undefined
     ? { row: { server: server.id, owner: WORKSPACE, kind: "secret" }, url: server.url }
@@ -119,22 +120,9 @@ function secretPlace(server: McpServer): { readonly row: VaultRow; readonly url:
 /** What a secret was saved for. It counts only while the server still has the same. */
 const pick = ({ url, use, clientId }: SecretRecord) => ({ url, use, clientId });
 
-export function mcpRecords(vault: McpVault, seal: Seal): McpRecords {
-  const read = async <T extends TSchema>(
-    schema: T,
-    row: VaultRow,
-  ): Promise<Static<T> | undefined> => {
-    const sealed = await vault.get(row);
-    const text = sealed === undefined ? undefined : seal.open(row, sealed);
-    const value: unknown = text === undefined ? undefined : JSON.parse(text);
-    return Value.Check(schema, value) ? value : undefined;
-  };
-  const write = async (row: VaultRow, schema: TSchema, value: unknown): Promise<void> => {
-    // Cleaned, so fields the provider adds aren't kept.
-    const kept = Value.Clean(schema, structuredClone(value));
-    await vault.set(row, seal.seal(row, JSON.stringify(kept)));
-  };
-  const rowOf = (server: McpServer, kind: VaultRow["kind"], owner = WORKSPACE): VaultRow => ({
+export function mcpRecords(keychain: Keychain, seal: Seal): McpRecords {
+  const { read, write, remove } = sealedRecords(keychain, seal);
+  const rowOf = (server: McpServer, kind: KeychainRow["kind"], owner = WORKSPACE): KeychainRow => ({
     server: server.id,
     owner,
     kind,
@@ -174,8 +162,8 @@ export function mcpRecords(vault: McpVault, seal: Seal): McpRecords {
       };
       await write(row, SecretRecord, record);
     },
-    removeSecret: async (server) => vault.remove(secretPlace(server).row),
-    removeShared: async (provider) => vault.remove({ server: sharedRows(provider) }),
-    remove: vault.remove,
+    removeSecret: async (server) => remove(secretPlace(server).row),
+    removeShared: async (provider) => remove({ server: sharedRows(provider) }),
+    remove,
   };
 }

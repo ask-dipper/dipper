@@ -358,3 +358,6 @@ export const Failed: Story = {
     }),
   },
 };
+
+/** An outside API for functions to read, with the form that saves its key. */
+export const AddingAnApi: Story = { play: press("Add API") };

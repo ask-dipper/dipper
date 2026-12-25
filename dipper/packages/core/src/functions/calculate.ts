@@ -43,7 +43,7 @@ export const denied: Talk["call"] = async (name): Promise<Envelope> =>
     ok: false,
     error: {
       code: "forbidden",
-      message: `This function can't run ${name}. Write dipper.query or dipper.call out in its source, so Dipper sees that it reads.`,
+      message: `This function can't run ${name}. Write dipper.query, dipper.http or dipper.call out in its source, so Dipper sees that it reads.`,
     },
   });
 
