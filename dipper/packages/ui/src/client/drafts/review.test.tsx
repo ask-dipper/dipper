@@ -28,7 +28,6 @@ it("asks once more before it discards the draft", () => {
         undo: log("undo"),
         undoLast: log("undoLast"),
         edit: async () => Promise.resolve(),
-        editBatch: async () => Promise.resolve(true),
         publish: log("publish"),
         discard: log("discard"),
       }}

@@ -1,7 +1,7 @@
 ---
 description: Distinguish personal settings, workspace defaults and admin controls.
 for: everyone
-commands: [view.set, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, stack.get]
+commands: [view.open, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, stack.get]
 ---
 
 ## Identify who should see the change
@@ -14,8 +14,8 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
 
 ## Personal controls
 
-- In chat `view.set` changes this browser's mode or accent. Omit choices not requested.
-  It doesn't change chart colors. Outside chat don't claim to have changed the browser.
+- For light or dark mode and accent color, direct the person to Appearance in Settings.
+  These choices apply only to their browser and leave chart colors unchanged.
 - To open Settings use `view.open` with page settings. Outside chat offer the returned
   link. Profile, appearance and personal tokens are under Your account. Let the person
   create or revoke tokens in the signed-in interface. Never ask them to paste a token.

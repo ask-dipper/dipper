@@ -7,7 +7,7 @@ import { ApiError, type Api } from "../api.ts";
 import { useDraftChanges } from "../data/change-signal.ts";
 import { useEvery } from "../data/refresh.ts";
 import { errorMessage, hasCode } from "../data/load.ts";
-import type { SendBatch, SendOp } from "../data/app-edit.ts";
+import type { SendOp } from "../data/app-edit.ts";
 import { isShortcut } from "../navigation/keys.ts";
 import { isTyping } from "../navigation/typing.ts";
 
@@ -33,8 +33,6 @@ export interface DraftActions {
   readonly undoLast: () => void;
   /** A gesture on the page: the same op the agent calls. Settles once the page shows the result. */
   readonly edit: SendOp;
-  /** Sends several ops in one atomic app.edit call. */
-  readonly editBatch: SendBatch;
   /** Publishes, naming any saved checks the person accepted though they didn't pass. */
   readonly publish: (acknowledge?: readonly string[]) => void;
   /** Runs a custom app's saved checks on the draft shown. */
@@ -328,30 +326,6 @@ function useChanges({ active, update, show }: DraftStateWork & Pick<DraftOnPage,
   return { run, changed };
 }
 
-function useBatchEdit(
-  api: DraftCalls,
-  app: string,
-  changed: ReturnType<typeof useChanges>["changed"],
-): SendBatch {
-  return useCallback<SendBatch>(
-    async (ops) => {
-      if (ops.length === 0) {
-        return true;
-      }
-      let saved = false;
-      await changed(
-        async () => api.editApp(app, ops),
-        "wait",
-        () => {
-          saved = true;
-        },
-      );
-      return saved;
-    },
-    [changed, api, app],
-  );
-}
-
 export function useDraft(options: DraftOptions): DraftOnPage {
   const { api, app, start, editor, onEnd } = options;
   const scope = useMemo(() => ({ api, app, start }), [api, app, start]);
@@ -375,7 +349,6 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     async (op, onSaved) => changed(async () => api.editApp(app, [op]), "wait", onSaved),
     [changed, api, app],
   );
-  const editBatch = useBatchEdit(api, app, changed);
   const seen: Seen = { api, app, version: view?.version, show };
   const actions: DraftActions = {
     busy,
@@ -385,7 +358,6 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     },
     undoLast,
     edit,
-    editBatch,
     runChecks: () => {
       const { version } = seen;
       if (api.testDraft !== undefined && version !== undefined) {

@@ -43,12 +43,6 @@ function fieldsSet(from: object, set: Readonly<Record<string, unknown>>): unknow
 
 function withComponent(app: App, next: Component): App {
   const swap = (each: Component): Component => (each.id === next.id ? next : each);
-  if (app.document !== undefined) {
-    const blocks = app.document.blocks.map((block) =>
-      block.type === "component" ? { ...block, component: swap(block.component) } : block,
-    );
-    return { ...app, document: { ...app.document, blocks } };
-  }
   const { layout } = app;
   return {
     ...app,
@@ -101,7 +95,7 @@ function updated(app: App, op: Op<"component.update">): App | undefined {
 function added(app: App, { component, at, fill }: Op<"component.add">): App | undefined {
   // The server writes a summary's words and builds a custom component's code once it has them.
   const waits = component.type === "dynamic_summary" || component.type === "custom";
-  if (app.document !== undefined || !Array.isArray(app.layout) || fill === true || waits) {
+  if (!Array.isArray(app.layout) || fill === true || waits) {
     return undefined;
   }
   if (app.layout.some(({ id }) => id === component.id)) {

@@ -27,8 +27,6 @@ export interface Where {
   readonly skills: readonly string[];
   /** Whether the person may edit apps. */
   readonly editor: boolean;
-  /** Whether the page shows dark mode now. */
-  readonly dark: boolean;
   /** A number from 0 up to 1, which picks among the names. The same roll picks the same ones. */
   readonly roll: number;
 }
@@ -112,9 +110,9 @@ function homeStarters(where: Where): readonly string[] {
   ];
 }
 
-/** Three starters for the page, then the one that switches light and dark mode. */
+/** Up to three starters for the page. */
 export function startersFor(where: Where): readonly string[] {
-  const { open, dark } = where;
+  const { open } = where;
   const first = open === undefined ? homeStarters(where) : appStarters(open, where);
-  return [...first.slice(0, 3), dark ? "Switch to light mode" : "Switch to dark mode"];
+  return first.slice(0, 3);
 }

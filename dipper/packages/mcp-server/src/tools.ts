@@ -100,7 +100,7 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
     tool: "get_app",
     command: "app.get",
     view: true,
-    hint: "Reads published dashboards, documents, spreadsheets, and custom-app manifests (not custom-app source files), and draws the app for the person. For custom-app files or draft files, run app.custom.get; for any app's draft review/version, run app.draft.get.",
+    hint: "Reads published dashboards, spreadsheets, and custom-app manifests (not custom-app source files), and draws the app for the person. For custom-app files or draft files, run app.custom.get; for any app's draft review/version, run app.draft.get.",
   },
 ];
 
@@ -240,7 +240,7 @@ const RUN_DESCRIPTIONS = {
     SCRIPTS,
     "Edits a script made to drafts before an error stay.",
     'To find commands, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
-    "For apps: app.create makes dashboards and documents, app.workbook.create spreadsheets, and app.custom.create custom apps. app.edit edits dashboards and documents only: use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass app.edit the draft version that app.get, app.draft.get, or the last edit returned, or 0 when no draft is open. app.publish publishes a draft of any app kind.",
+    "For apps: app.create makes dashboards, app.workbook.create spreadsheets, and app.custom.create custom apps. app.edit edits dashboards only: use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass app.edit the draft version that app.get, app.draft.get, or the last edit returned, or 0 when no draft is open. app.publish publishes a draft of any app kind.",
     "Run a single read command, or a script that only reads, with run_read_command.",
   ].join(" "),
 } as const;

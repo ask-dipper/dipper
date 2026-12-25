@@ -39,14 +39,14 @@ export const SkillSummary = Type.Object({
 export type SkillSummary = Static<typeof SkillSummary>;
 
 /** What a person answered to one of a skill's inputs. */
-export interface SkillAnswer {
+interface SkillAnswer {
   readonly prompt: string;
   readonly answer: string;
 }
 
 /**
- * The answers as the message that runs a skill carries them (concept/skills.md#inputs), from the
- * web app and from an MCP prompt alike: each under its question. An empty answer is left out.
+ * The answers as the message that runs a skill carries them (concept/skills.md#inputs), from a
+ * routine or an MCP prompt: each under its question. An empty answer is left out.
  */
 export function skillAnswers(answers: readonly SkillAnswer[]): string[] {
   return answers.flatMap(({ prompt, answer }) =>

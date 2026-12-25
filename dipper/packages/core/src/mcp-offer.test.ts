@@ -266,7 +266,6 @@ const NEVER: readonly string[] = [
   "home.set",
   "source.key.set",
   "source.raw.look",
-  "view.set",
   "web.read",
 ];
 

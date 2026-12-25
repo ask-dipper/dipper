@@ -8,7 +8,6 @@ import {
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
-  inlineMetricDatasets,
   namedReads,
   placedComponents,
   readsDataset,
@@ -96,10 +95,7 @@ export function cardDatasets(component: Component): string[] {
  */
 function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
   const datasets = app.datasets ?? {};
-  const names = new Set([
-    ...placedComponents(app).flatMap(({ component }) => readsOf(component)),
-    ...(app.document === undefined ? [] : inlineMetricDatasets(app.document.blocks)),
-  ]);
+  const names = new Set([...placedComponents(app).flatMap(({ component }) => readsOf(component))]);
   const keys = new Map<string, string>();
   for (const name of names) {
     const { dataset } = readOf(name);

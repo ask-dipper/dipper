@@ -137,19 +137,11 @@ export {
 } from "./apps/kinds/driver-tree-waterfall.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
-export {
-  isCopyableComponent,
-  planComponentCopy,
-  type CopyableComponent,
-} from "./apps/recipes/copy-component.ts";
-export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
-export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { newBlock, placedBy } from "./apps/ops/placing.ts";
 export {
   AddedAnswer,
-  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,
@@ -172,7 +164,6 @@ export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
-export { freeName } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { inputDates } from "./dates/compare.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
@@ -212,7 +203,7 @@ export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";
-export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.ts";
+export { SkillSummary } from "./skills/summary.ts";
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
@@ -324,16 +315,7 @@ export {
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
-export {
-  ACCENTS,
-  AccentSet,
-  findTopPage,
-  ModeSet,
-  pathOf,
-  topPage,
-  type TopPageId,
-  ViewOpened,
-} from "./web/view.ts";
+export { findTopPage, pathOf, topPage, type TopPageId, ViewOpened } from "./web/view.ts";
 export {
   isMentionKind,
   MENTION_KINDS,
@@ -361,7 +343,6 @@ export {
   ConversationSummary,
   CsvFile,
   CustomAppPreview,
-  DocumentFocus,
   FileRef,
   FollowedRun,
   HistoryItem,

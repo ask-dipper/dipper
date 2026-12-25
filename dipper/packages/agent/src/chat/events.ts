@@ -7,7 +7,7 @@ import {
   type Conversation,
   type EntryRecord,
 } from "@earendil-works/pi-durable";
-import { commandsOn, ViewSet, type ChatStep } from "@dipper/core";
+import { commandsOn } from "@dipper/core";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
@@ -15,7 +15,7 @@ import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { calledOf, namesOf } from "./called.ts";
-import { fits, resultIn, textBlocks } from "../content/blocks.ts";
+import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
@@ -48,31 +48,6 @@ function resultOf(entry: EntryRecord | undefined): Ended {
     details: message.details,
     images: imageRefs(String(entry.id), message, 0),
   };
-}
-
-/** The command that switches light and dark mode and changes the accent, which the client shows. */
-const VIEW_SET: ChatStep = "view.set";
-
-/** The mode and the accent a successful view.set call chose, from its result: either or both. */
-function choicesOf(blocks: readonly string[]): AgentEvent[] {
-  const set = resultIn(blocks, fits(ViewSet))?.result;
-  const events: AgentEvent[] = [];
-  if (set?.mode !== undefined) {
-    events.push({ type: "mode", mode: set.mode });
-  }
-  if (set?.accent !== undefined) {
-    events.push({ type: "accent", accent: set.accent });
-  }
-  return events;
-}
-
-/** What a successful call asks the client to do: go to a page, or show a mode or an accent. */
-function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
-  if (tool === VIEW_SET) {
-    return choicesOf(blocks);
-  }
-  const opened = openedBy(tool, blocks);
-  return opened === undefined ? [] : [{ type: "open", ...opened }];
 }
 
 /**
@@ -111,10 +86,8 @@ function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
     ...shownAfter(called, ended),
   };
   sources.delete(event.toolCallId);
-  if (ran?.opened !== undefined) {
-    return [end, { type: "open", ...ran.opened }];
-  }
-  return ok ? [end, ...viewEvents(tool, blocks)] : [end];
+  const opened = ran?.opened ?? (ok ? openedBy(tool, blocks) : undefined);
+  return opened === undefined ? [end] : [end, { type: "open", ...opened }];
 }
 
 /**

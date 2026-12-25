@@ -7,7 +7,6 @@ import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { configure } from "./filter.ts";
-import { editDocument, isDocumentOp, type DocumentOp } from "./document.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
 import { setFields } from "./fields.ts";
 import {
@@ -95,7 +94,7 @@ export function reapplyOp(
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
 type LayoutOp = Exclude<
   AppOp,
-  EntryOp | DocumentOp | { op: "component.code" } | { op: `driver_tree.node.${string}` }
+  EntryOp | { op: "component.code" } | { op: `driver_tree.node.${string}` }
 >;
 
 function isEntryOp(op: AppOp): op is EntryOp {
@@ -103,9 +102,7 @@ function isEntryOp(op: AppOp): op is EntryOp {
 }
 
 function edit(doc: Document, op: AppOp): void {
-  if (isDocumentOp(op)) {
-    editDocument(doc, op);
-  } else if (isDriverTreeOp(op)) {
+  if (isDriverTreeOp(op)) {
     editDriverTree(doc, op);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
@@ -115,17 +112,7 @@ function edit(doc: Document, op: AppOp): void {
   }
 }
 
-function guardGridLayoutOp(doc: Document, op: LayoutOp): void {
-  if (doc.get("document", true) !== undefined && op.op !== "component.update") {
-    throw new CommandError(
-      "invalid_input",
-      "This app is a document. Use document.block.add, document.block.update, document.block.move, or document.block.remove.",
-    );
-  }
-}
-
 function editLayout(doc: Document, op: LayoutOp): void {
-  guardGridLayoutOp(doc, op);
   switch (op.op) {
     case "component.add": {
       if (findComponent(doc, op.component.id) !== undefined) {

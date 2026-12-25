@@ -17,7 +17,6 @@ import {
 } from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
 import { functionDatasetProblems } from "./function-datasets.ts";
-import { documentProblems } from "./document.ts";
 import { unsupportedParts } from "./unsupported.ts";
 import { customAppProblems } from "./custom/check.ts";
 import { workbookProblems } from "./workbook.ts";
@@ -43,7 +42,6 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
     ...accessProblems(value),
     ...workbookProblems(value),
     ...customAppProblems(value),
-    ...documentProblems(value),
     ...layoutProblems(value),
     ...bindingProblems(value, weekStart),
     ...components

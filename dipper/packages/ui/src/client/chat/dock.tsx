@@ -21,7 +21,6 @@ import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "..
 import { download, fromBase64 } from "../download.ts";
 import { useDockChatState } from "./use-dock-open.ts";
 import { navigate } from "../navigation/router.tsx";
-import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
@@ -185,7 +184,6 @@ interface StarterParts {
 /** An empty chat's starters, for the page the person is on now. */
 function useStarters(store: OpenAppStore, { editor, apps }: StarterParts): Starters {
   const app = useOpenApp(store);
-  const dark = useDark();
   const loaded = useListedMetrics();
   const metrics = useMemo(() => metricsToAsk([...loaded.values()]), [loaded]);
   const all = useChatCatalog().skills;
@@ -203,8 +201,8 @@ function useStarters(store: OpenAppStore, { editor, apps }: StarterParts): Start
     };
   }, [app]);
   return useCallback(
-    (roll: number) => startersFor({ open, apps, metrics, skills, editor, dark, roll }),
-    [open, apps, metrics, skills, editor, dark],
+    (roll: number) => startersFor({ open, apps, metrics, skills, editor, roll }),
+    [open, apps, metrics, skills, editor],
   );
 }
 

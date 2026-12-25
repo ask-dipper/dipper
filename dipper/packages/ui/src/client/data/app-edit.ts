@@ -11,9 +11,6 @@ import { useAhead } from "./ahead.ts";
  */
 export type SendOp = (op: AppOp, onSaved?: () => void) => Promise<void>;
 
-/** A batch is atomic. A draft that reports a refusal returns false so the editor can roll back. */
-export type SendBatch = (ops: readonly AppOp[]) => Promise<boolean> | Promise<void>;
-
 /** The op that sets a component's fields, as a hand edit sends it. Null removes a field. */
 export const update = (id: string, set: Readonly<Record<string, unknown>>): AppOp => ({
   op: "component.update",

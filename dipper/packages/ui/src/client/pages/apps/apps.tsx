@@ -16,7 +16,7 @@ import { usePageTitle } from "../../states/title.ts";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
 type AppsApi = LibraryApi &
-  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook" | "createDocument">;
+  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;

@@ -349,7 +349,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
   const drawn = view?.app ?? undefined;
   const saved = drawn ?? app;
   const { app: shown, edit } = useAppAhead(saved, actions.edit);
-  const editProps = editing ? { edit, editBatch: actions.editBatch } : {};
+  const editProps = editing ? { edit } : {};
   // A component that fills the page has nothing to drag, but takes hand edits. Beside a draft's
   // Publish, Done is drawn quietly, so the page has one filled button.
   const toggle = (

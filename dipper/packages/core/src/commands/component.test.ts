@@ -294,28 +294,6 @@ describe("a shared component outside a dashboard", () => {
     await publish(1);
     expect(await bundle()).toMatchObject({ ok: true, result: { options: FIELDS } });
   });
-
-  it("goes in a document", async () => {
-    await shared();
-    const ops = [
-      { op: "dataset.add", name: "orders", dataset: { measures: ["orders.count"] } },
-      {
-        op: "document.block.add",
-        position: 0,
-        block: {
-          id: "ring_block",
-          type: "component",
-          component: { ...card().component, dataset: "orders" },
-        },
-      },
-    ];
-    const made = await run("li", "app.create", { app: "review", title: "Review", document: true });
-    expect(made).toMatchObject({ ok: true });
-    expect(await run("li", "app.edit", { app: "review", ops })).toMatchObject({
-      ok: true,
-      result: { problems: [] },
-    });
-  });
 });
 
 it("checks the files in the repo, and finds a metric its code names", async () => {

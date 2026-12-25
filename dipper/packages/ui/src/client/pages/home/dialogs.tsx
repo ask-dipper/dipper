@@ -1,4 +1,4 @@
-import type { HomeTile, SkillSummary } from "@dipper/core/browser";
+import type { HomeTile } from "@dipper/core/browser";
 import { FolderIcon, FolderPlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -10,8 +10,6 @@ import {
   DialogTitle,
 } from "../../../vendor/shadcn/dialog.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
-import { ActionInputs } from "../../shell/search/inputs.tsx";
-import { skillActions } from "../../shell/search/skill-actions.ts";
 import { icons, originalTitle, tileName, useDesk } from "./desk.ts";
 import { WidgetFilters } from "./filters.tsx";
 import type { Surface } from "./surfaces.ts";
@@ -143,19 +141,6 @@ function File({ id }: { readonly id: string }): ReactNode {
   );
 }
 
-function Run({ skill }: { readonly skill: SkillSummary }): ReactNode {
-  const { chat, close } = useDesk();
-  const [action] = skillActions([skill], (text) => {
-    close();
-    chat?.ask({ text });
-  });
-  return action ? (
-    <Box title="Run a skill">
-      <ActionInputs action={action} inputs={action.inputs ?? []} onDone={action.run} />
-    </Box>
-  ) : null;
-}
-
 interface ConfirmProps {
   readonly title: string;
   readonly label: string;
@@ -222,8 +207,6 @@ export function Dialogs({
     }[open.kind];
   }
   switch (open.kind) {
-    case "skill":
-      return <Run skill={open.skill} />;
     case "publish":
       return (
         <Confirm
