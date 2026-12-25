@@ -9,7 +9,6 @@ import { driverTree } from "./driver-tree.ts";
 import { dynamicSummary } from "./dynamic-summary.ts";
 import { kpi } from "./kpi.ts";
 import { markdown } from "./markdown.ts";
-import { placeholder } from "./placeholder.ts";
 import type { Bound, KindFacts } from "./parts.ts";
 import { mapChart } from "./map.ts";
 import { sankey } from "./sankey.ts";
@@ -31,7 +30,6 @@ export const Component = Type.Union([
   dynamicSummary.schema,
   custom.schema,
   section.schema,
-  placeholder.schema,
 ]);
 export type Component = Static<typeof Component>;
 

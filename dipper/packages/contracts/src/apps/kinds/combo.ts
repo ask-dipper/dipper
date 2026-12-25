@@ -150,6 +150,6 @@ export const combo = {
   answer,
   types,
   is: (component: { readonly type: string }): component is ComboComponent =>
-    component.type === TYPE && !("placeholder" in component),
+    component.type === TYPE,
   bind,
 };

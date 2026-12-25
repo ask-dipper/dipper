@@ -156,9 +156,9 @@ const Drawn = Type.Object(
   {
     id: Name,
     type: Type.Enum(COMPONENT_TYPES),
-    state: Type.Enum(["drawn", "empty", "failed", "placeholder"], {
+    state: Type.Enum(["drawn", "empty", "failed"], {
       description:
-        "drawn: it shows data. empty: its dataset has no rows, so it says there is no data, or it is a note with no text. failed: it shows an error instead, and problem says why. placeholder: a sketch's component, which draws its shape with no data until it is promoted.",
+        "drawn: it shows data. empty: its dataset has no rows, so it says there is no data, or it is a note with no text. failed: it shows an error instead, and problem says why.",
     }),
     warnings: Type.Optional(
       Type.Array(Type.String(), {
@@ -179,12 +179,6 @@ const Drawn = Type.Object(
       Type.Array(Type.Array(Type.String()), {
         description:
           "The labels of the columns it shows, then its first rows written as the page writes them, such as $1,204.00 for a currency column, or $1,204 where the component's format sets no decimals.",
-      }),
-    ),
-    missing: Type.Optional(
-      Type.Array(Type.String(), {
-        description:
-          "A placeholder's gap: the members it wants that the model doesn't have, or the person can't see. It can't be promoted until they exist.",
       }),
     ),
     totals: Type.Optional(

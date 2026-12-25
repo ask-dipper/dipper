@@ -1,10 +1,9 @@
 // An app as a hand edit will leave it, so the page can draw the edit before the server answers
-// (concept/apps.md#hand-edits). It does to the app what core's ops do to its file, for components
-// and callouts, with core's own rules for places and sections. preview.test.ts holds the two to
+// (concept/apps.md#hand-edits). It does to the app what core's ops do to its file, for components,
+// with core's own rules for places and sections. preview.test.ts holds the two to
 // the same result.
 import {
   blocksOf,
-  Callout,
   Component,
   floatUp,
   newBlock,
@@ -41,20 +40,6 @@ function fieldsSet(from: object, set: Readonly<Record<string, unknown>>): unknow
     Object.entries({ ...from, ...set }).filter(([, value]) => value !== null),
   );
 }
-
-/** The app's callouts, or no list at all once the last one goes. */
-function withCallouts(app: App, callouts: Callout[]): App {
-  const { callouts: _callouts, ...rest } = app;
-  return callouts.length === 0 ? rest : { ...rest, callouts };
-}
-
-const withoutCalloutsOn = (app: App, component: string): App =>
-  app.callouts === undefined
-    ? app
-    : withCallouts(
-        app,
-        app.callouts.filter(({ on }) => on !== component),
-      );
 
 function withComponent(app: App, next: Component): App {
   const swap = (each: Component): Component => (each.id === next.id ? next : each);
@@ -110,8 +95,7 @@ function updated(app: App, op: Op<"component.update">): App | undefined {
   if (Value.Equal(next, before)) {
     return app;
   }
-  const drawn = withRoomForSparkline(withComponent(app, next), next, op);
-  return op.set["placeholder"] === null ? withoutCalloutsOn(drawn, op.id) : drawn;
+  return withRoomForSparkline(withComponent(app, next), next, op);
 }
 
 function added(app: App, { component, at, fill }: Op<"component.add">): App | undefined {
@@ -134,38 +118,7 @@ function removed(app: App, id: string): App {
     return app;
   }
   const layout = app.layout.filter((component) => component.id !== id);
-  return withoutCalloutsOn(withPlaces({ ...app, layout }, floatUp(blocksOf(layout))), id);
-}
-
-function calloutChanged(
-  app: App,
-  op: Op<"callout.add" | "callout.update" | "callout.remove">,
-): App | undefined {
-  const callouts = app.callouts ?? [];
-  if (op.op === "callout.add") {
-    const taken = callouts.some(({ id }) => id === op.callout.id);
-    return taken ? app : withCallouts(app, [...callouts, op.callout]);
-  }
-  const before = callouts.find(({ id }) => id === op.callout);
-  if (before === undefined) {
-    return app;
-  }
-  if (op.op === "callout.remove") {
-    return withCallouts(
-      app,
-      callouts.filter((callout) => callout !== before),
-    );
-  }
-  const next = fieldsSet(before, op.set);
-  if (!Value.Check(Callout, next)) {
-    return undefined;
-  }
-  return Value.Equal(next, before)
-    ? app
-    : withCallouts(
-        app,
-        callouts.map((callout) => (callout === before ? next : callout)),
-      );
+  return withPlaces({ ...app, layout }, floatUp(blocksOf(layout)));
 }
 
 function changed(app: App, op: AppOp): App | undefined {
@@ -181,9 +134,7 @@ function changed(app: App, op: AppOp): App | undefined {
   if (op.op === "layout.move" || op.op === "layout.resize") {
     return withPlaces(app, placedBy(blocksOf(app.layout), op) ?? []);
   }
-  return op.op === "callout.add" || op.op === "callout.update" || op.op === "callout.remove"
-    ? calloutChanged(app, op)
-    : undefined;
+  return undefined;
 }
 
 /**

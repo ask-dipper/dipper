@@ -221,7 +221,7 @@ export const mapChart = {
       hint: "map any numeric field by US state, county, city or metro using geography and value",
     },
   },
-  is: (c: { type: string }): c is MapComponent => c.type === "map" && !("placeholder" in c),
+  is: (c: { type: string }): c is MapComponent => c.type === "map",
 };
 
 export interface Market {

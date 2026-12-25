@@ -3,9 +3,7 @@
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
 import { areaCodes } from "../geo/geo-file.ts";
-import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { loadMembers, type Members } from "../cube/client.ts";
 import type { Column } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import {
@@ -31,7 +29,6 @@ import {
   sparklineSource,
   stackProblem,
   withLabels,
-  placeholder,
   section,
   series,
   table,
@@ -295,22 +292,6 @@ function totalsRow(
   });
 }
 
-/**
- * The members of a placeholder's `wants` the person's groups can't see, the model's own missing
- * ones among them. The model is read once, and only when some placeholder wants a member.
- */
-function gapsFor(context: Context): (wants: readonly string[]) => Promise<string[]> {
-  let members: Promise<Members> | undefined;
-  return async (wants) => {
-    if (wants.length === 0) {
-      return [];
-    }
-    members ??= loadMembers(context.cube, policyNamesOf(context.person));
-    const visible = await members;
-    return wants.filter((member) => !visible.has(member));
-  };
-}
-
 /** What the component shows, failed instead when something drawn beside its rows can't be. */
 function withProblem(
   drawn: Omit<Drawn, "id" | "type">,
@@ -515,7 +496,6 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const load = async (dataset: string): Promise<Loaded> =>
     problemOr(async () => ({ result: await run(dataset) }));
   const reads: DrawReads = { load, context, app, inputs };
-  const gaps = gapsFor(context);
   const displays = new Map<string, { component: DataComponent; columns: readonly Column[] }>();
   const drawData = async (component: DataComponent): Promise<Drawn> => {
     const { id, type } = component;
@@ -545,10 +525,6 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     // Checking a draft never spends AI tokens or starts a render.
     if (section.is(component) || type === "dynamic_summary") {
       return { id, type, state: "drawn" };
-    }
-    if (placeholder.is(component)) {
-      const missing = await gaps(component.placeholder.wants ?? []);
-      return { id, type, state: "placeholder", ...(missing.length > 0 ? { missing } : {}) };
     }
     if (driverTree.is(component)) {
       return drawDriverTree(component, reads, { expand, splits, detail }, values);

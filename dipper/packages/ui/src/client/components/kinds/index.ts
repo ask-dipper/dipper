@@ -7,7 +7,6 @@ import {
   dynamicSummary,
   kpi,
   markdown,
-  placeholder,
   scatter,
   mapChart,
   sankey,
@@ -19,7 +18,6 @@ import { drawCombo } from "./combo.tsx";
 import type { Drawing } from "./drawing.ts";
 import { drawKpi } from "./kpi.tsx";
 import { drawCustom, drawDriverTree, drawMarkdown, drawSummary, drawTable } from "./deferred.tsx";
-import { drawPlaceholder } from "./placeholder.tsx";
 import { drawMap } from "./map.tsx";
 import { drawSankey } from "./sankey.tsx";
 import { drawScatter } from "./scatter.tsx";
@@ -28,9 +26,6 @@ import { drawSeries } from "./series.tsx";
 
 /** How the page draws the component, by its kind. */
 export function drawingOf(component: Component): Drawing {
-  if (placeholder.is(component)) {
-    return drawPlaceholder(component);
-  }
   if (kpi.is(component)) {
     return drawKpi(component);
   }

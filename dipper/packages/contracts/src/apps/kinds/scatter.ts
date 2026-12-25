@@ -198,7 +198,7 @@ export const scatter = {
   answer,
   types,
   is: (component: { readonly type: string }): component is ScatterComponent =>
-    component.type === TYPE && !("placeholder" in component),
+    component.type === TYPE,
   bind,
   unreadable,
 };

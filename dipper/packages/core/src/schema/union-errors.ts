@@ -59,7 +59,7 @@ function isPresenceTag(schema: TSchema, union: string, key: unknown): boolean {
 }
 
 /**
- * A member ruled out by a presence tag, such as a placeholder's `placeholder`: one that requires
+ * A member ruled out by a presence tag, such as a pin's `app`: one that requires
  * a tag the value lacks, or takes no key the value has as another member's tag.
  */
 function presenceRuledOut(schema: TSchema, error: SchemaError): RuledOut | undefined {

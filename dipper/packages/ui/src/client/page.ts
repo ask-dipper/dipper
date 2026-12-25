@@ -4,7 +4,6 @@
 import type { App, DatasetResult, Event, ThemeResult, Weekday } from "@dipper/core/browser";
 import { createContext, use } from "react";
 import type { AppApi, Inputs } from "./api.ts";
-import type { Gaps } from "./data/use-gaps.ts";
 import type { Load } from "./data/load.ts";
 
 export interface Page {
@@ -22,9 +21,7 @@ export interface Page {
   readonly timezone: string;
   /** The events the page's charts over time mark. Unset while they load, or where there are none. */
   readonly events?: readonly Event[] | undefined;
-  /** A sketch's gaps, by placeholder (data/use-gaps.ts). Unset while they load, or where there are none. */
-  readonly gaps?: Gaps | undefined;
-  /** Whether the person can edit the app, so a sketch offers to promote its components. */
+  /** Whether the person can edit this app. */
   readonly canEdit?: boolean | undefined;
   /** The components a draft changed, which the page marks. Unset on a published app. */
   readonly changed?: ReadonlySet<string> | undefined;

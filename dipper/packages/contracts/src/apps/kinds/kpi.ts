@@ -135,8 +135,7 @@ export const kpi = {
   schema,
   answer,
   types,
-  is: (component: { readonly type: string }): component is Kpi =>
-    component.type === TYPE && !("placeholder" in component),
+  is: (component: { readonly type: string }): component is Kpi => component.type === TYPE,
   bind: (component: Kpi): Bound<Static<typeof answer>> => ({
     fields: [component.field],
     fieldProblems: [],

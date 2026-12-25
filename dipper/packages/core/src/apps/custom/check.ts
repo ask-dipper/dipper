@@ -29,9 +29,7 @@ function hasNonCustomFields(app: App): boolean {
     !Array.isArray(app.layout) ||
     app.layout.length !== 0 ||
     app.workbook !== undefined ||
-    app.document !== undefined ||
-    app.sketch !== undefined ||
-    app.callouts !== undefined
+    app.document !== undefined
   );
 }
 
@@ -41,7 +39,7 @@ export function customAppProblems(app: App): string[] {
     return [];
   }
   const problems = hasNonCustomFields(app)
-    ? ["A custom app needs an empty layout and no workbook or sketch fields."]
+    ? ["A custom app needs an empty layout and no workbook or document fields."]
     : [];
   const datasets = app.datasets ?? {};
   for (const name of app.custom.capabilities.datasets ?? []) {

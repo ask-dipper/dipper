@@ -36,7 +36,7 @@ export function tileKey(component: Component): string {
 }
 
 export function drawKey(app: App): string {
-  const { layout: _layout, callouts: _callouts, document, ...rest } = app;
+  const { layout: _layout, document, ...rest } = app;
   // A document keeps its own blocks as it is typed in, so a new card in it opens it afresh.
   const cards = document === undefined ? [] : placedComponents(app);
   return JSON.stringify([rest, cards.map(({ component }) => tileKey(component)).toSorted()]);

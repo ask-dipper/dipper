@@ -15,7 +15,7 @@ interface StatusChipProps {
   readonly children: ReactNode;
 }
 
-/** A status as a small round chip with a word: a run's "Succeeded", a placeholder's "Ready". */
+/** A status as a small round chip with a word: a run's "Succeeded" or "Failed". */
 export function StatusChip({ tone, children }: StatusChipProps): ReactNode {
   return <span className={cn(STATUS_CHIP, tone)}>{children}</span>;
 }

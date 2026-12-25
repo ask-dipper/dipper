@@ -109,7 +109,6 @@ export {
   namedColumn,
 } from "./apps/kinds/parts.ts";
 export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
-export { placeholder } from "./apps/kinds/placeholder.ts";
 export { levelCells, settledLevels } from "./apps/levels.ts";
 export { namedReads, renameNamedReads, type NamedRead } from "./apps/named-reads.ts";
 export type { Layer } from "./apps/kinds/layers.ts";
@@ -187,7 +186,6 @@ export {
   AppSettingsResult,
   ArchivedApp,
   At,
-  Callout,
   CubeDataset,
   DatasetFilter,
   Dataset,

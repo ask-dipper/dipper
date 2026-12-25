@@ -306,16 +306,6 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
   }),
   "input.update": sales({ op: "input.update", name: "dates", set: { label: "Reporting period" } }),
   "input.remove": sales({ op: "input.remove", name: "unused_input" }),
-  "callout.add": sales({
-    op: "callout.add",
-    callout: { id: "c1", text: "Confirm revenue definition with finance.", by: "Dipper" },
-  }),
-  "callout.update": sales({
-    op: "callout.update",
-    callout: "existing_callout",
-    set: { text: "Updated note." },
-  }),
-  "callout.remove": sales({ op: "callout.remove", callout: "existing_callout" }),
   "driver_tree.node.add": sales({
     op: "driver_tree.node.add",
     component: "tree",

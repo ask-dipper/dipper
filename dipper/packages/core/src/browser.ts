@@ -68,7 +68,6 @@ export {
   ScopeMembers,
 } from "./access/result.ts";
 export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
-export { AppCheck } from "./apps/check-result.ts";
 export { ANSWER, type AnswerParts } from "./apps/answer.ts";
 export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
 export { csvSheet, type CsvSheet } from "./apps/workbook/csv-sheet.ts";

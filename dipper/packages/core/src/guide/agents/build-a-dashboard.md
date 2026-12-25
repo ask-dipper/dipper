@@ -31,7 +31,7 @@ create a second app to make a small change to an existing one.
    its owner and admins see.
 7. Add everything with one `app.edit`, its ops in order: inputs first, then the datasets that
    read them, then the components that read those. For one change, give it a list with one op.
-   For a sketch that appears one tile at a time, send one `app.edit` call per tile. Without at,
+   Without at,
    a tile takes the first free place at its usual size: 4 columns by 8 rows for a plain KPI,
    12 by 22 for a chart or table. For a custom row, set at on each component.add op,
    alongside component. Count columns and rows from zero. Left at their usual size, charts

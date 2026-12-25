@@ -45,7 +45,6 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
     ...customAppProblems(value),
     ...documentProblems(value),
     ...layoutProblems(value),
-    ...calloutProblems(value),
     ...bindingProblems(value, weekStart),
     ...components
       .filter(dynamicSummary.is)
@@ -118,21 +117,4 @@ function placeProblems(app: App): string[] {
     .filter(({ at }) => at === undefined)
     .map(({ id }) => `${id} needs an at: its x, y, w and h on the grid.`);
   return [...unplaced, ...placementProblems(blocksOf(app.layout))];
-}
-
-/** Each callout pins to a component the app has, and no two share an id. */
-function calloutProblems(app: App): string[] {
-  const ids = new Set(placedComponents(app).map(({ component }) => component.id));
-  const seen = new Set<string>();
-  const problems: string[] = [];
-  for (const { id, on } of app.callouts ?? []) {
-    if (seen.has(id)) {
-      problems.push(`More than one callout has the id ${id}.`);
-    }
-    seen.add(id);
-    if (on !== undefined && !ids.has(on)) {
-      problems.push(`Callout ${id} is pinned to ${on}, which isn't a component of the app.`);
-    }
-  }
-  return problems;
 }

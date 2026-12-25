@@ -4,7 +4,7 @@ import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { AppDocument, DocumentBlock, MAX_BLOCK_TEXT, MAX_DOCUMENT_BLOCKS } from "../document.ts";
 import { AppId } from "../id.ts";
-import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
+import { At, Component, Dataset, Input, Name } from "../schema.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
@@ -130,23 +130,6 @@ const UpdateInput = Type.Object(
 const RemoveInput = Type.Object(
   { op: Type.Literal("input.remove"), name: Name },
   about("Removes an input."),
-);
-
-const CalloutId = { ...Name, description: "The callout's id." };
-
-const AddCallout = Type.Object(
-  { op: Type.Literal("callout.add"), callout: Callout },
-  about(
-    "Pins a note to a sketch's component, or with no on to its page. It says who wrote it: the person, or Dipper when by is Dipper.",
-  ),
-);
-const UpdateCallout = Type.Object(
-  { op: Type.Literal("callout.update"), callout: CalloutId, set: changes("callout.add") },
-  about("Changes a callout's fields."),
-);
-const RemoveCallout = Type.Object(
-  { op: Type.Literal("callout.remove"), callout: CalloutId },
-  about("Removes a callout."),
 );
 
 const DriverTreeComponentId = { ...Name, description: "The driver_tree component's id." };
@@ -290,9 +273,6 @@ export const AppOp = Type.Union([
     ),
   ),
   RemoveInput,
-  AddCallout,
-  UpdateCallout,
-  RemoveCallout,
   AddDriverTreeNode,
   UpdateDriverTreeNode,
   RemoveDriverTreeNode,

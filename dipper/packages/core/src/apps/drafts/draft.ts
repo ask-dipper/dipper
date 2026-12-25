@@ -28,7 +28,6 @@ import { publishedCode, visibleCode } from "../components/shared.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
-import { withAuthor } from "../ops/callouts.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
@@ -43,7 +42,6 @@ import {
   shrunkTooFar,
 } from "@dipper/contracts";
 import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
-import { finishSketch } from "../sketch.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
@@ -502,7 +500,7 @@ export function entriesOf(context: Context, ops: readonly AppOp[]): DraftEntry[]
     by,
     at,
     fixedSections: true,
-    op: withAuthor(op, by),
+    op,
   }));
 }
 
@@ -653,8 +651,7 @@ function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: C
 /** The app a publish of the draft writes, once Cube has all it reads. Throws what stops it. */
 async function checkedState(context: Context, checked: OpenedAppDraft, draft: DraftBody) {
   const state = stateOf(context, checked, draft);
-  const doc = state.doc.clone();
-  const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
+  const { app, doc } = state;
   const problems =
     app === undefined || state.problems.length > 0
       ? state.problems

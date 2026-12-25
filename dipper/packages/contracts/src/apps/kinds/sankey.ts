@@ -74,8 +74,7 @@ export const sankey = {
       hint: "sankey for branching paths with observed adjacent transition counts",
     },
   },
-  is: (component: { type: string }): component is SankeyComponent =>
-    component.type === "sankey" && !("placeholder" in component),
+  is: (component: { type: string }): component is SankeyComponent => component.type === "sankey",
 };
 export interface SankeyLink {
   stage: number;

@@ -7,7 +7,6 @@ import {
   AlertRun,
   AlertStart,
   AlertView,
-  AppCheck,
   AudiencePreviewResult,
   CubeEditPreviewResult,
   CalendarApplied,
@@ -246,18 +245,6 @@ function metricAndDraftCommands(run: Run) {
     },
     discardKeptDraft: async (draft: SeenDraft): Promise<void> => {
       await run("draft.discard", draft, DraftNamed);
-    },
-    /** Each placeholder's gap among these components, by id. One with none is left out. */
-    listGaps: async (
-      app: string,
-      components: readonly string[],
-      draft?: boolean,
-    ): Promise<Readonly<Record<string, readonly string[]>>> => {
-      const input = { app, components, ...(draft === true ? { draft } : {}) };
-      const { components: checked } = await run("app.check", input, AppCheck);
-      return Object.fromEntries(
-        checked.flatMap(({ id, missing }) => (missing === undefined ? [] : [[id, missing]])),
-      );
     },
   };
 }

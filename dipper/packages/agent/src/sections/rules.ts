@@ -291,20 +291,6 @@ const APPS: Rule = {
   ],
 };
 
-/** concept/apps.md#sketches */
-const SKETCHES: Rule = {
-  set: "apps",
-  lines: [
-    `Sketching an app: when someone wants to see the shape of a page before its data, such as a mock-up, a rough layout, or a sketch, make a sketch. Nothing on it is queried, so it is fast.`,
-    `- Start one with app.create and sketch: true. Add one component at a time with app.edit and a single component.add op per call, each with a title and placeholder: { wants, categories } in place of dataset and its fields. wants names the model's members it will show once it is real: its measures, and any dimension it splits by or lists. categories lists the labels a chart or table shows, such as channel names, up to 20. Leave wants out only when no member fits yet.`,
-    `- Find the members with discover first. A component whose check lists missing is a gap: the model lacks a member it wants, or the person can't see it. Keep it, and say which metric it needs.`,
-    `- Explain a choice or name a gap with a callout.add op and by: Dipper, pinned with on to its component, in one sentence. Change or remove one with a callout.update or callout.remove op. Send each op with app.edit.`,
-    `- A sketch's numbers aren't real. Never quote one as an answer.`,
-    `- Promoting a component makes it real: add the dataset its wants describe, then component.update with that dataset, the fields its kind needs, and placeholder: null, and read the check as for any change. Its callouts go with its placeholder. Promote all promotes every component that isn't a gap, one at a time, and says what each gap still needs. A gap can't be promoted until its metric exists: offer to draft it.`,
-    `- A publish with no placeholder left makes the sketch the app.`,
-  ],
-};
-
 /** concept/custom-apps.md */
 const CUSTOM_APPS: Rule = {
   set: "apps",
@@ -433,7 +419,6 @@ export const RULES: readonly Rule[] = [
   VIEWS,
   DBT,
   APPS,
-  SKETCHES,
   CUSTOM_APPS,
   CUSTOM_COMPONENTS,
   CODE,

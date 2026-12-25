@@ -227,9 +227,6 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "input.update": "change input",
   "input.configure": "configure filter",
   "input.remove": "remove input",
-  "callout.add": "add callout",
-  "callout.update": "change callout",
-  "callout.remove": "remove callout",
   "driver_tree.node.add": "add node to",
   "driver_tree.node.update": "change node in",
   "driver_tree.node.remove": "remove node from",
@@ -250,7 +247,7 @@ function describeOp(op: AppOp, titleOf: TitleOf): string {
       ? `add ${op.block.component.title ?? op.block.component.id}`
       : `add ${op.block.type} block`;
   }
-  if (op.op === "document.block.replace" || "callout" in op) {
+  if (op.op === "document.block.replace") {
     return WORDS[op.op];
   }
   if ("component" in op) {

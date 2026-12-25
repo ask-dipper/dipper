@@ -17,8 +17,6 @@ inputs:
 datasets:
   kpis: { measures: [orders.revenue, orders.count] } # both measures
   unused: { measures: [orders.count] }
-callouts:
-  - { id: existing, text: Check with finance., by: li@acme.com }
 layout:
   - { id: rev, type: kpi, title: Revenue, at: { x: 0, y: 0, w: 6, h: 8 }, dataset: kpis, field: orders.revenue }
   - { id: ord, type: kpi, at: { x: 6, y: 0, w: 6, h: 8 }, dataset: kpis, field: orders.count }
@@ -71,12 +69,6 @@ const GRID_OPS = {
     connections: [],
   },
   "input.remove": { op: "input.remove", name: "unused_input" },
-  "callout.add": {
-    op: "callout.add",
-    callout: { id: "added", text: "Restated.", by: "li@acme.com" },
-  },
-  "callout.update": { op: "callout.update", callout: "existing", set: { text: "Confirmed." } },
-  "callout.remove": { op: "callout.remove", callout: "existing" },
   "driver_tree.node.add": {
     op: "driver_tree.node.add",
     component: "tree",

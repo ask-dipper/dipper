@@ -15,7 +15,7 @@ import {
   type scaleOf,
 } from "./metro-data.ts";
 
-export function StateOutlines(): ReactNode {
+function StateOutlines(): ReactNode {
   return (
     <g className="fill-sunken stroke-line-strong" strokeWidth={1.3}>
       {statePaths.map((d) => (
