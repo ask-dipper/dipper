@@ -7,7 +7,7 @@ import { nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../access/person.ts";
-import { checkTask, needsOf } from "./calls.ts";
+import { checkTask } from "./calls.ts";
 import { isGrantable } from "./grants.ts";
 import {
   MAX_ACTIVE_ROUTINES,
@@ -103,7 +103,7 @@ export type ValidatedContent =
     };
 
 /** What a person asked a routine to run, and when. */
-interface Asked extends AskedInChat, Pick<StoredRoutine, "kind"> {
+interface Asked extends AskedInChat {
   readonly task?: TaskCall | null | undefined;
 }
 
@@ -286,12 +286,12 @@ export async function checkActiveLimit(
 export async function validateTask(
   context: Context,
   commands: Commands,
-  { task, kind, ...others }: Asked,
+  { task, ...others }: Asked,
 ): Promise<ValidatedContent> {
   if (!task || asksInChat(others)) {
     throw new CommandError("invalid_input", "Give a task, or a prompt or skill, not both.");
   }
-  await checkTask(context, commands, task, { keepsGrants: kind === "recurring" });
+  await checkTask(context, commands, task);
   return { prompt: null, skill: null, skillInputs: {}, task };
 }
 
@@ -321,12 +321,10 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
     routine.kind === "recurring"
       ? recurringSchedule(routine)
       : runAtInWords(routine.runAt ?? "", context.timezone);
-  const needs = needsOf(routine);
   const ownerFields = isOwner
     ? {
         ...(typeof routine.alert === "string" ? { alert: routine.alert } : {}),
         ...(routine.task ? { task: routine.task } : {}),
-        ...(needs === undefined ? {} : { needs }),
         prompt: routine.prompt,
         skill: routine.skill,
         skillInputs: routine.skillInputs,

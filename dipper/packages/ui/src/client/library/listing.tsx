@@ -12,14 +12,7 @@ import { RowsSkeleton, type RowContext } from "./app-rows.tsx";
 import { FolderedRows } from "./folders.tsx";
 import { countsOf, foldersOf, itemsOf, rowsOf, type Marks } from "./rows.ts";
 import { SortMenu } from "./sort-menu.tsx";
-import {
-  EDITOR_FILTERS,
-  orderOf,
-  sorted,
-  type ChangeView,
-  type LibraryView,
-  type QuickFilter,
-} from "./view.ts";
+import { EDITOR_FILTERS, type ChangeView, type LibraryView, type QuickFilter } from "./view.ts";
 
 const FILTERS: readonly (readonly [QuickFilter, string])[] = [
   ["all", "All"],
@@ -195,7 +188,7 @@ function Rows(props: ListingProps): ReactNode {
     <Empty view={view} change={props.change} editor={props.editor} />
   ) : (
     <FolderedRows
-      rows={gathers(view) ? foldersOf(rows, orderOf(view)) : rows}
+      rows={gathers(view) ? foldersOf(rows) : rows}
       named={!gathers(view)}
       context={context}
     />
@@ -226,13 +219,14 @@ export function Listing(props: ListingProps): ReactNode {
             change({ ...view, filter });
           }}
         />
-        <SortMenu
-          order={orderOf(view)}
-          opened={view.filter === "recent"}
-          onPick={(order) => {
-            change(sorted(view, order));
-          }}
-        />
+        {view.filter !== "recent" && (
+          <SortMenu
+            sort={view.sort}
+            onPick={(sort) => {
+              change({ ...view, sort });
+            }}
+          />
+        )}
       </div>
       <Rows {...props} />
     </>

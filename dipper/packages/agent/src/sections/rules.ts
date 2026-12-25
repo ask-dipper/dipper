@@ -140,7 +140,7 @@ const ROUTINES: Rule = {
   set: "routines",
   lines: [
     `Routines: routine.create schedules a recurring prompt or skill (cron schedule, owning its own conversation) or a one-off follow-up (ISO 8601 runAt with timezone offset or Z).`,
-    `- When a routine only needs one saved function or one command each time, give routine.create a task in place of a prompt. It runs with no chat and no AI model, and its result goes to the person's Inbox. If its answer has needs, tell them it waits until they permit it from the command line with routine.grant.add and turn it on with routine.resume. You can't permit it for them.`,
+    `- When a routine only needs one saved function or one command each time, give routine.create a task in place of a prompt. It runs with no chat and no AI model, and its result goes to the person's Inbox. It can also act, such as start a load or publish an app: Dipper shows the person exactly what it will do each time, and their yes to making or changing it is all the permission it needs.`,
     `- Before creating a skill-backed routine, read the skill with skill.get, ask for any missing required inputs, and pass them in skillInputs. Never invent required inputs.`,
     `- One-offs always report. Recurring routines default to always, or quiet_when_unchanged for checks that stay quiet when nothing changed.`,
     kept(

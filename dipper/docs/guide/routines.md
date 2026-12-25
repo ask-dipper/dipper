@@ -58,6 +58,10 @@ that standing permission for that specific target on later runs. Open
 **Permissions** at the top of the conversation to review or revoke those grants
 at any time.
 
+When the job is the same every time, such as starting a load each Monday, ask for a
+routine that just does that. It uses no AI. Dipper shows you exactly what it will do and
+when, and your yes lets it do that every time. Changing what it does asks you again.
+
 Tools of [outside services](mcp-servers.md) follow their own settings: one set to
 **Always allow** runs without asking in a routine too, and one set to **Ask first**
 waits for you every time.

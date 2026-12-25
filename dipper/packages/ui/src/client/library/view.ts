@@ -19,44 +19,26 @@ export const samePlace = (a: Place, b: Place): boolean =>
  */
 export type QuickFilter = "all" | "pinned" | "recent" | "mine" | "drafts";
 
-/** The orders a person can pick for the list: by last update, by creation, or by name. */
-export type Sort =
-  "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
-
-/** The order the list is in: a picked one, or by last opened, which only Recently opened has. */
-export type Order = Sort | "opened";
+/** The first choice is the default when the link has no recognized sort. */
+export const SORTS = [
+  { id: "title-asc", label: "Name: A–Z", date: null },
+  { id: "updated-desc", label: "Last updated: newest first", date: "updatedAt" },
+  { id: "created-desc", label: "Created: newest first", date: "createdAt" },
+] as const;
+export type Sort = (typeof SORTS)[number];
 
 export interface LibraryView {
   readonly place: Place;
   readonly filter: QuickFilter;
   readonly query: string;
-  /** The order the person picked. Unset, each filter keeps its own: see `orderOf`. */
+  /** Remember the selection while Recently opened uses its own order. */
   readonly sort?: Sort | undefined;
-}
-
-/** The order of the list: the picked one, or else last opened for Recently opened, and A to Z. */
-export function orderOf({ filter, sort }: Pick<LibraryView, "filter" | "sort">): Order {
-  return sort ?? (filter === "recent" ? "opened" : "title-asc");
-}
-
-/** The view in the picked order. The filter's own order is left unset, so the address stays plain. */
-export function sorted(view: LibraryView, order: Order): LibraryView {
-  const { sort: _sort, ...rest } = view;
-  return order === orderOf(rest) ? rest : { ...rest, sort: order === "opened" ? undefined : order };
 }
 
 const PATH = "/apps";
 const FILTERS: readonly QuickFilter[] = ["all", "pinned", "recent", "mine", "drafts"];
 /** Viewers don't make apps or see drafts, so these are for editors. */
 export const EDITOR_FILTERS: ReadonlySet<QuickFilter> = new Set(["mine", "drafts"]);
-const SORTS: readonly Sort[] = [
-  "updated-desc",
-  "updated-asc",
-  "created-desc",
-  "created-asc",
-  "title-asc",
-  "title-desc",
-];
 
 function placeOf(params: URLSearchParams, editor: boolean): Place {
   const hub = params.get("hub");
@@ -81,14 +63,13 @@ function viewOf(search: string, editor: boolean): LibraryView {
   if (place.kind === "archived" || place.kind === "hub") {
     return { place, filter: "all", query: "" };
   }
-  const view = {
+  const name = params.get("sort");
+  return {
     place,
     filter: filterOf(params.get("filter"), editor),
     query: params.get("q") ?? "",
+    sort: SORTS.find((sort) => sort.id === name),
   };
-  const name = params.get("sort");
-  const sort = SORTS.find((known) => known === name);
-  return sort === undefined ? view : sorted(view, sort);
 }
 
 /** The address of a view. Every app with no filter or search is plain /apps. */
@@ -105,8 +86,8 @@ export function hrefOf({ place, filter, query, sort }: LibraryView): string {
   if (query !== "") {
     params.set("q", query);
   }
-  if (sort !== undefined) {
-    params.set("sort", sort);
+  if (sort !== undefined && sort.id !== SORTS[0].id) {
+    params.set("sort", sort.id);
   }
   const search = params.toString();
   return search === "" ? PATH : `${PATH}?${search}`;
