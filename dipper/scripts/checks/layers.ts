@@ -35,6 +35,10 @@ function importedBy(node: ts.Node): { name: ts.Node | undefined; typeOnly: boole
   if (ts.isExportDeclaration(node)) {
     return { name: node.moduleSpecifier, typeOnly: node.isTypeOnly };
   }
+  // `declare module "./stores.ts"` adds to that file's types.
+  if (ts.isModuleDeclaration(node)) {
+    return { name: node.name, typeOnly: true };
+  }
   if (ts.isImportTypeNode(node)) {
     const { argument } = node;
     return { name: ts.isLiteralTypeNode(argument) ? argument.literal : undefined, typeOnly: true };
@@ -140,6 +144,20 @@ function loopProblems(layer: string, imports: readonly Import[]): string[] {
   return [problem, ...loopProblems(layer, rest)];
 }
 
+/** Finds the names command.ts passes on from another file, which any layer could then import. */
+function passedOn(text: string): string[] {
+  const { statements } = ts.createSourceFile(TYPES_FROM_ANYWHERE, text, ts.ScriptTarget.ESNext);
+  return statements
+    .filter(ts.isExportDeclaration)
+    .map(({ moduleSpecifier: name }) => name)
+    .filter((name) => name !== undefined && ts.isStringLiteralLike(name))
+    .map(
+      ({ text: file }) =>
+        `${TYPES_FROM_ANYWHERE} exports what ${file} holds, which lets any layer reach it. ` +
+        "Import it from that file instead.",
+    );
+}
+
 /** Describes an import of a higher layer. */
 function upward({ from, to, typeOnly }: Import, below: string, above: string): string {
   if (to === TYPES_FROM_ANYWHERE) {
@@ -180,6 +198,7 @@ export function layerProblems(
       .map(({ each, below, above }) =>
         upward(each, layers[below]?.name ?? "", layers[above]?.name ?? ""),
       ),
+    ...passedOn(sources.get(TYPES_FROM_ANYWHERE) ?? ""),
     ...layers.flatMap(({ name }, rank) =>
       loopProblems(
         name,
@@ -198,7 +217,7 @@ export function layerProblems(
 
 if (import.meta.main) {
   const sources = repoFiles()
-    .filter((file) => file.startsWith(SRC) && /(?<!\.test)\.ts$/.test(file))
+    .filter((file) => file.startsWith(SRC) && /(?<!\.test)\.tsx?$/.test(file))
     .sort()
     .map((file) => [file.slice(SRC.length), readFileSync(resolve(ROOT, file), "utf8")] as const);
   report("layers", layerProblems(new Map(sources), LAYERS, EXCEPTIONS));

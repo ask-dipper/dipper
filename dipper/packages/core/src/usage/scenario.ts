@@ -28,7 +28,7 @@ const EVENTS: readonly UsageEvent[] = [
   event("2026-11-16T10:00:00.000Z", { person: MAYA }),
   event("2026-11-16T11:00:00.000Z", { person: MAYA, app: "margins", surface: "mcp" }),
   event("2026-11-17T09:30:00.000Z"),
-  // A failed open names no app (record.ts), and doesn't count as opened.
+  // A failed open names no app (usage-record.ts), and doesn't count as opened.
   event("2026-11-17T10:00:00.000Z", { app: null, ok: false }),
   event("2026-11-17T11:00:00.000Z", { command: "query.run", app: null, surface: "cli", ms: 340 }),
   event("2026-11-17T12:00:00.000Z", { command: "query.run", app: null, ok: false }),

@@ -165,6 +165,6 @@ export const EXCEPTIONS: readonly LayerException[] = [
   {
     from: "commands/client-repo.ts",
     to: "test/context.ts",
-    why: "A helper that only tests use, which makes a client repo and the context to run commands in it.",
+    why: "A helper that only tests and checks use, which makes a client repo and the context to run commands in it.",
   },
 ];

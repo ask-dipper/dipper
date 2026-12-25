@@ -49,7 +49,9 @@ test.each([
   ['export * from "../b/b.ts";', false],
   ['export type { A } from "../b/b.ts";', true],
   ['const load = async () => (await import("../b/b.ts")).a;', false],
+  ["const load = async () => import(`../b/b.ts`);", false],
   ['type A = import("../b/b.ts").A;', true],
+  ['declare module "../b/b.ts" { interface A { b: 1 } }', true],
   ['import type { A } from "../b/b.ts";\nimport { a } from "../b/b.ts";', false],
   ['import { a } from "../b/b.ts";\nimport type { A } from "../b/b.ts";', false],
 ])("%s is found", (text, typeOnly) => {
@@ -85,12 +87,12 @@ test.each([
 test("a loop inside a layer fails, and names the fewest imports that close it", () => {
   const problems = problemsWith({
     "cube/client.ts": 'import { read } from "../model/model.ts";',
+    "cube/more.ts": 'import { read } from "../model/model.ts";',
     "marts/more.ts": 'import type { Client } from "../cube/client.ts";',
-    "model/more.ts": 'import { list } from "../marts/list.ts";',
   });
   expect(problems).toEqual([
     "cube/ -> model/ -> marts/ -> cube/ is a loop in the data layer. The fewest imports that " +
-      "close it: cube/client.ts -> model/model.ts. " +
+      "close it: model/model.ts -> marts/list.ts. " +
       "Move the shared piece down, or take what the code needs as a parameter.",
   ]);
 });
@@ -114,6 +116,14 @@ test("any layer may import the types of command.ts, and only higher ones its cod
     "apps/more.ts runs code from command.ts, but the layers below whole may import only its " +
       "types. Import the command machinery from kernel/, or take what the code needs as a " +
       "parameter. Only the user adds an exception to packages/core/layers.ts.",
+  ]);
+});
+
+test("command.ts may not pass on what another file holds", () => {
+  const text = 'export type { App } from "./apps/app.ts";';
+  expect(problemsWith({ "command.ts": text })).toEqual([
+    "command.ts exports what ./apps/app.ts holds, which lets any layer reach it. " +
+      "Import it from that file instead.",
   ]);
 });
 
@@ -141,8 +151,14 @@ test("an exception covers its exact import, and fails once nothing needs it", ()
   const exception = { from: "cube/client.ts", to: "apps/app.ts", why: WHY };
   const up = 'import { app } from "../apps/app.ts";';
   expect(problemsWith({ "cube/client.ts": up }, [exception])).toEqual([]);
-  const both = problemsWith({ "cube/client.ts": up, "cube/more.ts": up }, [exception]);
-  expect(startsOf(both)).toEqual(["cube/more.ts imports apps/app.ts"]);
+  const others = {
+    "cube/client.ts": `${up}\nimport { ops } from "../apps/ops/ops.ts";`,
+    "cube/more.ts": up,
+  };
+  expect(startsOf(problemsWith(others, [exception]))).toEqual([
+    "cube/client.ts imports apps/ops/ops.ts",
+    "cube/more.ts imports apps/app.ts",
+  ]);
   const unneeded = (from: string, to: string) =>
     `packages/core/layers.ts no longer needs its exception for ${from} -> ${to}. Remove it.`;
   expect(problemsWith({}, [exception])).toEqual([unneeded("cube/client.ts", "apps/app.ts")]);

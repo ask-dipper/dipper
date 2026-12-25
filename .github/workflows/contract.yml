@@ -37,6 +37,7 @@ on:
       - dipper/packages/core/src/loads/pipe-checks.ts
       - dipper/packages/core/src/pipes/turn-on.ts
       - dipper/packages/core/src/toolkit/encrypt.ts
+      - dipper/packages/core/src/toolkit/key-field.ts
       - dipper/packages/core/src/toolkit/library.ts
       - dipper/packages/core/src/loads/schedule-observation.ts
       - dipper/packages/core/src/sources/schemas.ts

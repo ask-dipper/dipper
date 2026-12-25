@@ -91,7 +91,7 @@ Each folder by layer, highest first, with its size in lines.
 flowchart TB
   subgraph entry["Entry 4.3k"]
     direction LR
-    passes["passes 0.6k<br/>each scheduled pass,<br/>its lease and its owner"]
+    passes["passes 0.6k<br/>each scheduled pass,<br/>and who it runs as"]
     test["test 2.4k<br/>fakes and helpers for tests"]
     entryfiles["index, browser, context,<br/>stores and two more files<br/>1.2k together"]
   end

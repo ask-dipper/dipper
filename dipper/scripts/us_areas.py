@@ -109,7 +109,7 @@ def main(folder: Path) -> None:
         ("states", states, STATE_FIELDS),
         ("counties", counties, COUNTY_FIELDS),
     ):
-        path = ROOT / "packages/core/src/cubes" / f"geo_{level}.yml"
+        path = ROOT / "packages/core/src/geo" / f"geo_{level}.yml"
         path.write_text(_cube(level, areas, keys), encoding="utf-8")
 
 
