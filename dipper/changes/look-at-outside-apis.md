@@ -1,0 +1,1 @@
+- Developers and admins can ask Dipper what an outside tool holds, such as "what do our email lists look like?". Dipper asks the tool through a saved connection and shows what came back. It only reads, and nothing is saved. Upgrade step: none.

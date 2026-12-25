@@ -23,6 +23,7 @@ def run(days: int):
 - **`dipper.http("ads")`** gives `get` and `post`. Each answer has a `status`, `ok`, `headers`, `text`, and `json()`, as in a [custom pipe's code](connectors.md#the-draft). `get` takes a path under the connection's address, or a next page's whole address.
 - **The run still has no network.** A request is a `connection.read` call over the [sandbox's](sandbox.md#security) pipe. Dipper checks it, adds the key, sends it through the stack's Smokescreen, and hands back the answer with the key taken out, in the forms an API might repeat it in: as it is, in JSON, in an address, and in Base64.
 - **Only a function people published.** The connection's ID is written out in the source, so the question before a publish names each connection the function reads, and `connection.list` says which functions use one. A script in chat can't use a connection, and neither can an app's own function. A developer or an admin can run their draft of one to try it.
+- **Or a look, in chat.** A developer or an admin can ask "what do our email lists look like?", and the chat makes the request with `connection.read` and shows what came back. Nothing is saved, and it can only read. The chat gets at most 20,000 characters of an answer, with contact details [blanked out](privacy-and-retention.md#what-reaches-an-ai-model) for someone who may not see them. Nobody else can look this way, since outside data has none of the access rules the warehouse's tables have.
 - **Anyone who may run the function gets what it returns.** The outside API sees the key, not the person, so it can't hold anything back from one of them. Whoever publishes the function decides what it returns.
 - **Limits.** Dipper waits up to 30 seconds for an answer. Requests count as the run's [command calls](sandbox.md#security). A redirect isn't followed, since the key would go along. A request that fails isn't sent again by itself.
 - **A function that reads always runs.** An equal run doesn't get the earlier result, since the API may have a new answer.
@@ -58,7 +59,7 @@ Connections and what people save for [MCP servers](mcp-servers.md#sign-ins-and-k
 |---|---|---|
 | `connection.list` | Editors and admins | Each connection's address, who saved it, and the functions that use it |
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
-| `connection.read` | A published function's run | One request |
+| `connection.read` | A published function's run, and developers and admins, in chat too | One request that reads |
 
 ## Later
 
