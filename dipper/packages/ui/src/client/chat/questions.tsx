@@ -3,9 +3,10 @@
 // Next moves to the following one and the last one has Submit. A single-choice question answers on
 // one click when it is the only question, or the last one with every earlier question answered;
 // the last one keeps Submit so it can be left blank. A question left blank is sent as left blank.
-// The form takes one answer, and another only if the first didn't reach the server. When the form
-// appears, its first option takes keyboard focus, so Enter picks it, unless the person is typing
-// somewhere.
+// The form takes one answer, and another only if the first didn't reach the server. An allowed
+// write runs before its answer returns, so the form gives way at once to the choices made and a
+// line saying Dipper is working on it. When the form appears, its first option takes keyboard
+// focus, so Enter picks it, unless the person is typing somewhere.
 import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -13,6 +14,8 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { Problem } from "../states/problem.tsx";
 import { useWarehousePreview } from "./warehouse-preview.tsx";
 import { useAction } from "../data/action.ts";
+import { AnsweredQuestions } from "./answered.tsx";
+import { ProgressLine } from "./messages.tsx";
 import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
 
 interface Choice {
@@ -126,7 +129,6 @@ interface QuestionProps {
   readonly onChange: (choice: Choice) => void;
   /** Shows the following question, or undefined on the last one. */
   readonly onNext: (() => void) | undefined;
-  readonly disabled: boolean;
 }
 
 function choicesClass(question: Question) {
@@ -177,12 +179,12 @@ function Sends({ text }: { readonly text: string }): ReactNode {
 }
 
 function QuestionFields(props: QuestionProps): ReactNode {
-  const { question, choice, onChange, onNext, disabled } = props;
+  const { question, choice, onChange, onNext } = props;
   const preview = useWarehousePreview(question.warehouse);
   const multi = question.multiSelect === true;
   return (
     // A fieldset is never narrower than its longest line unless told it may be.
-    <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-2">
+    <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 max-w-full text-[14px] font-medium wrap-anywhere">
         {question.question}
       </legend>
@@ -286,14 +288,14 @@ function typing(): boolean {
   );
 }
 
-/** A ref for the form, whose first option takes focus when the form appears. */
-function useFocusFirstOption(): RefObject<HTMLFormElement | null> {
+/** A ref for the form, whose first option takes focus when the form appears, or comes back. */
+function useFocusFirstOption(sent: boolean): RefObject<HTMLFormElement | null> {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!typing()) {
       form.current?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"]')?.focus();
     }
-  }, []);
+  }, [sent]);
   return form;
 }
 
@@ -352,15 +354,25 @@ function ChoiceProblem({ problem }: { readonly problem: string | undefined }): R
   );
 }
 
+/** The choices on their way, in place of the form. */
+function Sent({
+  open: { kind, questions },
+  answers,
+}: Pick<QuestionsFormProps, "open"> & { readonly answers: Answer[] }): ReactNode {
+  return (
+    <>
+      <AnsweredQuestions sets={[{ kind, questions, answers }]} />
+      <ProgressLine text="Working on it…" />
+    </>
+  );
+}
+
 export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode {
   const { questions } = open;
   const [choices, setChoices] = useState<Choice[]>(() => questions.map(() => NONE));
   const [shown, setShown] = useState(0);
   const { busy: sent, problem, run } = useAction();
-  const submit = (answers: Answer[]): void => {
-    run(async () => onAnswer(answers));
-  };
-  const form = useFocusFirstOption();
+  const form = useFocusFirstOption(sent);
   const question = questions[shown];
   if (question === undefined) {
     return null;
@@ -379,6 +391,9 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
     }
   };
   const answers = answersOf(choices);
+  if (sent) {
+    return <Sent open={open} answers={answers} />;
+  }
   const next = nextStep(shown, questions.length, setShown);
   return (
     <form
@@ -388,7 +403,7 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
       className="flex min-w-0 flex-col gap-3 rounded-[20px] border bg-card p-4 shadow-card"
       onSubmit={(event) => {
         event.preventDefault();
-        submit(answers);
+        run(async () => onAnswer(answers));
       }}
     >
       {questions.length > 1 ? (
@@ -404,11 +419,10 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
         choice={choices[shown] ?? NONE}
         onChange={change}
         onNext={next}
-        disabled={sent}
       />
       <ChoiceProblem problem={problem} />
       {oneClick && choices[shown]?.other === undefined ? null : (
-        <StepButton onNext={next} disabled={sent || (next === undefined && answers.length === 0)} />
+        <StepButton onNext={next} disabled={next === undefined && answers.length === 0} />
       )}
     </form>
   );

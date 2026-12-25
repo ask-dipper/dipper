@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
-import { withCubeDrafts } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import { runQuery } from "../query/run.ts";
 import { DraftRef, overlayOf, SelectedDraft } from "./draft-overlay.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
@@ -39,7 +39,7 @@ export const draftQuery = defineCommand({
   run: async ({ drafts: requested, ...query }, context) => {
     const overlay = await overlayOf(context, requested);
     const files = [...overlay.edits].map(([file, text]) => ({ file, text }));
-    return withCubeDrafts(context, files, async (cube) => {
+    return withSavedDraft(context, files, async (cube) => {
       const { result, asOf } = await runQuery(
         query,
         { ...context, cube },

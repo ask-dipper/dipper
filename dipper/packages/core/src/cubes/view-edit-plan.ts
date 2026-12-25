@@ -15,7 +15,7 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { usesOf, usesOfCube } from "../model-uses.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import type { FilePlan } from "../model/file-edit.ts";
 import { modelFiles, readModel, type Located } from "../model/model.ts";
 import { EVERYONE } from "../model/policy.ts";
@@ -139,7 +139,7 @@ async function seenDrafted(
   views: ReadonlySet<string>,
 ): Promise<SeenBy> {
   try {
-    return await withCubeDraft(context, draft, async (cube) =>
+    return await withSavedDraft(context, [draft], async (cube) =>
       seenBy(context, cube, groups, views),
     );
   } catch (error) {

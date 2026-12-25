@@ -8,7 +8,7 @@ import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planSegment } from "./plan.ts";
@@ -56,7 +56,7 @@ export async function previewSegment(
   if (hidden !== undefined) {
     return { ...shown, hidden, metrics: [], matched: null, all: null, share: null };
   }
-  return withCubeDraft(context, plan, async (cube) => {
+  return withSavedDraft(context, [plan], async (cube) => {
     const metrics = shownBy(home, await loadMembers(cube, policyNamesOf(context.person)));
     if (metrics.length === 0) {
       throw new CommandError(
