@@ -293,7 +293,8 @@ build. The workflow in `passes/trim-builds.ts` connects Dagster's readers and ru
 rebuild command with the original developer's current access.
 `dagster/client.ts` connects those ports to the GraphQL transport. `dagster/job-operations.ts`
 supplies job discovery and launch for draft checks, lookup jobs, and the load adapter in
-`dagster/load-jobs.ts`. Load commands and draft checks can read run status using either the real
+`dagster/load-jobs.ts`. `dagster/recent-runs.ts` finds each load's and schedule's newest runs: it
+reads the newest runs once and looks up only the few loads they leave out. Load commands and draft checks can read run status using either the real
 adapter or a fake.
 
 ## What a command is handed

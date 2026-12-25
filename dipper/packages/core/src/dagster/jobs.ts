@@ -5,7 +5,7 @@ import { CommandError } from "../errors.ts";
 import { JOB_ROLE_TAG, LISTED_ROLES } from "../toolkit/connector-jobs.ts";
 import { type Load, type LoadSchedule, type SettingValue, startsLoad } from "../loads/runner.ts";
 import { loadAbout, loadTitle } from "../loads/titles.ts";
-import { recentOf, Run } from "./job-runs.ts";
+import { recentOf, Run, type Runner } from "./job-runs.ts";
 import { Nullable, Tags, tagValue } from "./reply.ts";
 import { nextRunOf, Schedule, scheduleOf, Sensor, sensorsOf } from "./schedules.ts";
 
@@ -60,6 +60,12 @@ export const Job = Type.Object({
   solidHandles: Type.Array(Op),
 });
 
+/** A job in the list of loads, which reads its runs and schedules apart from it. */
+const ListedJob = Type.Omit(Job, ["runs", "schedules"]);
+
+/** A schedule in the list of loads, with the job it starts. */
+const ListedSchedule = Type.Object({ ...Schedule.properties, pipelineName: Type.String() });
+
 /** The jobs a repository keeps partitions of, which for a load are its days. */
 const PartitionSets = Type.Array(Type.Object({ pipelineName: Type.String() }));
 
@@ -69,7 +75,8 @@ export const Repositories = Type.Array(
     name: Type.String(),
     location: Type.Object({ name: Type.String() }),
     partitionSets: PartitionSets,
-    pipelines: Type.Array(Job),
+    pipelines: Type.Array(ListedJob),
+    schedules: Type.Array(ListedSchedule),
   }),
 );
 
@@ -195,11 +202,41 @@ export function startableOf(repository: Place, job: Static<typeof Job>): Startab
   };
 }
 
-/** The jobs tagged as startable, by name, each as a load. */
-export function startables(repositories: Static<typeof Repositories>): Startable[] {
-  return repositories
-    .flatMap((repository) =>
-      repository.pipelines.filter(isStartable).map((job) => startableOf(repository, job)),
+/** The startable jobs of every repository, each with its schedules and where Dagster keeps it. */
+const startableJobs = (repositories: Static<typeof Repositories>) =>
+  repositories.flatMap((place) =>
+    place.pipelines.filter(isStartable).map((job) => ({
+      place,
+      job,
+      schedules: place.schedules.filter(({ pipelineName }) => pipelineName === job.name),
+    })),
+  );
+
+/** Each startable job, and each of its schedules, to look up their runs by. */
+export const runnersOf = (repositories: Static<typeof Repositories>): Runner[] =>
+  startableJobs(repositories).flatMap(({ job: { name: job }, schedules }) => [
+    { job },
+    ...schedules.map(({ name: schedule }) => ({ job, schedule })),
+  ]);
+
+/** The jobs tagged as startable, by name, each as a load with the runs `runsOf` gives. */
+export function startables(
+  repositories: Static<typeof Repositories>,
+  runsOf: (runner: Runner) => Static<typeof Run>[],
+): Startable[] {
+  return startableJobs(repositories)
+    .map(({ place, job, schedules }) =>
+      startableOf(place, {
+        ...job,
+        runs: runsOf({ job: job.name }),
+        schedules: schedules.map(({ scheduleState, ...schedule }) => ({
+          ...schedule,
+          scheduleState: {
+            ...scheduleState,
+            runs: runsOf({ job: job.name, schedule: schedule.name }),
+          },
+        })),
+      }),
     )
     .toSorted((a, b) => a.load.name.localeCompare(b.load.name));
 }

@@ -25,6 +25,12 @@ export const ListedRun = Type.Object({
   tags: Tags,
 });
 
+/** What starts runs: a job, or one of its schedules. */
+export interface Runner {
+  readonly job: string;
+  readonly schedule?: string;
+}
+
 /** The filter that finds a job's runs with this tag. */
 export const taggedRuns = (job: string, key: string, value: string): Record<string, unknown> => ({
   pipelineName: job,

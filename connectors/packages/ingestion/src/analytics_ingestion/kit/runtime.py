@@ -350,7 +350,9 @@ class Target:
                 credentials = DuckDbCredentials(
                     str(self.duckdb_path), global_config=_duckdb_settings(self.root)
                 )
-                return dlt.destinations.duckdb(credentials)
+                return dlt.destinations.duckdb(
+                    credentials, preferred_loader_file_format="parquet"
+                )
             case Snowflake():
                 return dlt.destinations.snowflake(
                     credentials=self.warehouse.credentials()

@@ -6,6 +6,7 @@ import { modelKept, type DraftStep, type Kept, type KeptKind } from "../drafts/k
 import { saveDraft } from "../drafts/versioned.ts";
 import { DraftRef } from "../metrics/draft-deps.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
+import { compileDraftAhead } from "../model/cube-draft.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
@@ -98,6 +99,7 @@ function draftCommand<D extends Definition, I extends TSchema>(
       const { definition, expected } = kind.drafted(input);
       const plan = await publishing.plan(context, definition);
       const version = await saveDraft(drafts, context, { definition, expected });
+      compileDraftAhead(context, [plan]);
       return { result: { ...plannedOf(plan), definition: plan.definition, version } };
     },
   });

@@ -82,6 +82,14 @@ def test_a_local_target_sets_no_ducklake_settings(tmp_path: Path) -> None:
     )
 
 
+def test_every_duckdb_target_loads_parquet(tmp_path: Path) -> None:
+    """dlt's default for a DuckDB file, INSERT statements, took eight times
+    as long to load the same rows."""
+    for env in (secrets(tmp_path, "fixture", {}), ducklake(tmp_path)):
+        capabilities = target(env, "fixture").destination().capabilities()
+        assert capabilities.preferred_loader_file_format == "parquet"
+
+
 def test_destination_creates_state_folder_for_duckdb_spill_directory(
     tmp_path: Path,
 ) -> None:

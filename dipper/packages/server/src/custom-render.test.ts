@@ -43,6 +43,16 @@ it("sends a component's frame compressed, under its own policy, on a page that f
     expect(sent.headers).toMatchObject({ "content-encoding": coding, vary: "Accept-Encoding" });
     expect(Number(sent.headers["content-length"])).toBeLessThan(body.length / 2);
   }
+  // A browser that has the page gets no copy of it, and only while the person may open the app.
+  const etag = String(headers["etag"]);
+  expect(headers["cache-control"]).toBe("private, no-cache");
+  const kept = await call(port, path, { headers: { "if-none-match": etag } });
+  expect([kept.status, kept.body]).toEqual([304, ""]);
+  expect(kept.headers["content-security-policy"]).toBe(policy);
+  const gone = path.replace("/goal/", "/not-there/");
+  const lost = await call(port, gone, { headers: { "if-none-match": etag } });
+  expect(lost.status).toBe(400);
+  expect(lost.headers["cache-control"]).toBe("no-store");
   // The developer's server sends pages with this default, and a frame can open what it allows.
   const other = await call(port, "/api/session");
   expect(other.headers["content-security-policy"]).toBe("frame-ancestors 'none'; frame-src 'self'");

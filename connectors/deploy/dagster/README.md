@@ -25,6 +25,10 @@ instance. Every process that opens the instance reads it, so the code
 locations have it and the run launcher passes it to each run. Raising a limit
 requires a measured, reviewed change.
 
+The daemon looks at the queue every second (`dequeue_interval_seconds`), not
+Dagster's five, so a run a person starts waits about half a second for its
+place instead of about three. A look at an empty queue costs a few milliseconds.
+
 The offline instance tests compare each concurrency limit with the tags in
 `analytics_client_config.run_tags`. The control plane installs that package
 so `check-concurrency.py` can exercise the coordinator with the same tags as
