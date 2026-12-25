@@ -1,8 +1,8 @@
 """Compact each DuckLake source's raw schemas nightly without racing loads
-(ADR 0090).
+(ADR 0090, ADR 0105).
 
-On a DuckLake client in development or production, ``lake_compaction`` compacts
-one source's raw datasets while holding that source's
+On a DuckLake or MotherDuck client in development or production,
+``lake_compaction`` compacts one source's raw datasets while holding that source's
 ``analytics/exclusive-resource`` tag, so a load of the same source waits rather
 than colliding on a table rewrite. ``lake_compaction_schedule`` queues one run
 per idle enabled source or pipe every night after ``lake_maintenance``.
@@ -92,11 +92,13 @@ def compact_source(
 ) -> dg.Output[None]:
     fresh = load(os.environ)
     if fresh.ducklake is None:
-        raise dg.Failure("client.yaml no longer names a DuckLake warehouse")
+        raise dg.Failure(
+            "client.yaml no longer names a DuckLake or MotherDuck warehouse"
+        )
     item = _resolve(fresh, config.source)
     hold(context, item.resource, item.source)
     lake = target(os.environ, JOB_NAME)
-    done = compact(lake.destination(), item.schemas)
+    done = compact(lake.destination(), item.schemas, lake.catalog)
     context.log.info(
         "Compacted %s (%s): flushed %d, rewrote %d, merged %d",
         item.source,
@@ -158,7 +160,8 @@ def _schedule_fn(
 
 
 def build_definitions(config: ClientConfig, env: Mapping[str, str]) -> dg.Definitions:
-    """The compaction job and its nightly schedule, on a DuckLake client only."""
+    """The compaction job and its nightly schedule, on a DuckLake or MotherDuck
+    client only."""
     if config.ducklake is None or env.get("ANALYTICS_ENVIRONMENT") not in (
         LAKE_ENVIRONMENTS
     ):

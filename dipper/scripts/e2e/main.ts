@@ -84,7 +84,7 @@ async function main(args: readonly string[]): Promise<number> {
     return 2;
   }
   if (!isLocalRun(readConfig())) {
-    console.error("Run pnpm e2e to start the disposable DuckLake stack. No client commands ran.");
+    console.error("Run pnpm e2e to start the disposable stack. No client commands ran.");
     return 2;
   }
   const reports = await run(options);

@@ -122,7 +122,14 @@ export const LAYERS: readonly Layer[] = [
   {
     name: "model edits",
     why: "Changes to the Cube model, which look for what uses it in every layer before this one.",
-    areas: ["cubes/", "dimensions/", "metrics/", "model-rename.ts", "model-uses.ts"],
+    areas: [
+      "cubes/",
+      "dimensions/",
+      "metrics/",
+      "model-rename.ts",
+      "model-use-names.ts",
+      "model-uses.ts",
+    ],
   },
   {
     name: "whole workspace",

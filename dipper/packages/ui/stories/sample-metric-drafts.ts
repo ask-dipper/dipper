@@ -69,7 +69,7 @@ export const ORDERS_COUNT_PREVIEW: MetricPreviewResult = {
   filter: "NOT {CUBE}.is_test AND NOT {CUBE}.is_cancelled AND {CUBE}.channel <> 'wholesale'",
   visibleTo: ["everyone"],
   warnings: [
-    "orders.count is used by the app weekly-sales. Publishing changes what it shows, so check with whoever relies on it first.",
+    "orders.count is used by the app weekly-sales. Publishing changes the numbers there, so check with the people who rely on them first.",
   ],
   comparedWith: [],
   days: { from: "2026-10-20", to: "2026-11-18" },

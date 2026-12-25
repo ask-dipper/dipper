@@ -35,7 +35,13 @@ import sqlalchemy as sa
 from dlt.common.destination import TDestinationReferenceArg
 from sqlalchemy.exc import OperationalError
 
-from analytics_ingestion.kit.runtime import IDENTIFIER, LAKE, DuckLake
+from analytics_ingestion.kit.runtime import (
+    IDENTIFIER,
+    LAKE,
+    OWN_LAKE,
+    Catalog,
+    DuckLake,
+)
 
 # Beyond the longest run limit: run monitoring stops a run past its limit
 # within a minute, and a stopped run may still commit what it wrote.
@@ -75,6 +81,15 @@ class _DriverResult(Protocol):
 
 class _DriverConnection(Protocol):
     def exec_driver_sql(self, statement: str) -> _DriverResult: ...
+
+
+@dataclass(frozen=True)
+class Keep:
+    """How many days of snapshots stay, and how long a file nothing reads does
+    before it is deleted (``settle_period``)."""
+
+    time_travel_days: int
+    settle: timedelta
 
 
 @dataclass(frozen=True)
@@ -119,19 +134,20 @@ def expire_snapshots(
     client: _SqlClient,
     window: datetime,
     batch_size: int = EXPIRY_BATCH,
+    lake: Catalog = OWN_LAKE,
 ) -> int:
     """Expire every snapshot strictly older than the newest snapshot at or
     before ``window``, committing at most ``batch_size`` distinct timestamps
     per call."""
     rows = client.execute_sql(
-        f"SELECT DISTINCT snapshot_time FROM ducklake_snapshots('{LAKE}') "
+        f"SELECT DISTINCT snapshot_time FROM {lake.name}.snapshots() "
         f"WHERE snapshot_time <= {_timestamp(window)} ORDER BY snapshot_time"
     )
     times = [row[0] for row in rows or [] if isinstance(row[0], datetime)]
     expired = 0
     for cutoff in _batch_cutoffs(times, batch_size):
         done = client.execute_sql(
-            f"CALL ducklake_expire_snapshots('{LAKE}', "
+            f"CALL ducklake_expire_snapshots('{lake.name}', "
             f"older_than => {_timestamp(cutoff)})"
         )
         expired += len(done or [])
@@ -140,29 +156,29 @@ def expire_snapshots(
 
 def maintain(
     destination: TDestinationReferenceArg,
-    time_travel_days: int,
+    keep: Keep,
     now: datetime,
-    settle: timedelta,
+    lake: Catalog = OWN_LAKE,
 ) -> Maintained:
-    """Expire the snapshots of the lake at ``destination`` older than
-    ``time_travel_days`` before ``now``, then delete the files nothing has
-    read or listed for ``settle``. ``now`` is timezone-aware."""
+    """Expire the snapshots of ``lake`` at ``destination`` older than
+    ``keep.time_travel_days`` before ``now``, then delete the files nothing has
+    read or listed for ``keep.settle``. ``now`` is timezone-aware."""
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
-    window = now - timedelta(days=time_travel_days)
-    settled = _timestamp(now - settle)
+    window = now - timedelta(days=keep.time_travel_days)
+    settled = _timestamp(now - keep.settle)
     # The dataset is only where the client would make tables; this makes none.
     client = dlt.dataset(destination, "pipelines").sql_client
     with client:
 
         def call(function: str, older_than: str) -> int:
             rows: Sequence[Sequence[object]] | None = client.execute_sql(
-                f"CALL {function}('{LAKE}', older_than => {older_than})"
+                f"CALL {function}('{lake.name}', older_than => {older_than})"
             )
             return len(rows or [])
 
         return Maintained(
-            snapshots=expire_snapshots(client, window),
+            snapshots=expire_snapshots(client, window, lake=lake),
             files=call("ducklake_cleanup_old_files", settled),
             orphans=call("ducklake_delete_orphaned_files", settled),
         )

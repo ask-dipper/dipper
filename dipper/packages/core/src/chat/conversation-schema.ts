@@ -317,7 +317,6 @@ export const PageContext = Type.Object({
   selected: Type.Optional(Type.String()),
   workbook: Type.Optional(WorkbookSelection),
   document: Type.Optional(DocumentFocus),
-  inspected: Type.Optional(Type.String({ minLength: 1, maxLength: 320 })),
 });
 export type PageContext = Static<typeof PageContext>;
 

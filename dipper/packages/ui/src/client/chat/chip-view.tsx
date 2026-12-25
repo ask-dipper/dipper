@@ -29,7 +29,7 @@ interface ChipRow {
 }
 
 /** An app's, a hub's, or a page's chip, found by a name such as app:weekly-sales. */
-const place = (kind: "person" | "app" | "hub" | "page" | "note" | "context"): ChipRow => ({
+const place = (kind: "person" | "app" | "hub" | "page"): ChipRow => ({
   sent: (id, words) => mentionTag({ kind, id, words }),
   copied: (_id, words) => `@${words}`,
   data: (id) => ({ "data-mention": mentionName({ kind, id }) }),
@@ -48,8 +48,6 @@ export const CHIP_KINDS: Readonly<Record<ChipKind, ChipRow>> = {
   },
   person: place("person"),
   app: place("app"),
-  note: place("note"),
-  context: place("context"),
   hub: place("hub"),
   page: place("page"),
   skill: {

@@ -14,6 +14,16 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- A MotherDuck client now keeps its lake as a DuckLake client does. MotherDuck
+  keeps, and bills for, every snapshot until told to expire it, so the nightly
+  `lake_maintenance` and `lake_compaction` jobs now run there too.
+  `ducklake.time_travel_days` sets how many days of history stay, 7 by default,
+  and a history trim is no longer refused
+  ([ADR 0105](docs/adrs/0105-keep-a-motherduck-lake-as-the-brands-own.md)).
+  Upgrade step: on a MotherDuck client, set `ducklake.time_travel_days` before
+  upgrading to keep more than 7 days; older snapshots go for good on the first
+  night.
+
 - Breaking: `dbt_rules`, `dbt_check` and `analytics-check-client` now refuse a dbt
   project in which rendering a model, test or snapshot could write to the
   warehouse. dbt renders with the write login, so a macro from an added package

@@ -251,7 +251,9 @@ describe("makeClientRepo", () => {
     expect(env).not.toContain("SNOWFLAKE");
     expect(env).not.toContain("PGHOST");
     expect(env).not.toContain("DIPPER_LAKE");
-    expect(await read("cube.js")).not.toContain("driverFactory");
+    expect(await read("cube.js")).toContain(
+      "driverFactory: () => dipper.motherDuckDriver(process.env)",
+    );
     const coverage = await read("model/cubes/coverage.yml");
     expect(coverage).toContain("sql_table: beta_blankets.pipelines.coverage");
     expect(coverage).toContain("strftime(timezone('UTC', complete_until)");

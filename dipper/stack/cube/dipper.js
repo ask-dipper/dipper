@@ -460,4 +460,30 @@ function lakeDriver() {
   return new Driver({ initSql });
 }
 
-module.exports = Object.assign(dipper, { lakeDriver });
+const { mkdtempSync, writeFileSync } = process.getBuiltinModule("node:fs");
+const { tmpdir } = process.getBuiltinModule("node:os");
+const { rootCertificates } = process.getBuiltinModule("node:tls");
+
+const DATABASE = /^[A-Za-z_][A-Za-z0-9_$-]*$/u;
+
+/**
+ * Cube's own DuckDB driver attaches every database the token's account can read, and puts the token
+ * in the connection string, which DuckDB repeats in errors. This connects to the client's database
+ * alone, and MotherDuck reads the token from its own variable, set in `env`, Cube's process.env.
+ */
+function motherDuckDriver(env) {
+  const { CUBEJS_DB_NAME: database = "", CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN: token = "" } = env;
+  if (!DATABASE.test(database) || token === "") {
+    throw new Error("Set CUBEJS_DB_NAME and CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN for MotherDuck.");
+  }
+  env.MOTHERDUCK_TOKEN = token;
+  if (env.GRPC_DEFAULT_SSL_ROOTS_FILE_PATH === undefined) {
+    // Cube's image has no certificate store, without which MotherDuck can't be reached. Node carries one.
+    const roots = join(mkdtempSync(join(tmpdir(), "dipper-roots-")), "roots.pem");
+    writeFileSync(roots, rootCertificates.join("\n"));
+    env.GRPC_DEFAULT_SSL_ROOTS_FILE_PATH = roots;
+  }
+  return { type: "duckdb", databasePath: `md:${database}?attach_mode=single` };
+}
+
+module.exports = Object.assign(dipper, { lakeDriver, motherDuckDriver });

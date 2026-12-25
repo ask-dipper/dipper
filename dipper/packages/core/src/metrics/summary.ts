@@ -37,8 +37,7 @@ interface Said {
 export function subjectOf(said: Omit<Said, "retires" | "description" | "how">): string {
   const { visibleTo, noun, changes, uses, title, cube } = said;
   const does = changes ? `Changes the ${noun} "${title}" in` : `Adds the ${noun} "${title}" to`;
-  const used =
-    uses.length === 0 ? "" : `, which ${listed(uses)} ${uses.length === 1 ? "uses" : "use"}`;
+  const used = uses.length === 0 ? "" : `, used by ${listed(uses)}`;
   const who = visibleTo.includes("everyone") ? "everyone" : visibleTo.join(", ");
   return `${does} ${cube}${used}, for ${who}`;
 }

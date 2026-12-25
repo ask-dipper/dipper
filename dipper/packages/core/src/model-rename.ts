@@ -1,7 +1,7 @@
 // Shared Cube model rename executor (concept/metrics.md#renaming-one, #renaming-a-cube):
 // rewrites Cube views and client repo files, checks broken views and runs the renamed model in a
 // private Cube draft, re-plans under the repo write lock before committing, and rewrites external
-// stores (app drafts, alerts, Home choices).
+// stores (app drafts, alerts, routines, personal skills, Home choices).
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
 import Type, { type Static } from "typebox";
 import type { Context } from "./command.ts";
@@ -9,7 +9,13 @@ import type { CubeQuery } from "./cube/schema.ts";
 import { modelFiles, VIEWS_DIR } from "./model/model.ts";
 import { writeChecked } from "./model/publish.ts";
 import type { SqlContext } from "./model/refs.ts";
-import { changeFile, filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
+import {
+  changeFile,
+  filesNaming,
+  namedFiles,
+  renameInStores,
+  type Rewritten,
+} from "./model-uses.ts";
 import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
@@ -50,11 +56,12 @@ export const Renamed = Type.Object({
   was: Type.String({ description: "Its name in queries before." }),
   title: Type.String(),
   files: Type.Array(Type.String(), {
-    description: "Each file in the client repo the rename rewrote, the cube's own first.",
+    description:
+      "Each file in the client repo the rename rewrote, the cube's own first, but for those of apps, hubs, and skills you can't open.",
   }),
   also: Type.Array(Type.String(), {
     description:
-      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, and people's Home.",
+      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, routines, personal skills, and people's Home. What you can't open is counted, not named.",
   }),
 });
 export type Renamed = Static<typeof Renamed>;
@@ -189,12 +196,16 @@ export async function applyRename(
       result: { ...rename, files },
     }),
   });
-  const { name, was, title, files } = committed;
+  const { name, was, title } = committed;
+  const { files, hidden } = await namedFiles(
+    context,
+    committed.files.map(({ file }) => file),
+  );
   return {
     name,
     was,
     title,
-    files: files.map(({ file }) => file),
-    also: await renameInStores(context, committed),
+    files,
+    also: await renameInStores(context, committed, hidden),
   };
 }

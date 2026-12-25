@@ -51,6 +51,19 @@ NAME = re.compile(r"[a-z][a-z0-9_]*")
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # The DuckLake attach name and Postgres metadata schema, shared with dbt.
 LAKE = "lake"
+
+
+@dataclass(frozen=True)
+class Catalog:
+    """The DuckLake a job maintains, as DuckDB's SQL names it. ``hosted`` is
+    one whose commits MotherDuck makes: it has no retry setting to change and
+    no Postgres catalog to vacuum (ADR 0105)."""
+
+    name: str
+    hosted: bool
+
+
+OWN_LAKE = Catalog(LAKE, hosted=False)
 # Loads, builds and checks that run together race for the catalog's next
 # snapshot, and the loser retries. DuckLake's default of 10 tries at 1.5x gives
 # up after about 11 s; these retry for at most about 4.4 minutes, waiting at
@@ -259,6 +272,17 @@ class Target:
                 return ("ducklake", f"{host}:{port}/{database}")
             case MotherDuck(database=database):
                 return ("motherduck", database)
+
+    @property
+    def catalog(self) -> Catalog:
+        """The DuckLake that maintenance and compaction work on."""
+        match self.warehouse:
+            case DuckLake():
+                return OWN_LAKE
+            case MotherDuck(database=database):
+                return Catalog(database, hosted=True)
+            case _:
+                raise ValueError(f"{self.source}: the warehouse is not a DuckLake")
 
     def credential_files(self) -> list[tuple[str, Path]]:
         match self.warehouse:

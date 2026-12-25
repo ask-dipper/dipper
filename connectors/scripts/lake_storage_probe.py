@@ -5,7 +5,7 @@ import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from analytics_ingestion.kit.lake_maintenance import maintain
+from analytics_ingestion.kit.lake_maintenance import Keep, maintain
 from analytics_ingestion.kit.migration_gates import sql_client
 from analytics_ingestion.kit.runtime import target
 
@@ -51,7 +51,7 @@ def main() -> None:
         writer.execute_sql("delete from main.storage_drill")
         writer.execute_sql("insert into main.storage_drill values (-1)")
         expired = maintain(
-            destination, 7, snapshot_time + timedelta(days=7), timedelta(days=1)
+            destination, Keep(7, timedelta(days=1)), snapshot_time + timedelta(days=7)
         )
         assert expired.snapshots and expired.files
         assert writer.execute_sql(
@@ -72,7 +72,9 @@ def main() -> None:
                 "copy (select 1::bigint id) to %s (format parquet)", young
             )
             kept = maintain(
-                destination, 7, cutoff + timedelta(days=1), timedelta(days=1)
+                destination,
+                Keep(7, timedelta(days=1)),
+                cutoff + timedelta(days=1),
             )
             assert kept.orphans >= 1
             files = writer.execute_sql(
