@@ -9,6 +9,7 @@ import {
   type Choices,
   type Secret,
 } from "./layout.ts";
+import type { Account } from "./account.ts";
 import { SIGN_IN_NAMES } from "./choices.ts";
 import type { Machine } from "./machine.ts";
 
@@ -68,13 +69,12 @@ const TOOL = "analytics_ingestion.kit.prepare_settings";
 
 /**
  * The key pair source keys are encrypted with (connectors/docs/encrypted-source-settings.md). Dipper
- * gets the public half and ingestion alone the private one. The folder is made whole beside the
- * client's, then moved in, so root writes nothing through a folder the client's account can change.
+ * gets the public half and ingestion alone the private one.
  */
 export async function makeSourceKey(
   machine: Machine,
   client: string,
-  { uid, image }: { readonly uid: number; readonly image: string },
+  { account, image }: { readonly account: Account; readonly image: string },
 ): Promise<void> {
   const { settings } = placesOf(client);
   const publicKey = `${settings}/source-settings.pub`;
@@ -82,8 +82,6 @@ export async function makeSourceKey(
     return;
   }
   const work = await machine.run("mktemp", ["-d", "-p", "/run", "dipper-setup.XXXXXXXX"]);
-  // Beside the client's folder, so one rename puts the finished folder in place.
-  const ready = await machine.run("mktemp", ["-d", "-p", "/srv", ".dipper-setup.XXXXXXXX"]);
   const container = String(CONTAINER_USER);
   const tool = async (mounts: readonly string[], ...args: readonly string[]) =>
     machine.run("docker", [
@@ -112,14 +110,16 @@ export async function makeSourceKey(
       pem,
       credentialPath(client, "source-key"),
     ]);
-    // New files take the folder's group, which is how ingestion reads the keys Dipper saves.
-    const shared = ["-o", String(uid), "-g", container];
-    const folder = `${ready}/source-settings`;
-    await machine.run("install", ["-d", "-m", "2750", ...shared, folder]);
-    const made = `${work}/next/source-settings.pub`;
-    await machine.run("install", ["-m", "0640", ...shared, made, `${folder}/source-settings.pub`]);
-    await machine.run("mv", ["-T", folder, settings]);
+    const made = await machine.read(`${work}/next/source-settings.pub`);
+    // New files take the folder's group, which is how ingestion reads the keys Dipper saves. The
+    // folder moves in whole, so having it means it is ready.
+    const folder = [
+      'rm -rf "$1.new"; mkdir -p "$1.new"; chgrp "$2" "$1.new"; chmod 2750 "$1.new"',
+      'cat >"$1.new/source-settings.pub"; chmod 0640 "$1.new/source-settings.pub"; mv -T "$1.new" "$1"',
+    ];
+    const options = { input: made, group: container };
+    await account.run("/", folder.join("; "), [settings, container], options);
   } finally {
-    await machine.run("rm", ["-rf", work, ready]);
+    await machine.run("rm", ["-rf", work]);
   }
 }

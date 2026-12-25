@@ -324,11 +324,11 @@ export async function setUp(
   const tag = `connectors-v${pins.connectors}`;
   await fetchTag(account, checkout, tag);
   const build = './scripts/platform local release "$1"';
-  await account.run(`${checkout}/connectors`, build, [tag], { docker: true, show: true });
+  await account.run(`${checkout}/connectors`, build, [tag], { group: "docker", show: true });
   step("Credentials");
   await makePasswords(machine, choices, signIn);
   const image = `analytics-ingestion:${pins.connectors}`;
-  await makeSourceKey(machine, client, { uid: account.uid, image });
+  await makeSourceKey(machine, client, { account, image });
   step("Services");
   await writeFiles(machine, choices, { account, admins });
   await turnOn(machine, client, account);
@@ -340,6 +340,6 @@ export async function setUp(
   step("Checking that everything works");
   const doctor = 'node scripts/doctor/main.ts "$1"';
   const words = [placesOf(client).repo];
-  await account.run(`${checkout}/dipper`, doctor, words, { docker: true, show: true });
+  await account.run(`${checkout}/dipper`, doctor, words, { group: "docker", show: true });
   machine.say(next(choices));
 }
