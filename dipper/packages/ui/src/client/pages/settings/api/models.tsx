@@ -207,7 +207,7 @@ function ModelButton({ label, chosen, next, provider, ...button }: ModelButtonPr
       {...button}
       aria-label={`${label}: ${next ?? `${chosen.name}${state}`}`}
       aria-disabled={next !== undefined}
-      className="flex min-h-13 w-full items-center gap-3 rounded-control border bg-card px-3 py-2 text-left outline-none transition-colors hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 disabled:hover:bg-card data-[state=open]:bg-hover"
+      className="flex min-h-13 w-full items-center gap-3 rounded-control border bg-card px-3 py-2 text-left transition-colors hover:bg-hover focus-visible:border-ring disabled:cursor-default disabled:opacity-50 disabled:hover:bg-card data-[state=open]:bg-hover"
     >
       {next === undefined ? (
         <Chosen chosen={chosen} provider={provider} needsKey={needsKey} />

@@ -7,7 +7,7 @@ import { ICON } from "./look.tsx";
 
 /** How an icon or a color looks as a button to pick it. */
 export const PICK_BUTTON =
-  "flex items-center justify-center rounded-control outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring";
+  "-outline-offset-3 flex items-center justify-center rounded-control transition-colors";
 
 /** An icon's or a color's name as a person reads it: "shopping-cart" is "Shopping cart". */
 export const pickName = (name: string): string =>

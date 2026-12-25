@@ -155,7 +155,7 @@ export function LineageCard({
         }
       }}
       className={cn(
-        "flex w-full cursor-pointer flex-col rounded-md border px-2.5 py-2 text-left outline-none transition-opacity focus-visible:ring-[2px] focus-visible:ring-ring",
+        "-outline-offset-3 flex w-full cursor-pointer flex-col rounded-md border px-2.5 py-2 text-left transition-opacity",
         cardStateClass({ node, explorer }),
       )}
     >

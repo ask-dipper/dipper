@@ -67,7 +67,7 @@ function PickLink({
         href={item.href}
         aria-current={current ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-control px-2.5 py-2 text-body transition-colors",
+          "-outline-offset-3 flex items-center gap-2.5 rounded-control px-2.5 py-2 text-body transition-colors",
           current
             ? "bg-selected font-semibold text-foreground"
             : "text-fg-2 hover:bg-hover hover:text-foreground",
@@ -218,7 +218,7 @@ export function GroupedPicker({ title, ...list }: GroupedPickerProps): ReactNode
       <h1 className="-mx-2 min-w-0 text-title font-semibold text-foreground">
         <PopoverTrigger
           title={list.words.choose}
-          className="flex max-w-full items-center gap-1.5 rounded-control px-2 py-1 outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover"
+          className="flex max-w-full items-center gap-1.5 rounded-control px-2 py-1 hover:bg-hover data-[state=open]:bg-hover"
         >
           <span className="truncate">{title}</span>
           <ChevronsUpDownIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />

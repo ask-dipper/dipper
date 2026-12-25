@@ -267,7 +267,7 @@ function LoadCell({ load, rows, history, inGroup }: LoadCellProps): ReactNode {
       rowSpan={rows}
       className={cn(
         "relative text-left align-top leading-7 font-normal",
-        nested ? "py-2 pr-6 pl-[38px]" : "py-2.5 pr-6",
+        nested ? "py-2 pr-6 pl-9.5" : "py-2.5 pr-6",
       )}
     >
       {nested ? (

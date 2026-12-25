@@ -175,7 +175,7 @@ export function AddServer({
 }
 
 const TILE =
-  "flex cursor-pointer items-center gap-2.5 rounded-control border px-2.5 py-1.5 text-label font-medium transition-colors hover:bg-hover has-checked:border-ring has-checked:bg-selected has-focus-visible:ring-[3px] has-focus-visible:ring-ring";
+  "flex cursor-pointer items-center gap-2.5 rounded-control border px-2.5 py-1.5 text-label font-medium transition-colors hover:bg-hover has-checked:border-ring has-checked:bg-selected has-focus-visible:focus-ring";
 
 function PickServer({
   known,

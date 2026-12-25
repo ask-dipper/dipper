@@ -54,7 +54,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
       <button
         type="button"
         className={cn(
-          "flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-label leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "-outline-offset-3 flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-label leading-[18px]",
           !narrow && "touch-pan-y",
         )}
         {...readsAhead(chat, id)}
@@ -168,7 +168,7 @@ function Recents(): ReactNode {
                   <button
                     type="button"
                     className={cn(
-                      "flex min-w-0 snap-start flex-col items-center gap-0.5 rounded-control px-0.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "flex min-w-0 snap-start flex-col items-center gap-0.5 rounded-control px-0.5 py-1 hover:bg-hover -outline-offset-3",
                       !desk.narrow && "touch-pan-y",
                     )}
                     key={target.kind + id}

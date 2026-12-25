@@ -203,7 +203,8 @@ it on that surface so its children inherit the local value.
 ### Named Rules
 
 **The Tokens Only Rule.** `tokens.css` is the only file that writes a color, a type size, a corner,
-a shadow or how long a transition takes. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
+a shadow, the focus ring or how long a transition takes. Space inside and between things (padding,
+margin, gap) is a step of 4px, or half of one. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
 Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`, `border-line-strong`,
 `text-label`, `rounded-control`, `shadow-pop`.
 
@@ -339,7 +340,7 @@ only when it is the main action or when someone is using it.
 - **Destructive:** red fill, only on the confirming step of a destructive dialog. In a menu, a
   destructive item is red text.
 - **Focus:** a 3px ring in the accent at full strength, on every control, so it shows at 3:1 on
-  every surface.
+  every surface. `styles.css` draws it once, and no component draws its own.
 - **A toggle that turns on becomes Primary.** Edit is a ghost button with a pencil; while
   editing, it is a filled Done with a check.
 

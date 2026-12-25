@@ -91,11 +91,7 @@ export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
   const words = (
     <button
       type="button"
-      className={cn(
-        STATUS_LINE,
-        "-mx-1 cursor-help rounded-chip px-1 hover:bg-sunken",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-      )}
+      className={cn(STATUS_LINE, "-mx-1 cursor-help rounded-chip px-1 hover:bg-sunken", "")}
     >
       <Status run={run} clock={clock} />
     </button>

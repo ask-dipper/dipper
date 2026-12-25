@@ -15,8 +15,7 @@ const CARD_BASE = "cursor-help rounded-chip";
 export const TAGGED_WORDS = `${CARD_BASE} underline decoration-fg-3 decoration-dotted underline-offset-4`;
 
 /** The look of tagged words that open a card. */
-const CARD_BUTTON =
-  "max-w-full text-left wrap-anywhere hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none";
+const CARD_BUTTON = "max-w-full text-left wrap-anywhere hover:bg-sunken focus-visible:bg-sunken";
 export const NUMBER_WORDS = `${CARD_BASE} ${CARD_BUTTON}`;
 
 export function MetricTag({ member, children }: MetricTagProps): ReactNode {

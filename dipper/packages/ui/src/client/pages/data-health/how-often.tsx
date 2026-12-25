@@ -131,7 +131,7 @@ function FrequencyButton({
         "text-label font-medium transition-colors",
         on ? "text-foreground" : "text-fg-3",
         open ? "bg-hover" : "hover:bg-hover",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-disabled:opacity-60",
+        "aria-disabled:opacity-60",
       )}
     >
       <span className="line-clamp-3 wrap-anywhere" title={schedule.when}>
@@ -275,7 +275,7 @@ function Choice({
       }}
       className={cn(
         "flex h-8 items-center justify-between gap-2 rounded-chip px-2 text-left text-label text-foreground",
-        "hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60",
+        "hover:bg-hover -outline-offset-3 focus-visible:bg-hover disabled:opacity-60",
       )}
     >
       <span className="flex items-center gap-1.5">

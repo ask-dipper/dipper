@@ -67,7 +67,7 @@ function placeFor(card: Element): Place {
  * touch screen, shows it on every card. Hidden, it still takes focus.
  */
 const EDIT_BUTTON =
-  "absolute -top-3 right-3 z-10 flex h-6 items-center gap-1 rounded-full border bg-card px-2 text-caption font-medium text-fg-2 shadow-card transition-opacity hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none aria-expanded:border-brand aria-expanded:text-foreground [@media(hover:hover)]:opacity-0 [*:hover>&]:opacity-100 [*:focus-within>&]:opacity-100 aria-expanded:opacity-100";
+  "absolute -top-3 right-3 z-10 flex h-6 items-center gap-1 rounded-full border bg-card px-2 text-caption font-medium text-fg-2 shadow-card transition-opacity hover:text-foreground aria-expanded:border-brand aria-expanded:text-foreground [@media(hover:hover)]:opacity-0 [*:hover>&]:opacity-100 [*:focus-within>&]:opacity-100 aria-expanded:opacity-100";
 
 /** The component with this id in the app on the page. */
 function useComponent(id: string): Component | undefined {

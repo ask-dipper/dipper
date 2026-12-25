@@ -9,8 +9,7 @@ import { Face } from "./icons.tsx";
 import { keyMove, sizable, TileActions } from "./tile-actions.tsx";
 import { Widget } from "./widgets.tsx";
 
-const FOCUS =
-  "size-full rounded-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const FOCUS = "size-full rounded-card";
 const KEYS =
   "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown Delete";
 

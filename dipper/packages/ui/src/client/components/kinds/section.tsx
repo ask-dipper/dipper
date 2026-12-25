@@ -13,7 +13,7 @@ import type { Drawing } from "./drawing.ts";
 const HEADING = "min-w-0 text-title font-semibold tracking-tight text-foreground";
 
 /** The text box takes the heading's place, with only the ring that says it has focus. */
-const BOX = `${HEADING} w-full cursor-text rounded-chip bg-transparent outline-none placeholder:text-fg-2 focus-visible:ring-2 focus-visible:ring-brand`;
+const BOX = `${HEADING} w-full cursor-text rounded-chip bg-transparent placeholder:text-fg-2`;
 
 interface SectionProps {
   readonly component: Extract<Component, { type: "section" }>;

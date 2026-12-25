@@ -88,7 +88,7 @@ export function AppearanceSection(): ReactNode {
 }
 
 const CARD =
-  "flex min-w-32 grow basis-[30%] items-center gap-2.5 rounded-control border p-3 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=checked]:focus-visible:ring-[3px] data-[state=checked]:focus-visible:ring-ring data-[state=unchecked]:hover:bg-hover";
+  "flex min-w-32 grow basis-[30%] items-center gap-2.5 rounded-control border p-3 text-left transition-colors data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=unchecked]:hover:bg-hover";
 
 function AccentCard({ value }: { readonly value: Accent }): ReactNode {
   const swatch = SWATCHES[value];

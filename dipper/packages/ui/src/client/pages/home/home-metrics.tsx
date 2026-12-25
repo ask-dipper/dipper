@@ -19,7 +19,7 @@ import { HomeRefresh } from "./home-refresh.tsx";
 import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
 export const TILE_TITLE =
-  "min-w-0 truncate text-left text-label font-medium text-fg-2 outline-none hover:underline focus-visible:underline";
+  "min-w-0 truncate text-left text-label font-medium text-fg-2 hover:underline";
 export function Why({ question }: { readonly question: string }): ReactNode {
   const { chat } = useDesk();
   if (!chat) {
@@ -28,7 +28,7 @@ export function Why({ question }: { readonly question: string }): ReactNode {
   return (
     <button
       type="button"
-      className="shrink-0 rounded-chip bg-sunken px-2 py-0.5 text-caption font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:right-10 [@media(hover:hover)]:opacity-0 group-hover/tile:pointer-events-auto group-hover/tile:static group-hover/tile:opacity-100 group-focus-within/tile:pointer-events-auto group-focus-within/tile:static group-focus-within/tile:opacity-100"
+      className="shrink-0 rounded-chip bg-sunken px-2 py-0.5 text-caption font-medium text-foreground hover:bg-hover [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:right-10 [@media(hover:hover)]:opacity-0 group-hover/tile:pointer-events-auto group-hover/tile:static group-hover/tile:opacity-100 group-focus-within/tile:pointer-events-auto group-focus-within/tile:static group-focus-within/tile:opacity-100"
       onClick={() => {
         chat.ask({ text: question });
       }}

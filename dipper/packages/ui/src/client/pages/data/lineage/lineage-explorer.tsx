@@ -107,7 +107,7 @@ function NoMatches({
   readonly explorer: Explorer;
 }): ReactNode {
   const ghost =
-    "inline-flex h-8 items-center rounded-control px-3 text-caption font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring";
+    "inline-flex h-8 items-center rounded-control px-3 text-caption font-medium text-foreground hover:bg-hover";
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-label text-fg-2">
       <p>

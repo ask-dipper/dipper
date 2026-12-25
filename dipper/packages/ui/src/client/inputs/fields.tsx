@@ -7,7 +7,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 
 /** A 32px filter pill and the focus ring for its whole target. */
 export const PILL =
-  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control border bg-card px-2.5 text-label font-medium text-foreground transition-[color,background-color,box-shadow] outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring";
+  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control border bg-card px-2.5 text-label font-medium text-foreground transition-[color,background-color,box-shadow] hover:bg-hover focus-visible:border-ring has-focus-visible:border-ring has-focus-visible:focus-ring";
 
 /** The quiet inline name before a filter's value. */
 export function PillName({ children }: { children: string }): ReactNode {

@@ -155,7 +155,7 @@ function LayerTabs({
               href={href}
               aria-current={here ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-8 items-center gap-2 rounded-full px-3 text-label font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98]",
+                "relative inline-flex h-8 items-center gap-2 rounded-full px-3 text-label font-medium transition-colors motion-safe:active:scale-[0.98]",
                 here ? "text-foreground" : "text-fg-2 hover:bg-hover hover:text-foreground",
               )}
             >

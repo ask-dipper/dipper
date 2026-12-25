@@ -108,7 +108,7 @@ function StepLine({ step, run }: { readonly step: PlanStep; readonly run?: OneRu
   const note = noteOf(step, run);
   return (
     <li className="flex min-w-0 items-start gap-2.5" data-status={step.status}>
-      <Icon aria-hidden className={cn("mt-[3px] size-3.5 shrink-0", look.iconClass)} />
+      <Icon aria-hidden className={cn("h-lh w-3.5 shrink-0", look.iconClass)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={cn("text-pretty wrap-anywhere", look.textClass)}>
           <span className="sr-only">{look.says}: </span>

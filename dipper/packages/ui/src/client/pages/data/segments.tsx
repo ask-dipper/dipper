@@ -31,7 +31,7 @@ function Segment({ segment, kept, onToggle }: SegmentProps): ReactNode {
           onToggle(segment);
         }}
         className={cn(
-          "flex w-full flex-col gap-0.5 rounded-chip px-2 py-1.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
+          "flex w-full flex-col gap-0.5 rounded-chip px-2 py-1.5 text-left transition-colors -outline-offset-3",
           on ? "bg-selected" : "hover:bg-hover",
         )}
       >
@@ -48,9 +48,7 @@ function Segment({ segment, kept, onToggle }: SegmentProps): ReactNode {
           ) : null}
         </span>
         {segment.description === undefined ? null : (
-          <span className="line-clamp-2 pl-[22px] text-caption text-fg-3">
-            {segment.description}
-          </span>
+          <span className="line-clamp-2 pl-5.5 text-caption text-fg-3">{segment.description}</span>
         )}
       </button>
     </li>

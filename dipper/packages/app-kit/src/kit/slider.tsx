@@ -86,7 +86,7 @@ function Track({ at, center, focused }: TrackProps): ReactNode {
           borderRadius: "50%",
           background: "var(--theme-card)",
           // The focus ring every control has (DESIGN.md, "Buttons").
-          outline: focused ? "3px solid var(--theme-accent)" : undefined,
+          outline: focused ? "var(--theme-focus)" : undefined,
         }}
       />
     </>

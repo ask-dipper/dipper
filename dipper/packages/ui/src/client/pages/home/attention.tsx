@@ -5,7 +5,7 @@ import { useDesk } from "./desk.ts";
 import { AppIcon } from "./icons.tsx";
 
 export const BAR =
-  "flex h-9 shrink-0 items-center gap-2 rounded-control px-2.5 text-label font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:bg-selected data-[state=open]:bg-selected [&_svg]:size-4";
+  "flex h-9 shrink-0 items-center gap-2 rounded-control px-2.5 text-label font-medium text-foreground hover:bg-hover aria-pressed:bg-selected data-[state=open]:bg-selected [&_svg]:size-4";
 
 export function Queue({
   close,
@@ -39,7 +39,7 @@ export function Queue({
             close();
             launch({ kind: "app", target: app });
           }}
-          className="flex w-full items-center gap-2 rounded-control p-2 text-left text-label hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center gap-2 rounded-control p-2 text-left text-label hover:bg-hover"
         >
           {compact ? null : <AppIcon item={{ kind: "app", target: app }} className="size-9" />}
           <span className="min-w-0 flex-1">

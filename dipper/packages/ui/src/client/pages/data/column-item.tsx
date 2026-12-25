@@ -11,7 +11,7 @@ import { typeText } from "./column-peek.tsx";
 import { iconOf, TypeIcon } from "./type-icon.tsx";
 
 // The words under a name start where the name does, past the icon.
-const UNDER_NAME = "pl-[22px]";
+const UNDER_NAME = "pl-5.5";
 const ROW = "flex w-full flex-col gap-0.5 rounded-chip px-2 py-1.5 text-left";
 
 /** The icon, the name, and for a dimension its type. A metric's group already says what it is. */
@@ -38,7 +38,7 @@ function Details({ column }: { column: CubeColumn }): ReactNode {
       ref={(node) => {
         node?.parentElement?.scrollIntoView({ block: "nearest" });
       }}
-      className="flex flex-col gap-2 pr-2 pb-3 pl-[30px]"
+      className="flex flex-col gap-2 pr-2 pb-3 pl-7.5"
     >
       {column.description === undefined ? null : (
         <p className="text-label text-fg-2">{column.description}</p>
@@ -82,10 +82,7 @@ export function ColumnItem({ column, open, onToggle }: ColumnItemProps): ReactNo
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className={cn(
-          ROW,
-          "outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
-        )}
+        className={cn(ROW, "hover:bg-hover -outline-offset-3")}
       >
         <NameLine
           column={column}

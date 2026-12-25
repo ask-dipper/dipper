@@ -32,7 +32,7 @@ const MetricRow = memo(function MetricRow(props: {
           onPick(metric.name);
         }}
         className={cn(
-          "flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors",
+          "-outline-offset-3 flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors",
           current ? "bg-selected" : "hover:bg-hover",
         )}
       >
@@ -64,7 +64,7 @@ function DraftRow(props: { row: MetricDraftRow; open: boolean; onOpen: () => voi
         aria-current={open ? "true" : undefined}
         onClick={onOpen}
         className={cn(
-          "flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors",
+          "-outline-offset-3 flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors",
           open ? "bg-selected" : "hover:bg-hover",
         )}
       >

@@ -73,7 +73,7 @@ function Picker({ apps, busy, onPick }: PickerProps): ReactNode {
                 onClick={() => {
                   onPick({ app: id });
                 }}
-                className="w-full rounded-control px-2 py-1.5 text-left wrap-anywhere hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-50"
+                className="w-full rounded-control px-2 py-1.5 text-left wrap-anywhere hover:bg-hover -outline-offset-3 focus-visible:bg-hover disabled:opacity-50"
               >
                 {name}
               </button>

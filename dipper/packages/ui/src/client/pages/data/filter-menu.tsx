@@ -44,7 +44,7 @@ function Value({ column, filter, onChange }: ValueProps): ReactNode {
       <Input
         aria-label="Value"
         type={column.type === "number" ? "number" : "text"}
-        className="h-6 border-0 bg-transparent p-0 text-label shadow-none focus-visible:ring-0 dark:bg-transparent"
+        className="h-6 border-0 bg-transparent p-0 text-label shadow-none outline-none dark:bg-transparent"
         value={filter.value}
         onChange={(event) => {
           onChange(event.target.value);
@@ -85,7 +85,7 @@ function SegmentChoices({ segments, onAdd }: SegmentChoicesProps): ReactNode {
               onClick={() => {
                 onAdd({ member: segment.name, rule: "segment", value: "" });
               }}
-              className="flex w-full items-center gap-2 rounded-chip px-1.5 py-1.5 text-left text-label font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+              className="flex w-full items-center gap-2 rounded-chip px-1.5 py-1.5 text-left text-label font-medium text-foreground hover:bg-hover"
             >
               <TypeIcon type="segment" />
               <span className="min-w-0 truncate">{segment.title}</span>

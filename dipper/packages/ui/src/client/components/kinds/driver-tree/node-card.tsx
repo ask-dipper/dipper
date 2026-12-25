@@ -130,7 +130,7 @@ function BranchToggle({
       }
       title={isExpanded ? "Collapse branch" : "Expand branch"}
       className={cn(
-        "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
+        "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums transition-opacity focus-visible:opacity-100 motion-reduce:transition-none",
         isExpanded
           ? "size-6 border-border text-fg-3 opacity-0 shadow-card group-hover/node:opacity-100 hover:bg-hover hover:text-foreground"
           : "h-5 min-w-6 border-line-strong px-1.5 text-caption font-semibold text-fg-2 opacity-100 shadow-card hover:bg-hover hover:text-foreground",
@@ -180,7 +180,7 @@ function NonReadyBody({
           type="button"
           data-node-interactive="true"
           onClick={onRetry}
-          className="inline-flex shrink-0 items-center gap-1 rounded-chip px-1.5 py-0.5 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex shrink-0 items-center gap-1 rounded-chip px-1.5 py-0.5 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
         >
           <RotateCwIcon className="size-3" aria-hidden="true" />
           Retry
@@ -208,7 +208,7 @@ function NodeTitleButton({
       onClick={() => {
         onSelectNode(node.id);
       }}
-      className="min-w-0 flex-1 cursor-pointer rounded-chip text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="min-w-0 flex-1 cursor-pointer rounded-chip text-left"
     >
       <div className="flex items-center gap-1.5">
         {node.node.sign === "subtract" ? (
@@ -260,7 +260,7 @@ function AskNodeButton({
       title="Ask about this"
       onClick={onAskAbout}
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-fg-3 opacity-0 outline-none transition-opacity group-hover/node:opacity-100 group-focus-within/node:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-fg-3 opacity-0 transition-opacity group-hover/node:opacity-100 group-focus-within/node:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 motion-reduce:transition-none",
         isSelected && "opacity-100",
       )}
     >
@@ -380,7 +380,7 @@ function ActiveSplitBadge({
         aria-label={`Clear split on ${title}`}
         title="Remove split"
         onClick={onClear}
-        className="flex size-3.5 shrink-0 items-center justify-center rounded-full text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
+        className="flex size-3.5 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-hover hover:text-foreground"
       >
         <XIcon className="size-2.5" aria-hidden="true" />
       </button>

@@ -267,7 +267,7 @@ function Tip({ thing, words, hide }: TipProps): ReactNode {
     <div className="flex min-h-0 min-w-0 flex-1 items-center gap-2">
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left text-label outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control text-left text-label hover:bg-hover"
         title={words.action}
         onClick={() => {
           if (words.doneOnPress) {

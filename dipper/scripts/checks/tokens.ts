@@ -1,6 +1,6 @@
-// The design token check. A type size, a corner, a shadow, a transition's timing and a color come from the --theme-* tokens
-// in packages/ui/src/client/tokens.css, so the interface keeps one look and a theme or a mode
-// changes all of it (DESIGN.md). It reads what a browser would: Tailwind classes as the CSS they
+// The design token check. A type size, a corner, a shadow, the focus ring, a transition's timing and
+// a color come from the --theme-* tokens in packages/ui/src/client/tokens.css, so the interface keeps
+// one look and a theme or a mode changes all of it (DESIGN.md). Space comes from Tailwind's scale. It reads what a browser would: Tailwind classes as the CSS they
 // compile to, stylesheets, and style props. One set of rules covers all three.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -32,6 +32,8 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   ],
   // Home's sun crosses the sky slowly when the hour changes.
   "packages/ui/src/client/pages/home/home.css": ["transform 1200ms var(--theme-ease)"],
+  // The line around the part of a document that a question is about, which is not focus.
+  "packages/ui/src/client/document/document.css": ["1.5px solid var(--theme-info)"],
 };
 
 const read = (file: string): string => readFileSync(resolve(ROOT, file), "utf8");
@@ -88,6 +90,19 @@ const FAMILIES: readonly Family[] = [
     allows:
       /^(?![\s\S]*(?:(?<![\w.-])(?!0m?s)[\d.]+m?s\b|(?<![\w-])(?:ease|linear|steps|cubic-bezier)\b|var\(--ease-))/,
     use: "a transition as it comes, or duration-move for a change of place or size, or var(--theme-quick), var(--theme-move) and var(--theme-ease)",
+  },
+  {
+    property: /^outline$/,
+    // A transparent one is how outline-hidden leaves it to high contrast mode.
+    allows: /^(?:2px solid transparent$|(?![\s\S]*(?<![\w.-])[\d.]+(?:px|r?em)))/,
+    use: "the focus ring every control has, or var(--theme-focus)",
+  },
+  {
+    property: /^(?:padding|margin|(?:row-|column-)?gap)(?:-[a-z]+)*$/,
+    // Every length in it is a whole number of half steps, or a hairline of 1px.
+    allows:
+      /^(?![\s\S]*(?<![\w.])(?!(?:1|\d*[02468])px|\d*(?:\.(?:0|125|25|375|5|625|75|875)0*)?rem)[\d.]+(?:px|rem))/,
+    use: "a step of the spacing scale, 4px or half of one, such as p-3, gap-1.5 or 6px",
   },
 ];
 
@@ -207,6 +222,10 @@ function inProp(node: ts.Node): Problem[] {
 const LOOK =
   /^(?:[^\s:]+:)*(?:bg|text|border|fill|stroke|rounded|shadow|ring|outline|divide|decoration|caret|accent|placeholder|from|via|to|animate|fade|zoom|slide|duration|ease)-(?!opacity|width|color|radius)[a-z][\w-]*[a-z\d]$/;
 
+/** A focus ring drawn by hand: a ring or an outline that shows only with focus. */
+const OWN_FOCUS =
+  /(?:^|:)(?:has-)?focus[^\s:]*:(?:[^\s:]+:)*(?:ring|outline)(?!-(?:none|hidden)$)(?:-|$)/;
+
 /** What the classes in a string write out, and those that name nothing. */
 function inClasses(words: readonly string[], readClass: ReadClass): Problem[] {
   const classes = words.map((word) => ({ word, ...readClass(word) }));
@@ -214,6 +233,15 @@ function inClasses(words: readonly string[], readClass: ReadClass): Problem[] {
   return classes.flatMap(({ word, known, problem }) => {
     if (problem !== undefined) {
       return [{ value: word, problem }];
+    }
+    if (known && OWN_FOCUS.test(word)) {
+      return [
+        {
+          value: word,
+          problem:
+            "Every control has the focus ring already. For a box around a field, use has-focus-visible:focus-ring.",
+        },
+      ];
     }
     return isList && !known && LOOK.test(word)
       ? [

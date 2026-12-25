@@ -21,7 +21,7 @@ function JoinItem({ joined }: { joined: Joined }): ReactNode {
         <span className="shrink-0 text-caption text-fg-3">{relationshipText(relationship)}</span>
       </div>
       {theirs ? (
-        <p className="pl-[22px] text-caption text-fg-3">
+        <p className="pl-5.5 text-caption text-fg-3">
           Joins this cube, so its queries can read these columns.
         </p>
       ) : null}

@@ -34,7 +34,7 @@ function Versions({ versions, busy, onRestore, clock }: VersionsProps): ReactNod
     return <p className="text-label text-fg-3">This app hasn’t been published yet.</p>;
   }
   return (
-    <ol className="flex max-h-[55vh] flex-col divide-y overflow-y-auto">
+    <ol className="flex max-h-[55vh] flex-col divide-y overflow-y-auto pr-1">
       {versions.map(({ commit, at, by, message }, index) => (
         <li key={commit} className="flex items-center gap-3 py-2">
           <div className="min-w-0 flex-1">

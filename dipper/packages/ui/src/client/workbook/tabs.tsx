@@ -278,7 +278,7 @@ function TabButton({ tab, active, gridId, select, navigate, open }: TabButtonPro
       tabIndex={active ? 0 : -1}
       aria-haspopup={open ? "menu" : undefined}
       className={cn(
-        "flex h-10 shrink-0 items-center gap-1.5 px-4 text-body font-medium text-fg-2 hover:bg-hover focus-visible:outline-offset-[-3px] aria-selected:text-foreground",
+        "flex h-10 shrink-0 items-center gap-1.5 px-4 text-body font-medium text-fg-2 hover:bg-hover -outline-offset-3 aria-selected:text-foreground",
         active && open && "pr-0.5",
       )}
       onContextMenu={(event) => {

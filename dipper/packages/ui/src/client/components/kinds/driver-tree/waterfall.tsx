@@ -120,11 +120,7 @@ function StepColumn({
       onClick={() => {
         onSelectNode(nodeId);
       }}
-      className={cn(
-        STEP_FRAME,
-        "cursor-pointer outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring",
-        isSelected ? "bg-hover" : "",
-      )}
+      className={cn(STEP_FRAME, "cursor-pointer hover:bg-hover", isSelected ? "bg-hover" : "")}
     >
       {body}
     </button>

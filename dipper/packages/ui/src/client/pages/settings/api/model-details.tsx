@@ -206,7 +206,7 @@ function Optional(props: OptionalProps): ReactNode {
       <button
         type="button"
         aria-expanded={open}
-        className="group -my-1 flex items-center gap-1 self-start rounded-chip text-label text-fg-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group -my-1 flex items-center gap-1 self-start rounded-chip text-label text-fg-2 hover:text-foreground"
         onClick={() => {
           setOpen(!open);
         }}

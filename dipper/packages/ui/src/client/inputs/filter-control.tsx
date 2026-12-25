@@ -333,7 +333,7 @@ function Body({ state, props }: { state: State; props: PanelProps }) {
       {problem !== undefined ? <p role="alert">{problem}</p> : null}
       {mapping.count !== undefined ? (
         <button
-          className="-mx-2 flex min-h-8 w-[calc(100%+1rem)] cursor-pointer flex-wrap items-center gap-2 rounded-chip px-2 py-1 text-left text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+          className="-mx-2 flex min-h-8 w-[calc(100%+1rem)] cursor-pointer flex-wrap items-center gap-2 rounded-chip px-2 py-1 text-left text-fg-2 hover:bg-hover hover:text-foreground disabled:cursor-default disabled:opacity-50"
           disabled={!mapping.ready}
           onClick={mapping.choose}
         >

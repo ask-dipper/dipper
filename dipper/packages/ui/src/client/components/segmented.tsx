@@ -28,10 +28,9 @@ const GROUP = {
   range: "inline-flex max-w-full shrink-0 flex-wrap gap-0.5 rounded-md bg-sunken p-0.5",
 };
 
-const VIEW_BUTTON =
-  "flex h-7 items-center rounded-chip px-3 text-caption font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const VIEW_BUTTON = "flex h-7 items-center rounded-chip px-3 text-caption font-medium";
 const RANGE_BUTTON =
-  "h-[26px] rounded-chip px-2.5 text-caption font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+  "h-[26px] rounded-chip px-2.5 text-caption font-medium whitespace-nowrap transition-colors";
 const UNSELECTED = "text-fg-2 hover:text-foreground";
 
 const viewLook = (selected: boolean): string =>

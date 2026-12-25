@@ -80,7 +80,7 @@ function DimensionsList({
           onClick={() => {
             onPick(dim);
           }}
-          className="flex w-full items-center justify-between gap-2 rounded-chip px-2 py-1.5 text-left text-label outline-none hover:bg-hover focus-visible:ring-[2px] focus-visible:ring-ring"
+          className="flex w-full items-center justify-between gap-2 rounded-chip px-2 py-1.5 text-left text-label hover:bg-hover"
         >
           <span className="min-w-0 truncate font-medium text-foreground">{dim.title}</span>
           <span className="flex shrink-0 items-center gap-1.5 text-caption text-fg-3">
@@ -144,7 +144,7 @@ function PopoverBody({
         <button
           type="button"
           onClick={onOpenDimensions}
-          className="inline-flex w-fit items-center gap-1 rounded-chip px-2 py-1 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
+          className="inline-flex w-fit items-center gap-1 rounded-chip px-2 py-1 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
         >
           <RotateCwIcon className="size-3" aria-hidden="true" />
           Retry
@@ -164,7 +164,7 @@ function PopoverBody({
 
 function triggerClass(active: boolean, emphasized: boolean): string {
   const base =
-    "flex size-6 shrink-0 items-center justify-center rounded-md outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none";
+    "flex size-6 shrink-0 items-center justify-center rounded-md transition-opacity focus-visible:opacity-100 motion-reduce:transition-none";
   if (active) {
     return cn(base, "bg-sunken text-foreground opacity-100 hover:bg-hover");
   }
@@ -183,7 +183,7 @@ function ClearSplitFooter({ onClear }: { readonly onClear: () => void }): ReactN
       <button
         type="button"
         onClick={onClear}
-        className="w-full rounded-chip px-2 py-1 text-left text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
+        className="w-full rounded-chip px-2 py-1 text-left text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
       >
         Clear split
       </button>

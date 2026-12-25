@@ -63,7 +63,7 @@ function Heading({
       className={`h-9 text-caption text-fg-2 ${name ? "" : "text-right"}`}
     >
       <button
-        className="inline-flex h-8 max-w-full items-center gap-1 hover:text-foreground"
+        className="-outline-offset-3 inline-flex h-8 max-w-full items-center gap-1 hover:text-foreground"
         title={label}
         type="button"
         onClick={() => {

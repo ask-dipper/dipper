@@ -64,6 +64,23 @@ describe("a class", () => {
     ]);
   });
 
+  test("that draws its own focus ring, or leaves the spacing scale, is found", () => {
+    expect(
+      code(
+        '<p className="focus-visible:ring-2 focus-visible:outline-ring has-focus:ring-ring" />',
+        '<p className="pl-[7px] gap-[0.3rem]" />',
+        '<p className="has-focus-visible:focus-ring focus-visible:outline-none ring-2" />',
+        '<p className="p-1.5 -mx-px mt-[18px] pl-[max(1rem,4vw)]" />',
+      ),
+    ).toEqual([
+      "1: focus-visible:ring-2",
+      "1: focus-visible:outline-ring",
+      "1: has-focus:ring-ring",
+      "2: pl-[7px]",
+      "2: gap-[0.3rem]",
+    ]);
+  });
+
   test("that takes its look from a token passes, as do a circle and a share of a color", () => {
     expect(
       code(
@@ -121,6 +138,8 @@ test("a stylesheet's own values and the classes it applies are found", () => {
     ".d { @apply flex text-sm text-foreground; }",
     ".e { transition: left var(--theme-move) var(--theme-ease), top 240ms linear 0s; }",
     ".f { transition: none; }",
+    ".g { outline: 2px solid var(--theme-info); padding: 7px 10px; margin: 0 auto; }",
+    ".h { outline: var(--theme-focus); padding: 0.375rem calc(100% - 82rem) 1px 24px; }",
   ].join("\n");
   expect(values(inSheet(css, readClass))).toEqual([
     "2: 13px",
@@ -128,6 +147,8 @@ test("a stylesheet's own values and the classes it applies are found", () => {
     "3: 14px/1.5 serif",
     "3: 0 1px 2px var(--theme-border)",
     "6: left var(--theme-move) var(--theme-ease), top 240ms linear 0s",
+    "8: 2px solid var(--theme-info)",
+    "8: 7px 10px",
     "5: text-sm",
   ]);
 });

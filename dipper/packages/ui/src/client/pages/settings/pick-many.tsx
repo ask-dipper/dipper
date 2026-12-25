@@ -124,7 +124,7 @@ function Choices({ noun, options, held, onToggle, onCreate }: ChoicesProps): Rea
           setTyped(event.target.value);
         }}
       />
-      <ul className="flex max-h-56 flex-col gap-2.5 overflow-y-auto">
+      <ul className="-m-1 flex max-h-56 flex-col gap-2.5 overflow-y-auto p-1">
         {matching.map((option) => (
           <Option
             key={option.name}

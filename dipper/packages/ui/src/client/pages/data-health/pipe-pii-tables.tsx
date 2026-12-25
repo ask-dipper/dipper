@@ -114,7 +114,7 @@ function Mark({ column, type, pressed, toggle }: MarkProps): ReactNode {
       onClick={toggle}
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption leading-4 transition-colors",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        "",
         pressed
           ? "border-warning bg-warning-bg font-medium text-warning"
           : "text-fg-2 hover:bg-hover",

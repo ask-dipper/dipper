@@ -19,7 +19,7 @@
 .doc-modes button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: var(--theme-size-caption);
   font-weight: 500;
   line-height: 1.4;
@@ -38,11 +38,6 @@
   color: var(--theme-text);
   font-weight: 600;
   box-shadow: var(--theme-shadow-card);
-}
-
-.doc-modes button:focus-visible {
-  outline: 2px solid var(--theme-info);
-  outline-offset: 2px;
 }
 
 .dipper-doc .doc-shell {
@@ -281,7 +276,7 @@
   font-size: var(--theme-size-label);
   background: var(--theme-sunken);
   border-radius: var(--theme-radius-chip);
-  padding: 1px 5px;
+  padding: 1px 6px;
 }
 
 .dipper-doc .doc-editor {
@@ -351,21 +346,8 @@
   max-width: 68ch;
 }
 
-.dipper-doc .doc-outline button:focus-visible,
-.dipper-doc .doc-handles button:focus-visible,
-.dipper-doc .doc-menu button:focus-visible,
-.dipper-doc .doc-format-bar button:focus-visible,
-.dipper-doc .doc-metric-chip:focus-visible,
-.dipper-doc .doc-composer-bar button:focus-visible,
-.dipper-doc .doc-undo-toast button:focus-visible,
-.dipper-doc .doc-ask-close:focus-visible {
-  outline: 2px solid var(--theme-info);
-  outline-offset: 2px;
-}
-
 .doc-picker-search:focus-within {
-  outline: 2px solid var(--theme-info);
-  outline-offset: -1px;
+  outline: var(--theme-focus);
 }
 
 /* The hint keeps its own height when it wraps, and takes no width from the caret's line. */
@@ -502,7 +484,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--theme-radius-chip);
   font-size: var(--theme-size-label);
   font-weight: 500;
@@ -683,7 +665,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--theme-radius-chip);
   font-size: var(--theme-size-label);
   font-weight: 500;
@@ -817,12 +799,6 @@
   background: var(--theme-sunken);
   color: var(--theme-text);
   font-size: var(--theme-size-body);
-  outline: none;
-}
-
-.dipper-doc .doc-ask-row input:focus-visible {
-  outline: 2px solid var(--theme-info);
-  outline-offset: -1px;
 }
 
 .dipper-doc .doc-metric-picker {
@@ -924,8 +900,8 @@
 .dipper-doc .doc-undo-action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
+  gap: 6px;
+  padding: 4px 8px;
   border-radius: var(--theme-radius-chip);
   font-weight: 600;
   color: var(--theme-info);
@@ -948,8 +924,8 @@
 .dipper-doc .doc-metric-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 7px 0 6px;
+  gap: 6px;
+  padding: 0 6px;
   border-radius: var(--theme-radius-chip);
   font-variant-numeric: tabular-nums;
   font-weight: 600;

@@ -58,7 +58,7 @@ function QuietRunRow({
           onClick={() => {
             setOpen(!open);
           }}
-          className="flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground"
         >
           <ChevronRightIcon
             aria-hidden

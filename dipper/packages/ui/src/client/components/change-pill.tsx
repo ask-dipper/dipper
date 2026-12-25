@@ -46,7 +46,7 @@ export function ChangePill({ change, previousText }: ChangePillProps): ReactNode
             }
           }}
           className={cn(
-            "inline-flex h-6 shrink-0 cursor-default items-center gap-0.5 rounded-full px-2 text-caption font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+            "inline-flex h-6 shrink-0 cursor-default items-center gap-0.5 rounded-full px-2 text-caption font-semibold tabular-nums",
             TONES[verdict],
           )}
         >

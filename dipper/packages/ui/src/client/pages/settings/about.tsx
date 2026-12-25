@@ -23,7 +23,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
       <button
         type="button"
         aria-label={`Describe ${named.name}`}
-        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-body leading-relaxed outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-body leading-relaxed hover:bg-hover"
         onClick={() => {
           setDraft(text ?? "");
         }}
@@ -33,7 +33,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
         </span>
         <PencilIcon
           aria-hidden="true"
-          className="mt-[5px] size-3.5 shrink-0 text-fg-3 opacity-60 transition-opacity group-hover/about:opacity-100 group-focus-visible/about:opacity-100"
+          className="h-lh w-3.5 shrink-0 text-fg-3 opacity-60 transition-opacity group-hover/about:opacity-100 group-focus-visible/about:opacity-100"
         />
       </button>
     );

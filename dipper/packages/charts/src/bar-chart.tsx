@@ -152,7 +152,7 @@ function barSvgProps(hasActions: boolean, focus: ReturnType<typeof useBarFocusHa
   return {
     "aria-hidden": undefined,
     "aria-label": "Bar chart. Use arrow keys to select a bar.",
-    className: "overflow-visible",
+    className: "overflow-visible -outline-offset-3",
     ...focus,
     onKeyDown: moveBarFocus,
     role: "group",

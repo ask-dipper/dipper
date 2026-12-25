@@ -245,7 +245,7 @@ function GroupTools({ title, tools, terms, rules }: GroupToolsProps): ReactNode 
             aria-expanded={opened}
             aria-controls={opened ? id : undefined}
             aria-label={`${title}: ${counted(tools.length, "tool")}`}
-            className="-ml-1 flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium text-fg-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="-ml-1 flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium text-fg-2 hover:text-foreground"
             onClick={() => {
               setOpened(!opened);
             }}
@@ -326,7 +326,7 @@ function ToolRow({
   return (
     <li
       aria-label={name}
-      className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 pl-[18px]"
+      className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 pl-4.5"
     >
       <ToolWords
         tool={tool}
