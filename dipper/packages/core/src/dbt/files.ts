@@ -15,6 +15,7 @@ import type { DbtColumn, DbtDraft } from "./draft.ts";
 import { keptEntry } from "./kept.ts";
 import { layerSection } from "./layers.ts";
 import { readSql, type Reads } from "./sql.ts";
+import { mustAddPlainText } from "./yaml-text.ts";
 import type { RepoFile } from "../repo/files.ts";
 
 /** What a draft writes, and what its SQL reads. */
@@ -166,7 +167,9 @@ export function withEntry(file: string, text: string | undefined, entry: Entry):
   items.flow = false;
   const at = items.items.findIndex((item) => item instanceof YAMLMap && item.get("name") === name);
   const held: unknown = items.items[at];
-  const node = entry.node(doc, held instanceof YAMLMap ? held.toJSON() : undefined);
+  const was: unknown = held instanceof YAMLMap ? held.toJS(doc) : undefined;
+  const node = entry.node(doc, was);
+  mustAddPlainText(file, was, node instanceof YAMLMap ? node.toJS(doc) : node);
   if (at === -1) {
     items.add(node);
   } else {

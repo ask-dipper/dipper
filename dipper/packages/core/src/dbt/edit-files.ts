@@ -20,6 +20,7 @@ import {
   type Written,
 } from "./files.ts";
 import { FORBIDDEN_CONFIG_KEYS } from "./jinja.ts";
+import { mustAddPlainText } from "./yaml-text.ts";
 
 /** Published files for a dbt model in the client repo. */
 export interface PublishedModelFiles {
@@ -190,6 +191,9 @@ function mustHaveNoForbiddenConfig(file: string, model: string, text: string): v
   }
 }
 
+/** A YAML file as dbt reads it, with aliases and merge keys resolved. */
+const parsed = (text: string): unknown => parseDocument(text, { merge: true }).toJS();
+
 /** Character span of a model's entry in a YAML file, including its leading `- ` line in block style. */
 function modelEntrySpan(
   text: string,
@@ -243,7 +247,8 @@ function mustOnlyEditTargetModel(
 
 /**
  * Validates an edited YAML file with the same SchemaFile parser readMarts uses, ensures the target
- * model's entry remains present, refuses executable hooks, and confines edits to the target entry.
+ * model's entry remains present, refuses executable hooks and
+ * text dbt could run, and confines edits to the target entry.
  */
 export function validateEditedYaml(
   file: string,
@@ -269,6 +274,7 @@ export function validateEditedYaml(
   }
   mustOnlyEditTargetModel(file, model, beforeText, nextText);
   mustHaveNoForbiddenConfig(file, model, nextText);
+  mustAddPlainText(file, parsed(beforeText), parsed(nextText));
   return {
     description: target.description ?? model,
     columns: target.columns,
