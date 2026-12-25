@@ -167,8 +167,19 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const routines = useRoutines(api, snapshot.current, session.readAgain);
   return useMemo(() => {
-    const { send, answer, stop, withdraw, select, startNew, remove, readAgain } = session;
-    const actions = { send, answer, stop, withdraw, select, startNew, remove, readAgain };
+    const { send, answer, stop, withdraw, select, readAhead, startNew, remove, readAgain } =
+      session;
+    const actions = {
+      send,
+      answer,
+      stop,
+      withdraw,
+      select,
+      readAhead,
+      startNew,
+      remove,
+      readAgain,
+    };
     return { conversations, refresh, ...snapshot, routines, ...actions };
   }, [conversations, refresh, session, snapshot, routines]);
 }

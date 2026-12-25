@@ -18,6 +18,7 @@ import {
   type ThinkingLevel,
   type ToolDisplay,
 } from "@dipper/agent/browser";
+import { Value } from "typebox/value";
 
 /**
  * A piece of the run in progress: text the agent is writing, a command it runs, or a message the
@@ -48,6 +49,8 @@ export interface Submitted {
 export interface ChatView {
   /** The conversation shown. None for a new chat that has no message yet. */
   readonly conversation?: string | undefined;
+  /** Whether the conversation is opening, with nothing of it to show yet. */
+  readonly opening?: boolean | undefined;
   readonly speed?: Speed | undefined;
   readonly speeds?: readonly Speed[] | undefined;
   readonly model?: string | undefined;
@@ -88,7 +91,7 @@ export interface ChatView {
 }
 
 /** What the view keeps of a conversation the server sent. */
-type Detail = Pick<
+export type Detail = Pick<
   ConversationDetail,
   | "history"
   | "questions"
@@ -142,8 +145,12 @@ export type ChatAction =
   | { readonly type: "first_settled"; readonly cancelled?: true }
   /** A new chat's first message made its conversation. */
   | { readonly type: "began"; readonly conversation: string; readonly model?: string | undefined }
-  /** Another conversation, or a new one, opens. */
-  | { readonly type: "reset"; readonly conversation: string | undefined };
+  /** Another conversation, or a new one, opens, showing at once what is kept of it, if anything. */
+  | {
+      readonly type: "reset";
+      readonly conversation: string | undefined;
+      readonly kept?: Detail | undefined;
+    };
 
 export const EMPTY_VIEW: ChatView = {
   history: [],
@@ -340,7 +347,9 @@ function withDetail(view: ChatView, detail: Detail) {
   }
   return {
     ...view,
-    history,
+    opening: undefined,
+    // A history read again is most often the same, and then nothing draws again.
+    history: Value.Equal(view.history, history) ? view.history : history,
     questions,
     speed,
     speeds,
@@ -367,6 +376,35 @@ function withDetail(view: ChatView, detail: Detail) {
     sent: view.sent !== undefined && saved.has(view.sent.requestId) ? undefined : view.sent,
     waiting: view.waiting.filter(({ requestId }) => !saved.has(requestId)),
   };
+}
+
+/** What to keep of the view's conversation to show it again at once. None before it loads. */
+export function detailOf(view: ChatView): Detail | undefined {
+  const { history, questions, speed, speeds, model, thinking, thinkingLevels } = view;
+  const { approval, approvals, following } = view;
+  // A run in progress, and what the person just sent, come back with the stream and a fresh read.
+  return history.length === 0
+    ? undefined
+    : {
+        history: [...history],
+        questions: [...questions],
+        ...(speed === undefined ? {} : { speed }),
+        ...(speeds === undefined ? {} : { speeds: [...speeds] }),
+        ...(model === undefined ? {} : { model }),
+        ...(thinking === undefined ? {} : { thinking }),
+        ...(thinkingLevels === undefined ? {} : { thinkingLevels: [...thinkingLevels] }),
+        ...(approval === undefined ? {} : { approval }),
+        ...(approvals === undefined ? {} : { approvals: [...approvals] }),
+        ...(following === undefined ? {} : { following: [...following] }),
+      };
+}
+
+function opened(conversation: string | undefined, kept: Detail | undefined): ChatView {
+  const view = { ...EMPTY_VIEW, conversation };
+  if (kept !== undefined) {
+    return withDetail(view, kept);
+  }
+  return conversation === undefined ? view : { ...view, opening: true };
 }
 
 /** Whether the action is for a conversation the view no longer shows. */
@@ -399,6 +437,7 @@ function failedState(view: ChatView, action: Extract<ChatAction, { type: "failed
   const goesOn = action.operation !== undefined && KEEP_RUNNING.has(action.operation);
   return {
     ...view,
+    opening: undefined,
     running: (goesOn || unsent !== undefined) && view.running,
     starting: action.operation === "setting" ? view.starting : undefined,
     problem: action.message,
@@ -481,6 +520,6 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
     case "began":
       return { ...view, conversation: action.conversation, model: action.model };
     case "reset":
-      return { ...EMPTY_VIEW, conversation: action.conversation };
+      return opened(action.conversation, action.kept);
   }
 }

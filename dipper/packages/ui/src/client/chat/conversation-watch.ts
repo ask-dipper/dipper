@@ -3,7 +3,7 @@
 import type { StreamEvent } from "@dipper/agent/browser";
 import { errorMessage, hasCode } from "../data/load.ts";
 import type { ChatApi } from "./chat-api.ts";
-import type { ChatAction } from "./state.ts";
+import type { ChatAction, Detail } from "./state.ts";
 import { watchWithRetry } from "./stream-watch.ts";
 
 export interface ConversationEffects {
@@ -23,55 +23,105 @@ interface WatchCallbacks {
   readonly onRunEnd: () => void;
   readonly onOpenConversation: (conversationId: string) => void;
   readonly onOpen: () => void;
+  /** The person can't have the conversation any more. */
+  readonly onLost: () => void;
+  /** A read of the conversation that began before the watch, or with it. None for a new one. */
+  readonly first: Promise<Detail> | undefined;
   readonly effects: ConversationEffects | undefined;
   /** Whether the view was kept from an earlier watch, which may have missed the end of a run. */
   readonly kept: boolean;
 }
 
+/** Whether an error says the person can't have the conversation, whatever they could before. */
+const isLost = (error: unknown): boolean =>
+  hasCode(error, "forbidden") || hasCode(error, "not_found");
+
+/**
+ * Shows the first read of a conversation as soon as it comes, without waiting for the stream. The
+ * read that follows the stream's opening then covers what happened between the two, and reports a
+ * failure, so one here says nothing. The returned function drops the read once a newer one counts.
+ */
+function showFirst(first: Promise<Detail> | undefined, show: (detail: Detail) => void): () => void {
+  let waiting = true;
+  first?.then(
+    (detail) => {
+      if (waiting) {
+        show(detail);
+      }
+    },
+    () => undefined,
+  );
+  return () => {
+    waiting = false;
+  };
+}
+
+interface HistoryLoader {
+  /** Reads the history again. */
+  readonly load: (onRefused?: () => void) => void;
+  /** Reads it as the stream opens, still showing the first read if that comes sooner. */
+  readonly loadOnOpen: () => void;
+  readonly cancel: () => void;
+}
+
 function createHistoryLoader(
   conversation: string,
   api: ChatApi,
-  dispatch: (action: ChatAction) => void,
+  { dispatch, onLost, first }: Pick<WatchCallbacks, "dispatch" | "onLost" | "first">,
   isLive: () => boolean,
-): { load: (onRefused?: () => void) => void; cancel: () => void } {
+): HistoryLoader {
   let reading: AbortController | undefined;
-  const cancel = (): void => {
-    const prior = reading;
-    reading = undefined;
-    prior?.abort();
+  const show = (detail: Detail): void => {
+    dispatch({ type: "loaded", conversation, detail });
   };
-  const load = (onRefused?: () => void): void => {
+  const dropFirst = showFirst(first, show);
+  const loadOnOpen = (onRefused?: () => void): void => {
     if (!isLive()) {
       return;
     }
-    cancel();
+    // Only the newest read's history or error counts.
+    reading?.abort();
     const current = new AbortController();
     reading = current;
-    const finished = (): boolean => {
-      // A transport that completes after cancellation must also leave the newer history alone.
-      if (reading !== current) {
-        return false;
+    const finish = (settle: () => void): void => {
+      if (reading === current) {
+        reading = undefined;
+        dropFirst();
+        settle();
       }
-      reading = undefined;
-      return true;
     };
     void api.get(conversation, current.signal).then(
       (detail) => {
-        if (finished()) {
-          dispatch({ type: "loaded", conversation, detail });
-        }
+        finish(() => {
+          show(detail);
+        });
       },
       (error: unknown) => {
-        if (finished()) {
+        finish(() => {
           if (hasCode(error, "forbidden")) {
             onRefused?.();
           }
+          if (isLost(error)) {
+            onLost();
+          }
           dispatch({ type: "failed", conversation, message: errorMessage(error) });
-        }
+        });
       },
     );
   };
-  return { load, cancel };
+  return {
+    load: (onRefused) => {
+      dropFirst();
+      loadOnOpen(onRefused);
+    },
+    loadOnOpen,
+    cancel: () => {
+      dropFirst();
+      const prior = reading;
+      reading = undefined;
+      prior?.abort();
+    },
+  };
 }
 
 export function watchConversation(
@@ -84,7 +134,7 @@ export function watchConversation(
   // A new watch's first "idle" may come before the message just sent starts its run.
   let trustsIdle = kept;
   let opened = false;
-  const { load, cancel } = createHistoryLoader(conversation, api, callbacks.dispatch, () => live);
+  const history = createHistoryLoader(conversation, api, callbacks, () => live);
   const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
     onOpen: () => {
       if (!live) {
@@ -93,12 +143,12 @@ export function watchConversation(
       trustsIdle ||= opened;
       opened = true;
       callbacks.dispatch({ type: "connection", connected: true });
-      load();
+      history.loadOnOpen();
       callbacks.onOpen();
     },
     onDrop: () => {
       callbacks.dispatch({ type: "connection", connected: false });
-      load(() => {
+      history.load(() => {
         stream.stop();
       });
     },
@@ -113,7 +163,7 @@ export function watchConversation(
       callbacks.dispatch({ type: "event", event });
       effects?.onEvent(event);
       if (event.type === "run_end" || event.type === "dipper") {
-        load();
+        history.load();
         callbacks.onRunEnd();
       }
     },
@@ -121,12 +171,12 @@ export function watchConversation(
   return {
     id: conversation,
     load: () => {
-      load();
+      history.load();
     },
     reconnect: stream.reconnect,
     stop: () => {
       live = false;
-      cancel();
+      history.cancel();
       stream.stop();
       effects?.stop();
     },

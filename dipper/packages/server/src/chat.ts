@@ -93,7 +93,7 @@ function conversationRoutes(router: Router, run: Run): void {
   );
   router.get(
     "/api/chat/conversations/:id",
-    run((request) => ["conversation.get", one(request)]),
+    run((request) => ["conversation.get", { ...one(request), quoted_rows: true }]),
   );
   router.patch(
     "/api/chat/conversations/:id",
@@ -140,7 +140,9 @@ function eventRoutes(router: Router, run: Run, options: ChatOptions): void {
   );
   router.get(
     "/api/chat/conversations/:id/events",
-    run((request) => ["conversation.get", one(request)], sendEvents(options)),
+    // The watch itself refuses a conversation that isn't the person's. Reading the whole of one
+    // first would hold up the page, which asks for its history at the same time.
+    run(() => ["conversation.options", {}], sendEvents(options)),
   );
 }
 
@@ -287,7 +289,7 @@ const sendImage: Reply = (image, { request, response }) => {
  */
 function sendEvents({ agent, shutdown }: ChatOptions): Reply {
   return async (_result, { request, response, context }) => {
-    // conversation.get answered, so there is an agent and the conversation is this person's.
+    // conversation.options answered, so there is an agent, and the person may chat.
     if (agent === undefined) {
       return;
     }

@@ -260,7 +260,8 @@ What this says:
   [the path to a tile](#a-tile-on-a-page) and its [component kind](src/client/components/kinds/index.ts).
 - **Follow a conversation** from [chat-session.ts](src/client/chat/chat-session.ts), which
   selects the conversation and coordinates the first send. [watchConversation](src/client/chat/conversation-watch.ts)
-  watches events and refreshes history. [chat-api.ts](src/client/chat/chat-api.ts) uses
+  reads the history, watches events, and refreshes it. [kept-conversations.ts](src/client/chat/kept-conversations.ts)
+  keeps the ones already read, so they show at once while they are read again. [chat-api.ts](src/client/chat/chat-api.ts) uses
   `callRoute` and `watchRoute` in [api.ts](src/client/api.ts) to reach the
   [chat routes](../server/src/chat.ts).
 - **Trace a request on the server** in the [server map](../server/ARCHITECTURE.md).

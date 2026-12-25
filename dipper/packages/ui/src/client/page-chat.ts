@@ -60,6 +60,8 @@ export interface PageChat {
   readonly ask: (message: Message) => void;
   /** Opens the panel on this conversation. */
   readonly open: (id: string) => void;
+  /** Reads a conversation the person points at, so it opens at once. */
+  readonly readAhead?: (id: string) => void;
   /** Opens the panel with the selection in the ask box, to ask about it. Does not send. */
   readonly askAbout?: (selection: ChatSelection) => void;
 }

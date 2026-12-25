@@ -22,6 +22,7 @@ import type {
 } from "./chat-controller.ts";
 import {
   chatReducer,
+  detailOf,
   EMPTY_VIEW,
   type ChatAction,
   type ChatView,
@@ -33,6 +34,7 @@ import {
   type ConversationEffects,
   type ConversationWatch,
 } from "./conversation-watch.ts";
+import { KeptConversations } from "./kept-conversations.ts";
 
 const OPEN_WAIT_MS = 5_000;
 
@@ -169,6 +171,7 @@ export class ChatSession {
   private readonly host: ChatHost;
   private readonly listeners = new Set<() => void>();
   private readonly openings = new Map<string, PromiseWithResolvers<undefined>>();
+  private readonly kept: KeptConversations;
 
   private view: ChatView = EMPTY_VIEW;
   private connected = false;
@@ -192,6 +195,7 @@ export class ChatSession {
     this.api = api;
     this.refreshConversations = refreshConversations;
     this.host = host;
+    this.kept = new KeptConversations(api.get);
     this.snapshot = this.buildSnapshot();
   }
 
@@ -220,6 +224,7 @@ export class ChatSession {
     }
     this.connected = false;
     this.selectionToken = {};
+    this.kept.stop();
     if (this.cancelFirstSend()) {
       this.view = chatReducer(this.view, { type: "first_settled", cancelled: true });
     }
@@ -317,7 +322,18 @@ export class ChatSession {
   };
 
   readonly select = (id: string): void => {
-    this.resetConversation(id);
+    if (id === this.view.conversation) {
+      this.readCurrent();
+    } else {
+      this.resetConversation(id);
+    }
+  };
+
+  /** Reads a conversation the person is about to open, such as one they point at in a list. */
+  readonly readAhead = (id: string): void => {
+    if (this.connected && id !== this.view.conversation) {
+      this.kept.readSoon(id);
+    }
   };
 
   readonly startNew = (): void => {
@@ -330,6 +346,7 @@ export class ChatSession {
     if (id === this.view.conversation) {
       this.resetConversation(undefined);
     }
+    this.kept.forget(id);
     this.refreshConversations();
   };
 
@@ -525,6 +542,13 @@ export class ChatSession {
       onOpen: () => {
         this.openings.get(target)?.resolve(undefined);
       },
+      onLost: () => {
+        this.kept.forget(target);
+        const detail = { history: [], questions: [] };
+        this.dispatch({ type: "loaded", conversation: target, detail });
+      },
+      // A conversation its first message is only now making has nothing to read.
+      first: this.view.starting === true ? undefined : this.kept.read(target),
       effects: this.host.watch?.(),
       kept,
     });
@@ -639,7 +663,16 @@ export class ChatSession {
   private resetConversation(id: string | undefined): void {
     this.selectionToken = {};
     this.stopFirstSend();
-    this.dispatch({ type: "reset", conversation: id });
+    const { conversation } = this.view;
+    const detail = detailOf(this.view);
+    if (conversation !== undefined && detail !== undefined) {
+      this.kept.keep(conversation, detail);
+    }
+    this.dispatch({
+      type: "reset",
+      conversation: id,
+      kept: id === undefined ? undefined : this.kept.get(id),
+    });
   }
 
   private isHeld(name: SettingName): boolean {

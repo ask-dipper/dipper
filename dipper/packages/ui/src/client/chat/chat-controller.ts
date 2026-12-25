@@ -93,6 +93,8 @@ export interface ChatController {
    */
   readonly retry: (() => void) | undefined;
   readonly select: (id: string) => void;
+  /** Reads a conversation ahead, as the person points at it, so it opens at once. */
+  readonly readAhead: (id: string) => void;
   readonly startNew: () => void;
   readonly remove: (id: string) => Promise<void>;
 }
