@@ -45,7 +45,7 @@ function Context({ value, change }: Settings): ReactNode {
           {cards.map(({ id, title }) => (
             <label
               key={id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] wrap-anywhere hover:bg-hover"
+              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-label wrap-anywhere hover:bg-hover"
             >
               <input
                 type="checkbox"
@@ -63,7 +63,7 @@ function Context({ value, change }: Settings): ReactNode {
           ))}
         </div>
       ) : null}
-      <label className="mt-1 flex items-center gap-2.5 text-[13px]">
+      <label className="mt-1 flex items-center gap-2.5 text-label">
         <input
           type="checkbox"
           checked={value.screenshots ?? false}
@@ -114,7 +114,7 @@ function Filter({
           <InputControl name={name} input={input} value={fixed[name]} onChange={set} />
         </div>
       )}
-      <p className="text-xs text-fg-2">
+      <p className="text-caption text-fg-2">
         {follows
           ? "The summary changes with this app filter."
           : "The summary keeps this value when the app filter changes."}
@@ -210,7 +210,7 @@ export function SummaryForm(props: Props): ReactNode {
     <fieldset
       ref={form}
       disabled={saving}
-      className="flex min-w-0 flex-col gap-4 text-sm [&_input[type=checkbox]]:size-4 [&_input]:shrink-0 [&_input]:accent-(--theme-accent)"
+      className="flex min-w-0 flex-col gap-4 text-body [&_input[type=checkbox]]:size-4 [&_input]:shrink-0 [&_input]:accent-(--theme-accent)"
     >
       <Instructions {...settings} />
       <Context {...settings} />

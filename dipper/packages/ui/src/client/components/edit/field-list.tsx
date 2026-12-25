@@ -46,7 +46,7 @@ export function FieldList({ component, fields, result, edit }: FieldListProps): 
         const shown = shownName(component, field);
         const opened = open === field.name;
         return (
-          <li key={field.name} className={cn("rounded-lg", opened && "bg-hover/60")}>
+          <li key={field.name} className={cn("rounded-control", opened && "bg-hover/60")}>
             <FieldRow
               shown={shown}
               kind={kindOf(component, field)}
@@ -87,14 +87,14 @@ function FieldRow({ shown, kind, summary, opened, onToggle }: FieldRowProps): Re
     <button
       type="button"
       aria-expanded={opened}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-hover/60"
+      className="flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left text-body hover:bg-hover/60"
       onClick={onToggle}
     >
       <span className="grid size-6 shrink-0 place-items-center rounded-md bg-hover text-fg-2">
         <Mark aria-hidden className="size-3.5" />
       </span>
       <span className={cn("min-w-0 flex-1 truncate", opened && "font-medium")}>{shown}</span>
-      {summary === "" ? null : <span className="shrink-0 text-xs text-fg-2">{summary}</span>}
+      {summary === "" ? null : <span className="shrink-0 text-caption text-fg-2">{summary}</span>}
       <Chevron aria-hidden className="size-3.5 shrink-0 text-fg-2" />
     </button>
   );

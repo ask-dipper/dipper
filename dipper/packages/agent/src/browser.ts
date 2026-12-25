@@ -48,8 +48,6 @@ export {
   SavedQuery,
   Script,
   ShownAnswer,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "@dipper/core/browser";

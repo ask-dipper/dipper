@@ -213,7 +213,7 @@ function Operator({
   return (
     <Choice
       label="Filter operator"
-      className="h-7 min-h-7 max-w-full rounded-chip border-transparent bg-hover px-2.5 text-[13px] font-medium"
+      className="h-7 min-h-7 max-w-full rounded-chip border-transparent bg-hover px-2.5 text-label font-medium"
       value={current.op === "saved" ? first.op : current.op}
       options={list.map(({ op, label }) => ({
         label,
@@ -290,7 +290,7 @@ function Header({ state, input, label }: { state: State; input: Input; label: st
   const { gear, toggle, next, locked, current, change, edit } = state;
   return (
     <header className="flex min-h-6 items-center gap-2">
-      <h2 className="min-w-0 truncate text-sm font-semibold" title={next.label || label}>
+      <h2 className="min-w-0 truncate text-body font-semibold" title={next.label || label}>
         {next.label || label}
       </h2>
       {!gear && !locked ? (
@@ -365,7 +365,7 @@ function Footer({
       {!locked && !gear ? (
         <div className="-ml-1.5 flex items-center text-fg-2">
           {resettable ? (
-            <Button variant="ghost" size="sm" className="px-1.5 text-xs" onClick={state.reset}>
+            <Button variant="ghost" size="sm" className="px-1.5 text-caption" onClick={state.reset}>
               Reset to default
             </Button>
           ) : null}
@@ -373,7 +373,7 @@ function Footer({
             <Button
               variant="ghost"
               size="sm"
-              className="px-1.5 text-xs"
+              className="px-1.5 text-caption"
               onClick={() => {
                 change(form(null));
               }}
@@ -384,10 +384,10 @@ function Footer({
         </div>
       ) : null}
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="sm" className="px-2 text-[13px]" onClick={close}>
+        <Button variant="ghost" size="sm" className="px-2 text-label" onClick={close}>
           Cancel
         </Button>
-        <Button size="sm" className="text-[13px]" disabled={invalid} onClick={apply}>
+        <Button size="sm" className="text-label" disabled={invalid} onClick={apply}>
           Apply
         </Button>
       </div>

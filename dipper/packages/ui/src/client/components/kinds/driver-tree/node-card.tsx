@@ -94,7 +94,7 @@ function ChangeBadge({ node }: { readonly node: ResolvedDriverNode }): ReactNode
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-xs font-semibold tabular-nums",
+        "inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-caption font-semibold tabular-nums",
         TONE_CLASS[node.sentiment],
       )}
     >
@@ -133,7 +133,7 @@ function BranchToggle({
         "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums outline-none transition-opacity duration-150 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
         isExpanded
           ? "size-6 border-border text-fg-3 opacity-0 shadow-card group-hover/node:opacity-100 hover:bg-hover hover:text-foreground"
-          : "h-5 min-w-6 border-line-strong px-1.5 text-xs font-semibold text-fg-2 opacity-100 shadow-card hover:bg-hover hover:text-foreground",
+          : "h-5 min-w-6 border-line-strong px-1.5 text-caption font-semibold text-fg-2 opacity-100 shadow-card hover:bg-hover hover:text-foreground",
       )}
     >
       {isExpanded ? (
@@ -156,16 +156,16 @@ function NonReadyBody({
   if (node.status === "loading") {
     return (
       <div className="flex h-full flex-col justify-between">
-        <span className="truncate text-[13px] font-medium text-fg-2">{title}</span>
-        <div className="h-6 w-24 animate-pulse rounded bg-sunken motion-reduce:animate-none" />
+        <span className="truncate text-label font-medium text-fg-2">{title}</span>
+        <div className="h-6 w-24 animate-pulse rounded-chip bg-sunken motion-reduce:animate-none" />
       </div>
     );
   }
   if (node.errorCode === "restricted") {
     return (
       <div className="flex h-full flex-col justify-between">
-        <span className="truncate text-[13px] font-medium text-fg-2">{title}</span>
-        <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-fg-3">
+        <span className="truncate text-label font-medium text-fg-2">{title}</span>
+        <div className="flex items-center gap-1.5 text-caption font-medium text-fg-3">
           <LockIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <span>Restricted</span>
         </div>
@@ -175,18 +175,18 @@ function NonReadyBody({
   return (
     <div className="flex h-full flex-col justify-between gap-1">
       <div className="flex items-start justify-between gap-2">
-        <span className="truncate text-[13px] font-medium text-fg-2">{title}</span>
+        <span className="truncate text-label font-medium text-fg-2">{title}</span>
         <button
           type="button"
           data-node-interactive="true"
           onClick={onRetry}
-          className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex shrink-0 items-center gap-1 rounded-chip px-1.5 py-0.5 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <RotateCwIcon className="size-3" aria-hidden="true" />
           Retry
         </button>
       </div>
-      <p className="line-clamp-2 text-xs leading-snug text-bad">
+      <p className="line-clamp-2 text-caption leading-snug text-bad">
         {node.errorMessage ?? "Couldn’t load branch."}
       </p>
     </div>
@@ -208,13 +208,13 @@ function NodeTitleButton({
       onClick={() => {
         onSelectNode(node.id);
       }}
-      className="min-w-0 flex-1 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="min-w-0 flex-1 cursor-pointer rounded-chip text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       <div className="flex items-center gap-1.5">
         {node.node.sign === "subtract" ? (
           <span
             title="Subtracted from parent"
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-sunken text-fg-2"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-mark bg-sunken text-fg-2"
           >
             <MinusIcon className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
           </span>
@@ -222,7 +222,7 @@ function NodeTitleButton({
         <span
           title={title}
           className={cn(
-            "text-[13px] leading-snug font-medium text-fg-2 group-hover/node:text-foreground",
+            "text-label leading-snug font-medium text-fg-2 group-hover/node:text-foreground",
             // The title and subtitle share two lines: a title alone may take both.
             node.node.subtitle === undefined ? "line-clamp-2" : "truncate",
           )}
@@ -231,7 +231,10 @@ function NodeTitleButton({
         </span>
       </div>
       {node.node.subtitle !== undefined ? (
-        <p title={node.node.subtitle} className="mt-0.5 truncate text-xs leading-tight text-fg-3">
+        <p
+          title={node.node.subtitle}
+          className="mt-0.5 truncate text-caption leading-tight text-fg-3"
+        >
           {node.node.subtitle}
         </p>
       ) : null}
@@ -279,7 +282,7 @@ function PriorLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
     <div className="pt-0.5">
       <span
         title={shortened ? say(prior.exact ?? prior.text, delta?.exact) : undefined}
-        className="block truncate text-xs text-fg-3 tabular-nums"
+        className="block truncate text-caption text-fg-3 tabular-nums"
       >
         {say(prior.text, delta?.text)}
       </span>
@@ -303,7 +306,7 @@ function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
       </span>
       <span
         className={cn(
-          "shrink-0 text-xs tabular-nums",
+          "shrink-0 text-caption tabular-nums",
           impact.emphasized ? "font-semibold" : "font-medium",
           TONE_TEXT[impact.sentiment],
         )}
@@ -343,7 +346,7 @@ function ReadyCardBody(props: CardContentProps): ReactNode {
           text={displayValue}
           baseSize={20}
           title={amount?.exact}
-          className="flex-1 text-[20px] leading-none font-bold tracking-tight text-foreground tabular-nums"
+          className="flex-1 text-headline leading-none font-bold tracking-tight text-foreground tabular-nums"
         >
           {displayValue}
         </FitValue>
@@ -369,7 +372,7 @@ function ActiveSplitBadge({
     <div
       data-export-hidden="true"
       data-node-interactive="true"
-      className="absolute -bottom-2.5 left-3 z-10 inline-flex h-5 max-w-[calc(100%-24px)] items-center gap-1 rounded-full border border-line-strong bg-card px-2 text-xs font-medium text-fg-2 shadow-card"
+      className="absolute -bottom-2.5 left-3 z-10 inline-flex h-5 max-w-[calc(100%-24px)] items-center gap-1 rounded-full border border-line-strong bg-card px-2 text-caption font-medium text-fg-2 shadow-card"
     >
       <span className="truncate">{`Split: ${dimensionTitle}`}</span>
       <button

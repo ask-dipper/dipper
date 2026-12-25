@@ -39,7 +39,7 @@ function OpenMenu({ app, pinned }: { app: MenuApp; pinned: boolean | undefined }
   return (
     <AppMenuProvider api={sampleApi()}>
       <div className="flex h-96 items-start gap-1 p-4">
-        <span className="px-1 text-base font-semibold tracking-tight">{app.title}</span>
+        <span className="px-1 text-lead font-semibold tracking-tight">{app.title}</span>
         <DropdownMenu defaultOpen>
           <DropdownMenuTrigger
             aria-label={`Settings for ${app.title}`}

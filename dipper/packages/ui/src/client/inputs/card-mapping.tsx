@@ -80,7 +80,7 @@ export function MappingBar({ mapping }: { mapping: Mapping }): ReactNode {
     <div
       role="toolbar"
       aria-label="Filter cards"
-      className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
+      className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-label"
     >
       <Button
         size="sm"
@@ -126,7 +126,7 @@ function Source({ row, title, mapping }: { row: Target; title: string; mapping: 
           <LockIcon aria-label="Protected" className="size-3.5 shrink-0 text-fg-3" />
           {fieldTitle(row)}
         </p>
-        <p className="text-xs text-fg-2">{row.reason}</p>
+        <p className="text-caption text-fg-2">{row.reason}</p>
       </div>
     );
   }
@@ -205,15 +205,15 @@ function Connections({
   const connected = rows.filter((row) => row.connected);
   return (
     <div className="absolute inset-0 flex flex-col overflow-auto">
-      <div className="m-auto w-full max-w-xs space-y-2 rounded-control bg-card p-2 text-[13px] wrap-anywhere">
+      <div className="m-auto w-full max-w-xs space-y-2 rounded-control bg-card p-2 text-label wrap-anywhere">
         {connected.length > 0 && connected.length < rows.length ? (
-          <p className="text-xs text-warning">
+          <p className="text-caption text-warning">
             Only via {connected.map((t) => t.source).join(", ")}
           </p>
         ) : null}
         {rows.map((row) => (
           <div key={row.source} className="space-y-1">
-            {rows.length > 1 ? <p className="text-xs text-fg-3">{row.source}</p> : null}
+            {rows.length > 1 ? <p className="text-caption text-fg-3">{row.source}</p> : null}
             <Source title={title} row={row} mapping={mapping} />
           </div>
         ))}

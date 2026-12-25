@@ -65,7 +65,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - For data stack changes, run relevant offline and synthetic stack tests. Report coverage and gaps in the pull request. Live `pnpm e2e` is not a Dipper merge requirement;
   run it only on an approved machine when needed and attach its report ([docs/end-to-end-check.md](docs/end-to-end-check.md)). *(advice)*
 - Name a test that needs the local stack `*.stack.test.ts`. `pnpm check` skips it, and `pnpm test:stack` starts the stack and runs it: run it after
-  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. No CI job runs it on its own. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
+  changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers. CI runs it on `main` after a merge. *(check: `scripts/checks/run-tests.ts`, `bunfig.toml`)*
 
 ## Secrets, data, and git
 

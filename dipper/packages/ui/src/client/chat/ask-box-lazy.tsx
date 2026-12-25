@@ -14,17 +14,16 @@ function PendingAskBox({
   placeholder,
   context,
   model,
-  thinking,
 }: ComponentProps<typeof LoadedAskBox>): ReactNode {
-  const withToolbar = model !== undefined || thinking !== undefined;
+  const withToolbar = model !== undefined;
   return (
     <div
       aria-busy="true"
-      className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card"
+      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card"
     >
       {context}
       <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
-        <p className="my-2 min-h-5 min-w-0 flex-1 self-center truncate text-[14px] leading-5 text-fg-3">
+        <p className="my-2 min-h-5 min-w-0 flex-1 self-center truncate text-body leading-5 text-fg-3">
           {placeholder}
         </p>
         <div className={cn("size-9 shrink-0", withToolbar ? "mt-1" : "")} />

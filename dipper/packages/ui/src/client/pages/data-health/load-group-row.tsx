@@ -77,7 +77,7 @@ export function GroupRow({ group, open, toggle, clock, columns }: GroupRowProps)
           <SourceIcon kind="library" name={connector.name} />
           <span className="min-w-0">
             <TitleWithMark title={title} mark />
-            <span className="ml-2 inline-flex items-center gap-0.5 text-[12.5px] font-normal whitespace-nowrap text-fg-3">
+            <span className="ml-2 inline-flex items-center gap-0.5 text-caption font-normal whitespace-nowrap text-fg-3">
               {loads.length} loads
               <ChevronDownIcon
                 aria-hidden
@@ -151,7 +151,7 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
   ].filter(({ words }) => words !== undefined);
   if (lines.length > 0) {
     return (
-      <span className="inline-flex items-start gap-1.5 text-[12.5px] font-medium">
+      <span className="inline-flex items-start gap-1.5 text-caption font-medium">
         {failed.length > 0 ? (
           <CircleXIcon aria-hidden className="mt-[7px] size-3.5 shrink-0 text-bad" />
         ) : null}
@@ -173,7 +173,7 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
     return <span className="text-fg-3">Not run yet</span>;
   }
   if (latest.status !== "succeeded") {
-    return <span className="text-[12.5px] font-medium text-neutral">Canceled</span>;
+    return <span className="text-caption font-medium text-neutral">Canceled</span>;
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground">

@@ -10,10 +10,9 @@ import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { imageRefs } from "../attachments/images.ts";
-import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { messageText, textBlocks } from "../content/blocks.ts";
-import { shownAfter, shownOf, type Called } from "../conversations/shown.ts";
+import { shownAfter, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
@@ -76,18 +75,6 @@ function historyOf(
     case "system":
       return [];
   }
-}
-
-/**
- * What the chat draws after the person's message for a phrase Dipper settled itself
- * (concept/agent-runtime.md#phrases): the step and the reply, as for the AI model's.
- */
-function phraseItems({ callId, command, reply, blocks }: SettledPhrase): HistoryItem[] {
-  return [
-    { type: "tool", callId, tool: command },
-    { type: "tool_result", callId, ok: true, ...shownOf({ tool: command }, blocks) },
-    { type: "agent", text: reply },
-  ];
 }
 
 /**
@@ -262,8 +249,6 @@ function readEntry(entry: EntryRecord, reading: Reading): void {
     return;
   }
   readModelEntry(entry, reading);
-  const phrase = phraseOf(entry);
-  reading.items.push(...(phrase === undefined ? [] : phraseItems(phrase)));
 }
 
 /** The item, saying so when it is the step of a write Dipper let run without asking. */

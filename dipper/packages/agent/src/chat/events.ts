@@ -14,11 +14,10 @@ import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
-import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
 import { fits, resultIn, textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
-import { shownAfter, shownOf, type Called, type Ended } from "../conversations/shown.ts";
+import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
@@ -117,24 +116,6 @@ function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
   }
   return ok ? [end, ...viewEvents(tool, blocks)] : [end];
 }
-
-/**
- * The events a phrase Dipper settled itself becomes (concept/agent-runtime.md#phrases): what the
- * chat sees when the AI model runs the command and replies, without a run of the AI model's.
- */
-function phraseEvents({ callId, command, reply, blocks }: SettledPhrase): AgentEvent[] {
-  return [
-    { type: "run_start" },
-    { type: "tool_start", callId, tool: command },
-    { type: "tool_end", callId, tool: command, ok: true, ...shownOf({ tool: command }, blocks) },
-    ...viewEvents(command, blocks),
-    { type: "text", delta: reply },
-  ];
-}
-
-/** The settled phrase a Pi event wrote, if it wrote one. */
-const settledBy = (event: PiEvent): SettledPhrase | undefined =>
-  event.type === "message_end" ? phraseOf(event.entry) : undefined;
 
 /**
  * What a change to one of the person's messages tells the chat, by the ID it was sent with: the
@@ -289,13 +270,6 @@ export async function watchConversation(
   const sources = new Map<string, Called>();
   stream.start(async (events) => {
     for (const event of events) {
-      const phrase = settledBy(event);
-      if (phrase !== undefined) {
-        phraseEvents(phrase).forEach(listener);
-        // No run of the AI model's started, so no turn limit could have cut it.
-        listener({ type: "run_end" });
-        continue;
-      }
       mapEvent(event, streamed, sources).forEach(listener);
       if (event.type === "run_end") {
         modelFailure(event, events).forEach(listener);

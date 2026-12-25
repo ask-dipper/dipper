@@ -44,12 +44,12 @@
     gap: 0.125rem;
   }
   .desk-number [data-slot="kpi-figures"] > p {
-    font-size: clamp(1.125rem, 100cqh - 3.25rem, 1.625rem);
+    font-size: clamp(var(--theme-size-title), 100cqh - 3.25rem, var(--theme-size-display));
   }
   .desk-number [data-slot="change"],
   .desk-number [data-slot="change"] > span {
     height: 1.125rem;
-    font-size: 0.75rem;
+    font-size: var(--theme-size-caption);
   }
   .desk-number [data-slot="change"]:empty {
     display: none;

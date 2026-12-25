@@ -60,7 +60,7 @@ function Protect({ area, update }: Pick<Fields, "area" | "update">) {
       />
       <div className="space-y-1">
         <Label htmlFor={`${id}-protect`}>Protect this range</Label>
-        <p className="text-xs leading-relaxed text-fg-2">
+        <p className="text-caption leading-relaxed text-fg-2">
           Review changes to these cells and the inputs they depend on. Formatting saves immediately.
         </p>
       </div>
@@ -83,7 +83,7 @@ function RangeFields({ area, update, tabs }: Fields) {
             update({ ...area, name: e.target.value });
           }}
         />
-        <p className="text-xs text-fg-2">
+        <p className="text-caption text-fg-2">
           Use letters, numbers and underscores. Start with a letter or underscore.
         </p>
       </div>
@@ -193,7 +193,7 @@ function Item({
         <button
           type="button"
           onClick={select}
-          className="min-w-0 flex-1 text-left text-sm hover:underline"
+          className="min-w-0 flex-1 text-left text-body hover:underline"
         >
           <span className="flex items-center gap-1.5 font-medium">
             {output.protected ? (
@@ -201,7 +201,7 @@ function Item({
             ) : null}
             <span className="truncate">{output.name}</span>
           </span>
-          <span className="text-xs text-fg-2">{label}</span>
+          <span className="text-caption text-fg-2">{label}</span>
         </button>
         {edit ? (
           <Button size="icon" variant="ghost" aria-label={`Edit ${output.name}`} onClick={edit}>
@@ -290,7 +290,7 @@ export function Ranges({ selection, tabs, outputs, editor, change }: RangeProps)
       <Popover open={open} onOpenChange={setOpen}>
         <RangeTrigger selected={selected} />
         <PopoverContent align="end" className="w-80">
-          <h2 className="mb-2 text-sm font-semibold">Named ranges</h2>
+          <h2 className="mb-2 text-body font-semibold">Named ranges</h2>
           <div className="max-h-[45dvh] overflow-auto">
             <OutputList {...{ outputs, tabs, editor, change, start, setOpen }} />
           </div>

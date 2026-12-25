@@ -44,7 +44,7 @@ const SourceEntry = Type.Object({
   tableTakes: Type.Optional(
     Type.Record(Type.String(), Type.String(), {
       description:
-        "For a source that lists its tables: each setting one table takes, with what it holds. Where a table can have its own schedule, load.cadence.set sets it.",
+        "For a source that lists its tables: each setting one table takes, with what it holds. Where a table can have its own schedule, load.schedule.apply sets it.",
     }),
   ),
   connections: Type.Optional(
@@ -135,13 +135,18 @@ export const RemovedSource = Type.Object({
   next: Type.String({ description: "What stays and what is left to do, in words." }),
 });
 
-/** What source.schedule.add returns. */
-export const AddedSchedule = Type.Object({
-  source: Type.String(),
-  connection: Type.Optional(Type.String()),
-  wrote: Type.String({ description: "The schedule added to client.yaml, as YAML." }),
+/** What source.set and source.table.set return, besides the place they changed. */
+export const SettingsChanged = Type.Object({
+  changed: Type.Array(
+    Type.Object({
+      key: Type.String(),
+      before: Type.Optional(Type.Unknown({ description: "Left out where it wasn't set." })),
+      after: Type.Optional(Type.Unknown({ description: "Left out where it was taken out." })),
+    }),
+    { description: "The settings that changed. Empty when each had its value already." },
+  ),
   load: Type.Optional(Load),
-  next: Type.String({ description: "What is left to do, in words." }),
+  next: Type.String({ description: "What the change does to the next load, in words." }),
 });
 
 /** What source.key.set returns: never the key. */
@@ -158,7 +163,7 @@ export type SourceKeyList = Static<typeof SourceKeyList>;
 export type KeyForm = Static<typeof KeyForm>;
 export type AddedSource = Static<typeof AddedSource>;
 export type RemovedSource = Static<typeof RemovedSource>;
-export type AddedSchedule = Static<typeof AddedSchedule>;
+export type SettingsChanged = Static<typeof SettingsChanged>;
 export type KeySet = Static<typeof KeySet>;
 
 /** Only a single, explicitly public text field can be shown and saved as part of a host. */

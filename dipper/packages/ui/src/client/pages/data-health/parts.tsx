@@ -26,8 +26,8 @@ export function HealthCard({ title, about, aside, children }: HealthCardProps): 
     <section aria-label={title} className={cn(CARD, "flex flex-col gap-4 px-6 py-5")}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-[18px] font-semibold text-foreground">{title}</h2>
-          <p className="text-[13px] text-fg-3">{about}</p>
+          <h2 className="text-title font-semibold text-foreground">{title}</h2>
+          <p className="text-label text-fg-3">{about}</p>
         </div>
         {aside}
       </header>
@@ -38,7 +38,7 @@ export function HealthCard({ title, about, aside, children }: HealthCardProps): 
 
 /** One quiet line in place of a table: nothing to list, or nothing connected. */
 export function Quiet({ children }: { readonly children: ReactNode }): ReactNode {
-  return <p className="py-2 text-[13.5px] text-fg-2">{children}</p>;
+  return <p className="py-2 text-body text-fg-2">{children}</p>;
 }
 
 const ROWS = ["first", "second", "third"];

@@ -127,7 +127,7 @@ export function RawTableView({ picking, table, rows, api }: RawTableViewProps): 
       bar={
         <div className="flex flex-wrap items-center gap-3">
           <ViewSwitch view={view} onView={setView} order={["rows", "columns", "lineage"]} />
-          <p className="text-[12.5px] text-fg-3">{subtitle}</p>
+          <p className="text-caption text-fg-3">{subtitle}</p>
         </div>
       }
     >

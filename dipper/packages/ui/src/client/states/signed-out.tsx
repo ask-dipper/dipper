@@ -39,7 +39,7 @@ function Prompt({ api, methods }: SignedOutPromptProps) {
         className="rounded-card bg-popover p-6 text-popover-foreground sm:max-w-sm"
       >
         <div className="flex flex-col gap-1.5">
-          <DialogTitle className="text-base">You’ve been signed out</DialogTitle>
+          <DialogTitle className="text-lead">You’ve been signed out</DialogTitle>
           <DialogDescription className="text-fg-2">
             Sign in again and you’ll come right back here, with the same filters.
           </DialogDescription>

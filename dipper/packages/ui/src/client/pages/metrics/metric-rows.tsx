@@ -39,13 +39,13 @@ const MetricRow = memo(function MetricRow(props: {
         <IconTile name={metric.icon} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-center gap-2">
-            <strong className="text-[14px] font-semibold text-foreground">{metric.title}</strong>
+            <strong className="text-body font-semibold text-foreground">{metric.title}</strong>
             {metric.unlisted === true ? <Tag>Unlisted</Tag> : null}
             {/* Another metric has the title, so the area tells the two apart. */}
             {metric.sharesTitleWith === undefined ? null : <Tag>{areaTitle(areaOf(metric))}</Tag>}
           </span>
           {metric.description === undefined ? null : (
-            <span className="truncate text-[12.5px] text-fg-2">{metric.description}</span>
+            <span className="truncate text-caption text-fg-2">{metric.description}</span>
           )}
         </span>
       </button>
@@ -71,10 +71,10 @@ function DraftRow(props: { row: MetricDraftRow; open: boolean; onOpen: () => voi
         <IconTile name={row.changes?.icon ?? DEFAULT_METRIC_ICON} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-center gap-2">
-            <strong className="text-[14px] font-semibold text-foreground">{row.title}</strong>
+            <strong className="text-body font-semibold text-foreground">{row.title}</strong>
             <DraftMark />
           </span>
-          <span className="truncate text-[12.5px] text-fg-2">
+          <span className="truncate text-caption text-fg-2">
             {row.changes === undefined ? "New metric" : "Changes the published metric"}
           </span>
         </span>
@@ -141,8 +141,8 @@ export function MetricRows({ byArea, scrollTo, ...props }: MetricRowsProps): Rea
           const title = areaTitle(area);
           return (
             <div key={area} className="flex flex-col gap-2">
-              {first ? <p className="text-xs font-medium text-fg-3">{section}</p> : null}
-              <h2 className="text-sm font-semibold text-fg-2">{title}</h2>
+              {first ? <p className="text-caption font-medium text-fg-3">{section}</p> : null}
+              <h2 className="text-body font-semibold text-fg-2">{title}</h2>
               <MetricList {...props} {...group} title={title} />
             </div>
           );
@@ -234,8 +234,8 @@ export function NoMatch({ query, onClear }: { query: string; onClear: () => void
   return (
     <div className={NOTICE}>
       <Bird size={48} blinks className="mb-2" />
-      <p className="text-[13px] font-medium text-fg-2">No metrics match “{query.trim()}”.</p>
-      <p className="mb-2 text-[12.5px] text-fg-3">Try another word for it, or clear the search.</p>
+      <p className="text-label font-medium text-fg-2">No metrics match “{query.trim()}”.</p>
+      <p className="mb-2 text-caption text-fg-3">Try another word for it, or clear the search.</p>
       <Button type="button" variant="outline" size="sm" onClick={onClear}>
         Clear search
       </Button>
@@ -248,8 +248,8 @@ export function NoMetrics(): ReactNode {
   return (
     <div className={NOTICE}>
       <BookOpenIcon className="mb-1 size-6 text-fg-3" aria-hidden="true" />
-      <p className="text-[13px] font-medium text-fg-2">No metrics here yet</p>
-      <p className="text-[12.5px] text-fg-3">
+      <p className="text-label font-medium text-fg-2">No metrics here yet</p>
+      <p className="text-caption text-fg-3">
         Your groups can’t query any metrics yet. Once they can, each one’s meaning shows up here.
       </p>
     </div>

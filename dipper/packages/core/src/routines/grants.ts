@@ -3,7 +3,8 @@
 // auto-allowable by accident. Never list one that destroys something, changes access, reaches outside
 // Dipper, or changes a routine. A call that can change who sees something, as changesWhoSees in
 // auto-allow.ts says, is never granted.
-import { changesWhoSees } from "../auto-allow.ts";
+import { changesWhoSees, givesOnlySchedule } from "../auto-allow.ts";
+import { presetChanges } from "../loads/calendar.ts";
 import type { RoutineGrant } from "./schema.ts";
 
 /** The concrete resource target derived from an eligible command call. */
@@ -188,6 +189,17 @@ function sourceTableAddTarget(fields: Fields): RoutineGrantTarget | undefined {
       };
 }
 
+/** One schedule's cadence or time of day. A calendar, a pause, an undo or a batch is always asked about. */
+function presetTarget(fields: Fields): RoutineGrantTarget | undefined {
+  const [change, ...others] = presetChanges(fields);
+  return change === undefined || others.length > 0
+    ? undefined
+    : {
+        target: `load:${change.load}:${change.schedule}`,
+        label: `Change how often or when load ${change.load} runs (${change.schedule})`,
+      };
+}
+
 /** Every command a routine may hold permission for, with the one thing a permission covers. */
 export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "web.read": { derive: webReadTarget, match: webReadMatches },
@@ -215,16 +227,14 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   ),
   "load.history.extend": singlePolicy("load", "load:", "Extend history for load"),
   "load.history.start": singlePolicy("load", "load:", "Load history for"),
-  "load.cadence.set": loadSchedulePolicy(
-    (load, schedule) => `Change cadence for load ${load} (${schedule})`,
-  ),
-  "load.time.set": loadSchedulePolicy(
-    (load, schedule) => `Change schedule time for load ${load} (${schedule})`,
-  ),
+  "load.schedule.apply": { derive: presetTarget },
   "source.declare": singlePolicy("load", "load:", "Declare raw tables for"),
   "source.add": sourcePolicy("Turn on source"),
   "source.table.add": { derive: sourceTableAddTarget },
-  "source.schedule.add": sourcePolicy("Add schedule for"),
+  "source.set": {
+    derive: (fields) =>
+      givesOnlySchedule(fields) ? sourcePolicy("Add schedule for").derive(fields) : undefined,
+  },
 };
 
 /** The command's policy and the call's fields, when a grant may cover this call. */

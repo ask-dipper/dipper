@@ -24,7 +24,7 @@ export function DateDivider({
   return (
     <div role="separator" className="flex items-center gap-3 py-1">
       <span className="h-px flex-1 bg-border" />
-      <span className="min-w-0 text-center text-[12px] font-medium wrap-anywhere text-fg-3 tabular-nums">
+      <span className="min-w-0 text-center text-caption font-medium wrap-anywhere text-fg-3 tabular-nums">
         {inbox !== undefined ? (
           <Link className="text-brand-strong hover:underline" href={`/inbox/${inbox}`}>
             {label}
@@ -58,7 +58,7 @@ function QuietRunRow({
           onClick={() => {
             setOpen(!open);
           }}
-          className="flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption text-fg-3 tabular-nums transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ChevronRightIcon
             aria-hidden
@@ -69,7 +69,7 @@ function QuietRunRow({
         {inbox !== undefined ? (
           <Link
             href={`/inbox/${inbox}`}
-            className="shrink-0 text-xs text-brand-strong hover:underline"
+            className="shrink-0 text-caption text-brand-strong hover:underline"
           >
             View message
           </Link>

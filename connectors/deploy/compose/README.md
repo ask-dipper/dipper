@@ -139,8 +139,8 @@ Focused checks still run only the selected package. On a developer machine
 `check` and `verify` wait in a queue (`scripts/queue.sh`), so one runs at a time
 across every checkout and Dipper's checks, and a queued command stops after 30
 minutes. The two test packages share Docker's CPUs: on four or fewer, each runs
-two workers. Transformation tests use
-one process so shared dbt builds and parsed manifests are reused across the suite.
+two workers. One file's tests stay on one worker, so shared dbt builds and
+parsed manifests are reused.
 
 Checks yield to a machine's real work, such as a client's loads and dbt
 builds on a shared host:
@@ -393,8 +393,7 @@ simultaneous CI stacks; cleanup removes that project's services and named volume
 
 The ingestion check uses one DuckDB query thread for its small offline fixtures;
 loader workers still exercise concurrent writes. This setting applies only to
-the check service, not to source runs. Transformations tests run serially to
-avoid repeating dbt imports and shared fixture builds in separate workers.
+the check service, not to source runs.
 Python dependencies compile their bytecode during image builds, so non-root
 check and run processes reuse it.
 
@@ -440,6 +439,10 @@ continue to run in their isolated containers.
 
 Startup initializes volume ownership. dbt creates its working file when needed.
 `down` retains named volumes.
+
+To copy a local database, stop its writers and readers, checkpoint it, close
+every handle and copy it to a new path. Never copy a live write-ahead log,
+overwrite another stack's file or share a dlt checkpoint between stacks.
 
 Scaffold smoke checks verify code loading, scaffold runs and the docs site, not
 business serving. Deterministic DuckDB checks run in package containers.

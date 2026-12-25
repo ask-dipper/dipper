@@ -97,7 +97,7 @@ export function settingNamed(settings: readonly Setting[], key: string): Setting
     throw new CommandError("invalid_input", `${key} holds ${listed(under)}. Name each one.`);
   }
   const own = /^(sources|pipes)(\.|$)/u.test(key)
-    ? " source.set and source.table.set change a source's settings, load.cadence.set its schedule."
+    ? " source.set and source.table.set change a source's settings, load.schedule.apply its schedule."
     : "";
   throw new CommandError(
     "not_found",

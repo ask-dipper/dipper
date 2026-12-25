@@ -56,7 +56,7 @@ function Standing({ status, keyless, reader }: StandingProps): ReactNode {
     <KeyStanding standing={status.source}>
       {aiKeyText(status, reader)}
       {status.source === "server" ? (
-        <span className="block text-[12.5px] text-fg-3">Only your host can change it</span>
+        <span className="block text-caption text-fg-3">Only your host can change it</span>
       ) : null}
     </KeyStanding>
   );

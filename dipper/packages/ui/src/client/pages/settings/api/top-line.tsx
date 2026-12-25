@@ -26,7 +26,7 @@ export function TopLine({ usage, ...props }: TopLineProps): ReactNode {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-info-bg px-5 py-3">
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
-        <p role="status" className="text-[13.5px] text-pretty">
+        <p role="status" className="text-body text-pretty">
           {step.text}
         </p>
         {settings.canSaveKeys ? null : <CannotSave />}
@@ -39,7 +39,7 @@ export function TopLine({ usage, ...props }: TopLineProps): ReactNode {
 /** Why no key can be entered, said once for the whole page. */
 function CannotSave(): ReactNode {
   return (
-    <p className="text-[13px] text-pretty text-fg-2">
+    <p className="text-label text-pretty text-fg-2">
       Keys can’t be entered here: this Dipper has no sign-in or no data folder, or you aren’t signed
       in. Whoever hosts Dipper can set them on the server.
     </p>

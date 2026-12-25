@@ -43,7 +43,7 @@ export function AlertPage({
   }
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
-      <Link href={pathOf({ page: "alerts" })} className="text-[13px] text-fg-2 hover:underline">
+      <Link href={pathOf({ page: "alerts" })} className="text-label text-fg-2 hover:underline">
         ← Alerts
       </Link>
       <Loaded load={alert}>
@@ -65,8 +65,8 @@ export function AlertPage({
       ) : null}
       <section aria-label="Runs" className={`${CARD} flex flex-col gap-3 px-6 py-5`}>
         <header className="flex flex-col gap-0.5">
-          <h2 className="text-[18px] font-semibold text-foreground">Runs</h2>
-          <p className="text-[13px] text-fg-3">
+          <h2 className="text-title font-semibold text-foreground">Runs</h2>
+          <p className="text-label text-fg-3">
             Each time the check ran, for the last 90 days, newest first.
           </p>
         </header>
@@ -81,8 +81,8 @@ export function AlertPage({
 function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[12px] font-medium text-fg-3">{label}</dt>
-      <dd className="text-[13.5px] wrap-anywhere text-foreground">{children}</dd>
+      <dt className="text-caption font-medium text-fg-3">{label}</dt>
+      <dd className="text-body wrap-anywhere text-foreground">{children}</dd>
     </div>
   );
 }
@@ -91,8 +91,8 @@ function About({ alert, clock }: { readonly alert: AlertView; readonly clock: Cl
   return (
     <section aria-label="About this alert" className={`${CARD} flex flex-col gap-5 px-6 py-5`}>
       <header className="flex flex-col gap-1">
-        <h1 className="text-[20px] font-bold tracking-tight text-foreground">{alert.name}</h1>
-        {alert.note === null ? null : <p className="text-[13.5px] text-fg-2">{alert.note}</p>}
+        <h1 className="text-headline font-bold tracking-tight text-foreground">{alert.name}</h1>
+        {alert.note === null ? null : <p className="text-body text-fg-2">{alert.note}</p>}
       </header>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
         <Fact label="State">
@@ -107,14 +107,14 @@ function About({ alert, clock }: { readonly alert: AlertView; readonly clock: Cl
       {alert.app === null ? null : (
         <Link
           href={pathOf({ page: "app", app: alert.app })}
-          className="text-[13.5px] text-brand-strong hover:underline"
+          className="text-body text-brand-strong hover:underline"
         >
           Open its app
         </Link>
       )}
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-[12px] font-medium text-fg-3">Check</h2>
-        <pre className="overflow-x-auto rounded-control bg-sunken px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap">
+        <h2 className="text-caption font-medium text-fg-3">Check</h2>
+        <pre className="overflow-x-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption whitespace-pre-wrap">
           {alert.sql}
         </pre>
       </div>
@@ -131,7 +131,7 @@ function valuesOf(row: AlertRun["row"]): string {
 
 function Runs({ runs, clock }: { readonly runs: readonly AlertRun[]; readonly clock: Clock }) {
   if (runs.length === 0) {
-    return <p className="py-2 text-[13.5px] text-fg-3">It hasn’t run yet.</p>;
+    return <p className="py-2 text-body text-fg-3">It hasn’t run yet.</p>;
   }
   return (
     <Table>

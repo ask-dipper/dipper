@@ -1,0 +1,1 @@
+- Text sizes, corners and shadows are the same everywhere: each comes from one short set of tokens. Draft cards in chat have their rounded corners back, and several lines, chips and hover colors that weren't showing now do. Custom apps and components can use the same type sizes, such as `text-label` or `var(--theme-size-label)`. Upgrade step: none.

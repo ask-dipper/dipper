@@ -234,6 +234,9 @@ importers:
       remark-validate-links:
         specifier: 13.1.0
         version: 13.1.0(supports-color@9.4.0)
+      tailwindcss:
+        specifier: 4.3.3
+        version: 4.3.3
       tsgo:
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2
@@ -636,9 +639,6 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
-      tailwind-merge:
-        specifier: 3.7.0
-        version: 3.7.0
     devDependencies:
       '@types/d3-shape':
         specifier: 3.2.0

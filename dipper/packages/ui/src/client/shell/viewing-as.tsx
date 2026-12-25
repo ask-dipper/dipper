@@ -49,7 +49,7 @@ export function ViewingAs({ session }: { readonly session: Session }): ReactNode
   return (
     <aside
       aria-label="Local development"
-      className="flex h-10 items-center justify-end gap-2 border-b bg-sunken px-4 text-xs text-fg-2"
+      className="flex h-10 items-center justify-end gap-2 border-b bg-sunken px-4 text-caption text-fg-2"
     >
       <span>Local development</span>
       <label className="flex items-center gap-2">

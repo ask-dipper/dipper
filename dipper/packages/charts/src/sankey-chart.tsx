@@ -19,8 +19,8 @@ function NodeMark({ n, color }: { n: SankeyNode; color: Props["color"] }): React
         y={n.y + n.height / 2}
         dy="0.35em"
         textAnchor={n.stage === 0 ? "end" : "start"}
-        className="fill-current text-xs"
-        stroke="var(--color-card)"
+        className="fill-current text-caption"
+        stroke="var(--theme-card)"
         strokeWidth={3}
         paintOrder="stroke"
       >
@@ -39,7 +39,7 @@ function StageHeadings({ stages, step }: { stages: readonly string[]; step: numb
           x={(i + 0.5) * step}
           y={15}
           textAnchor="middle"
-          className="fill-current text-xs font-semibold"
+          className="fill-current text-caption font-semibold"
         >
           {s}
         </text>

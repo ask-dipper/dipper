@@ -31,7 +31,7 @@ function Swatch({ name, value }: { name: string; value: string }): ReactNode {
   return (
     <div className="flex w-32 flex-col gap-1.5">
       <div className="h-14 rounded-chip border" style={{ background: value }} />
-      <code className="text-xs text-fg-2">{name}</code>
+      <code className="text-caption text-fg-2">{name}</code>
     </div>
   );
 }
@@ -39,7 +39,7 @@ function Swatch({ name, value }: { name: string; value: string }): ReactNode {
 function Group({ title, children }: { title: string; children: ReactNode }): ReactNode {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h3 className="text-body font-semibold">{title}</h3>
       <div className="flex flex-wrap gap-3">{children}</div>
     </section>
   );
@@ -77,20 +77,20 @@ export const SeriesColors: Story = {
 export const Type: Story = {
   render: () => (
     <div className="flex max-w-2xl flex-col gap-4">
-      <p className="text-3xl font-semibold">Good morning, Sam</p>
-      <p className="text-xl font-semibold">Weekly sales</p>
-      <p className="text-sm font-medium text-fg-2">Net revenue by week</p>
-      <p className="text-sm">
+      <p className="text-display font-semibold">Good morning, Sam</p>
+      <p className="text-headline font-semibold">Weekly sales</p>
+      <p className="text-body font-medium text-fg-2">Net revenue by week</p>
+      <p className="text-body">
         Body text: Net revenue was $41,200 last week, up 12% on the week before.
       </p>
-      <p className="text-xs text-fg-3">Caption: As of 6:00 AM · vs. previous period</p>
+      <p className="text-caption text-fg-3">Caption: As of 6:00 AM · vs. previous period</p>
       <div className="flex gap-10 rounded-card bg-card p-5 shadow-card">
-        <div className="flex flex-col text-3xl font-semibold tabular-nums">
+        <div className="flex flex-col text-display font-semibold tabular-nums">
           <span>$328,400</span>
           <span>$111,111</span>
           <span>$9,436</span>
         </div>
-        <p className="max-w-64 text-sm text-fg-2">
+        <p className="max-w-64 text-body text-fg-2">
           Plus Jakarta Sans with tabular figures: every digit has the same width, so numbers in a
           column line up.
         </p>
@@ -104,10 +104,13 @@ export const CornersAndShadows: Story = {
     <div className="flex flex-wrap gap-6">
       {[
         ["rounded-card shadow-card", "Card"],
-        ["rounded-control shadow-pop", "Control, with a popover's shadow"],
-        ["rounded-chip shadow-panel", "Chip, with a panel's shadow"],
+        ["rounded-control shadow-pop", "Control, as a popover lifts it"],
+        ["rounded-chip shadow-panel", "Chip, as a panel lifts it"],
       ].map(([classes, label]) => (
-        <div key={label} className={`flex size-40 items-end bg-card p-4 text-xs ${classes ?? ""}`}>
+        <div
+          key={label}
+          className={`flex size-40 items-end bg-card p-4 text-caption ${classes ?? ""}`}
+        >
           {label}
         </div>
       ))}

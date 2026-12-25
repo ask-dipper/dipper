@@ -63,7 +63,7 @@ type NameProps = Pick<PersonRowProps, "person" | "ticked" | "onTick"> & {
 function NotSignedIn({ email, onInvite }: { email: string; onInvite: (() => void) | undefined }) {
   const [sent, setSent] = useState(false);
   return (
-    <span className="flex items-center gap-2 text-[12px] font-normal text-fg-3">
+    <span className="flex items-center gap-2 text-caption font-normal text-fg-3">
       {onInvite === undefined ? "Not signed in yet" : "Invited, not signed in yet"}
       {onInvite === undefined ? null : (
         <Button
@@ -103,7 +103,7 @@ function Name({ person, note, ticked, onTick, onInvite }: NameProps): ReactNode 
       <span className="flex flex-col gap-0.5">
         {email}
         {note === undefined ? null : (
-          <span className="text-[12px] font-normal text-fg-3">{note}</span>
+          <span className="text-caption font-normal text-fg-3">{note}</span>
         )}
         {person.signedIn === false ? <NotSignedIn email={email} onInvite={onInvite} /> : null}
       </span>

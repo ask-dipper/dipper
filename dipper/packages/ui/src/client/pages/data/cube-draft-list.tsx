@@ -32,7 +32,7 @@ export function DraftList(props: {
   return (
     <ul
       aria-label="Drafts"
-      className="flex flex-col overflow-hidden rounded-panel border lg:max-h-[min(25dvh,16rem)] lg:overflow-y-auto"
+      className="flex flex-col overflow-hidden rounded-card border lg:max-h-[min(25dvh,16rem)] lg:overflow-y-auto"
     >
       {rows.map((row) => {
         const key = draftKey(row);
@@ -45,7 +45,7 @@ export function DraftList(props: {
                 onOpen(key);
               }}
               className={cn(
-                "flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13.5px] outline-none hover:bg-hover focus-visible:bg-hover",
+                "flex w-full items-center gap-3 px-3.5 py-2 text-left text-body outline-none hover:bg-hover focus-visible:bg-hover",
                 open === key && "bg-selected",
               )}
             >

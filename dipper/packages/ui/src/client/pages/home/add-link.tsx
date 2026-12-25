@@ -26,7 +26,7 @@ export function AddLink({ address }: { readonly address: string }): ReactNode {
   };
   return (
     <form
-      className="flex flex-col gap-4 border-t p-4 text-[13px]"
+      className="flex flex-col gap-4 border-t p-4 text-label"
       onSubmit={(event) => {
         event.preventDefault();
         add();

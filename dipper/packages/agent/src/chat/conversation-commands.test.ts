@@ -4,7 +4,7 @@ import { runCommand, type WebReader } from "@dipper/core";
 import { expect, it } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type, { type Static } from "typebox";
-import { ConversationDetail } from "../browser.ts";
+import { ChatStatus, ConversationDetail } from "../browser.ts";
 import { MAYA, SAM, open, Started, Sent, Waited } from "../test/conversation.ts";
 
 const said = (messages: Static<typeof Waited>["messages"]): string[] =>
@@ -139,15 +139,26 @@ it("reaches only the caller's own conversations", async () => {
   expect(await codeOf("conversation.get", { conversation })).toBe("ok");
 });
 
-it("changes one setting at a time, and checks messages and ratings", async () => {
+it("only offers approval changes, and checks messages and ratings", async () => {
   const { run, codeOf } = await open({ responses: [fauxAssistantMessage("Hi.")] });
   const { id: conversation } = await run("conversation.create", { approval: "manual" }, Started);
   expect(await codeOf("conversation.set", { conversation })).toBe("invalid_input");
+  for (const setting of [{ speed: "fast" }, { thinking: "low" }]) {
+    expect(await codeOf("conversation.create", setting)).toBe("invalid_input");
+    expect(await codeOf("conversation.set", { conversation, ...setting })).toBe("invalid_input");
+  }
+  const options = await run("conversation.options", {}, ChatStatus);
+  expect(options.approvals).toBeDefined();
+  expect(options).not.toHaveProperty("speeds");
+  expect(options).not.toHaveProperty("thinking");
   const both = { conversation, approval: "all", thinking: "low" };
   expect(await codeOf("conversation.set", both)).toBe("invalid_input");
   expect(await codeOf("conversation.set", { conversation, approval: "all" })).toBe("ok");
   const detail = await run("conversation.get", { conversation }, ConversationDetail);
   expect(detail.approval).toBe("all");
+  for (const field of ["speed", "speeds", "thinking", "thinkingLevels"]) {
+    expect(detail).not.toHaveProperty(field);
+  }
 
   expect(await codeOf("conversation.send", { conversation })).toBe("invalid_input");
   const fake = [{ mimeType: "image/png", base64: "aGVsbG8=" }];

@@ -1,7 +1,5 @@
-// How often a load's schedule runs, as load.cadence.preview and load.cadence.set describe a change
-// to it (concept/data-stack.md#changing-how-often-a-load-runs). The web app reads these too.
-import Type, { type Static } from "typebox";
-import { Load } from "./runner.ts";
+// How often a load's schedule runs (concept/data-stack.md#changing-how-often-a-load-runs). The web
+// app reads these too.
 
 /**
  * A cadence in words, such as Hourly or Every 30 minutes. Dipper Connectors lists the cadences and may add
@@ -25,6 +23,9 @@ const NAMED: Readonly<Record<string, number>> = { hourly: 60, daily: 1440, weekl
 export function intervalOf(cadence: string): number | undefined {
   return minutesBetween(cadence) ?? NAMED[cadence];
 }
+
+/** Whether the cadence starts once a day or less, and so takes a time of day. */
+export const isTimed = (cadence: string): boolean => cadence === "daily" || cadence === "weekly";
 
 /** What Dipper says of one cadence a standard-library source allows. */
 export type CadenceAdvice = "recommended" | "can_overlap";
@@ -50,40 +51,19 @@ export function cadenceAdvice(
   return at === recommended ? "recommended" : "can_overlap";
 }
 
-export const CadenceChange = Type.Object({
-  recommended: Type.Optional(
-    Type.String({ description: "The recommended cadence for a library source." }),
-  ),
-  canOverlap: Type.Optional(
-    Type.Boolean({
-      description:
-        "At this speed, runs can overlap. Warn before asking for confirmation when true.",
-    }),
-  ),
-  setting: Type.String({ description: "Where client.yaml sets it." }),
-  from: Type.String({ description: "The cadence client.yaml gives it now." }),
-  to: Type.String({ description: "The cadence it would run at." }),
-  inWords: Type.String({ description: "The change in words, such as Hourly to Daily." }),
-  allowed: Type.Array(Type.String(), {
-    description: "Every cadence it may run at, fastest first.",
-  }),
-});
-export type CadenceChange = Static<typeof CadenceChange>;
+// Match the refresh cron Dipper Connectors emits, including its per-job minute offset.
+const EXPRESSIONS: Readonly<Record<string, RegExp>> = {
+  daily: /^\d+ \d+ \* \* \*$/u,
+  weekly: /^\d+ \d+ \* \* [0-6]$/u,
+  hourly: /^\d+ \* \* \* \*$/u,
+};
 
-/** What load.cadence.set answers: the change, and the load as Dagster now has it. */
-export const CadenceSet = Type.Object({ change: CadenceChange, load: Load });
-
-/** What load.cadence.preview and load.cadence.set take. */
-export const CadenceInput = Type.Object(
-  {
-    load: Type.String({ description: "The load's name, as load.list gives it." }),
-    schedule: Type.String({
-      description: "The schedule's name, as load.list gives it. Its cadence must be set.",
-    }),
-    cadence: Type.String({
-      description: "How often it should run: one of the schedule's cadence.allowed, such as daily.",
-    }),
-  },
-  { additionalProperties: false },
-);
-export type CadenceInput = Static<typeof CadenceInput>;
+/** Whether a cron line is the one Dipper Connectors emits for the cadence. */
+export function runsAt(cadence: string, cron: string): boolean {
+  const minutes = minutesBetween(cadence);
+  const expression =
+    minutes === undefined
+      ? EXPRESSIONS[cadence]
+      : new RegExp(`^(?:\\*|\\d+-59)/${String(minutes)} \\* \\* \\* \\*$`, "u");
+  return expression?.test(cron) === true;
+}

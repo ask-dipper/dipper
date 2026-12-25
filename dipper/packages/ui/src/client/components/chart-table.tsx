@@ -12,7 +12,7 @@ interface ChartTableProps {
 export function ChartTable({ result, formats }: ChartTableProps): ReactNode {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <p role="status" className="text-sm text-fg-2">
+      <p role="status" className="text-body text-fg-2">
         This chart is too large. Showing a table instead. Narrow your filters to see the chart.
         {result.comparison === null
           ? null

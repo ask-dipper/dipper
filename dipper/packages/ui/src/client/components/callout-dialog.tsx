@@ -61,7 +61,7 @@ export function CalloutDialog({ change, on, edit, close }: CalloutDialogProps): 
           rows={3}
           maxLength={280}
           value={text}
-          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           autoFocus
           onChange={(event) => {
             setText(event.target.value);

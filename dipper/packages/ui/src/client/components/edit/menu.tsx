@@ -67,7 +67,7 @@ function placeFor(card: Element): Place {
  * touch screen, shows it on every card. Hidden, it still takes focus.
  */
 const EDIT_BUTTON =
-  "absolute -top-3 right-3 z-10 flex h-6 items-center gap-1 rounded-full border bg-card px-2 text-xs font-medium text-fg-2 shadow-card transition-opacity hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none aria-expanded:border-brand aria-expanded:text-foreground [@media(hover:hover)]:opacity-0 [*:hover>&]:opacity-100 [*:focus-within>&]:opacity-100 aria-expanded:opacity-100";
+  "absolute -top-3 right-3 z-10 flex h-6 items-center gap-1 rounded-full border bg-card px-2 text-caption font-medium text-fg-2 shadow-card transition-opacity hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none aria-expanded:border-brand aria-expanded:text-foreground [@media(hover:hover)]:opacity-0 [*:hover>&]:opacity-100 [*:focus-within>&]:opacity-100 aria-expanded:opacity-100";
 
 /** The component with this id in the app on the page. */
 function useComponent(id: string): Component | undefined {
@@ -319,7 +319,7 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
       className="absolute top-0 right-0 flex max-h-[calc(100dvh-var(--chrome,0rem)-2rem)] md:data-[summary]:max-h-[max(16rem,calc(100dvh-var(--chrome,0rem)-12rem))] w-96 flex-col gap-3 overflow-y-auto rounded-card border bg-card p-4 shadow-pop max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[70dvh] max-md:w-auto max-md:rounded-b-none"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium">
+        <p className="text-body font-medium">
           {component.type === "markdown"
             ? "Edit note"
             : component.type === "dynamic_summary"

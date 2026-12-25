@@ -1,10 +1,10 @@
 # Work
 
-One record of everything that changes something, waits, is started by a schedule, or is a step of a workflow. An ordinary query, check or draft edit isn't kept.
+One record of everything that changes something, waits, or is started by a schedule. An ordinary query, check or draft edit isn't kept.
 
 Each piece of work is a [run](../GLOSSARY.md): one task, its input, who it runs as, and where it stands. Dipper takes a run that is due, moves it one step, saves, and lets go. A wait of a week holds no connection, timer or process.
 
-Git keeps what Dipper does: apps, metrics, functions, workflows and `access.yaml`. This keeps what was done. It holds no copy of a definition and no list of people.
+Git keeps what Dipper does: apps, metrics, functions and `access.yaml`. This keeps what was done. It holds no copy of a definition and no list of people.
 
 ## A yes
 

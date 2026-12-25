@@ -65,8 +65,8 @@ function wayIn({ url, needsClient, clientId, note }: Tile): string {
   }
   return note === undefined ? "Just sign in" : "Sign in once it’s approved";
 }
-const LABEL = "flex flex-col gap-1.5 text-[13px] font-medium";
-const HINT = "text-[12px] font-normal text-fg-3";
+const LABEL = "flex flex-col gap-1.5 text-label font-medium";
+const HINT = "text-caption font-normal text-fg-3";
 
 const scopesIn = (text: string): string[] => text.split(/[\s,]+/u).filter(Boolean);
 
@@ -175,7 +175,7 @@ export function AddServer({
 }
 
 const TILE =
-  "flex cursor-pointer items-center gap-2.5 rounded-control border px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-hover has-checked:border-ring has-checked:bg-selected has-focus-visible:ring-[3px] has-focus-visible:ring-ring";
+  "flex cursor-pointer items-center gap-2.5 rounded-control border px-2.5 py-1.5 text-label font-medium transition-colors hover:bg-hover has-checked:border-ring has-checked:bg-selected has-focus-visible:ring-[3px] has-focus-visible:ring-ring";
 
 function PickServer({
   known,
@@ -235,7 +235,7 @@ function KnownFields({
   const shares = known.clientId !== undefined && clientId.trim() === known.clientId;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1 text-[13px] text-fg-2">
+      <div className="flex flex-col gap-1 text-label text-fg-2">
         <p className="wrap-anywhere">{known.url}</p>
         {known.note === undefined ? null : <p>{known.note}</p>}
         {shares ? (
@@ -266,7 +266,7 @@ function Permissions({
   return scopes.length === 0 ? null : (
     <div className={LABEL}>
       <span>Permissions to add to the consent screen</span>
-      <ul className="flex flex-col gap-1 rounded-control bg-sunken px-3 py-2 font-mono text-[12px] font-normal break-all">
+      <ul className="flex flex-col gap-1 rounded-control bg-sunken px-3 py-2 font-mono text-caption font-normal break-all">
         {scopes.map((scope) => (
           <li key={scope}>{scope}</li>
         ))}
@@ -340,7 +340,7 @@ function TextField({
         <span
           id={`${id}-hint`}
           aria-live="polite"
-          className={problem === undefined ? HINT : "text-[12px] font-normal text-destructive"}
+          className={problem === undefined ? HINT : "text-caption font-normal text-destructive"}
         >
           {said}
         </span>
@@ -360,7 +360,7 @@ function RedirectAddress({
   const [said, setSaid] = useState("");
   if (url === undefined) {
     return (
-      <p className="text-[13px] text-warning">
+      <p className="text-label text-warning">
         This Dipper has no web address for people to come back to, so nobody can sign in yet.
       </p>
     );
@@ -369,7 +369,7 @@ function RedirectAddress({
     <div className={LABEL}>
       <span>Redirect address to register with {title}</span>
       <div className="flex items-start gap-2">
-        <code className="min-w-0 grow rounded-control bg-sunken px-3 py-2 font-mono text-[12px] font-normal break-all">
+        <code className="min-w-0 grow rounded-control bg-sunken px-3 py-2 font-mono text-caption font-normal break-all">
           {url}
         </code>
         <Button
@@ -501,9 +501,9 @@ function SignInWay({
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1.5 text-[13px] font-medium">How people sign in</legend>
+      <legend className="mb-1.5 text-label font-medium">How people sign in</legend>
       {SIGN_INS.map((way) => (
-        <label key={way.value} className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+        <label key={way.value} className="flex cursor-pointer items-start gap-2.5 text-label">
           <input
             type="radio"
             name={name}

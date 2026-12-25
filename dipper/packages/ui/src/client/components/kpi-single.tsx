@@ -24,7 +24,7 @@ export function KpiSingle({ column, cell, ago }: KpiSingleProps): ReactNode {
     <div className="flex h-full flex-col justify-end gap-2">
       <p
         title={text}
-        className="line-clamp-2 text-2xl leading-tight font-bold tracking-tight break-words tabular-nums"
+        className="line-clamp-2 text-headline leading-tight font-bold tracking-tight break-words tabular-nums"
       >
         {text}
       </p>
@@ -45,7 +45,7 @@ function Ago({
 }): ReactNode {
   const now = new Date(useRefreshedAt(STEP_MS));
   const text = agoText(value, now, timezone);
-  return text === null ? null : <p className="text-xs text-fg-2">{text}</p>;
+  return text === null ? null : <p className="text-caption text-fg-2">{text}</p>;
 }
 
 /**

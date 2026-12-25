@@ -10,7 +10,7 @@ export function Dipping({
   return (
     <div
       role="status"
-      className={`flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-fg-2 ${standalone ? "min-h-dvh" : ""}`}
+      className={`flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-body text-fg-2 ${standalone ? "min-h-dvh" : ""}`}
     >
       <Bird size={64} working />
       <span>{label}</span>

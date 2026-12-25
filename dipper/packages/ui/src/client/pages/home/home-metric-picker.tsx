@@ -59,7 +59,7 @@ export function HomeMetricPicker({ api, home, onChange, title, children }: Picke
         <Button
           variant="outline"
           size="sm"
-          className="min-w-28 max-w-[19rem] shrink gap-2 text-[13px]"
+          className="min-w-28 max-w-[19rem] shrink gap-2 text-label"
           title={title}
         >
           {children}
@@ -74,7 +74,7 @@ export function HomeMetricPicker({ api, home, onChange, title, children }: Picke
           sideOffset={12}
           className="w-84 max-w-[calc(100vw-1rem)] p-0"
         >
-          <div className="border-b px-4 py-3 text-[12.5px] text-fg-2">
+          <div className="border-b px-4 py-3 text-caption text-fg-2">
             <p>{title}</p>
             {ignored.length > 0 ? <p>These dates don’t affect {listed(ignored)}.</p> : null}
           </div>
@@ -132,7 +132,7 @@ function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
           {({ metrics }) => <Areas metrics={metrics} picked={kept} onToggle={toggle} />}
         </Loaded>
       </div>
-      <Problem text={problem} className="px-4 pb-2 text-[12.5px] text-bad" />
+      <Problem text={problem} className="px-4 pb-2 text-caption text-bad" />
       <Footer
         count={kept.length}
         busy={busy}
@@ -155,8 +155,8 @@ function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
 function Heading(): ReactNode {
   return (
     <div className="border-b px-4 py-3">
-      <h2 className="text-sm font-semibold">Choose up to {HOME_METRICS} metrics</h2>
-      <p className="mt-1 text-[12.5px] text-fg-2">
+      <h2 className="text-body font-semibold">Choose up to {HOME_METRICS} metrics</h2>
+      <p className="mt-1 text-caption text-fg-2">
         Each shows the days you pick against the same length of time before. Only you see your
         choices.
       </p>
@@ -180,7 +180,7 @@ interface FooterProps {
 function Footer({ count, busy, canReset, canSave, onReset, onSave }: FooterProps): ReactNode {
   return (
     <div className="flex items-center gap-2 border-t px-4 py-3">
-      <p className="mr-auto text-[12.5px] text-fg-2" aria-live="polite">
+      <p className="mr-auto text-caption text-fg-2" aria-live="polite">
         {count} of {HOME_METRICS} chosen
       </p>
       <Button variant="ghost" size="sm" disabled={busy || !canReset} onClick={onReset}>
@@ -207,7 +207,7 @@ function Areas({ metrics, picked, onToggle }: AreasProps): ReactNode {
   }
   const offered = metrics.filter(canBeOnHome);
   if (offered.length === 0) {
-    return <p className="text-sm text-fg-2">No metric here can be on Home yet.</p>;
+    return <p className="text-body text-fg-2">No metric here can be on Home yet.</p>;
   }
   const full = picked.length >= HOME_METRICS;
   return (
@@ -215,7 +215,7 @@ function Areas({ metrics, picked, onToggle }: AreasProps): ReactNode {
       {areasOf(offered).map((area) => (
         // A fieldset is never narrower than its longest line unless told it may be.
         <fieldset key={area} className="flex min-w-0 flex-col gap-1">
-          <legend className="mb-1 text-[12px] font-semibold tracking-wide text-fg-3 uppercase">
+          <legend className="mb-1 text-caption font-semibold tracking-wide text-fg-3 uppercase">
             {heading(area)}
           </legend>
           {offered
@@ -261,7 +261,7 @@ function Choice({ metric, checked, disabled, onToggle }: ChoiceProps): ReactNode
       />
       <label
         htmlFor={id}
-        className="flex min-w-0 items-start gap-2 text-[13.5px] leading-5 peer-disabled:opacity-50"
+        className="flex min-w-0 items-start gap-2 text-body leading-5 peer-disabled:opacity-50"
       >
         <MetricIcon name={metric.icon} className="mt-0.5 size-4 shrink-0 text-fg-2" />
         <span className="min-w-0 wrap-anywhere">{metric.title}</span>

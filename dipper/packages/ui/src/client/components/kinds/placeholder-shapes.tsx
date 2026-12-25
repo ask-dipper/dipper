@@ -24,7 +24,7 @@ function shapeOf(id: string, count: number): number[] {
 }
 
 const HATCH = "sketch-hatch rounded-md";
-const LABEL = "truncate text-xs text-fg-2";
+const LABEL = "truncate text-caption text-fg-2";
 
 function Kpi(): ReactNode {
   return (
@@ -151,7 +151,7 @@ function Table({ wants, rows }: { wants: readonly string[]; rows: readonly strin
   const columns = wants.length === 0 ? ["", "", ""] : wants.map(memberLabel);
   const shown = rows.length === 0 ? Array.from({ length: 5 }, () => "") : rows;
   return (
-    <table className="w-full text-sm">
+    <table className="w-full text-body">
       <thead>
         <tr>
           {columns.map((name, i) => (

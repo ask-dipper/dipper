@@ -43,7 +43,7 @@ function PageLink({ href, icon: Icon, current, count, children }: PageLinkProps)
       title={children}
       className={cn(
         // A ring of its own: the browser's outline would also circle the underline below the bar.
-        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 outline-none transition-colors duration-150 hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98] [&_svg]:size-4",
+        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-2 outline-none transition-colors duration-150 hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98] [&_svg]:size-4",
         current && "text-brand-strong hover:text-brand-strong",
       )}
     >
@@ -52,7 +52,7 @@ function PageLink({ href, icon: Icon, current, count, children }: PageLinkProps)
       {count !== undefined && count > 0 ? (
         <span
           aria-label={`${String(count)} unread`}
-          className="min-w-4 rounded-full bg-brand-tint px-1 text-center text-[11px] font-semibold text-brand-strong tabular-nums @max-[20rem]/nav:absolute @max-[20rem]/nav:-right-0.5 @max-[20rem]/nav:-top-0.5"
+          className="min-w-4 rounded-full bg-brand-tint px-1 text-center text-badge font-semibold text-brand-strong tabular-nums @max-[20rem]/nav:absolute @max-[20rem]/nav:-right-0.5 @max-[20rem]/nav:-top-0.5"
         >
           {count > 99 ? "99+" : count}
         </span>
@@ -104,7 +104,7 @@ function AskButton({
       aria-keyshortcuts="Meta+J Control+J"
       title={`Ask Dipper (${chatKeys()})`}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-2 transition-colors duration-150 hover:bg-hover hover:text-foreground motion-safe:active:scale-[0.98] [&_svg]:size-4",
+        "flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-2 transition-colors duration-150 hover:bg-hover hover:text-foreground motion-safe:active:scale-[0.98] [&_svg]:size-4",
         open && "bg-brand-tint text-brand-strong hover:bg-brand-tint hover:text-brand-strong",
       )}
     >
@@ -126,7 +126,7 @@ function SearchButton({ onClick, prompt }: { onClick: () => void; prompt: string
       onClick={onClick}
       aria-keyshortcuts="Meta+K Control+K"
       title={`${prompt} (${searchKeys()})`}
-      className="flex size-8 items-center justify-center gap-2.5 rounded-full bg-sunken text-left text-[13px] text-fg-3 transition-colors hover:bg-hover lg:w-full lg:justify-start lg:px-3.5"
+      className="flex size-8 items-center justify-center gap-2.5 rounded-full bg-sunken text-left text-label text-fg-3 transition-colors hover:bg-hover lg:w-full lg:justify-start lg:px-3.5"
     >
       <SearchIcon className="size-4 shrink-0" />
       <span className="sr-only lg:not-sr-only lg:block lg:flex-1 lg:truncate">{prompt}</span>

@@ -12,7 +12,7 @@
     @apply border-border outline-ring;
   }
   body {
-    @apply bg-background font-sans text-sm text-foreground antialiased;
+    @apply bg-background font-sans text-body text-foreground antialiased;
   }
   /* The chat as a full page (chat/expand.ts): the page under it neither scrolls nor bounces. */
   html[data-chat-page] {

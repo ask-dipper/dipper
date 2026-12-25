@@ -9,7 +9,7 @@ import {
 import { ChevronDownIcon } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
-import { thinkingLabel } from "../../../chat/thinking-picker.tsx";
+import { thinkingLabel } from "./thinking-label.ts";
 import { Switch } from "../../../components/switch.tsx";
 import { useAction } from "../../../data/action.ts";
 import { reportWrote } from "../../../data/change-signal.ts";
@@ -43,13 +43,13 @@ export function ModelsSection(props: AiProps): ReactNode {
   return (
     <Section title="Models">
       {settings.pinnedModel === undefined ? null : (
-        <p className="border-b bg-info-bg px-5 py-2.5 text-[13px] text-pretty">
+        <p className="border-b bg-info-bg px-5 py-2.5 text-label text-pretty">
           The server was started with {settings.pinnedModel}, so chat uses that model. Your choice
           here counts once it’s started without one.
         </p>
       )}
       {settings.chat === "not_set_up" ? (
-        <p className="border-b px-5 py-2.5 text-[13px] text-pretty text-fg-2">
+        <p className="border-b px-5 py-2.5 text-label text-pretty text-fg-2">
           Choosing a regular model turns chat on. You can change the rest after that.
         </p>
       ) : null}
@@ -117,8 +117,8 @@ function ModelRow(props: ModelRowProps): ReactNode {
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 px-5 py-4">
       <div className="flex w-44 shrink-0 flex-col gap-0.5 pt-1.5">
-        <span className="text-[13.5px] font-medium text-foreground">{label}</span>
-        <span className="text-[12.5px] text-pretty text-fg-3">{about}</span>
+        <span className="text-body font-medium text-foreground">{label}</span>
+        <span className="text-caption text-pretty text-fg-3">{about}</span>
       </div>
       <div className="flex min-w-0 grow basis-72 flex-col gap-2">
         <ModelPicker
@@ -175,7 +175,7 @@ function Controls({ api, settings, role, busy, save }: ControlsProps): ReactNode
         <Button
           size="sm"
           variant="ghost"
-          className="ml-auto text-[13px] text-fg-2 aria-disabled:opacity-50"
+          className="ml-auto text-label text-fg-2 aria-disabled:opacity-50"
           aria-disabled={busy}
           onClick={() => {
             // This button goes away once the default is back.
@@ -222,8 +222,8 @@ function ModelButton({ label, chosen, next, provider, ...button }: ModelButtonPr
 function TwoLines({ name, children }: { name: string; children: ReactNode }): ReactNode {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-[13.5px] font-medium text-foreground">{name}</span>
-      <span className="truncate text-[12.5px] text-fg-3">{children}</span>
+      <span className="truncate text-body font-medium text-foreground">{name}</span>
+      <span className="truncate text-caption text-fg-3">{children}</span>
     </span>
   );
 }
@@ -242,7 +242,7 @@ function Chosen({
         {isDefault ? " · Dipper’s default" : null}
       </TwoLines>
       {cost === null ? null : (
-        <span className="shrink-0 text-right text-[12.5px] leading-snug text-fg-2 tabular-nums">
+        <span className="shrink-0 text-right text-caption leading-snug text-fg-2 tabular-nums">
           {`${price(cost.input)} in, ${price(cost.output)} out`}
           <span className="block text-fg-3">per million tokens</span>
         </span>
@@ -260,7 +260,7 @@ interface ThinkingProps extends Pick<AiProps, "settings"> {
 function Thinking({ role, settings, save }: ThinkingProps): ReactNode {
   const { regular, fast } = settings.thinking;
   if (settings[role].reasoning === false) {
-    return <p className="text-[12.5px] text-fg-3">This model has no thinking level</p>;
+    return <p className="text-caption text-fg-3">This model has no thinking level</p>;
   }
   const levels = LEVELS.map((level) => ({ value: level, label: thinkingLabel(level) }));
   // The level still counts for the fast model when the regular one takes none.
@@ -302,7 +302,7 @@ function TryIt({ api, chosen, disabled }: TryItProps): ReactNode {
       <Button
         size="sm"
         variant="ghost"
-        className="text-[13px] text-fg-2 aria-disabled:opacity-50"
+        className="text-label text-fg-2 aria-disabled:opacity-50"
         aria-label={`Try ${chosen.name}`}
         aria-disabled={busy}
         disabled={disabled || !chosen.ready}
@@ -318,11 +318,11 @@ function TryIt({ api, chosen, disabled }: TryItProps): ReactNode {
         {busy ? "Asking…" : "Try it"}
       </Button>
       {tested?.ok === true ? (
-        <span role="status" className="px-1 text-[12.5px] text-fg-2 tabular-nums">
+        <span role="status" className="px-1 text-caption text-fg-2 tabular-nums">
           {`Answered in ${seconds(tested.seconds)} for ${tinyUsd(tested.costUsd)}`}
         </span>
       ) : null}
-      <Problem text={failed} className="px-1 text-[12.5px]" />
+      <Problem text={failed} className="px-1 text-caption" />
     </>
   );
 }
@@ -336,10 +336,10 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
   return (
     <div className="flex items-start gap-6 px-5 py-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <label htmlFor={id} className="text-[13.5px] font-medium text-foreground">
+        <label htmlFor={id} className="text-body font-medium text-foreground">
           Send simple questions to the fast model
         </label>
-        <p id={`${id}-about`} className="text-[12.5px] text-pretty text-fg-3">
+        <p id={`${id}-about`} className="text-caption text-pretty text-fg-3">
           Jev reads a chat’s first question and picks the model. Anything complex, or in doubt,
           stays on the regular one.
         </p>
@@ -377,11 +377,11 @@ function RoutingWaits({
   const { typesafe, fast, canSaveKeys } = settings;
   if (isReady({ keyless: false, key: typesafe })) {
     return on && !fast.ready ? (
-      <p className="text-[12.5px] text-fg-2">It starts working once the fast model can answer.</p>
+      <p className="text-caption text-fg-2">It starts working once the fast model can answer.</p>
     ) : null;
   }
   return (
-    <p className="text-[12.5px] text-fg-2">
+    <p className="text-caption text-fg-2">
       {on ? "It starts working once TypeSafe has a key. " : "It needs a TypeSafe key for Jev. "}
       {canSaveKeys ? (
         <button

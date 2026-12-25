@@ -73,7 +73,7 @@ function MapHeader({
     <div className="flex min-w-0 items-center justify-between gap-2">
       {metrics.length > 1 && !table ? (
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-left text-sm font-semibold hover:text-fg-2">
+          <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-left text-body font-semibold hover:text-fg-2">
             <span className="line-clamp-2 wrap-anywhere">{main.title}</span>
             <ChevronDownIcon className="size-4 shrink-0 text-fg-3" />
           </DropdownMenuTrigger>
@@ -92,7 +92,7 @@ function MapHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="line-clamp-2 wrap-anywhere text-sm font-semibold">
+        <span className="line-clamp-2 wrap-anywhere text-body font-semibold">
           {table ? `${titles[level]} comparison` : main.title}
         </span>
       )}
@@ -102,7 +102,7 @@ function MapHeader({
           type="button"
           aria-label={table ? "Map" : "Table"}
           title={table ? "Map" : "Table"}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-2 hover:bg-hover pointer-coarse:h-10 pointer-coarse:min-w-10 pointer-coarse:justify-center"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-fg-2 hover:bg-hover pointer-coarse:h-10 pointer-coarse:min-w-10 pointer-coarse:justify-center"
           onClick={toggle}
         >
           {table ? <MapIcon className="size-4" /> : <Table2Icon className="size-4" />}
@@ -166,7 +166,7 @@ function Footer({
 }): ReactNode {
   const indexed = table ? link.fields.some((f) => f.key === "$index") : link.main.key === "$index";
   return (
-    <footer className="flex flex-wrap justify-between gap-x-2 text-xs text-fg-3">
+    <footer className="flex flex-wrap justify-between gap-x-2 text-caption text-fg-3">
       <span>
         {indexed ? "1× = average per resident across " : ""}
         {formatCount(link.metros.length)} mapped{" "}
@@ -429,7 +429,7 @@ function Geography({ view, select, card, switchable }: ReturnType<typeof useGeog
     }
   }, [state]);
   return (
-    <div className="flex items-center gap-2 text-xs font-medium">
+    <div className="flex items-center gap-2 text-caption font-medium">
       {state !== undefined ? (
         <>
           <button
@@ -451,7 +451,7 @@ function Geography({ view, select, card, switchable }: ReturnType<typeof useGeog
           <div
             role="group"
             aria-label="Geography"
-            className="inline-flex rounded-lg bg-sunken p-0.5"
+            className="inline-flex rounded-control bg-sunken p-0.5"
           >
             {(["metro", "state"] as const).map((key) => (
               <button
@@ -459,7 +459,7 @@ function Geography({ view, select, card, switchable }: ReturnType<typeof useGeog
                 key={key}
                 ref={key === "state" ? focus : undefined}
                 aria-pressed={level === key}
-                className="rounded-md px-3 py-1.5 text-fg-2 hover:text-fg aria-pressed:bg-card aria-pressed:text-fg aria-pressed:shadow-card pointer-coarse:py-2.5"
+                className="rounded-md px-3 py-1.5 text-fg-2 hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card pointer-coarse:py-2.5"
                 onClick={() => {
                   select(key);
                 }}

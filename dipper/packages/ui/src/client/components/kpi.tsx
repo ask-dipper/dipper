@@ -79,7 +79,7 @@ export function Kpi(props: KpiProps): ReactNode {
   const found = result.columns.find((c) => c.name === field);
   const column = found === undefined ? undefined : columnAsSet(found, props);
   if (column === undefined) {
-    return <p className="text-sm text-fg-2">The dataset has no {field}.</p>;
+    return <p className="text-body text-fg-2">The dataset has no {field}.</p>;
   }
   if (column.type !== "number") {
     const cell = result.current.rows[0]?.[field] ?? null;
@@ -108,13 +108,13 @@ function KpiNumber({
           text={value === null ? "–" : written(value)}
           baseSize={28}
           title={exactTitle}
-          className="text-[28px] leading-none font-bold tracking-tight tabular-nums"
+          className="text-display leading-none font-bold tracking-tight tabular-nums"
         >
           {value === null ? "–" : <CountUp id={id} value={value} written={written} />}
         </FitValue>
         {row ? <ChangeRow change={change} /> : null}
       </div>
-      {under === "" ? null : <p className="text-xs text-fg-2">{under}</p>}
+      {under === "" ? null : <p className="text-caption text-fg-2">{under}</p>}
     </div>
   );
 }

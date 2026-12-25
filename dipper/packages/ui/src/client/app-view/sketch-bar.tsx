@@ -51,7 +51,7 @@ export function placeholdersLeft(app: App): number {
 }
 
 export const BADGE =
-  "rounded-full border border-dashed border-info bg-info-bg px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-info uppercase";
+  "rounded-full border border-dashed border-info bg-info-bg px-2.5 py-0.5 text-badge font-semibold tracking-wider text-info uppercase";
 
 /** Asks Dipper to promote every ready placeholder. */
 export function PromoteAll({ onClick }: { readonly onClick: () => void }): ReactNode {
@@ -78,7 +78,7 @@ function Label({
   }
   const ready = sketchCounts(app, gaps).ready > 0;
   return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-3">
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-fg-3">
       {label.badge ? <span className={BADGE}>Sketch</span> : null}
       <span>{label.says}</span>
       <Counts app={app} gaps={gaps} />

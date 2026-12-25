@@ -4,7 +4,7 @@ This page describes sources managed through [Dipper Connectors](../../connectors
 
 ## Adding an API source
 
-Presets are built: a person turns on a source from Dipper's standard library from the chat, "add Klaviyo", say, and enters its key in the form ([below](#the-key)). They turn one off from the chat too, and remove what it loaded ([below](#turning-a-source-off)). Custom pipes are built too: a person adds a new source the library doesn't cover from the chat, "add our help desk", say. Dipper drafts the pipe, the person enters its key in a form, a job in Dipper Connectors loads a sample into a scratch schema, and the developer publishes it. It follows the path dbt models take ([data stack](data-stack.md#changing-dbt-models)), and the phases are in [sandbox](sandbox.md#phases).
+Presets are built: a person turns on a source from Dipper's standard library from the chat, "add Klaviyo", say, and enters its key in the form ([below](#the-key)). They turn one off from the chat too, and remove what it loaded ([below](#turning-a-source-off)). Custom pipes are built too: a person adds a new source the library doesn't cover from the chat, "add our help desk", say. Dipper drafts the pipe, the person enters its key in a form, a job in Dipper Connectors loads a sample into a scratch schema, and the developer publishes it. It follows the path dbt models take ([data stack](data-stack.md#changing-dbt-models)).
 
 - **Who.** Developers and the support account draft and check a pipe, as for dbt models: a loader reaches the outside world and loads raw rows, personal data included. The same people publish one to production, from the chat or the Data health page ([interface](interface.md#drafts-in-the-app)), and each asks first, since that sends a key to an outside host on a schedule. Developers enter a source's key. An admin without the developer role does none of this ([access](access.md#roles)). Not on the analyst profile ([external MCP](external-mcp.md#profiles)).
 - **Two kinds of pipe,** tried in this order ([below](#the-standard-library)): a preset from Dipper's standard library, or a custom pipe. The agent checks Dipper Connectors' `contract.json` before it drafts anything.
@@ -107,7 +107,8 @@ Some sources load the tables a person names: a BigQuery or Snowflake connection'
 - **Which data loads** changes only while nothing is loaded: a store, a project, a dataset, a table's key. New rows would otherwise mix with rows from somewhere else, so the refusal names the commands that start the source or the table over. A setting Dipper doesn't know is treated this way.
 - **What a table is** never changes: a tab's spreadsheet, its tab, and whether it keeps daily snapshots.
 - **Where history starts** only moves later here. `load.history.extend` moves it earlier and loads the days between.
-- **Refused while a run** of the source's load is queued or running. A schedule, the tables listed, and a trim's date have commands of their own.
+- **A first schedule** is added here, at any time, to a source that has none ([data stack](data-stack.md#a-loads-first-schedule)).
+- **Refused while a run** of the source's load is queued or running, except for a first schedule. Changing a schedule, the tables listed, and a trim's date have commands of their own.
 
 #### Google Sheets tabs
 

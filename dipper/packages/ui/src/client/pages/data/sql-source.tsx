@@ -42,7 +42,7 @@ function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
   return (
     <div className="my-4 overflow-hidden rounded-control border bg-sunken">
       <div className="flex min-w-0 items-center justify-between gap-3 border-b px-3 py-2">
-        <p className="min-w-0 break-all font-mono text-[12px] text-fg-2">{file}</p>
+        <p className="min-w-0 break-all font-mono text-caption text-fg-2">{file}</p>
         <Button
           type="button"
           variant="outline"
@@ -64,11 +64,11 @@ function SourceFile({ file, sql }: NonNullable<ModelSql>): ReactNode {
         </Button>
       </div>
       {status !== "" && (
-        <p role="status" className="px-3 pt-2 text-[12px] text-fg-2">
+        <p role="status" className="px-3 pt-2 text-caption text-fg-2">
           {status}
         </p>
       )}
-      <div className="flex gap-4 overflow-x-auto p-3 font-mono text-[13px] leading-relaxed">
+      <div className="flex gap-4 overflow-x-auto p-3 font-mono text-label leading-relaxed">
         <pre aria-hidden="true" className="text-right text-fg-3 select-none">
           {lines.join("\n")}
         </pre>
@@ -93,7 +93,7 @@ export function SqlSource({
     <Loaded load={source} skeleton={<TableSkeleton />} heading="Couldn’t load the SQL.">
       {(found) =>
         found === null ? (
-          <p className="py-6 text-[13px] text-fg-2">
+          <p className="py-6 text-label text-fg-2">
             {fromConnectors
               ? "Dipper Connectors manages this staging table. Its SQL isn’t in this workspace’s dbt project."
               : "This model has no SQL file in the workspace’s dbt project."}

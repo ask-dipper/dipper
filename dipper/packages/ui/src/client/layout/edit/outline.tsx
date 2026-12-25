@@ -29,7 +29,7 @@ export function SizeBadge({ size }: { readonly size: Pick<Block, "w" | "h"> }): 
   return (
     <span
       data-layout-size
-      className="pointer-events-none absolute right-3 bottom-3 z-20 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background tabular-nums shadow-card"
+      className="pointer-events-none absolute right-3 bottom-3 z-20 rounded-full bg-foreground px-2 py-0.5 text-badge font-medium text-background tabular-nums shadow-card"
     >
       {sizeLabel(size)}
     </span>

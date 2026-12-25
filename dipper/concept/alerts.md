@@ -49,7 +49,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
   ```
 
 - A check reads the dates its query names. To leave out an unfinished period, since a half-finished day looks like a drop, the date filter says `completed: true`.
-- A check backed by `builtins.stats.anomaly`, which allows for trend and weekly patterns, is not in the first version.
+- A check backed by `builtins.stats.anomaly`, which allows for trend and weekly patterns, isn't built.
 
 ## From a component
 

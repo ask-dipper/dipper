@@ -41,7 +41,7 @@ function ChoiceTrigger({
     <PopoverTrigger asChild>
       <button type="button" className={PILL} aria-label={`${label}, ${summary}`}>
         <PillName>{label}</PillName>
-        <span className="truncate text-[13px]">{summary}</span>
+        <span className="truncate text-label">{summary}</span>
         <ChevronDownIcon className="size-3" aria-hidden />
       </button>
     </PopoverTrigger>
@@ -73,7 +73,7 @@ export function MultipleChoice({
     >
       <ChoiceTrigger label={label} current={current} segments={segments} />
       <PopoverContent align="start" className="flex w-64 flex-col gap-3 p-3">
-        {segments ? <p className="text-xs text-fg-3">Match all selected segments.</p> : null}
+        {segments ? <p className="text-caption text-fg-3">Match all selected segments.</p> : null}
         <ChoiceList
           segments={segments}
           label={label}
@@ -124,7 +124,7 @@ function ChoiceList({ segments, label, loading, choices, chosen, onChange }: Lis
   return (
     <fieldset className="flex max-h-60 flex-col gap-2 overflow-y-auto">
       <legend className="sr-only">{label}</legend>
-      {loading ? <p className="text-sm text-fg-3">Loading…</p> : null}
+      {loading ? <p className="text-body text-fg-3">Loading…</p> : null}
       {choices.map((choice, index) => {
         const inputId = `${id}-${String(index)}`;
         return (

@@ -44,7 +44,7 @@ export function SummaryView({ component }: Props): ReactNode {
   if (api.summary === undefined || sources.length === 0) {
     return (
       <Frame briefing id={component.id} title={component.title ?? "Dynamic summary"}>
-        <p className="text-sm text-fg-2">
+        <p className="text-body text-fg-2">
           {sources.length === 0
             ? "There are no data cards to summarize."
             : "Open this app in Dipper to read the summary."}
@@ -183,7 +183,7 @@ function SummaryStatus({
       <span
         role="status"
         title={message}
-        className={`@max-md/briefing:sr-only text-xs ${failed ? "text-bad" : "text-fg-2"}`}
+        className={`@max-md/briefing:sr-only text-caption ${failed ? "text-bad" : "text-fg-2"}`}
       >
         {message}
       </span>
@@ -226,7 +226,7 @@ function SummaryBody({
       {failed ? <Problem text={result.problem} /> : null}
       {result.text === null ? (
         failed ? null : (
-          <p className="text-sm text-fg-2">
+          <p className="text-body text-fg-2">
             {busy ? "Reading the data…" : "No summary yet for these filters."}
           </p>
         )
@@ -234,7 +234,7 @@ function SummaryBody({
         <MarkdownText
           links={false}
           text={result.text}
-          className="h-auto shrink-0 text-base leading-7"
+          className="h-auto shrink-0 text-lead leading-7"
         />
       )}
     </div>
@@ -258,6 +258,6 @@ function FixedLabels({ component }: Props): ReactNode {
     return input === undefined ? [] : [`${inputLabel(name, input)}: ${fixedText(value)}`];
   });
   return filters.length === 0 ? null : (
-    <p className="text-xs text-fg-2">Fixed filters · {listed(filters)}</p>
+    <p className="text-caption text-fg-2">Fixed filters · {listed(filters)}</p>
   );
 }

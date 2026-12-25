@@ -68,7 +68,7 @@ function ColumnList({
   const showHeaders = groups.length > 1 || layer === "consumer";
   return (
     <section aria-label={label} className="relative z-10 flex w-[212px] shrink-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between px-1 pb-2 text-[12.5px] font-semibold text-fg-2">
+      <header className="flex shrink-0 items-center justify-between px-1 pb-2 text-caption font-semibold text-fg-2">
         <span className="inline-flex items-center gap-1.5">
           <LayerIcon layer={layer} />
           <span>{label}</span>
@@ -85,7 +85,7 @@ function ColumnList({
       >
         {groups.map(([group, items]) => (
           <div key={group} className="flex flex-col gap-1.5">
-            {showHeaders ? <p className="px-1 text-[11px] font-medium text-fg-3">{group}</p> : null}
+            {showHeaders ? <p className="px-1 text-badge font-medium text-fg-3">{group}</p> : null}
             {items.map((node) => (
               <LineageCard
                 key={node.id}
@@ -107,9 +107,9 @@ function NoMatches({
   readonly explorer: Explorer;
 }): ReactNode {
   const ghost =
-    "inline-flex h-8 items-center rounded-control px-3 text-[12.5px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring";
+    "inline-flex h-8 items-center rounded-control px-3 text-caption font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring";
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-[13px] text-fg-2">
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-label text-fg-2">
       <p>
         {scope === "connected"
           ? `Nothing connected to this item matches “${search}”.`

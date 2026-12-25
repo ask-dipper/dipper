@@ -113,7 +113,7 @@ function BoundInput({
   });
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-xs text-fg-2">{label}</span>
+      <span className="text-caption text-fg-2">{label}</span>
       <div className="relative">
         <input
           data-no-drag
@@ -126,7 +126,7 @@ function BoundInput({
         {percent ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-fg-2"
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-caption text-fg-2"
           >
             %
           </span>
@@ -220,13 +220,13 @@ function AxisRowHeader({ heading, ariaPrefix, hasEnd, onReset }: AxisRowHeaderPr
       {heading === undefined ? (
         <span />
       ) : (
-        <span className="text-xs font-medium text-fg-2">{heading}</span>
+        <span className="text-caption font-medium text-fg-2">{heading}</span>
       )}
       {hasEnd ? (
         <button
           type="button"
           aria-label={`Reset ${ariaPrefix.toLowerCase()}`}
-          className="text-xs text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
+          className="text-caption text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
           onClick={onReset}
         >
           Reset
@@ -290,7 +290,7 @@ function AxisRow({
         />
       </div>
       <Problem text={error} />
-      {scale === undefined ? null : <p className="text-xs text-fg-2">Shared scale: {scale}</p>}
+      {scale === undefined ? null : <p className="text-caption text-fg-2">Shared scale: {scale}</p>}
     </div>
   );
 }

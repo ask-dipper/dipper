@@ -91,7 +91,7 @@ interface PlanWordsProps {
 function PlanWords({ load, days, span, plan }: PlanWordsProps): ReactNode {
   if (plan.days === 0 && !plan.approximate) {
     return (
-      <p className="text-[12.5px] text-fg-2">
+      <p className="text-caption text-fg-2">
         Every day from {formatDay(span.from)} to {formatDay(span.to)} is loaded already. To load
         them again, check Load again.
       </p>
@@ -99,10 +99,10 @@ function PlanWords({ load, days, span, plan }: PlanWordsProps): ReactNode {
   }
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-[13px] font-medium text-foreground tabular-nums">
+      <p className="text-label font-medium text-foreground tabular-nums">
         Loads {sizeWords(plan)}, {counted(days.perRun, "day")} per run.
       </p>
-      <p className="text-[12.5px] text-fg-2 tabular-nums">
+      <p className="text-caption text-fg-2 tabular-nums">
         {alreadyWords(plan)}Runs wait their turn. {skipsWords(load, "while it runs")}
       </p>
     </div>
@@ -150,7 +150,7 @@ export function HistoryForm({ load, days, start, starting, close }: HistoryFormP
           }}
         />
       </div>
-      <label htmlFor={id} className="flex items-center gap-2 text-[13px] text-foreground">
+      <label htmlFor={id} className="flex items-center gap-2 text-label text-foreground">
         <Checkbox
           id={id}
           checked={reload}

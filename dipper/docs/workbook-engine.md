@@ -1,6 +1,6 @@
 # Workbook engine decision
 
-For [#351](https://github.com/ask-dipper/dipper/issues/351), use Univer 1.6.3 for the first spreadsheet editor and for recalculation in Node. Keep Dipper in charge of the client file, typed edits, access checks and publication. Use the same engine version on both sides. This decision covers the operating plan below. It does not establish Excel compatibility. An offline proof settled it before the app had spreadsheets, and has since been removed: the app's own [calculation](../packages/core/src/apps/workbook/calculate-worker.ts) and its tests replace it.
+Spreadsheet apps use Univer 1.6.3 for the editor and for recalculation in Node. Dipper stays in charge of the client file, typed edits, access checks and publication. Use the same engine version on both sides. This does not establish Excel compatibility.
 
 ## Verify the operating plan in the app
 
@@ -25,28 +25,10 @@ This checks the app, permissions, Cube and calculation engine. It leaves model i
 
 ## Practical size
 
-The removed proof measured these sizes. Each row depended on the same assumption and a cross-sheet value, and one named range covered those rows. These are medians of three fresh Node 24.22.1 processes per size on an Apple M5 with 24 GiB of memory. Open includes engine setup, initial calculation and sheet protection. Edit includes recalculating every dependent row. Peak RSS covers the whole process. The times exclude module loading, YAML parsing, browser rendering and warehouse queries.
-
-| Formula rows | Open | Edit | Peak RSS |
-| ---: | ---: | ---: | ---: |
-| 100 | 56 ms | 15 ms | 184 MiB |
-| 1,000 | 89 ms | 28 ms | 219 MiB |
-| 5,000 | 224 ms | 163 ms | 346 MiB |
-| 10,000 | 468 ms | 386 ms | 472 MiB |
-| 25,000 | 1,053 ms | 960 ms | 748 MiB |
-| 50,000 | 2,039 ms | 1,988 ms | 963 MiB |
-
-Start interactive testing at 1,000 dependent cells and include 5,000 as a stress case. At 10,000 the cost of a full recalculation is already visible. Aggregate large datasets in Cube, batch edits and measure browser responsiveness and concurrent workers before setting a product limit. The proof stopped at 50,000 rows. A deep dependency chain or a large lookup can have a different cost.
+A full recalculation of 10,000 dependent rows took about 0.4 seconds and 50,000 took 2, on an Apple M5 without the browser. Aggregate large datasets in Cube and batch edits. A deep dependency chain or a large lookup can have a different cost.
 
 ## Licensing and fallback
 
-The [versioned upstream license](https://github.com/dream-num/univer/blob/v1.6.3/LICENSE) and package manifests identify the open-source packages as Apache-2.0. The [upstream licensing guide](https://github.com/dream-num/univer/blob/v1.6.3/README.md#scope-and-licensing) distinguishes headless use of that core from separately licensed SDKs. Before shipping, include the license and applicable notices, retain attribution and mark upstream changes as required by [Apache 2.0 section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution). Review the exact shipped dependency set again.
-
-| Capability | Evidence and decision |
-| --- | --- |
-| Grid, tabs, editing and formatting | The Storybook prototype used the Apache-2.0 `@univerjs/preset-sheets-core` 1.6.3. See the [Sheets feature matrix](https://docs.univer.ai/overview/features/sheets). The Node proof checked model styles without rendering the UI. |
-| Calculation and named outputs | `@univerjs/core`, `engine-formula`, `sheets` and `sheets-formula` 1.6.3 ran the proof. The Apache-licensed [workbook API](https://github.com/dream-num/univer/blob/v1.6.3/packages/sheets/src/facade/f-workbook.ts#L886) provides defined names. No commercial name manager is required. |
-| Protection | The [worksheet permission API](https://github.com/dream-num/univer/blob/v1.6.3/packages/sheets/src/facade/permission/f-worksheet-permission.ts#L281) supplies read-only behavior. The matrix also lists range protection as open source. Dipper must decide when a protected edit needs review. |
-| Outside the evaluation | Exclude commercial pivot tables, Office conversion, hosted collaboration, revision history and AI SDK extensions. A pivoted query result can be displayed as ordinary cells. |
+The [versioned upstream license](https://github.com/dream-num/univer/blob/v1.6.3/LICENSE) and package manifests identify the open-source packages as Apache-2.0. The [upstream licensing guide](https://github.com/dream-num/univer/blob/v1.6.3/README.md#scope-and-licensing) distinguishes headless use of that core from separately licensed SDKs. Review the exact dependency set again when the engine is upgraded. Dipper uses no commercial part: no pivot tables, Office conversion, hosted collaboration, revision history or AI SDK extensions. A pivoted query result is shown as ordinary cells.
 
 If an upgrade breaks a required result, keep the last verified version and block the incompatible formula. If licensing, resource use or parity prevents shipping Univer, run the operating plan and `calculate.test.ts` against IronCalc behind the same worker. Keep the YAML and operation contract. Switch only after the alternative matches the reference results and passes its own UI and license review. Never silently mix calculation engines within one workbook.

@@ -38,7 +38,7 @@ export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
   const focusId = resolveLineageNodeId(load.value, target);
   if (focusId === undefined) {
     return (
-      <p className="py-6 text-[13px] text-fg-2">
+      <p className="py-6 text-label text-fg-2">
         This item isn’t connected in the workspace lineage yet.
       </p>
     );

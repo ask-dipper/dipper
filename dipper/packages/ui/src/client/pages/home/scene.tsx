@@ -156,7 +156,7 @@ export function ScenePicker({
           onClick={() => {
             onPick(id);
           }}
-          className="group flex flex-col gap-1 rounded-control p-1 text-[12.5px] text-fg-2 outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring aria-checked:bg-selected aria-checked:text-foreground"
+          className="group flex flex-col gap-1 rounded-control p-1 text-caption text-fg-2 outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring aria-checked:bg-selected aria-checked:text-foreground"
         >
           <Wallpaper scene={id} className="h-14 w-full overflow-hidden rounded-chip" />
           {title}

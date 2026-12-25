@@ -40,12 +40,12 @@ export function Receipt({
   const warn = ["failed", "uncertain", "changed", "stuck"].includes(state);
   return (
     <section aria-label="Request" className="grid gap-2 rounded-control bg-background px-4 py-3">
-      <p className={cn("text-[13px] font-semibold", warn ? "text-warning" : "text-fg-2")}>
+      <p className={cn("text-label font-semibold", warn ? "text-warning" : "text-fg-2")}>
         {heading}
       </p>
       <CommandDetail request={request} />
       {result !== undefined ? (
-        <p className="text-[13px] wrap-anywhere whitespace-pre-wrap">{result}</p>
+        <p className="text-label wrap-anywhere whitespace-pre-wrap">{result}</p>
       ) : null}
     </section>
   );
@@ -83,14 +83,16 @@ function CommandDetail({ request }: { readonly request: InboxRequest }) {
     ["pin.add", "pin.remove", "load.history.start"].includes(only.command) &&
     input?.startsWith(`${only.command} {`) === true;
   return (
-    <div className="min-h-0 overflow-y-auto text-[13px] wrap-anywhere text-fg-2">
+    <div className="min-h-0 overflow-y-auto text-label wrap-anywhere text-fg-2">
       <p className="whitespace-pre-wrap">
         {concise ? lines.slice(0, -1).join("\n") : request.description}
       </p>
       {concise ? (
         <details>
-          <summary className="cursor-pointer py-1 text-xs hover:text-fg">Exact command</summary>
-          <code className="text-xs whitespace-pre-wrap">{input}</code>
+          <summary className="cursor-pointer py-1 text-caption hover:text-foreground">
+            Exact command
+          </summary>
+          <code className="text-caption whitespace-pre-wrap">{input}</code>
         </details>
       ) : null}
     </div>
@@ -108,7 +110,7 @@ function ReviewChanges({
 }) {
   return (
     <>
-      <h3 className="text-[14px] font-semibold">
+      <h3 className="text-body font-semibold">
         {request.state === "changed"
           ? "The target changed. Check it again."
           : "Allow this request?"}
@@ -134,7 +136,7 @@ function ReviewChanges({
         >
           Decline
         </Button>
-        <span className="text-xs text-fg-2">
+        <span className="text-caption text-fg-2">
           Runs with your access. The requester sees the outcome.
         </span>
       </div>
@@ -176,11 +178,11 @@ function Settle({ run, item, reader, update }: SharedProps & { readonly run: str
   );
   return (
     <Panel>
-      <h3 className="text-[14px] font-semibold">Dipper was cut off. Did it run?</h3>
+      <h3 className="text-body font-semibold">Dipper was cut off. Did it run?</h3>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {choice("It ran", true)}
         {choice("It didn’t run", false)}
-        <span className="text-xs text-fg-2">Check first. The requester sees your answer.</span>
+        <span className="text-caption text-fg-2">Check first. The requester sees your answer.</span>
       </div>
       <Problem text={action.problem} />
     </Panel>

@@ -49,7 +49,7 @@ export function OpenedHub({ hub, app, page }: OpenedHubProps): ReactNode {
       {tab === undefined ? null : (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild className="rounded-lg px-2.5 py-1.5 text-[13px]">
+          <DropdownMenuItem asChild className="rounded-control px-2.5 py-1.5 text-label">
             <Link href={pathOf({ page: "app", app: tab.app })}>Open {tab.title} on its own</Link>
           </DropdownMenuItem>
         </>
@@ -80,8 +80,8 @@ function OpenTab({ hub, app, tab, page }: OpenTabProps): ReactNode {
   }
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-      <h1 className="text-xl font-semibold">No apps to show</h1>
-      <p className="text-sm text-fg-2">
+      <h1 className="text-headline font-semibold">No apps to show</h1>
+      <p className="text-body text-fg-2">
         This hub has no apps yet, or none of them are shared with you.
       </p>
     </main>

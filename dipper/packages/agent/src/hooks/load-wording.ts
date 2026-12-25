@@ -144,11 +144,6 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) => `Remove the key for ${sourceNamed(fields)}?`,
     "Dipper deletes it from Dipper Connectors' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
   ),
-  "source.schedule.add": always(
-    (fields) =>
-      `Give ${sourceNamed(fields)} a schedule, running ${cadenceOf(fields) ?? "on a schedule"}?`,
-    "Dipper adds the schedule to client.yaml as you, then Dagster loads it again. The schedule stays off until you switch it on.",
-  ),
   "source.pipe.remove": always(
     (fields) => `Unpublish the pipe ${String(fields.get("pipe"))}?`,
     "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you, then Dagster loads the client again. Its load and schedule stop. The data it loaded stays, and so does its key.",
@@ -175,16 +170,6 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) =>
       `Delete the ${rowsNamed(fields)} of ${tableNamed(fields)}, which its source has emptied? It can't be undone.`,
     "Dipper Connectors reads the source again first, and deletes nothing if it lists a row or the count changed. The table and the source's other tables stay. Reports keep the old rows until the source's next load and build succeed.",
-  ),
-  "load.cadence.set": always(
-    (fields) =>
-      `Run ${String(fields.get("load"))} ${cadenceInWords(String(fields.get("cadence"))).toLowerCase()}, on the schedule ${String(fields.get("schedule"))}?`,
-    "Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
-  ),
-  "load.time.set": always(
-    (fields) =>
-      `Start ${String(fields.get("load"))} at ${String(fields.get("at"))}, on the schedule ${String(fields.get("schedule"))}?`,
-    "The time is in the schedule's time zone. Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
   ),
 };
 

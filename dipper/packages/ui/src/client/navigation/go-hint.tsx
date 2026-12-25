@@ -18,7 +18,7 @@ interface BigKeyProps {
 function BigKey({ last, children }: BigKeyProps): ReactNode {
   const press = last ? "animate-go-press motion-reduce:animate-none" : "";
   return (
-    <kbd className={`${CAP} ${press} size-16 rounded-xl border-b-[7px] text-[28px] shadow-pop`}>
+    <kbd className={`${CAP} ${press} size-16 rounded-card border-b-[7px] text-display shadow-pop`}>
       {children}
     </kbd>
   );
@@ -27,14 +27,14 @@ function BigKey({ last, children }: BigKeyProps): ReactNode {
 /** The key still to press: an empty key with a blinking caret. */
 function EmptyKey(): ReactNode {
   return (
-    <span className="inline-flex size-16 items-center justify-center rounded-xl border-2 border-dashed border-line-strong">
+    <span className="inline-flex size-16 items-center justify-center rounded-card border-2 border-dashed border-line-strong">
       <span className="h-1/2 w-0.5 animate-go-caret rounded-full bg-brand motion-reduce:animate-none" />
     </span>
   );
 }
 
 function Plus(): ReactNode {
-  return <span className="text-2xl font-medium text-fg-3">+</span>;
+  return <span className="text-headline font-medium text-fg-3">+</span>;
 }
 
 interface GoHintProps {
@@ -45,7 +45,7 @@ interface GoHintProps {
 export function GoHint({ waiting, reach }: GoHintProps): ReactNode {
   const pressed = pressedKeys(waiting);
   return (
-    <div className="flex max-w-full animate-go-in flex-col items-center gap-5 rounded-2xl border bg-popover px-8 pt-7 pb-5 text-popover-foreground shadow-pop motion-reduce:animate-none">
+    <div className="flex max-w-full animate-go-in flex-col items-center gap-5 rounded-card border bg-popover px-8 pt-7 pb-5 text-popover-foreground shadow-pop motion-reduce:animate-none">
       <p className="flex items-center gap-2.5" aria-label={`${pressed.join(" then ")} pressed`}>
         {pressed.map((key, at) => (
           <span key={key} className="flex items-center gap-2.5">
@@ -57,8 +57,8 @@ export function GoHint({ waiting, reach }: GoHintProps): ReactNode {
       </p>
       <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
         {hintItems(waiting, reach).map(({ key, name }) => (
-          <li key={key} className="flex items-center gap-1.5 text-[13.5px] text-fg-2">
-            <kbd className={`${CAP} h-6 min-w-6 rounded-md border-b-[3px] px-1.5 text-[12px]`}>
+          <li key={key} className="flex items-center gap-1.5 text-body text-fg-2">
+            <kbd className={`${CAP} h-6 min-w-6 rounded-md border-b-[3px] px-1.5 text-caption`}>
               {key}
             </kbd>
             {name}

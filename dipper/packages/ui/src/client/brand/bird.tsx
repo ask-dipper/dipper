@@ -1,7 +1,7 @@
 // Dipper's mark (concept/interface.md, "One bird per area of the screen"): plain geometry in the
 // accent color. A head circle, a wide beak that overlaps it, an eye centered in the head, and a
-// pupil centered in the eye. It is prototypes/look-and-feel/bird/bird.svg with the colors taken
-// from the theme's tokens.
+// pupil centered in the eye. Its colors come from the theme's
+// tokens.
 //
 // While the agent works, the bird thinks and dips: it tips forward on the head's center to
 // drink, comes back, waits, and dips again, on an uneven beat so it reads as thinking and not as

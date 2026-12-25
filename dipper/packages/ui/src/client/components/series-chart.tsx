@@ -152,7 +152,7 @@ function labelSlotOf({ granularity = "", time }: ChartData): number | undefined 
 const xKindOf = (data: ChartData): XKind => (data.time ? "time" : "category");
 
 /** What a chart with no rows says in its place. */
-export const NO_DATA = <p className="text-sm text-fg-2">No data for these dates.</p>;
+export const NO_DATA = <p className="text-body text-fg-2">No data for these dates.</p>;
 
 export function SeriesChart(props: SeriesChartProps): ReactNode {
   const { kind, data, events, dates = null } = props;

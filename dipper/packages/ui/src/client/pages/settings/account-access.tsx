@@ -120,7 +120,7 @@ function AppTable({ api, rows, owners, clock }: TableProps<ConnectionInfo>): Rea
         <TableRow key={id}>
           <TableCell>
             <span className="font-medium">{app}</span>
-            {app === site ? null : <span className="block text-[12px] text-fg-3">{site}</span>}
+            {app === site ? null : <span className="block text-caption text-fg-3">{site}</span>}
           </TableCell>
           {owners ? <TableCell>{owner}</TableCell> : null}
           <TableCell>{permission(scopes)}</TableCell>
@@ -157,14 +157,14 @@ function DeviceTable({ api, rows, owners, clock }: TableProps<SessionInfo>): Rea
         <TableRow key={id}>
           <TableCell>
             <span className="font-medium">{device}</span>
-            {write ? null : <span className="block text-[12px] text-fg-3">Read only</span>}
+            {write ? null : <span className="block text-caption text-fg-3">Read only</span>}
           </TableCell>
           {owners ? <TableCell>{owner}</TableCell> : null}
           <TableCell>{dayOf(signedInAt, now, timezone)}</TableCell>
           <TableCell>{dayOf(lastUsedAt, now, timezone)}</TableCell>
           <TableCell className="text-right">
             {current ? (
-              <span className="text-[12.5px] text-fg-3">This device</span>
+              <span className="text-caption text-fg-3">This device</span>
             ) : (
               <ConfirmRemove
                 name={owners ? `${owner} on ${device}` : device}

@@ -55,9 +55,9 @@ function MenuList<T>({ label, heading, options, active, onPick }: MenuListProps<
       ref={list}
       role="listbox"
       aria-label={label}
-      className="absolute bottom-full left-0 z-20 mb-2 flex max-h-72 w-full max-w-sm flex-col overflow-x-hidden overflow-y-auto rounded-xl border bg-popover p-1 shadow-pop"
+      className="absolute bottom-full left-0 z-20 mb-2 flex max-h-72 w-full max-w-sm flex-col overflow-x-hidden overflow-y-auto rounded-card border bg-popover p-1 shadow-pop"
     >
-      <p className="px-2.5 pt-1.5 pb-1 text-[12.5px] font-medium text-fg-3">{heading}</p>
+      <p className="px-2.5 pt-1.5 pb-1 text-caption font-medium text-fg-3">{heading}</p>
       {options.map(({ key, title, description, hint, icon, value }, index) => (
         <button
           key={key}
@@ -72,24 +72,24 @@ function MenuList<T>({ label, heading, options, active, onPick }: MenuListProps<
             onPick(value);
           }}
           className={cn(
-            "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover",
+            "flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left hover:bg-hover",
             index === active && "bg-hover",
           )}
         >
           {icon}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-              <span className="min-w-0 text-[13px] font-medium wrap-anywhere text-foreground">
+              <span className="min-w-0 text-label font-medium wrap-anywhere text-foreground">
                 {title}
               </span>
               {hint === undefined ? null : (
-                <span className="max-w-full font-mono text-[12.5px] wrap-anywhere text-fg-3">
+                <span className="max-w-full font-mono text-caption wrap-anywhere text-fg-3">
                   {hint}
                 </span>
               )}
             </span>
             {description === undefined ? null : (
-              <span className="line-clamp-1 text-[12.5px] text-fg-2">{description}</span>
+              <span className="line-clamp-1 text-caption text-fg-2">{description}</span>
             )}
           </span>
         </button>

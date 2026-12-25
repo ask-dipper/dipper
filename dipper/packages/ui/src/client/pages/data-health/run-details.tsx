@@ -105,11 +105,11 @@ export function Reason({
     { followWrites: false },
   );
   if (one.state === "loading") {
-    return <p className="text-[12.5px] text-fg-3">Reading why it failed…</p>;
+    return <p className="text-caption text-fg-3">Reading why it failed…</p>;
   }
   if (one.state === "failed") {
     return (
-      <div className="rounded-chip bg-bad-bg px-2.5 py-2 text-[12.5px] text-bad">
+      <div className="rounded-chip bg-bad-bg px-2.5 py-2 text-caption text-bad">
         <p role="alert">Couldn’t read why this run failed. {one.message}</p>
         <Button type="button" size="xs" variant="outline" onClick={one.retry}>
           Try again
@@ -120,7 +120,7 @@ export function Reason({
   const reason = one.value.reason;
   return (
     <>
-      <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-[12.5px] break-words text-bad">
+      <p className="rounded-chip bg-bad-bg px-2.5 py-2 text-caption break-words text-bad">
         {reason ?? "Dagster gave no reason. Ask Dipper in the chat to read this run’s log."}
       </p>
       {children?.(one.value)}
@@ -137,7 +137,7 @@ function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: Run
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <Problem text={cancel.problem} className="text-[12.5px] text-bad" />
+      <Problem text={cancel.problem} className="text-caption text-bad" />
       <ConfirmAction
         className="flex flex-wrap items-center gap-1.5"
         size="xs"
@@ -156,7 +156,7 @@ function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: Run
           </Button>
         )}
       >
-        <span className="mr-auto text-[12.5px] text-fg-2">
+        <span className="mr-auto text-caption text-fg-2">
           {run.status === "running" ? "It stops where it is." : "It never starts."}
         </span>
       </ConfirmAction>
@@ -181,7 +181,7 @@ function RetrySampleRun({ retry }: { readonly retry: SampleRetry }): ReactNode {
       >
         Simulate retry
       </Button>
-      <p role="status" className="text-[12.5px] text-fg-2">
+      <p role="status" className="text-caption text-fg-2">
         {retry.done ? "Sample retry succeeded. No data was loaded." : null}
       </p>
     </div>
@@ -210,7 +210,7 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
   const partition = runPartition(run);
   const running = inFlight(run.status);
   return (
-    <div className="flex flex-col gap-2.5 text-[13px]">
+    <div className="flex flex-col gap-2.5 text-label">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold text-foreground" title={run.job}>
           {title}
@@ -236,7 +236,7 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
         )}
       </dl>
       {run.waiting === undefined ? null : (
-        <p className="text-[12.5px] text-fg-2">{run.waiting.why}</p>
+        <p className="text-caption text-fg-2">{run.waiting.why}</p>
       )}
       {run.status === "failed" ? (
         <Reason id={run.id} getRun={actions.getRun}>

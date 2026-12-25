@@ -10,13 +10,13 @@ export function CsvPreview({ table }: { readonly table: CsvSheet }): ReactNode {
   const { header, rows, columns } = table;
   const sample = rows.slice(0, 5);
   return (
-    <div className="grid min-w-0 gap-2 text-sm">
+    <div className="grid min-w-0 gap-2 text-body">
       <p className="text-fg-2">
         {counted(rows.length, "data row")} · {counted(header.length, "column")}
         {rows.length > sample.length ? " · First 5 rows shown" : ""}
       </p>
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-left text-sm" aria-label="CSV preview">
+        <table className="w-full text-left text-body" aria-label="CSV preview">
           <thead className="bg-muted/50">
             <tr>
               {header.map((name, i) => (
@@ -28,7 +28,7 @@ export function CsvPreview({ table }: { readonly table: CsvSheet }): ReactNode {
                   <div className="max-w-48 truncate" title={name}>
                     {name || addressOf(0, i).slice(0, -1)}
                   </div>
-                  <div className="text-xs font-normal text-fg-2">{columns[i]}</div>
+                  <div className="text-caption font-normal text-fg-2">{columns[i]}</div>
                 </th>
               ))}
             </tr>

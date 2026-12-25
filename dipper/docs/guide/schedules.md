@@ -1,7 +1,7 @@
 ---
 title: Schedule a data refresh
 for: developers
-commands: [load.list, load.schedule, load.schedule.preview, load.schedule.apply, load.cadence.preview, load.cadence.set, load.time.set, source.schedule.add, run.cancel]
+commands: [load.list, load.schedule, load.schedule.preview, load.schedule.apply, source.set, run.cancel]
 ---
 
 # Schedule a data refresh

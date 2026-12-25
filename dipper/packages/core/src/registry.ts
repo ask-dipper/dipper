@@ -207,7 +207,6 @@ import { cubeList } from "./commands/cube-list.ts";
 import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
 import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
-import { loadCadencePreview, loadCadenceSet } from "./commands/load-cadence.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
 import {
   loadHistoryTrimApply,
@@ -221,7 +220,6 @@ import {
   loadHistoryPreview,
   loadHistoryStart,
 } from "./commands/load-history.ts";
-import { loadTimeSet } from "./commands/load-time.ts";
 import { lakeMovePreview, lakeMoveStart } from "./commands/lake-move.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
 import { sourceDataRemove } from "./commands/source-data-remove.ts";
@@ -252,7 +250,7 @@ import {
 } from "./commands/source-table-empty.ts";
 import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
-import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
+import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
@@ -507,9 +505,6 @@ export const commands: readonly Command[] = [
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
-  loadCadencePreview,
-  loadCadenceSet,
-  loadTimeSet,
   ...runCommands,
   ...workCommands(everyCommand),
   ...dagsterCommands,
@@ -535,7 +530,6 @@ export const commands: readonly Command[] = [
   sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
-  sourceScheduleAdd,
   ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   guideList,

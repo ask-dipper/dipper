@@ -1,4 +1,4 @@
-// The box for asking Dipper (prototypes/look-and-feel/src/chat/AskBox.tsx). Enter sends and
+// The box for asking Dipper. Enter sends and
 // Shift+Enter starts a new line. The box grows with its text up to six lines, then scrolls. While
 // the agent works, the round button stops it instead. As the person types, words that name a
 // metric or dimension are tagged, and a word that names several opens a "Did you mean" menu
@@ -47,11 +47,10 @@ import { useListedMetrics } from "../components/metric-card.tsx";
 import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts";
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
 import { useAttachments } from "./use-attachments.ts";
-import { ThinkingPicker } from "./thinking-picker.tsx";
 import { FloatingSuggestions } from "./floating-suggestions.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
 import { ModelPicker } from "./model-picker.tsx";
-import type { ModelControl, ThinkingControl } from "./chat-controller.ts";
+import type { ModelControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   /** Let the editor's menus escape a scrolling widget. */
@@ -75,9 +74,7 @@ interface AskBoxProps {
   readonly focusOn?: string | undefined;
   /** Escape in the box with no menu open over it, which takes the keyboard out of the box. */
   readonly onEscape?: (() => void) | undefined;
-  /** Thinking level picker, shown in the box's toolbar when the AI model supports choices. */
   readonly model?: ModelControl | undefined;
-  readonly thinking?: ThinkingControl | undefined;
 }
 
 /** Takes the images and CSV files among pasted or dropped files. True when it took any. */
@@ -91,7 +88,7 @@ const ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full tra
  * wrap inside the box.
  */
 const EDITOR =
-  "my-2 max-h-[7.5rem] min-h-5 overflow-x-hidden overflow-y-auto text-[14px] leading-5 wrap-anywhere! whitespace-pre-wrap text-foreground outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-fg-3 [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]";
+  "my-2 max-h-[7.5rem] min-h-5 overflow-x-hidden overflow-y-auto text-body leading-5 wrap-anywhere! whitespace-pre-wrap text-foreground outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-fg-3 [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]";
 
 const NO_QUESTIONS: readonly string[] = [];
 const NO_CHOICES: Choices = new Map();
@@ -476,7 +473,6 @@ interface AskInputRowProps {
   readonly onSend: () => void;
   readonly onStop: (() => void) | undefined;
   readonly model: ModelControl | undefined;
-  readonly thinking: ThinkingControl | undefined;
 }
 
 function AskInputRow({
@@ -486,9 +482,8 @@ function AskInputRow({
   onSend,
   onStop,
   model,
-  thinking,
 }: AskInputRowProps): ReactNode {
-  const withToolbar = model !== undefined || thinking !== undefined;
+  const withToolbar = model !== undefined;
   return (
     <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
       <EditorContent
@@ -504,8 +499,7 @@ function AskInputRow({
       >
         {withToolbar ? (
           <div className="flex min-w-0 items-center">
-            {model && <ModelPicker {...model} />}
-            {thinking && <ThinkingPicker {...thinking} />}
+            <ModelPicker {...model} />
           </div>
         ) : null}
         <div className="flex items-center gap-2">
@@ -570,7 +564,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
       ref={anchor}
       data-dipper-composer=""
       {...dropOn(attached.add)}
-      className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
+      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
     >
       <Menus
         anchor={props.floatMenus === true ? anchor : undefined}
@@ -586,7 +580,6 @@ export function AskBox(props: AskBoxProps): ReactNode {
         onSend={send}
         onStop={onStop}
         model={props.model}
-        thinking={props.thinking}
       />
     </div>
   );

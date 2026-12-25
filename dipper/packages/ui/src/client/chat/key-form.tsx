@@ -31,13 +31,13 @@ export function KeyFormCard({ form, setKey }: KeyFormCardProps): ReactNode {
   return (
     <section
       aria-label={`Key for ${form.source}`}
-      className="flex min-w-0 flex-col gap-3 rounded-panel border bg-background p-4 text-sm"
+      className="flex min-w-0 flex-col gap-3 rounded-card border bg-background p-4 text-body"
     >
       <header className="flex min-w-0 flex-col gap-1">
-        <h3 className="text-base font-semibold wrap-anywhere text-foreground">
+        <h3 className="text-lead font-semibold wrap-anywhere text-foreground">
           Key for {form.sources.join(", ")}
         </h3>
-        <p className="text-[13px] text-pretty wrap-anywhere text-fg-2">
+        <p className="text-label text-pretty wrap-anywhere text-fg-2">
           {statusText(status, timezone)}
         </p>
       </header>

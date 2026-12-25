@@ -13,7 +13,7 @@ export function AmountInput({ className, onValue, ...props }: AmountInputProps):
     <span className={cn("relative block", className)}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13.5px] text-fg-3"
+        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-body text-fg-3"
       >
         $
       </span>
@@ -21,7 +21,7 @@ export function AmountInput({ className, onValue, ...props }: AmountInputProps):
         {...props}
         inputMode="decimal"
         autoComplete="off"
-        className="h-8 pl-6 text-[13.5px] tabular-nums placeholder:text-fg-3 md:text-[13.5px]"
+        className="h-8 pl-6 text-body tabular-nums placeholder:text-fg-3"
         onChange={(event) => {
           onValue(event.target.value);
         }}

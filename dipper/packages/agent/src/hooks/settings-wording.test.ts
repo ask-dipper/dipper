@@ -22,6 +22,10 @@ test("A question about settings names each one and its new value.", () => {
   expect(ask("source.set", { source: "shopify_customers", settings: { x: 1 } })).toMatchObject({
     question: "Change x of shopify_customers?",
   });
+  const schedule = { refresh: "every_30_minutes" };
+  expect(ask("source.set", { source: "klaviyo", settings: { schedule } })).toMatchObject({
+    question: "Give klaviyo a schedule, running every 30 minutes?",
+  });
   expect(ask("theme.palette.set", { palette: "dipper" })).toMatchObject({
     allowing: "New palette: dipper.",
   });

@@ -58,7 +58,7 @@ function StepPlot({
       />
       <span
         className={cn(
-          "absolute inset-x-[18%] min-h-0.5 rounded-[3px]",
+          "absolute inset-x-[18%] min-h-0.5 rounded-mark",
           isTotal ? "bg-fg-2" : TONE_BAR[tone],
           step.kind === "rest" || step.kind === "unattributed" ? "opacity-60" : "",
         )}
@@ -67,7 +67,7 @@ function StepPlot({
       />
       <span
         className={cn(
-          "absolute inset-x-0 pb-0.5 text-center text-xs font-semibold tabular-nums",
+          "absolute inset-x-0 pb-0.5 text-center text-caption font-semibold tabular-nums",
           isTotal ? "text-foreground" : TONE_TEXT[tone],
         )}
         style={{ bottom: `${String(top)}%` }}
@@ -100,7 +100,7 @@ function StepColumn({
       <span
         title={step.label}
         className={cn(
-          "mt-1.5 line-clamp-2 block h-[28px] px-1 text-center text-[11px] leading-[14px]",
+          "mt-1.5 line-clamp-2 block h-[28px] px-1 text-center text-badge leading-[14px]",
           step.kind === "total" ? "font-semibold text-foreground" : "text-fg-2",
         )}
       >
@@ -152,18 +152,18 @@ export function Waterfall({
       className="absolute inset-x-3 top-3 z-20 flex h-[124px] cursor-default items-stretch gap-4 rounded-card bg-card px-4 py-2 shadow-card"
     >
       <div className="flex w-44 shrink-0 flex-col justify-center">
-        <span className="line-clamp-2 text-[13px] leading-snug font-medium text-fg-2">
+        <span className="line-clamp-2 text-label leading-snug font-medium text-fg-2">
           {`${driverNodeTitle(root)} change`}
         </span>
         <span
           className={cn(
-            "mt-1 text-[24px] leading-none font-bold tracking-tight tabular-nums",
+            "mt-1 text-headline leading-none font-bold tracking-tight tabular-nums",
             TONE_TEXT[root.sentiment],
           )}
         >
           {cardAmount(root, root.delta, formatSignedDelta)?.text ?? "–"}
         </span>
-        <span className="mt-1 text-xs text-fg-3">vs prior period</span>
+        <span className="mt-1 text-caption text-fg-3">vs prior period</span>
       </div>
       <div className="flex min-w-0 flex-1 items-stretch">
         {steps.map((step) => (
