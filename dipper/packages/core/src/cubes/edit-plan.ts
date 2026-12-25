@@ -8,7 +8,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { loadMeta } from "../cube/client.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import { definitionsOf } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
@@ -222,7 +222,7 @@ async function listedElsewhere(
   const groups = await modelGroups(context.repoDir);
   const inFiles = new Set(next.map(({ name }) => name));
   try {
-    const meta = await withCubeDraft(context, draft, async (cube) =>
+    const meta = await withSavedDraft(context, [draft], async (cube) =>
       loadMeta(cube, groups, context.signal),
     );
     return definitionsOf(meta)

@@ -1,6 +1,24 @@
 // Changes to the grid, shared with Home's drag preview. No reads or writes.
-import { addTile, fitAddition, homeTileAt, moveTile, tidyDesk } from "./grid.ts";
-import type { HomeEdit, HomeLayout, HomeShortcut, HomeTile } from "./layout.ts";
+import {
+  addTile,
+  fitAddition,
+  homeSizes,
+  homeTileAt,
+  moveTile,
+  overlaps,
+  placeTiles,
+  sizeRange,
+  tidyDesk,
+} from "./grid.ts";
+import {
+  DESK_COLUMNS,
+  DESK_ROWS,
+  type HomeEdit,
+  type HomeLayout,
+  type HomePlacement,
+  type HomeShortcut,
+  type HomeTile,
+} from "./layout.ts";
 import { numbers, shortcuts } from "./references.ts";
 import { HOME_METRICS } from "../metrics/result.ts";
 import { CommandError } from "../errors.ts";
@@ -169,6 +187,43 @@ function position(items: HomeTile[], change: Move): HomeTile[] {
   );
 }
 
+/** The item at the exact place asked for, or a refusal. A drag clamps instead (homeTileAt). */
+function exactly(items: HomeTile[], { id, x, y, w, h }: HomePlacement): HomeTile {
+  const item = find(items, id);
+  if (!("x" in item)) {
+    return refuse(`${id} is in a folder. Take it out with move first.`);
+  }
+  const tile = { ...item, x, y, w: w ?? item.w, h: h ?? item.h };
+  const limits = homeSizes(item);
+  const allowed = homeTileAt(item, tile);
+  if (allowed.w !== tile.w || allowed.h !== tile.h) {
+    refuse(`${id} can be ${sizeRange(limits)}, not ${String(tile.w)}×${String(tile.h)}.`);
+  }
+  if (allowed.x !== x || allowed.y !== y) {
+    refuse(
+      `${id} doesn’t fit there. Home has ${String(DESK_COLUMNS)} columns and ${String(DESK_ROWS)} rows, counted from 0.`,
+    );
+  }
+  return tile;
+}
+
+function place(items: HomeTile[], places: readonly HomePlacement[]): HomeTile[] {
+  const fixed: HomeTile[] = [];
+  for (const each of places) {
+    const tile = exactly(items, each);
+    const hit = fixed.find((other) => other.id === tile.id || overlaps(other, tile));
+    if (hit !== undefined) {
+      refuse(
+        hit.id === tile.id
+          ? `Place ${tile.id} only once.`
+          : `${hit.id} and ${tile.id} overlap. Give them places of their own.`,
+      );
+    }
+    fixed.push(tile);
+  }
+  return placed(placeTiles(items, fixed));
+}
+
 function write(items: HomeTile[], id: string, text: string): HomeTile[] {
   if (find(items, id).kind !== "note") {
     refuse("Choose a sticky note on Home.");
@@ -225,6 +280,8 @@ function editItems(items: HomeTile[], change: ItemEdit): HomeTile[] {
       return file(items, change.id, change.into);
     case "tidy":
       return tidyDesk(items);
+    case "place":
+      return place(items, change.items);
     case "add":
     case "move":
       return position(items, change);

@@ -75,3 +75,12 @@ it("shows a custom component's settings as the check takes them", async () => {
   const settings = /## Settings[\s\S]*?```json\n([\s\S]*?)```/u.exec(guide)?.[1] ?? "";
   expect(declaredOptions({ "options.json": settings })).toHaveProperty("options.target");
 });
+
+it("teaches arranging Home to everyone, but not where Home can't be changed", async () => {
+  const guides = await agentGuidesFor(person("viewer"));
+  const home = guides.find(({ name }) => name === "arrange-home");
+  expect(home?.instructions).toContain("home.layout.edit");
+  const surface = { name: "mcp" as const, profile: "developer" as const, scope: "write" as const };
+  const over = await agentGuidesFor({ ...person("developer"), surface });
+  expect(over.map(({ name }) => name)).not.toContain("arrange-home");
+});

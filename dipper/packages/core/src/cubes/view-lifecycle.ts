@@ -5,7 +5,7 @@ import { loadMeta, loadQuery, membersOf, type CubeConnection } from "../cube/cli
 import { modelGroups } from "../cube/request.ts";
 import { requestFor } from "../query/request.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
 import { usesOfCube } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
@@ -63,7 +63,7 @@ function checkAudience(visible: ReadonlySet<string>, plan: ViewPlan, group: stri
 /** Compile from a private draft, check audiences separately, and run all selected fields. */
 export async function checkView(context: Context, plan: ViewPlan): Promise<void> {
   const groups = await modelGroups(context.repoDir);
-  return withCubeDraft(context, plan, async (cube) => {
+  return withSavedDraft(context, [plan], async (cube) => {
     const members = await Promise.all(
       groups.map(async (group) => visibleIn(cube, group, context.signal)),
     );

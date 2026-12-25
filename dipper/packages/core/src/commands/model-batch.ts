@@ -20,7 +20,7 @@ import { planMetric, planSegment, type Plan } from "../metrics/plan.ts";
 import { plannedOf, type Planned, type Publishing } from "../metrics/publish.ts";
 import { withoutTerms } from "../metrics/retire.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
-import { withCubeDrafts } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import type { Held } from "../repo/lock.ts";
@@ -337,7 +337,7 @@ export async function publishDraftBatch(
   );
 
   const draftFiles = [...initial.edits.entries()].map(([file, text]) => ({ file, text }));
-  await withCubeDrafts(context, draftFiles, async (cube) => {
+  await withSavedDraft(context, draftFiles, async (cube) => {
     for (const { loaded: item, plan } of initial.entries) {
       await runInCube(context, cube, {
         what: plan.name,

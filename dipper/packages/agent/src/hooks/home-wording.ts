@@ -64,6 +64,7 @@ const ACTIONS = {
   write: "Change the text of a note.",
   rename: "Change a name on Home only.",
   move: "Move or resize an item.",
+  place: "Move or resize several items.",
   file: "Move a shortcut into a folder.",
   remove:
     "Remove an item. A removed note or folder loses its contents. Removing the last app or hub shortcut unpins it.",

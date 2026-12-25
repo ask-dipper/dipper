@@ -7,7 +7,7 @@ import { visibleMeta } from "../cube/request.ts";
 import { memberTitles, widgetTitle } from "../home/widget-title.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
-import { foldDesk } from "../home/grid.ts";
+import { foldDesk, sizeGuide } from "../home/grid.ts";
 import { arrange } from "../home/arrange.ts";
 import { STARTER, type Saved } from "../home/desk-store.ts";
 import {
@@ -18,7 +18,14 @@ import {
   startingHome,
   type CurrentHome,
 } from "../home/initial.ts";
-import { HomeDesktop, HomeEdit, HomeWidget, HomeVersions } from "../home/layout.ts";
+import {
+  DESK_COLUMNS,
+  DESK_ROWS,
+  HomeDesktop,
+  HomeEdit,
+  HomeWidget,
+  HomeVersions,
+} from "../home/layout.ts";
 import { numbers, pinTimes, shortcuts } from "../home/references.ts";
 import { audience, checkAddition, sharedLayout, visibleLayout } from "../home/visibility.ts";
 import { availableFilters, homeBindings, widgetComponents } from "../home/widgets.ts";
@@ -77,6 +84,14 @@ export const homeLayoutGet = defineCommand({
   },
 });
 
+/** The items already on Home that a change names. */
+function named(change: HomeEdit): string[] {
+  if (change.op === "place") {
+    return change.items.map(({ id }) => id);
+  }
+  return [...("id" in change ? [change.id] : []), ...("into" in change ? [change.into] : [])];
+}
+
 async function edited(context: Context, data: Saved, changes: HomeEdit[]): Promise<Saved> {
   const access = await audience(context, data.layout, changes);
   let layout = data.layout;
@@ -87,7 +102,7 @@ async function edited(context: Context, data: Saved, changes: HomeEdit[]): Promi
     checkAddition(access, change);
     const shown = visibleLayout(layout, access).items;
     const ids = new Set([...shown, ...shortcuts(shown)].map(({ id }) => id));
-    if (("id" in change && !ids.has(change.id)) || ("into" in change && !ids.has(change.into))) {
+    if (named(change).some((id) => !ids.has(id))) {
       throw new CommandError("not_found", "Choose a visible item from home.layout.get.");
     }
     layout = arrange(layout, change);
@@ -122,10 +137,9 @@ async function applyEdits(
 
 export const homeLayoutEdit = defineCommand({
   name: "home.layout.edit",
-  description:
-    "Changes your own Home in one step. Read home.layout.get first. Add an item with a unique id, optionally into a folder or onto a shortcut. Move or resize with absolute x, y, w and h, file a shortcut into another or a folder, or move it out by id. Name null clears its nickname. Filter replaces the shared app inputs or one component’s overrides. Use reset alone to start over from the team layout. Dates and number choices also use home.set.",
+  description: `Arranges your own Home: add, move, resize, file, rename or remove its widgets, shortcuts and folders, and change its notes, filters and wallpaper. Read home.layout.get first for the version and each item's id. Changes apply in order and save together, or not at all. Use place to put several items in exact spots. Positions count from zero on ${String(DESK_COLUMNS)} columns and ${String(DESK_ROWS)} rows. ${sizeGuide()} Use reset alone to start over from the team layout. Dates and number choices also use home.set. Returns Home as it is afterwards.`,
   guidance:
-    "Use pin.add for a single app or hub. Use home.widget.list for published components. Never copy conversation text or filter values into a shared starting layout.",
+    "Do this for the person when they ask, rather than sending them to the browser. Use pin.add for a single app or hub. Use home.widget.list for published components. Never copy conversation text or filter values into a shared starting layout.",
   input: Type.Object(
     {
       version: Version,

@@ -63,6 +63,29 @@ the refresh button beside it when the workspace has a Home mirror.
   **Tidy up** to close gaps. **Start over** replaces your whole layout,
   including notes, pins and filters, with the current starting layout.
 
+## Ask Dipper or use your terminal
+
+You can customize your homepage without dragging anything. With chat on, say what you want,
+such as “Put net revenue top left and the sales chart beside it” or “Remove the tips and use the
+pond wallpaper”. Dipper shows what it will change and asks first.
+
+[From your terminal](terminal.md), read your Home for its version and the ID of each item:
+
+```sh
+dipper home.layout.get
+```
+
+Then send your changes together. This puts the ask box and the bird in the top corners of
+the grid, which has 12 columns and 6 rows counted from 0:
+
+```sh
+dipper home.layout.edit '{"version":0,"changes":[{"op":"place","items":[{"id":"ask","x":0,"y":0},{"id":"bird","x":10,"y":0}]}]}'
+```
+
+`dipper home.layout.edit --help` lists every change you can make and the sizes each widget can
+have. `dipper home.widget.list` finds the charts you can add. If your Home changed since you read
+it, Dipper refuses the edit so nothing is overwritten.
+
 ## Open an app and filter a chart
 
 Select an app or hub to open it in a window. Drag the title to move it and

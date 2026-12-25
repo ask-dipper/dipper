@@ -3,8 +3,9 @@
 // (concept/metrics.md#adding-a-metric). Dipper writes the changed file into a folder the stack's
 // Cube mounts, and signs its requests with the folder's name; the client's cube.js lays the
 // folder's files over the model for those requests (docs/cube-conventions.md#connection).
-import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
@@ -36,49 +37,103 @@ export function requireCubeDrafts(context: Context, doing: string): void {
 
 /**
  * Writes the file as a draft, runs `run` with a connection that queries the draft, and removes
- * the draft whatever happens. Throws not_set_up where the stack keeps no drafts.
+ * the draft whatever happens. Throws not_set_up where the stack keeps no drafts. For a change
+ * Cube runs once: withSavedDraft is for one it runs again.
  */
 export async function withCubeDraft<T>(
   context: Context,
   file: DraftFile,
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
-  return withCubeDrafts(context, [file, ...(file.beside ?? [])], run);
-}
-
-/**
- * As withCubeDraft, for a change that reaches several model files: one draft holds them all. The
- * open drafts a preview reads go under them, so a file in both is as this change has it.
- */
-export async function withCubeDrafts<T>(
-  context: Context,
-  files: readonly DraftFile[],
-  run: (cube: CubeConnection) => Promise<T>,
-): Promise<T> {
-  const drafts = required(
-    context.cubeDrafts,
-    "This Dipper has nowhere to keep a draft for Cube to run, so it can't check a new metric. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-  );
-  await sweep(drafts, context.now().getTime());
+  const drafts = await draftsFolder(context);
   const draft = randomUUID();
   const folder = join(drafts, draft);
   try {
-    const under = [...(context.modelEdits ?? [])].map(([file, text]) => ({ file, text }));
-    for (const { file, text } of [...under, ...files]) {
-      const path = join(folder, relative(MODEL, file));
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, text);
-    }
+    await writeDraft(folder, textsOf(context, [file]));
     return await run({ ...context.cube, draft });
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
 }
 
-/** How long a draft may sit before it counts as left behind by a run that was cut off. */
+/**
+ * As withCubeDraft, for a change someone previews and then publishes, which may reach several
+ * model files. The draft is named for what it holds and stays for a while, so Cube, which
+ * compiles the whole model for each draft, answers a publish from the model it compiled for the
+ * preview. The open drafts a preview reads go under the files, so a file in both is as this
+ * change has it.
+ */
+export async function withSavedDraft<T>(
+  context: Context,
+  files: readonly DraftFile[],
+  run: (cube: CubeConnection) => Promise<T>,
+): Promise<T> {
+  const drafts = await draftsFolder(context);
+  const texts = textsOf(context, files);
+  const inOrder = [...texts].toSorted(([a], [b]) => (a < b ? -1 : 1));
+  const draft = createHash("sha256").update(JSON.stringify(inOrder)).digest("hex");
+  const folder = join(drafts, draft);
+  if (!(await usedNow(folder, context.now()))) {
+    await placeDraft(folder, texts);
+  }
+  return run({ ...context.cube, draft });
+}
+
+/** The folder Cube reads drafts from, without those left behind. */
+async function draftsFolder(context: Context): Promise<string> {
+  const drafts = required(
+    context.cubeDrafts,
+    "This Dipper has nowhere to keep a draft for Cube to run, so it can't check a new metric. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
+  );
+  await sweep(drafts, context.now().getTime());
+  return drafts;
+}
+
+/** Each file the draft holds, with its text. */
+function textsOf(context: Context, files: readonly DraftFile[]): ReadonlyMap<string, string> {
+  return new Map([
+    ...(context.modelEdits ?? []),
+    ...files
+      .flatMap((file) => [file, ...(file.beside ?? [])])
+      .map(({ file, text }) => [file, text] as const),
+  ]);
+}
+
+async function writeDraft(folder: string, texts: ReadonlyMap<string, string>): Promise<void> {
+  for (const [file, text] of texts) {
+    const path = join(folder, relative(MODEL, file));
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text);
+  }
+}
+
+/** Marks the draft as used, so it isn't swept. False when it isn't there. */
+async function usedNow(folder: string, now: Date): Promise<boolean> {
+  return utimes(folder, now, now).then(() => true, ifMissing(false));
+}
+
+/**
+ * Writes the draft beside its place and moves it there, so Cube never reads one half written.
+ * When another call placed the same draft first, that one stays.
+ */
+async function placeDraft(folder: string, texts: ReadonlyMap<string, string>): Promise<void> {
+  const making = `${folder}.${randomUUID()}`;
+  try {
+    await writeDraft(making, texts);
+    await rename(making, folder);
+  } catch (error) {
+    if (!existsSync(folder)) {
+      throw error;
+    }
+  } finally {
+    await rm(making, { recursive: true, force: true });
+  }
+}
+
+/** How long a draft may sit unused before it is removed. */
 const STALE_MS = 60 * 60_000;
 
-/** Removes drafts older than an hour, which a run that was cut off left behind. */
+/** Removes drafts nothing has used for an hour: a saved one, or one a run that was cut off left. */
 async function sweep(folder: string, now: number): Promise<void> {
   const names = await readdir(folder).catch(ifMissing<string[]>([]));
   await Promise.all(

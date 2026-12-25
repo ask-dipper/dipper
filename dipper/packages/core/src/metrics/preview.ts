@@ -11,7 +11,7 @@ import { requestFor } from "../query/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { addDays, addUnits, startOf, todayIn } from "../dates/calendar.ts";
 import type { Noun } from "../drafts/versioned.ts";
-import { withCubeDraft } from "../model/cube-draft.ts";
+import { withSavedDraft } from "../model/cube-draft.ts";
 import type { MetricDraft } from "./draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
@@ -111,7 +111,7 @@ export async function previewMetric(
       byMonth: null,
     };
   }
-  return withCubeDraft(context, plan, async (cube) => {
+  return withSavedDraft(context, [plan], async (cube) => {
     const comparedWith = await beside(context, cube, compare ?? nearest(plan, draft), compare);
     const numbers = await previewNumbers(context, cube, [name, ...comparedWith], dateOf(plan.home));
     const before = plan.changes ? await numbersNow(context, plan) : undefined;

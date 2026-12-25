@@ -86,13 +86,29 @@
   }
 }
 
-/* Its icons alone say which apps they are when there is no room for names. */
+/* Icons shrink to leave room for two lines of name, then stand alone on a short screen. */
 .desk-recent {
   container-type: size;
+}
+.desk-recent-icon {
+  --recent-size: clamp(1.75rem, 100cqh - 2.375rem, 2.5rem);
+  width: var(--recent-size);
+  height: var(--recent-size);
+}
+@container (height < 74px) {
+  .desk-recent > button {
+    padding-block: 0.125rem;
+  }
+  .desk-recent-icon {
+    --recent-size: clamp(1.75rem, 100cqh - 2.125rem, 2.5rem);
+  }
 }
 @container (height < 62px) {
   .desk-recent-name {
     display: none;
+  }
+  .desk-recent-icon {
+    --recent-size: min(2.5rem, 100cqh - 0.25rem);
   }
 }
 

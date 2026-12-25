@@ -40,6 +40,35 @@ function chartDesk(): HomeLayout {
   } as const;
   return arrange(labeled, { op: "add", item, x: 4, y: 4, w: 4, h: 2 });
 }
+const MANY_APPS = [
+  appSummary("shopify", "Shopify Intraday", { icon: "chart-column", color: "sky" }),
+  appSummary("forecast", "Forecast"),
+  appSummary("warehouse", "Warehouse Hub", { color: "teal" }),
+  ...[
+    "Executive Summary",
+    "Sale Moments",
+    "Returns",
+    "Wholesale",
+    "Inventory Cover by Warehouse",
+    "Daily Pulse",
+    "Ad Spend",
+    "Gifting",
+    "Retail",
+  ].map((title) => appSummary(title.toLowerCase().replaceAll(" ", "-"), title)),
+];
+function recentSizes(): HomeTile[] {
+  const sizes = [
+    { x: 0, y: 0, w: 4, h: 1 },
+    { x: 4, y: 0, w: 8, h: 1 },
+    { x: 0, y: 1, w: 4, h: 2 },
+    { x: 4, y: 1, w: 2, h: 2 },
+    { x: 6, y: 1, w: 6, h: 2 },
+    { x: 0, y: 3, w: 2, h: 1 },
+  ];
+  return sizes.map((at, index) =>
+    homeTileAt({ kind: "recents", id: `recent-${String(index)}` }, at),
+  );
+}
 function full(): HomeLayout {
   const layout = chartDesk();
   const items: HomeTile[] = [...layout.items];
@@ -163,6 +192,20 @@ export const WithRecentApps: Story = {
     api: desktopApi({
       layout: arrange(sampleLayout(), { op: "add", item: { kind: "recents", id: "recent" } }),
     }),
+  },
+};
+/** More recent apps than one row holds, at several sizes. */
+export const ManyRecentApps: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      { layout: { ...sampleLayout(), items: recentSizes() } },
+      {
+        listApps: async () => Promise.resolve(MANY_APPS),
+        homeRecent: async () =>
+          Promise.resolve(MANY_APPS.map(({ id }) => ({ id, openedAt: DESK_NOW.toISOString() }))),
+      },
+    ),
   },
 };
 export const WithoutChat: Story = {};
