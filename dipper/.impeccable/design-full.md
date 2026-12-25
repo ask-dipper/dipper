@@ -221,7 +221,7 @@ the three text strengths, not from large jumps in size.
 ### Hierarchy
 
 - **Display** (700, 28px, line-height 1, tight tracking, tabular): the value in a number tile.
-  On Home, the greeting and the tile values go to 40px at 800, the largest type in the product.
+  Home's number tiles use the same size, and shrink it to fit a tile one row high.
 - **Headline** (600, 20px): an app's title on the page and in exports, and a full-page state's
   heading.
 - **Title** (600, 18px, tight tracking): section headings on the Apps page and the empty chat's
@@ -404,12 +404,12 @@ It stays quiet: the numbers are still the loudest thing on the page.
 - **Bars shaded by depth:** a bar chart of one measure across categories shades each bar by its
   size, from the full series color for the largest to 70% of it for the smallest
   (`packages/ui/src/client/data/depth.ts`). Bars over time, several series, and comparisons keep one color.
-- **Home's sky:** a still gradient fills the page behind the greeting, tiles, and lists, with
-  a soft glow near the sun or moon (`packages/ui/src/client/brand/home-sky.tsx`). In light mode the
-  viewer's local time sets the scene: a low sun with a warm glow from 05:00, a high sun in a blue sky
-  from noon, and a low sun in lavender and peach from 17:00 until morning. Dark mode keeps
-  a midnight-blue sky and shows the moon's current phase. The greeting still uses the workspace
-  calendar. Home uses `text-2` in place of `text-3` for contrast against the sky.
+- **Home's wallpaper:** a flat picture fills the page behind the desktop: Rolling hills, Pond, or
+  Plain sky, which is a still gradient (`packages/ui/src/client/pages/home/scene.tsx`). In light
+  mode the viewer's local time sets the sky, unless they choose a time of day: a low sun from 05:00,
+  a high sun in a blue sky from noon, and a low sun in lavender and peach from 17:00 until morning.
+  Dark mode keeps a midnight-blue sky, and the sun reads as a moon. The bird's greeting still uses
+  the workspace calendar. Home uses `text-2` in place of `text-3` for contrast against the picture.
 - **Loading:** an app's or hub's page shows the working bird and "Dipping into the numbers…"
   while it opens, and every skeleton block fills with water from the bottom and clears again.
 - **The pond:** on an empty app, in an empty chat, and on the phone notice, the bird sits at the

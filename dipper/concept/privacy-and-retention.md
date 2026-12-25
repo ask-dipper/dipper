@@ -33,7 +33,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 - An image a person pastes into the chat goes to the AI model as pasted, whether or not they have `pii`. A screenshot that shows customer details sends those details to the AI model provider.
 - A screenshot the agent takes of an app ([chat](chat.md#screenshots)) is drawn with the person's access, so values masked for them stay masked in the picture.
 
-- A message sent to [Inbox](inbox.md) is shared with its recipients. Files and the sender's own words are shared as supplied. Each chart runs using its reader's access. An **@Dipper** mention supplies recent shared messages and a common catalog to a tool-free model, masking contact details. Choosing **Ask privately** creates a private conversation for that reader with a reference to the shared thread. Reading the thread, running a routine or accepting an investigation can bring the sender's words into that private conversation. Message content is treated as untrusted data.
+- A message sent to [Inbox](inbox.md) is shared with its recipients. Files and the sender's own words are shared as supplied. Each chart runs using its reader's access. An **@Dipper** mention supplies recent shared messages and a common catalog to a tool-free model, masking contact details. Choosing **Discuss privately** creates a private conversation for that reader with a reference to the shared thread. Reading the thread, running a routine or accepting an investigation can bring the sender's words into that private conversation. Message content is treated as untrusted data.
 
 ## Retention
 
@@ -42,7 +42,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Shared Inbox threads, text attachments, receipts and each person's read and Done state | The contract term | The starter can permanently delete a shared thread for everyone, including pending message triggers |
 | Permission to send | The contract term | The grantor can revoke it at any time |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| Pins and each person's choice of Home metrics | The contract term | A person can unpin, or go back to the workspace's metrics, at any time, which deletes the row |
+| Each person's [Home](interface.md#home) layout, with its pins, metrics, private notes, links, and filter values, and the last day the bird greeted them | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
 | An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
 | Routines | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |

@@ -35,43 +35,56 @@ Data, Metrics, Data health, Alerts, Settings, Docs, Light/Dark/System, and Sign 
 
 ## Home
 
-The daily view for each person.
+Each person's own desktop, and the page they land on: the numbers, charts, apps, and notes they check most, arranged as they like. It works like a computer's desktop, with a wallpaper, shortcuts, folders, widgets, and windows. The guide explains how to use it ([Arrange your Home](../docs/guide/home.md)), and the smaller choices made while building it are in [Home decisions](../docs/home-decisions.md).
 
-- A greeting with the date.
-- Up to eight number tiles, one for each of the person's Home metrics: its title, its value over the days the person has chosen (the last 7 completed days unless they change it), and the change from the same days before, colored good or bad as on an app ([apps](apps.md#components)). A line above them names the days, with "As of 6:00 AM" on the right. The tiles come from the [Home mirror](#home-mirror). A tile's title opens the metric on the Metrics page. Tiles wrap after four on wide layouts and after two on narrow layouts.
-  - The workspace names the default metrics, up to eight, as `home.metrics` in `dipper.config.yaml` ([hosting](hosting.md)), and `dipper validate` checks them.
-  - Each person can choose their own. A button on the section's heading opens "Choose up to 8 metrics": the metrics their groups can query that can be on Home, grouped by area as on the Metrics page, with a checkbox each, "2 of 8 chosen", Use default, and Save. Tiles show in the order the metrics were checked. Nothing changes until Save or Use default, and Use default goes back to the workspace's metrics. They can also ask Dipper's chat to add, remove, or reorder them, or change the days covered; Home shows the change without a reload ([commands](commands.md)).
-  - **Days covered.** The same picker starts with "Days covered": the last 7 completed days (the default), or 1 to 12 completed weeks or months, with "Include this week so far" (or month) to add the current one. The current week or month runs through yesterday and is compared with the same days of the earlier one, never a whole one. It is marked "in progress" on the line above the tiles and on each tile, and that line names the days compared with too. On the first day of a week or month, only completed ones remain. Nothing changes until Save, and Use default goes back to the last 7 completed days. `home.set` changes it, and the metrics, in one call.
-  - A choice is the person's own, kept with their pins in the stack's Postgres, so it follows them to any browser. Without a database there is no button.
-  - A chosen metric the person can no longer query is left off Home, and drops out of the choice the next time they save one.
-  - Only a metric whose cube names its date can be a Home metric ([metrics](metrics.md#metrics)), and a target can't.
-  - Under the number, a small line shows the metric on each day the tile covers, over a dashed line of the days before. It has no axes, labels, or tooltip, and its scale fits the values instead of starting at zero, so a change of a few percent shows. A day with no value breaks the line.
-  - With the chat, a tile offers "Why did this change?" while the pointer or the keyboard is on it, and at no other time, so eight tiles don't repeat it. It sends "Why did Net revenue change?", naming the tile's metric.
-  - A metric the person's groups can't query is left out. Each tile loads on its own, like a tile on an app ([shared states](#shared-states)). An amount of $100 or more is written without cents.
-  - With none the person can see, a box says so, with a link to the Metrics page, and the button still chooses some.
-- Pinned apps and hubs, then recently opened apps, each with its [icon and color](apps.md#icon-and-color). Pins are per person.
-- With the chat: an ask box, the [things to do](#things-to-do) while any are left, and recent conversations ([chat](chat.md#home-page)).
-- With no pins, the Pinned apps section is a box saying how to pin, with a link to the Apps page.
+- **The grid.** 12 columns by 6 rows, centered on a wide screen. In a narrow window the same items fold into a scrolling page, and their saved places don't change.
+- **Shortcuts** open an app, a hub, a conversation, a skill, or an HTTPS link, and folders hold them. A shortcut to an app or a hub is a pin: pinning adds one, and removing the last copy unpins it.
+- **Widgets** are number tiles, one component of a published app, a private note, the ask box, the bird, recent conversations, recently opened apps and hubs, the [things to do](#things-to-do), and how fresh the numbers are. Each kind has its own smallest and largest size.
+- **Windows.** An app or a hub opens in a window over the desktop, which remembers its size and place. **Full screen** opens its page with the same filters.
+- **Arranging.** The person drags and resizes items, or uses the keyboard. **Add** searches what can go on Home, except conversations, which are dragged out of the recent ones. Home settings change the wallpaper (Rolling hills, Pond, or Plain sky) and the time of day it shows, which follows the person's own clock unless they choose one.
+- **In the chat and the CLI.** `home.layout.get` reads a layout and `home.layout.edit` changes it. In the chat, Dipper shows the change and asks first. An edit names the version it read, so an old tab can't overwrite a newer arrangement.
+- **Whose layout.** A person sees the team's starting layout until their first edit, which saves a copy as their own. Opening Home saves nothing. An admin sets the starting layout from their own Home (`home.starter.set`). The copy leaves out notes, links, conversations, personal skills, window places, and filter values, and layouts people already have don't change. **Start over** replaces a person's layout with the current starting one. With no starting layout, Home begins with the workspace's default numbers.
+- **Access.** Home shows only what the person may open now. An item in their own layout that they lose access to is hidden, and comes back if access does.
+- **Without the chat,** Home has no ask box, conversations, or skills. **Without a database** nothing can be saved: Home shows the default numbers, and the apps and hubs to browse.
+
+### Numbers
+
+- **A number tile** shows its metric's title, its value over the days the person has chosen, and the change from the same days before, colored good or bad as on an app ([apps](apps.md#components)). Its title opens the metric on the Metrics page. The numbers come from the [Home mirror](#home-mirror), and Home shows their "As of" time.
+- **Which metrics.** Home shows up to eight different metrics. The starting ones come from the team's layout, or without one from `home.metrics` in `dipper.config.yaml` ([hosting](hosting.md)), which `dipper validate` checks. **Dates** opens a picker of the metrics the person's groups can query, grouped by area as on the Metrics page. Nothing changes until Save or Use default, and Use default puts back the starting metrics and days and leaves the other items alone. Only a metric whose cube names its date can be on Home ([metrics](metrics.md#metrics)), and a target can't.
+- **Days covered.** The same picker sets the days for every number: the last 7 completed days (the default), or 1 to 12 completed weeks or months, with "Include this week so far" (or month) to add the current one. The current week or month runs through yesterday and is compared with the same days of the earlier one, never a whole one, and each tile marks it "In progress". On the first day of a week or month, only completed ones remain.
+- **In the chat.** A person can ask Dipper to add, remove, or reorder their metrics, or change the days covered. `home.set` does both in one call, and Home shows the change without a reload ([commands](commands.md)).
+- **The small line** beside or under the number shows the metric on each day the tile covers, over a dashed line of the days before. It has no axes, labels, or tooltip, and its scale fits the values instead of starting at zero, so a change of a few percent shows. A day with no value breaks the line. A very small tile leaves it out.
+- **"Why?"** With the chat, a tile asks Dipper why its metric changed, naming the metric and both periods.
+- Each tile loads on its own, like a tile on an app ([shared states](#shared-states)). An amount of $100 or more is written without cents.
+
+### App components on Home
+
+A widget can show one component of a published app. It runs the app's own queries as the person looking, so it never reads the Home mirror. A component with one unlocked date input follows Home's days. **App filters** set the other inputs that widgets share, and a widget can have values of its own, which win. None of this changes the app.
+
+### The bird and the bell
+
+- **The bird** greets a person at most once per workspace day, when there is room, and names the biggest relative change among their numbers. It never takes the keyboard or speaks over an open window. Selecting it asks again. On a Home with nothing on it yet, it offers apps and numbers to start with, and the person chooses which to add.
+- **The bell** counts work waiting in apps, whether or not they are on Home. An app opts in by giving one KPI a `homeBadge` label, and the count runs with the person's own access. A count that fails is shown as unknown, never as zero.
 
 ### Things to do
 
-A list under Home's ask box that shows a person what Dipper can do, one thing they can try at a time. It needs the chat, since most things are done there.
+The tips widget shows a person what Dipper can do, one thing they can try at a time. Without the chat, it leaves out the things that are done there.
 
-- **A fixed catalog.** The things ship with Dipper: ask a question, pin an app, run a skill, set an alert, build an app (editors), write a skill (admins and developers), and have Dipper repeat a question. Each says who it is for, as the commands it needs do, so a person is only offered what their role allows. No AI model writes or picks any of it.
-- **"Get to know Dipper."** A new person sees the things to start with, in order, with "2 of 5 done". A done thing is checked off and keeps its place. Hide puts the list away.
-- **"New things to do in Dipper."** Once the first things are done or hidden, the list shows up to three things the person hasn't done: what a release added first, newest first, then the rest in order. A thing a release added is marked New for 30 days from the day it shipped. Each can be hidden, and a hidden thing never comes back.
-- **With none left, Home has no such section,** and none while it loads or where it can't be read.
+- **A fixed catalog.** The things ship with Dipper, such as asking a question, pinning an app, setting an alert, building an app (editors), and writing a skill (admins and developers). Each says who it is for, as the commands it needs do, so a person is only offered what their role allows. No AI model writes or picks any of it.
+- **"Get to know Dipper."** A new person gets the things to start with, in order, with "2 of 5 done". **Hide list** puts them away.
+- **"Did you know?"** Once the first things are done or hidden, the widget offers up to three things the person hasn't done: what a release added first, newest first, then the rest in order. A thing a release added is marked New for 30 days from the day it shipped. Each can be hidden, and a hidden thing never comes back.
+- **With none left,** the widget says the person has caught up. **What's new** in its corner opens the latest release notes.
 - **Done comes from what Dipper keeps:** a pin, an alert, or a routine of the person's, and a conversation for asking a question. Where it keeps nothing, as for running a skill, the thing is done once the person presses its button. `home.offer.list` says which things the page shows now.
-- **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, or opens a page. Where it can, it names one of the person's own skills, such as "Run Weekly review": one the client wrote, if any, that asks nothing first and isn't one that builds something.
+- **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, opens a page, or opens **Add**. Where it can, it names one of the person's own skills, such as "Run Weekly review": one the client wrote, if any, that asks nothing first and isn't one that builds something.
 - **A release adds to the catalog by hand:** the thing, the day it shipped, and its words, beside the release's changelog entry.
-- `home.offer.list` reads the list and `home.offer.mark` marks a thing done or hidden, or hides the first things, from the list's own buttons only: the agent reads the list and doesn't mark it. The marks are the person's own, kept with their pins in the stack's Postgres. Without a database nothing can be hidden.
+- `home.offer.list` reads the list and `home.offer.mark` marks a thing done or hidden, or hides the first things, from the widget's own buttons only: the agent reads the list and doesn't mark it. The marks are the person's own, kept in the stack's Postgres. Without a database nothing can be hidden.
 
 ### Home mirror
 
-Opening Home reads the number tiles from the Home mirror, not from the warehouse.
+Opening Home reads the number tiles from the Home mirror, not from the warehouse. Components of apps aren't in it.
 
 - **What it holds.** The web server keeps each tile as Cube last answered it, in a DuckDB file in the stack's data folder: the metric, the days covered, the numbers, the sparkline, and "As of". It holds totals only, never rows. It is filled through Cube, like every other number in Dipper.
-- **Which tiles.** The ones some person's Home shows: the workspace's `home.metrics` and each person's own metrics, over the days each person chose.
+- **Which tiles.** The ones some person's Home shows: the starting numbers (the team layout's, or `home.metrics` when no team layout is saved) and the numbers in each person's own layout, over the days each chose.
 - **Refresh.** The mirror reads its tiles from Cube again on a schedule: `home.refresh` in `dipper.config.yaml` ([hosting](hosting.md)), a cron line in the client's time zone that runs once an hour at most, such as `0 6 * * *` for just after the nightly load. Unset, it refreshes at five past each midnight. A refresh missed while the server was down runs when it starts. An admin or a developer refreshes it by hand with `home.mirror.refresh`: with the refresh button beside "As of" on Home, which only they see, or by asking the chat. The tiles then read their numbers again.
 - **Between refreshes** a tile shows the mirrored numbers, and its "As of" is the coverage read with them. A late load shows after the next refresh.
 - **A tile the mirror lacks** is read from Cube once and kept: after a person saves a new choice of metrics or days, and each tile on the first opening after midnight, since the days covered move with the day, until that day's refresh.

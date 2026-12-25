@@ -1,7 +1,8 @@
 # Home decisions to revisit
 
 These choices fill gaps in the December 23 Hills handoff. They are implementation decisions for
-review. The product spec still describes the earlier Home and needs separate wording approval.
+review. [The product spec](../concept/interface.md#home) says what Home is. This page keeps the
+smaller choices behind it.
 The questions most worth trying in person are how often the bird should speak, how large
 the grid should be on a wide monitor and whether the team defaults should follow later changes.
 
