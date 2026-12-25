@@ -14,34 +14,14 @@ export function numbers(items: readonly HomeTile[]): string[] {
   return items.flatMap((item) => (item.kind === "number" ? [item.metric] : []));
 }
 
-export function metricRefs(items: readonly HomeTile[]): string[] {
-  return [
-    ...numbers(items),
-    ...shortcuts(items)
-      .filter((item) => item.kind === "metric")
-      .map((item) => item.target),
-  ];
-}
-
-function rewriteIcon<T extends HomeShortcut>(icon: T, changes: ReadonlyMap<string, string>): T {
-  const target = icon.kind === "metric" ? changes.get(icon.target) : undefined;
-  return target === undefined ? icon : { ...icon, target };
-}
-
-/** Only actual metric references change. Never rewrite a note, URL or display name. */
+/** Only the number tiles change. Never rewrite a note, URL or display name. */
 export function renameMetrics(
   layout: HomeLayout,
   changes: ReadonlyMap<string, string>,
 ): HomeLayout {
-  const items = layout.items.map((item) => {
-    if (item.kind === "number") {
-      return { ...item, metric: changes.get(item.metric) ?? item.metric };
-    }
-    if (item.kind === "folder") {
-      return { ...item, inside: item.inside.map((each) => rewriteIcon(each, changes)) };
-    }
-    return "target" in item ? rewriteIcon(item, changes) : item;
-  });
+  const items = layout.items.map((item) =>
+    item.kind === "number" ? { ...item, metric: changes.get(item.metric) ?? item.metric } : item,
+  );
   return { ...layout, items };
 }
 

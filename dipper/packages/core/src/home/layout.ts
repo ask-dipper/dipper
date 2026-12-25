@@ -14,10 +14,10 @@ const Id = Type.String({
 const Target = Type.String({ minLength: 1, maxLength: 2048, pattern: "\\S" });
 const ShortcutFields = {
   id: Id,
-  kind: Type.Enum(["app", "hub", "metric", "chat", "skill", "link"]),
+  kind: Type.Enum(["app", "hub", "chat", "skill", "link"]),
   target: {
     ...Target,
-    description: "The app or hub ID, metric or skill name, conversation ID or HTTPS address.",
+    description: "The app or hub ID, skill name, conversation ID or HTTPS address.",
   },
   name: Type.Optional(Name),
 };

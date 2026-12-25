@@ -5,7 +5,7 @@ import { HomeRange } from "../metrics/result.ts";
 import { HomeLayout } from "./layout.ts";
 import { PinnedApp, type PinStore } from "./pins.ts";
 import { memoryHomeMetrics, sqlHomeMetrics, type HomeMetricStore } from "./metrics.ts";
-import { metricRefs, renameMetrics } from "./references.ts";
+import { numbers, renameMetrics } from "./references.ts";
 
 /** A key that cannot be a person's email. */
 export const STARTER = "";
@@ -56,7 +56,7 @@ const GREET = `INSERT INTO home_greeting (person, day) VALUES ($1,$2)
 
 function holding(rows: Row[], changes: ReadonlyMap<string, string>): Row[] {
   return rows
-    .filter(({ data }) => metricRefs(data.layout.items).some((name) => changes.has(name)))
+    .filter(({ data }) => numbers(data.layout.items).some((name) => changes.has(name)))
     .map(({ person, version, data }) => ({
       person,
       version,

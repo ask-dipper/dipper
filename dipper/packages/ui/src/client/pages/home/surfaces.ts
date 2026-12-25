@@ -1,13 +1,7 @@
-import {
-  pathOf,
-  type HomeShortcut,
-  type HomeWindow,
-  type SkillSummary,
-} from "@dipper/core/browser";
+import type { HomeShortcut, HomeWindow, SkillSummary } from "@dipper/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Inputs } from "../../api.ts";
 import { runSkill } from "../../chat/skills.ts";
-import { navigate } from "../../navigation/router.tsx";
 import type { PageChat } from "../../page-chat.ts";
 import type { ShowToast } from "../../components/toast.tsx";
 
@@ -125,9 +119,6 @@ export function useSurfaces(
     }
     close();
     switch (kind) {
-      case "metric":
-        navigate(pathOf({ page: "metrics", metric: target }));
-        break;
       case "chat":
         chat?.open(target);
         break;
