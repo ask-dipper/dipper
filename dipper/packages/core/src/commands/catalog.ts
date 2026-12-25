@@ -204,31 +204,23 @@ export type CatalogContext = Pick<
   | "pipeChecks"
   | "drops"
   | "webUrl"
-> & {
-  /** Developer chat has the signed-in workspace's offer, not its local adapters. */
-  readonly workspaceDagster?: boolean;
-  readonly workspaceLakeMoves?: boolean;
-  readonly workspaceSandbox?: boolean;
-};
+>;
 
 function offersLakeMoves(context: CatalogContext): boolean {
   return (
-    context.workspaceLakeMoves ??
-    (context.warehouse?.kind === "ducklake" &&
-      context.sources !== undefined &&
-      context.lakeMoves !== undefined &&
-      context.runs !== undefined)
+    context.warehouse?.kind === "ducklake" &&
+    context.sources !== undefined &&
+    context.lakeMoves !== undefined &&
+    context.runs !== undefined
   );
 }
 
 type Ready = (context: CatalogContext) => boolean;
 
-const sandbox: Ready = ({ workspaceSandbox, sandbox: local }) =>
-  workspaceSandbox ?? local !== undefined;
-const dbtChecks: Ready = ({ workspaceDagster, dbtChecks: checks }) =>
-  workspaceDagster ?? checks !== undefined;
-const anyChecks: Ready = ({ workspaceDagster, dbtChecks: checks, pipeChecks }) =>
-  workspaceDagster ?? (checks !== undefined || pipeChecks !== undefined);
+const sandbox: Ready = (context) => context.sandbox !== undefined;
+const dbtChecks: Ready = (context) => context.dbtChecks !== undefined;
+const anyChecks: Ready = (context) =>
+  context.dbtChecks !== undefined || context.pipeChecks !== undefined;
 const browser: Ready = ({ surface, webUrl }) =>
   connectionOf(surface).name !== "mcp" || webUrl !== undefined;
 
@@ -247,12 +239,12 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.seed.draft", dbtChecks],
   ["dbt.seed.edit", dbtChecks],
   ["dbt.project.edit", dbtChecks],
-  ["dbt.cleanup", ({ workspaceDagster, drops }) => workspaceDagster ?? drops !== undefined],
+  ["dbt.cleanup", ({ drops }) => drops !== undefined],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],
   ["load", offersLoads],
-  ["run", ({ workspaceDagster, runs }) => workspaceDagster ?? runs !== undefined],
-  ["dagster", ({ workspaceDagster, dagster }) => workspaceDagster ?? dagster !== undefined],
+  ["run", ({ runs }) => runs !== undefined],
+  ["dagster", ({ dagster }) => dagster !== undefined],
   ["lake", offersLakeMoves],
   ["view.screenshot", browser],
   ["app.custom.interact", browser],
@@ -261,11 +253,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
-  if (
-    name.startsWith("load.history") &&
-    context.workspaceDagster !== true &&
-    context.histories === undefined
-  ) {
+  if (name.startsWith("load.history") && context.histories === undefined) {
     return false;
   }
   const ready = NEEDS.get(name) ?? NEEDS.get(commandGroup(name));

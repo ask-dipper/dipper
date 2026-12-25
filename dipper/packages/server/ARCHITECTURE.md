@@ -55,12 +55,8 @@ Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration or
    the browser routes that follow.
 3. [Sign-in](src/sign-in.ts) reads its own request bodies. Chat messages can hold images and CSVs,
    so they get a larger body limit. Both body parsers precede the default JSON parser.
-4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts),
-   [chat](src/chat.ts) and [Dipper Pi](src/support.ts) routes. The Pi route requires a
-   developer admin or support session and builds the same chat context for each operation.
-   [Local answer actions](src/support-answers.ts) save ratings and render a selected chart
-   while the conversation stays on the Mac.
-   It runs commands and reads prompt context. It never starts an agent or calls a model.
+4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts) and
+   [chat](src/chat.ts) routes.
    [client.ts](src/client.ts) serves the page after the API routes.
    [errors.ts](src/errors.ts) handles errors passed along by the routes.
 

@@ -134,18 +134,14 @@ function BlankDialog({ api, blank, onClose }: BlankDialogProps): ReactNode {
 }
 
 function MenuChoice({
-  choice: { icon: Icon, label, description, start },
+  choice: { icon: Icon, label, description },
   onSelect,
 }: {
   readonly choice: Choice;
   readonly onSelect: () => void;
 }): ReactNode {
   return (
-    <DropdownMenuItem
-      data-dipper-next={typeof start === "string" ? start : undefined}
-      className={cn(MENU_ITEM, "items-start py-2")}
-      onSelect={onSelect}
-    >
+    <DropdownMenuItem className={cn(MENU_ITEM, "items-start py-2")} onSelect={onSelect}>
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-3" />
       <span className="flex flex-col gap-0.5">
         <span className="font-medium leading-tight text-foreground">{label}</span>

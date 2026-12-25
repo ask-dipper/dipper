@@ -5,8 +5,7 @@ import type { Answer, ChatStatus, PageContext, ApprovalMode } from "@dipper/agen
 import type { Message } from "../page-chat.ts";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, ConversationSetting } from "./chat-api.ts";
-import { readKept, writeKept } from "../browser/stored.ts";
-import type { ModelControl, ApprovalControl } from "./chat-controller.ts";
+import type { ApprovalControl } from "./chat-controller.ts";
 import {
   chatReducer,
   detailOf,
@@ -15,7 +14,6 @@ import {
   type ChatView,
   type Submitted,
 } from "./state.ts";
-import { piChoices } from "./pi-models.ts";
 import {
   watchConversation,
   type ConversationEffects,
@@ -44,7 +42,6 @@ interface ChatSessionOptions {
 interface ChatSessionSnapshot {
   readonly current: string | undefined;
   readonly view: ChatView;
-  readonly model: ModelControl | undefined;
   readonly approval: ApprovalControl | undefined;
   readonly retry: (() => void) | undefined;
 }
@@ -98,7 +95,7 @@ function historyPersonMessage(history: ChatView["history"]): Message | undefined
   };
 }
 
-export function lastMessage(
+function lastMessage(
   view: Pick<ChatView, "unsent" | "sent" | "settled" | "history">,
 ): Message | undefined {
   if (view.settled.length > 0) {
@@ -124,8 +121,6 @@ export class ChatSession {
   private pendingFirst: FirstSend | undefined;
   private watched: ConversationWatch | undefined;
 
-  private models: ChatStatus["models"];
-  private preferred: string | undefined;
   private approvalDefaults: ChatStatus["approvals"];
   private saving = false;
 
@@ -326,33 +321,6 @@ export class ChatSession {
     this.emit();
   }
 
-  private modelControl(): ModelControl | undefined {
-    const locked = this.view.conversation !== undefined || this.view.starting === true;
-    const id = this.view.conversation === undefined ? this.preferred : this.view.model;
-    if (id === undefined || !this.models) {
-      return undefined;
-    }
-    return {
-      id,
-      choices: this.models,
-      disabled: locked,
-      select: (next) => {
-        const choice = this.models?.find((item) => item.id === next);
-        if (
-          !choice ||
-          this.view.conversation !== undefined ||
-          this.view.starting === true ||
-          next === this.preferred
-        ) {
-          return;
-        }
-        this.preferred = choice.id;
-        writeKept("dipper.pi-model", choice.id);
-        this.emit();
-      },
-    };
-  }
-
   private buildSnapshot(): ChatSessionSnapshot {
     const current = this.view.conversation;
     const chosen = this.activeApproval();
@@ -369,7 +337,6 @@ export class ChatSession {
     return {
       current,
       view: this.view,
-      model: this.modelControl(),
       approval,
       retry,
     };
@@ -393,21 +360,9 @@ export class ChatSession {
       if (!this.connected || read.state !== "loaded") {
         return;
       }
-      const { approvals, models = [] } = read.value;
-      this.approvalDefaults = approvals;
-      this.offerModels(piChoices(models));
+      this.approvalDefaults = read.value.approvals;
       this.emit();
     });
-  }
-
-  private offerModels(choices: NonNullable<ChatStatus["models"]>): void {
-    const saved = readKept("dipper.pi-model");
-    const choice = choices.find((item) => item.id === saved) ?? choices[0];
-    if (choice === undefined) {
-      return;
-    }
-    this.models = choices;
-    this.preferred = choice.id;
   }
 
   private syncWatch(kept = false): void {
@@ -511,10 +466,8 @@ export class ChatSession {
     }
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
-    const model = this.preferred;
-    const settings =
-      this.view.approval === undefined ? undefined : { approval: this.view.approval };
-    const createOptions = model !== undefined ? { ...settings, model } : settings;
+    const { approval } = this.view;
+    const createOptions = approval === undefined ? undefined : { approval };
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
     try {
@@ -540,7 +493,7 @@ export class ChatSession {
     const opened = Promise.withResolvers<undefined>();
     attempt.opened = opened;
     this.openings.set(id, opened);
-    this.dispatch({ type: "began", conversation: id, model });
+    this.dispatch({ type: "began", conversation: id });
     await whenOpen(opened.promise);
     this.openings.delete(id);
     if (this.pendingFirst === attempt) {

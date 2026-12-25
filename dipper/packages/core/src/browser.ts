@@ -378,7 +378,6 @@ export {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
-  NewMessage,
   OpenQuestions,
   PageContext,
   Plan,

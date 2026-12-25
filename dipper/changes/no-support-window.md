@@ -1,0 +1,2 @@
+- Breaking: Removed `pnpm support`, the Mac Chrome window that ran Dipper's chat on a developer's own ChatGPT plan. To work on a hosted Dipper from your own AI app, connect it with [`dipper mcp`](../concept/external-mcp.md) or use the CLI. Upgrade step: if you installed it, close the PI tab, remove **Dipper Pi** from Chrome, and delete the native host registration and support folder it printed when it was installed.
+- `conversation.options` and `conversation.get` no longer have `models` and `model`, which only that window filled in. Upgrade step: none.

@@ -108,10 +108,8 @@ export function browsableOn(surface: Surface, command: Command): boolean {
 }
 
 /** Offers load commands only when a load service is connected on this workspace. */
-export function offersLoads(
-  context: Pick<Context, "surface" | "loads"> & { readonly workspaceDagster?: boolean },
-): boolean {
-  return context.workspaceDagster ?? context.loads !== undefined;
+export function offersLoads(context: Pick<Context, "loads">): boolean {
+  return context.loads !== undefined;
 }
 
 /** Whether the connection has write access, before checking the command, person, or input. */

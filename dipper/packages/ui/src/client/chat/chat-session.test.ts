@@ -120,7 +120,7 @@ it("says which setting it couldn't change, and keeps the one in force", async ()
   disconnect();
 });
 
-it("starts a chat with only the chosen approval mode and model", async () => {
+it("starts a chat with only the chosen approval mode", async () => {
   const created: unknown[] = [];
   const { session, saves, shown, disconnect } = await opened({
     status: async () =>
@@ -128,7 +128,6 @@ it("starts a chat with only the chosen approval mode and model", async () => {
         available: true,
         images: false,
         approvals: { default: "manual", modes: ["manual", "auto"] },
-        models: [{ id: "gpt-6.2-sol" }, { id: "gpt-6.3-astra" }],
       }),
     create: async (options) => {
       created.push(options);
@@ -136,9 +135,8 @@ it("starts a chat with only the chosen approval mode and model", async () => {
     },
   });
   shown().approval?.select("auto");
-  shown().model?.select("gpt-6.3-astra");
   session.send({ text: "hello" });
-  expect(created).toEqual([{ approval: "auto", model: "gpt-6.3-astra" }]);
+  expect(created).toEqual([{ approval: "auto" }]);
   expect(saves).toEqual([]);
   disconnect();
 });

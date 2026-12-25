@@ -254,8 +254,6 @@ export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
 export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
-export { NewRating, saveRating } from "./feedback/rate.ts";
-export { drawnAnswer } from "./apps/answer-picture.ts";
 export type {
   AnswerOutcome,
   Conversations,
@@ -267,7 +265,7 @@ export type {
 
 export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
-export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
+export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./chat/draft-picture.ts";
