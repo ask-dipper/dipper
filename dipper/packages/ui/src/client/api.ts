@@ -74,6 +74,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import { aiCommands } from "./ai-api.ts";
+import { takeEarlyRead } from "./browser/early-reads.ts";
 import { ApiError, parsed, UNREADABLE } from "./response.ts";
 import { inboxCommands } from "./inbox-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
@@ -103,6 +104,10 @@ async function getJson(path: string, init?: RequestInit): Promise<unknown> {
   return readJson(await fetchOrFail(path, init, TIMEOUT_MS));
 }
 
+/** The reply, which index.html may have asked for already. */
+const replyTo = async (path: string, init: RequestInit): Promise<Response> =>
+  takeEarlyRead(path, init.body) ?? fetch(path, init);
+
 /**
  * A reply with a good status, or with `envelopes`, any reply in JSON. Throws an ApiError when there
  * is none in time.
@@ -116,7 +121,7 @@ async function fetchOrFail(
   const deadline = AbortSignal.timeout(timeoutMs);
   const caller = init?.signal ?? undefined;
   const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-  const response = await fetch(path, { ...init, signal }).catch((error: unknown) => {
+  const response = await replyTo(path, { ...init, signal }).catch((error: unknown) => {
     throw requestError(error, signal, deadline, timeoutMs);
   });
   if (response.status === 401 && !path.startsWith(AUTH_PATH)) {
