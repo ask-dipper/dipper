@@ -46,7 +46,7 @@ export function TooltipContent({ title, rows, children }: TooltipContentProps): 
         </div>
 
         {children !== undefined && children !== null && children !== false ? (
-          <div className="mt-2 transition-opacity duration-200 ease-out">{children}</div>
+          <div className="mt-2">{children}</div>
         ) : null}
       </div>
     </div>

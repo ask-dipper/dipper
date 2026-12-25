@@ -415,6 +415,7 @@ export default defineConfig({
     "dipper/no-hand-built-links": "error",
     "dipper/no-git-calls": "error",
     "dipper/no-native-date-inputs": "error",
+    "dipper/no-hand-built-fields": "error",
     "dipper/no-fixed-element-ids": "error",
     "dipper/no-browser-time-zone-dates": "error",
     // Unfinished work goes in an issue, not a comment. Ruff's FIX rules do the same in Python.
@@ -515,6 +516,11 @@ export default defineConfig({
         "**/*.test.{ts,tsx}",
       ],
       rules: { "dipper/no-hand-built-links": "off", "dipper/no-git-calls": "off" },
+    },
+    {
+      // The one text box, which every other file uses.
+      files: ["packages/ui/src/client/components/text-area.tsx"],
+      rules: { "dipper/no-hand-built-fields": "off" },
     },
     {
       // The config module, the only reader of environment variables.

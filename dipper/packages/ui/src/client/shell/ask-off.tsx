@@ -58,7 +58,7 @@ export function AskOff({ reason, open, onOpenChange, session }: AskOffProps): Re
           type="button"
           title="Why you can’t ask Dipper now"
           aria-keyshortcuts="Meta+J Control+J"
-          className="flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-3 transition-colors duration-150 hover:bg-hover hover:text-foreground [&_svg]:size-4"
+          className="flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-3 transition-colors hover:bg-hover hover:text-foreground [&_svg]:size-4"
         >
           <MessageCircleIcon />
           Ask

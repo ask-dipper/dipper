@@ -111,8 +111,8 @@ function useFollowPointer(active: boolean, size: number): FollowRefs {
       const inner = Math.min(1, dist / Math.max(12, size * 0.35));
       const strength = outer * inner;
       const angle = Math.atan2(dy, dx);
-      headEl.style.transition = "transform 90ms ease-out";
-      pupilEl.style.transition = "transform 70ms ease-out";
+      headEl.style.transition = "transform 90ms var(--theme-ease)";
+      pupilEl.style.transition = "transform 70ms var(--theme-ease)";
       headEl.style.transform = `rotate(${(Math.sin(angle) * MAX_TILT * strength).toFixed(2)}deg)`;
       pupilEl.style.transform = `translate(${(Math.cos(angle) * MAX_PUPIL * strength).toFixed(2)}px, ${(Math.sin(angle) * MAX_PUPIL * strength).toFixed(2)}px)`;
     };

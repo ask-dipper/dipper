@@ -42,7 +42,7 @@ function EdgeLayer({
             fill="none"
             className={cn(
               isStale ? "stroke-warning" : isPicked ? "stroke-foreground" : "stroke-fg-3",
-              "transition-opacity duration-150",
+              "transition-opacity",
               inTrace ? (isStale ? "opacity-95" : "opacity-80") : "opacity-30",
             )}
             strokeWidth={isStale || isPicked ? 2 : 1.4}
