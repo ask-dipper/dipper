@@ -379,4 +379,18 @@ export const CHANGES: readonly (readonly Step[])[] = [
       ORDER BY r.at, r.id
       ON CONFLICT (id) DO NOTHING`,
   ],
+  // A note that a person wrote with an answer goes with the log's other words.
+  [
+    `CREATE OR REPLACE FUNCTION run_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF TG_OP = 'UPDATE' AND NEW.shown IS NULL AND NEW.target IS NULL AND NEW.error IS NULL
+        AND (NEW.because IS NOT DISTINCT FROM OLD.because
+          OR NEW.because IS NULL AND OLD.what IN ('agreed', 'declined', 'settled'))
+        AND to_jsonb(NEW) - '{shown,target,error,because}'::text[]
+          = to_jsonb(OLD) - '{shown,target,error,because}'::text[] THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log of work is never changed.';
+    END $$`,
+  ],
 ];

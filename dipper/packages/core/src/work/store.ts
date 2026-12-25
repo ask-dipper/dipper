@@ -1,5 +1,5 @@
 // Where runs and their log are kept, and a store that lasts as long as its process.
-import { isOver, type Line, type Run } from "./schema.ts";
+import { isOver, NOTED, type Line, type Run } from "./schema.ts";
 
 /** What one save does: runs as they are now, runs to add, and what happened. */
 export interface Save {
@@ -64,6 +64,13 @@ const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
   tasks.includes(run.task);
 
 const BLANK = { input: null, memo: null, result: null, question: null, error: null } as const;
+
+/** A line of the log without its words. */
+const wordless = (line: Line): Line => ({
+  ...line,
+  ...{ shown: null, target: null, error: null },
+  because: NOTED.includes(line.what) ? null : line.because,
+});
 
 type Kept = Map<string, Run>;
 
@@ -184,8 +191,7 @@ export function memoryWork(): WorkStore {
         runs.set(run.id, { ...run, ...BLANK });
       }
       for (const [i, line] of log.entries()) {
-        log[i] =
-          line.origin === origin ? { ...line, shown: null, target: null, error: null } : line;
+        log[i] = line.origin === origin ? wordless(line) : line;
       }
     },
     forget: async (before) => Promise.resolve(forget(runs, before)),

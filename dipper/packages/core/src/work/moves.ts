@@ -104,6 +104,16 @@ export const again = (run: Run, due: string, error: string): Run => ({
   ...{ state: "ready", due, error, tries: run.tries + 1 },
 });
 
+/**
+ * Looks at its target again before the next try, since that did nothing yet and the target may have
+ * changed by then. A yes to the same target still counts. A run that has done part of its work, or
+ * that a setting let go ahead, was not asked about this.
+ */
+export const unpassed = (run: Run): Run => ({
+  ...run,
+  passed: run.passed && (run.memo !== null || run.yes === null),
+});
+
 /** Started over from what its input says, so a change asks again. */
 export const restarted = (run: Run, now: string): Run => ({
   ...run,

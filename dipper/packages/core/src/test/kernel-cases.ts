@@ -6,7 +6,7 @@ import Type from "typebox";
 import { newBell } from "../work/bell.ts";
 import { answer, askAgain, retry, settle, start, stop, takeOver, type Want } from "../work/runs.ts";
 import type { Run } from "../work/schema.ts";
-import { advance, claim, drain, perform } from "../work/steps.ts";
+import { advance, claim, drain, perform, recover } from "../work/steps.ts";
 import type { WorkStore } from "../work/store.ts";
 import {
   defineTask,
@@ -231,7 +231,7 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     target = "two";
     await askAgain(k, id, { words: "Add two", target });
     expect(await refusal(answer(k, BEN, id, { yes: true, seen: old }))).toMatch(/it changed/);
-    await answer(k, BEN, id, { yes: true, seen: await seenOf(k, id) });
+    await answer(k, BEN, id, { yes: true, seen: await seenOf(k, id), note: "For Pat." });
     expect(await advance(k, id)).toMatchObject({ state: "done" });
     expect((await k.store.lines(id)).flatMap(({ shown: words }) => words ?? [])).toEqual([
       ...["Add one", "Add two", "Add two"],
@@ -242,6 +242,8 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     const lines = await k.store.lines(id);
     expect(lines.every((line) => line.shown === null && line.target === null)).toBe(true);
     expect(lines.map(({ by }) => by)).toContain("ben");
+    // A person's note goes with the words. Who let it go ahead stays.
+    expect(lines.flatMap(({ because }) => because ?? [])).toEqual(["ben"]);
   },
 
   "starts one run for one key, and none under a key that other work has": async (store) => {
@@ -312,6 +314,44 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await takeOver(k, OMAR, id);
     await drain(k);
     expect(steps).toEqual(["paused by ana", "put back by omar"]);
+  },
+
+  "looks again before the next try of a change that did nothing, whoever has it by then": async (
+    store,
+  ) => {
+    const made: string[] = [];
+    let target = "ten";
+    let busy = true;
+    const put = taskFor(
+      "command:put",
+      async (_input, { person }) => {
+        if (busy) {
+          return Promise.reject(new Later("Slow down.", MINUTE));
+        }
+        return Promise.resolve({ result: made.push(`${target} by ${person}`) });
+      },
+      { changes: true, target: () => target },
+    );
+    const k = kitchen(store, [put]);
+    const started = [1, 2, 3].map(async () => go(k, "command:put"));
+    const [same = "", moved = "", left = ""] = await Promise.all(started);
+    await drain(k);
+    for (const id of [same, moved, left]) {
+      await yes(k, id);
+    }
+    busy = false;
+    k.pass(MINUTE);
+    // A yes still counts for the same target, so nobody is asked twice about that.
+    expect(await advance(k, same)).toMatchObject({ state: "done" });
+    target = "ninety";
+    expect(await advance(k, moved)).toMatchObject({ state: "waiting", yes: null });
+    k.people.delete("ana");
+    expect(await advance(k, left)).toMatchObject({ stuck: true });
+    await takeOver(k, OMAR, left);
+    expect(await advance(k, left)).toMatchObject({ state: "waiting", stuck: false });
+    expect(made).toEqual(["ten by ana"]);
+    await yes(k, left, OMAR);
+    expect(made).toEqual(["ten by ana", "ninety by omar"]);
   },
 
   "tries work that did nothing five times, waiting as long as it is told to": async (store) => {
@@ -421,6 +461,76 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     late.open();
     await working;
     expect(await runOf(k, reading)).toMatchObject({ result: "try 2" });
+  },
+
+  "never repeats a change that began while its process was being given up on": async (store) => {
+    const [looking, sending] = [gate(), gate()];
+    let looks = 0;
+    let sent = 0;
+    const send = taskFor(
+      "command:send",
+      async () => {
+        sent += 1;
+        await sending.shut;
+        return { result: 1 };
+      },
+      { changes: true },
+    );
+    const slow: Task = {
+      ...send,
+      look: async (input, person) => {
+        looks += 1;
+        await (looks === 2 ? looking.shut : undefined);
+        return send.look(input, person);
+      },
+    };
+    const k = kitchen(store, [slow]);
+    const id = await go(k, "command:send");
+    await drain(k);
+    await answer(k, ANA, id, { yes: true, seen: await seenOf(k, id) });
+    const run = await claim(k);
+    const working = run === undefined ? undefined : perform(k, run);
+    while (looks < 2) {
+      await Bun.sleep(5);
+    }
+    // A laptop slept through its claim. As it wakes, another look finds the claim run out, and the
+    // change begins just before that look saves what it makes of it.
+    k.pass(2 * MINUTE);
+    const change: WorkStore["change"] = async (ids, work) => {
+      looking.open();
+      while (sent === 0) {
+        await Bun.sleep(5);
+      }
+      return store.change(ids, work);
+    };
+    await recover({ ...k, store: { ...store, change } });
+    sending.open();
+    await working;
+    await wear(k);
+    expect([sent, await stateOf(k, id)]).toEqual([1, "unknown"]);
+  },
+
+  "leaves work with a process that was quiet and is back": async (store) => {
+    const hold = gate();
+    const slow = taskFor("command:slow", async () => {
+      await hold.shut;
+      return { result: 1 };
+    });
+    const k = kitchen(store, [slow]);
+    const id = await go(k, "command:slow");
+    const run = await claim(k);
+    const working = run === undefined ? undefined : perform(k, run);
+    k.pass(2 * MINUTE);
+    const change: WorkStore["change"] = async (ids, work) => {
+      const lease = new Date(k.now().getTime() + MINUTE).toISOString();
+      await store.renew(id, run?.holder ?? "", lease);
+      return store.change(ids, work);
+    };
+    await recover({ ...k, store: { ...store, change } });
+    expect(await stateOf(k, id)).toBe("running");
+    hold.open();
+    await working;
+    expect(await stateOf(k, id)).toBe("done");
   },
 
   "leaves alone work this process can't do, whether it is due or was cut off": async (store) => {
@@ -566,8 +676,16 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     const open_ = await go(k, "command:list.add");
     await drain(k);
     expect((await runOf(k, id)).result).toMatchObject({ note: matching(/b \\u0000 'quote' $/) });
+    // Text that was cut to a length can end in half an emoji.
+    const cut = await go(k, "command:echo", {
+      input: { note: "Sales are up \u{1F389}".slice(0, -1) },
+    });
+    await drain(k);
+    expect(await runOf(k, cut)).toMatchObject({
+      ...{ state: "done", result: { note: matching(/^Sales are up ./) } },
+    });
     k.pass(MINUTE);
-    expect(await k.store.forget(k.now().toISOString())).toBe(1);
+    expect(await k.store.forget(k.now().toISOString())).toBe(2);
     expect(await k.store.read(id)).toBeUndefined();
     expect(await happened(k, id)).toEqual(["started", "done"]);
     expect(await stateOf(k, open_)).toBe("waiting");

@@ -118,6 +118,9 @@ export const Line = Type.Object({
 });
 export type Line = Static<typeof Line>;
 
+/** The lines whose reason is a note that a person wrote, so it goes when the words do. */
+export const NOTED: readonly Happened[] = ["agreed", "declined", "settled"];
+
 /** Whether it waits for its person's answer. */
 export const isAsking = ({
   state,

@@ -2,7 +2,7 @@
 // run, saving it, and keeping a claim use one.
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
-import { Line, Run } from "./schema.ts";
+import { Line, NOTED, Run } from "./schema.ts";
 import type { Save, WorkStore } from "./store.ts";
 
 type Kind = "text" | "json" | "time";
@@ -63,9 +63,9 @@ const selected = (columns: Columns): string =>
 const RUN_ROW = selected(RUN);
 const LINE_ROW = selected(LINE);
 
-/** Postgres keeps no zero byte in text, and no undefined in JSON. */
+/** Postgres keeps no zero byte in text, no half of a character, and no undefined in JSON. */
 const clean = (value: unknown): unknown =>
-  typeof value === "string" ? value.replaceAll("\0", "") : value;
+  typeof value === "string" ? value.replaceAll("\0", "").toWellFormed() : value;
 const kept = (value: unknown, kind: Kind): unknown =>
   kind === "json"
     ? JSON.stringify(value ?? null, (_key, each: unknown) => clean(each))
@@ -196,8 +196,10 @@ export function sqlWork(sql: Sql): WorkStore {
           [origin],
         );
         await tx.query(
-          "UPDATE run_log SET shown = NULL, target = NULL, error = NULL WHERE origin = $1",
-          [origin],
+          `UPDATE run_log SET shown = NULL, target = NULL, error = NULL,
+             because = CASE WHEN what = ANY($2) THEN NULL ELSE because END
+           WHERE origin = $1`,
+          [origin, NOTED],
         );
       }),
     forget: async (before) => (await sql.query(FORGET, [before])).rows.length,
