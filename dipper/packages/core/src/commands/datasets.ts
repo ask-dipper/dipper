@@ -62,7 +62,7 @@ const RunInput = Type.Object(
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
-    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In an analysis it runs nothing and gives the rows the person's last analysis.run returned, with when that was.",
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In an analysis it runs nothing and gives the rows the last analysis.run returned, with when that was, and [hidden] in the columns the person may not see.",
   guidance:
     "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
   input: RunInput,

@@ -32,6 +32,16 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
 
 export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.ts";
 
+/** On any step of an analysis but a metrics one, whose columns the Cube model describes. */
+const Shared = Type.Optional(
+  Type.Array(Type.String({ minLength: 1 }), {
+    uniqueItems: true,
+    maxItems: 200,
+    description:
+      "Only in an analysis: the names of the columns people see once it is published. Any other column shows them [hidden]. Leave out personal data, such as names, emails and addresses.",
+  }),
+);
+
 /** SQL over the datasets declared above it (concept/datasets.md#derived-datasets). */
 export const SqlDataset = Type.Object(
   {
@@ -53,6 +63,7 @@ export const SqlDataset = Type.Object(
           "Also runs the SQL over the period in the date input's compare, which a chart or KPI that reads it needs to show the comparison. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    shared: Shared,
   },
   strict,
 );
@@ -98,6 +109,7 @@ export const FunctionDataset = Type.Object(
           "Also runs the function over the period in the date input's compare. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    shared: Shared,
   },
   strict,
 );
@@ -114,6 +126,7 @@ export const PythonDataset = Type.Object(
       description:
         "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in an analysis.",
     }),
+    shared: Shared,
   },
   strict,
 );
@@ -129,10 +142,17 @@ export const WarehouseDataset = Type.Object(
       description:
         "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in an analysis.",
     }),
+    shared: Shared,
   },
   strict,
 );
 export type WarehouseDataset = Static<typeof WarehouseDataset>;
+
+/** What a value reads as to people who may not see it. */
+export const HIDDEN = "[hidden]";
+
+/** What a step's code reads as to people who may only see what an analysis returned. */
+export const HIDDEN_CODE = "-- Only developers see this step's code.";
 
 /** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or an analysis's own SELECT, which reads none of them. */
 export type DerivedDataset = SqlDataset | FunctionDataset | PythonDataset | WarehouseDataset;

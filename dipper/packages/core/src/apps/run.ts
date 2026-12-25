@@ -3,7 +3,7 @@
 // them as function.run would read them, whatever the page shows (concept/datasets.md#function-datasets).
 import type { Context } from "../command.ts";
 import { loadEveryRow } from "../cube/all-rows.ts";
-import { loadQuery, type LoadRequest } from "../cube/client.ts";
+import { checkMembers, loadQuery, type LoadRequest } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
 import { ROW_LIMIT, SQL_ROW_LIMIT, type Filter, type QueryResult } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
@@ -42,6 +42,7 @@ import { runDerived, sqlOver, type DerivedRun, type Ran } from "./derived-run.ts
 import { functionOver } from "./function-over.ts";
 import { findDataset } from "./run-find.ts";
 import { keptResult } from "./analysis/kept.ts";
+import { shownTo } from "./analysis/reader.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";
@@ -183,6 +184,21 @@ export function derivedRunner(
   };
 }
 
+/** Reads an analysis's steps: what each last returned, as the person may see it. */
+function stepReader(
+  context: Context,
+  request: Omit<DatasetRequest, "dataset">,
+): (step: string) => Promise<DatasetResult> {
+  const check = async (dataset: CubeDataset): Promise<ReadonlySet<string>> => {
+    const { current } = planDataset(context, { ...request, dataset: "" }, dataset);
+    return (await checkMembers(context.cube, loadRequest(context, dataset, current))).personal;
+  };
+  return async (name) =>
+    keptResult(context, request, name, async (result) =>
+      shownTo(context, request, name, { result, check }),
+    );
+}
+
 /**
  * Runs an app's datasets for one set of input values. Components and derived datasets share
  * each read, keeping the current period alone separate from a read with a comparison. An analysis's
@@ -194,7 +210,7 @@ export function datasetRunner(
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
   if (app.analysis === true) {
-    return async (name) => keptResult(context, request, name);
+    return stepReader(context, request);
   }
   const once = sharedRuns();
   const derived = derivedRunner(context, request);

@@ -56,7 +56,7 @@ export const DatasetResult = Type.Object({
     Type.Object(
       {
         at: Type.Union([Type.String(), Type.Null()], {
-          description: "When the person last ran it, or null when they haven't, so it has no rows.",
+          description: "When it last ran, or null when it hasn't, so it has no rows.",
         }),
         changed: Type.Boolean({
           description: "Whether the step, or one it reads, changed or ran again since.",

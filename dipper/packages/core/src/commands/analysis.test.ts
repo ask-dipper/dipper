@@ -1,6 +1,6 @@
 // Tests for analyses (concept/analyses.md): who may use one, what its steps may be, and that a
 // step runs only when asked and then shows the person what it returned.
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
@@ -86,13 +86,13 @@ beforeEach(async () => {
 });
 
 describe("making an analysis", () => {
-  it("is for developers, and nobody else opens one", async () => {
+  it("is for developers, and nobody else opens its draft", async () => {
     expect(await create(EDITOR)).toMatchObject(refused(/Only developers/));
     expect(await create()).toMatchObject({ ok: true, result: { app: { analysis: true } } });
     // Maya is an admin, who sees every other app, but not a developer.
     expect(await call("app.draft.get", { app: APP }, {}, "maya@acme.com")).toMatchObject({
       ok: false,
-      error: { code: "not_found" },
+      error: { code: "forbidden" },
     });
   });
 
@@ -126,14 +126,6 @@ describe("making an analysis", () => {
     ).toMatchObject({ ok: true });
     expect(await edit({ ...add("more", RAW), before: "nothing" })).toMatchObject(
       refused(/no dataset named nothing/),
-    );
-  });
-
-  it("can't be published yet", async () => {
-    await create();
-    await edit(add("refunds", RAW));
-    expect(await call("app.publish", { app: APP, version: 2 })).toMatchObject(
-      refused(/can't be published yet/),
     );
   });
 });
@@ -257,5 +249,153 @@ describe("analysis.run", () => {
       refused(/only the rows its last run returned/),
     );
     expect(fake.queries).toHaveLength(1);
+  });
+});
+
+describe("a published analysis", () => {
+  const VIEWER = "sam@acme.com";
+  const EMAIL = "ana@example.com";
+  const ROWS = { ...RAW, shared: ["status", "contact"] };
+  const orders = { measures: ["orders.count"], dimensions: ["orders.buyer"] };
+
+  const publish = async () => call("app.publish", { app: APP });
+  const share = async () => call("app.set", { app: APP, visibility: "workspace" });
+  const see = async (dataset: string, email = VIEWER, scopes: string[] = []) => {
+    const { person } = repo.as(email);
+    const more = { person: { ...person, scopes } };
+    return call("dataset.run", { app: APP, dataset }, more, email);
+  };
+  const rowsOf = (...rows: object[]) => ({ ok: true, result: { current: { rows } } });
+
+  beforeEach(async () => {
+    await create();
+    await edit(add("refunds", ROWS), add("late", LATE));
+    warehouseReturns({ status: "late", n: 4, contact: EMAIL, "at.home.street": "Elm" });
+    await run();
+  });
+
+  it("isn't published until every step ran as it is, but sharing a column needs no run", async () => {
+    await edit({ op: "dataset.update", name: "refunds", set: { sql: "select 2 as n" } });
+    expect(await publish()).toMatchObject(refused(/Run refunds, late first/));
+    await call("app.draft.undo", { app: APP });
+    await edit({ op: "dataset.update", name: "late", set: { shared: ["total"] } });
+    expect(await publish()).toMatchObject({ ok: true });
+  });
+
+  it("shows others the shared columns of the author's rows, and runs nothing", async () => {
+    await publish();
+    expect(await see("refunds")).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await share();
+    const asked = fake.queries.length;
+    expect(await see("refunds")).toMatchObject(
+      rowsOf({
+        ...{ status: "late", n: "[hidden]", contact: "[email]" },
+        "at.home.street": "[hidden]",
+      }),
+    );
+    expect(await see("late")).toMatchObject(rowsOf({ total: "[hidden]" }));
+    // The scope shows contact details in a shared column, and no other column.
+    expect(await see("refunds", VIEWER, ["pii"])).toMatchObject(
+      rowsOf({ status: "late", n: "[hidden]", contact: EMAIL }),
+    );
+    expect(await see("refunds", DEV, ["pii"])).toMatchObject(
+      rowsOf({ status: "late", n: 4, contact: EMAIL }),
+    );
+    const csv = await call("export.dataset", { app: APP, dataset: "refunds" }, {}, VIEWER);
+    expect(csv).toMatchObject({
+      ok: true,
+      result: { csv: matching(/late,\[hidden\],\[email\],\[hidden\]/) },
+    });
+    expect(fake.queries).toHaveLength(asked);
+  });
+
+  it("keeps the code, the draft and running it to developers", async () => {
+    await publish();
+    await share();
+    const opened = await call("app.get", { app: APP }, {}, VIEWER);
+    expect(opened).toMatchObject({ ok: true, result: { can: { edit: false } } });
+    expect(JSON.stringify(opened)).not.toMatch(/raw|sum\(n\)/);
+    expect(JSON.stringify(await call("app.get", { app: APP }))).toMatch(/sum\(n\)/);
+    for (const [name, input] of [
+      ["app.edit", { app: APP, ops: [add("more", RAW)] }],
+      ["app.copy", { from: APP, app: "mine", title: "Mine" }],
+      ["analysis.run", { app: APP }],
+      ["dataset.run", { app: APP, dataset: "refunds", draft: true }],
+    ] as const) {
+      expect(await call(name, input, {}, EDITOR)).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+    }
+  });
+
+  it("runs again for everyone, and shows no rows of a step the file changed", async () => {
+    await publish();
+    await share();
+    warehouseReturns({ status: "ok", n: 5, contact: null });
+    expect(await call("analysis.run", { app: APP })).toMatchObject({ ok: true });
+    expect(await see("refunds")).toMatchObject(
+      rowsOf({ status: "ok", n: "[hidden]", contact: null }),
+    );
+    // A new draft starts from the rows everyone sees, and publishing it doesn't bring back older ones.
+    await edit({ op: "dataset.update", name: "late", set: { shared: ["total"] } });
+    expect(await read("late")).toMatchObject({ ok: true, result: { ran: { changed: false } } });
+    expect(await publish()).toMatchObject({ ok: true });
+    expect(await see("late")).toMatchObject(rowsOf({ total: null }));
+    const file = join(repo.repoDir, "apps", APP, "app.yaml");
+    await writeFile(file, (await readFile(file, "utf8")).replace("count(*)", "max(id)"));
+    expect(await see("refunds")).toMatchObject({ ok: true, result: { ran: { at: null } } });
+  });
+
+  it("runs the steps above one in a new draft, which so far has only the published rows", async () => {
+    await publish();
+    warehouseReturns({ status: "late", n: 5 });
+    expect(await call("analysis.run", { app: APP })).toMatchObject({ ok: true });
+    await edit(add("more", LATE));
+    warehouseReturns({ status: "late", n: 6 });
+    expect(await run("more")).toMatchObject({ ok: true, result: { ran: ["refunds", "more"] } });
+  });
+
+  it("locks a step, and those worked out from it, to people who can't see its metrics", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.buyer", kind: "dimension", meta: { pii: true } },
+    ]);
+    const cogs = { measures: ["orders.cogs"] };
+    const over = { source: "derived", sql: "select * from cogs", shared: ["orders.cogs"] };
+    await edit(add("orders", orders), add("cogs", cogs), add("margin", over));
+    warehouseReturns({ status: "late", n: 4, contact: EMAIL });
+    const measure = (name: string) => ({ [name]: { type: "number", title: name } });
+    fake.replies.push(
+      {
+        annotation: {
+          measures: measure("orders.count"),
+          dimensions: { "orders.buyer": { type: "string", title: "Buyer" } },
+          timeDimensions: {},
+        },
+        data: [{ "orders.count": 2, "orders.buyer": "Ana" }],
+      },
+      {
+        annotation: { measures: measure("orders.cogs"), dimensions: {}, timeDimensions: {} },
+        data: [{ "orders.cogs": 7 }],
+      },
+    );
+    const { person } = repo.as(DEV);
+    const author = { person: { ...person, scopes: ["pii"] } };
+    expect(await run(undefined, author)).toMatchObject({ ok: true });
+    expect(await call("app.publish", { app: APP }, author)).toMatchObject({ ok: true });
+    await call("app.set", { app: APP, visibility: "restricted", groups: ["finance"] });
+    expect(await see("margin")).toMatchObject(rowsOf({ "orders.cogs": 7 }));
+    expect(await see("orders")).toMatchObject(
+      rowsOf({ "orders.count": 2, "orders.buyer": "[hidden]" }),
+    );
+    expect(await see("orders", VIEWER, ["pii"])).toMatchObject(rowsOf({ "orders.buyer": "Ana" }));
+    // Someone who sees every app but isn't in finance.
+    for (const step of ["cogs", "margin"]) {
+      expect(await see(step, "nia@acme.com")).toMatchObject({
+        ok: false,
+        error: { code: "restricted" },
+      });
+    }
   });
 });

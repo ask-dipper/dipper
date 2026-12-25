@@ -42,8 +42,17 @@ already there, name that step under `before` in `dataset.add`.
 
 A step with no component shows its rows as a table, so add a component only for a chart or a number.
 
+## Share it
+
+Publish with `app.publish` once every step has run, and choose who sees it with `app.set`, only when
+the person asks. Others see the rows your last run returned. They don't see the code, and can't run
+it. Every column of a step that isn't metrics shows them `[hidden]` until the step names it in
+`shared`, such as `shared: ["reason", "returns"]` in `dataset.update`. Share the columns the text and
+charts use, never names, emails, addresses or anything else about one customer, and tell the person
+which ones you shared. To refresh a published analysis for everyone, use `analysis.run` without
+`draft`.
+
 ## What to say
 
-Say that numbers from warehouse tables or Python aren't governed. Only its owner sees an analysis
-for now, and it can't be published. Steps run only when someone runs them, so say when the rows
+Say that numbers from warehouse tables or Python aren't governed. Only its owner sees a draft. Steps run only when someone runs them, so say when the rows
 are from if they matter. If a number should be used elsewhere, offer to make it a metric.

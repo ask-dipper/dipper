@@ -4,12 +4,10 @@
 // a filter answers whether a value exists and a sort reveals its order.
 import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
+import { HIDDEN } from "@dipper/contracts";
 import type { Cell } from "./schema.ts";
 import { CommandError } from "../errors.ts";
 import { seesContacts } from "../privacy/mask.ts";
-
-/** What a flagged member's values show as for everyone else. */
-const HIDDEN = "[hidden]";
 
 const flagged = Compile(Type.Object({ pii: Type.Literal(true) }));
 

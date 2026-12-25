@@ -4,6 +4,7 @@ import type { App, AppEditOp, AppOp, Component, CopyComponent } from "@dipper/co
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { openApp } from "../files.ts";
+import { mustReadCode } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
 import { requireDashboard } from "../workbook.ts";
 import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
@@ -21,6 +22,7 @@ export async function copySources(
     if (!apps.has(from)) {
       const app = await openApp(context, from);
       requireDashboard(app);
+      mustReadCode(app, context.person);
       apps.set(from, app);
     }
   }
