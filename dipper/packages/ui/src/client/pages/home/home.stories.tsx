@@ -49,7 +49,7 @@ const MANY_APPS = [
     "Sale Moments",
     "Returns",
     "Wholesale",
-    "Inventory Cover",
+    "Inventory Cover by Warehouse",
     "Daily Pulse",
     "Ad Spend",
     "Gifting",

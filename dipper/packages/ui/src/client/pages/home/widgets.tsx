@@ -157,7 +157,7 @@ function Recents(): ReactNode {
                   <button
                     type="button"
                     className={cn(
-                      "flex min-w-0 snap-start flex-col items-center gap-1 rounded-control px-0.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "flex min-w-0 snap-start flex-col items-center gap-0.5 rounded-control px-0.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       !desk.narrow && "touch-pan-y",
                     )}
                     key={target.kind + id}
@@ -170,8 +170,8 @@ function Recents(): ReactNode {
                       begin(event, { ...target, id: newId() }, "new");
                     }}
                   >
-                    <AppIcon item={target} className="size-10 bg-transparent" />
-                    <span className="desk-recent-name w-full truncate text-center text-xs">
+                    <AppIcon item={target} className="desk-recent-icon bg-transparent" />
+                    <span className="desk-recent-name line-clamp-2 h-7 w-full text-center text-xs leading-3.5 wrap-break-word">
                       {name}
                     </span>
                   </button>
