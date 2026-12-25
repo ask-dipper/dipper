@@ -21,7 +21,7 @@ import { fileCheckRuns } from "./apps/custom/check-runs.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { githubIssues } from "./github/issues.ts";
-import { dockerSandbox } from "./sandbox/docker.ts";
+import { sandboxFor } from "./sandbox/docker.ts";
 import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
@@ -216,7 +216,7 @@ export async function contextFor(
       ? config.sandboxUnavailable === undefined
         ? {}
         : { sandboxUnavailable: config.sandboxUnavailable }
-      : { sandbox: dockerSandbox(config.sandbox) }),
+      : { sandbox: sandboxFor(config.sandbox) }),
     ...clientConfig,
     repoDir: config.repoDir,
     ...renderingOf(config, person.email, surface, now),

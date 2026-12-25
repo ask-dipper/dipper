@@ -3,8 +3,8 @@ import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts"
 import Type, { type Static } from "typebox";
 import type { Context } from "../../command.ts";
 import { createGate } from "../../gate.ts";
+import { rememberedResults } from "../../remembered.ts";
 import { changesByItself, hasFormulas } from "./formula-cells.ts";
-import { rememberedResults } from "./remembered.ts";
 import { answerAs, readyWorkers } from "./worker.ts";
 
 const Reference = Type.Object({

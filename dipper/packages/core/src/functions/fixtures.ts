@@ -42,7 +42,7 @@ export function returnedFixture(
   };
 }
 
-const Start = Type.Object({
+export const Start = Type.Object({
   code: Type.String(),
   functions: Type.Optional(Type.Record(Type.String(), Type.String())),
   given: Type.Optional(Type.Unknown()),

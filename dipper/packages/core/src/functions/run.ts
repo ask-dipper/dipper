@@ -1,6 +1,7 @@
 // Runs a saved function once in a fresh sandbox (concept/functions.md#a-run). Dipper reads its
 // tables first, as the person, and sends them with its source. One that reads nothing more runs with
-// no way to call Dipper. One that does may only read.
+// no way to call Dipper, and its result is kept for the next equal run. One that does may only read.
+import { createHash } from "node:crypto";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
@@ -8,11 +9,13 @@ import type { Envelope } from "../kernel/command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { parsedJson } from "../json.ts";
-import type { Finished, Talk } from "../sandbox/converse.ts";
+import { rememberedResults } from "../remembered.ts";
+import { converse, type Finished, type Talk } from "../sandbox/converse.ts";
 import { LIMITS, type Limits } from "../sandbox/limits.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
-import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
+import { calculationTurn, inCalculationTurn, scriptTurn } from "../sandbox/turns.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
+import { sharedWork } from "../shared-work.ts";
 import { within } from "../upstream.ts";
 import { wrongCall } from "./arguments.ts";
 import { bundleOf, findFunction, type Bundle } from "./library.ts";
@@ -79,6 +82,7 @@ export async function runFunction(
   { name, tables = {}, params = {}, draft = false }: FunctionRunInput,
   readsFor: (name: string) => Talk["call"],
 ): Promise<{ result: FunctionResult; asOf: string | null }> {
+  // Refused before any table is read.
   const sandbox = sandboxOf(context);
   const found = await findFunction(context, name, draft);
   const wrong = wrongCall(found.source, tables, params);
@@ -86,29 +90,104 @@ export async function runFunction(
     throw new CommandError("invalid_input", `${name} can't take that. ${wrong}`);
   }
   const bundle = await bundleOf(context, found, draft);
-  const call = bundle.reads ? readsFor(name) : denied;
   // One deadline for every table, rather than one each.
   const input = await readTables({ ...context, signal: within(READ_MS, context.signal) }, tables);
-  const turn = bundle.reads ? scriptTurn : calculationTurn;
-  const finished = await turn(sandbox, context.person.email, {
-    code: CODE,
-    functions: bundle.sources,
-    given: { name, tables: input.sent, params },
-    call,
-    signal: context.signal,
-    limits: bundle.reads ? READING : PURE,
-  });
-  const returned = returnedBy(name, finished);
+  const given = { name, tables: input.sent, params };
+  const { returned, ms } = bundle.reads
+    ? await reading({ context, sandbox, bundle, given, call: readsFor(name) })
+    : await calculated(context, bundle, given);
   return {
     result: {
       ...resultOf(returned, input),
       function: name,
       ...(found.draftVersion === undefined ? {} : { draft: true }),
-      ms: finished.ms,
+      ms,
     },
     // What a function reads for itself has no known time.
     asOf: bundle.reads ? null : input.asOf,
   };
+}
+
+interface Calculated {
+  readonly returned: Returned;
+  /** How long its container ran, also for someone who gets a result that was already there. */
+  readonly ms: number;
+}
+
+/** What a run starts with (dipper_data_core.sandbox.function_run). */
+interface Given {
+  readonly name: string;
+  readonly tables: ReadTables["sent"];
+  readonly params: Readonly<Record<string, unknown>>;
+}
+
+/** Runs a function that reads more for itself. Nobody else can be given what it read. */
+async function reading({
+  context,
+  sandbox,
+  bundle,
+  given,
+  call,
+}: {
+  readonly context: Context;
+  readonly sandbox: Sandbox;
+  readonly bundle: Bundle;
+  readonly given: Given;
+  readonly call: Talk["call"];
+}): Promise<Calculated> {
+  const finished = await scriptTurn(sandbox, context.person.email, {
+    code: CODE,
+    functions: bundle.sources,
+    given,
+    call,
+    signal: context.signal,
+    limits: READING,
+  });
+  return { returned: returnedBy(given.name, finished), ms: finished.ms };
+}
+
+/** Kept for the sandbox whose Python made them. */
+const results = new WeakMap<Sandbox, ReturnType<typeof keptFor>>();
+
+function keptFor() {
+  return {
+    remembered: rememberedResults<Calculated>({ results: 64, size: 16 * 1024 ** 2 }),
+    // Equal requests of one person take one place in their line, however many a page makes.
+    shared: sharedWork<Calculated>(),
+  };
+}
+
+/**
+ * Runs a function that reads nothing more, or gives what an equal run returned. Everything the
+ * result comes from is in the key: the source, the rows this person's own queries just returned,
+ * masked as they are sent, and the arguments. So nobody gets a result from rows they can't see. The
+ * day is there because a function may ask for today's date, which the container has in UTC.
+ */
+async function calculated(context: Context, bundle: Bundle, given: Given): Promise<Calculated> {
+  const sandbox = sandboxOf(context);
+  const { email } = context.person;
+  const day = context.now().toISOString().slice(0, 10);
+  const source = JSON.stringify([day, bundle.sources, given]);
+  const key = createHash("sha256").update(source).digest("hex");
+  const kept = results.get(sandbox) ?? keptFor();
+  results.set(sandbox, kept);
+  const compute = async (signal: AbortSignal): Promise<Calculated> => {
+    const finished = await converse(sandbox, {
+      code: CODE,
+      functions: bundle.sources,
+      given,
+      call: denied,
+      signal,
+      limits: PURE,
+    });
+    return { returned: returnedBy(given.name, finished), ms: finished.ms };
+  };
+  return kept.shared(JSON.stringify([email, key]), context.signal, async (signal) =>
+    kept.remembered(key, signal, {
+      turn: async (run) => inCalculationTurn(email, signal, run),
+      compute,
+    }),
+  );
 }
 
 /** What the run returned, or why it returned nothing. */

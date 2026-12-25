@@ -6,6 +6,7 @@
 // cut down to what one person or group may see.
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { deepFreeze } from "../deep-freeze.ts";
 import { ifMissing } from "../errors.ts";
 
 /** A file's path in the client repo and its text. */
@@ -103,18 +104,6 @@ export async function namesUnder(repoDir: string, folder: string): Promise<strin
     }
   }
   return names;
-}
-
-/** Freeze the value and everything in it, for one that later requests share. */
-export function deepFreeze(value: unknown): void {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
-    return;
-  }
-  Object.freeze(value);
-  const parts: unknown[] = Object.values(value);
-  for (const part of parts) {
-    deepFreeze(part);
-  }
 }
 
 /**

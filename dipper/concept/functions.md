@@ -24,6 +24,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 - Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
 - The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person. Any other can call nothing. None can change anything.
+- An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
 - `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
 

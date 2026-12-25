@@ -6,13 +6,14 @@ import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import type { Context } from "../command.ts";
 import { contextIn, fixtureRepo } from "../test/client-repo.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
-import { functionSandbox, returnedFixture, type Start } from "./fixtures.ts";
+import { functionSandbox, returnedFixture, Start } from "./fixtures.ts";
 
 /** Text that holds these words. */
 const saying = (text: string): unknown => expect.stringContaining(text);
@@ -146,6 +147,131 @@ describe("a function's tables", () => {
       error: { code: "not_found", message: saying("function.list") },
     });
     expect(await runCommand("function.run", trend, as(undefined))).toMatchObject({ ok: false });
+  });
+});
+
+describe("equal runs", () => {
+  const SAM = "sam@acme.com";
+  const MAYA = "maya@acme.com";
+  /** A function that hands its rows back, so a result shows whose rows it came from. */
+  const echo = '"""Hand back."""\ndef run(data, n=0): ...\n';
+  const input = { name: "workspace.echo", tables: { data: { query } } };
+  const week = (count: number) => {
+    const found = days("2026-11-05", "2026-11-06");
+    return { ...found, data: found.data.map((row) => ({ ...row, [COUNT]: count })) };
+  };
+
+  /** Runs that go on until `open` is called, and hand back the first number they were sent. */
+  function heldSandbox() {
+    const gate = Promise.withResolvers<undefined>();
+    const starts: Start[] = [];
+    const Sent = Type.Object({
+      tables: Type.Object({
+        data: Type.Object({ values: Type.Array(Type.Array(Type.Unknown())) }),
+      }),
+    });
+    const sandbox = fakeSandbox(async (run) => {
+      const start = Value.Parse(Start, JSON.parse((await run.read()) ?? "null"));
+      starts.push(start);
+      await gate.promise;
+      const values = Value.Parse(Sent, start.given).tables.data.values.flat();
+      const summary = String(values.find((value) => typeof value === "number"));
+      run.write(doneLine({ answer: JSON.stringify({ ...returnedFixture(), summary }) }));
+    });
+    return {
+      sandbox,
+      starts,
+      open: () => {
+        gate.resolve(undefined);
+      },
+    };
+  }
+
+  const run = async (sandbox: Sandbox, email: string, more: object = {}, signal?: AbortSignal) =>
+    runCommand(
+      "function.run",
+      { ...input, ...more },
+      as(sandbox, {
+        ...contextIn(repoDir, email, cube.cube),
+        now: () => new Date("2026-11-11T17:00:00Z"),
+        ...(signal === undefined ? {} : { signal }),
+      }),
+    );
+
+  it("start one container for everyone whose own queries return the same rows", async () => {
+    await saved("echo", echo);
+    const { sandbox, starts, open } = heldSandbox();
+    open();
+    cube.replies.push(week(7), week(7), week(9));
+    expect(await run(sandbox, SAM)).toMatchObject({ result: { summary: "7" } });
+    expect(await run(sandbox, MAYA)).toMatchObject({ result: { summary: "7" } });
+    expect(starts).toHaveLength(1);
+    // Each still asked Cube, as themselves.
+    expect(cube.queries).toHaveLength(2);
+    expect(await run(sandbox, MAYA)).toMatchObject({ result: { summary: "9" } });
+    expect(starts).toHaveLength(2);
+  });
+
+  it("start another after a change of the arguments, the source or the day", async () => {
+    await saved("echo", echo);
+    const { sandbox, starts, open } = heldSandbox();
+    open();
+    cube.replies.push(...Array.from({ length: 4 }, () => week(7)));
+    await run(sandbox, SAM);
+    await run(sandbox, SAM, { params: { n: 1 } });
+    await saved("echo", `${echo}# Changed.\n`);
+    await run(sandbox, SAM);
+    expect(starts).toHaveLength(3);
+    const now = () => new Date("2026-11-12T00:00:01Z");
+    await runCommand("function.run", input, as(sandbox, { now }));
+    expect(starts).toHaveLength(4);
+  });
+
+  it("take one place in line however many a person asks for at once", async () => {
+    await saved("echo", echo);
+    const { sandbox, starts, open } = heldSandbox();
+    // More than may wait in one person's line (sandbox/turns.ts).
+    const asked = Array.from({ length: 24 }, async (_, i) =>
+      run(sandbox, SAM, { params: { n: i % 4 } }),
+    );
+    cube.replies.push(...asked.map(() => week(7)));
+    await eventually(() => {
+      expect(starts).toHaveLength(1);
+    });
+    open();
+    for (const answer of await Promise.all(asked)) {
+      expect(answer).toMatchObject({ ok: true });
+    }
+    expect(starts).toHaveLength(4);
+  });
+
+  it("go on when one who asked leaves", async () => {
+    await saved("echo", echo);
+    const { sandbox, starts, open } = heldSandbox();
+    cube.replies.push(week(7), week(7));
+    const stop = new AbortController();
+    const left = run(sandbox, SAM, {}, stop.signal);
+    await eventually(() => {
+      expect(starts).toHaveLength(1);
+    });
+    const stayed = run(sandbox, SAM);
+    await eventually(() => {
+      expect(cube.queries).toHaveLength(2);
+    });
+    await Bun.sleep(20);
+    stop.abort();
+    expect(await left).toMatchObject({ ok: false });
+    open();
+    expect(await stayed).toMatchObject({ ok: true });
+    expect(starts).toHaveLength(1);
+  });
+
+  it("are never reused for a function that reads for itself", async () => {
+    await saved("reader", '"""Read."""\nimport dipper\n\ndef run():\n    dipper.query({})\n');
+    const sandbox = functionSandbox(returnedFixture, received);
+    await runCommand("function.run", { name: "workspace.reader" }, as(sandbox));
+    await runCommand("function.run", { name: "workspace.reader" }, as(sandbox));
+    expect(received).toHaveLength(2);
   });
 });
 

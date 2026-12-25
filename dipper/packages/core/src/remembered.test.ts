@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rejectionOf } from "../../../../../scripts/test/rejection.ts";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { rememberedResults, type Work } from "./remembered.ts";
 
 interface Sum {

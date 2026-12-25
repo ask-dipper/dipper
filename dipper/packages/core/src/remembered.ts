@@ -1,7 +1,7 @@
 // Results kept in memory by a hash of all they come from, so nothing here goes stale. Work for a
 // result that is on its way is shared too. Failures are not kept.
-import { untilAborted } from "../../in-turn.ts";
-import { deepFreeze } from "../../repo/live-files.ts";
+import { deepFreeze } from "./deep-freeze.ts";
+import { untilAborted } from "./in-turn.ts";
 
 interface Limits {
   readonly results: number;
