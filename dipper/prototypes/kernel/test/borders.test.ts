@@ -1,0 +1,36 @@
+// What each part may know. The kernel knows nothing above it, and only a connector knows its system.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
+import { test } from "node:test";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const ALLOWED: Record<string, readonly string[]> = {
+  kernel: [],
+  layers: ["kernel", "time.ts"],
+  tasks: ["kernel"],
+  "connectors/shopify": ["kernel", "time.ts"],
+  "connectors/klaviyo": ["kernel"],
+};
+const files = (folder: string): string[] =>
+  readdirSync(resolve(ROOT, folder)).filter((name) => name.endsWith(".ts")).map((name) => `${folder}/${name}`);
+
+for (const [folder, allowed] of Object.entries(ALLOWED)) {
+  test(`${folder} imports only ${["itself", ...allowed].join(", ")}`, () => {
+    for (const file of files(folder)) {
+      for (const [, from = ""] of readFileSync(resolve(ROOT, file), "utf8").matchAll(/from "(\.[^"]+)"/g)) {
+        const to = relative(ROOT, resolve(ROOT, dirname(file), from));
+        assert.ok([folder, ...allowed].some((each) => to === each || to.startsWith(`${each}/`)), `${file} imports ${to}`);
+      }
+    }
+  });
+}
+
+test("the kernel and what is built on it never name an outside system or another task", () => {
+  for (const file of files("kernel")) {
+    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo|python|"workflow|"routine|message\.send|spend/i, file);
+  }
+  for (const file of [...files("layers"), ...files("tasks")]) {
+    assert.doesNotMatch(readFileSync(resolve(ROOT, file), "utf8"), /shopify|klaviyo/i, file);
+  }
+});

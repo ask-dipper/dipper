@@ -1,0 +1,3 @@
+node_modules/
+# The prototype's database, which holds customer emails after a live run.
+data/

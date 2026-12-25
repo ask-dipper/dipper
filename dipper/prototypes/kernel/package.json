@@ -1,0 +1,25 @@
+{
+  "name": "dipper-kernel-prototype",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "try": "node main.ts try",
+    "start": "node main.ts start",
+    "test": "node --test --test-concurrency=4 'test/*.test.ts'",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.4.0",
+    "@electric-sql/pglite": "0.6.3",
+    "pg": "8.23.1",
+    "typebox": "1.4.10"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,75 @@
+# Kernel prototype
+
+One question: would a small kernel make tasks like this one simpler to build than Dipper does today?
+
+> Every Monday at 9:00, read the customers who bought for the first time last week, group them with
+> k-means, have Dipper name the groups, send them to Klaviyo as segments, save them in a table SQL
+> can join, and tell me what it found.
+
+A throwaway. Nothing in Dipper uses it, and no check covers it.
+
+## What is where
+
+| Folder | What it knows |
+|---|---|
+| `kernel/` | People, tasks, runs, saved things, questions and the clock. Nothing else |
+| `layers/` | Workflows and routines. Each is an ordinary task |
+| `tasks/` | General tasks: run Python, name groups, join rows, save a table, send a message |
+| `connectors/shopify/`, `connectors/klaviyo/` | One outside system each: its address, key, limits and errors |
+| `flow.ts` | The Monday workflow |
+| `python/` | The grouping, on Dipper's own `cluster` function |
+| `main.ts` | The command line. The only file that puts them together |
+
+`test/borders.test.ts` fails if the kernel imports anything above it, or a general task names an outside system.
+
+## Try it with made-up data
+
+You need Node 24, pnpm and Dipper's own Python (`uv sync --all-packages` in `dipper/`).
+
+```bash
+cd dipper/prototypes/kernel && pnpm install
+```
+
+```bash
+node main.ts try
+```
+
+## Run it on a real store
+
+1. Make a file the store's key can live in, outside the repo, that only you can read:
+   `{"shop_domain": "my-store.myshopify.com", "access_token": "..."}`.
+   Dipper's own `shopify.json` has these two, so its path works too. The key needs `read_orders` and
+   `read_customers`, and access to customer emails and addresses. It only ever reads.
+2. Run last week now:
+
+   ```bash
+   node main.ts run --shopify ~/shopify.json
+   ```
+
+3. It stops at each change, says what it would do, and prints the command that says yes or no.
+4. Look at the people it saved:
+
+   ```bash
+   node main.ts rows --shopify ~/shopify.json
+   ```
+
+5. To keep it going every Monday at 9:00:
+
+   ```bash
+   node main.ts start --shopify ~/shopify.json
+   ```
+
+Groups are named by a stand-in until you add `--model provider/model`, with that provider's key in
+its usual setting. The model gets group averages, never a name, an email or a customer's ID.
+
+Klaviyo is a mock. The exact requests it would send are kept in the table `klaviyo_outbox`.
+
+Customers' emails are kept on your computer in `data/store/`, which git ignores. Delete the folder when you're done.
+
+## Check it
+
+```bash
+pnpm test
+```
+
+The crash test also needs an empty Postgres in `DATABASE_URL`.

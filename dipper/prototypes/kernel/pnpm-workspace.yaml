@@ -1,0 +1,13 @@
+# Its own pnpm project, outside the repo's workspace, with the repo's supply-chain rules.
+packages: []
+
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+trustPolicyExcludePrune: true
+# Install scripts stay off.
+allowBuilds:
+  protobufjs: false
+  "@google/genai": false
+
+saveExact: true
+engineStrict: true
