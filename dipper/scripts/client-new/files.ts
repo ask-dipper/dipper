@@ -197,6 +197,17 @@ const DUCKLAKE_DRIVER = `  // Dipper Connectors owns the catalog and files. Cube
   driverFactory: dipper.lakeDriver,
 `;
 
+const MOTHERDUCK_DRIVER = `  // Dipper Connectors writes the database. Cube reads it alone, with a token that can't write.
+  driverFactory: () => dipper.motherDuckDriver(process.env),
+`;
+
+/** Snowflake needs none: Cube's own driver signs in from .env. */
+const DRIVERS: Readonly<Record<NewClient["warehouse"], string>> = {
+  ducklake: DUCKLAKE_DRIVER,
+  motherduck: MOTHERDUCK_DRIVER,
+  snowflake: "",
+};
+
 const CUBE_JS = ({
   warehouse,
 }: NewClient) => `// Cube loads this file with require(). The warehouse login comes from .env (.env.example).
@@ -208,7 +219,7 @@ module.exports = {
   // Dipper signs each request with the caller's groups, and Cube's access policies read them.
   contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
   ...dipper({ model: "/cube/conf/model" }),
-${warehouse === "ducklake" ? DUCKLAKE_DRIVER : ""}};
+${DRIVERS[warehouse]}};
 `;
 
 const CONFIG = `# Dipper settings (concept/hosting.md in Dipper's repo). The time zone lives in client.yaml.

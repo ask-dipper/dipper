@@ -54,7 +54,7 @@ def prepare_lake_files(
 
 def build_definitions(config: ClientConfig, env: Mapping[str, str]) -> dg.Definitions:
     if (
-        config.ducklake is None
+        config.warehouse != "ducklake"
         or env.get("ANALYTICS_ENVIRONMENT") not in LAKE_ENVIRONMENTS
         or not env.get(MOVE_BUCKET)
     ):

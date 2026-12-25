@@ -713,9 +713,11 @@ checkout's local one. The dispatcher reads `warehouse` from the client's
 ([ADR 0096](../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)).
 Loads and dbt builds share that one token. Create the database outside the
 toolkit first, as a DuckLake on MotherDuck's storage:
-`CREATE DATABASE <name> (TYPE DUCKLAKE)`. The lake's own jobs (backup,
-relocation, compaction and maintenance) are not defined on a MotherDuck
-client, and a history trim is refused there. A live check on 2026-12-19 ran
+`CREATE DATABASE <name> (TYPE DUCKLAKE)`. MotherDuck keeps every snapshot and
+compacts nothing by itself, so `lake_maintenance` and `lake_compaction` run
+there as on DuckLake
+([ADR 0105](../../docs/adrs/0105-keep-a-motherduck-lake-as-the-brands-own.md)).
+Backup and relocation are not defined on a MotherDuck client. A live check on 2026-12-19 ran
 synthetic dlt loads and dbt builds together against a real MotherDuck
 database through the toolkit's target and profile; no real source and no
 Compose stack has run this way yet

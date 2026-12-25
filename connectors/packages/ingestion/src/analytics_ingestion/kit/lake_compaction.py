@@ -15,7 +15,7 @@ from typing import Protocol
 import dlt
 from dlt.common.destination import TDestinationReferenceArg
 
-from analytics_ingestion.kit.runtime import IDENTIFIER, LAKE
+from analytics_ingestion.kit.runtime import IDENTIFIER, LAKE, OWN_LAKE, Catalog
 
 # Match DUCKLAKE_RETRIES's retry budget in Python around per-table flushes.
 # DuckLake 1.0 (DuckDB 1.5.6) deletes flushed rows from Postgres's
@@ -78,6 +78,17 @@ def _current_retry_count(client: _SqlClient) -> int:
     return int(str(rows[0][0]))
 
 
+def _flush(client: _SqlClient, lake: str, schema: str, table: str) -> int:
+    return _count(
+        client.execute_sql(
+            f"CALL ducklake_flush_inlined_data('{lake}', "
+            "schema_name => %s, table_name => %s)",
+            schema,
+            table,
+        )
+    )
+
+
 def flush_inlined_table(
     client: _SqlClient,
     schema: str,
@@ -92,14 +103,7 @@ def flush_inlined_table(
     try:
         for attempt in range(FLUSH_MAX_ATTEMPTS):
             try:
-                return _count(
-                    client.execute_sql(
-                        f"CALL ducklake_flush_inlined_data('{LAKE}', "
-                        "schema_name => %s, table_name => %s)",
-                        schema,
-                        table,
-                    )
-                )
+                return _flush(client, LAKE, schema, table)
             except Exception as exc:
                 if (
                     not _is_commit_retry_exhausted(exc)
@@ -116,11 +120,11 @@ def flush_inlined_table(
     raise AssertionError("unreachable")
 
 
-def _compact_schema(client: _SqlClient, schema: str) -> Compacted:
+def _compact_schema(client: _SqlClient, lake: Catalog, schema: str) -> Compacted:
     rows = client.execute_sql(
         "SELECT table_name FROM duckdb_tables() "
         "WHERE database_name = %s AND schema_name = %s ORDER BY table_name",
-        LAKE,
+        lake.name,
         schema,
     )
     tables = [row[0] for row in rows or [] if isinstance(row[0], str)]
@@ -130,10 +134,16 @@ def _compact_schema(client: _SqlClient, schema: str) -> Compacted:
     rewritten = 0
     merged = 0
     for table in tables:
-        flushed += flush_inlined_table(client, schema, table)
+        # The retry juggling works around a Postgres catalog, which MotherDuck
+        # doesn't use.
+        flushed += (
+            _flush(client, lake.name, schema, table)
+            if lake.hosted
+            else flush_inlined_table(client, schema, table)
+        )
         rewritten += _count(
             client.execute_sql(
-                f"CALL ducklake_rewrite_data_files('{LAKE}', %s, schema => %s, "
+                f"CALL ducklake_rewrite_data_files('{lake.name}', %s, schema => %s, "
                 "delete_threshold => 0.0)",
                 table,
                 schema,
@@ -141,7 +151,7 @@ def _compact_schema(client: _SqlClient, schema: str) -> Compacted:
         )
         merged += _count(
             client.execute_sql(
-                f"CALL ducklake_merge_adjacent_files('{LAKE}', %s, schema => %s)",
+                f"CALL ducklake_merge_adjacent_files('{lake.name}', %s, schema => %s)",
                 table,
                 schema,
             )
@@ -149,16 +159,20 @@ def _compact_schema(client: _SqlClient, schema: str) -> Compacted:
     return Compacted(flushed=flushed, rewritten=rewritten, merged=merged)
 
 
-def compact(destination: TDestinationReferenceArg, schemas: Sequence[str]) -> Compacted:
+def compact(
+    destination: TDestinationReferenceArg,
+    schemas: Sequence[str],
+    lake: Catalog = OWN_LAKE,
+) -> Compacted:
     """Flush inlined data, rewrite files with deletes, and merge adjacent
-    Parquet files for every existing table in ``schemas``."""
+    Parquet files for every existing table in ``schemas`` of ``lake``."""
     flushed = 0
     rewritten = 0
     merged = 0
     client = dlt.dataset(destination, "pipelines").sql_client
     with client:
         for raw_schema in schemas:
-            done = _compact_schema(client, _validated(raw_schema))
+            done = _compact_schema(client, lake, _validated(raw_schema))
             flushed += done.flushed
             rewritten += done.rewritten
             merged += done.merged

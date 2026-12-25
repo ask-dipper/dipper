@@ -60,6 +60,8 @@ export async function readSettings(context: Context): Promise<Settings> {
 const loadsAnything = (blocks: ClientBlocks): boolean =>
   ["sources", "pipes"].some((path) => blocks.namesUnder([path]).length > 0);
 
+const KEEPS_SNAPSHOTS: readonly unknown[] = ["ducklake", "motherduck"];
+
 const FIXED: Readonly<Record<string, (files: Settings["files"]) => string | undefined>> = {
   timezone: (files) =>
     files[CLIENT_YAML] === undefined
@@ -70,9 +72,9 @@ const FIXED: Readonly<Record<string, (files: Settings["files"]) => string | unde
       ? "Sources that are on have loaded their days in this time zone, and another one would split those days. It can change only while no source or pipe is on."
       : undefined,
   "ducklake.time_travel_days": (files) =>
-    clientBlocks(files[CLIENT_YAML]).value(["warehouse"]) === "ducklake"
+    KEEPS_SNAPSHOTS.includes(clientBlocks(files[CLIENT_YAML]).value(["warehouse"]))
       ? undefined
-      : "Only a DuckLake keeps snapshots, and this workspace's warehouse isn't one.",
+      : "Only DuckLake and MotherDuck keep snapshots, and this workspace's warehouse is neither.",
 };
 
 /** Why nobody can change the setting now, or undefined. */

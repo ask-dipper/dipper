@@ -1,4 +1,6 @@
 // Run a load, make dbt and Cube models from what it wrote, and read a fixture value through Cube.
+import { readConfig } from "@dipper/core";
+import { catalog } from "./config.ts";
 import { at, entryWith, listAt, numberAt, textAt } from "./read.ts";
 import { need, StepFailed, type Kit, type Step } from "./steps.ts";
 
@@ -140,6 +142,18 @@ export interface Cube {
   readonly expected: number;
 }
 
+/** The cube's preview. A MotherDuck read scaling token may see a new table some minutes late. */
+async function previewed(kit: Kit, cube: string): Promise<unknown> {
+  const call = { command: "draft.preview", input: { kind: "cube", name: cube } };
+  if (readConfig().warehouse?.kind !== "motherduck") {
+    return kit.ok(call);
+  }
+  return kit.until(`the preview of ${cube}`, async () => {
+    const reply = await kit.call(call);
+    return reply.ok ? reply.result : undefined;
+  });
+}
+
 /** Reads the mart, drafts a cube on it, previews it, publishes it, and reads its metric. */
 export function cubeSteps({ draft, metric, expected }: Cube): Step[] {
   const { name: cube, mart } = draft;
@@ -149,7 +163,7 @@ export function cubeSteps({ draft, metric, expected }: Cube): Step[] {
       name: `Draft the cube ${cube} on ${mart}`,
       run: async (kit) => {
         const read = await kit.ok({ command: "mart.get", input: { name: mart } });
-        const input = { ...draft, table: `lake.development_marts.${mart}` };
+        const input = { ...draft, table: `${catalog()}.development_marts.${mart}` };
         const saved = await kit.ok({ command: "cube.draft", input });
         version = numberAt(saved, "version") ?? 0;
         return `mart.get describes ${String(listAt(read, "columns").length)} columns. Draft version ${String(version)} saved.`;
@@ -158,10 +172,7 @@ export function cubeSteps({ draft, metric, expected }: Cube): Step[] {
     {
       name: `Preview and publish ${cube}`,
       run: async (kit) => {
-        const preview = await kit.ok({
-          command: "draft.preview",
-          input: { kind: "cube", name: cube },
-        });
+        const preview = await previewed(kit, cube);
         await kit.ok({ command: "draft.publish", input: { kind: "cube", name: cube, version } });
         return `Previewed (${String(JSON.stringify(preview).length)} characters of numbers) and published.`;
       },
