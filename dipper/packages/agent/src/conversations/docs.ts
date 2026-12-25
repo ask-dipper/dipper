@@ -77,7 +77,7 @@ const Info = Type.Object({
    * How the conversation settles a write that asks first. Saved when it is made. One from before
    * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).
    */
-  approval: Type.Optional(ApprovalMode),
+  approval: Type.Optional(Type.Union([ApprovalMode, Type.Literal("all")])),
   /** Persist the provenance across questions, restarts and even deletion of the routine. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),

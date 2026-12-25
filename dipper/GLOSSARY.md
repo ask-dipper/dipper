@@ -327,7 +327,7 @@ _Avoid_: quiet hours, snooze, do not disturb
 ## Routines
 
 **Approval mode**:
-A conversation's setting for writes that ask first: Manual asks every time, Auto skips the question when the person's own messages already asked for the change, and Approve all runs them without asking. Commands that always ask still ask in every mode.
+A conversation's setting for writes that ask first: Manual asks every time. Auto skips the question when the person's own messages already asked for the change. Commands that always ask still ask in every mode.
 _Avoid_: auto-approve, YOLO mode, trust level
 
 **Routine grant**:

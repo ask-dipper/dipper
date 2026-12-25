@@ -166,13 +166,9 @@ export type ToolDisplay = Static<typeof ToolDisplay>;
 /**
  * How a conversation settles a write that asks first (concept/commands.md): Manual
  * asks the person every time, Auto lets a decision model spare the question when the person's own
- * recent messages asked for the write, and Approve all runs every write that may run unasked.
+ * recent messages asked for the write.
  */
-export const ApprovalMode = Type.Union([
-  Type.Literal("manual"),
-  Type.Literal("auto"),
-  Type.Literal("all"),
-]);
+export const ApprovalMode = Type.Union([Type.Literal("manual"), Type.Literal("auto")]);
 export type ApprovalMode = Static<typeof ApprovalMode>;
 
 /** Whether the chat is set up, and whether its AI model reads images. */
@@ -182,7 +178,7 @@ export const ChatStatus = Type.Object({
   images: Type.Boolean(),
   /** The approval modes a new conversation can have, with the one it starts in. */
   approvals: Type.Optional(
-    Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 2 }) }),
+    Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 1 }) }),
   ),
 });
 export type ChatStatus = Static<typeof ChatStatus>;
@@ -212,11 +208,7 @@ export const HistoryItem = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
-    /**
-     * Set when Dipper let this write run without asking, in Auto since the person's own messages
-     * asked for it, or in Approve all: what the chat says of it, such as "Ran without asking:
-     * Rename Weekly sales" or "Ran in Approve all: Rename Weekly sales".
-     */
+    /** The activity line for a write Dipper ran without asking. */
     unasked: Type.Optional(Type.String()),
   }),
   Type.Object({
@@ -245,7 +237,7 @@ export const ConversationDetail = Type.Object({
   /** The approval mode in force for the conversation's writes. */
   approval: Type.Optional(ApprovalMode),
   /** The approval modes the conversation can have. */
-  approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 2 })),
+  approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 1 })),
   /** The runs Dipper follows for it, while any haven't ended (concept/chat.md#a-followed-run). */
   following: Type.Optional(Type.Array(FollowedRun)),
   history: Type.Array(HistoryItem),

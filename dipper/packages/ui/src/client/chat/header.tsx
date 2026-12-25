@@ -9,7 +9,6 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   RepeatIcon,
-  ShieldAlertIcon,
   ShieldCheckIcon,
   ShieldQuestionIcon,
   SquarePenIcon,
@@ -249,12 +248,6 @@ const APPROVALS: Readonly<
     about: "Dipper makes a change without asking when your messages already asked for it.",
     Icon: ShieldCheckIcon,
   },
-  all: {
-    name: "Approve all",
-    about:
-      "Dipper makes changes without asking. It still asks before deleting data, changing who gets in, or sending anything outside Dipper.",
-    Icon: ShieldAlertIcon,
-  },
 };
 
 const isApprovalMode = (value: string): value is ApprovalMode => value in APPROVALS;
@@ -285,11 +278,6 @@ export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl)
           aria-label={`Approvals for this conversation: ${name}`}
           title={`Approvals: ${name}`}
           disabled={disabled}
-          className={
-            mode === "all"
-              ? "text-(--theme-accent-tangerine) hover:text-(--theme-accent-tangerine)"
-              : undefined
-          }
         >
           <Icon aria-hidden />
         </Button>

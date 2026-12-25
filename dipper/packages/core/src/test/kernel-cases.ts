@@ -236,10 +236,13 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
   "goes ahead unasked where a setting allows it, and says which in its log": async (store) => {
     const made: unknown[] = [];
     const k = kitchen(store, [changing(made)]);
-    const id = await go(k, "command:list.add", { allowed: "Approve all" });
+    const id = await go(k, "command:list.add", { allowed: "Standing permission" });
     await drain(k);
     expect(made).toHaveLength(1);
-    expect((await k.store.lines(id))[1]).toMatchObject({ what: "began", because: "Approve all" });
+    expect((await k.store.lines(id))[1]).toMatchObject({
+      what: "began",
+      because: "Standing permission",
+    });
   },
 
   "asks at once what its person was shown already, and shows it again when that changed": async (
