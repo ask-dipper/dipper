@@ -1,14 +1,16 @@
 // Interactive preview of the Edit menu beside a live chart, so hand edits (including axis bounds)
 // update the chart immediately in Storybook.
 import {
+  placedComponents,
+  previewOp,
   settledLevels,
   combo,
   series,
+  type App,
   type AppOp,
   type AxisEnds,
   type Column,
   type ComboComponent,
-  type Component,
   type DatasetResult,
   type SeriesComponent,
   chartData,
@@ -29,7 +31,6 @@ import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComboChart } from "../combo-chart.tsx";
 import { SeriesChart } from "../series-chart.tsx";
 import { SharedScalesProvider } from "../shared-scales.tsx";
-import { updated } from "./ahead.ts";
 import { ComponentForm } from "./form.tsx";
 
 const UNITS_A: Column = {
@@ -90,13 +91,12 @@ function LiveChart({
 
 /** Side-by-side live chart and Edit menu, applying `component.update` ops in local state. */
 function EditWorkbench({ initial, result, scaleEnds }: WorkbenchProps): ReactNode {
-  const [component, setComponent] = useState<Component>(initial);
+  const [app, setApp] = useState<App>({ id: "sample", title: "", layout: { fill: initial } });
   const edit = async (op: AppOp): Promise<void> => {
-    if (op.op === "component.update") {
-      setComponent((prev) => updated(prev, op.set));
-    }
+    setApp((from) => previewOp(from, op) ?? from);
     return Promise.resolve();
   };
+  const component = placedComponents(app)[0]?.component ?? initial;
   const current = combo.is(component) || series.is(component) ? component : initial;
   return (
     <SamplePage datasets={{ [initial.dataset]: { state: "loaded", value: result } }}>

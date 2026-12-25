@@ -1,6 +1,6 @@
 // MCP sign-ins, where everyone signs in to the workspace's MCP servers as themselves and may
 // tighten what the servers' tools do in their own chats and routines (concept/mcp-servers.md).
-import { changedUses, type McpServerView } from "@dipper/core/browser";
+import type { McpServerView } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
@@ -86,8 +86,8 @@ function OwnServer({
   const { state } = server.status;
   const edited = useEditedUses(server.mine, {
     save: async (change) => api.setMcpChoice(server.id, change),
-    onSaved: (change) => {
-      patch(server.id, (now) => ({ ...now, mine: changedUses(now.mine, change) }));
+    keep: (edit) => {
+      patch(server.id, (now) => ({ ...now, mine: edit(now.mine) }));
     },
     onSettled: onChanged,
   });

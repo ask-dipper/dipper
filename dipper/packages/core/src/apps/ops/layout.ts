@@ -6,19 +6,17 @@ import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../../errors.ts";
 import {
   floatUp,
-  freeSpot,
   place,
   type Block,
   type AppOp,
   At,
   type Component,
   driverTree,
-  usualSizeOf,
   type Request,
 } from "@dipper/contracts";
 import { docPath, type Location } from "../tree.ts";
 import { standardSections } from "./sections.ts";
-import { placedBy, type Placing } from "./placing.ts";
+import { newBlock, placedBy, type Placing } from "./placing.ts";
 
 function idOf(node: unknown): unknown {
   return isMap(node) ? node.get("id") : undefined;
@@ -179,13 +177,8 @@ export function take(doc: Document, id: string): YAMLMap {
 export function add(doc: Document, component: Component, request: Request = {}): void {
   const list = listOf(doc);
   const blocks = blocksIn(doc, list);
-  const { at: own, ...rest } = component;
-  const size = { ...usualSizeOf(component), ...own, ...request };
-
-  const asked = { ...own, ...request };
-  const spot = asked.y === undefined ? freeSpot(blocks, size, asked.x) : { x: asked.x ?? 0 };
-  const block = { id: component.id, w: size.w, h: size.h, y: asked.y ?? 0, ...spot };
-  const { id, type, ...fields } = rest;
+  const block = newBlock(blocks, component, request);
+  const { id, type, at: _, ...fields } = component;
   // A new app's file says `layout: []`. Its first component starts a list, one per line.
   if (list.items.length === 0) {
     list.flow = false;

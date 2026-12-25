@@ -9,7 +9,8 @@ import { Label } from "../../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import type { Holding } from "../../stack-api.ts";
 import { ABOUT_LIMIT } from "./about.tsx";
-import type { Change } from "./access-changes.ts";
+import type { Change, Draw } from "./access-changes.ts";
+import { holds } from "./access-patches.ts";
 
 export interface PickOption {
   readonly name: string;
@@ -30,6 +31,7 @@ interface PickManyProps {
   readonly held: readonly string[];
   readonly disabled: boolean;
   readonly change: Change;
+  readonly draw: Draw;
 }
 
 /** The names access.yaml takes for a group or a scope. */
@@ -47,6 +49,7 @@ export function PickMany({
   held,
   disabled,
   change,
+  draw,
 }: PickManyProps): ReactNode {
   const [open, setOpen] = useState(false);
   const shown = options.filter(({ name, fixed }) => held.includes(name) || fixed !== undefined);
@@ -85,7 +88,7 @@ export function PickMany({
           held={held}
           onToggle={(name, on) => {
             const target = holdingOf(recipient, name);
-            void change(["set holding", target, on], async (api) => api.setHolding(target, on));
+            draw(holds(target, on), async (api) => api.setHolding(target, on));
           }}
           onCreate={(name, description) => {
             setOpen(false);

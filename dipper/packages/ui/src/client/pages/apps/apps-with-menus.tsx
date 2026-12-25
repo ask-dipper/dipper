@@ -22,16 +22,17 @@ function ListWithMenus(): ReactNode {
   const pins = usePins(api);
   const pinned = menuPins(pins);
   // A pin changes only the shared pins, which every list follows. Any other change from a menu,
-  // such as a new icon or an archive, can move an app between lists, so the page reads its lists
+  // such as a new folder or an archive, can move an app between lists, so the page reads its lists
   // again quietly, keeping what it shows until the answers come.
   const { setPinned } = pins;
   return (
     <AppsPage
       api={api}
-      menu={(app) => (
+      menu={(app, onSet) => (
         <AppMenuItems
           app={app}
           pinned={pinned?.apps.has(app.id)}
+          onSet={onSet}
           onChanged={reportWrote}
           onPinned={setPinned}
           onArchived={reportWrote}

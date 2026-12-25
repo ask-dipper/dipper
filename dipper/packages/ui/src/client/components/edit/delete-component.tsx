@@ -1,6 +1,6 @@
 import type { Component } from "@dipper/core/browser";
 import { Trash2Icon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { SendOp } from "../../data/app-edit.ts";
 
@@ -27,20 +27,11 @@ export function DeleteComponent({
   component: Component;
   edit: SendOp;
 }): ReactNode {
-  const [pending, setPending] = useState(false);
   if (component.at === undefined) {
     return null;
   }
   const section = component.type === "section";
   const name = label(component);
-  const remove = async (): Promise<void> => {
-    setPending(true);
-    try {
-      await edit({ op: "component.remove", id: component.id });
-    } finally {
-      setPending(false);
-    }
-  };
   return (
     <div
       data-no-drag
@@ -56,8 +47,7 @@ export function DeleteComponent({
         size={section ? "icon-xs" : "sm"}
         className="text-destructive hover:text-destructive"
         aria-label={name}
-        disabled={pending}
-        onClick={() => void remove()}
+        onClick={() => void edit({ op: "component.remove", id: component.id })}
       >
         <Trash2Icon />
         {section ? null : name}

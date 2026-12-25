@@ -29,7 +29,13 @@ import { useLoad, type Load } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { FolderDialog } from "./folder-dialog.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
-import type { DialogProps, MenuApi, MenuApp, MenuCallbacks } from "./types.ts";
+import {
+  setAhead,
+  type DialogProps,
+  type MenuApi,
+  type MenuApp,
+  type MenuCallbacks,
+} from "./types.ts";
 
 /** The longest title app.set takes. */
 const MAX_TITLE = 120;
@@ -122,7 +128,8 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   );
 }
 
-function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
+function RenameDialog(props: DialogProps): ReactNode {
+  const { app, api, onClose, returnFocusTo } = props;
   const titleId = useId();
   const [title, setTitle] = useState(app.title);
   // app.set takes a title with no space at either end, so the ends are trimmed for it.
@@ -133,8 +140,12 @@ function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogPro
       description={"The new name applies straight away, for everyone who can see the app."}
       submit={{ label: "Rename", busy: "Renaming…" }}
       disabled={next === "" || next === app.title}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.renameApp(app.id, next));
+      onSubmit={() => {
+        setAhead(
+          props,
+          (now) => ({ ...now, title: next }),
+          async () => api.renameApp(app.id, next),
+        );
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
@@ -277,7 +288,8 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
   );
 }
 
-function IconDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
+function IconDialog(props: DialogProps): ReactNode {
+  const { app, api, onClose, returnFocusTo } = props;
   const [icon, setIcon] = useState(app.icon);
   const [color, setColor] = useState(app.color);
   return (
@@ -286,8 +298,12 @@ function IconDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps
       description={"How the app looks on the Apps page, for everyone who can see it."}
       submit={{ label: "Save", busy: "Saving…" }}
       disabled={icon === app.icon && color === app.color}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.setAppIcon(app.id, { icon, color }));
+      onSubmit={() => {
+        setAhead(
+          props,
+          (now) => ({ ...now, icon, color }),
+          async () => api.setAppIcon(app.id, { icon, color }),
+        );
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}

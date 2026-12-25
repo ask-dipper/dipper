@@ -10,6 +10,7 @@ import {
 } from "@dipper/core/browser";
 import type { RefObject } from "react";
 import type { Api } from "../api.ts";
+import { errorMessage } from "../data/load.ts";
 
 /** The commands the menu runs. Tests pass their own. */
 export type MenuApi = Pick<
@@ -93,8 +94,13 @@ export function menuOf(item: MenuSource): MenuApp {
   };
 }
 
+/** A change to an app, whether the page holds the menu's facts about it or its whole row. */
+export type MenuPatch = <T extends MenuApp>(app: T) => T;
+
 /** What the page hears back after a change. */
 export interface MenuCallbacks {
+  /** Shows a new name, look, or folder at once, and saves it. Rejects when the save is refused. */
+  readonly onSet: (patch: MenuPatch, save: () => Promise<MenuApp>) => Promise<void>;
   /** A setting changed, or the app was restored: the app as it is now. */
   readonly onChanged: (app: MenuApp) => void;
   readonly onPinned: (pins: PinnedApp[]) => void;
@@ -103,6 +109,16 @@ export interface MenuCallbacks {
   /** An earlier version was restored into the app's draft. The app's page shows the draft. */
   readonly onDraft?: (draft: DraftView) => void;
 }
+
+/** Closes the dialog on the change, which shows at once. A refusal takes it back and says why. */
+export const setAhead = (
+  { callbacks, notify }: Pick<DialogProps, "callbacks" | "notify">,
+  ...change: Parameters<MenuCallbacks["onSet"]>
+): void => {
+  callbacks.onSet(...change).catch((error: unknown) => {
+    notify(errorMessage(error));
+  });
+};
 
 /** What each dialog is given: the app, the commands, and what to tell the page. */
 export interface DialogProps {

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, expect, it, vi } from "bun:test";
 import { appSummary, fakeApi } from "../../../test/client/fake-api.ts";
 import { MenuDialog } from "../app-menu/dialogs.tsx";
+import type { MenuPatch } from "../app-menu/types.ts";
 import { AppsPage } from "../pages/apps/apps.tsx";
 
 const APPS = [
@@ -81,13 +82,15 @@ it("finds an app in a closed folder, and all of a folder's apps by its name", as
 it("takes an app out of its folder, and won't move it to where it is", async () => {
   const setAppFolder = vi.fn(async () => Promise.resolve(appSummary("oct", "October")));
   const ignore = (): void => undefined;
-  const onChanged = vi.fn();
+  const onSet = vi.fn(
+    async (_patch: MenuPatch, save: () => Promise<unknown>) => void (await save()),
+  );
   render(
     <MenuDialog
       dialog={{
         kind: "folder",
         app: appSummary("oct", "October", { folder: "Reviews" }),
-        callbacks: { onChanged, onPinned: ignore, onArchived: ignore },
+        callbacks: { onSet, onChanged: ignore, onPinned: ignore, onArchived: ignore },
       }}
       api={fakeApi({ listApps: async () => Promise.resolve(APPS), setAppFolder })}
       notify={ignore}
@@ -110,9 +113,10 @@ it("takes an app out of its folder, and won't move it to where it is", async () 
   fireEvent.keyDown(screen.getByRole("option", { name: "No folder" }), { key: "Enter" });
   fireEvent.click(move);
   await waitFor(() => {
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(setAppFolder).toHaveBeenCalledWith("oct", null);
   });
-  expect(setAppFolder).toHaveBeenCalledWith("oct", null);
+  const folder = onSet.mock.calls[0]?.[0](appSummary("oct", "October", { folder: "Reviews" }));
+  expect(folder).toMatchObject({ title: "October", folder: undefined });
 });
 
 it("lets an editor rename a folder from its menu, and leaves it open", async () => {
@@ -140,4 +144,43 @@ it("gives a viewer no folder menu", async () => {
   show();
   await screen.findByRole("button", { name: /^Reviews/ });
   expect(screen.queryByRole("button", { name: "More for Reviews" })).toBeNull();
+});
+
+it("shows a new name on the list at once, and the old one again when it is refused", async () => {
+  window.history.replaceState(null, "", "/apps?q=november");
+  let rename: Promise<void> | undefined;
+  let refuse = (): void => undefined;
+  const save = async (): Promise<never> =>
+    new Promise((_resolve, reject) => {
+      refuse = () => {
+        reject(new Error("Someone locked it."));
+      };
+    });
+  render(
+    <AppsPage
+      api={api}
+      person={{ email: "li@acme.com", editor: false }}
+      menu={(app, onSet) => (
+        <button
+          type="button"
+          onClick={() => {
+            rename = onSet((now) => ({ ...now, title: `${app.title} 2026` }), save);
+          }}
+        >
+          Rename {app.title}
+        </button>
+      )}
+    />,
+  );
+  fireEvent.keyDown(await screen.findByRole("button", { name: "More for November" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByText("Rename November"));
+  expect(titles()).toEqual(["November 2026"]);
+  await act(async () => {
+    await Promise.resolve();
+    refuse();
+    await rename?.catch(() => undefined);
+  });
+  expect(titles()).toEqual(["November"]);
 });

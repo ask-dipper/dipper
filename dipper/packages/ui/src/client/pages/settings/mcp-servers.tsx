@@ -1,6 +1,6 @@
 // MCP servers, where developers and admins add the outside servers the chat can use, save their
 // keys, and set what their tools may do for everyone (concept/mcp-servers.md).
-import { changedUses, listed, type McpServerList, type McpServerView } from "@dipper/core/browser";
+import { listed, type McpServerList, type McpServerView } from "@dipper/core/browser";
 import { KeyRoundIcon, PencilLineIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -172,8 +172,8 @@ function WorkspaceServer({
   const back = useRef<HTMLButtonElement>(null);
   const edited = useEditedUses(server.limits, {
     save: async (change) => api.setMcpLimit(server.id, change),
-    onSaved: (change) => {
-      patch(server.id, (now) => ({ ...now, limits: changedUses(now.limits, change) }));
+    keep: (edit) => {
+      patch(server.id, (now) => ({ ...now, limits: edit(now.limits) }));
     },
     onSettled: onChanged,
   });

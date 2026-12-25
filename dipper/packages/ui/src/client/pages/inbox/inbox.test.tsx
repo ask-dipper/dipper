@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { InboxItem, InboxMark } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
-import type { Api } from "../../api.ts";
+import { ApiError, type Api } from "../../api.ts";
 import { reportInboxChanged } from "../../data/change-signal.ts";
 import { InboxPage } from "./inbox.tsx";
 
@@ -63,6 +63,31 @@ it("marks the open item read, moves it to Done and undoes without affecting a ne
     expect(calls.at(-1)).toMatchObject({ id: "one", version: 2, done: false });
   });
   expect(await screen.findByRole("heading", { name: "Orders since Saturday" })).toBeDefined();
+});
+
+it("moves an item to Done before the server answers, and puts it back when it is refused", async () => {
+  let refuse = (): void => undefined;
+  setup({
+    inboxList: async () =>
+      Promise.resolve({ items: [{ ...one(), unread: false, preview: "" }], unread: 0 }),
+    inboxGet: async () => Promise.resolve({ ...one(), unread: false }),
+    inboxMark: async () =>
+      new Promise((_resolve, reject) => {
+        refuse = () => {
+          reject(new ApiError("Your session ended."));
+        };
+      }),
+  });
+  const list = await screen.findByRole("region", { name: "Inbox" });
+  fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+  expect(within(list).queryByText("Orders since Saturday")).toBeNull();
+  expect(screen.getByText("Moved to Done")).toBeDefined();
+  await waitFor(() => {
+    refuse();
+    expect(within(list).getByText("Orders since Saturday")).toBeDefined();
+  });
+  expect(screen.getByText("Your session ended.")).toBeDefined();
+  expect(screen.queryByText("Moved to Done")).toBeNull();
 });
 
 it("keeps the list beside a thread that moves to Done while it is open", async () => {

@@ -11,7 +11,6 @@ import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
 import type { SendOp } from "../../data/app-edit.ts";
 import { ComponentSettings } from "./custom-settings.tsx";
-import { useAhead } from "./ahead.ts";
 import { AxisBounds, axesTitle, takesAxes } from "./axis-bounds.tsx";
 import { AxisScales } from "./axis-scales.tsx";
 import { shownFields } from "./fields.ts";
@@ -49,11 +48,9 @@ interface FormProps {
 function NoteForm({
   component,
   edit,
-  send,
 }: {
   component: Extract<Component, { type: "markdown" }>;
   edit: SendOp;
-  send: SendOp;
 }): ReactNode {
   const { id } = component;
   return (
@@ -66,7 +63,7 @@ function NoteForm({
         edit={edit}
       />
       <NoteText id={id} text={component.text} edit={edit} />
-      <CardActions component={component} edit={edit} send={send} />
+      <CardActions component={component} edit={edit} />
     </div>
   );
 }
@@ -92,15 +89,13 @@ function KindForm({
   ) : null;
 }
 
-export function ComponentForm(props: FormProps): ReactNode {
-  const { component, edit } = useAhead(props.component, props.edit);
-  const { shown, scaleEnds } = props;
+export function ComponentForm({ component, shown, scaleEnds, edit }: FormProps): ReactNode {
   const { id } = component;
   const dataset = "dataset" in component ? (component.dataset ?? "") : "";
   const result = loadedValue(useDataset(dataset));
   const fields = shownFields(component, result);
   if (component.type === "markdown") {
-    return <NoteForm component={component} edit={edit} send={props.edit} />;
+    return <NoteForm component={component} edit={edit} />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -140,7 +135,7 @@ export function ComponentForm(props: FormProps): ReactNode {
           <ReferenceLinesPart component={component} fields={fields} result={result} edit={edit} />
         </MenuSection>
       ) : null}
-      <CardActions component={component} edit={edit} send={props.edit} />
+      <CardActions component={component} edit={edit} />
     </div>
   );
 }

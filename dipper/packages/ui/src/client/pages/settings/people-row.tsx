@@ -8,7 +8,8 @@ import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { TableCell, TableRow } from "../../../vendor/shadcn/table.tsx";
 import { ROLE_NAMES } from "../../data/person.ts";
 import type { Holding } from "../../stack-api.ts";
-import type { Change } from "./access-changes.ts";
+import type { Change, Draw } from "./access-changes.ts";
+import { people } from "./access-patches.ts";
 import { PickMany, type PickOption } from "./pick-many.tsx";
 import { RolePicker } from "./role-picker.tsx";
 
@@ -18,6 +19,7 @@ export interface PersonRowProps {
   /** Whether this is the person looking. Nobody changes their own role or removes themselves. */
   readonly self: boolean;
   readonly change: Change;
+  readonly draw: Draw;
   /** Whether the person is ticked for a change to several people at once. */
   readonly ticked: boolean;
   readonly onTick: (email: string, on: boolean) => void;
@@ -36,10 +38,11 @@ interface HeldProps {
   readonly person: PersonInfo;
   readonly options: readonly PickOption[];
   readonly change: Change;
+  readonly draw: Draw;
 }
 
 /** The person's groups, or the scopes they hold directly, as one list to tick. */
-function Held({ kind, person, options, change }: HeldProps): ReactNode {
+function Held({ kind, person, options, change, draw }: HeldProps): ReactNode {
   const { email } = person;
   return (
     <PickMany
@@ -49,6 +52,7 @@ function Held({ kind, person, options, change }: HeldProps): ReactNode {
       held={kind === "group" ? person.groups : person.scopes}
       disabled={person.support}
       change={change}
+      draw={draw}
     />
   );
 }
@@ -112,7 +116,7 @@ function Name({ person, note, ticked, onTick, onInvite }: NameProps): ReactNode 
 }
 
 export function PersonRow(props: PersonRowProps): ReactNode {
-  const { person, access, self, change } = props;
+  const { person, access, self, change, draw } = props;
   const { email } = person;
   const note = noteOf(person, self);
   const locked = note !== undefined;
@@ -138,13 +142,13 @@ export function PersonRow(props: PersonRowProps): ReactNode {
         />
       </TableCell>
       <TableCell className="align-top">
-        <RoleAndAdmin person={person} locked={locked} change={change} />
+        <RoleAndAdmin person={person} locked={locked} draw={draw} />
       </TableCell>
       <TableCell className="align-top">
-        <Held kind="group" person={person} options={access.groups} change={change} />
+        <Held kind="group" person={person} options={access.groups} {...{ change, draw }} />
       </TableCell>
       <TableCell className="align-top">
-        <Held kind="scope" person={person} options={scopes} change={change} />
+        <Held kind="scope" person={person} options={scopes} {...{ change, draw }} />
       </TableCell>
       <TableCell className="text-right align-top">
         {locked ? null : (
@@ -160,9 +164,9 @@ export function PersonRow(props: PersonRowProps): ReactNode {
   );
 }
 
-type RoleProps = Pick<PersonRowProps, "person" | "change"> & { readonly locked: boolean };
+type RoleProps = Pick<PersonRowProps, "person" | "draw"> & { readonly locked: boolean };
 
-function RoleAndAdmin({ person, locked, change }: RoleProps): ReactNode {
+function RoleAndAdmin({ person, locked, draw }: RoleProps): ReactNode {
   const { email, role, admin } = person;
   if (locked) {
     const label = ROLE_NAMES[role];
@@ -174,14 +178,12 @@ function RoleAndAdmin({ person, locked, change }: RoleProps): ReactNode {
       role={role}
       admin={admin}
       onRole={(picked) => {
-        void change(["person role", email, picked], async (api) =>
+        draw(people([email], { role: picked }), async (api) =>
           api.changePerson(email, { role: picked }),
         );
       }}
       onAdmin={(on) => {
-        void change(["person admin", email, on], async (api) =>
-          api.changePerson(email, { admin: on }),
-        );
+        draw(people([email], { admin: on }), async (api) => api.changePerson(email, { admin: on }));
       }}
     />
   );

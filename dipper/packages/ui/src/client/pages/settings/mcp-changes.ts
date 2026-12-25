@@ -8,8 +8,9 @@ import {
   type McpUses,
   type McpChoiceChange,
 } from "@dipper/core/browser";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { ApiError, type Api } from "../../api.ts";
+import { useSaves, type Patch } from "../../data/ahead.ts";
 import { errorMessage, useLoad, type Load } from "../../data/load.ts";
 import type { McpCommands } from "../../stack-api.ts";
 
@@ -48,7 +49,7 @@ export function useMcpServers(api: McpApi): McpServers {
 }
 
 export interface EditedUses {
-  /** What the server last said, with the changes made here on top. */
+  /** What the server last said, with the changes made here on top (data/ahead.ts). */
   readonly uses: McpUses;
   /** Why the last change failed. */
   readonly problem: string | undefined;
@@ -58,39 +59,29 @@ export interface EditedUses {
 interface Saving {
   readonly save: (change: McpChoiceChange) => Promise<void>;
   /** Puts a saved change into the list on screen. */
-  readonly onSaved: (change: McpChoiceChange) => void;
+  readonly keep: (patch: Patch<McpUses>) => void;
   /** Reads the list again, whether or not the change was saved. */
   readonly onSettled: () => void;
 }
 
-/**
- * Settings that change on screen at once and are saved behind it, one at a time, since each save
- * writes them all. A change that fails goes back.
- */
-export function useEditedUses(from: McpUses, { save, onSaved, onSettled }: Saving): EditedUses {
-  const [edits, setEdits] = useState<readonly McpChoiceChange[]>([]);
+/** Settings that change on screen at once and are saved behind it, since each save writes them all. */
+export function useEditedUses(from: McpUses, { save, keep, onSettled }: Saving): EditedUses {
+  const { shown, send } = useSaves(from, keep);
   const [problem, setProblem] = useState<string>();
-  const last = useRef(Promise.resolve());
-  const send = async (edit: McpChoiceChange): Promise<void> => {
+  const change = async (edit: McpChoiceChange): Promise<void> => {
+    setProblem(undefined);
     try {
-      await save(edit);
-      onSaved(edit);
+      await send(
+        (uses) => changedUses(uses, edit),
+        async () => save(edit),
+      );
     } catch (error) {
       setProblem(errorMessage(error));
     }
-    setEdits((now) => now.filter((each) => each !== edit));
     // After a failure too: a limit may have changed elsewhere, or the save may have worked.
     onSettled();
   };
-  return {
-    uses: edits.reduce(changedUses, from),
-    problem,
-    change: (change) => {
-      setProblem(undefined);
-      setEdits((now) => [...now, change]);
-      last.current = last.current.then(async () => send(change));
-    },
-  };
+  return { uses: shown, problem, change: (edit) => void change(edit) };
 }
 
 /** Opens the provider's page. Only ever an https one, whatever address the server gave. */

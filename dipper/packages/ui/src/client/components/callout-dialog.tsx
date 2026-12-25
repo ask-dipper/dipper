@@ -27,23 +27,26 @@ export function CalloutDialog({ change, on, edit, close }: CalloutDialogProps): 
         description={change.note.text}
         submit={{ label: "Remove", busy: "Removing…" }}
         destructive
-        onSubmit={async () => edit({ op: "callout.remove", callout: change.note.id })}
+        onSubmit={() => {
+          void edit({ op: "callout.remove", callout: change.note.id });
+        }}
         onClose={close}
       />
     );
   }
-  const save = async (): Promise<void> => {
-    if (change.kind === "edit") {
-      return edit({ op: "callout.update", callout: change.note.id, set: { text: next } });
-    }
-    return edit({
-      op: "callout.add",
-      callout: {
-        id: `note_${crypto.randomUUID().replaceAll("-", "")}`,
-        text: next,
-        ...(on === undefined ? {} : { on }),
-      },
-    });
+  const save = (): void => {
+    void edit(
+      change.kind === "edit"
+        ? { op: "callout.update", callout: change.note.id, set: { text: next } }
+        : {
+            op: "callout.add",
+            callout: {
+              id: `note_${crypto.randomUUID().replaceAll("-", "")}`,
+              text: next,
+              ...(on === undefined ? {} : { on }),
+            },
+          },
+    );
   };
   return (
     <ActionDialog

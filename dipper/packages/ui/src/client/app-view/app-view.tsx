@@ -3,7 +3,7 @@
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
 import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, DraftView, ThemeResult, Weekday } from "@dipper/core/browser";
-import { placedComponents, blocksOf, standardSections, withBlocks } from "@dipper/core/browser";
+import { placedComponents, withStandardSections } from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
 import { pageAsOf } from "../data/as-of.ts";
@@ -35,6 +35,11 @@ import { PageSketchBar } from "./sketch-bar.tsx";
 
 export interface AppViewProps {
   readonly app: App;
+  /**
+   * The app as the server has it, where `app` holds edits still being saved (app-edit.ts). Its
+   * data is read for this one, and a document, which draws its own edits, starts from it.
+   */
+  readonly saved?: App | undefined;
   readonly theme: ThemeResult;
   readonly weekStart: Weekday;
   readonly timezone: string;
@@ -67,30 +72,17 @@ export interface AppViewProps {
   readonly canEdit?: boolean | undefined;
 }
 
-function displayedApp(app: App): App {
-  const { layout } = app;
-  if (!Array.isArray(layout)) {
-    return app;
-  }
-  const sections = new Set(layout.filter((c) => c.type === "section").map((c) => c.id));
-  if (!sections.size) {
-    return app;
-  }
-  const blocks = blocksOf(layout);
-  const fixed = standardSections(blocks, sections);
-  return blocks === fixed ? app : { ...app, layout: withBlocks(layout, fixed) };
-}
-
 /** What the app's components and inputs share (page.ts), with its datasets and events loading. */
 export function useAppPage(
   props: AppViewProps & { readonly inWindow?: boolean },
   inputs: Inputs,
 ): Page {
   const { theme, weekStart, timezone, api, changed, canEdit } = props;
-  const app = useMemo(() => displayedApp(props.app), [props.app]);
-  const datasets = useDatasets(app, inputs, api, { handsOver: props.inWindow === true });
-  const events = useEvents(app, datasets, api);
-  const gaps = useGaps(app, api);
+  const app = useMemo(() => withStandardSections(props.app), [props.app]);
+  const saved = props.saved ?? app;
+  const datasets = useDatasets(saved, inputs, api, { handsOver: props.inWindow === true });
+  const events = useEvents(saved, datasets, api);
+  const gaps = useGaps(saved, api);
   const slotMap = theme.colors;
   return useMemo<Page>(
     () => ({
@@ -148,22 +140,23 @@ const isEmpty = (app: App): boolean =>
 /** The app's layout, document, or the words of an app with nothing on it. */
 function Body({
   app,
+  saved = app,
   docMode,
   onDocModeChange,
   edit: send,
   editBatch,
   onSetDocumentFocus,
   canEdit,
-}: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit"> & {
+}: Pick<AppViewProps, "app" | "saved" | "edit" | "editBatch" | "canEdit"> & {
   readonly docMode: DocumentViewMode;
   readonly onDocModeChange: (next: DocumentViewMode) => void;
   readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
 }): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
-  if (app.document !== undefined) {
+  if (saved.document !== undefined) {
     return (
       <DocumentView
-        document={app.document}
+        document={saved.document}
         mode={docMode}
         onModeChange={onDocModeChange}
         edit={send}
@@ -332,13 +325,11 @@ export function AppBody(props: AppBodyProps): ReactNode {
               </PinnedBar>
               <CustomCardsProvider value={cards}>
                 <Body
+                  {...props}
                   app={page.app}
                   docMode={docMode}
                   onDocModeChange={setDocMode}
-                  edit={edit}
-                  editBatch={props.editBatch}
                   onSetDocumentFocus={setDocumentFocus}
-                  canEdit={props.canEdit}
                 />
               </CustomCardsProvider>
             </CoverageProvider>

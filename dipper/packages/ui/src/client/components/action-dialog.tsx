@@ -23,8 +23,8 @@ interface ActionDialogProps {
   readonly destructive?: boolean;
   /** Keeps the button off, such as while nothing has changed. */
   readonly disabled?: boolean;
-  /** Runs the change. The dialog closes once it succeeds. */
-  readonly onSubmit: () => Promise<void>;
+  /** Runs the change. The dialog closes once it succeeds, or at once when it returns nothing. */
+  readonly onSubmit: () => Promise<void> | void;
   readonly onClose: () => void;
   /** Where keyboard focus returns when this dialog closes, e.g. the menu trigger that opened it. */
   readonly returnFocusTo?: RefObject<HTMLElement | null>;
@@ -47,7 +47,10 @@ export function ActionDialog(props: ActionDialogProps): ReactNode {
   const { busy, problem, run } = useAction();
   const send = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    run(async () => onSubmit().then(onClose));
+    run(async () => {
+      await onSubmit();
+      onClose();
+    });
   };
   return (
     <Dialog

@@ -146,8 +146,7 @@ export {
 export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
 export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
-export { standardSections } from "./apps/ops/sections.ts";
-export { placedBy, type Placing } from "./apps/ops/placing.ts";
+export { previewOp, withStandardSections } from "./apps/ops/preview.ts";
 export {
   AddedAnswer,
   CreatedApp,

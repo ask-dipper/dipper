@@ -211,7 +211,7 @@ function MenuBody({ component, title }: { component: Component; title: string })
     return (
       <>
         <SummaryForm component={component} edit={edit} close={close} />
-        <CardActions component={component} edit={edit} send={edit} />
+        <CardActions component={component} edit={edit} />
       </>
     );
   }
