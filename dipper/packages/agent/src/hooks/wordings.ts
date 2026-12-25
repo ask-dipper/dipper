@@ -3,12 +3,15 @@
 // load-wording.ts), generic write questions, app.set setting verbs, recurring routine creation
 // questions, and batch questions for code runs and ask_together.
 import {
+  callOf,
   commandDefinition,
   scheduleInWords,
+  TaskCall,
   DRAFT_KINDS,
   draftPublishApproval,
   draftsIn,
   listed,
+  routineAction,
   type RunAsk,
   fieldsOf,
 } from "@dipper/core";
@@ -130,6 +133,30 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
     : undefined;
 };
 
+/** What a routine without AI does each time. The person's yes to it is the routine's permission. */
+const taskWording = (name: string) => (input: unknown) => {
+  const { task, schedule: _schedule, ...rest } = Object.fromEntries(fieldsOf(input));
+  if (!Value.Check(TaskCall, task)) {
+    return undefined;
+  }
+  const { command, input: given } = callOf(task);
+  const does = writeQuestion(command, given, { title: undefined, summary: undefined });
+  const each = [does.question.replace(/\?$/, "."), ...sentencesOf(does)].join(" ");
+  return {
+    question: asking(name, input, undefined),
+    allowing: [
+      timing(input),
+      `Each time it runs: ${each}`,
+      routineAction(task) === undefined
+        ? "It changes nothing."
+        : "It does exactly this, as you, and doesn’t ask again. Changing what it does asks you first.",
+      details(name, rest),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+};
+
 const requestWording: Worded = (input) =>
   Value.Check(InboxProposal, input)
     ? { question: `Ask ${input.to} for approval?`, allowing: proposalText(input) }
@@ -148,6 +175,8 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
   ["alert.create", alertWording],
+  ["routine.create", taskWording("routine.create")],
+  ["routine.update", taskWording("routine.update")],
   ["inbox.request", requestWording],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],

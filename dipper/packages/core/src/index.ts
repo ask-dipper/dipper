@@ -93,7 +93,8 @@ export {
 export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
-export type { StoredRoutine } from "./routines/schema.ts";
+export { routineAction } from "./routines/calls.ts";
+export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,

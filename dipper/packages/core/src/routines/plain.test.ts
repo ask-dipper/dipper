@@ -39,20 +39,34 @@ async function setup() {
   let at = START;
   let result: FunctionResult = analysisFixture();
   let problem: string | null = null;
-  const as = (person: string): Context => ({
-    ...{ ...fake.as(`${person}@acme.com`, repo), ...stores },
-    ...{ now: () => new Date(at), timezone: "America/New_York" },
-    sandbox: functionSandbox(() => ({ ...returnedFixture(result), problem })),
-  });
+  const demoted = new Set<string>();
+  const as = (email: string): Context => {
+    const context = fake.as(email, repo);
+    const { person } = context;
+    return {
+      ...{ ...context, person: demoted.has(email) ? { ...person, role: "viewer" } : person },
+      ...stores,
+      ...{ now: () => new Date(at), timezone: "America/New_York" },
+      sandbox: functionSandbox(() => ({ ...returnedFixture(result), problem })),
+    };
+  };
   const run = async (name: string, input: object, person = "sam") =>
-    runCommand(name, input, as(person));
+    runCommand(name, input, as(`${person}@acme.com`));
   return {
-    ...{ as, run, stores },
-    create: async (input: object) => answer(RoutineView, await run("routine.create", input)),
+    ...{ run, stores },
+    /** Runs a command as sam from Claude or ChatGPT, whose questions Dipper doesn't see. */
+    fromOutside: async (name: string, input: object) =>
+      runCommand(name, input, {
+        ...as("sam@acme.com"),
+        surface: { name: "mcp", profile: "developer", scope: "write" },
+      }),
+    demote: (person: string) => demoted.add(`${person}@acme.com`),
+    create: async (input: object, person?: string) =>
+      answer(RoutineView, await run("routine.create", input, person)),
     /** Moves the clock on, then makes the minute's look, in a process with no chat. */
     after: async (days: number) => {
       at += days * DAY;
-      return dueRoutines(as("sam"), undefined, async () => Promise.resolve(as("sam")));
+      return dueRoutines(as("sam@acme.com"), undefined, async (who) => Promise.resolve(as(who)));
     },
     returns: (next: Partial<FunctionResult>, wrong: string | null = null) => {
       result = { ...result, ...next };
@@ -129,38 +143,63 @@ describe("a routine that runs a function", () => {
   });
 });
 
-describe("a routine that changes something", () => {
+describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
-  it("waits for its owner's permission, which covers that one thing", async () => {
-    const { after, create, run, runs, told } = await setup();
-    const { id, state, needs, pausedReason } = await create(pinned);
-    expect({ state, needs, pausedReason }).toEqual({
-      ...{ state: "paused", needs: "Pin app sales" },
-      pausedReason: "It needs your permission first: Pin app sales.",
-    });
-    expect(await run("routine.resume", { id })).toMatchObject(
-      refused("forbidden", "Pin app sales"),
-    );
-    expect(await run("routine.run", { id })).toMatchObject(refused("forbidden", "Pin app sales"));
-    await run("routine.grant.add", { id, command: "pin.add", input: PIN.input });
-    expect(await run("routine.resume", { id })).toMatchObject({ ok: true });
+  it("does what it was set up to do each time, with nothing more to allow", async () => {
+    const { after, create, runs, stores, told } = await setup();
+    const { id, state } = await create(pinned);
+    expect(state).toBe("active");
     expect(await after(6)).toBe(1);
-    expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
-    expect(await told(id)).toBe("pin.add ran.");
+    expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Done: Pin app sales." });
+    expect(await told(id)).toBe("Done: Pin app sales.");
+    const [run] = await stores.work.newest([`routine:${id}`], 5);
+    const [child] = await stores.work.children(run?.id ?? "");
+    const lines = await stores.work.lines(child?.id ?? "");
+    expect(lines.map(({ because }) => because)).toContain(
+      "Its owner set it up to do this: Pin app sales.",
+    );
   });
 
-  it("does nothing once its permission is gone", async () => {
-    const { after, create, read, run, runs, stores } = await setup();
-    const { id } = await create(pinned);
-    await run("routine.grant.add", { id, command: "pin.add", input: PIN.input });
-    await run("routine.resume", { id });
-    const grantId = (await read(id))?.grants[0]?.id;
-    await run("routine.grant.revoke", { id, grantId });
+  it("does it once, for a one-off", async () => {
+    const { after, create, read, told } = await setup();
+    const { id } = await create({ name: "Once", runAt: "2026-11-19T09:00:00Z", task: PIN });
+    expect([await after(1), await after(1)]).toEqual([1, 0]);
+    expect(await told(id)).toBe("Done: Pin app sales.");
+    expect((await read(id))?.state).toBe("completed");
+  });
+
+  it("does only what its owner still may, when it runs", async () => {
+    const { after, create, demote, read, runs } = await setup();
+    const load = { name: "command:load.start", input: { load: "shopify" } };
+    const { id } = await create({ ...WEEKLY, task: load }, "omar");
+    demote("omar");
     await after(6);
-    expect((await runs(id))[0]).toMatchObject({ outcome: "failed" });
+    expect((await runs(id))[0]).toMatchObject({ outcome: "failed", error: saying("developer") });
     expect((await read(id))?.state).toBe("paused");
-    expect(await stores.work.newest([`routine:${id}`], 5)).toHaveLength(1);
+  });
+
+  it("is set up, changed and turned back on only where a person confirms it", async () => {
+    const { create, fromOutside, run } = await setup();
+    const no = refused("forbidden", "in Dipper's chat");
+    expect(await fromOutside("routine.create", pinned)).toMatchObject(no);
+    const { id } = await create(pinned);
+    await run("routine.pause", { id });
+    expect(await fromOutside("routine.update", { id, schedule: "0 * * * *" })).toMatchObject(no);
+    expect(await fromOutside("routine.resume", { id })).toMatchObject(no);
+    const reads = answer(RoutineView, await fromOutside("routine.create", WEEKLY));
+    const act = { id: reads.id, task: PIN };
+    expect(await fromOutside("routine.update", act)).toMatchObject(no);
+    expect(await run("routine.update", act)).toMatchObject({ result: { task: PIN } });
+  });
+
+  it("holds no permissions beside its action, so there is none to take away", async () => {
+    const { create, run } = await setup();
+    const { id } = await create(pinned);
+    const no = refused("invalid_input", "Pause or remove it");
+    const grant = { id, command: "pin.add", input: PIN.input };
+    expect(await run("routine.grant.add", grant)).toMatchObject(no);
+    expect(await run("routine.grant.revoke", { id, grantId: "a" })).toMatchObject(no);
   });
 });
 
@@ -198,13 +237,6 @@ describe("what a routine without a chat may run", () => {
     expect(await run("routine.create", { ...WEEKLY, task: input }, "omar")).toMatchObject(
       refused(code, words),
     );
-  });
-
-  it("refuses a change that runs once, which holds no permission", async () => {
-    const { run } = await setup();
-    const { schedule: _schedule, ...plain } = { ...WEEKLY, task: PIN };
-    const once = { ...plain, runAt: "2026-12-01T09:00:00Z" };
-    expect(await run("routine.create", once)).toMatchObject(refused("forbidden", "pin.add"));
   });
 
   it("refuses a task beside a prompt, a chat for one, and turning one into the other", async () => {
