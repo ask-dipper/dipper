@@ -17,6 +17,36 @@ Compose v2. A client also needs `jq`, `lsof`, `curl`, `python3`, and `flock`
 or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `util-linux`.
 `pnpm client:restart` lists everything missing before it stops or changes anything.
 
+### Set up a client on a Linux machine
+
+On your own Ubuntu server, one command does the rest of this part for a DuckLake client:
+
+```sh
+sudo pnpm dipper host setup <client> --timezone America/Los_Angeles --admin <email> \
+  --sign-in <file>
+```
+
+Run it from a checkout of Dipper whose commit is on GitHub. The machine needs the tools above, `nft`,
+`setfacl` and systemd, and a [Docker daemon for code runs](#isolate-code-runs) at
+`/run/dipper-sandbox/docker.sock`. It says what is missing before it changes anything. `--dry-run`
+prints the account, ports and address it would use, and stops there.
+
+- **Sign-in:** the file holds Google's client ID and secret, or Postmark's token and sender, as
+  `NAME=value` lines. Make it with `umask 077`, and delete it afterwards.
+- **Address:** the machine's Tailscale serves the client to your tailnet, on its own port. Give
+  `--url https://…` when a proxy or tunnel of yours serves it.
+- **What it makes:** an account named after the client with everything under `/srv/<client>`, its repo
+  on the latest stable releases, its passwords, encrypted for this machine, and system services
+  named `<client>-…`. Only root, whoever owns the checkout you ran it from, and the client's account
+  can reach its local ports.
+- **Backups:** `<client>-backup.timer` runs [`host backup`](#back-up-a-stack) at 1:30 AM and keeps the
+  last seven copies in `/srv/<client>/.dipper/backups/daily`. They are on the same disk and leave out the lake,
+  the client's repo and the source keys, so copy all of those somewhere else.
+
+If it stops, fix what it names and run the same command again. It keeps what it already made. Restart the
+client later with `sudo systemctl start <client>-restart`. The steps below are for a Mac, another
+warehouse, or a client you set up by hand.
+
 ### Make the client's repo
 
 ```sh

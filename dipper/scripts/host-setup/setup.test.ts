@@ -1,0 +1,219 @@
+import { describe, expect, test } from "bun:test";
+import { askedFrom, signInFrom, type Asked } from "./choices.ts";
+import { clientEnv, filesOf, freeOffset, placesOf, portsAt, type Choices } from "./layout.ts";
+import type { Machine } from "./machine.ts";
+import { makePasswords } from "./secrets.ts";
+import { setUp } from "./setup.ts";
+
+const NEEDED = ["beta", "--timezone", "America/Denver", "--admin", "ada@example.com"];
+const ASKED = [...NEEDED, "--sign-in", "/root/sign-in"];
+
+function asked(...more: readonly string[]): Asked {
+  const found = askedFrom([...ASKED, ...more]);
+  if (typeof found === "string") {
+    throw new Error(found);
+  }
+  return found;
+}
+
+const CHOICES: Choices = {
+  client: "beta-blankets",
+  timezone: "America/Denver",
+  admin: "ada@example.com",
+  adminRole: "developer",
+  offset: 40,
+  url: "https://beta.example.com",
+  tailscale: false,
+};
+
+describe("what the command asks for", () => {
+  test("reads the choices, and leaves the offset and address to the machine", () => {
+    expect(asked()).toEqual({
+      client: "beta",
+      timezone: "America/Denver",
+      admin: "ada@example.com",
+      adminRole: "developer",
+      offset: undefined,
+      url: undefined,
+      signIn: "/root/sign-in",
+      dryRun: false,
+    });
+    expect(asked("--url", "https://beta.example.com/").url).toBe("https://beta.example.com");
+  });
+
+  test.each([
+    [["Beta", ...ASKED.slice(1)], "Name the client in lowercase"],
+    [["../beta", ...ASKED.slice(1)], "Name the client in lowercase"],
+    [[...ASKED, "gamma"], "Name one client"],
+    [[...ASKED, "--offset", "0"], "--offset"],
+    [[...ASKED, "--url", "http://beta.example.com"], "--url"],
+    [[...ASKED, "--url", "https://beta.example.com/app"], "--url"],
+    [NEEDED, "--sign-in"],
+    [["beta"], "--timezone"],
+  ])("refuses %j", (args, reason) => {
+    expect(askedFrom(args)).toContain(reason);
+  });
+});
+
+describe("the sign-in file", () => {
+  const google = "DIPPER_GOOGLE_CLIENT_ID=id\nDIPPER_GOOGLE_CLIENT_SECRET=hush-hush";
+
+  test("takes a whole pair", () => {
+    expect(signInFrom(`# From Google\n${google}\n`)).toEqual({ lines: google.split("\n") });
+  });
+
+  test.each(["", "DIPPER_GOOGLE_CLIENT_ID=id", `${google}\nDIPPER_AUTH_SECRET=hush-hush`])(
+    "refuses %j, and repeats no value",
+    (text) => {
+      const refused = signInFrom(text);
+      expect(refused).toBeTypeOf("string");
+      expect(refused).not.toContain("hush-hush");
+    },
+  );
+});
+
+describe("the ports", () => {
+  test("skips an offset another client has, or one with a busy port", () => {
+    expect(freeOffset(new Set(), new Set())).toBe(10);
+    expect(freeOffset(new Set([portsAt(20).cube]), new Set([10]))).toBe(30);
+    expect(freeOffset(new Set([8410]), new Set())).toBe(20);
+  });
+});
+
+describe("the files", () => {
+  const files = filesOf(CHOICES, 1010, [0, 1001, 1010]);
+  const text = (end: string): string => files.find(({ path }) => path.endsWith(end))?.text ?? "";
+
+  test("keep the client's local ports to the accounts named", () => {
+    expect(text(".nft")).toContain("table inet dipper_beta_blankets {");
+    expect(text(".nft")).toContain(
+      "{ 3040, 4040, 4790, 5210, 5472, 8120 } meta skuid != { 0, 1001, 1010 } reject",
+    );
+  });
+
+  test("serve the web app where the firewall and the proxy expect it", () => {
+    expect(text("beta-blankets-web.service")).toContain("DIPPER_WEB_URL=http://127.0.0.1:5210");
+  });
+
+  test("leave the client's account only what it owns", () => {
+    const owned = files.filter(({ own }) => own === true).map(({ path }) => path);
+    expect(owned).toHaveLength(2);
+    expect(owned.every((path) => path.startsWith("/srv/beta-blankets/"))).toBe(true);
+  });
+
+  test("point the client's .env at its stack, without its secrets", () => {
+    const example = "CUBEJS_API_SECRET=\nPGPASSWORD=\nPGPORT=5432\nDIPPER_DAGSTER_URL=\n# A note";
+    expect(clientEnv(example, CHOICES)).toBe(
+      "PGPORT=5432\nDIPPER_DAGSTER_URL=http://127.0.0.1:3040\n# A note",
+    );
+  });
+});
+
+interface Call {
+  readonly line: string;
+  readonly input: string | undefined;
+}
+
+/** A machine with every tool, whose files are these, and which records what is run and written. */
+function fake(files: Readonly<Record<string, string>> = {}) {
+  const calls: Call[] = [];
+  const written = new Map<string, string>();
+  const said: string[] = [];
+  const answers: Readonly<Record<string, string>> = {
+    tailscale: JSON.stringify({ Self: { DNSName: "host-01.example.ts.net." } }),
+    ss: "LISTEN 0 4096 127.0.0.1:3010 0.0.0.0:*",
+    ls: "gamma.json",
+  };
+  const machine: Machine = {
+    run: async (program, args, options) => {
+      calls.push({ line: [program, ...args].join(" "), input: options?.input });
+      return program === "id"
+        ? Promise.reject(new Error("no such user"))
+        : Promise.resolve(answers[program] ?? "");
+    },
+    exists: (path) => path in files,
+    read: async (path) => Promise.resolve(files[path] ?? ""),
+    write: async (path, text) => {
+      written.set(path, text);
+      return Promise.resolve();
+    },
+    say: (text) => {
+      said.push(text);
+    },
+  };
+  return { machine, calls, written, said };
+}
+
+const SANDBOX = { "/run/dipper-sandbox/docker.sock": "" };
+const CONTEXT = { commit: "abc", admins: [] };
+
+/** Why setting beta up on this machine is refused. */
+const refusal = async (machine: Machine): Promise<string> =>
+  setUp(machine, asked(), [], CONTEXT).then(
+    () => "",
+    (error: unknown) => String(error),
+  );
+
+describe("setting up", () => {
+  test("a dry run says what it would use, and changes nothing", async () => {
+    const other = { ...CHOICES, client: "gamma", offset: 20 };
+    const { machine, calls, written, said } = fake({
+      ...SANDBOX,
+      "/etc/dipper-host": "",
+      "/etc/dipper-host/gamma.json": JSON.stringify(other),
+    });
+    await setUp(machine, asked("--dry-run"), [], CONTEXT);
+    // Port 3010 is busy, and gamma has 20.
+    expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
+    expect(written.size).toBe(0);
+    const looks = /^(?:which|id|ls|ss|tailscale status) /u;
+    expect(calls.filter(({ line }) => !looks.test(line))).toEqual([]);
+  });
+
+  test("a machine without the sandbox's Docker is refused before anything changes", async () => {
+    const { machine, written } = fake();
+    expect(await refusal(machine)).toContain("sandbox Docker daemon");
+    expect(written.size).toBe(0);
+  });
+
+  test("a folder setup didn't make is left alone", async () => {
+    const { machine, written } = fake({ ...SANDBOX, "/srv/beta": "" });
+    expect(await refusal(machine)).toContain("that setup didn't make");
+    expect(written.size).toBe(0);
+  });
+
+  test("a client that was set up otherwise is left alone", async () => {
+    const saved = { ...CHOICES, client: "beta", admin: "grace@example.com" };
+    const { machine, written } = fake({
+      ...SANDBOX,
+      "/etc/dipper-host/beta.json": JSON.stringify(saved),
+    });
+    expect(await refusal(machine)).toContain("with other choices");
+    expect(written.size).toBe(0);
+  });
+});
+
+describe("the credentials", () => {
+  test("reach the program that encrypts them only as input, and Cube gets the reader's", async () => {
+    const { machine, calls } = fake();
+    await makePasswords(machine, CHOICES, ["DIPPER_GOOGLE_CLIENT_SECRET=hush-hush"]);
+    const inputs = new Map(
+      calls.map(({ line, input }) => [/--name=beta-blankets-(\S+)/u.exec(line)?.[1], input]),
+    );
+    const web = inputs.get("web") ?? "";
+    const reader = (inputs.get("reader") ?? "").trim();
+    expect(web).toContain("DIPPER_GOOGLE_CLIENT_SECRET=hush-hush");
+    expect(web).toContain(`PGPASSWORD=${reader}\n`);
+    expect(inputs.get("catalog")?.trim()).not.toBe(reader);
+    const lines = calls.map(({ line }) => line).join("\n");
+    expect(lines).not.toContain("hush-hush");
+    expect(lines).not.toContain(reader);
+  });
+
+  test("are kept when they exist, since the databases hold them", async () => {
+    const { machine, calls } = fake({ "/etc/credstore.encrypted/beta-blankets-web": "" });
+    await makePasswords(machine, CHOICES, []);
+    expect(calls).toEqual([]);
+    expect(placesOf("beta-blankets").secrets).toBe("/run/beta-blankets");
+  });
+});

@@ -45,6 +45,15 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
+    "setup",
+    {
+      usage: "setup <client> --timezone <zone> --admin <email> --sign-in <file> [...]",
+      about:
+        "Set a new client up on this Linux machine, from its account to a running web app. Needs root.",
+      run: ["node", "scripts/host-setup/main.ts"],
+    },
+  ],
+  [
     "restart",
     {
       usage: "restart <client> [--nightly-commit <full SHA>]",

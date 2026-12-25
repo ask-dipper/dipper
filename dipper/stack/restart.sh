@@ -304,6 +304,11 @@ check_jobs() {
 
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 (cd "$dipper_dir" && pnpm stack)
+# A web app whose code runs have a Docker daemon of their own needs the release's image there too.
+if [[ -n ${DIPPER_SANDBOX_DOCKER_HOST:-} ]] &&
+  ! docker --host "$DIPPER_SANDBOX_DOCKER_HOST" image inspect "$DIPPER_SANDBOX_IMAGE" >/dev/null 2>&1; then
+  docker save "$DIPPER_SANDBOX_IMAGE" | docker --host "$DIPPER_SANDBOX_DOCKER_HOST" load >/dev/null
+fi
 
 if [[ -n $web_service ]]; then
   restart_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
