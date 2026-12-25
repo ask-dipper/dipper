@@ -29,6 +29,8 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
 - `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this
   machine or over ssh, reading the stack's Pi Durable SQLite file read-only. The
   `dipper-thread` skill in `.agents/skills/` tells agents how to use it.
+- `doctor/` (`pnpm dipper host doctor <client>`) checks that a client's stack works, and starts a
+  harmless job in its Dagster. `stack/restart.sh` runs it with `--jobs` once everything is up.
 - `jev/` (`pnpm jev:calibrate`) sends the made-up exchanges in `fixtures/jev/` to Jev, TypeSafe's
   decision model, and prints its probability for each question the chat asks it before a write
   runs unasked in Auto. It builds each request as the chat does, and fails on a missing decision,
