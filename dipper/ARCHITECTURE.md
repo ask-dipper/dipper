@@ -366,8 +366,8 @@ flowchart TB
 
 - Every surface reaches commands through the registry. Core reads reusable app definitions
   from `@dipper/contracts`, and the browser uses chart primitives from `@dipper/charts`.
-- The original audit found folder cycles in 31 of 42 core folders and 9 of 10 agent folders. The
-  agent has none now.
+- Core's folders import one way, in [layers](packages/core/ARCHITECTURE.md#the-intended-shape) that
+  `pnpm check:layers` enforces. The agent's folders have no cycles either.
   The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
   catches file-level cycles.
 - **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
@@ -418,7 +418,8 @@ Choose the surface that made the call.
 
 In [registry.ts](packages/core/src/registry.ts), `runCommand` looks up the command through
 `call`, which applies the [surface rules](packages/core/src/surface.ts). Then `checkedCall` in
-[command.ts](packages/core/src/command.ts) checks the person's role, account flags and input.
+[kernel/command.ts](packages/core/src/kernel/command.ts) checks the person's role, account flags and
+input.
 The [core map](packages/core/ARCHITECTURE.md) shows how the command groups fit together.
 
 **Browser CSV downloads** use `POST /api/downloads/dataset` because a whole CSV can exceed
