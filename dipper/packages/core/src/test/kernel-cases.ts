@@ -109,17 +109,33 @@ const changing = (made: unknown[], ways: TaskWays = {}): Task =>
   );
 
 /** Starts one run, waits for it, and gives back how it ended. */
-const parentOf = (task: TaskName): Task =>
+const parentOf = (task: TaskName, allowed?: string): Task =>
   taskFor("function:parent", async (_input, { runs: [run] }) =>
     Promise.resolve(
       run === undefined || run.state === "waiting"
-        ? { wait: { runs: true }, start: [{ step: "a", task, input: {} }] }
+        ? { wait: { runs: true }, start: [{ step: "a", task, input: {}, allowed }] }
         : { result: [run.state, run.result] },
     ),
   );
 
 /** Every case, by what it shows, each for a store of its own. */
 export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise<void>>> = {
+  "makes a step's change unasked only when its task has a setting that allows it": async (
+    store,
+  ) => {
+    for (const [allowed, state] of [
+      ["Grant: add", "done"],
+      [undefined, "waiting"],
+    ] as const) {
+      const made: unknown[] = [];
+      const k = kitchen(store, [changing(made), parentOf("command:list.add", allowed)]);
+      const id = await go(k, "function:parent");
+      await drain(k);
+      expect(await stateOf(k, `${id}.a`)).toBe(state);
+      expect(made).toHaveLength(allowed === undefined ? 0 : 1);
+      expect(await runOf(k, `${id}.a`)).toMatchObject({ agreed: allowed ?? null });
+    }
+  },
   "does a read at once, and a change only after a yes, and logs both": async (store) => {
     const made: unknown[] = [];
     const read = taskFor("command:list.read", async () => Promise.resolve({ result: 3 }));

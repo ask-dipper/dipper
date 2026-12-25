@@ -4,10 +4,11 @@ import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { serverRequestTask } from "../inbox/task.ts";
 import { everyCommand } from "../registry.ts";
+import { plainTasks } from "../routines/plain.ts";
 import { routineTask } from "../routines/task.ts";
 import type { CommandStores } from "../store-types.ts";
 import { openWork } from "../tasks/open.ts";
-import type { Kernel } from "../kernel/types.ts";
+import { Later, type Kernel } from "../kernel/types.ts";
 import { ownerContext } from "./owner.ts";
 
 interface Place {
@@ -22,10 +23,16 @@ interface Place {
 export function kernelOf({ config, stores, services }: Place, now: () => Date): Kernel {
   const { repoDir } = config;
   const { agent } = services;
+  const contextOf = async (person: string) => ownerContext(config, person, stores);
   return openWork({ repoDir, work: stores.work, now }, [
-    serverRequestTask(repoDir, everyCommand, async (person) =>
-      ownerContext(config, person, stores),
-    ),
+    serverRequestTask(repoDir, everyCommand, contextOf),
+    ...plainTasks(stores.routines, everyCommand, async (person) => {
+      const context = await contextOf(person);
+      if (context === undefined) {
+        throw new Later("Its owner is no longer listed in access.yaml.", 1000);
+      }
+      return { ...context, now };
+    }),
     ...(agent === undefined
       ? []
       : [

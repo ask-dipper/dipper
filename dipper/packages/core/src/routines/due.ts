@@ -7,13 +7,15 @@ import { runId, start } from "../kernel/runs.ts";
 import { isOver } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { memoOf, originOf } from "./history.ts";
-import { ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
+import { PLAIN_TASK, ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 export interface DueParts {
   readonly kernel: Kernel;
   readonly store: RoutineStore;
   readonly timezone: string;
+  /** Whether chat is on. While it is off, only a routine that runs a task without one starts. */
+  readonly chat: boolean;
   readonly report: (error: unknown) => void;
   readonly signal?: AbortSignal | undefined;
 }
@@ -119,7 +121,12 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     ...(message === undefined ? {} : { message }),
   };
   const by = { person: owner, via: "clock" } as const;
-  return start(kernel, by, { task: ROUTINE_TASK, input, key, origin: originOf(id) });
+  return start(kernel, by, {
+    task: routine.task ? PLAIN_TASK : ROUTINE_TASK,
+    input,
+    key,
+    origin: originOf(id),
+  });
 }
 
 /** Starts each routine that is due, and gives the runs it started. */
@@ -129,7 +136,7 @@ export async function startDue(parts: DueParts): Promise<string[]> {
     if (parts.signal?.aborted === true) {
       break;
     }
-    if (routine.state !== "active") {
+    if (routine.state !== "active" || !(parts.chat || routine.task)) {
       continue;
     }
     try {

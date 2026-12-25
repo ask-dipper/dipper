@@ -340,8 +340,8 @@ flowchart LR
   supplies the adapter, and command workflows use the port. `loads/history-plan.ts` lets the
   web preview and Dagster adapter count backfill runs by the same policy.
 - `routines/lifecycle.ts` owns routine changes. `routines/due.ts` and `routines/manual.ts` start
-  a run on schedule and on demand, `routines/task.ts` is what each run does, and
-  `routines/history.ts` reads what the runs say of a routine.
+  a run on schedule and on demand, `routines/task.ts` is what each run does in a chat,
+  `routines/plain.ts` what one without a chat does, through `tasks/one.ts`, and `routines/history.ts` reads what the runs say of a routine.
 - `passes/open.ts` makes every scheduled pass over ports for email, the agent, and the Home
   mirror, and `passes/work.ts` says what each does. The web server's timers and the schedule
   commands call the same functions. One effect stays outside commands on purpose, as bookkeeping

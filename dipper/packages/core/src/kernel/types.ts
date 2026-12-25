@@ -50,6 +50,8 @@ export interface Start {
   readonly step: string;
   readonly task: TaskName;
   readonly input: unknown;
+  /** The setting that lets a change go ahead unasked, such as a routine's grant. Never from input. */
+  readonly allowed?: string | undefined;
 }
 
 /** Done, or waiting. A load, a question and a week's sleep are all just waiting. */

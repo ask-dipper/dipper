@@ -17,12 +17,13 @@ export type RoutineSettings = Pick<
   | "prompt"
   | "skill"
   | "skillInputs"
+  | "task"
   | "delivery"
   | "updatedAt"
 >;
 
 /** The words of a routine that can name a metric. */
-type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs">;
+type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task">;
 
 /** Give an edit a new revision even if two changes happened within one clock tick. */
 export function nextRoutineRevision(previous: string, at: Date): string {
@@ -160,15 +161,19 @@ function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
       );
       return Promise.resolve(true);
     },
-    setText: async (id, { prompt, skillInputs }, previous) => {
+    setText: async (id, { prompt, skillInputs, task }, previous) => {
       const existing = routines.get(id);
       if (
         existing?.prompt !== previous.prompt ||
-        JSON.stringify(existing.skillInputs) !== JSON.stringify(previous.skillInputs)
+        JSON.stringify(existing.skillInputs) !== JSON.stringify(previous.skillInputs) ||
+        JSON.stringify(existing.task ?? null) !== JSON.stringify(previous.task ?? null)
       ) {
         return Promise.resolve(false);
       }
-      routines.set(id, copyRoutine({ ...existing, prompt, skillInputs }));
+      routines.set(
+        id,
+        copyRoutine({ ...existing, prompt, skillInputs, ...(task ? { task } : {}) }),
+      );
       return Promise.resolve(true);
     },
     setConversation: async (id, conversation) => {

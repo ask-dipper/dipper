@@ -336,12 +336,12 @@ describe("schedule.run", () => {
   });
 
   it("says why this process can't make a pass", async () => {
-    const reply = await runCommand("schedule.run", { pass: "routines" }, as(open()));
+    const reply = await runCommand("schedule.run", { pass: "summaries" }, as(open()));
     expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
     const { passes } = await open().status();
     expect(
       passes.filter(({ unavailable }) => unavailable !== null).map(({ pass }) => pass),
-    ).toEqual(["routines", "summaries", "home_mirror", "trim_builds"]);
+    ).toEqual(["summaries", "home_mirror", "trim_builds"]);
   });
 
   it("answers a failure by its kind, and reports the rest to the process's log", async () => {
@@ -378,7 +378,7 @@ it("says a pass is late when no server makes it", async () => {
   const { passes, email, aiModel } = await schedule.status();
   expect(passes.find(({ pass }) => pass === "retention")?.late).toBe(true);
   // One this process can't make isn't late. Its reason says what to do.
-  expect(passes.find(({ pass }) => pass === "routines")?.late).toBe(false);
+  expect(passes.find(({ pass }) => pass === "summaries")?.late).toBe(false);
   expect({ email, aiModel }).toEqual({ email: true, aiModel: false });
 });
 
