@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { App, Component } from "@dipper/core/browser";
-import { codeOf, stepsOf, withEveryStep } from "./steps.ts";
+import type { App, Component, Dataset } from "@dipper/core/browser";
+import { codeOf, reuseOf, stepsOf, withEveryStep } from "./steps.ts";
 
 const RAW = { source: "warehouse", sql: "select 1 as n" } as const;
 const over = (name: string) =>
@@ -91,5 +91,17 @@ describe("codeOf", () => {
       text: "Metrics: orders.count\nDates: orders.ordered_at, week, last 90 days",
       sql: false,
     });
+  });
+});
+
+describe("reuseOf", () => {
+  it("offers a metric for SQL, a function for Python, and nothing for what is already one", () => {
+    const label = (dataset: Dataset) => reuseOf({ name: "a", dataset })?.label;
+    expect(label({ source: "warehouse", sql: "select 1" })).toBe("Make a metric");
+    expect(label({ source: "derived", sql: "select 1" })).toBe("Make a metric");
+    const tables = { rows: "orders" };
+    expect(label({ source: "python", tables, code: "" })).toBe("Save as a function");
+    expect(label({ source: "function", function: "workspace.ltv", tables })).toBeUndefined();
+    expect(label({ measures: ["orders.count"] })).toBeUndefined();
   });
 });
