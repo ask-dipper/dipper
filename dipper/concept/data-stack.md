@@ -119,7 +119,7 @@ A daily or weekly load starts at a **time of day**. Unless the client names one,
 
 ### A load's first schedule
 
-A source can be on with no `schedule` block in `client.yaml`, so its load runs only by hand: one turned on before it had a schedule, or one written into the file by hand. `source.schedule.add` gives it its first schedule.
+A source can be on with no `schedule` block in `client.yaml`, so its load runs only by hand: one turned on before it had a schedule, or one written into the file by hand. `source.set` gives it its first schedule, as it changes any other setting ([connectors](connectors.md#changing-a-sources-settings)).
 
 - **Who.** Developers, from the chat and the CLI, as for turning a source on. Not on the analyst profile.
 - **What.** The source's `schedule` block: the cadence the person picks, which must be one its lane allows. Dipper reads the lanes and the block's shape from Dipper Connectors' `contract.json` ([connectors](connectors.md#the-standard-library)), checks the block against that shape before it writes, and leaves the rest of the file, comments included, as it was.

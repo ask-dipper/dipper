@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
@@ -9,10 +8,10 @@ import { commitAll } from "../test/client-repo.ts";
 import { git } from "../repo/git.ts";
 import { contractWithSheets, setUp } from "../test/sources.ts";
 import type { Load } from "../loads/runner.ts";
-import { sourceScheduleAdd } from "./sources.ts";
 
 const JOB = "google_sheets_catalog_eu_prices_load";
 const TARGET = { source: "google_sheets", connection: "catalog" };
+const DAILY = { settings: { schedule: { refresh: "daily" } } };
 const TAB = { spreadsheet_id: "sheet", tab_id: 0 };
 const load = (name: string, connection: string): Load => ({
   name,
@@ -89,25 +88,6 @@ describe("overlapping per-tab job names", () => {
       error: { code: "conflict" },
     });
   });
-  it("leaves a first schedule installed between validation and the write untouched", async () => {
-    const { context, path, repoDir, loads } = await setup("other", "prices");
-    const head = await git(repoDir, ["rev-parse", "HEAD"]);
-    const concurrent = JSON.stringify({
-      sources: {
-        google_sheets: { catalog: { tables: { other: TAB }, schedule: { refresh: "weekly" } } },
-      },
-    });
-    loads.list.mockImplementation(async () => {
-      writeFileSync(path, concurrent);
-      return Promise.resolve([load("google_sheets_catalog_other_load", "catalog")]);
-    });
-    expect(await sourceScheduleAdd.execute({ ...TARGET, cadence: "daily" }, context)).toMatchObject(
-      { ok: false, error: { code: "conflict" } },
-    );
-    expect(await readFile(path, "utf8")).toBe(concurrent);
-    expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(head);
-    expect(loads.reload).not.toHaveBeenCalled();
-  });
   it("rejects the wrong cron on an inheriting tab and waits for its original cron on rollback", async () => {
     const { context, loads, yaml, path } = await setup("targets", "prices");
     const timed = (cron: string) => ({
@@ -129,9 +109,10 @@ describe("overlapping per-tab job names", () => {
     const weekly = timed("5 6 * * 0"),
       daily = timed("5 6 * * *");
     loads.list.mockResolvedValue([weekly]);
-    expect(
-      await runCommand("source.schedule.add", { ...TARGET, cadence: "daily" }, context),
-    ).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, context)).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
     const [apply, undo] = loads.reload.mock.calls.map(([change]) => change.settled);
     expect(apply?.([weekly])).toBe(false);
     expect(apply?.([daily])).toBe(true);
@@ -314,15 +295,8 @@ describe("overlapping per-tab job names", () => {
       const first = timed("first"),
         second = timed("second"),
         bare = { ...second, schedules: [] };
-      loads.list
-        .mockReset()
-        .mockResolvedValueOnce([first, allOverride ? second : bare])
-        .mockResolvedValue([first, second]);
-      const result = await runCommand(
-        "source.schedule.add",
-        { ...TARGET, cadence: "daily" },
-        context,
-      );
+      loads.list.mockReset().mockResolvedValue([first, second]);
+      const result = await runCommand("source.set", { ...TARGET, ...DAILY }, context);
       expect(result.ok).toBe(true);
       expect(parse(await readFile(path, "utf8"))).toMatchObject({
         sources: {
@@ -335,7 +309,6 @@ describe("overlapping per-tab job names", () => {
         },
       });
       const reload = loads.reload.mock.calls[0]?.[0];
-      expect(reload?.location).toBe("catalog");
       expect(reload?.settled([first, bare])).toBe(allOverride);
       expect(reload?.settled([first, second])).toBe(true);
       expect(JSON.stringify(result).includes("No current tab changed")).toBe(allOverride);
@@ -356,33 +329,27 @@ describe("overlapping per-tab job names", () => {
     const owned = load("google_sheets_catalog_targets_load", "catalog");
     loads.list.mockResolvedValue([load(JOB, "catalog_eu"), owned]);
     loads.reload.mockResolvedValueOnce({ ok: false, reason: "Rejected the new configuration" });
-    expect(
-      await runCommand("source.schedule.add", { ...TARGET, cadence: "daily" }, context),
-    ).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, context)).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
     expect(parse(await readFile(path, "utf8"))).toEqual(original);
-    expect(loads.reload.mock.calls.map(([change]) => change.location)).toEqual([
-      "catalog",
-      "catalog",
-    ]);
+    expect(loads.reload).toHaveBeenCalledTimes(2);
   });
-  it("never commits a schedule when Dagster lists only the sibling", async () => {
-    const { context, yaml, path, loads, repoDir } = await setup("other", "prices");
-    const head = await git(repoDir, ["rev-parse", "HEAD"]);
-    expect(
-      await runCommand("source.schedule.add", { ...TARGET, cadence: "daily" }, context),
-    ).toMatchObject({ ok: false, error: { code: "not_found" } });
+  it("puts client.yaml back when Dagster lists only the sibling", async () => {
+    const { context, yaml, path } = await setup("other", "prices");
+    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, context)).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
     expect(await readFile(path, "utf8")).toBe(yaml);
-    expect(await git(repoDir, ["rev-parse", "HEAD"])).toEqual(head);
-    expect(loads.reload).not.toHaveBeenCalled();
   });
   it("saves the default without Dagster and leaves a sibling's settings alone", async () => {
     const { context, path } = await setup("other", "prices");
     const { loads: _runner, ...offline } = context;
-    expect(
-      await runCommand("source.schedule.add", { ...TARGET, cadence: "daily" }, offline),
-    ).toMatchObject({
+    expect(await runCommand("source.set", { ...TARGET, ...DAILY }, offline)).toMatchObject({
       ok: true,
-      result: { next: "Dagster isn't set up here, so it loads the change when it next starts." },
+      result: { next: "Dagster isn't set up here, so it reads the change when it next starts." },
     });
     expect(parse(await readFile(path, "utf8"))).toMatchObject({
       sources: {

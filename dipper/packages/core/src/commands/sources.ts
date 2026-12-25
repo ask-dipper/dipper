@@ -17,8 +17,7 @@ import { hostsOf, keyStatus, noKeyForm } from "../sources/keys.ts";
 import { readLibrary, unknownSource, type Preset } from "../toolkit/library.ts";
 import { findKeyed, findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../toolkit/placement.ts";
-import { addSchedule } from "../sources/schedule.ts";
-import { AddedSchedule, AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
+import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
 import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
@@ -202,30 +201,5 @@ export const sourceAdd = defineCommand({
   run: async (input, context) => {
     const { placement } = await placementFor(context, input.source, input.connection);
     return { result: await addSource(context, placement, input) };
-  },
-});
-
-// A schedule that exists is changed with load.schedule.apply and switched on with load.schedule.
-export const sourceScheduleAdd = defineCommand({
-  name: "source.schedule.add",
-  description:
-    "Gives a source that is on without a schedule its first one, for developers: adds the schedule to the source's block in client.yaml, checked against the shape Dipper Connectors publishes, commits as you, and has Dagster load it again. The schedule arrives off, until load.schedule switches it on. When every tab has an override, the connection default is saved for future tabs and no current tab changes. Returns what it wrote and the load when a load adopts the schedule.",
-  guidance:
-    "Use when the person wants to schedule a manual source. Check firstSchedule in load.list for the source, connection and available cadences, or check source.list. The new schedule starts off. For an existing schedule use load.schedule.preview.",
-  input: Type.Object(
-    {
-      ...NamedSource.properties,
-      cadence: Type.String({
-        description: "How often it should run: one of the source's cadences, such as daily.",
-      }),
-    },
-    { additionalProperties: false },
-  ),
-  output: AddedSchedule,
-  effects: "write",
-  ...FOR_DEVELOPERS,
-  run: async (input, context) => {
-    const { placement } = await placementFor(context, input.source, input.connection);
-    return { result: await addSchedule(context, placement, input) };
   },
 });

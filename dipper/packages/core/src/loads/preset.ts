@@ -2,7 +2,7 @@
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper Connectors turns both into a cron
 // line, and picks the minute, and the hour of a daily or weekly start, where client.yaml doesn't.
 import { CommandError } from "../errors.ts";
-import { cadenceAdvice, cadenceInWords, isTimed } from "./cadence.ts";
+import { cadenceAdvice, cadenceInWords, isTimed, runsAt } from "./cadence.ts";
 import {
   hasCustomTiming,
   type Calendar,
@@ -11,7 +11,6 @@ import {
 } from "./calendar.ts";
 import { dailyAuditPath, readSetting, type ScheduleSetting } from "./calendar-file.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
-import { runsAt } from "./schedule-observation.ts";
 
 interface Change {
   readonly path: string;

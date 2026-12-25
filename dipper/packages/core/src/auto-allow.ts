@@ -61,7 +61,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "source.add": JUDGE,
   "source.table.add": JUDGE,
   "source.table.remove": JUDGE,
-  "source.schedule.add": JUDGE,
+  "source.set": JUDGE,
   "source.pipe.remove": JUDGE,
   // Pausing an alert stops its emails, and removing one deletes only the alert.
   "alert.pause": JUDGE,
@@ -102,6 +102,15 @@ export function changesWhoSees(name: string, input: unknown): boolean {
 const changesCalendar = (name: string, input: unknown): boolean =>
   name === "load.schedule.apply" && presetChanges(input).length === 0;
 
+/** Whether the call only gives a source its first schedule, which arrives off. */
+export function givesOnlySchedule(input: unknown): boolean {
+  const settings = [...fieldsOf(fieldsOf(input).get("settings")).keys()];
+  return settings.length === 1 && settings[0] === "schedule";
+}
+
+const changesSource = (name: string, input: unknown): boolean =>
+  name === "source.set" && !givesOnlySchedule(input);
+
 /** Whether the call accepts failed checks, which only the person can say. */
 const acceptsFailedChecks = (name: string, input: unknown): boolean =>
   name === "app.publish" && fieldsOf(input).has("acknowledge");
@@ -127,6 +136,7 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
     !hasWorkbookOp(command.name, input, ["addWarehouse", "deleteSheet", "deleteLines"]) &&
     !changesWhoSees(command.name, input) &&
     !changesCalendar(command.name, input) &&
+    !changesSource(command.name, input) &&
     !acceptsFailedChecks(command.name, input)
   );
 }
