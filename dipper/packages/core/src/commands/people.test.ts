@@ -117,7 +117,7 @@ describe("connection.* and session.*", () => {
     const sam = signedIn("sam@acme.com", memoryAccounts(), {
       currentSession: async () => Promise.resolve("s1"),
     });
-    expect(await runCommand("connection.list", {}, sam)).toEqual({
+    expect(await runCommand("connected_app.list", {}, sam)).toEqual({
       ok: true,
       result: [SAMS_CLAUDE],
     });
@@ -132,7 +132,7 @@ describe("connection.* and session.*", () => {
     const sam = signedIn("sam@acme.com", accounts);
     const maya = signedIn("maya@acme.com", accounts);
     for (const [group, others] of [
-      ["connection", "c2"],
+      ["connected_app", "c2"],
       ["session", "s2"],
     ] as const) {
       expect(await runCommand(`${group}.list`, { everyone: true }, sam)).toMatchObject({
@@ -148,7 +148,7 @@ describe("connection.* and session.*", () => {
         result: [{ owner: "sam@acme.com" }, { owner: "maya@acme.com" }],
       });
     }
-    expect(await runCommand("connection.revoke", { id: "c1" }, maya)).toEqual({
+    expect(await runCommand("connected_app.revoke", { id: "c1" }, maya)).toEqual({
       ok: true,
       result: { id: "c1" },
     });
@@ -156,7 +156,7 @@ describe("connection.* and session.*", () => {
       ok: true,
       result: { id: "s1" },
     });
-    expect(await runCommand("connection.list", {}, sam)).toEqual({ ok: true, result: [] });
+    expect(await runCommand("connected_app.list", {}, sam)).toEqual({ ok: true, result: [] });
     expect(await runCommand("session.list", {}, sam)).toEqual({ ok: true, result: [] });
   });
 
@@ -170,10 +170,10 @@ describe("connection.* and session.*", () => {
     const accounts = memoryAccounts();
     for (const surface of surfaces) {
       const context = signedIn("maya@acme.com", accounts, { surface });
-      for (const name of ["connection.list", "session.list", "token.list"]) {
+      for (const name of ["connected_app.list", "session.list", "token.list"]) {
         expect(await runCommand(name, {}, context)).toMatchObject({ ok: false });
       }
-      for (const name of ["connection.revoke", "session.revoke"]) {
+      for (const name of ["connected_app.revoke", "session.revoke"]) {
         expect(await runCommand(name, { id: "s1" }, context)).toMatchObject({ ok: false });
       }
     }
@@ -182,7 +182,7 @@ describe("connection.* and session.*", () => {
 
   it("say what is missing where sign-in keeps nothing: the web server, or sign-in itself", async () => {
     for (const [name, what] of [
-      ["connection.list", "connected apps"],
+      ["connected_app.list", "connected apps"],
       ["session.list", "sign-ins"],
       ["token.list", "tokens"],
     ] as const) {
@@ -202,7 +202,7 @@ describe("connection.* and session.*", () => {
     const accounts = memoryAccounts();
     const from = (scope: "read" | "write") =>
       signedIn("sam@acme.com", accounts, { surface: { name: "cli", via: "signin", scope } });
-    for (const name of ["connection.list", "session.list"]) {
+    for (const name of ["connected_app.list", "session.list"]) {
       expect(await runCommand(name, {}, from("write"))).toMatchObject({ ok: true });
       expect(await runCommand(name, {}, from("read"))).toMatchObject({
         ok: false,

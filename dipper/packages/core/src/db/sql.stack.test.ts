@@ -13,12 +13,12 @@ import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
-import { memoryMcpVault, sqlMcpVault } from "../mcp/vault.ts";
+import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
   playDesks,
   playChoices,
   playMcpChoices,
-  playMcpVault,
+  playKeychain,
   playPins,
   playRanges,
 } from "../test/store-scenarios.ts";
@@ -113,7 +113,7 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
   expect(await playMcpChoices(sqlMcpChoices(sql))).toEqual(
     await playMcpChoices(memoryMcpChoices()),
   );
-  expect(await playMcpVault(sqlMcpVault(sql))).toEqual(await playMcpVault(memoryMcpVault()));
+  expect(await playKeychain(sqlKeychain(sql))).toEqual(await playKeychain(memoryKeychain()));
 });
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {

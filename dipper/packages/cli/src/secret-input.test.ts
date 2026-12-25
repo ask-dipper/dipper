@@ -135,7 +135,7 @@ test("a script gives the whole input, and a key on the command line is refused w
   const inline = await run(["source.key.set", JSON.stringify(input)]);
   expect(inline.code).toBe(1);
   expect(inline.err).toContain("--input-file");
-  for (const name of ["source.key.set", "ai.key.set", "mcp.secret.set"]) {
+  for (const name of ["source.key.set", "ai.key.set", "connection.save", "mcp.secret.set"]) {
     const bad = await run([name, "not-json-made-up-secret"]);
     expect(bad.code).toBe(1);
     expect(bad.err + bad.out).not.toContain("made-up");
@@ -171,6 +171,18 @@ test("asks for an AI provider's key, and says where it goes", async () => {
   expect(none.err).toContain("Local takes no key.");
   const typo = await type(["ai.key.set", '{"provider":"opnai"}'], []);
   expect(typo.err).toContain("Use openai, local, typesafe.");
+});
+
+test("asks for an outside API's key, and says which host it goes to", async () => {
+  const { host, type } = await person({ "connection.save": { connection: "crm" } });
+  const input = { connection: "crm", title: "CRM", url: "https://api.crm.example/v1" };
+  const saved = await type(["connection.save", JSON.stringify(input)], ["made-up-key", "yes"]);
+  expect(saved.code).toBe(0);
+  expect(saved.shown).toContain("The key goes to api.crm.example.");
+  expect(saved.shown + saved.out + saved.err).not.toContain("made-up-key");
+  expect(host.got.at(-1)?.body).toEqual({ ...input, key: "made-up-key" });
+  const bare = await type(["connection.save", '{"connection":"crm"}'], []);
+  expect(bare.err).toContain("Give the API's address as url");
 });
 
 const server = (id: string, signIn: string, setup: object = {}) => ({

@@ -78,7 +78,7 @@ export const FunctionDataset = Type.Object(
     function: Type.String({
       pattern: `^(?:builtins\\.${PART}\\.${PART}|workspace\\.${PART})$`,
       description:
-        "A function everyone here shares: builtins.stats.trend for one Dipper ships, or workspace.forecast. It can't be one that reads for itself with dipper.query or dipper.call.",
+        "A function everyone here shares: builtins.stats.trend for one Dipper ships, or workspace.forecast. It can't be one that reads for itself with dipper.query, dipper.http or dipper.call.",
     }),
     tables: Type.Record(Type.String({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }), Name, {
       minProperties: 1,

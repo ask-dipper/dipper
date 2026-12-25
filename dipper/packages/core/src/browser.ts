@@ -215,6 +215,12 @@ export {
   SessionInfo,
 } from "./access/accounts.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
+export {
+  BEARER,
+  ConnectionChanged,
+  ConnectionList,
+  type ConnectionView,
+} from "./connections/schema.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
 export {
   type KnownMcpServer,

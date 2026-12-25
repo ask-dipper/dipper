@@ -24,7 +24,7 @@ import {
   WORKSPACE_NAME,
   WorkspaceFunction,
 } from "../functions/schema.ts";
-import { describeSource, usesOf, type Described } from "../functions/source.ts";
+import { connectionsIn, describeSource, usesOf, type Described } from "../functions/source.ts";
 import { functionDrafts } from "../functions/stored.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { repoText } from "../repo/files.ts";
@@ -42,6 +42,9 @@ const Planned = {
   uses: Type.Array(Type.String(), { description: "The functions it uses." }),
   usedBy: Type.Array(Type.String(), {
     description: "What uses the published one, and changes with it when this is published.",
+  }),
+  connections: Type.Array(Type.String(), {
+    description: "The connections it reads outside APIs through.",
   }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };
@@ -61,7 +64,14 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
     repoText(context.repoDir, functionFile(name)),
     functionUserNames(context, name),
   ]);
-  return { name, signature, uses: usesOf(source), usedBy, changes: published !== undefined };
+  return {
+    name,
+    signature,
+    uses: usesOf(source),
+    usedBy,
+    connections: connectionsIn(source),
+    changes: published !== undefined,
+  };
 }
 
 export const functionDraft = defineCommand({

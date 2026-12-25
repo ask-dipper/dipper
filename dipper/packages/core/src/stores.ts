@@ -10,7 +10,7 @@ import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
-import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
+import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -73,7 +73,7 @@ export function memoryStores(report: Report): OpenStores {
       passes: memoryPasses(),
       work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
-      mcpVault: memoryMcpVault(),
+      keychain: memoryKeychain(),
       customState: memoryCustomState(),
     },
     { report },
@@ -128,7 +128,7 @@ async function sqlStores(
       passes: sqlPasses(sql),
       work: sqlWork(sql),
       mcpChoices: sqlMcpChoices(sql),
-      mcpVault: sqlMcpVault(sql),
+      keychain: sqlKeychain(sql),
       customState: sqlCustomState(sql),
     },
     { report, close: sql.close },

@@ -7,7 +7,7 @@ import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
-import type { McpVault } from "./mcp/vault.ts";
+import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
 import type { WorkStore } from "./kernel/store.ts";
@@ -42,8 +42,8 @@ export interface CommandStores {
 export interface Stores extends CommandStores {
   /** Ratings of the agent's answers (concept/chat.md#feedback). */
   readonly feedback: FeedbackStore;
-  /** Sealed keys and sign-ins for MCP servers, which only the MCP service opens. */
-  readonly mcpVault: McpVault;
+  /** Sealed keys and sign-ins, which only the services for connections and MCP servers open. */
+  readonly keychain: Keychain;
 }
 
 /** A surface's stores, with what the process that opened them does around commands. */
@@ -56,8 +56,8 @@ export interface OpenStores extends Stores {
   readonly close: () => Promise<void>;
 }
 
-/** Keeps only the command-facing stores, leaving out feedback, the MCP vault, and process lifecycle methods. */
+/** Keeps only the command-facing stores, leaving out feedback, the keychain, and process lifecycle methods. */
 export function commandStoresOf(stores: CommandStores & Partial<OpenStores>): CommandStores {
-  const { feedback, mcpVault, rollUp, settled, close, ...rest } = stores;
+  const { feedback, keychain, rollUp, settled, close, ...rest } = stores;
   return rest;
 }

@@ -191,6 +191,10 @@ Dipper’s standard library of **pipes** and staging models for bringing data fr
 The part of a connector that loads its data into the warehouse: code from **Dipper Connectors**, or one client's own. People who aren't developers don't need this word. They build, test, and turn on a connector.
 _Avoid_: pipeline, integration, sync
 
+**Connection**:
+A saved key and the address it may be used at. Functions read from an outside API through one and never see its key.
+_Avoid_: credential, integration, secret
+
 **Load**:
 A job for bringing source data into the warehouse. When external job control is connected, Dipper can list and start jobs marked as safe to run by hand.
 _Avoid_: job, sync, refresh (for the job itself)

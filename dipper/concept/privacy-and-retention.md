@@ -48,6 +48,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | A routine's runs and summaries | 365 days | Deleted by the retention pass, with or without an AI model |
 | A person's sign-in to an [MCP server](mcp-servers.md#sign-ins-and-keys), sealed | Until they sign out, lose access, or the provider won't renew it, or the server is removed | Deleted from Dipper. The provider keeps its own record |
 | An MCP server's shared key or client secret, sealed | Until someone removes it or the server | Deleted |
+| A [connection's](connections.md) key and address, sealed | Until someone removes it | Deleted |
 | A person's own settings for MCP servers' tools | Until the server is removed | Deleted |
 | What an MCP server's tools were sent and answered | With its conversation | As the conversation. The service keeps its own copy |
 | Finished [work](work.md), with its input and result | 365 days | Deleted by the retention pass |
@@ -84,6 +85,7 @@ A thumbs rating shares the private conversation with reviewers. The separate [is
 - **AI providers' keys and TypeSafe's** are kept in the stack's data folder, in `ai-keys`, one file each that only the server's account can read. Each is encrypted with a key made from the stack's sign-in secret, and tied to its provider and address ([providers and keys](models-and-usage.md#providers-and-keys)). A copy of the folder without the secret opens nothing. A changed secret means entering the keys again.
 - **Beside each** is who entered it, when, its address, and its last four characters.
 - **Sources' keys** are in Dipper Connectors' settings folder ([the key](connectors.md#the-key)), as Dipper Connectors reads them.
+- **Keys for [connections](connections.md#the-keychain) and MCP servers** are in the keychain in the stack's Postgres, sealed under the same secret.
 - **Host keys** stay in the server's environment. Dipper never copies them to the data folder or the client repo.
 - **A key never** reaches the client repo, a log, an error, the chat, or an AI model, and no command returns one.
 

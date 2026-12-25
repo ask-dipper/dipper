@@ -49,7 +49,10 @@ export interface Reader extends Clock {
   readonly email: string | null;
 }
 
-function savedText({ setBy, setAt }: Pick<KeyStatus, "setBy" | "setAt">, reader: Reader): string {
+export function savedText(
+  { setBy, setAt }: Pick<KeyStatus, "setBy" | "setAt">,
+  reader: Reader,
+): string {
   const mine = setBy !== undefined && setBy.toLowerCase() === reader.email?.toLowerCase();
   const by = setBy === undefined ? "" : ` by ${mine ? "you" : setBy}`;
   const on = setAt === undefined ? "" : ` on ${dayOf(setAt, reader.now, reader.timezone)}`;

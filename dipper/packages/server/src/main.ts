@@ -131,7 +131,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const stores = { ...(await openStores(config)), homeMirror };
   resources.defer(stores.close);
-  const mcp = openMcpServers(config, stores.mcpVault);
+  const mcp = openMcpServers(config, stores.keychain);
   const signIn = await openSignIn(config, mcp);
   if (signIn !== undefined) {
     resources.defer(signIn.close);
