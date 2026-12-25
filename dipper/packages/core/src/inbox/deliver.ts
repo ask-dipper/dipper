@@ -33,9 +33,11 @@ export async function deliverNotice(store: InboxStore, notice: Notice): Promise<
   const id = `${notice.source}-${notice.id}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     const old = await store.get(owner, id);
-    const thread = noticeThread(notice, id, old);
-    const guard = notice.source === "routine" ? { routine: notice.id } : undefined;
-    if (await store.save(thread, guard)) {
+    // A routine's thread holds its newest report, so one that comes late says nothing.
+    if (notice.source === "routine" && (old?.messages.at(-1)?.at ?? "") > notice.message.at) {
+      return;
+    }
+    if (await store.save(noticeThread(notice, id, old))) {
       return;
     }
   }

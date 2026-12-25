@@ -1,7 +1,7 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
 import { runAs } from "../command-runtime/run-as.ts";
 import type { AgentContext } from "../runtime.ts";
-import { grantTargetOf, personKey, type Routine } from "@dipper/core";
+import { grantTargetOf, personKey, type StoredRoutine } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -19,7 +19,7 @@ const CreatedRecurring = Type.Object({
 export async function recurringRoutineFor(
   as: AgentContext,
   conversationId: ConversationId,
-): Promise<Routine | undefined> {
+): Promise<StoredRoutine | undefined> {
   if (as.routines === undefined) {
     return undefined;
   }
@@ -38,7 +38,7 @@ interface GrantOffer {
 
 /** The offer for a call the routine makes, or undefined when no standing grant can cover it. */
 export function grantOffer(
-  routine: Routine | undefined,
+  routine: StoredRoutine | undefined,
   command: string,
   input: unknown,
 ): GrantOffer | undefined {

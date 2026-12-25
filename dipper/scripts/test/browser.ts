@@ -2,7 +2,14 @@
 import { afterEach } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
-import { contextFor, readTestStack, toolEnv, type OpenStores } from "@dipper/core";
+import {
+  contextFor,
+  openSchedule,
+  readTestStack,
+  toolEnv,
+  type Config,
+  type OpenStores,
+} from "@dipper/core";
 import {
   closeServers,
   copyRepoSnapshot,
@@ -15,9 +22,11 @@ import { tempFolder } from "./temp-folder.ts";
 // One test can open several sessions. Stop all clients before closeServers tears down
 // their shared connections, and before onTestFinished removes the temporary folders.
 const browsers: Browser[] = [];
+const workers: { readonly stop: (graceMs: number) => Promise<void> }[] = [];
 afterEach(async () => {
   try {
     await Promise.all(browsers.splice(0).map(async (browser) => browser.close()));
+    await Promise.all(workers.splice(0).map(async (worker) => worker.stop(1000)));
   } finally {
     await closeServers();
   }
@@ -106,6 +115,23 @@ async function createAgent(
   });
 }
 
+/** Does work that waits, such as a routine's run, as the hosted server's timers do. */
+function startWork(
+  config: Config,
+  stores: OpenStores,
+  agent: Awaited<ReturnType<typeof createAgent>>,
+): void {
+  const schedule = openSchedule(config, stores, {
+    ...(agent === undefined
+      ? {}
+      : { agent: async () => Promise.resolve({ routineRunner: agent.routineRunner }) }),
+    report: (_pass, error) => {
+      throw error;
+    },
+  });
+  workers.push(schedule.startWork());
+}
+
 /** Copies the stack's Acme repo into a temp folder for tests that commit writes. */
 export async function copyAcmeRepo(): Promise<string> {
   const dir = await tempFolder();
@@ -128,10 +154,15 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
   });
 
   const agent = await createAgent(stack, repoDir, dataDir, options);
+  const config = { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" };
+  const { stores } = options;
   const { origin } = await startTestServer(
-    { signIn, agent, ...(options.stores ? { stores: options.stores } : {}) },
-    { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
+    { signIn, agent, ...(stores ? { stores } : {}) },
+    config,
   );
+  if (stores !== undefined) {
+    startWork(config, stores, agent);
+  }
   const page = await openTestPage();
   const context = page.context();
 

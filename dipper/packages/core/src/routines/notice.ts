@@ -1,10 +1,10 @@
 // What a routine's run leaves in its owner's inbox: its report or question, or nothing.
 import { deliverNotice } from "../inbox/deliver.ts";
 import type { InboxStore } from "../inbox/store.ts";
-import type { Routine, RoutineRun } from "./schema.ts";
+import type { RoutineRun, StoredRoutine } from "./schema.ts";
 
 // Only the same question can be retired. A different run may already have posted news.
-async function answeredQuietly(store: InboxStore, { id, owner }: Routine, requestId: string) {
+async function answeredQuietly(store: InboxStore, { id, owner }: StoredRoutine, requestId: string) {
   const old = await store.get(owner, `routine-${id}`);
   const question = old?.messages.at(-1);
   if (!old || question?.id !== requestId || question.question !== true) {
@@ -14,12 +14,12 @@ async function answeredQuietly(store: InboxStore, { id, owner }: Routine, reques
   const version = thread.version + 1;
   const { questionId, ...answered } = question;
   const messages = [{ ...answered, question: false, text: "Answered." }];
-  await store.save({ ...thread, version, messages }, { routine: id, retire: true });
+  await store.save({ ...thread, version, messages }, { retire: true });
 }
 
 export async function routineNotice(
   store: InboxStore,
-  routine: Routine,
+  routine: StoredRoutine,
   run: RoutineRun,
   requestId: string,
   questionId?: string,

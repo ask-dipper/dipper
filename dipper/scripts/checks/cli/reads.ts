@@ -14,6 +14,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   PinStore: ["list"],
   RoutineStore: ["get", "list", "runs", "waiting"],
   TokenStore: ["list"],
+  WorkStore: ["newest", "total"],
   UsageLedger: ["conversation", "hostSpend", "spend"],
   UsageLog: ["opened", "totals"],
   // Kept in files.
@@ -34,7 +35,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   Lookups: ["read"],
   McpServers: ["icon", "provider", "secret", "status", "tools"],
   PipeChecks: ["latest"],
-  RoutineRunner: ["hasConversation"],
+  RoutineRunner: ["hasConversation", "off", "turnEnds"],
   WebReader: ["read"],
   // Functions of the process itself.
   CallContext: ["now"],

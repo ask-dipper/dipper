@@ -7,7 +7,7 @@ import { testAgent, type TestAgentOptions } from "./fixtures.ts";
 
 export const MAYA = "maya@acme.com";
 export const SAM = "sam@acme.com";
-const config = {
+export const CONFIG = {
   repoDir: "fixtures/client",
   cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
 };
@@ -44,11 +44,11 @@ export async function open({ web, pinning, ports, ...options }: Options): Promis
   });
   const { agent } = await testAgent({
     ...options,
-    repoDir: config.repoDir,
-    apiUrl: config.cube.apiUrl,
+    repoDir: CONFIG.repoDir,
+    apiUrl: CONFIG.cube.apiUrl,
     routines: stores.routines,
     captureContext: async (email) => ({
-      ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
+      ...(await contextFor(CONFIG, email, { name: "chat" }, { stores, web })),
       ...ports,
       homeDesks: {
         ...stores.homeDesks,
@@ -62,7 +62,7 @@ export async function open({ web, pinning, ports, ...options }: Options): Promis
   onTestFinished(async () => agent.close());
   const as = async (email: string): Promise<Context> => ({
     ...(await contextFor(
-      config,
+      CONFIG,
       email,
       { name: "cli", via: "operator", scope: "write" },
       {

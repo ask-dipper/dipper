@@ -329,11 +329,18 @@ test("two real alert checks share one chat without a model turn, then quiet and 
   if (!routine) {
     throw new Error("Expected a sales routine");
   }
-  const run = async () => {
+  const run = async (outcome: string) => {
     await command(browser, "routine.run", { id: routine.id });
-    await command(browser, "conversation.wait", { conversation: routine.conversation });
+    // The run looks at its turn a second after it starts.
+    for (let tries = 0; tries < 100; tries++) {
+      if ((await stores.routines.runs(routine.id, { limit: 1 }))[0]?.outcome === outcome) {
+        return;
+      }
+      await Bun.sleep(100);
+    }
+    throw new Error(`The routine never came to ${outcome}.`);
   };
-  await run();
+  await run("quiet");
   await browser.goto("/inbox");
   const chat = page.getByRole("region", { name: "Private conversation" });
   const notice = chat.getByText(new RegExp(note)).first();
@@ -345,7 +352,7 @@ test("two real alert checks share one chat without a model turn, then quiet and 
     { outcome: "quiet" },
   ]);
   expect(await stores.inbox.list(maya)).toHaveLength(1);
-  await run();
+  await run("ran");
   await browser.goto("/inbox");
   await page
     .getByRole("button", { name: /Sales report/ })

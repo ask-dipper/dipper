@@ -43,6 +43,13 @@ export interface WorkStore {
   ) => Promise<boolean>;
   /** The runs that came from something, such as a thread, oldest first. */
   readonly from: (origin: string) => Promise<readonly Run[]>;
+  /** The newest runs that came from each of these, newest first, without the runs they started. */
+  readonly newest: (origins: readonly string[], each: number) => Promise<readonly Run[]>;
+  /** One number of what each run came to, or of what it has kept so far, added up by origin. */
+  readonly total: (
+    origins: readonly string[],
+    field: string,
+  ) => Promise<ReadonlyMap<string, number>>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
   /** Deletes runs that ended before this. Their log stays. Resolves with how many. */
@@ -85,6 +92,46 @@ function forget(runs: Kept, before: string): number {
     runs.delete(id);
   }
   return old.length;
+}
+
+/** A number that a run's result or memo has under this name. */
+const numberIn = (value: unknown, field: string): number | undefined => {
+  const found: unknown =
+    typeof value === "object" && value !== null ? Reflect.get(value, field) : undefined;
+  return typeof found === "number" ? found : undefined;
+};
+
+type History = Pick<WorkStore, "from" | "newest" | "total">;
+
+function historyOf(runs: Kept): History {
+  const from = (origin: string): Run[] =>
+    structuredClone([...runs.values()].filter((run) => run.origin === origin));
+  const tops = (origin: string): Run[] => from(origin).filter(({ parent }) => parent === null);
+  return {
+    from: async (origin) => Promise.resolve(from(origin)),
+    newest: async (origins, each) =>
+      Promise.resolve(
+        origins.flatMap((origin) =>
+          tops(origin)
+            .toReversed()
+            .toSorted((a, b) => b.created.localeCompare(a.created))
+            .slice(0, each),
+        ),
+      ),
+    total: async (origins, field) =>
+      Promise.resolve(
+        new Map(
+          origins.map((origin) => [
+            origin,
+            tops(origin).reduce(
+              (sum, { result, memo }) =>
+                sum + (numberIn(result, field) ?? numberIn(memo, field) ?? 0),
+              0,
+            ),
+          ]),
+        ),
+      ),
+  };
 }
 
 /** Runs kept in memory, for a server with no database, and for tests. */
@@ -131,7 +178,7 @@ export function memoryWork(): WorkStore {
       }
       return Promise.resolve(made !== undefined);
     },
-    from: async (origin) => some((run) => run.origin === origin),
+    ...historyOf(runs),
     clear: async (origin) => {
       for (const run of await some((each) => each.origin === origin)) {
         runs.set(run.id, { ...run, ...BLANK });

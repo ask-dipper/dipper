@@ -7,10 +7,9 @@ import {
   SKIPPED_AT,
   type ChatOffReason,
   type Context,
-  type Routine,
+  type StoredRoutine,
   type RoutineRunner,
   type RoutineRunOptions,
-  type RoutineTurnResult,
   type RoutineWait,
   type Skill,
   type RoutineHeld,
@@ -24,7 +23,6 @@ import {
   type Conversation,
   type ModelRef,
 } from "@earendil-works/pi-durable";
-import { droppedOnClose } from "../conversations/after-run.ts";
 import {
   createConversation,
   findConversation,
@@ -41,7 +39,8 @@ import type { Runtime } from "../runtime.ts";
 import { reachedLimit, whyStopped, type Spending } from "../usage/spending.ts";
 import { routineLine, routineTurnPrompt } from "./routine-entry.ts";
 import { ROUTINE_ENTRY } from "../conversations/routine-entry-data.ts";
-import { awaitSettled, waitingOn } from "./settled.ts";
+import { lookAt, waitingOn } from "./settled.ts";
+import type { TurnEnds } from "./turn-ends.ts";
 
 const bgContext = BACKGROUND_CONTEXT;
 
@@ -57,6 +56,8 @@ export interface RoutineRunnerParts {
   readonly offReason: () => ChatOffReason | undefined;
   readonly beforeRun: (id: string) => Promise<void>;
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
+  /** Says when a turn that something else started ends. */
+  readonly turns: TurnEnds;
   readonly onError: (error: unknown) => void;
   readonly closed: () => boolean;
 }
@@ -67,7 +68,7 @@ async function resolveOwnerContext(runtime: Runtime, owner: string): Promise<Con
 
 async function resolveTargetConversation(
   store: Store,
-  routine: Routine,
+  routine: StoredRoutine,
 ): Promise<Conversation | undefined> {
   if (routine.conversation !== null) {
     return findConversation(store, routine.owner, routine.conversation);
@@ -78,7 +79,7 @@ async function resolveTargetConversation(
 
 /** What every routine entry keeps about its run, whether or not it ran. */
 function entryData(
-  routine: Routine,
+  routine: StoredRoutine,
   timezone: string,
   { requestId, at, trigger }: Pick<RoutineRunOptions, "requestId" | "at" | "trigger">,
 ) {
@@ -96,7 +97,7 @@ function entryData(
 }
 
 interface UnrunDetails {
-  readonly routine: Routine;
+  readonly routine: StoredRoutine;
   readonly timezone: string;
   readonly requestId: string;
   readonly at: Date;
@@ -137,7 +138,7 @@ async function writeUnrunNote(
 
 async function resolveSkill(
   as: Context,
-  routine: Routine,
+  routine: StoredRoutine,
 ): Promise<
   | { readonly ok: true; readonly skill: Skill | undefined }
   | { readonly ok: false; readonly error: string }
@@ -192,7 +193,7 @@ function heldWhileOff(
 
 async function checkRunAvailability(
   parts: RoutineRunnerParts,
-  routine: Routine,
+  routine: StoredRoutine,
   options: RoutineRunOptions,
   target: {
     readonly as: Context;
@@ -252,7 +253,7 @@ async function checkRunAvailability(
 
 async function prepareRun(
   parts: RoutineRunnerParts,
-  routine: Routine,
+  routine: StoredRoutine,
   options: RoutineRunOptions,
 ): Promise<PreparedRun | RoutineNotStarted | RoutineHeld> {
   const as = await resolveOwnerContext(parts.runtime, routine.owner);
@@ -314,7 +315,7 @@ async function prepareConversationTurn(
     options,
   }: {
     readonly conversation: Conversation;
-    readonly routine: Routine;
+    readonly routine: StoredRoutine;
     readonly options: RoutineRunOptions;
   },
 ): Promise<void> {
@@ -351,7 +352,7 @@ async function prepareConversationTurn(
 
 async function submitRoutineInput(
   prepared: PreparedRun,
-  routine: Routine,
+  routine: StoredRoutine,
   options: RoutineRunOptions,
   beforeCost: number,
 ): Promise<boolean> {
@@ -388,7 +389,7 @@ async function submitRoutineInput(
 
 async function postPauseNote(
   parts: RoutineRunnerParts,
-  routine: Routine,
+  routine: StoredRoutine,
   note: { readonly at: Date; readonly requestId: string; readonly reason: string },
 ): Promise<void> {
   if (routine.conversation === null) {
@@ -410,12 +411,17 @@ async function postPauseNote(
   });
 }
 
-function trackSettled(settled: Promise<RoutineTurnResult>, parts: RoutineRunnerParts): void {
-  settled.catch((error: unknown) => {
-    if (!droppedOnClose(error, parts.closed())) {
-      parts.onError(error);
+/** Resolves once the turn going on in a conversation ends, or the next one there does. */
+async function turnEndsIn({ store, turns }: RoutineRunnerParts, id: string): Promise<void> {
+  const known = store.ids.get(id);
+  if (known !== undefined) {
+    const conversation = await store.harness.conversation(known, bgContext);
+    const live = await store.harness.snapshot(LiveDoc, known, bgContext);
+    if (conversation !== undefined && live?.run !== undefined) {
+      return conversation.waitForIdle(bgContext);
     }
-  });
+  }
+  return turns.next(id);
 }
 
 /** Creates the RoutineRunner port backed by Pi Durable conversations. */
@@ -429,6 +435,21 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
     hasConversation: async (owner, conversationId) =>
       (await findConversation(store, owner, conversationId)) !== undefined,
     postNote: async (routine, note) => postPauseNote(parts, routine, note),
+    off: async () => {
+      await parts.refresh();
+      return heldWhileOff(parts, null)?.error;
+    },
+    look: async (routine, started) => {
+      const conversation = await findConversation(store, routine.owner, started.conversation);
+      if (conversation === undefined) {
+        return {
+          ...{ outcome: "failed", summary: null, error: "Its conversation was deleted." },
+          ...{ conversation: started.conversation, costUsd: 0 },
+        };
+      }
+      return lookAt(store, { conversation, routine, started });
+    },
+    turnEnds: async (id) => turnEndsIn(parts, id),
     start: async (routine, options) => {
       const prepared = await prepareRun(parts, routine, options);
       if ("outcome" in prepared) {
@@ -455,17 +476,12 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
         }
         recordUsage(conversation, routine.owner);
       }
-      const settled = awaitSettled(store, {
-        conversation,
-        routine,
-        options,
-        timezone: as.timezone,
-        beforeCost,
-      });
-      if (options.onSettled !== undefined) {
-        trackSettled(settled, parts);
-      }
-      return { conversation: id, settled };
+      const { delivery, updatedAt } = routine;
+      const turn = {
+        beforeCost: beforeCost ?? null,
+        ...{ timezone: as.timezone, delivery, updatedAt },
+      };
+      return { conversation: id, turn };
     },
   };
 }

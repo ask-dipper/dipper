@@ -38,7 +38,7 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
 | `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model |
 
-Today this holds [Inbox requests](inbox.md#requests). Questions in chat, routines and alerts still keep their own (#927, #929).
+Today this holds [Inbox requests](inbox.md#requests) and the runs of [routines](routines.md). Questions in chat and alerts still keep their own (#927, #929).
 
 ## The log
 

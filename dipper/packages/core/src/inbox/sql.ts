@@ -3,7 +3,6 @@ import { InboxPermission } from "./content.ts";
 import { rowsOf, type Sql } from "../db/sql.ts";
 import { InboxItem, InboxRow, type InboxThread } from "./schema.ts";
 import {
-  currentNotice,
   preserve,
   type Delivery,
   delivered,
@@ -39,20 +38,6 @@ const ENQUEUE = `INSERT INTO inbox_trigger (routine,thread,message,sender)
   SELECT id,$2,$3,$4 FROM routine WHERE id=$1 AND state='active' AND senders ? $4 FOR SHARE
   ON CONFLICT DO NOTHING`;
 
-// A waiting row can become a different question or a quiet completion without changing
-// its run ID. Hold that row through publication so completing it cannot miss this notice.
-const LATEST = `SELECT request_id AS "requestId", outcome = 'waiting' AS waiting,
-    continuation->>'questionId' AS "questionId"
-  FROM routine_run WHERE routine=$1 AND outcome NOT IN ('quiet', 'skipped')
-    AND (outcome <> 'waiting' OR continuation->>'questionId' IS NOT NULL)
-  ORDER BY at DESC, id DESC LIMIT 1 FOR SHARE`;
-
-const Latest = Type.Object({
-  requestId: Type.Union([Type.String(), Type.Null()]),
-  waiting: Type.Boolean(),
-  questionId: Type.Union([Type.String(), Type.Null()]),
-});
-
 async function save(
   sql: Sql,
   thread: InboxThread,
@@ -60,12 +45,6 @@ async function save(
   arrivals: readonly Arrival[] = [],
 ): Promise<boolean> {
   return sql.transaction(async (tx) => {
-    if (typeof readBy === "object" && "routine" in readBy) {
-      const { rows } = await tx.query(LATEST, [readBy.routine]);
-      if (!currentNotice(thread, rowsOf(Latest, rows)[0], readBy.retire)) {
-        return true;
-      }
-    }
     const values = [thread.id, thread.version, JSON.stringify(thread)];
     const saved = await tx.query(thread.version === 1 ? INSERT : UPDATE, values);
     if (!saved.rows.length) {
