@@ -70,6 +70,21 @@ export function recipient(access: Access, name: string): string {
   return listed.email;
 }
 
+/** Whom a message names. A support account has no address to reply to, so it can name nobody. */
+function named(access: Access, to: readonly string[], sender: string): string[] {
+  const people = to.map((name) => recipient(access, name));
+  if (
+    people.length > 0 &&
+    access.people.some((p) => p.support && p.email.toLowerCase() === sender)
+  ) {
+    throw new CommandError(
+      "forbidden",
+      "A support account can only write notes to itself. Coworkers couldn't reply.",
+    );
+  }
+  return people;
+}
+
 /** A reply must name exactly the audience the sender saw, including for a stored chat approval. */
 export function recipients(
   access: Access,
@@ -77,7 +92,7 @@ export function recipients(
   self: string,
   thread?: InboxItem,
 ): string[] {
-  const people = Array.from(new Set([self, ...to.map((name) => recipient(access, name))]));
+  const people = Array.from(new Set([self, ...named(access, to, self)]));
   if (!thread) {
     return people;
   }
@@ -199,7 +214,7 @@ export async function addressed(context: Context, raw: unknown): Promise<InboxSe
     throw new CommandError("invalid_input", "Check the message with command.describe.");
   }
   const access = await workspace(context);
-  const to = raw.to?.map((name) => recipient(access, name)) ?? [];
+  const to = named(access, raw.to ?? [], personOf(context));
   const request = raw.request && { ...raw.request, to: recipient(access, raw.request.to) };
   return { ...raw, to, ...(request ? { request } : {}) };
 }
