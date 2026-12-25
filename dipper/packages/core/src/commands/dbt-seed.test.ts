@@ -9,7 +9,7 @@ import type { SeedDraftBody } from "../dbt/seed.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { runCommand } from "../registry.ts";
 import { salesCube } from "../test/drafts-repo.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { matching } from "../test/matching.ts";
 
 const fake = salesCube();

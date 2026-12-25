@@ -4,7 +4,7 @@ import type { CubeSection } from "../cubes/listed.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf } from "../test/client-repo.ts";
 
 const fake = fakeCube(resetCube);
 const section = { title: "Sales", sort: "manual", cubes: ["products", "orders"] };

@@ -8,7 +8,7 @@ import { resultOf, type Envelope } from "../kernel/command.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, BIG, repoWithModel, resetCube, reviewed } from "../test/metric-repo.ts";
-import { commitAll, logOf } from "./client-repo.ts";
+import { commitAll, logOf } from "../test/client-repo.ts";
 
 const fake = fakeCube(resetCube);
 

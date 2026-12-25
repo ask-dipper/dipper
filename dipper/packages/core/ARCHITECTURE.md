@@ -89,16 +89,16 @@ Each folder by layer, highest first, with its size in lines.
 
 ```mermaid
 flowchart TB
-  subgraph entry["Entry 4.3k"]
+  subgraph entry["Entry 4.4k"]
     direction LR
     passes["passes 0.6k<br/>each scheduled pass,<br/>and who it runs as"]
-    test["test 2.4k<br/>fakes and helpers for tests"]
+    test["test 2.6k<br/>fakes and helpers for tests"]
     entryfiles["index, browser, context,<br/>stores and two more files<br/>1.2k together"]
   end
 
-  subgraph cmds["Commands 21.8k"]
+  subgraph cmds["Commands 21.7k"]
     direction LR
-    commands["commands 21.1k<br/>158 files"]
+    commands["commands 21.0k<br/>157 files"]
     registry["registry, usage-record<br/>0.7k together"]
   end
 
@@ -116,12 +116,12 @@ flowchart TB
     uses["model-uses, model-rename<br/>0.6k together"]
   end
 
-  subgraph assistant["Assistant 16.1k"]
+  subgraph assistant["Assistant 16.3k"]
     direction LR
     routines["routines 2.7k"]
     mcp["mcp 2.6k<br/>MCP servers the chat uses"]
     inbox["inbox 2.5k<br/>threads, requests, groups"]
-    home["home 2.3k<br/>pins, tiles, mirror"]
+    home["home 2.4k<br/>pins, tiles, mirror"]
     alerts["alerts 1.5k"]
     chat["chat 1.3k<br/>attachments, mentions"]
     lineage["lineage 1.2k<br/>source to app graph"]
@@ -168,11 +168,11 @@ flowchart TB
     words["events, terms, geo,<br/>repo-validation<br/>0.7k together"]
   end
 
-  subgraph found["Foundations 9.0k"]
+  subgraph found["Foundations 8.8k"]
     direction LR
     access["access 1.6k<br/>people, groups, roles"]
     repo["repo 1.6k<br/>git, the repo lock, files"]
-    usage["usage 1.4k<br/>events, caps, ledger"]
+    usage["usage 1.3k<br/>events, caps, ledger"]
     schedule["schedule 1.0k<br/>cron, leases, pass names"]
     toolkit["toolkit 0.9k<br/>Dipper Connectors' contract<br/>and release pin"]
     drafts["drafts 0.9k<br/>versioned draft stores"]
@@ -222,22 +222,20 @@ imports of a file in another area, once for each file that imports it.
 | From            | Base | Found. | Data | Load. | Client | Apps | Assist. | Edits | Whole | Cmds | Entry |
 | --------------- | ---: | -----: | ---: | ----: | -----: | ---: | ------: | ----: | ----: | ---: | ----: |
 | Base            |   12 |        |      |       |        |      |         |       |       |      |       |
-| Foundations     |   50 |     25 |      |       |        |      |       1 |       |       |      |       |
+| Foundations     |   48 |     24 |      |       |        |      |         |       |       |      |       |
 | Data            |   79 |     41 |   73 |       |        |      |         |       |       |      |       |
 | Loading         |   88 |    119 |   43 |   119 |        |      |         |       |       |      |       |
 | Client settings |   31 |     14 |    3 |       |      7 |      |         |       |       |      |       |
 | Apps            |  170 |    101 |   84 |     1 |      7 |   29 |         |       |       |      |       |
-| Assistant       |   85 |     77 |   57 |    18 |     29 |   26 |      19 |       |       |      |       |
+| Assistant       |   87 |     78 |   57 |    18 |     29 |   26 |      19 |       |       |      |       |
 | Model edits     |   57 |     49 |  257 |       |        |    2 |       3 |    38 |       |      |       |
 | Whole workspace |    5 |     21 |   12 |     1 |      4 |   15 |      22 |     1 |     4 |      |       |
-| Commands        |  201 |    229 |  143 |   203 |     29 |  181 |      82 |    84 |   150 |  132 |     1 |
-| Entry           |   32 |     84 |   30 |    50 |     27 |   78 |      94 |    11 |    20 |   26 |     7 |
+| Commands        |  201 |    226 |  142 |   203 |     29 |  181 |      83 |    84 |   149 |  132 |       |
+| Entry           |   32 |     86 |   31 |    50 |     27 |   78 |      95 |    11 |    21 |   19 |     8 |
 
 What this says:
 
-- **Two imports point up**, and `layers.ts` lists both with the reason. `usage/home-mirror.ts` reads
-  `home/mirror/store.ts`, because an import rule keeps the mirror's DuckDB file in `usage/`.
-  `commands/client-repo.ts`, a helper only tests use, takes its context from `test/context.ts`.
+- **Nothing points up**, and `layers.ts` lists no exceptions.
 - **The `Context` type still ties the lower layers to the rest.** The table leaves out 197 imports of
   `command.ts`'s types from the layers below it, most of them in Apps, Loading, Model edits, and
   Assistant. A function that takes the whole `Context` names every area, whatever it uses.

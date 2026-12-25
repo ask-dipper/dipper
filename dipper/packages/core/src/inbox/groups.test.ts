@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
-import { ACCESS, SALES, clientRepo } from "../commands/client-repo.ts";
+import { ACCESS, SALES, clientRepo } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";

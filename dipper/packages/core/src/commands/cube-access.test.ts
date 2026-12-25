@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import type { Envelope } from "../kernel/command.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf } from "../test/client-repo.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 

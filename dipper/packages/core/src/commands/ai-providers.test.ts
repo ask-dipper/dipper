@@ -8,7 +8,7 @@ import { findPerson } from "../access/access.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
 import type { Surface } from "../kernel/caller.ts";
 import { aiAdmin, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
-import { ACCESS, failed, logOf } from "./client-repo.ts";
+import { ACCESS, failed, logOf } from "../test/client-repo.ts";
 
 const PLAIN = "timezone: America/New_York # where Acme is\n";
 const OPENAI = "https://api.openai.com/v1";

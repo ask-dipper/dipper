@@ -2,7 +2,7 @@
 // whole thread, so these checks keep a file, and a thread, to themselves.
 import { beforeAll, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import { contextIn, fixtureRepo } from "./commands/client-repo.ts";
+import { contextIn, fixtureRepo } from "./test/client-repo.ts";
 import { openDuckDB } from "./db/duckdb.ts";
 import { runDerived } from "./apps/derived-run.ts";
 import { warehouse } from "./apps/workbook/warehouse/results.ts";

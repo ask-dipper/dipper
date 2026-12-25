@@ -8,7 +8,7 @@ import { readClientConfig } from "../client-config/file.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { memoryLedger } from "../usage/memory.ts";
-import { ACCESS, clientRepoWith, contextIn, failed, logOf } from "./client-repo.ts";
+import { ACCESS, clientRepoWith, contextIn, failed, logOf } from "../test/client-repo.ts";
 
 const CONFIG = `# Acme's settings.
 timezone: America/New_York

@@ -100,7 +100,7 @@ rules apply here too.
 
 ## Tests
 
-- `src/commands/client-repo.ts` makes a copy of Acme in a temporary folder (`fixtureRepo`,
+- `src/test/client-repo.ts` makes a copy of Acme in a temporary folder (`fixtureRepo`,
   `contextIn`). `src/test/` holds fakes for Cube and helpers; `src/dagster/fake.ts` stands in for
   Dagster with queued replies.
 - Tests that need the real stack are `*.stack.test.ts` and run with `pnpm test:stack`.

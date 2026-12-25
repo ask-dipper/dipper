@@ -4,7 +4,7 @@ import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn } from "../test/metric-repo.ts";
 import { answer } from "../test/result.ts";
-import { fixtureRepo } from "./client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import { dbtGet } from "./dbt-edit.ts";
 
 const fake = fakeCube();

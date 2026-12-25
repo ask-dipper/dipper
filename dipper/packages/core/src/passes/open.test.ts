@@ -2,7 +2,7 @@
 // and logged of it, and that two processes never make the same one at once.
 import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { clientRepoWith } from "../commands/client-repo.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
 import { alertDelivery } from "../alerts/deliver.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";

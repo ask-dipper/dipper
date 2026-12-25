@@ -9,7 +9,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { FACTS_KEY, type ColumnFact } from "../model/column-facts.ts";
 import { editCube } from "../model/member-edit.ts";
-import { clientRepo, commitAll, contextIn, copyOfRepo } from "../commands/client-repo.ts";
+import { clientRepo, commitAll, contextIn, copyOfRepo } from "./client-repo.ts";
 
 export const ORDERS = `# Acme's orders.
 cubes:

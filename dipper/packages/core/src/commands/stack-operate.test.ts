@@ -11,7 +11,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import type { DailyTotal } from "../usage/events.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
-import { clientRepoWith } from "./client-repo.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 const DEVELOPER = "omar@acme.com";

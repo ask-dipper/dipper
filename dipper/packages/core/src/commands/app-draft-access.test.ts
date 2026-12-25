@@ -2,7 +2,7 @@
 // (concept/edit-lifecycle.md#who-can-edit-and-publish). The lock's rule is in apps/permissions.ts.
 import { describe, expect, it } from "bun:test";
 import { git } from "../repo/git.ts";
-import { failed } from "./client-repo.ts";
+import { failed } from "../test/client-repo.ts";
 import { draftsRepo } from "../test/drafts-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 

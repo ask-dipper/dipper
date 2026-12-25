@@ -9,7 +9,7 @@ import { commands, runCommand } from "../registry.ts";
 import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
 import { setUp } from "../test/sources.ts";
-import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
+import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 

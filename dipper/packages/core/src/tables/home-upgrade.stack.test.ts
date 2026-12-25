@@ -1,7 +1,7 @@
 // A database upgraded from the previous Home has only desktop rows, even before a first visit.
 import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { clientRepoWith } from "../commands/client-repo.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
 import { STARTER, sqlHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import { numbers, shortcuts } from "../home/references.ts";

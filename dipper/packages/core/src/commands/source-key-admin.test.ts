@@ -9,7 +9,7 @@ import { pipeText } from "../pipes/draft.ts";
 import { commands, runCommand } from "../registry.ts";
 import { answer } from "../test/result.ts";
 import { KEY, setUp } from "../test/sources.ts";
-import { contextIn } from "./client-repo.ts";
+import { contextIn } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
 import { KeyForm, SourceKeyList } from "../sources/schemas.ts";
 

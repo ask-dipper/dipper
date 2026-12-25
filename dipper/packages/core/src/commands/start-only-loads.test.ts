@@ -11,7 +11,7 @@ import { REFRESH, startOnlyDagster, type StartOnlyDagster } from "../dagster/sta
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { testContext } from "../test/context.ts";
-import { fixtureRepo } from "./client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 
 const cube = fakeCube();
 let repoDir: string;

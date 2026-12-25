@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseAccess, policyNamesOf, type Person } from "../access/access.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import { readAccessFile } from "../access/file.ts";
 import { commonViewer, sharedRead } from "./audience.ts";
 

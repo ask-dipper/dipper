@@ -10,7 +10,7 @@ import { git } from "../repo/git.ts";
 import type { Context } from "../command.ts";
 import { failure } from "../kernel/command.ts";
 import type { CubeConnection } from "../cube/client.ts";
-import { testContext } from "../test/context.ts";
+import { testContext } from "./context.ts";
 
 export const ACCESS = `people:
   - { email: maya@acme.com, role: editor, admin: true, groups: [finance] }

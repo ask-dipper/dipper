@@ -93,7 +93,7 @@ export type {
   RoutineTurnResult,
   RoutineWait,
 } from "./routines/runner.ts";
-export { privateHomeMirror } from "./usage/home-mirror.ts";
+export { privateHomeMirror } from "./home/mirror/duckdb.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
@@ -208,7 +208,7 @@ export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
-export { fixtureRepo } from "./commands/client-repo.ts";
+export { fixtureRepo } from "./test/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";

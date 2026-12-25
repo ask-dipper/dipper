@@ -156,15 +156,4 @@ export const LAYERS: readonly Layer[] = [
  */
 export const TYPES_FROM_ANYWHERE = "command.ts";
 
-export const EXCEPTIONS: readonly LayerException[] = [
-  {
-    from: "usage/home-mirror.ts",
-    to: "home/mirror/store.ts",
-    why: "The DuckDB file behind Home's mirror. The database-drivers-stay-put import rule keeps it in usage/.",
-  },
-  {
-    from: "commands/client-repo.ts",
-    to: "test/context.ts",
-    why: "A helper that only tests and checks use, which makes a client repo and the context to run commands in it.",
-  },
-];
+export const EXCEPTIONS: readonly LayerException[] = [];

@@ -2,7 +2,7 @@
 // dbt project beside the model, and the drafts the tests start from.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { commitAll, copyOfRepo } from "../commands/client-repo.ts";
+import { commitAll, copyOfRepo } from "./client-repo.ts";
 import { repoWithModel } from "./metric-repo.ts";
 
 /**

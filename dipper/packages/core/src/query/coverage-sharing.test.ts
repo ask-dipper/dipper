@@ -1,7 +1,7 @@
 // Which of the reads behind query.run several requests share: how far the sources are complete,
 // and never the rows, which a request may only read after that.
 import { afterEach, beforeEach, expect, it, vi } from "bun:test";
-import { fixtureRepo, contextIn } from "../commands/client-repo.ts";
+import { fixtureRepo, contextIn } from "../test/client-repo.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { configureCubeGate, inCubeTurn } from "../cube/turns.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";

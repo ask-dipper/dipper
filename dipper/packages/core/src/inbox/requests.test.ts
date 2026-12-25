@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import type { Mail } from "../email.ts";
 import { CommandError } from "../errors.ts";
 import type { HistoryStart, LoadHistories } from "../loads/history.ts";

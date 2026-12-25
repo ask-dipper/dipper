@@ -17,7 +17,7 @@ import {
   resetCube,
   reviewed,
 } from "../test/metric-repo.ts";
-import { logOf } from "./client-repo.ts";
+import { logOf } from "../test/client-repo.ts";
 import { planOptionsWithDrafts } from "./model-batch.ts";
 
 const fake = fakeCube(resetCube);

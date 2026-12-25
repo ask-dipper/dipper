@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
-import { clientRepo } from "../commands/client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { validateFunctions } from "./validate.ts";
 
 it("says which saved functions have no docstring or run, or use one that isn't there", async () => {

@@ -11,7 +11,7 @@ import { readClientConfig } from "../client-config/file.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
 import { runCommand } from "../registry.ts";
-import { duckdbMirror } from "../usage/home-mirror.ts";
+import { duckdbMirror } from "../home/mirror/duckdb.ts";
 import { dayOf } from "../home/tile.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";

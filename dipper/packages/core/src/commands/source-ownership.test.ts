@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
 import { runsWith } from "../test/active-runs.ts";
 import { runCommand } from "../registry.ts";
-import { commitAll } from "./client-repo.ts";
+import { commitAll } from "../test/client-repo.ts";
 import { git } from "../repo/git.ts";
 import { contractWithSheets, setUp } from "../test/sources.ts";
 import type { Load } from "../loads/runner.ts";

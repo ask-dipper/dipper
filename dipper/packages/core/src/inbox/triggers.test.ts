@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { clientRepo } from "../commands/client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import type { RoutineRunOptions } from "../routines/runner.ts";
 import { runDueRoutines } from "../routines/scheduler.ts";

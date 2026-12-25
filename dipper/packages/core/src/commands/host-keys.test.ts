@@ -9,7 +9,7 @@ import { readClientConfig } from "../client-config/file.ts";
 import { aiAdmin, fakeCatalog } from "../test/ai.ts";
 import { limitMessage, type UsageAlert } from "../usage/caps.ts";
 import type { LedgerRun } from "../usage/ledger.ts";
-import { failed } from "./client-repo.ts";
+import { failed } from "../test/client-repo.ts";
 
 const OPENAI = "https://api.openai.com/v1";
 const CONFIG = `timezone: UTC

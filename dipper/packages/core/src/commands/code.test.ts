@@ -17,7 +17,7 @@ import { ViewOpened, ViewSet } from "../web/view.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { fixtureRepo } from "./client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 
 const COUNT = {
   annotation: {

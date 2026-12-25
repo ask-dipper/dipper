@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryStore } from "../test/tokens.ts";
-import { clientRepo, failed, logOf } from "./client-repo.ts";
+import { clientRepo, failed, logOf } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 

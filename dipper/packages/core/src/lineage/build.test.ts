@@ -20,7 +20,7 @@ import { initialLayout } from "../home/starter.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
-import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
+import { ACCESS, fixtureRepo } from "../test/client-repo.ts";
 import { buildLineage } from "./build.ts";
 import {
   extractNeighborhood,

@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { describe, expect, it, vi } from "bun:test";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";

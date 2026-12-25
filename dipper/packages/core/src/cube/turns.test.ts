@@ -3,7 +3,7 @@
 import type { ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { fixtureRepo } from "../commands/client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 import { contextFor } from "../context.ts";
 import { requestFor } from "../query/request.ts";
 import { loadQuery, type CubeConnection } from "./client.ts";

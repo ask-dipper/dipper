@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { runCommand } from "../registry.ts";
-import { clientRepoWith, contextIn, fixtureRepo, logOf } from "./client-repo.ts";
+import { clientRepoWith, contextIn, fixtureRepo, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 // Eight colors that pass every check in light and dark mode.

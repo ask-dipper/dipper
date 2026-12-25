@@ -11,7 +11,7 @@ import { memoryCustomState } from "../apps/custom/state-store.ts";
 import { runCommand } from "../registry.ts";
 import { commitFiles, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
-import { failed } from "./client-repo.ts";
+import { failed } from "../test/client-repo.ts";
 
 const Commits = Type.Array(Type.Object({ commit: Type.String(), message: Type.String() }));
 

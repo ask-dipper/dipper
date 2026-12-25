@@ -8,7 +8,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn } from "../test/metric-repo.ts";
-import { clientRepo, logOf } from "./client-repo.ts";
+import { clientRepo, logOf } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 

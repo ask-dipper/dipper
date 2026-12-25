@@ -8,7 +8,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn } from "./client-repo.ts";
+import { clientRepo, contextIn } from "../test/client-repo.ts";
 import { openDraftStores } from "./draft.ts";
 
 /** Text that holds these words. */

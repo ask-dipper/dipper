@@ -5,10 +5,10 @@ import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { Value } from "typebox/value";
-import { privateDirectory, restrictDirectory, restrictExisting } from "../private-files.ts";
-import { ifMissing } from "../errors.ts";
-import { openDuckDB } from "../db/duckdb.ts";
-import { daysKey, MirroredTile, type HomeMirror, type TileKey } from "../home/mirror/store.ts";
+import { privateDirectory, restrictDirectory, restrictExisting } from "../../private-files.ts";
+import { ifMissing } from "../../errors.ts";
+import { openDuckDB } from "../../db/duckdb.ts";
+import { daysKey, MirroredTile, type HomeMirror, type TileKey } from "./store.ts";
 
 /**
  * home_tile holds one row a tile: its metric, its days as daysKey writes them, the client's day

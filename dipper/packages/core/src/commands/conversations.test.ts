@@ -12,7 +12,7 @@ import { offers } from "../surface.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
-import { ACCESS } from "./client-repo.ts";
+import { ACCESS } from "../test/client-repo.ts";
 
 function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Context {
   return testContext({

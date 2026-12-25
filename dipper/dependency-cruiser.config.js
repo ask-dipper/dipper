@@ -176,14 +176,14 @@ export default {
       name: "database-drivers-stay-put",
       comment:
         "Dipper reads a client's data only through Cube (docs/cube-conventions.md). DuckDB runs " +
-        "derived datasets in memory, and Postgres holds Dipper's own state: usage and sign-ins. " +
+        "derived datasets in memory and keeps Home's mirror, and Postgres holds Dipper's own state: usage and sign-ins. " +
         "No other code opens a database, so none can read a warehouse directly.",
       severity: "error",
       from: {
         pathNot: [
           "^packages/core/src/db/",
           "^packages/core/src/derived/",
-          "^packages/core/src/usage/",
+          "^packages/core/src/home/mirror/duckdb[.]ts$",
           "^packages/server/src/sign-in[.](stack[.]test[.])?ts$",
         ],
       },

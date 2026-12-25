@@ -9,7 +9,7 @@ import { git } from "../repo/git.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, BIG, reviewed } from "../test/metric-repo.ts";
 import { readModel } from "../model/model.ts";
-import { commitAll, copyOfRepo, fixtureRepo } from "./client-repo.ts";
+import { commitAll, copyOfRepo, fixtureRepo } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 const NAMES = commands.map(({ name }) => name);
