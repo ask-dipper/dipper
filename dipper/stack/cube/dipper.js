@@ -299,6 +299,7 @@ const { createRequire } = process.getBuiltinModule("node:module");
 const { Readable } = process.getBuiltinModule("node:stream");
 
 const { URL } = process.getBuiltinModule("node:url");
+const { lakeDriverOn } = require("./lake-results.js");
 const BUCKET_ROOT_FILE = "/run/dipper-lake-root";
 const BUCKET_SETTINGS = "/run/secrets/ducklake-reader.json";
 
@@ -375,9 +376,13 @@ async function createReaderSecret(connection, root) {
   );
 }
 
+// DuckLake's own tables, which DuckDB attaches beside a lake named `lake`.
+const CATALOG = "__ducklake_metadata_lake";
+
+const duckdbDriver = () => createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
+
 function bucketDriver() {
-  const DuckDBDriver = createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
-  class BucketDriver extends DuckDBDriver {
+  class BucketDriver extends duckdbDriver() {
     // The image contains signed extensions for this DuckDB ABI. The parent loads
     // them after calling this hook. Never fetch extensions on a client connection.
     installExtensions() {
@@ -391,6 +396,8 @@ function bucketDriver() {
         }
         await connection.run("SET autoinstall_known_extensions = false");
         await super.configureConnection(connection);
+        // Each new connection to a bucket costs several round trips before its first byte.
+        await connection.run("SET GLOBAL httpfs_connection_caching = true");
         await createReaderSecret(connection, root);
         await connection.run(
           `ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '${root}', READ_ONLY, METADATA_SCHEMA 'lake')`,
@@ -426,18 +433,22 @@ function bucketDriver() {
       return true;
     }
   }
-  return new BucketDriver();
+  return new (lakeDriverOn(BucketDriver, `${CATALOG}.lake`))();
 }
 
 function lakeDriver() {
+  // Cube reads a driver object's SQL dialect from here, and a client may leave it out for DuckDB.
+  process.env.CUBEJS_DB_TYPE ??= "duckdb";
   if (existsSync(BUCKET_ROOT_FILE) || existsSync(BUCKET_SETTINGS)) {
     return bucketDriver();
   }
   const options = "DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY";
-  const initSql = existsSync("/lake/catalog.duckdb")
+  const inFile = existsSync("/lake/catalog.duckdb");
+  const initSql = inFile
     ? `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options})`
     : `ATTACH 'ducklake:postgres:' AS lake (${options}, METADATA_SCHEMA 'lake')`;
-  return { type: "duckdb", initSql };
+  const Driver = lakeDriverOn(duckdbDriver(), `${CATALOG}.${inFile ? "main" : "lake"}`);
+  return new Driver({ initSql });
 }
 
 const { mkdtempSync, writeFileSync } = process.getBuiltinModule("node:fs");

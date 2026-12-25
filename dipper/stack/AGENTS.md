@@ -41,7 +41,7 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   with `snowflake.compose.yaml`. It has no default client, connection, or database.
 - `portability.compose.yaml` runs a second Cube on the copied model in `fixtures/portability`
   for the Cube portability stack test only.
-- `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files.
+- `cube/`, `sandbox/`, and `smokescreen/` hold each service's Docker files. `cube/` also holds Dipper's part of Cube's configuration.
   `lake.compose.yaml` lets a client's Cube read a lake another stack loads, and
   `lake-bucket.compose.yaml` one kept in a bucket.
 - After changing anything here, run `pnpm test:stack`. Shell scripts must pass ShellCheck

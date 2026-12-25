@@ -538,10 +538,15 @@ export default defineConfig({
     },
     {
       // Cube loads its config file with require(), so it stays CommonJS and outside TypeScript.
-      // So does Dipper's part of it, which a client's cube.js loads the same way.
-      files: ["fixtures/client/cube.js", "stack/cube/dipper.js"],
+      // So does Dipper's part of it, which a client's cube.js loads the same way. It runs in Cube,
+      // whose settings are environment variables, out of reach of Dipper's config module.
+      files: ["fixtures/client/cube.js", "stack/cube/*.js"],
       globals: { module: "writable", process: "readonly", require: "readonly" },
-      rules: { ...NOT_TYPED, "typescript/no-require-imports": "off" },
+      rules: {
+        ...NOT_TYPED,
+        "typescript/no-require-imports": "off",
+        "no-restricted-properties": "off",
+      },
     },
   ],
 });
