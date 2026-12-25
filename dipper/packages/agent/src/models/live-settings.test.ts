@@ -270,10 +270,10 @@ describe("the next message, with no restart", () => {
   it("follows TypeSafe's key for the approval modes", async () => {
     const { config, keys, save } = await workspace();
     const agent = await open(config);
-    expect(agent.approvals().modes).toEqual(["manual", "all"]);
+    expect(agent.approvals().modes).toEqual(["manual"]);
     await save(TYPESAFE, TYPESAFE_ORIGIN, KEY);
     await agent.refresh();
-    expect(agent.approvals()).toEqual({ default: "auto", modes: ["manual", "auto", "all"] });
+    expect(agent.approvals()).toEqual({ default: "auto", modes: ["manual", "auto"] });
     await keys.remove(TYPESAFE);
     await agent.refresh();
     expect(agent.approvals().default).toBe("manual");

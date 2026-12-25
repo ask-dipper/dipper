@@ -1,8 +1,8 @@
 // Lets a write run without Dipper's "Allow?" (concept/commands.md), by the
 // conversation's approval mode. Manual always asks. Auto asks a judge, which reads the person's
 // own recent typed messages, the agent's message before each, and the call: a clear yes runs the
-// call the AI model sent, which is the call the judge read. Approve all runs it and reads nothing.
-// Either way only a call core lets run unasked (mayAutoAllow), and the chat shows Dipper didn't ask.
+// call the AI model sent, which is the call the judge read.
+// Only a call core lets run unasked (mayAutoAllow), and the chat shows Dipper didn't ask.
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { mayAutoAllow, type Command } from "@dipper/core";
 import type { HookApi } from "@earendil-works/pi-durable";
@@ -24,12 +24,9 @@ export interface Asking {
 /** What deciding needs of the runtime: the conversations, and the judge when there is one. */
 type Unasking = Pick<Runtime, "harness" | "judge">;
 
-/** The modes that let a write run unasked, with how the chat's line about one starts. */
-const STARTS = { auto: "Ran without asking", all: "Ran in Approve all" } as const;
-
 /** What the chat shows in place of the question, such as "Ran without asking: Archive Weekly sales". */
-const unaskedLine = (mode: keyof typeof STARTS, question: string): string =>
-  `${STARTS[mode]}: ${question.replace(/\?$/, "")}`;
+const unaskedLine = (question: string): string =>
+  `Ran without asking: ${question.replace(/\?$/, "")}`;
 
 /**
  * The probability of yes for each of the judge's questions when it says the person asked for the
@@ -52,7 +49,7 @@ async function judgedYes(
 }
 
 /**
- * Whether the call may run unasked: only a call core lets run so, in Approve all, or in Auto when
+ * Whether the call may run unasked: only a call core lets run so, in Auto when
  * the judge says the person asked for it. Keeps what the chat shows of it with the conversation's
  * questions. The mode is read again as that is kept, so a person who moved to a more careful mode
  * while the judge was deciding is asked.
@@ -70,21 +67,21 @@ export async function runsUnasked(
   const harness = runtime.harness();
   const info = await harness.snapshot(InfoDoc, api.conversationId, context);
   const mode = effectiveApproval(info?.approval, hasJudge);
-  if (mode === "manual") {
+  if (mode !== "auto") {
     return false;
   }
-  const probabilities = mode === "all" ? {} : await judgedYes(runtime, asking, api, context);
+  const probabilities = await judgedYes(runtime, asking, api, context);
   if (probabilities === undefined) {
     return false;
   }
   return harness.commit(async (tx) => {
     const now = await tx.doc(InfoDoc, api.conversationId);
-    if (effectiveApproval(now.approval, hasJudge) !== mode) {
+    if (effectiveApproval(now.approval, runtime.judge !== undefined) !== mode) {
       return false;
     }
     await recordUnasked(tx, api.conversationId, {
       callId: asking.callId,
-      line: unaskedLine(mode, asking.question),
+      line: unaskedLine(asking.question),
       probabilities: { ...probabilities },
       mode,
     });

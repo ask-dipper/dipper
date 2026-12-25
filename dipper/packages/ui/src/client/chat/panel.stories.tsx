@@ -155,7 +155,7 @@ function ApprovalChat({
   return <ChatPanel {...args} chat={{ ...args.chat, approval }} />;
 }
 
-const APPROVAL_MODES: readonly ApprovalMode[] = ["manual", "auto", "all"];
+const APPROVAL_MODES: readonly ApprovalMode[] = ["manual", "auto"];
 
 /** Opens the approval menu, whose button names the mode in force. */
 const openApprovals: NonNullable<Story["play"]> = async ({ canvasElement }) => {
@@ -183,12 +183,6 @@ export const ApprovalManual: Story = {
   ...Answered,
   render: (args) => <ApprovalChat {...args} start="manual" />,
   play: openApprovals,
-};
-
-/** Approve all shows in the header in orange, so the person sees it is on. */
-export const ApprovalAll: Story = {
-  ...Answered,
-  render: (args) => <ApprovalChat {...args} start="all" />,
 };
 
 /**

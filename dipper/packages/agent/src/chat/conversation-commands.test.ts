@@ -122,7 +122,7 @@ it("reaches only the caller's own conversations", async () => {
     ["conversation.withdraw", { message: "x" }],
     ["conversation.stop", {}],
     ["conversation.read", {}],
-    ["conversation.set", { approval: "all" }],
+    ["conversation.set", { approval: "manual" }],
     ["conversation.image.get", { ref: "1-0" }],
     ["conversation.answer.get", { call: "x" }],
     ["conversation.answer.export", { call: "x", format: "csv" }],
@@ -151,11 +151,13 @@ it("only offers approval changes, and checks messages and ratings", async () => 
   expect(options.approvals).toBeDefined();
   expect(options).not.toHaveProperty("speeds");
   expect(options).not.toHaveProperty("thinking");
-  const both = { conversation, approval: "all", thinking: "low" };
+  const both = { conversation, approval: "manual", thinking: "low" };
   expect(await codeOf("conversation.set", both)).toBe("invalid_input");
-  expect(await codeOf("conversation.set", { conversation, approval: "all" })).toBe("ok");
+  expect(await codeOf("conversation.create", { approval: "all" })).toBe("invalid_input");
+  expect(await codeOf("conversation.set", { conversation, approval: "all" })).toBe("invalid_input");
+  expect(await codeOf("conversation.set", { conversation, approval: "manual" })).toBe("ok");
   const detail = await run("conversation.get", { conversation }, ConversationDetail);
-  expect(detail.approval).toBe("all");
+  expect(detail.approval).toBe("manual");
   for (const field of ["speed", "speeds", "thinking", "thinkingLevels"]) {
     expect(detail).not.toHaveProperty(field);
   }
