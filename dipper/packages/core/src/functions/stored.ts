@@ -3,8 +3,10 @@
 import type { Context } from "../command.ts";
 import { mayRun } from "../kernel/command.ts";
 import { draftStorage, fits } from "../drafts/stores.ts";
-import type { Drafts, Kept } from "../drafts/versioned.ts";
+import { listDrafts, type Drafts, type Kept } from "../drafts/versioned.ts";
+import { stale } from "../drafts/store.ts";
 import { CommandError } from "../errors.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { FunctionDraftBody, type FunctionDraft } from "./schema.ts";
 
 declare module "../drafts/stores.ts" {
@@ -50,3 +52,44 @@ export const FUNCTION_DRAFTS: Drafts<FunctionDraft> = {
     }
   },
 };
+
+/** Every draft of a function, whoever made it. None where the surface keeps no drafts. */
+export async function functionDrafts(context: Context): Promise<Kept<FunctionDraft>[]> {
+  return storage.store(context) === undefined ? [] : listDrafts(FUNCTION_DRAFTS, context);
+}
+
+/**
+ * Rewrites the source of every draft of a function, still as its author's, and returns the names
+ * of those that changed. Each then has a new version, so nobody publishes one they read before.
+ */
+export async function rewriteFunctionDrafts(
+  context: Context,
+  rewrite: (source: string) => string,
+): Promise<string[]> {
+  const store = storage.store(context);
+  if (store === undefined) {
+    return [];
+  }
+  return withWriteLock(
+    context.repoDir,
+    async () => {
+      const changed: string[] = [];
+      for (const { version, ...draft } of await store.list()) {
+        const { definition, name } = draft;
+        const next = {
+          ...draft,
+          definition: { ...definition, source: rewrite(definition.source) },
+        };
+        if (next.definition.source === definition.source || !fits(FunctionDraftBody)(next)) {
+          continue;
+        }
+        if ((await store.update(name, version, next)) === undefined) {
+          throw stale(name);
+        }
+        changed.push(name);
+      }
+      return changed;
+    },
+    { signal: context.signal },
+  );
+}

@@ -1,6 +1,6 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
-// skills, and settings in the client repo, other cubes' SQL, app drafts, people's alerts, and
+// skills, functions, and settings in the client repo, other cubes' SQL, app drafts, people's alerts, and
 // people's Home choices. One module owns both finding references and rewriting external stores so
 // every reference-bearing surface stays in sync.
 import type { Dirent } from "node:fs";
@@ -31,6 +31,9 @@ import {
 } from "./model/refs.ts";
 import { repoText, type RepoFile } from "./repo/files.ts";
 import { hashOf } from "./drafts/text-edit.ts";
+import { functionFile, workspaceFunctions } from "./functions/library.ts";
+import { changeText, textMatches } from "./functions/source.ts";
+import { functionDrafts, rewriteFunctionDrafts } from "./functions/stored.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -79,7 +82,17 @@ async function filesUnder(dir: string): Promise<string[]> {
     .sort();
 }
 
-/** Every file of the apps, hubs, and skills, and the top-level files, that matches. */
+const isPython = (file: string): boolean => file.endsWith(".py");
+
+/** Whether the file's text matches. Python is looked at only in its strings and comments. */
+const fileMatches = (file: string, text: string, matches: (text: string) => boolean): boolean =>
+  isPython(file) ? textMatches(text, matches) : matches(text);
+
+/** The file's text changed. Python changes only in its strings and comments. */
+export const changeFile = (file: string, text: string, change: (text: string) => string): string =>
+  isPython(file) ? changeText(text, change) : change(text);
+
+/** Every file of the apps, hubs, skills, and functions, and the top-level files, that matches. */
 export async function filesNaming(
   repoDir: string,
   matches: (text: string) => boolean,
@@ -95,18 +108,28 @@ export async function filesNaming(
       text: (await repoText(repoDir, file)) ?? "",
     })),
   );
-  return read.filter(({ text }) => matches(text));
+  const functions = (await workspaceFunctions(repoDir)).map(({ name, source }) => ({
+    file: functionFile(name),
+    text: source,
+  }));
+  return [...read, ...functions].filter(({ file, text }) => fileMatches(file, text, matches));
 }
 
-/** "the app sales" for apps/sales/app.yaml, "the hub team" for hubs/team.yaml, or a top-level file. */
+/**
+ * "the app sales" for apps/sales/app.yaml, "the hub team" for hubs/team.yaml, "the function
+ * workspace.ltv" for functions/ltv.py, or a top-level file.
+ */
 function placeOf(file: string): string {
   // An app or a skill is a folder, and a hub is one file: either way its id comes first.
   const [folder, id = ""] = file.split("/");
+  if (folder === "functions") {
+    return `the function workspace.${id.replace(/\.py$/, "")}`;
+  }
   const noun = FOLDERS.find(([name]) => name === folder)?.[1];
   return noun === undefined ? file : `the ${noun} ${id.replace(/\.ya?ml$/, "")}`;
 }
 
-/** The apps, hubs, and skills whose files name it, and the top-level files that do. */
+/** The apps, hubs, skills, and functions whose files name it, and the top-level files that do. */
 async function inRepo(repoDir: string, refs: Refs): Promise<string[]> {
   const files = await filesNaming(repoDir, (text) => textUses(text, refs));
   return [...new Set(files.map(({ file }) => placeOf(file)))];
@@ -133,10 +156,15 @@ function draftSqlContext(draft: DraftBody): SqlContext {
   return { skip, source: sources.join("\n") };
 }
 
-/** Whether any string or key in a stored value names it, treating derived/alert `sql` as DuckDB SQL. */
-function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, isSql = false): boolean {
+/**
+ * Whether any string or key in a stored value names it. What `key` holds says how to read it:
+ * derived/alert `sql` as DuckDB SQL, and a file by its name, as `fileMatches` does.
+ */
+function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, key = ""): boolean {
   if (typeof value === "string") {
-    return isSql ? sqlUses(value, refs, sqlContext) : textUses(value, refs);
+    return key === "sql"
+      ? sqlUses(value, refs, sqlContext)
+      : fileMatches(key, value, (text) => textUses(text, refs));
   }
   if (Array.isArray(value)) {
     return value.some((each) => valueMatches(each, refs, sqlContext));
@@ -145,23 +173,23 @@ function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, isSql
     return false;
   }
   return Object.entries(value).some(
-    ([key, each]) => textUses(key, refs) || valueMatches(each, refs, sqlContext, key === "sql"),
+    ([name, each]) => textUses(name, refs) || valueMatches(each, refs, sqlContext, name),
   );
 }
 
-/** The value with every string in it, keys included, changed; derived/alert `sql` uses `sql`. */
-function mapStrings(value: unknown, changers: StringChangers, isSql = false): unknown {
+/** The value with every string in it, keys included, changed, each read as `valueMatches` does. */
+function mapStrings(value: unknown, changers: StringChangers, key = ""): unknown {
   if (typeof value === "string") {
-    return isSql ? changers.sql(value) : changers.text(value);
+    return key === "sql" ? changers.sql(value) : changeFile(key, value, changers.text);
   }
   if (Array.isArray(value)) {
     return value.map((each: unknown) => mapStrings(each, changers));
   }
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, each]) => [
-        changers.text(key),
-        mapStrings(each, changers, key === "sql"),
+      Object.entries(value).map(([name, each]) => [
+        changers.text(name),
+        mapStrings(each, changers, name),
       ]),
     );
   }
@@ -191,6 +219,8 @@ async function storesHolding(
   ];
 }
 
+const functionDraftWords = (name: string): string => `the draft of the function ${name}`;
+
 /** What Dipper keeps outside the repo that names it: drafts, alerts, and Home choices. */
 async function inStores(context: Context, refs: Refs): Promise<string[]> {
   const held = await storesHolding(
@@ -198,9 +228,12 @@ async function inStores(context: Context, refs: Refs): Promise<string[]> {
     (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
     (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
   );
+  const functions = (await functionDrafts(context))
+    .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
+    .map(({ name }) => functionDraftWords(name));
   const layouts = (await context.homeDesks?.all()) ?? [];
   const using = layouts.filter(({ data }) => valueMatches(numbers(data.layout.items), refs));
-  return [...held, ...homesWords(homeUses(using))];
+  return [...held, ...functions, ...homesWords(homeUses(using))];
 }
 
 /** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
@@ -413,15 +446,19 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
 }
 
 /**
- * Renames it in every draft of an app, every alert, and every person's Home
+ * Renames it in every draft of an app or a function, every alert, and every person's Home
  * that holds it, and returns what it changed, in words a person can check.
  */
 export async function renameInStores(context: Context, rename: StoreRename): Promise<string[]> {
   const drafts = await rewriteAppDrafts(context, (draft) =>
     changerOf(rename, draftSqlContext(draft))(draft),
   );
+  const functions = await rewriteFunctionDrafts(context, (source) =>
+    changeText(source, rename.swap),
+  );
   return [
     ...drafts.map((id) => `the draft of the app ${id}`),
+    ...functions.map(functionDraftWords),
     ...(await renameInAlerts(context, rename)),
     ...(await renameOnHomes(context, rename)),
   ];
