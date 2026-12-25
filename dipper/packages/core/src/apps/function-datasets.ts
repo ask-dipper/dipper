@@ -1,6 +1,12 @@
 // Checks on an app's function datasets (concept/datasets.md#function-datasets): what the app's file
 // alone says, and before it is published, whether its functions are there and take what it gives.
-import { isAnalysis, kpi, type App, type Component, type FunctionDataset } from "@dipper/contracts";
+import {
+  isUngoverned,
+  kpi,
+  type App,
+  type Component,
+  type FunctionDataset,
+} from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
 import { wrongCall } from "../functions/arguments.ts";
 import { foundFunction, publishedFunction, wholeBundle } from "../functions/shared.ts";
@@ -12,12 +18,12 @@ const MOST = 8;
 /** Components that ask Cube or an AI model for more than a step's kept rows. */
 const LIVE = new Set(["custom", "driver_tree", "dynamic_summary"]);
 
-/** What an app may hold only as a notebook, or not as one (concept/notebooks.md#steps). */
-export function notebookProblems(app: App, components: readonly Component[]): string[] {
-  if (app.notebook !== true) {
+/** What an app may hold only as an analysis, or not as one (concept/analyses.md#steps). */
+export function analysisProblems(app: App, components: readonly Component[]): string[] {
+  if (app.analysis !== true) {
     return Object.entries(app.datasets ?? {}).flatMap(([name, { source }]) =>
       source === "python" || source === "warehouse"
-        ? [`Dataset ${name} has source: ${source}, which only a notebook can have.`]
+        ? [`Dataset ${name} has source: ${source}, which only an analysis can have.`]
         : [],
     );
   }
@@ -32,12 +38,12 @@ export function notebookProblems(app: App, components: readonly Component[]): st
   ];
   const cards = components.flatMap((component) =>
     LIVE.has(component.type)
-      ? [`${component.id} is a ${component.type}, which a notebook can't show.`]
+      ? [`${component.id} is a ${component.type}, which an analysis can't show.`]
       : kpi.is(component) && (component.sparkline === true || component.homeBadge !== undefined)
-        ? [`${component.id} is in a notebook, so it takes no sparkline or homeBadge.`]
+        ? [`${component.id} is in an analysis, so it takes no sparkline or homeBadge.`]
         : [],
   );
-  return [...whole.map((why) => `A notebook ${why}.`), ...cards];
+  return [...whole.map((why) => `An analysis ${why}.`), ...cards];
 }
 
 /** The app's function datasets, with their names. */
@@ -53,7 +59,7 @@ export function functionDatasetProblems(app: App, components: readonly Component
     (component) =>
       kpi.is(component) &&
       component.homeBadge !== undefined &&
-      cardReads(component).some(({ name }) => isAnalysis(app.datasets ?? {}, name)),
+      cardReads(component).some(({ name }) => isUngoverned(app.datasets ?? {}, name)),
   );
   return [
     ...(count > MOST
@@ -63,7 +69,7 @@ export function functionDatasetProblems(app: App, components: readonly Component
       : []),
     ...badges.map(
       ({ id }) =>
-        `${id} has a homeBadge and shows what a Python function worked out, and a badge on Home has no room to say it is Analysis. Remove the homeBadge.`,
+        `${id} has a homeBadge and shows what a Python function worked out, and a badge on Home has no room to say it isn't governed. Remove the homeBadge.`,
     ),
   ];
 }

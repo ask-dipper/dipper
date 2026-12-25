@@ -66,7 +66,7 @@ you change the dashboard before sending.
 Chat answers stay private to your conversation, so you can explore freely. When
 an answer turns out to be worth keeping, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
-team can repeat the analysis on fresh data.
+team can repeat the work on fresh data.
 
 ## Ask from a terminal
 

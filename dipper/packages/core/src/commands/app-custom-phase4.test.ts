@@ -90,7 +90,7 @@ describe("app.python.run", () => {
     });
   });
 
-  it("runs a declared Python function as a viewer and labels output Analysis", async () => {
+  it("runs a declared Python function as a viewer and labels its output as not governed", async () => {
     let sentCode = "";
     const sandbox = fakeSandbox(async (run) => {
       sentCode = (await run.read()) ?? "";
@@ -108,7 +108,7 @@ describe("app.python.run", () => {
       throw new Error("Expected valid CustomPythonResult");
     }
     expect(res.result).toMatchObject({
-      label: "Analysis",
+      label: "Not governed",
       function: "forecast",
       draft: false,
       output: { p50: 4200 },

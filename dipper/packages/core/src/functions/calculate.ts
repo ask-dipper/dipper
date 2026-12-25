@@ -2,6 +2,7 @@
 // reuse of an equal run's result (concept/functions.md#a-run). Nothing here reads a table or an app,
 // so an app's dataset can run a function too (apps/function-over.ts).
 import { createHash } from "node:crypto";
+import { NOT_GOVERNED } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
@@ -141,7 +142,7 @@ export function resultOf(
   input: Pick<ReadTables, "columns" | "warnings">,
 ): Omit<FunctionResult, "function" | "ms"> {
   return {
-    label: "Analysis",
+    label: NOT_GOVERNED,
     ...(summary === null ? {} : { summary }),
     warnings: [...warnings, ...input.warnings],
     values,

@@ -215,9 +215,13 @@ _Avoid_: last run time, newest row time
 Defined in the Cube model or the governed component library, and so trusted on every surface.
 _Avoid_: official, certified, modeled (for components)
 
+**Not governed**:
+The label on a number that code worked out beyond a query: a function's or a script's, or a warehouse table's own.
+_Avoid_: calling a function's results governed, or an analysis
+
 **Analysis**:
-A result computed by code beyond a query, labeled Analysis: a function, or a script in the sandbox.
-_Avoid_: calling a function's results governed
+An app for deeper work than cubes allow: text, and steps that each run a query or some Python over the steps above.
+_Avoid_: notebook, document, report; "analysis" for one number a function worked out
 
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.

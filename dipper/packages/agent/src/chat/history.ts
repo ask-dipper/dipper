@@ -1,6 +1,6 @@
 // A conversation's history as the chat draws it, and what each tool call shows: the command it ran,
 // never its arguments or result, which may hold customer details. The results the chat uses are the
-// exception: an Analysis result, an answer the agent showed with answer.show, a query's rows, and a
+// exception: a function's result, an answer the agent showed with answer.show, a query's rows, and a
 // screenshot the agent took, by reference.
 import type { Message } from "@earendil-works/pi-ai";
 import type { EntryRecord } from "@earendil-works/pi-durable";

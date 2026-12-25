@@ -34,7 +34,7 @@ The one check every table gets. Unfinished periods are left out, by the client's
 
 ## Result
 
-Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Analysis, never governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
+Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Not governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
 
 ## AI columns
 
@@ -45,7 +45,7 @@ Every run returns the same shape: a summary in plain words when the function giv
 - Every row comes back exactly once, with each value of the declared kind, or the model is asked once more and then the call fails.
 - One question takes up to 200 rows and 48,000 characters. Text is at most 120 characters a cell, so free text fits about 100 rows. A bigger question is refused before it costs anything.
 - Contact details are hidden from the model unless the person may see them, in the CLI too.
-- The result is Analysis, and says that AI wrote part of it. So do a script that used it and any chart or table made from them. New columns end in "(AI)", in a download too.
+- The result isn't governed, and says that AI wrote part of it. So do a script that used it and any chart or table made from them. New columns end in "(AI)", in a download too.
 - It counts toward the [AI limits](models-and-usage.md#caps). It changes nothing, so chat doesn't stop to ask, but it spends money, so a sign-in that only reads, a personal token, and a saved function can't use it.
 
 ## Who writes them

@@ -147,9 +147,9 @@ Open the app’s **…** menu to manage a published dashboard over time:
 ## Troubleshooting
 
 - **No Add to app?** Check [your role](access.md). Some charts can’t be added:
-  one drawn from an analysis or from earlier results stays in chat. Ask for
+  one drawn from a calculation or from earlier results stays in chat. Ask for
   a chart of a defined metric instead, or [save the calculation as a
-  function](analysis.md#turning-a-finding-into-a-dashboard-chart) and ask Dipper
+  function](investigate-a-change.md#turning-a-finding-into-a-dashboard-chart) and ask Dipper
   to add that to the app.
 - **Publish is unavailable.** Read the problems listed in **Review** and fix
   them, or ask Dipper to. If someone changed the draft while you were reading

@@ -169,32 +169,32 @@ function needsPicker(op: AppOp): boolean {
 interface NewApp {
   readonly app: string;
   readonly title: string;
-  readonly notebook?: boolean | undefined;
+  readonly analysis?: boolean | undefined;
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
-function newAppText({ app: id, title, notebook }: NewApp, owner: string): string {
-  const kind = notebook === true ? { notebook } : {};
+function newAppText({ app: id, title, analysis }: NewApp, owner: string): string {
+  const kind = analysis === true ? { analysis } : {};
   return stringify({ id, title, owner, ...kind, layout: [] }, { lineWidth: 100 });
 }
 
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
 export async function createApp(context: Context, given: NewApp): Promise<void> {
-  if (given.notebook === true && !hasRole(context.person, "developer")) {
-    throw new CommandError("forbidden", "Only developers can make a notebook.");
+  if (given.analysis === true && !hasRole(context.person, "developer")) {
+    throw new CommandError("forbidden", "Only developers can make an analysis.");
   }
   await createAppDraft(context, given.app, newAppText(given, context.person.email));
 }
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With notebook: true it is a notebook, for developers only: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which notebook.run runs. A notebook can't be published yet. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With analysis: true it is an analysis, for developers only: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. An analysis can't be published yet. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
       title: AppTitle,
-      notebook: Type.Optional(
-        Type.Boolean({ description: "True makes a notebook. Developers only." }),
+      analysis: Type.Optional(
+        Type.Boolean({ description: "True makes an analysis. Developers only." }),
       ),
     },
     strict,
@@ -341,7 +341,7 @@ export const appDiscard = defineCommand({
       },
       version,
     );
-    // What a notebook's steps returned goes with it, so a later one of its id never shows them.
+    // What an analysis's steps returned goes with it, so a later one of its id never shows them.
     await context.customState?.clearDraftScope(app);
     return { result: { app } };
   },

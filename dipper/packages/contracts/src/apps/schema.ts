@@ -103,7 +103,7 @@ export const FunctionDataset = Type.Object(
 );
 export type FunctionDataset = Static<typeof FunctionDataset>;
 
-/** Python written in a notebook's step, over the steps above it (concept/notebooks.md#steps). */
+/** Python written in an analysis's step, over the steps above it (concept/analyses.md#steps). */
 export const PythonDataset = Type.Object(
   {
     source: Type.Literal("python"),
@@ -112,14 +112,14 @@ export const PythonDataset = Type.Object(
       minLength: 1,
       maxLength: 20_000,
       description:
-        "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in a notebook.",
+        "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in an analysis.",
     }),
   },
   strict,
 );
 export type PythonDataset = Static<typeof PythonDataset>;
 
-/** A SELECT over the warehouse's own tables, in a notebook (concept/notebooks.md#steps). */
+/** A SELECT over the warehouse's own tables, in an analysis (concept/analyses.md#steps). */
 export const WarehouseDataset = Type.Object(
   {
     source: Type.Literal("warehouse"),
@@ -127,14 +127,14 @@ export const WarehouseDataset = Type.Object(
       minLength: 1,
       maxLength: 20_000,
       description:
-        "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in a notebook.",
+        "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in an analysis.",
     }),
   },
   strict,
 );
 export type WarehouseDataset = Static<typeof WarehouseDataset>;
 
-/** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or a notebook's own SELECT, which reads none of them. */
+/** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or an analysis's own SELECT, which reads none of them. */
 export type DerivedDataset = SqlDataset | FunctionDataset | PythonDataset | WarehouseDataset;
 
 export const Dataset = Type.Union([
@@ -150,7 +150,7 @@ export function isDerived(dataset: Dataset): dataset is DerivedDataset {
   return dataset.source !== undefined && dataset.source !== "cube";
 }
 
-/** Whether Python works the dataset out: a saved function's, or a notebook step's own. */
+/** Whether Python works the dataset out: a saved function's, or an analysis step's own. */
 export function isPython(dataset: Dataset): dataset is FunctionDataset | PythonDataset {
   return dataset.source === "function" || dataset.source === "python";
 }
@@ -343,10 +343,10 @@ export const App = Type.Object(
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
     custom: Type.Optional(CustomApp),
-    notebook: Type.Optional(
+    analysis: Type.Optional(
       Type.Literal(true, {
         description:
-          "Makes the app a notebook: its datasets are steps that run when someone runs them, and only it may read the warehouse's own tables or hold Python.",
+          "Makes the app an analysis: its datasets are steps that run when someone runs them, and only it may read the warehouse's own tables or hold Python.",
       }),
     ),
     layout: Layout,

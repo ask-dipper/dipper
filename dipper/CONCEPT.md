@@ -50,7 +50,7 @@ Principles:
 - Clients choose which AI providers may handle their data, and can run Dipper on [keys of their own](concept/models-and-usage.md#providers-and-keys). Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
-- Governed metrics. Results from functions are labeled Analysis.
+- Governed metrics. Results from functions are labeled Not governed.
 - Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
 - Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
 - Central core, per-client config.
@@ -91,7 +91,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 |---|---|---|
 | Core | [Command registry](concept/commands.md) | One typed definition per action, the `effects` flag, role checks, generated adapters |
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
-| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
+| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, what a run works out, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
 | | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read through them, what a reading key can do, the keychain |
 | | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
@@ -110,7 +110,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Custom code](concept/custom-code.md) | The packages, styles, and limits of the code in custom apps and components |
-| | [Notebooks](concept/notebooks.md) | An analysis over cubes, warehouse tables and Python: its steps, how they run, who sees them |
+| | [Analyses](concept/analyses.md) | Deeper work over cubes, warehouse tables and Python: steps, how they run, who sees them |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |

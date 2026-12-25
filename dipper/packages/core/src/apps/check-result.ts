@@ -1,7 +1,7 @@
 // The app.check result as seen in the browser and by the agent.
 import Type, { type Static } from "typebox";
 import {
-  AnalysisMark,
+  Ungoverned,
   Change,
   DatasetResult,
   Name,
@@ -167,7 +167,7 @@ const Drawn = Type.Object(
       }),
     ),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
-    analysis: Type.Optional(AnalysisMark),
+    ungoverned: Type.Optional(Ungoverned),
     note: Type.Optional(
       Type.String({
         description:
@@ -217,8 +217,8 @@ const Drawn = Type.Object(
         Type.Object(
           {
             label: Type.String(),
-            source: Type.Enum(["governed", "analysis"], {
-              description: "analysis when a Python function worked it out.",
+            source: Type.Enum(["governed", "not_governed"], {
+              description: "not_governed when a Python function worked it out.",
             }),
             points: Type.Optional(
               Type.Integer({ description: "How many of the chart's x its line or band has." }),

@@ -50,7 +50,7 @@ export const Layers = Type.Array(Layer, {
   minItems: 1,
   maxItems: MOST_LAYERS,
   description:
-    "Draws over the chart from any dataset in the app with a matching x, each with a line, a band, markers, or several of them: such as { dataset: forecast, label: Forecast, line: revenue, band: { low: low, high: high } } from a Python function, or { dataset: stockouts, label: Stockouts, markers: product } from a query. A line or a band has one row for each x, in the chart's own buckets, and can run past the chart's last date, as a forecast does. The legend says whether each is governed or Analysis. Not on a horizontal chart, one with right, or one with percent.",
+    "Draws over the chart from any dataset in the app with a matching x, each with a line, a band, markers, or several of them: such as { dataset: forecast, label: Forecast, line: revenue, band: { low: low, high: high } } from a Python function, or { dataset: stockouts, label: Stockouts, markers: product } from a query. A line or a band has one row for each x, in the chart's own buckets, and can run past the chart's last date, as a forecast does. The legend says whether each is governed. Not on a horizontal chart, one with right, or one with percent.",
 });
 export type Layers = Static<typeof Layers>;
 

@@ -22,16 +22,20 @@ export type Dates = Static<typeof Dates>;
 
 const { rows: Rows, truncated: Truncated } = QueryResult.properties;
 
+/** The label on what a function or a script returned. Saved chats from 2026-12-25 and before say Analysis. */
+export const NOT_GOVERNED = "Not governed" as const;
+export const NotGoverned = Type.Enum([NOT_GOVERNED, "Analysis"]);
+
 /** On rows that Python worked out or that came straight from the warehouse, wherever they are shown. */
-export const AnalysisMark = Type.Object(
-  { label: Type.Literal("Analysis"), warnings: Type.Array(Type.String()) },
+export const Ungoverned = Type.Object(
+  { warnings: Type.Array(Type.String()) },
   {
     additionalProperties: false,
     description:
-      "Set when Python worked out any of the rows, or a notebook read them from the warehouse's own tables. They are Analysis, never governed figures.",
+      "Set when Python worked out any of the rows, or an analysis read them from the warehouse's own tables. They are not governed figures.",
   },
 );
-export type AnalysisMark = Static<typeof AnalysisMark>;
+export type Ungoverned = Static<typeof Ungoverned>;
 
 export const DatasetResult = Type.Object({
   columns: QueryResult.properties.columns,
@@ -47,7 +51,7 @@ export const DatasetResult = Type.Object({
   note: Type.Union([Type.String(), Type.Null()], {
     description: "Why there is no comparison, when the viewer asked for one.",
   }),
-  analysis: Type.Optional(AnalysisMark),
+  ungoverned: Type.Optional(Ungoverned),
   ran: Type.Optional(
     Type.Object(
       {
@@ -58,7 +62,7 @@ export const DatasetResult = Type.Object({
           description: "Whether the step, or one it reads, changed or ran again since.",
         }),
       },
-      { description: "Set on a notebook's step, whose rows are kept from its last run." },
+      { description: "Set on an analysis's step, whose rows are kept from its last run." },
     ),
   ),
   totals: Type.Optional(

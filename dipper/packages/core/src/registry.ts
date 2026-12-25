@@ -254,7 +254,7 @@ import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
-import { notebookRun } from "./commands/notebook.ts";
+import { analysisRun } from "./commands/analysis.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
@@ -484,7 +484,7 @@ export const commands: readonly Command[] = [
   warehouseCatalog,
   warehouseGet,
   warehouseQuery,
-  notebookRun,
+  analysisRun,
   loadList,
   loadStart,
   loadSchedule,

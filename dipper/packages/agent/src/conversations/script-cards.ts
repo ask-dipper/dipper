@@ -1,4 +1,4 @@
-// The Analysis cards of the functions a script ran (concept/functions.md#result). They are kept in
+// The cards of the functions a script ran (concept/functions.md#result). They are kept in
 // the result's details, which are saved with it and which only the chat reads: whole tables would
 // fill the AI model's context.
 import { FunctionResult, type ScriptCall } from "@dipper/core";
@@ -46,7 +46,7 @@ export function withScriptCards(
   result: ToolExecutionResult,
 ): ToolExecutionResult {
   const found = calls.flatMap(({ command, result: made }) =>
-    tableKindOf(command) === "analysis" && Value.Check(FunctionResult, made) ? [made] : [],
+    tableKindOf(command) === "function" && Value.Check(FunctionResult, made) ? [made] : [],
   );
   if (found.length === 0) {
     return result;

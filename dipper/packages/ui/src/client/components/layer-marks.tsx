@@ -11,8 +11,8 @@ import type { LegendItem } from "./chart-legend.tsx";
 const NONE: readonly ChartLayer[] = [];
 
 /** The layer's name with whether its numbers are governed or a Python function's. */
-export const sourced = ({ label, analysis }: ChartLayer): string =>
-  `${label} · ${analysis ? "Analysis" : "Governed"}`;
+export const sourced = ({ label, ungoverned }: ChartLayer): string =>
+  `${label} · ${ungoverned ? "Not governed" : "Governed"}`;
 
 const plotted = (layers: readonly ChartLayer[] = NONE): ChartLayer[] =>
   layers.filter(({ line, band }) => line || band);

@@ -22,7 +22,7 @@ export {
   comparesItself,
   derivedProblems,
   functionParams,
-  isAnalysis,
+  isUngoverned,
   prepareSql,
   readsDateRange,
   rewriteDerivedSql,
@@ -43,7 +43,9 @@ export {
   readsDataset,
 } from "./apps/reads.ts";
 export {
-  AnalysisMark,
+  NOT_GOVERNED,
+  NotGoverned,
+  Ungoverned,
   DatasetResult,
   DatasetSlice,
   ExportedFile,

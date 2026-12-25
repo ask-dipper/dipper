@@ -6,6 +6,7 @@ import {
   CustomFilePath,
   CustomReview,
   CustomTableSchema,
+  NOT_GOVERNED,
 } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
@@ -62,10 +63,10 @@ export const CustomBundleResult = Type.Object(
 );
 export type CustomBundleResult = Static<typeof CustomBundleResult>;
 
-/** Structured Analysis result returned by app.python.run (concept/custom-apps.md). */
+/** The result returned by app.python.run (concept/custom-apps.md). */
 export const CustomPythonResult = Type.Object(
   {
-    label: Type.Literal("Analysis"),
+    label: Type.Literal(NOT_GOVERNED),
     function: Type.String(),
     draft: Type.Boolean(),
     output: Type.Unknown(),
