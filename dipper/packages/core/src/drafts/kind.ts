@@ -3,14 +3,18 @@
 import Type, { type TInteger, type TObject, type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
+import { seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
 import { ReadVersion, Version } from "./schemas.ts";
 import {
   dropDraft,
   listDrafts,
+  missingDraft,
   readDraft,
+  summaryOf,
   type DraftPublishApproval,
   type Drafts,
+  type Kept as Stored,
   type Noun,
 } from "./versioned.ts";
 
@@ -133,16 +137,25 @@ export interface Kept<D extends object> {
   /** A stored draft as the commands return it. */
   readonly Kept: TSchema;
   readonly orAdmin?: true;
+  /** Which drafts the person may see, for a kind editors keep drafts of too. Everyone who may use the kind sees them all when left out. */
+  readonly sees?: (context: Context, kept: Pick<Stored<D>, "by">) => boolean;
   /** What the list shows of each draft beside its name, who last changed it and when, and its version. */
   readonly listed: Listing<D>;
 }
 
 /** The kind as draft.get, draft.list, and draft.discard take it. */
 export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
-  const { drafts, listed } = kind;
+  const { drafts, listed, sees = () => true } = kind;
   const { noun } = drafts;
   const key = kind.key ?? noun;
   const singular = kind.singular ?? noun;
+  const seen = async (context: Context, name: string): Promise<Stored<D>> => {
+    const kept = await readDraft(drafts, context, name);
+    if (!sees(context, kept)) {
+      throw missingDraft(drafts, name);
+    }
+    return kept;
+  };
   const meta: DraftKindMeta = {
     noun,
     singular,
@@ -157,6 +170,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
     approval: kind.approval,
     openStore: drafts.openStore,
     ...(kind.orAdmin === true ? { orAdmin: true as const } : {}),
+    ...(kind.sees === undefined ? {} : { editors: true as const }),
     names: (name) => Value.Check(kind.Named, { [key]: name }),
     kept: (context) => drafts.store(context) !== undefined,
     Kept: kind.Kept,
@@ -168,17 +182,22 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
       at: Type.String(),
       version: Version,
     }),
-    get: async (context, name) => readDraft(drafts, context, name),
+    get: seen,
     list: async (context) =>
-      (await listDrafts(drafts, context)).map(({ name, definition, by, at, version }) => ({
-        kind: noun,
-        name,
-        ...listed.of(definition),
-        by,
-        at,
-        version,
-      })),
-    discard: async (context, named) => dropDraft(drafts, context, named),
+      (await listDrafts(drafts, context))
+        .filter((kept) => sees(context, kept))
+        .map(({ name, definition, by, at, version }) => ({
+          kind: noun,
+          name,
+          ...listed.of(definition),
+          by,
+          at,
+          version,
+        })),
+    discard: async (context, named) => {
+      await seen(context, named.name);
+      return dropDraft(drafts, context, named);
+    },
   };
 }
 
@@ -193,5 +212,39 @@ export function modelKept<D extends { readonly title: string }>(
       fields: { title: Type.String(), ...listing?.fields },
       of: (definition) => ({ title: definition.title, ...listing?.of(definition) }),
     },
+  });
+}
+
+/** What publishing code everyone here shares would do: change what is there, and what uses it. */
+interface Reach {
+  readonly changes: boolean;
+  readonly usedBy: readonly string[];
+}
+
+/**
+ * The kind of code everyone here shares, such as a function: an editor sees only the drafts they
+ * made, and the question before a publish names what else changes with it.
+ */
+export function authoredKind<D extends { readonly name: string }>({
+  guidance,
+  reach,
+  ...kind
+}: Omit<Kept<D>, "approval" | "orAdmin" | "sees"> & {
+  readonly guidance: string;
+  readonly reach: (context: Context, definition: D) => Promise<Reach>;
+}): KeptKind {
+  const { drafts } = kind;
+  return keptKind({
+    ...kind,
+    approval: {
+      guidance,
+      summary: summaryOf(drafts, async ({ name, definition }, context) => {
+        const { changes, usedBy } = await reach(context, definition);
+        const also = usedBy.length === 0 ? "" : ` It changes ${usedBy.join(", ")} too.`;
+        return `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}`;
+      }),
+    },
+    orAdmin: true,
+    sees: seesDraft,
   });
 }

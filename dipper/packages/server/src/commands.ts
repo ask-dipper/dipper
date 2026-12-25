@@ -146,6 +146,7 @@ export function commandRoutes(
   router.post("/api/downloads/dataset", asPerson(sendDataset));
   router.get("/api/custom-apps/:id/frame", asPerson(sendCustomAppFrame));
   router.get("/api/app-components/:app/:component/frame", asPerson(sendComponentFrame));
+  router.get("/api/app-components/:name/frame", asPerson(sendSharedFrame));
   return router;
 }
 
@@ -191,7 +192,11 @@ export function refuseRenderCommand(
   return true;
 }
 
-const RENDER_SHARED_COMMANDS = new Set(["theme.get", "calendar.get"]);
+const RENDER_SHARED_COMMANDS = new Set([
+  "theme.get",
+  "calendar.get",
+  "app.component.shared.bundle",
+]);
 const RENDER_APP_COMMANDS = new Set([
   "app.get",
   "app.draft.get",
@@ -282,12 +287,24 @@ const sendCustomAppFrame: PersonHandler = async (asked, request, response) => {
   });
 };
 
+const componentPage: FrameRead["pageOf"] = (result) =>
+  Value.Check(ComponentBundleResult, result) ? result.page : undefined;
+
 const sendComponentFrame: PersonHandler = async (asked, request, response) => {
   const { app, component } = request.params;
   await sendFrame(asked, request, response, {
     name: "app.component.bundle",
     input: { app, component, page: true },
-    pageOf: (result) => (Value.Check(ComponentBundleResult, result) ? result.page : undefined),
+    pageOf: componentPage,
+  });
+};
+
+/** The frame of a shared component on a chat answer, which is in no app. */
+const sendSharedFrame: PersonHandler = async (asked, request, response) => {
+  await sendFrame(asked, request, response, {
+    name: "app.component.shared.bundle",
+    input: { name: request.params["name"], page: true },
+    pageOf: componentPage,
   });
 };
 

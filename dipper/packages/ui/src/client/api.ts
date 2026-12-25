@@ -539,6 +539,15 @@ export const api = {
     const query = `v=${encodeURIComponent(hash)}${draft === true ? "&draft=1" : ""}`;
     return { hash, options, frameUrl: `${path}?${query}` };
   },
+  bundleShared: async (name: string): Promise<ComponentBundle> => {
+    const { hash, options } = await run(
+      "app.component.shared.bundle",
+      { name },
+      ComponentBundleResult,
+    );
+    const path = `/api/app-components/${encodeURIComponent(name)}/frame`;
+    return { hash, options, frameUrl: `${path}?v=${encodeURIComponent(hash)}` };
+  },
   runCustomDataset: async (
     app: string,
     dataset: string,

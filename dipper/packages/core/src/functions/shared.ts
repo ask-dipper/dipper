@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { readsCommands, usesOf } from "./source.ts";
-import { visibleDraft } from "./stored.ts";
+import { functionDrafts } from "./stored.ts";
 
 const BUILT_IN = "builtins.";
 const WORKSPACE = "workspace.";
@@ -84,7 +84,7 @@ export async function sharedFunction(
   draft = false,
 ): Promise<Found | undefined> {
   const drafted =
-    draft && name.startsWith(WORKSPACE) ? await visibleDraft(context, name) : undefined;
+    draft && name.startsWith(WORKSPACE) ? await functionDrafts.visible(context, name) : undefined;
   return drafted === undefined
     ? publishedFunction(context.repoDir, name)
     : { name, source: drafted.definition.source, draftVersion: drafted.version };

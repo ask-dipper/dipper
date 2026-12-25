@@ -1,14 +1,16 @@
 // The page a custom component's code runs in, under the same limits as a custom app's
 // (concept/custom-components.md#safety).
-import type { ComponentOptions } from "@dipper/contracts";
+import { SHARED_ENTRY, type ComponentOptions } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { needsWebServer } from "../../kept.ts";
 import { sandboxPage, type SandboxPage } from "../custom/bundle.ts";
+import type { CustomBundleInput } from "../custom/bundler.ts";
 import { appWithCode } from "../drafts/draft.ts";
-import { customCards, filesIn } from "./code.ts";
+import { codeOf, customCards } from "./code.ts";
 import { cardReads } from "./reads.ts";
 import { declaredOptions } from "./review.ts";
+import { findComponent } from "./shared.ts";
 
 export interface ComponentBundle {
   readonly hash: string;
@@ -29,13 +31,6 @@ export async function bundleComponent(
     reads,
   }: { app: string; component: string; draft: boolean; reads?: string | undefined },
 ): Promise<ComponentBundle> {
-  if (context.bundleCustomApp === undefined) {
-    throw needsWebServer(
-      context,
-      "Compiling a custom component",
-      "This web server has nothing to compile custom components with.",
-    );
-  }
   const { app, files } = await appWithCode(context, id, draft);
   const card = customCards(app).find((each) => each.card.id === component);
   if (reads !== undefined && (card === undefined || reads !== cardReads(app, card.card))) {
@@ -44,12 +39,30 @@ export async function bundleComponent(
   if (card === undefined) {
     throw new CommandError("not_found", `App ${id} has no custom component ${component}.`);
   }
-  const own = filesIn(files, card.folder);
-  const declared = declaredOptions(own);
+  return bundled(context, { id, entry: card.entry, files: codeOf(files, card) });
+}
+
+/** Compiles a published component everyone here shares, for a chat answer, which is in no app. */
+export async function bundleShared(context: Context, name: string): Promise<ComponentBundle> {
+  const { files } = await findComponent(context, name);
+  return bundled(context, { id: name, entry: SHARED_ENTRY, files });
+}
+
+async function bundled(
+  context: Context,
+  code: Pick<CustomBundleInput, "id" | "entry" | "files">,
+): Promise<ComponentBundle> {
+  if (context.bundleCustomApp === undefined) {
+    throw needsWebServer(
+      context,
+      "Compiling a custom component",
+      "This web server has nothing to compile custom components with.",
+    );
+  }
+  const declared = declaredOptions(code.files);
   if ("problem" in declared) {
     throw new CommandError("invalid_input", declared.problem);
   }
-  const { entry } = card;
-  const compiled = await context.bundleCustomApp({ kind: "component", id, entry, files: own });
+  const compiled = await context.bundleCustomApp({ kind: "component", ...code });
   return { hash: compiled.hash, options: declared.options, page: sandboxPage(compiled) };
 }

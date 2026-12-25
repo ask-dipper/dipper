@@ -54,6 +54,7 @@ const { View: CustomView } = onDemand(
 
 export const drawCustom = (component: CustomComponent): Drawing => ({
   view: <CustomView component={component} />,
+  answerHeight: "h-72",
 });
 
 export const drawTable = (component: Extract<Component, { type: "table" }>): Drawing => ({

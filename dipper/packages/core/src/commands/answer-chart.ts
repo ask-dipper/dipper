@@ -6,11 +6,14 @@ import {
   ChartRequest,
   type ChartPresentation,
   type ChartResult,
+  type SharedPresentation,
   type TablePresentation,
 } from "../apps/answer.ts";
 import { wrongRows } from "../ai-calls/output.ts";
 import { findSkill } from "./skills.ts";
-import type { DataComponent, SeriesComponent } from "@dipper/contracts";
+import type { CustomComponent, DataComponent, SeriesComponent } from "@dipper/contracts";
+import { optionsProblems } from "../apps/components/review.ts";
+import { findComponent } from "../apps/components/shared.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
@@ -20,14 +23,14 @@ type Cohorts = NonNullable<ChartRequest["cohorts"]>;
 
 /** How a result is drawn, and the columns the drawing groups by. */
 interface Drawing {
-  readonly component: DataComponent;
+  readonly component: DataComponent | CustomComponent;
   readonly grouping: string[];
 }
 
 export const answerChart = defineCommand({
   name: "answer.chart",
   description:
-    "Shows an existing computed result as a line chart, bar chart or table in chat, without running a query or changing an app. Refer to a result from this conversation, or for a chart supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
+    "Shows an existing computed result as a line chart, bar chart, table, or shared component in chat, without running a query or changing an app. Refer to a result from this conversation, or for a chart supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
   input: ChartRequest,
   output: AnswerChart,
   effects: "read",
@@ -35,16 +38,10 @@ export const answerChart = defineCommand({
   role: "viewer",
   chatOnly: true,
   run: async (input, context) => {
-    const { chart, line, cohorts, source } = input;
+    const { chart, line, source } = input;
     const { table: saved, asOf, dates, note } = await getResult(source, context);
     const table = chart.type === "table" ? await skillTable(chart, saved, context) : saved;
-    const { component, grouping } =
-      chart.type === "table"
-        ? tableDrawing(chart, input)
-        : chartDrawing(chart, table, {
-            cohorts,
-            canSeeContacts: seesContacts(context.person.scopes),
-          });
+    const { component, grouping } = await drawingOf(input, table, context);
     return {
       result: {
         line,
@@ -61,6 +58,20 @@ export const answerChart = defineCommand({
     };
   },
 });
+
+async function drawingOf(
+  input: ChartRequest,
+  table: QueryResult,
+  context: Context,
+): Promise<Drawing> {
+  const { chart, cohorts } = input;
+  if (chart.type === "table" || chart.type === "custom") {
+    requireSaved(input);
+    return chart.type === "table" ? tableDrawing(chart) : sharedDrawing(chart, table, context);
+  }
+  const canSeeContacts = seesContacts(context.person.scopes);
+  return chartDrawing(chart, table, { cohorts, canSeeContacts });
+}
 
 async function getResult(source: ChartRequest["source"], context: Context): Promise<ChartResult> {
   const result = "ref" in source ? await context.chartResult?.(source.ref) : source;
@@ -111,20 +122,39 @@ async function skillTable(
   return { ...table, columns, rows };
 }
 
-/** Only a saved result, so no figure in a table is one the agent typed. */
-function tableDrawing(
-  { type, title }: TablePresentation,
-  { source, cohorts }: ChartRequest,
-): Drawing {
+/** Only a saved result, so no figure in a table or a component is one the agent typed. */
+function requireSaved({ source, cohorts }: ChartRequest): void {
   if (!("ref" in source)) {
     throw new CommandError(
       "invalid_input",
-      "A table shows a saved result. Name one with ref. For values you worked out yourself, run code that returns them first.",
+      "A table or a component shows a saved result. Name one with ref. For values you worked out yourself, run code that returns them first.",
     );
   }
   if (cohorts !== undefined) {
-    throw new CommandError("invalid_input", "Cohorts are for charts. A table has none.");
+    throw new CommandError("invalid_input", "Cohorts are for line and bar charts.");
   }
+}
+
+/** The shared component over the rows, once each column its options name is one of theirs. */
+async function sharedDrawing(
+  chart: SharedPresentation,
+  { columns }: QueryResult,
+  context: Context,
+): Promise<Drawing> {
+  const { files } = await findComponent(context, chart.source);
+  const component = { ...chart, id: ANSWER, dataset: ANSWER };
+  const problems = optionsProblems(component, files, (field) =>
+    columns.some(({ name }) => name === field)
+      ? undefined
+      : `names ${field}, and the result's columns are ${columns.map(({ name }) => name).join(", ")}`,
+  );
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
+  }
+  return { component, grouping: [] };
+}
+
+function tableDrawing({ type, title }: TablePresentation): Drawing {
   const component = { type, id: ANSWER, dataset: ANSWER };
   return { component: title === undefined ? component : { ...component, title }, grouping: [] };
 }

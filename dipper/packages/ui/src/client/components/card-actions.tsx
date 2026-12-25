@@ -201,7 +201,7 @@ function ActionsMenu({
 }
 
 /** The quiet last line of a custom component's menu (concept/custom-components.md#how-it-is-marked). */
-function CustomLine(): ReactNode {
+export function CustomLine(): ReactNode {
   return (
     <>
       <DropdownMenuSeparator />

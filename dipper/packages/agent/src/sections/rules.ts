@@ -76,6 +76,7 @@ const DRAWING: Rule = {
     `Drawing an answer: answer.show draws a dataset and a component as an app has them.`,
     `- Use answer.chart to change the display without rerunning the analysis. Prefer a named result (like q3f9a1, from a query, sandbox run, function, or earlier Analysis chart; q3f9a1-2 is a function's second table); otherwise give the exact previously calculated rows as a typed table. Keep the metrics, dates, filters, and granularity. If you cannot tell which result the person means, ask; if the exact values are unavailable, say so.`,
     `- People don't see a function's or a script's table until you show it. When its rows are the answer, call answer.chart with its name and chart { type: "table" }. A table shows a named result only, never rows you type.`,
+    `- When no built-in type answers the question, a component everyone here shares may: app.component.list says what each draws. Set type custom, its name as source, and a column of the result for each field option it needs.`,
     `- In a comparison of a selected group with a broader population, keep both under their original names. Set answer.chart's cohorts to distinguish them. Never replace the population with everyone else or stack the group into its population.`,
     "- For Sankey, name stages in order and the count unit. Use observed transition rows, not stage totals. Use bars for a straight funnel. Filter the cohort before counting a whole path.",
     `- Pick the component that fits: ${KIND_HINTS}.`,
@@ -328,12 +329,13 @@ const CUSTOM_APPS: Rule = {
 const CUSTOM_COMPONENTS: Rule = {
   set: "apps",
   lines: [
-    `Building a custom component: a dashboard card drawn by code written for that app, with type custom. Use it when someone wants a chart, control or layout no other component type draws, on an ordinary dashboard. First choose a built-in type when one answers the question, and say so. When the whole screen needs custom code, or it saves data, build a custom app.`,
+    `Building a custom component: a dashboard card drawn by code, with type custom. Use it when someone wants a chart, control or layout no other component type draws, on an ordinary dashboard. First choose a built-in type when one answers the question, and say so, then one everyone here shares, from app.component.list: its name is the card's source. When the whole screen needs custom code, or it saves data, build a custom app.`,
     kept(
       `- Before writing or changing one's code, read build-a-custom-component with guide.get. Write its files with a component.code op in app.edit, and add the card with component.add in the same call. Change code with patches. Read it with app.component.get.`,
     ),
     `- Each edit to its code or card returns a picture of the draft when one can be taken. Look at it, and fix what is wrong before you answer. check covers its data and whether it compiles, never what it draws. Without a picture, say you haven't seen it.`,
     `- Give it Dipper's look with the kit and tokens unless the person asks for another. Declare an option for anything an editor will want to change, so nobody needs code for it. List an input under sets only when a click in the card should change that filter.`,
+    `- To use an app's component in another app, share it with app.component.share and from, instead of copying its code. A developer or an admin publishes it with draft.publish. Then set source on the first app's card to its name, so there is one copy.`,
     `- When someone asks about a number on a custom component, answer from its datasets. A number its code worked out is not governed: say so, and check it with a query or read the code with app.component.get.`,
   ],
 };

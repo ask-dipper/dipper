@@ -1,15 +1,16 @@
 ---
 description: Write a dashboard card in code, with the app's data, filters, settings and downloads.
 for: editors
-commands: [app.edit, app.component.get, app.draft.get, app.check, view.screenshot, app.publish]
+commands: [app.edit, app.component.get, app.component.list, app.component.shared, app.component.share, app.component.unshare, app.draft.get, app.check, view.screenshot, app.publish]
 ---
 
-A custom component is one card on a dashboard, drawn by React code that lives in that app.
-Dipper runs its datasets and hands the code the results, so filters, access and dates apply
+A custom component is one card on a dashboard, drawn by React code that lives in that app,
+or that everyone here shares. Dipper runs its datasets and hands the code the results, so filters, access and dates apply
 as they do on every card. The card's title, menu, loading and error states are Dipper's.
 
 Use one when no built-in type draws what the person wants. Try those first (`guide.get` with
-name `choose-a-visualisation`). When the whole screen needs code, or it must save records,
+name `choose-a-visualisation`), then a shared component: `app.component.list` says what each draws and
+its options. Put one on a card with its name as `source`, such as `workspace.channel_bars`. When the whole screen needs code, or it must save records,
 build a custom app (`build-a-custom-app`).
 
 ## Workflow
@@ -264,6 +265,25 @@ An option with no `default` is `null` until an editor sets it: type it `string |
 `Options` as a `type`, not an `interface`. A `field` option names a member of the main dataset.
 The card's `options` may only set what this file declares. Declare the few things people will
 really change.
+
+## Share one with every app
+
+When another app wants the same component, share it instead of copying its code.
+
+1. Draft it from the app: `app.component.share` with
+   `{ "name": "workspace.channel_bars", "from": { "app": "weekly-sales", "name": "channel-bars" } }`,
+   and `patches` or `files` in the same call for what must change.
+2. **Open `index.tsx` with a comment** that says what it draws and when to use it.
+3. **Name no columns in the code.** Declare each one in `options.json` as an option of type `field`,
+   with `"required": true` when the code can't draw without it, and read `row[options.value]`. Then
+   it works on any dataset.
+4. Try it on a card with `source: workspace.channel_bars` in an app's draft, which draws your draft
+   of it.
+5. A developer or an admin publishes it with `draft.publish` and kind `component`. Then set `source`
+   on the first app's card to the shared name, with its columns under `options`, so there is one copy.
+
+Every app draws the newest published version. A version that would stop a published card is
+refused: give new options a default, or publish it under a new name.
 
 ## Look
 

@@ -1,8 +1,9 @@
-// A card drawn by code written for its app (concept/custom-components.md). Dipper runs the datasets
-// it names and passes the code their results. The code is in the app's folder beside app.yaml.
+// A card drawn by code (concept/custom-components.md): code written for its app, in the app's folder
+// beside app.yaml, or a component everyone here shares, by name. Dipper runs the datasets the card
+// names and passes the code their results.
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
-import { common, Field, Name, Title, type KindFacts } from "./parts.ts";
+import { answerTitle, common, Field, Name, Title, titled, type KindFacts } from "./parts.ts";
 
 const TYPE = "custom";
 const FOLDER = "[a-z][a-z0-9-]{0,47}";
@@ -29,6 +30,18 @@ export const ComponentFilePath = Type.String({
   maxLength: 180,
 });
 
+const SHARED = "workspace\\.[a-z][a-z0-9_]{0,63}";
+
+/** A component everyone here shares, named as a workspace function is. */
+export const SharedComponentName = Type.String({
+  pattern: `^${SHARED}$`,
+  description:
+    "The component's name, workspace. and then lowercase words, such as workspace.channel_bubbles.",
+});
+
+/** The file every shared component starts from. */
+export const SHARED_ENTRY = "index.tsx";
+
 /** The file in a component's folder that declares its options. */
 export const OPTIONS_FILE = "options.json";
 
@@ -40,17 +53,25 @@ export const OptionValue = Type.Union([
 ]);
 export type OptionValue = Static<typeof OptionValue>;
 
+const CardOptions = Type.Optional(
+  Type.Record(Name, OptionValue, {
+    ...strict,
+    maxProperties: 24,
+    description: "This card's settings, over the defaults the code's options.json gives.",
+  }),
+);
+
 const schema = Type.Object(
   {
     ...common,
     type: Type.Literal(TYPE, {
-      description: "A card drawn by code written for this app, when no other kind fits.",
+      description: "A card drawn by code, when no other kind fits.",
     }),
     source: Type.String({
-      pattern: `^components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js)$`,
+      pattern: `^(?:components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js)|${SHARED})$`,
       maxLength: 180,
       description:
-        "The code's entry file, such as components/channel-bubbles/index.tsx. Write it with component.code first, in the same edit.",
+        "A component everyone here shares, such as workspace.channel_bubbles, from app.component.list. Or this app's own code by its entry file, such as components/channel-bubbles/index.tsx: write it with component.code first, in the same edit.",
     }),
     dataset: Type.Optional({
       ...Name,
@@ -70,32 +91,57 @@ const schema = Type.Object(
         description: "The inputs the code may change with setInput.",
       }),
     ),
-    options: Type.Optional(
-      Type.Record(Name, OptionValue, {
-        ...strict,
-        maxProperties: 24,
-        description: "This card's settings, over the defaults the code's options.json gives.",
-      }),
-    ),
+    options: CardOptions,
   },
   strict,
 );
 export type CustomComponent = Static<typeof schema>;
 
+/** An answer belongs to no app, so only a component everyone here shares can draw one. */
+const answer = Type.Object(
+  {
+    type: Type.Literal(TYPE),
+    source: SharedComponentName,
+    title: answerTitle,
+    options: CardOptions,
+  },
+  {
+    ...strict,
+    description:
+      "A component everyone here shares, from app.component.list, with a column for each option of type field it needs.",
+  },
+);
+
 const types: Readonly<Record<CustomComponent["type"], KindFacts>> = {
   custom: { smallest: { w: 2, h: 6 }, usual: { w: 6, h: 16 } },
 };
 
-/** The folder of the component's code, such as channel-bubbles. */
-const folderOf = ({ source }: Pick<CustomComponent, "source">): string =>
-  source.split("/")[1] ?? "";
+type Sourced = Pick<CustomComponent, "source">;
 
-/** The entry file within that folder, such as index.tsx. */
-const entryOf = ({ source }: Pick<CustomComponent, "source">): string =>
-  source.split("/").slice(2).join("/");
+/** The shared component that draws the card, or undefined when the app's own code does. */
+const sharedOf = ({ source }: Sourced): string | undefined =>
+  source.startsWith("components/") ? undefined : source;
+
+/** The folder of the app's own code, such as channel-bubbles, or undefined for a shared component. */
+const folderOf = ({ source }: Sourced): string | undefined =>
+  source.startsWith("components/") ? source.split("/")[1] : undefined;
+
+/** The entry file within the component's folder, such as index.tsx. */
+const entryOf = (component: Sourced): string =>
+  folderOf(component) === undefined ? SHARED_ENTRY : component.source.split("/").slice(2).join("/");
+
+/** The card as an answer has it. */
+const answerOf = ({ source, options, ...card }: CustomComponent): Static<typeof answer> => ({
+  type: TYPE,
+  source,
+  ...titled(card),
+  ...(options === undefined ? {} : { options }),
+});
 
 export const custom = {
   schema,
+  answer,
+  answerOf,
   types,
   is: (component: { readonly type: string }): component is CustomComponent =>
     component.type === TYPE,
@@ -103,6 +149,7 @@ export const custom = {
   datasets: ({ dataset, also = [] }: CustomComponent): string[] => [
     ...new Set([...(dataset === undefined ? [] : [dataset]), ...also]),
   ],
+  sharedOf,
   folderOf,
   entryOf,
 };
@@ -150,7 +197,17 @@ export const ComponentOption = Type.Union([
     strict,
   ),
   Type.Object(
-    { ...described, type: Type.Literal("field"), default: Type.Optional(Field) },
+    {
+      ...described,
+      type: Type.Literal("field"),
+      default: Type.Optional(Field),
+      required: Type.Optional(
+        Type.Boolean({
+          description:
+            "Whether the code can't draw without it. A shared component names each column it needs this way, so any dataset with such columns works.",
+        }),
+      ),
+    },
     { ...strict, description: "A column of the main dataset." },
   ),
 ]);

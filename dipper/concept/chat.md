@@ -86,6 +86,7 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 
 - Each answer shows the chart, an "as of" time, and a "…" menu. The menu starts with one plain-language line describing the query, such as "Net revenue by week, last 8 weeks, all channels."
 - A table in an answer, or a chart viewed as a table, is as tall as its rows, up to 320 pixels, and its rows scroll past that, so a table of two rows leaves no empty space under them.
+- A [shared custom component](custom-components.md#sharing-one) can draw an answer when no built-in one fits. The menu then ends with "Custom component", as its card does in an app.
 - The menu holds Add to app, View as table, and Download (CSV or PNG). Thumbs up and down sit under the agent's reply. The card has no Expand button: the panel's makes the chat a full page.
 - Results from a [function](functions.md#result) carry an Analysis label.
 - “Show that as a chart” or “as a table” can draw the rows from an earlier query, function's table, script result, or calculated table in the same conversation. A calculated chart or table is labeled Analysis. A table shows an earlier result's own rows, never rows the agent typed, and may be empty. It keeps the numbers, dates, filters, and level of detail as they were; it does not run the analysis again. If the exact rows are not known or a chart would hide values, the agent says so. The selected group and the broader population remain separate and named, with distinct lines or side-by-side bars. These charts stay in the chat and cannot be added to an app.
