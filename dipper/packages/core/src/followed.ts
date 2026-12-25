@@ -1,6 +1,7 @@
 // Reads a run a command started through the registry, as the person, for the chat, which follows it
 // in the server's own process (following.ts).
-import { resultOf, type Context } from "./command.ts";
+import type { Context } from "./command.ts";
+import { resultOf } from "./kernel/command.ts";
 import { runCommand } from "./registry.ts";
 import { followedThrough, type Followed, type FollowedNow } from "./loads/following.ts";
 

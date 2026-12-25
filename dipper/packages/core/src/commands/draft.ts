@@ -7,7 +7,8 @@
 // commands (app-drafts.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
 import { DraftSummary, ReadVersion, Started } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";

@@ -1,7 +1,8 @@
 // The MCP servers the workspace's chat can use, and the limits on their tools: mcp.list,
 // mcp.server.*, mcp.limit.set, and mcp.choice.set (concept/mcp-servers.md).
 import Type, { type Static } from "typebox";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import { inTurn } from "../in-turn.ts";
 import {

@@ -4,7 +4,8 @@
 import { personalMethods } from "../skills/personal.ts";
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import { skillHandoff } from "../skills/built-in.ts";
 import { canRun, readSkills, skillsFor } from "../skills/repo.ts";

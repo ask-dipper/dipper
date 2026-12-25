@@ -3,7 +3,8 @@
 // packages/agent/src/chat/conversation-commands.test.ts.
 import { expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
 import { memoryRoutines } from "../routines/store.ts";

@@ -1,5 +1,7 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
-import type { Command, Context, Envelope, Failure, Surface } from "./command.ts";
+import type { Command, Context } from "./command.ts";
+import type { Envelope, Failure } from "./kernel/command.ts";
+import type { Surface } from "./kernel/caller.ts";
 import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
 import { accessPersonInvite } from "./commands/access-invite.ts";

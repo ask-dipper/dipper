@@ -3,7 +3,8 @@
 // AbortSignal cancellation, and explicit Analysis labeling.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { Context, Envelope } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { LIMITS, type Limits } from "../sandbox/limits.ts";

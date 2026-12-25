@@ -1,24 +1,14 @@
 // Everything any command can reach, put together from what each area declares, and the command
 // machinery (kernel/) over it. An area's own code takes its narrower context and imports from kernel/.
 import type { CallContext } from "./kernel/caller.ts";
-export type { McpProfile, Surface } from "./kernel/caller.ts";
 import {
   defineCommand as define,
   type Command as CommandOver,
   type Commands as CommandsOver,
   type CommandSpec,
 } from "./kernel/command.ts";
-export {
-  checkedCall,
-  failure,
-  mayRun,
-  resultOf,
-  type Envelope,
-  type Failure,
-} from "./kernel/command.ts";
 import type { SendMail } from "./email.ts";
 import type { Caps } from "./usage/caps.ts";
-export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { InboxWriter } from "./inbox/inbox-writer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";

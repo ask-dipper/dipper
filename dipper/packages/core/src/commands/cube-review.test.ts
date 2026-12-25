@@ -3,7 +3,8 @@
 import { describe, expect, it } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { resultOf, type Context, type Envelope } from "../command.ts";
+import type { Context } from "../command.ts";
+import { resultOf, type Envelope } from "../kernel/command.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, BIG, repoWithModel, resetCube, reviewed } from "../test/metric-repo.ts";

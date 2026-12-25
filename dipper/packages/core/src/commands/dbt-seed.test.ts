@@ -3,7 +3,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import type { SeedDraftBody } from "../dbt/seed.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { runCommand } from "../registry.ts";

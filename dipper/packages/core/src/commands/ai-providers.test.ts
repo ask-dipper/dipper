@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
-import type { Surface } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { aiAdmin, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
 import { ACCESS, failed, logOf } from "./client-repo.ts";
 

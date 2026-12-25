@@ -5,7 +5,8 @@
 // (concept/data-stack.md#querying-the-warehouse).
 import Type, { type Static } from "typebox";
 import { NOTHING } from "../strict.ts";
-import { defineCommand, mayRun } from "../command.ts";
+import { defineCommand } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { tablesOf } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";

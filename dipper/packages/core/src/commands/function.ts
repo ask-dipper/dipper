@@ -1,7 +1,8 @@
 // function.list, function.get, and function.run (concept/functions.md): saved Python functions over
 // governed data. function.draft and function.remove are beside them (function-drafts.ts).
 import Type from "typebox";
-import { defineCommand, type Command, type Context, type Envelope } from "../command.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import {
   appFunctions,

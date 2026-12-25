@@ -1,7 +1,7 @@
 // Which commands each external MCP profile offers (concept/external-mcp.md#profiles). A command with
 // no `mcp` field reaches both profiles, so these lists make someone decide about each new one.
 import { expect, test } from "bun:test";
-import type { McpProfile } from "./command.ts";
+import type { McpProfile } from "./kernel/caller.ts";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 
