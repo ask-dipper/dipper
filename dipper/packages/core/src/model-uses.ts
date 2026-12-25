@@ -8,7 +8,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
-import { metricRefs } from "./home/references.ts";
+import { numbers } from "./home/references.ts";
 import { homeUses, type HomeUses } from "./home/desk-store.ts";
 import { Alert } from "./alerts/schema.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
@@ -199,7 +199,7 @@ async function inStores(context: Context, refs: Refs): Promise<string[]> {
     (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
   );
   const layouts = (await context.homeDesks?.all()) ?? [];
-  const using = layouts.filter(({ data }) => valueMatches(metricRefs(data.layout.items), refs));
+  const using = layouts.filter(({ data }) => valueMatches(numbers(data.layout.items), refs));
   return [...held, ...homesWords(homeUses(using))];
 }
 

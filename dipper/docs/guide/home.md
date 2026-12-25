@@ -40,7 +40,7 @@ the refresh button beside it when the workspace has a Home mirror.
 - Choose **Add** and type to search widgets, apps, metrics, charts and skills
   together. Press **Enter** to add the best match. Select an item to place it
   in an open spot or drag it where you want it. Under **Metrics**, a
-  **Live number** shows the value. A **Metric shortcut** opens the definition.
+  **Live number** shows the value, and its title opens the definition.
   Find **Recent apps** under **Widgets** to see apps and hubs you’ve opened
   lately.
 - A shortcut to an app or hub is a pin. You can also choose **Pin to Home**
@@ -134,7 +134,8 @@ team layout.
 ## Troubleshooting
 
 - **A metric is missing.** A live number needs a date for comparisons. Target
-  metrics can’t be live numbers either. You can still add a metric shortcut.
+  metrics can’t be live numbers either. Find them on the
+  [Metrics page](metrics.md).
 - **An item disappeared.** It may have been archived or your access may have
   changed. [Check your access](access.md) with an admin.
 - **You can’t save changes.** Without a database, Home shows available apps

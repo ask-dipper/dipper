@@ -1,7 +1,6 @@
 import type { HomeFolder, HomeShortcut, Look } from "@dipper/core/browser";
 import {
   ArrowUpRightIcon,
-  ChartLineIcon,
   FolderIcon,
   GlobeIcon,
   MessageCircleIcon,
@@ -22,8 +21,6 @@ function appearance(
   switch (kind) {
     case "chat":
       return { look: { color: "slate" }, Icon: MessageCircleIcon };
-    case "metric":
-      return { look: { color: "teal" }, Icon: ChartLineIcon };
     case "skill":
       return { look: { color: "honey" }, Icon: SparklesIcon };
     case "link":

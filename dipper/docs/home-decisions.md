@@ -43,7 +43,7 @@ confirmed on December 24.
 - Each copy of an app or hub can have its own Home name. The last copy keeps the original pin
   date. Unpin from a page or chat removes all copies. Moving between folders keeps the pin.
 - Writes use versions. A stale tab must read the latest layout before trying again.
-  A model rename updates all affected numbers and shortcuts in one change per layout.
+  A model rename updates all affected numbers in one change per layout.
   Its summary counts the team layout separately from personal ones.
   With no database, Home offers the app and hub catalog and configured numbers for browsing.
   Menus offer pinning only when the server can return the current pins.
@@ -64,7 +64,9 @@ confirmed on December 24.
   to the full page. A spreadsheet opens read-only on Home, with editing on its full page.
 - Add is one searchable list with a heading per kind. It offers no conversations, and that
   includes the Conversations widget. The starting layout still has one, so a person who removes
-  it gets it back from **Start over** or the CLI. A search drops matches far weaker than the best.
+  it gets it back from **Start over** or the CLI. It lists a metric only as a live number, whose
+  title opens the definition. Home has no metric shortcuts, and an upgrade took off saved ones.
+  A search drops matches far weaker than the best.
 - Links open in another tab and must use HTTPS without embedded credentials. A skill uses the
   same chat flow as search, including any required questions.
 

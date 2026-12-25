@@ -1,4 +1,4 @@
-import { canBeOnHome, type HomeWidget } from "@dipper/core/browser";
+import type { HomeWidget } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { DESK_CHAT, DESK_NOW, desktopApi } from "../../../../stories/sample-desktop.ts";
@@ -120,14 +120,9 @@ it("leaves out what needs the chat without it", async () => {
   expect(screen.queryByRole("option", { name: /Ask Dipper/ })).toBeNull();
 });
 
-it("lists live numbers before shortcuts to the same metrics", async () => {
-  const api = desktopApi();
-  const { metrics } = await api.listMetrics();
-  expect(metrics.some(canBeOnHome)).toBe(true);
-  const { panel } = await openAdd(api);
-  fireEvent.click(await panel.findByRole("option", { name: /more metrics/ }));
-  const kinds = panel
-    .getAllByRole("option", { name: /Live number|Metric shortcut/ })
-    .map((row) => row.textContent.includes("Live number"));
-  expect(kinds).toEqual(kinds.toSorted((a, b) => Number(b) - Number(a)));
+it("offers metrics as live numbers, without shortcuts to their definitions", async () => {
+  const { panel, type } = await openAdd(desktopApi());
+  await panel.findAllByRole("option", { name: /Live number/ });
+  type("metric shortcut");
+  expect(await panel.findByText("Nothing matches “metric shortcut”.")).toBeDefined();
 });

@@ -303,4 +303,18 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
     "CREATE INDEX IF NOT EXISTS inbox_trigger_order ON inbox_trigger(routine,position)",
   ],
+  // Home has no metric shortcuts. A folder that held nothing else goes with them.
+  [
+    `UPDATE home_desk SET version = version + 1, data = jsonb_set(data, '{layout,items}', (
+      SELECT coalesce(jsonb_agg(
+        CASE WHEN item->>'kind' = 'folder' THEN jsonb_set(item, '{inside}',
+          jsonb_path_query_array(item, '$.inside[*] ? (@.kind != "metric")')) ELSE item END
+        ORDER BY place), '[]'::jsonb)
+      FROM jsonb_array_elements(data->'layout'->'items') WITH ORDINALITY AS tile(item, place)
+      WHERE item->>'kind' <> 'metric' AND (item->>'kind' <> 'folder' OR item->'inside' = '[]'::jsonb
+        OR jsonb_path_exists(item, '$.inside[*] ? (@.kind != "metric")'))
+    ))
+    WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "metric")')
+      OR jsonb_path_exists(data, '$.layout.items[*].inside[*] ? (@.kind == "metric")')`,
+  ],
 ];

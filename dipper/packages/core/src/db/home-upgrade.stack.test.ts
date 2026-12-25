@@ -10,7 +10,12 @@ import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "./changes.ts";
 import { updateSchema } from "./tables.ts";
 
-const { connect, urlOf } = testDatabases("home_cli", "home_startup", "home_arranged");
+const { connect, urlOf } = testDatabases(
+  "home_cli",
+  "home_startup",
+  "home_arranged",
+  "home_shortcuts",
+);
 const beforeHome = CHANGES.findIndex((change) =>
   change.join(" ").includes("CREATE TABLE IF NOT EXISTS home_desk"),
 );
@@ -121,4 +126,45 @@ it("preserves arranged desktops and their versions when older choices still exis
   expect(await desks.get(STARTER)).toEqual(team);
   expect((await desks.get("maya"))?.data.pins).toHaveLength(1);
   expect(await desks.get("new")).toBeUndefined();
+});
+
+it("takes metric shortcuts off saved Homes, with the folders that held nothing else", async () => {
+  const sql = connect("home_shortcuts");
+  const removal = CHANGES.findIndex((change) => change.join(" ").includes(`@.kind == "metric"`));
+  await updateSchema(sql, CHANGES.slice(0, removal));
+  const spot = { x: 0, y: 0, w: 1, h: 1 };
+  const metric = { id: "count", kind: "metric", target: "orders.count" };
+  const app = { id: "sales", kind: "app", target: "weekly-sales" };
+  const folder = (id: string, inside: unknown[]) => ({
+    ...spot,
+    id,
+    kind: "folder",
+    name: id,
+    inside,
+  });
+  const note = { ...spot, id: "text", kind: "note", text: "metric" };
+  const number = { ...spot, id: "number-1", kind: "number", metric: "orders.count" };
+  const save = async (person: string, items: unknown[]) =>
+    sql.query("INSERT INTO home_desk (person,version,data) VALUES ($1,3,$2)", [
+      person,
+      { layout: { ...initialLayout([], []), items }, pins: [], chosen: false },
+    ]);
+  await save("sam", [
+    note,
+    { ...spot, ...metric },
+    folder("mixed", [metric, app]),
+    folder("figures", [metric]),
+    folder("empty", []),
+    number,
+  ]);
+  await save(STARTER, [{ ...spot, ...metric }]);
+  await save("maya", [note, folder("empty", [])]);
+  await updateSchema(sql);
+  const desks = sqlHomeDesks(sql);
+  const sam = await desks.get("sam");
+  expect(sam?.version).toBe(4);
+  const items: unknown = sam?.data.layout.items;
+  expect(items).toEqual([note, folder("mixed", [app]), folder("empty", []), number]);
+  expect(await desks.get(STARTER)).toMatchObject({ version: 4, data: { layout: { items: [] } } });
+  expect(await desks.get("maya")).toMatchObject({ version: 3 });
 });

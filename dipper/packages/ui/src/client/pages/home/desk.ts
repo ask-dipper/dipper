@@ -110,10 +110,7 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow">
   const skills = useLoad(chat === undefined ? undefined : api.listSkills);
   const surfaces = useSurfaces(chat, listOf(skills), toast);
   const read = useCallback(async () => (await api.listMetrics()).metrics, [api]);
-  const wantsMetrics =
-    surfaces.open?.kind === "add" ||
-    surfaces.open?.kind === "start" ||
-    icons(desktop.layout.items).some((each) => each.kind === "metric");
+  const wantsMetrics = surfaces.open?.kind === "add" || surfaces.open?.kind === "start";
   const metrics = useLoad(wantsMetrics ? read : undefined);
   const ticks = useRefreshes(5 * 60_000);
   const attention = useLoad(api.homeAttention, { again: ticks + numbers.revision });
@@ -160,13 +157,7 @@ function titleFrom(source: readonly { id: string; title: string }[], target: str
 function chatName(chat: PageChat | undefined, target: string): string {
   return chat?.conversations?.find((each) => each.id === target)?.title ?? "Conversation";
 }
-export function originalTitle(
-  { apps, hubs, metrics, chat }: Resources,
-  { kind, target }: Target,
-): string {
-  if (kind === "metric") {
-    return listOf(metrics).find((each) => each.name === target)?.title ?? target;
-  }
+export function originalTitle({ apps, hubs, chat }: Resources, { kind, target }: Target): string {
   if (kind === "link") {
     return URL.canParse(target) ? new URL(target).hostname : target;
   }

@@ -190,19 +190,19 @@ it("keeps only the new choices and lets just one of two simultaneous writers thr
   expect(JSON.stringify(mine)).toContain("orders.placed");
 });
 
-it("counts real metric references in folders and leaves notes alone", async () => {
-  const item = {
-    kind: "folder",
-    id: "metrics",
-    name: "Figures",
-    inside: [{ id: "old", kind: "metric", target: "orders.count" }],
-  };
-  const note = { id: "text", kind: "note", text: "orders.count" };
-  await edit([
-    { op: "add", item },
-    { op: "add", item: note },
-    { op: "remove", id: "number-1" },
-  ]);
+it("refuses a shortcut to a metric, alone or in a folder", async () => {
+  const item = { id: "count", kind: "metric", target: "orders.count" };
+  const folder = { id: "figures", kind: "folder", name: "Figures", inside: [item] };
+  for (const each of [item, folder]) {
+    expect(await edit([{ op: "add", item: each }])).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  }
+});
+
+it("counts the numbers on Home as uses of a metric and leaves notes alone", async () => {
+  await edit([{ op: "add", item: { id: "text", kind: "note", text: "orders.count" } }]);
   expect(await usesOf(as(sam), [], "orders.count")).toContain("one person's Home");
   await as(sam).homeDesks?.rename(new Map([["orders.count", "orders.placed"]]));
   expect(await usesOf(as(sam), [], "orders.count")).not.toContain("one person's Home");

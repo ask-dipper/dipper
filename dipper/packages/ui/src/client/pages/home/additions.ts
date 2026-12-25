@@ -73,27 +73,18 @@ function widgets(chat: boolean): Entry[] {
   ];
 }
 
-/** Live numbers not on Home yet, then a shortcut to each metric's definition. */
+/** Live numbers not on Home yet. */
 function metricEntries(metrics: readonly Metric[], chosen: ReadonlySet<string>): Entry[] {
-  return [
-    ...metrics
-      .filter((metric) => canBeOnHome(metric) && !chosen.has(metric.name))
-      .map(({ name, title, aliases }): Entry => ({
-        id: `number:${name}`,
-        title,
-        detail: "Live number",
-        aliases,
-        item: { kind: "number", metric: name },
-        Icon: ChartLineIcon,
-      })),
-    ...metrics.map(({ name, title, aliases }): Entry => ({
-      id: `metric:${name}`,
+  return metrics
+    .filter((metric) => canBeOnHome(metric) && !chosen.has(metric.name))
+    .map(({ name, title, aliases }) => ({
+      id: `number:${name}`,
       title,
-      detail: "Metric shortcut",
+      detail: "Live number",
       aliases,
-      item: { kind: "metric", target: name },
-    })),
-  ];
+      item: { kind: "number", metric: name },
+      Icon: ChartLineIcon,
+    }));
 }
 
 function entriesOf<T>(load: Load<T>, draw: (value: T) => Entry[]): Load<readonly Entry[]> {

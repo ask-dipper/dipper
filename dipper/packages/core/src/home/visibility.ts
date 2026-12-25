@@ -9,7 +9,7 @@ import { canBeOnHome } from "../metrics/result.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { homeTileAt } from "./grid.ts";
 import type { HomeEdit, HomeLayout, HomeShortcut, HomeTile, HomeWindow } from "./layout.ts";
-import { metricRefs, shortcuts } from "./references.ts";
+import { numbers, shortcuts } from "./references.ts";
 import { memberTitles } from "./widget-title.ts";
 import { widgetComponents } from "./widgets.ts";
 
@@ -17,7 +17,6 @@ interface Audience {
   readonly apps: Map<string, App>;
   readonly titles: ReadonlyMap<string, string>;
   readonly hubs: Set<string>;
-  readonly metrics: Set<string>;
   readonly numbers: Set<string>;
   readonly catalogUnavailable: boolean;
   readonly chats: Set<string>;
@@ -39,8 +38,6 @@ function available(access: Audience, item: HomeShortcut | HomeWindow): boolean {
       return access.apps.has(item.target);
     case "hub":
       return access.hubs.has(item.target);
-    case "metric":
-      return access.metrics.has(item.target);
     case "skill":
       return access.skills.has(item.target);
     case "chat":
@@ -76,7 +73,7 @@ export function visibleLayout(layout: HomeLayout, access: Audience): HomeLayout 
 }
 
 async function metricAccess(context: Context, items: HomeTile[]) {
-  const names = metricRefs(items);
+  const names = numbers(items);
   const meta =
     names.length === 0 && !items.some((each) => each.kind === "component")
       ? undefined
@@ -85,7 +82,6 @@ async function metricAccess(context: Context, items: HomeTile[]) {
   return {
     titles: memberTitles(meta),
     catalogUnavailable: names.length > 0 && meta === undefined,
-    metrics: new Set(metrics.filter((item) => item.unlisted !== true).map(({ name }) => name)),
     numbers: new Set(metrics.filter(canBeOnHome).map(({ name }) => name)),
   };
 }
@@ -136,8 +132,7 @@ export async function audience(
 export async function startingLayoutFor(context: Context, layout: HomeLayout): Promise<HomeLayout> {
   const access = await audience(context, layout);
   if (access.catalogUnavailable) {
-    const refs = new Set(metricRefs(layout.items));
-    return visibleLayout(layout, { ...access, numbers: refs, metrics: refs });
+    return visibleLayout(layout, { ...access, numbers: new Set(numbers(layout.items)) });
   }
   return visibleLayout(layout, access);
 }

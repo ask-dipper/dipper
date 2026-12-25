@@ -48,7 +48,6 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
   chat: "a conversation shortcut",
   skill: "a skill shortcut",
   link: "a link",
-  metric: "a metric shortcut",
   number: "a number",
   component: "an app widget",
   note: "a note",
