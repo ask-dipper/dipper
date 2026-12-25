@@ -4,14 +4,12 @@ The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws core as one box. This 
 [AGENTS.md](AGENTS.md) says where things are and how to add a command; this page shows the layers
 its folders form and how they lean on each other.
 
-Core is about 128,000 lines of TypeScript. The app file and operation schemas, and the portable
-query and calendar helpers they use, live in `@dipper/contracts`. A script measured the numbers
-below on 2026-12-25, leaving out `*.test.ts` files. They will drift, and the shape matters more than
-the exact counts.
+The app file and operation schemas, and the portable query and calendar helpers they use, live in
+`@dipper/contracts`.
 
 ## The intended shape
 
-Core reads as eleven layers. An area, which is a folder of `src/` or a file beside them, imports
+Core reads as layers. An area, which is a folder of `src/` or a file beside them, imports
 only from its own layer and the ones below it, and the areas in one layer form no loop.
 [layers.ts](layers.ts) lists every area in its layer, and `pnpm check:layers` holds the code to it.
 Two rules in `dependency-cruiser.config.js` work beside it: `commands-are-the-top-of-core` keeps
@@ -85,131 +83,6 @@ flowchart TB
 - **`command.ts` puts the whole `Context` over that machinery.** Any file may import its types,
   because `Context` still names every area. Running its code follows the layers.
 
-## What is in each box
-
-Each folder by layer, highest first, with its size in lines.
-
-```mermaid
-flowchart TB
-  subgraph entry["Entry 4.4k"]
-    direction LR
-    passes["passes 0.6k<br/>each scheduled pass,<br/>and who it runs as"]
-    test["test 2.6k<br/>fakes and helpers for tests"]
-    entryfiles["index, browser, context,<br/>stores and two more files<br/>1.2k together"]
-  end
-
-  subgraph cmds["Commands 21.7k"]
-    direction LR
-    commands["commands 21.0k<br/>157 files"]
-    registry["registry, usage-record<br/>0.7k together"]
-  end
-
-  subgraph whole["Whole workspace 1.0k"]
-    direction LR
-    tables["tables 0.5k<br/>the Postgres tables<br/>and their numbered changes"]
-    wholefiles["command, features, store-types,<br/>validate-repo<br/>0.6k together"]
-  end
-
-  subgraph edits["Model edits 11.3k"]
-    direction LR
-    cubes["cubes 8.4k<br/>plan a cube edit"]
-    metrics["metrics 1.7k<br/>plan a metric edit"]
-    dimensions["dimensions 0.6k"]
-    uses["model-uses, model-rename<br/>0.6k together"]
-  end
-
-  subgraph assistant["Assistant 16.3k"]
-    direction LR
-    routines["routines 2.7k"]
-    mcp["mcp 2.6k<br/>MCP servers the chat uses"]
-    inbox["inbox 1.3k<br/>notices, approvals, receipts"]
-    home["home 2.4k<br/>pins, tiles, mirror"]
-    alerts["alerts 1.5k"]
-    chat["chat 1.3k<br/>attachments, mentions"]
-    lineage["lineage 1.2k<br/>source to app graph"]
-    settings["settings 1.2k<br/>changes to the workspace's settings"]
-    small["feedback, hosts, github,<br/>auto-allow, chat-steps<br/>0.8k together"]
-  end
-
-  subgraph apps["Apps 27.0k"]
-    direction LR
-    appfiles["apps 22.5k<br/>the app file, its draft, ops,<br/>layout, render, export"]
-    functions["functions 1.2k<br/>saved Python functions"]
-    skills["skills 1.1k<br/>built-in, brand and personal"]
-    hubs["hubs 1.0k"]
-    theme["theme 0.6k"]
-    library["library 0.5k<br/>sharing, and search by name"]
-    guide["guide 0.2k"]
-  end
-
-  subgraph client["Client settings 2.9k"]
-    direction LR
-    ai["ai 2.4k<br/>providers, models, keys"]
-    config["client-config 0.3k<br/>reads and edits<br/>dipper.config.yaml"]
-    calls["ai-calls 0.1k<br/>metered model calls<br/>outside a conversation"]
-  end
-
-  subgraph loading["Loading 18.5k"]
-    direction LR
-    loads["loads 5.4k<br/>load, history, drop<br/>and check ports"]
-    dbt["dbt 5.1k<br/>dbt drafts and checks"]
-    dagster["dagster 4.0k<br/>Dagster adapters"]
-    sources["sources 2.7k<br/>a source's tables and keys"]
-    pipes["pipes 1.3k<br/>custom API loaders"]
-  end
-
-  subgraph data["Data 13.4k"]
-    direction LR
-    model["model 5.0k<br/>the Cube model's files,<br/>shared by every edit"]
-    cubeq["cube 2.8k<br/>Cube's client and queries"]
-    warehouse["warehouse 1.4k<br/>a developer's SELECT"]
-    derived["derived 1.1k<br/>SQL over rows in DuckDB"]
-    marts["marts 0.9k<br/>dbt marts as YAML says"]
-    query["query 0.9k<br/>query.run and coverage"]
-    sandbox["sandbox 0.6k<br/>one container per run"]
-    words["events, terms, geo,<br/>repo-validation<br/>0.7k together"]
-  end
-
-  subgraph found["Foundations 8.8k"]
-    direction LR
-    access["access 1.6k<br/>people, groups, roles"]
-    repo["repo 1.6k<br/>git, the repo lock, files"]
-    usage["usage 1.3k<br/>events, caps, ledger"]
-    schedule["schedule 1.0k<br/>cron, leases, pass names"]
-    toolkit["toolkit 0.9k<br/>Dipper Connectors' contract<br/>and release pin"]
-    drafts["drafts 0.9k<br/>versioned draft stores"]
-    web["web 0.5k<br/>the page reader"]
-    kernel["kernel 1.5k<br/>work that waits, who agreed,<br/>and how it ended"]
-    machinery["calls 0.3k<br/>the command machinery"]
-    db["db 0.2k<br/>Postgres and DuckDB"]
-    foundfiles["typesafe, surface, asks,<br/>email, brand-context<br/>0.5k together"]
-  end
-
-  subgraph base["Base 2.7k"]
-    direction LR
-    native["native 0.4k<br/>the optional Rust library"]
-    leaf["dates, schema, privacy<br/>0.6k together"]
-    basefiles["config, errors, gate, json<br/>and 14 more files<br/>1.7k together"]
-  end
-
-  entry --> cmds --> whole --> edits --> assistant --> apps --> client --> loading --> data
-  data --> found --> base
-
-  classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
-  classDef cmd fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
-  classDef base fill:#fff7e6,stroke:#d4a017,color:#3d2c00
-  class passes,test,entryfiles top
-  class commands,registry,tables,wholefiles cmd
-  class cubes,metrics,dimensions,uses work
-  class routines,mcp,inbox,home,alerts,chat,lineage,settings,small work
-  class appfiles,functions,skills,hubs,theme,library,guide work
-  class ai,config,calls,loads,dbt,dagster,sources,pipes work
-  class model,cubeq,warehouse,derived,marts,query,sandbox,words work
-  class access,repo,usage,schedule,toolkit,drafts,web,kernel,machinery,db,foundfiles base
-  class native,leaf,basefiles base
-```
-
 `geo/` holds the place cubes a new client starts with. The app runtime owns permissions, query
 execution, and draft persistence, and reads and writes the app contract through `@dipper/contracts`.
 
@@ -217,31 +90,11 @@ execution, and draft persistence, and reads and writes the app contract through 
 `model` holds what every edit shares, low enough for apps and Home to read it. The other three each
 plan one kind of edit, high enough to look for what uses a member before they change it.
 
-## How the boxes actually lean
-
-Each row is a layer and each column a layer it imports from, both lowest first. A number counts
-imports of a file in another area, once for each file that imports it.
-
-| From            | Base | Found. | Data | Load. | Client | Apps | Assist. | Edits | Whole | Cmds | Entry |
-| --------------- | ---: | -----: | ---: | ----: | -----: | ---: | ------: | ----: | ----: | ---: | ----: |
-| Base            |   12 |        |      |       |        |      |         |       |       |      |       |
-| Foundations     |   48 |     24 |      |       |        |      |         |       |       |      |       |
-| Data            |   79 |     41 |   73 |       |        |      |         |       |       |      |       |
-| Loading         |   88 |    119 |   43 |   119 |        |      |         |       |       |      |       |
-| Client settings |   31 |     14 |    3 |       |      7 |      |         |       |       |      |       |
-| Apps            |  170 |    101 |   84 |     1 |      7 |   29 |         |       |       |      |       |
-| Assistant       |   87 |     78 |   57 |    18 |     29 |   26 |      19 |       |       |      |       |
-| Model edits     |   57 |     49 |  257 |       |        |    2 |       3 |    38 |       |      |       |
-| Whole workspace |    5 |     21 |   12 |     1 |      4 |   15 |      22 |     1 |     4 |      |       |
-| Commands        |  201 |    226 |  142 |   203 |     29 |  181 |      83 |    84 |   149 |  132 |       |
-| Entry           |   32 |     86 |   31 |    50 |     27 |   78 |      95 |    11 |    21 |   19 |     8 |
-
-What this says:
+## How the layers lean on each other
 
 - **Nothing points up**, and `layers.ts` lists no exceptions.
-- **The `Context` type still ties the lower layers to the rest.** The table leaves out 197 imports of
-  `command.ts`'s types from the layers below it, most of them in Apps, Loading, Model edits, and
-  Assistant. A function that takes the whole `Context` names every area, whatever it uses.
+- **The `Context` type still ties the lower layers to the rest.** The layers below
+  `command.ts` still import its types, most often in Apps, Loading, Model edits, and Assistant. A function that takes the whole `Context` names every area, whatever it uses.
 - **Some of the weight is real coupling in the product.** Model edits lean hardest on Data, where
   the model's files are. They also reach apps, alerts, and Home, through `model-uses.ts`, since a
   metric is shown there. Sources read dbt, since a source is turned off only once no dbt model reads it.

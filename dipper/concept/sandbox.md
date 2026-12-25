@@ -1,6 +1,6 @@
 # Sandbox and code
 
-Being built. Agents run scripts that read and edit drafts, in the chat and over the external MCP, and the chat asks once for the changes a script lists. A pipe's draft can hold Python (phases 3 to 5, and 7). [Custom components](custom-components.md) are separate: their code runs in the browser, not here.
+Agents run scripts that read and edit drafts, in the chat and over the external MCP, and the chat asks once for the changes a script lists. A pipe's draft can hold Python too. [Custom components](custom-components.md) are separate: their code runs in the browser, not here.
 
 Some work has no command to do it, or needs more than one command at a time: a forecast over a query's rows, the same tile made twelve times, or a loader for a tool no pipe covers. The sandbox runs code for that. It sits on top of commands and never goes around them, so Dipper keeps one way to change a workspace.
 
@@ -46,16 +46,6 @@ The sandbox runs code an AI model wrote, possibly after reading text someone out
 - **Taking turns.** Scripts that call commands wait in one line, and code that calls none, such as most functions, in another, so a script never waits for the place it holds itself. In each line the server runs only as many containers at a time as its processors and memory allow, and one for each person. The next free place goes to someone else who is waiting before the same person again. A run that waits 2 minutes without a turn, or finds its line full, is refused and says Dipper is busy.
 - **What a run costs.** Compute only: a container for up to 2 minutes, 60 seconds of its own and at most 60 more waiting for commands it called. The AI model's tokens for writing the script and the queries the script runs are counted as they are today ([AI models and usage](models-and-usage.md)). Runs don't count against the monthly caps; each run's time is recorded with its usage event, so a cap can come later if runs prove costly.
 - **Who.** Anyone who can chat or connect over MCP. A code run is one `code.run` or `code.read` call: the agent writes a script and it runs once. A run can do only what the person can, and each command it calls checks its own role.
-
-## Phases
-
-1. **Secrets and presets.** Built. The key form, and adding a preset from Dipper's standard library from the chat ([connectors](connectors.md#adding-an-api-source)). No sandbox yet.
-2. **Custom pipes from a REST API.** Built. A loader drafted as dlt's REST API settings, checked by a job in Dipper Connectors that loads a sample into a scratch schema, kept in the client repo, and published by a developer or the support account.
-3. **The sandbox for analysis.** Built. `code.run` with read commands only.
-4. **Python resources for custom pipes.** Built. For APIs the REST API settings can't describe, written in the draft and tried here offline with `source.pipe.test` ([connectors](connectors.md#the-draft)).
-5. **Scripts that edit drafts.** Built. Draft-edit commands open to runs, and one question for a batch of writes.
-6. **Custom components.** Built apart from the sandbox: their code runs in the browser ([custom components](custom-components.md)).
-7. **Scripts by default, and over MCP.** Built. The chat chains commands in scripts, shown queries stay governed, and the external MCP's run tools take scripts.
 
 ## Open questions
 

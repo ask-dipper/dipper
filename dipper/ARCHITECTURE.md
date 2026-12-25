@@ -36,11 +36,11 @@ flowchart TB
     gate["What the surface allows, role and account flags,<br/>input schema, personal data masked, usage recorded"]
     subgraph work["The work: one folder per thing"]
       direction LR
-      wquery["Ask<br/>query, datasets,<br/>stats, discover"]
+      wquery["Ask<br/>query, datasets,<br/>functions, discover"]
       wapps["Show<br/>apps, hubs, home,<br/>themes, exports"]
       wmodel["Define<br/>metrics, cubes,<br/>dimensions, dbt"]
       wdata["Load<br/>sources, pipes,<br/>loads, runs"]
-      wpeople["Govern<br/>access, alerts, routines,<br/>skills, usage"]
+      wpeople["Govern<br/>access, alerts, routines,<br/>inbox, skills, usage"]
     end
     drafts[["Drafts<br/>every change waits here until published"]]
   end
@@ -53,7 +53,7 @@ flowchart TB
     cube["Cube<br/>metrics and joins"]
     dagster["Dagster<br/>runs Dipper Connectors' jobs"]
     box["Sandbox container<br/><i>packages/data-core</i><br/>Python, no network"]
-    pg[("Postgres<br/>sign-ins, usage, alerts,<br/>routines, pins, feedback")]
+    pg[("Postgres<br/>sign-ins, usage, Home, alerts,<br/>routines, inbox, work")]
   end
 
   wh[("Warehouse<br/>DuckLake, MotherDuck<br/>or Snowflake")]
@@ -227,6 +227,8 @@ flowchart LR
 
 An app's draft changes through one command, `app.edit`. Every other kind of draft shares one set:
 `draft.get`, `draft.check`, `draft.preview`, `draft.publish`, and `draft.discard`.
+Each draft is a file with a version ([store.ts](packages/core/src/drafts/store.ts)). The
+[spec](concept/edit-lifecycle.md) keeps app drafts in a Pi Durable document, which isn't built.
 
 ## Data, from a tool to a chart
 
@@ -306,16 +308,20 @@ own timer in the same process.
 ```mermaid
 flowchart LR
   clock(["A timer in the web server"]) --> alerts["Alerts<br/>a person's scheduled checks"]
-  clock --> routines["Routines<br/>a person's scheduled prompts"]
+  clock --> routines["Routines<br/>a person's scheduled work"]
+  clock --> summaries["Dynamic summaries<br/>written again when due"]
+  clock --> work["Work that waits<br/>changes, retries, needs someone"]
   clock --> trim["Reporting builds<br/>after a history trim"]
   clock --> rollup["Nightly usage rollup"]
+  clock --> retention["Retention<br/>old runs deleted"]
   clock --> mirror["Home's mirror<br/>fresh tiles for the home page"]
   clock --> followed["Followed runs<br/>read every 15 seconds"]
-  routines --> agent["Chat agent"]
+  routines -- a prompt or skill --> agent["Chat agent"]
+  summaries --> agent
   followed --> agent
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  class alerts,routines,trim,rollup,mirror,followed,agent way
+  class alerts,routines,summaries,work,trim,rollup,retention,mirror,followed,agent way
 ```
 
 ## What keeps it honest
@@ -337,50 +343,6 @@ flowchart LR
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class hook,prepush,ci,nightly,stable,release,kinds,real,answers work
 ```
-
-## What the maps show
-
-Observations from drawing these pages on 2026-12-05. The sizes below were measured again on
-2026-12-20. Each package page has the measured details.
-
-```mermaid
-flowchart TB
-  subgraph holds["What holds"]
-    direction LR
-    h1["Shared command registry<br/>every surface calls into registry.ts"]
-    h2["Acyclic package imports<br/>charts and contracts have no Dipper dependencies"]
-    h3["A real seam<br/>loads/ ports, dagster/ adapters, a fake"]
-  end
-
-  subgraph boundaries["Where coordination lives"]
-    direction LR
-    core["core<br/>model/change-repo.ts checks model views"]
-    ui["ui<br/>routes.tsx composes pages and shell"]
-    agent["agent<br/>chat/ assembles history and events"]
-  end
-
-  core --> repo["repo/ writes files and commits"]
-  ui --> primitives["navigation/ and data/ hold shared contracts"]
-  agent --> storage["conversations/ stores entries"]
-```
-
-- Every surface reaches commands through the registry. Core reads reusable app definitions
-  from `@dipper/contracts`, and the browser uses chart primitives from `@dipper/charts`.
-- Core's folders import one way, in [layers](packages/core/ARCHITECTURE.md#the-intended-shape) that
-  `pnpm check:layers` enforces. The agent's folders have no cycles either.
-  The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
-  catches file-level cycles.
-- **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
-  original audit, and are now about 98,000 and 92,000. The shared packages hold about 6,000 lines
-  of chart primitives and 7,800 lines of app and dataset contracts. The CLI and the MCP server are
-  about 1,000 each.
-- **The web server does a lot in one process.** It serves the browser's commands, the chat agent,
-  the `/mcp` endpoint, sign-in, and every timer. That fits one stack per client, and it is the
-  piece whose failure takes the most down with it.
-- **One spec gap.** [The edit lifecycle](concept/edit-lifecycle.md) keeps app drafts in a Pi
-  Durable document. Today a file per draft stands in for that (`packages/core/src/drafts/store.ts`).
-- **The docs are accurate.** Every `AGENTS.md` and spec page checked while drawing these matched
-  the code, which is why the maps took minutes, not days.
 
 ## Where to start reading
 
