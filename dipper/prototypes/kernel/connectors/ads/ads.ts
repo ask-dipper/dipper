@@ -1,32 +1,25 @@
-// Campaigns, from wherever ads are bought. People change budgets there too, so nothing here is Dipper's.
+// Campaigns, from wherever ads are bought. People change them there too, so nothing here is Dipper's.
 import Type, { type Static } from "typebox";
-import type { Task } from "../../kernel/types.ts";
 
-export const Campaign = Type.Object({
-  id: Type.String(),
-  name: Type.String(),
-  budget: Type.Number({ description: "Dollars a day" }),
-  spent_7_days: Type.Number(),
-  sales_7_days: Type.Number({ description: "Sales the ad platform says it brought" }),
-  out_by: Type.Union([Type.Number(), Type.Null()], { description: "The hour its budget usually runs out, or null" }),
+export const Setting = Type.Object({
+  budget: Type.Number({ minimum: 0, description: "Dollars a day" }),
+  off: Type.Array(Type.String(), { description: "Regions where it doesn't run" }),
 });
-export type Campaign = Static<typeof Campaign>;
-export interface Day { readonly day: string; readonly campaign: string; readonly spent: number; readonly sales: number }
+export type Setting = Static<typeof Setting>;
+export interface Campaign {
+  readonly id: string;
+  readonly name: string;
+  /** Null when nobody sets one, such as a commission on sales. */
+  readonly setting: Setting | null;
+  /** Sales the platform takes credit for. Null when it doesn't say, which is not the same as none. */
+  readonly claimed_7_days: number | null;
+}
+export interface Spent { readonly day: string; readonly region: string; readonly campaign: string; readonly spent: number }
 
 export interface Ads {
   readonly campaigns: () => Promise<readonly Campaign[]>;
-  /** Spend and sales of every campaign for each whole day from the first up to, not including, the last. */
-  readonly days: (from: Date, to: Date) => Promise<readonly Day[]>;
-  /** Setting the same budget twice is setting it once. Throws Refused when the platform says no. */
-  readonly setBudget: (campaign: string, dollars: number) => Promise<void>;
+  /** What each campaign spent in each region, for each whole day from the first up to, not including, the last. */
+  readonly spent: (from: Date, to: Date) => Promise<readonly Spent[]>;
+  /** Budget and regions change together. The same one twice is once. Throws Refused when the platform says no. */
+  readonly set: (campaign: string, setting: Setting) => Promise<void>;
 }
-
-export const readAds = (ads: Ads): Task => ({
-  name: "ads.read",
-  about: "Reads each campaign's budget, spend and sales",
-  input: Type.Object({}),
-  output: Type.Object({ rows: Type.Array(Campaign) }),
-  changes: false,
-  needs: "ads.read",
-  run: async () => ({ result: { rows: await ads.campaigns() } }),
-});

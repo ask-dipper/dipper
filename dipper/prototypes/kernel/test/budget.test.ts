@@ -1,299 +1,299 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DAY, FAY, LINES, MAX, submit, world, type World } from "../business/budget/world.ts";
-import { judge } from "../business/budget/judge.ts";
-import type { Move } from "../business/budget/moves.ts";
+import type { Setting } from "../connectors/ads/ads.ts";
+import type { Line } from "../connectors/ads/fake.ts";
 import { fakeAds } from "../connectors/ads/fake.ts";
+import { fakeSales } from "../connectors/sales/fake.ts";
+import type { Change } from "../business/budget/changes.ts";
+import { BEFORE, HISTORY, LENGTH, measure, needed, plan } from "../business/budget/measure.ts";
+import type { Answer } from "../business/budget/tests.ts";
+import { DAY, FAY, LINES, MAX, REGIONS, world, type World } from "../business/budget/world.ts";
+import type { Static } from "typebox";
 import { folder } from "../kernel/db.ts";
-import { answer, happened, questions, retry, settle, start, step } from "../kernel/kernel.ts";
+import { answer, questions, retry, settle, start, step } from "../kernel/kernel.ts";
 import { runOf, thing, things } from "../kernel/store.ts";
 import { Refused, type Caller, type Run } from "../kernel/types.ts";
-import { read } from "./kit.ts";
 
-const BIG = "Old video to Gift guide 2026-03-09";
-const SMALL = "Retargeting to Hoodies 2026-03-09";
-const watch = async (k: World, caller: Caller = MAX): Promise<void> => {
-  await start(k, caller, { task: "workflow.run", input: { name: "watch-ads", input: { at: k.now().toISOString() } } });
+const FIRST = "New customers 2026-03-09";
+/** Only our own name, which brings next to nothing. */
+const BRAND = LINES.filter(({ id }) => id.startsWith("brand"));
+const NAME = "Our own name 2026-03-09";
+
+const flow = async (k: World, name: string, input: object = {}, caller: Caller = MAX): Promise<Run | undefined> => {
+  const id = await start(k, caller, { task: "workflow.run", input: { name, input } });
   await settle(k);
+  return runOf(k.db, id);
 };
-const reply = async (k: World, who: Caller, yes: boolean, over: { always?: boolean } = {}): Promise<void> => {
+const watch = async (k: World): Promise<void> => { assert.equal((await flow(k, "watch-ads"))?.state, "done"); };
+const reply = async (k: World, who: Caller, yes: boolean): Promise<void> => {
   const [run] = await questions(k, who.person);
-  await answer(k, who, run?.id ?? "", { yes, seen: run?.question?.seen ?? "", ...over });
+  await answer(k, who, run?.id ?? "", { yes, seen: run?.question?.seen ?? "" });
 };
 const yes = async (k: World, who = MAX): Promise<void> => { await reply(k, who, true); await settle(k); };
 const days = async (k: World, count: number): Promise<void> => {
   for (let day = 0; day < count; day += 1) { k.pass(DAY); await settle(k); }
 };
-const makes = async (k: World): Promise<Run[]> =>
-  (await k.db.query("SELECT * FROM run WHERE task = 'budget.move' ORDER BY seq")) as unknown as Run[];
-const total = (k: World): number => LINES.reduce((all, { id }) => all + k.ads.budget(id), 0);
-const TOTAL = LINES.reduce((all, { budget }) => all + budget, 0);
-const outcome = async (k: World, name: string): Promise<string> => ((await thing(k.db, "move-outcome", name))?.body as { verdict: string }).verdict;
-/** A move someone drafts by hand. */
-async function drafted(k: World, name: string, from: string, to: string, amount: number): Promise<void> {
-  const all = await k.ads.campaigns();
-  const side = (id: string, by: number): Move["from"] => {
-    const { name: title = "", budget = 0 } = all.find((each) => each.id === id) ?? {};
-    return { id, name: title, was: budget, to: budget + by };
-  };
-  const body: Move = { from: side(from, -amount), to: side(to, amount), amount, suggested: amount, why: "", note: "", undoes: null, at: k.now().toISOString() };
-  await start(k, MAX, { task: "move.draft", input: { moves: [{ name, body }] } });
+const seconds = async (k: World, count: number): Promise<void> => {
+  for (let second = 0; second < count; second += 1) { k.pass(1000); await settle(k); }
+};
+const found = async (k: World, name: string): Promise<Static<typeof Answer> | undefined> => (await thing(k.db, "ad-answer", name))?.body as Static<typeof Answer> | undefined;
+const all = (k: World, lines: readonly Line[] = LINES): Setting[] => lines.map(({ id }) => k.ads.now(id));
+const lastRun = async (k: World, task: string): Promise<Run | undefined> =>
+  (await k.db.query("SELECT * FROM run WHERE task = $1 ORDER BY seq DESC LIMIT 1", [task]))[0] as unknown as Run | undefined;
+const whys = async (k: World): Promise<string> => {
+  const id = await start(k, MAX, { task: "test.suggest", input: {} });
   await settle(k);
-}
-const moveNow = async (k: World, name: string, from: string, to: string, amount: number): Promise<string> => {
-  await drafted(k, name, from, to, amount);
-  const id = await submit(k, MAX, name, 1);
-  await settle(k);
-  return id;
+  return ((await runOf(k.db, id))?.result as { why: string[] }).why.join("\n");
 };
 
-test("the whole loop: a small one goes, a big one is asked, both are judged, and the harmful one is put back", async () => {
-  const k = await world(folder(), { market: (day) => (day >= 1 ? 1.3 : 1) });
-  await watch(k);
-  assert.deepEqual([k.ads.budget("hoodies"), k.ads.budget("gifts")], [1200, 2500]);
-  assert.match((await questions(k, "max"))[0]?.question?.words ?? "", /Move \$500 a day from Old video/);
-  await yes(k);
-  assert.equal(k.ads.budget("gifts"), 3000);
-  await days(k, 8);
-  // Everything sold 30% more that week. That alone made neither of them good.
-  assert.deepEqual([await outcome(k, SMALL), await outcome(k, BIG)], ["helped", "hurt"]);
-  assert.match((await questions(k, "max"))[0]?.question?.words ?? "", /Put back \$500 a day from Gift guide to Old video/);
-  await yes(k);
-  assert.deepEqual([k.ads.budget("video"), k.ads.budget("gifts"), total(k)], [3000, 2500, TOTAL]);
-  await days(k, 8);
-  await watch(k); // The undo has settled. The same bad idea looks good again, and isn't brought up.
-  assert.ok(!(await things(k.db, "move")).some(({ name }) => name.startsWith("Old video to Gift guide") && name !== BIG));
-});
-
-test("the morning's work ends while its moves live on, so the next morning is not held up", async () => {
+test("the whole loop: ads the platform hardly credits are found to be worth it, and left alone", async () => {
   const k = await world(folder());
-  await start(k, { person: "max", via: "clock" }, { id: "daily", task: "routine.run", input: { name: "watch-ads" }, origin: "routine:watch-ads" });
-  await settle(k);
-  k.pass(1000);
-  await settle(k);
-  await days(k, 3);
-  const mornings = (await k.db.query("SELECT state FROM run WHERE parent = 'daily' AND step LIKE 'at %'")).map((row) => row["state"]);
-  assert.deepEqual(mornings, ["done", "done", "done", "done"]);
-  const move = await read(k, `move ${SMALL} v1`);
-  assert.deepEqual([move.state, move.parent, move.person, move.via, move.origin], ["waiting", null, "max", "clock", "routine:watch-ads"]);
+  const before = all(k);
+  await watch(k);
+  const words = (await questions(k, "max"))[0]?.question?.words ?? "";
+  assert.match(words, /Turn off New customers ads in .* for 22 days/);
+  assert.match(words, /platforms say each dollar brings \$1\.\d\d/); // By that, the old loop would have taken their money.
+  await yes(k);
+  // Off there, with the budget down by as much, or the platform would spend it on the regions we compare with.
+  const now = k.ads.now("prospect");
+  assert.ok(now.off.length > 0 && now.budget < 5700 && now.budget > 5000);
+  await days(k, LENGTH);
+  assert.deepEqual(all(k), before);
+  const { verdict, low, high } = (await found(k, FIRST)) ?? {};
+  assert.equal(verdict, "worth it");
+  assert.ok(Number(low) < 4.5 && Number(high) > 4.5, `${String(low)} to ${String(high)}`);
+  assert.equal((await questions(k, "max")).length, 0);
 });
 
-test("a question about today's budget lapses in a day, and tomorrow's has tomorrow's numbers", async () => {
-  const k = await world(folder());
+test("ads the platform praises are found to bring little, and only then is a cut asked, and it can be undone", async () => {
+  // A big sale runs through the middle of it. That alone makes nothing good or bad.
+  const k = await world(folder(), { lines: BRAND, market: (day) => (day >= 12 && day < 16 ? 6 : 1) });
   await watch(k);
-  k.pass(DAY);
+  await yes(k);
+  await days(k, LENGTH);
+  const { verdict, high } = (await found(k, NAME)) ?? {};
+  assert.equal(verdict, "not worth it");
+  assert.ok(Number(high) < 2);
+  assert.match(k.mail.at(-1)?.body ?? "", /The ad platforms claimed \$1\d\.\d\d\. That is less than the \$2\.00/);
+  assert.match((await questions(k, "max"))[0]?.question?.words ?? "", /Halve the budget of Our own name ads/);
+  await yes(k);
+  assert.deepEqual([k.ads.now("brand").budget, k.ads.now("brand-shop").budget], [2500, 1250]);
+  k.ads.byHand("brand", { budget: 3000 });
+  await start(k, MAX, { task: "workflow.run", input: { name: "undo-cut", input: { change: `Cut after ${NAME}`, why: "Max changed their mind." } } });
   await settle(k);
-  await watch(k);
-  const open = await questions(k, "max");
-  assert.equal(open.length, 1);
-  assert.equal((await makes(k)).filter(({ state }) => state === "stopped").length, 1);
+  await yes(k);
+  assert.deepEqual([k.ads.now("brand").budget, k.ads.now("brand-shop").budget], [5500, 2500]); // What was added by hand is kept.
 });
 
-test("a no is remembered for two weeks, and a question nobody saw is not a no", async () => {
+test("it says why it leaves the others alone, and never takes a missing number for zero", async () => {
   const k = await world(folder());
   await watch(k);
   await reply(k, MAX, false);
   await settle(k);
-  assert.equal((await makes(k)).find(({ state }) => state === "stopped")?.no, "max");
-  await days(k, 2);
+  const why = await whys(k);
+  assert.match(why, /New customers: turned down/);
+  assert.match(why, /Nobody has said what Something new is for/);
+  assert.match(why, /Partners has no budget to change/);
+  await start(k, MAX, { task: "workflow.run", input: { name: "watch-ads", input: {} } });
+  await settle(k);
+  assert.match((await questions(k, "max"))[0]?.question?.words ?? "", /Turn off Our own name/); // Next in line.
+  await reply(k, MAX, false);
+  await settle(k);
+  assert.match(await whys(k), /Getting known: \$\d+ a day is too little for its effect to stand out .* It takes about \$[\d,]+, so/);
+  const silent = await world(folder(), { lines: LINES.map((each) => ({ ...each, claims: null })) });
+  await watch(silent);
+  assert.match((await questions(silent, "max"))[0]?.question?.words ?? "", /don't say what all of these bring/);
+});
+
+test("one test at a time, with a clean month between them, and an answer holds for months", async () => {
+  const k = await world(folder());
   await watch(k);
-  assert.equal((await questions(k, "max")).filter(({ question }) => question?.words.includes("Gift guide")).length, 0);
-  k.pass(13 * DAY);
+  await yes(k);
+  await days(k, 7);
+  assert.match(await whys(k), /New customers 2026-03-09 is still running/);
+  await days(k, LENGTH);
+  assert.match(await whys(k), /needs 28 ordinary days after it. The next one can start 2026-05-06/);
+  k.pass(30 * DAY);
+  await settle(k);
+  const why = await whys(k);
+  assert.match(why, /New customers: worth it, found 2026-03-31/);
+});
+
+test("a question about a test lapses in a week, and that is not a no", async () => {
+  const k = await world(folder());
+  await watch(k);
+  k.pass(7 * DAY);
   await settle(k);
   await watch(k);
-  assert.ok((await things(k.db, "move")).filter(({ name }) => name.startsWith("Old video to Gift guide")).length === 2);
+  const open = await questions(k, "max");
+  assert.deepEqual([open.length, /New customers/.test(open[0]?.question?.words ?? "")], [1, true]);
 });
 
-test("a budget changed by hand while it waits stops it before anything is touched", async () => {
+test("a test can be stopped at any time without asking, which gives no answer and leaves the ads as they were", async () => {
   const k = await world(folder());
+  const before = all(k);
   await watch(k);
-  k.ads.byHand("gifts", 2600);
-  const before = k.ads.sets.length;
+  assert.match((await flow(k, "stop-test", { test: FIRST }))?.error ?? "", /There is no New customers/);
   await yes(k);
-  assert.match(k.mail.at(-1)?.body ?? "", /Someone set Gift guide to \$2,600/);
-  assert.equal(k.ads.sets.length, before);
+  await days(k, 5);
+  k.ads.byHand("similar", { budget: 4000 }); // Someone raises one meanwhile. That is kept.
+  await flow(k, "stop-test", { test: FIRST }, { person: "max", via: "agent" });
+  assert.deepEqual(k.ads.now("prospect"), before[0]);
+  assert.deepEqual(k.ads.now("similar").off, []);
+  assert.ok(k.ads.now("similar").budget > 4200);
+  const sets = k.ads.sets.length;
+  await days(k, LENGTH);
+  assert.equal((await found(k, FIRST))?.verdict, "stopped");
+  assert.equal(k.ads.sets.length, sets);
+  assert.match((await flow(k, "stop-test", { test: FIRST }))?.error ?? "", /already done/);
 });
 
-test("when the second half is refused, the first is put back and it counts as not done", async () => {
+test("ending a test needs no yes, but only ever undoes what that test did", async () => {
   const k = await world(folder());
-  k.ads.before = (id) => { if (id === "gifts") throw new Refused("This campaign is locked."); };
   await watch(k);
   await yes(k);
-  const run = (await makes(k)).at(-1);
-  assert.equal(run?.state, "failed");
-  assert.match(run?.error ?? "", /couldn't be raised: This campaign is locked. So Old video is back at \$3,000/);
-  assert.equal(total(k), TOTAL);
+  // An agent can't dress another change up as the end of a test: every other change is asked.
+  const change: Change = { name: `End ${FIRST}`, job: "New customers", title: "The test is over.", why: "", sets: [{ id: "video", name: "Videos", was: { budget: 900, off: [] }, to: { budget: 90_000, off: [] } }] };
+  await start(k, { person: "max", via: "agent" }, { task: "ads.change", input: change });
+  await settle(k);
+  assert.equal(k.ads.now("video").budget, 900);
+  assert.match((await questions(k, "fay"))[0]?.question?.words ?? "", /Videos: \$900 a day → \$90,000 a day/);
+});
+
+test("a campaign changed by hand while it waits stops all of it before anything is touched", async () => {
+  const k = await world(folder());
+  await watch(k);
+  k.ads.byHand("similar", { budget: 2600 });
+  await yes(k);
+  assert.match(k.mail.at(-1)?.body ?? "", /Someone changed Similar people in the meantime. Look at it again. Nothing is changed/);
+  assert.deepEqual([k.ads.sets.length, (await things(k.db, "ad-test")).length, await thing(k.db, "ad-test", FIRST)], [0, 1, undefined]);
+});
+
+test("when one of several is refused, the others are put back and it counts as not done", async () => {
+  const k = await world(folder());
+  const before = all(k);
+  k.ads.before = (id) => { if (id === "similar") throw new Refused("This campaign is locked."); };
+  await watch(k);
+  await yes(k);
+  const run = await lastRun(k, "ads.change");
+  assert.deepEqual([run?.state, all(k)], ["failed", before]);
+  assert.match(run?.error ?? "", /Similar people couldn't be changed: This campaign is locked. Nothing is changed/);
 });
 
 test("when it can be neither finished nor put back, a person is told what stands, and can finish it", async () => {
   const k = await world(folder());
   await watch(k);
-  k.ads.before = (id, dollars) => { if (id === "gifts") throw new Refused("Locked."); if (id === "video" && dollars === 3000) throw new Error("Timed out."); };
+  k.ads.before = (id, { off }) => { if (id === "similar") throw new Refused("Locked."); if (off.length === 0) throw new Error("Timed out."); };
   await yes(k);
-  for (let second = 0; second < 40; second += 1) { k.pass(1000); await settle(k); }
-  const run = (await makes(k)).at(-1);
+  await seconds(k, 40);
+  const run = await lastRun(k, "ads.change");
   assert.equal(run?.state, "unknown"); // Not "failed", which would say nothing happened.
-  assert.match(run?.error ?? "", /still down to \$2,500 and couldn't be put back/);
-  assert.match(k.mail.at(-1)?.body ?? "", /still down to/);
+  assert.match(k.mail.at(-1)?.body ?? "", /already changed and couldn't be put back: Prospecting/);
   k.ads.before = () => undefined;
   await retry(k, MAX, run?.id ?? "");
   await settle(k);
   await yes(k);
-  assert.deepEqual([k.ads.budget("video"), k.ads.budget("gifts"), total(k)], [2500, 3000, TOTAL]);
+  assert.ok(k.ads.now("prospect").off.length > 0 && k.ads.now("similar").off.length > 0);
 });
 
-for (const [what, meddle, video, gifts] of [
-  ["picks up where it stopped", () => undefined, 2500, 3000],
-  ["puts back its half when someone changed the other", (k: World) => { k.ads.byHand("gifts", 2700); }, 3000, 2700],
-] as const) {
-  test(`a process that dies halfway: the next one ${what}`, async () => {
+test("when some ads can't be turned back on, the rest are, and Dipper keeps trying before it asks for help", async () => {
+  const k = await world(folder());
+  const before = all(k);
+  await watch(k);
+  await yes(k);
+  k.ads.before = (id) => { if (id === "prospect") throw new Refused("Locked."); };
+  await days(k, LENGTH);
+  assert.deepEqual([k.ads.now("similar"), k.ads.now("prospect").off.length > 0], [before[1], true]);
+  k.ads.before = () => undefined;
+  await seconds(k, 3);
+  assert.deepEqual(all(k), before);
+  assert.equal((await found(k, FIRST))?.verdict, "worth it");
+});
+
+for (const task of ["ads.change", "test.end"]) {
+  test(`a process that dies halfway through ${task}: the next one picks up where it stopped`, async () => {
     const k = await world(folder());
+    const before = all(k);
     await watch(k);
-    await reply(k, MAX, true);
+    if (task === "test.end") { await yes(k); await days(k, LENGTH - 1); k.pass(DAY); } else await reply(k, MAX, true);
     let halfway = (): void => undefined;
     const reached = new Promise<void>((go) => { halfway = go; });
-    k.ads.before = async (id) => { if (id === "gifts") { halfway(); await new Promise(() => undefined); } };
-    void step(k); // The parent or the move, whichever is due. One of these never comes back.
-    void step(k);
+    k.ads.before = async (id) => { if (id === "similar") { halfway(); await new Promise(() => undefined); } };
+    void (async () => { while (await step(k)); })(); // This one never comes back.
     await reached;
-    assert.deepEqual([k.ads.budget("video"), k.ads.budget("gifts")], [2500, 2500]);
+    const prospect = k.ads.now("prospect");
     k.ads.before = () => undefined;
-    meddle(k);
     k.pass(k.leaseMs * 2);
     await settle(k);
-    assert.deepEqual([k.ads.budget("video"), k.ads.budget("gifts")], [video, gifts]);
+    assert.deepEqual(k.ads.now("prospect"), prospect);
+    assert.equal(k.ads.now("similar").off.length > 0, task === "ads.change");
+    if (task === "test.end") assert.deepEqual(all(k), before);
+    assert.equal(k.ads.sets.filter(({ campaign }) => campaign === "prospect").length, task === "ads.change" ? 1 : 2);
   });
 }
 
-test("two moves out of one campaign at the same moment never lose or make money", async () => {
+test("a bigger test or cut needs someone else's yes, and small cuts add up", async () => {
   const k = await world(folder());
-  k.ads.before = async () => new Promise((go) => setTimeout(go, 30));
-  await drafted(k, "one", "video", "hoodies", 200);
-  await drafted(k, "two", "video", "gifts", 200);
-  await submit(k, MAX, "one", 1);
-  await submit(k, MAX, "two", 1);
-  for (let round = 0; round < 12; round += 1) {
-    await Promise.all([step(k), step(k), step(k)]);
-    k.pass(1000);
-  }
-  await settle(k);
-  assert.equal(total(k), TOTAL);
-  const runs = await makes(k);
-  assert.deepEqual(runs.map(({ state }) => state).sort(), ["done", "failed"]); // The second saw it had changed.
-});
-
-test("limits count for one campaign, and a day's small ones add up", async () => {
-  const k = await world(folder());
-  await moveNow(k, "a", "video", "brand", 900); // Up to $1,000 a week out of one campaign, Max is asked.
-  assert.equal((await questions(k, "max")).length, 1);
+  const cut = async (name: string, id: string, less: number): Promise<void> => {
+    const was = k.ads.now(id);
+    await start(k, MAX, { task: "ads.change", input: { name, job: "x", title: name, why: "", sets: [{ id, name: id, was, to: { ...was, budget: was.budget - less } }] } satisfies Change });
+    await settle(k);
+  };
+  await cut("one", "prospect", 3000);
   await yes(k);
-  k.pass(2 * DAY);
-  await moveNow(k, "b", "retarget", "brand", 300); // Another campaign's week is its own.
-  assert.equal((await questions(k, "max")).length, 1);
-  await yes(k);
-  await moveNow(k, "c", "video", "socks", 150); // Small, but the week makes 1,050. The stricter rule wins.
+  await cut("two", "brand", 2500); // 5,500 in a month.
   assert.equal((await questions(k, "max")).length, 0);
-  assert.match((await questions(k, "fay"))[0]?.question?.because ?? "", /moved in 7 days for one from is over 1,000/);
+  assert.match((await questions(k, "fay"))[0]?.question?.because ?? "", /cut in 30 days is over 5,000/);
   await yes(k, FAY);
-  assert.equal(k.ads.budget("video"), 1950);
-});
-
-test("an always covers one pair, and never what the limits send to someone else", async () => {
-  const k = await world(folder());
-  const move = async (name: string, to: string, amount: number): Promise<void> => {
-    await drafted(k, name, "video", to, amount);
-    await start(k, { person: "max", via: "clock" }, { id: `m ${name}`, task: "workflow.run", input: { name: "move-budget", input: { move: name, version: 1 } }, origin: "routine:watch-ads" });
-    await settle(k);
-  };
-  await move("a", "brand", 300);
-  await reply(k, MAX, true, { always: true });
+  assert.equal(k.ads.now("brand").budget, 2500);
+  const was = k.ads.now("prospect"); // Three weeks without 3,000 a day.
+  await start(k, MAX, { task: "ads.change", input: { name: "three", job: "x", title: "three", why: "", sets: [{ id: "prospect", name: "P", was, to: { budget: 0, off: ["Ohio"] } }] } satisfies Change });
   await settle(k);
-  await move("b", "brand", 300);
-  assert.equal(k.ads.budget("brand"), 1400);
-  await move("c", "socks", 300);
-  assert.equal((await questions(k, "max")).length, 1);
-  await reply(k, MAX, false);
-  await move("d", "brand", 500);
-  assert.deepEqual([(await questions(k, "max")).length, (await questions(k, "fay")).length, k.ads.budget("brand")], [0, 1, 1400]);
+  assert.match((await questions(k, "fay"))[0]?.question?.because ?? "", /paused is over 50,000/);
 });
 
-test("undo puts the amount back and keeps what others changed since, once", async () => {
-  const k = await world(folder());
-  await watch(k); // $200 from Retargeting to Hoodies.
-  k.ads.byHand("hoodies", 1500);
-  const undo = async (move: string, caller = MAX): Promise<Run | undefined> => {
-    const id = await start(k, caller, { task: "workflow.run", input: { name: "undo-move", input: { move, why: "Max changed their mind." } } });
-    await settle(k);
-    return runOf(k.db, id);
-  };
-  assert.match((await undo(BIG))?.error ?? "", /never happened/);
-  await undo(SMALL, { person: "max", via: "agent" });
-  assert.deepEqual([k.ads.budget("hoodies"), k.ads.budget("retarget")], [1300, 1500]);
-  assert.match((await undo(SMALL))?.error ?? "", /already undone/);
-  assert.match((await undo(`Undo ${SMALL}`))?.error ?? "", /itself an undo/);
-  k.pass(8 * DAY);
-  await settle(k);
-  assert.equal(await outcome(k, SMALL), "undone");
-});
-
-test("a big undo is asked like any other move, and an agent can't agree to it", async () => {
-  const k = await world(folder());
-  await watch(k);
-  await yes(k);
-  const agent: Caller = { person: "max", via: "agent" };
-  await start(k, agent, { task: "workflow.run", input: { name: "undo-move", input: { move: BIG, why: "It looks bad." } } });
-  await settle(k);
-  await assert.rejects(reply(k, agent, true), /Only a person/);
-  assert.equal(k.ads.budget("gifts"), 3000);
-  await yes(k);
-  assert.equal(k.ads.budget("gifts"), 2500);
-});
-
-test("it says it can't tell when someone else changed the same budgets around then", async () => {
-  for (const when of ["before", "after"]) {
+test("it can't tell when the ads were never really off, or others changed in the same regions", async () => {
+  for (const [who, words] of [["prospect", /still ran in the regions/], ["brand", /Someone changed other ads in the same regions/]] as const) {
     const k = await world(folder());
-    if (when === "before") k.ads.byHand("video", 2500);
-    await moveNow(k, "x", "video", "brand", 200);
-    if (when === "after") k.ads.byHand("video", 3000);
-    k.pass(8 * DAY);
-    await settle(k);
-    assert.equal(await outcome(k, "x"), "can't tell", when);
+    await watch(k);
+    await yes(k);
+    await days(k, 2);
+    k.ads.byHand(who, { off: who === "prospect" ? [] : k.ads.now("prospect").off });
+    await days(k, LENGTH);
+    assert.equal((await found(k, FIRST))?.verdict, "can't tell", who);
+    assert.match(k.mail.at(-1)?.body ?? "", words);
+    assert.equal((await questions(k, "max")).length, 0);
   }
 });
 
-test("a person can say an unsure move did happen, and it is still judged", async () => {
-  const k = await world(folder());
-  await watch(k);
-  k.ads.before = (id) => { if (id === "gifts") throw new Error("Timed out."); };
-  await yes(k);
-  for (let second = 0; second < 40; second += 1) { k.pass(1000); await settle(k); }
-  const run = (await makes(k)).at(-1);
-  k.ads.byHand("gifts", 3000); // Max finishes it in the ad platform.
-  await happened(k, MAX, run?.id ?? "", { moved_at: k.now().toISOString() });
-  k.pass(8 * DAY);
-  await settle(k);
-  assert.equal(await outcome(k, BIG), "hurt");
-});
-
-test("the judge cries wolf about 1 time in 20, and sees a real change most of the time", async () => {
-  const start = new Date("2026-01-01T00:00:00Z");
+test("the measure is right about ads that bring much, little or nothing, and seldom sees what isn't there", async () => {
+  const start = new Date("2026-01-05T00:00:00Z");
   const at = (day: number): Date => new Date(start.getTime() + day * DAY);
-  const verdicts = async (after: number): Promise<Record<string, number>> => {
-    const count: Record<string, number> = { helped: 0, hurt: 0, unclear: 0 };
-    for (let shop = 0; shop < 400; shop += 1) {
-      const lines = ["a", "b", "c", "d"].map((id) => ({ id: `${id}${String(shop)}`, name: id, budget: 100, demand: 100, sales: (spend: number) => 40 * spend }));
-      // A different market every day, which moves them all.
-      const ads = fakeAds(start, () => at(20), lines, (day) => 1 + 0.3 * Math.sin(day * 1.7 + shop), 0.1);
-      const [pair, was] = [new Set([`a${String(shop)}`, `b${String(shop)}`]), await ads.days(at(0), at(7))];
-      const is = (await ads.days(at(8), at(15))).map((each) => ({ ...each, sales: pair.has(each.campaign) ? each.sales * after : each.sales }));
-      const { verdict } = judge(was, is, pair, pair);
-      count[verdict] = (count[verdict] ?? 0) + 1;
+  const counts: Record<string, number> = {};
+  const middle: number[] = [];
+  const brings = [0, 2, 4];
+  for (const each of brings) {
+    const got: number[] = [];
+    for (let shop = 0; shop < 40; shop += 1) {
+      const regions = REGIONS.map(({ name, size }) => ({ name: `${name} ${String(shop)}`, size }));
+      let day = 0;
+      const ads = fakeAds(start, () => at(day), [{ id: "x", name: "X", budget: 8000, demand: 9000, brings: each, claims: 9 }], regions);
+      // Now and then everything sells five times as much, somewhat more so in some regions.
+      const sales = fakeSales(start, { base: 60_000, regions, brought: ads.brought, noise: 0.4, market: (on) => ((on * 7 + shop) % 31 < 3 ? 5 : 1) });
+      const made = plan(await sales.sold(at(-HISTORY), at(0)), at(0), 0.2, new Set());
+      if (made === undefined || (2 * 8000) / (60_000 + each * 8000) < needed(made.margin)) continue;
+      ads.byHand("x", { budget: 6400, off: [...made.off] });
+      day = LENGTH;
+      const { each: is, low, high } = measure({ sold: await sales.sold(at(-BEFORE), at(LENGTH)), spent: await ads.spent(at(-BEFORE), at(LENGTH)), from: at(0), ...made, campaigns: new Set(["x"]) });
+      got.push(is);
+      const key = `${String(each)} ${low > each || high < each ? "missed" : "held"}`;
+      counts[key] = (counts[key] ?? 0) + 1;
     }
-    return count;
-  };
-  const [same, worse, better] = [await verdicts(1), await verdicts(0.88), await verdicts(1.12)];
-  console.log(`# no change ${JSON.stringify(same)}, 12% worse ${JSON.stringify(worse)}, 12% better ${JSON.stringify(better)}`);
-  assert.ok((same["helped"] ?? 0) + (same["hurt"] ?? 0) <= 32); // 8%
-  assert.ok((worse["hurt"] ?? 0) >= 320 && worse["helped"] === 0);
-  assert.ok((better["helped"] ?? 0) >= 320 && better["hurt"] === 0);
+    middle.push([...got].sort((a, b) => a - b)[Math.floor(got.length / 2)] ?? NaN);
+  }
+  console.log(`# ${JSON.stringify(counts)}, in the middle ${middle.map((each) => each.toFixed(2)).join(", ")} for ${brings.join(", ")}`);
+  const missed = brings.reduce((sum, each) => sum + (counts[`${String(each)} missed`] ?? 0), 0);
+  const held = brings.reduce((sum, each) => sum + (counts[`${String(each)} held`] ?? 0), 0);
+  assert.ok(held > 100 && missed / (held + missed) <= 0.08);
+  brings.forEach((each, index) => { assert.ok(Math.abs((middle[index] ?? NaN) - each) < 0.4); });
 });

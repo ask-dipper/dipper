@@ -7,15 +7,17 @@ const say = (...lines: string[]): void => console.log(lines.join("\n"));
 const chapter = (title: string): void => say("", `═══ ${title} ═══`);
 const indent = (text: string): string => text.split("\n").map((line) => `   ${line}`).join("\n");
 
-// The second week is a sale, so everything sells a fifth more. A plain before and after would call every move a success.
-const k = await world(folder(), { market: (day) => (day >= 1 ? 1.2 : 1) });
+// A sale during the first test triples everything for four days. A plain before and after would call any ad a success.
+const k = await world(folder(), { market: (day) => (day >= 12 && day < 16 ? 3 : 1) });
 let read = 0;
 async function go(): Promise<void> {
   await settle(k);
   for (const { title, body } of k.mail.slice(read)) say("", `✉  To Max: ${title}`, indent(body));
   read = k.mail.length;
 }
-const budgets = (): void => say("", `Budgets now: ${["retarget", "hoodies", "video", "gifts"].map((id) => `${id} $${k.ads.budget(id).toLocaleString("en-US")}`).join(", ")}`);
+const days = async (count: number): Promise<void> => {
+  for (let day = 0; day < count; day += 1) { k.pass(DAY); await go(); }
+};
 async function inbox(): Promise<void> {
   const open = await questions(k, "max");
   say("", `Max's Inbox: ${open.length === 0 ? "nothing to answer" : ""}`);
@@ -27,51 +29,49 @@ async function yes(): Promise<void> {
   await answer(k, MAX, run?.id ?? "", { yes: true, seen: run?.question?.seen ?? "" });
   await go();
 }
+function ads(): void {
+  say("", "Ads now:");
+  for (const id of ["prospect", "similar", "brand", "brand-shop"]) {
+    const { budget, off } = k.ads.now(id);
+    say(`   ${id.padEnd(11)} $${budget.toLocaleString("en-US")} a day${off.length === 0 ? "" : `, off in ${off.join(", ")}`}`);
+  }
+}
 
-chapter("Monday, 8:00. Dipper looks at last week");
+chapter("Monday, 8:00. Dipper looks for one thing worth finding out");
 await start(k, { person: "max", via: "clock" }, { id: "watch", task: "routine.run", input: { name: "watch-ads" }, origin: "routine:watch-ads" });
 await settle(k);
 k.pass(1000);
 await go();
 await inbox();
+await yes();
+ads();
 
-chapter("Max doesn't see it in time, so the question lapses");
-k.pass(DAY - 1000);
-await go();
-k.pass(1000);
-await go();
-
-chapter("Tuesday. It is asked afresh, but someone changes a budget by hand first");
+chapter("Three weeks later. It turns them back on, and says what they brought");
+await days(22);
+ads();
 await inbox();
-k.ads.byHand("video", 2800);
-await yes();
-k.ads.byHand("video", 3000);
-say("", "It was a mistake, and they put it back.");
-budgets();
 
-chapter("Wednesday. The platform refuses the second half");
-k.pass(DAY);
-await go();
-k.ads.before = (id) => { if (id === "gifts") throw new Error("The platform timed out."); };
-await yes();
-budgets();
-say("", "Half of it is done. Dipper tries again by itself, and this time it goes through.");
-k.ads.before = () => undefined;
-k.pass(2000);
-await go();
-budgets();
-
-chapter("The next week. Did they work?");
-for (let day = 0; day < 8; day += 1) { k.pass(DAY); await settle(k); }
-await go();
+chapter("It looks every Monday, but waits for a clean month before the next test");
+while ((await questions(k, "max")).length === 0) await days(1);
+say("", `It is ${k.now().toISOString().slice(0, 10)}.`);
 await inbox();
 await yes();
-budgets();
 
-chapter("What the kernel remembers about each move");
-for (const run of await k.db.query("SELECT * FROM run WHERE task = 'budget.move' ORDER BY seq")) {
-  const facts = run["facts"] as { from: string; to: string; amount: number; kind: string } | null;
-  say(`${String(run["state"]).padEnd(8)} ${facts === null ? "never began" : `${facts.kind} $${String(facts.amount)} from ${facts.from} to ${facts.to}`}${run["agreed"] === null ? "" : `, agreed by ${String(run["agreed"])}`}`,
-    indent(String(run["error"] ?? run["because"] ?? (run["question"] as { because: string }).because)));
+chapter("Three weeks later. Now there is something to change");
+await days(22);
+await inbox();
+await yes();
+ads();
+
+chapter("What the kernel remembers");
+for (const run of await k.db.query("SELECT * FROM run WHERE task IN ('ads.change', 'test.end') ORDER BY seq")) {
+  const { job, paused, cut } = run["facts"] as { job?: string; paused?: number; cut?: number };
+  const change = Number(cut) > 0 ? `cut $${Number(cut).toLocaleString("en-US")} a day` : `paused $${Number(paused).toLocaleString("en-US")}`;
+  const who = run["agreed"] === null ? "" : `, agreed by ${String(run["agreed"])}`;
+  say(`${(run["ended"] as Date).toISOString().slice(0, 10)}  ${job === undefined ? "turned the ads back on" : `${job}: ${change}`}${who}`);
+}
+for (const { name, body } of await k.db.query("SELECT name, body FROM thing WHERE kind = 'ad-answer' ORDER BY name")) {
+  const { verdict, each } = body as { verdict: string; each: number };
+  say(`Found: ${String(name)} was ${verdict}. Each dollar brought $${each.toFixed(2)}`);
 }
 await k.db.close();

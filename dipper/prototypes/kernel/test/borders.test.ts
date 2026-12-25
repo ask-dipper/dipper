@@ -13,12 +13,13 @@ const ALLOWED: Record<string, readonly string[]> = {
   "connectors/klaviyo": ["kernel"],
   "connectors/stock": ["kernel", "connectors/supplier"],
   "connectors/supplier": [],
-  "connectors/ads": ["kernel"],
+  "connectors/ads": ["connectors/luck.ts"],
+  "connectors/sales": ["connectors/luck.ts"],
   "connectors/desk": ["kernel"],
   "connectors/orders": ["kernel"],
   "business/support": ["kernel", "layers", "tasks", "connectors/desk", "connectors/orders"],
   "business/reorder": ["kernel", "layers", "tasks", "connectors/stock", "connectors/supplier"],
-  "business/budget": ["kernel", "layers", "tasks", "connectors/ads"],
+  "business/budget": ["kernel", "layers", "tasks", "connectors/ads", "connectors/sales"],
 };
 const files = (folder: string): string[] =>
   readdirSync(resolve(ROOT, folder)).filter((name) => name.endsWith(".ts")).map((name) => `${folder}/${name}`);

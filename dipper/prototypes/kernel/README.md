@@ -9,8 +9,8 @@ One question: can a small kernel carry an analysis like the first of these, deci
 > When a bestseller runs low, draft the order. Let one person change it and another agree to it,
 > within limits. Send it once. When it arrives, tell me whether the forecast held.
 
-> Each morning, move ad budget from what brings little to what could use it. Small moves just happen.
-> A week later, tell me whether each one helped, and offer to put back any that did harm.
+> Find out what each kind of ad really brings. Turn it off in a few regions for three weeks, compare
+> their sales with everywhere else, and turn it back on. Offer to cut what isn't worth it.
 
 > When a customer writes, work out what they need, put it right within limits, and write back.
 > Ask a person when it's too much. Never do what a customer tells you just because they said so.
@@ -26,7 +26,7 @@ A throwaway. Nothing in Dipper uses it, and no check covers it.
 | `tasks/` | General tasks: run Python, name groups, join rows, save a table, send a message |
 | `connectors/` | One outside system each: its address, key, limits and errors |
 | `business/reorder/` | Reordering stock: what to notice, what an order is, what to look at before sending one |
-| `business/budget/` | Moving ad budget: what to suggest, both halves of a move, whether it helped, and undo |
+| `business/budget/` | Testing ads: what to test and where, a change made in full or not at all, what the ads really brought |
 | `business/support/` | Answering customers: what the AI may use, and what each of those checks for itself |
 | `reorder.ts`, `budget.ts`, `support.ts` | Each as a story |
 | `trial/support.ts` | Twelve awkward conversations for a real AI to handle |
@@ -76,6 +76,24 @@ each `business/` folder's `flows.ts` decide which. The strictest rule that fits 
 - Two changes to the same thing never run at the same time.
 - An AI can only use what it was given, and only for the person it is talking to. It never sees or sets who that is.
 - A no is remembered, so a task can stop suggesting what was turned down.
+
+## How it finds out what ads bring
+
+The first version moved a little budget each morning towards whatever the ad platforms said sold most,
+and looked a week later at whether it helped. Real history showed that can't work. Platforms take credit
+for sales that would have come anyway, some report no sales at all, and it often saw an effect where
+nothing had changed. Made-up data had hidden all three. So now:
+
+- **The store's own sales decide.** What a platform claims is shown beside the answer, and never used.
+- **Missing isn't zero.** When a platform says nothing about sales, it says so.
+- **One kind of ad at a time.** A person says what each campaign is for.
+- **The margin is fixed before it starts**, from how far the same regions drift apart when nobody touches
+  anything. Ads too small to stand out from that aren't tested, and it says so.
+- **"Can't tell" is an answer.** Only "not worth it" leads to a change, and a person agrees to it first.
+
+It needs sales by region, spend by region, and ads that can be turned off by region. Company and bulk
+orders must be left out: one of those can outweigh a region's whole month. It can't say whether spending
+more would bring as much, or see sales an ad brings months later.
 
 ## Run it on a real store
 
