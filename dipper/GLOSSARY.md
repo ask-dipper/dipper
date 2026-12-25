@@ -24,7 +24,7 @@ _Avoid_: KPI; using "metric" for a dimension
 One thing Dipper can do, with set inputs and a set output: a command, a function, a tool a connector offers, or a request to an agent and its answer. A query is a command, and a skill is a saved request.
 _Not_: one time it was done, which is a run, or several steps, which are a workflow
 _Avoid_: job (the data stack's word), bare "tool" (what an AI model calls), action
-_Today_: each kind describes itself in its own way (#926). A request to an agent has no set output (#925). A connector's tools all go through one command, `mcp.call` (#935)
+_Today_: each kind describes itself in its own way (#926). A connector's tools all go through one command, `mcp.call` (#935)
 
 **Workflow**:
 Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
@@ -441,7 +441,6 @@ _Avoid_: MCP server (as a name for it)
 **Skill**:
 A task written in plain English: a method the agent follows when someone asks for a job the brand repeats.
 _Avoid_: playbook, template, recipe
-_Today_: it doesn't declare what it returns (#925)
 
 **Built-in skill**:
 A skill that ships with Dipper and works on any brand's model. A client can switch one off, or replace it with a skill of its own by the same name. The other kind is a client skill, in the client repo.

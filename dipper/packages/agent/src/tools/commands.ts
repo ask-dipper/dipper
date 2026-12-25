@@ -143,7 +143,7 @@ export function runCommandTool(runtime: Runtime): ToolRegistration {
         {
           name: command,
           input,
-          as: command === "answer.chart" ? { ...as, chartResult } : as,
+          as: { ...as, chartResult },
         },
         context,
       );

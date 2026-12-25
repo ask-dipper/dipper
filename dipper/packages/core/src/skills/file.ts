@@ -1,8 +1,9 @@
 // One skill's file, skills/<name>/SKILL.md, in the Agent Skills format: YAML front matter with a
 // name and a description, then the steps in Markdown (concept/skills.md#the-skill-file).
 import Type, { type Static } from "typebox";
+import { OutputColumns, wrongColumns } from "../ai-calls/output.ts";
 import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
-import type { SkillInput } from "./summary.ts";
+import type { SkillInput, SkillOutput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
 const MAX_WORDS = 2000;
@@ -39,6 +40,7 @@ const FrontMatter = Type.Object({
     ),
   ),
   inputs: Type.Optional(Type.Array(InputField, { maxItems: MAX_INPUTS })),
+  output: Type.Optional(OutputColumns),
   dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
   dipperEnabled: Type.Optional(Type.Boolean()),
 });
@@ -62,6 +64,8 @@ export interface Skill {
   readonly groups?: readonly string[] | undefined;
   /** What it asks the person before it runs, in order. Undefined when it asks nothing. */
   readonly inputs?: readonly SkillInput[];
+  /** The columns of the table it closes with. Undefined when it promises none. */
+  readonly output?: SkillOutput;
   /** Set on a built-in skill that builds something over many steps (concept/skills.md). */
   readonly builds?: true;
   /**
@@ -103,8 +107,13 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
   if ("problems" in checked) {
     return { problems: [...checked.problems, ...bodyProblems], warnings: [] };
   }
-  const { name, description, access, inputs = [] } = checked.value;
-  const problems = [...checkName(folder, name), ...checkInputs(inputs), ...bodyProblems];
+  const { name, description, access, inputs = [], output = [] } = checked.value;
+  const problems = [
+    ...checkName(folder, name),
+    ...checkInputs(inputs),
+    ...wrongColumns(output).map((problem) => `The skill's output is wrong. ${problem}`),
+    ...bodyProblems,
+  ];
   const warnings = staleValues(instructions);
   if (problems.length > 0) {
     return { problems, warnings };
@@ -114,7 +123,7 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
     kind: "client",
     description,
     groups: access?.groups,
-    ...displaySettings(checked.value),
+    ...declared(checked.value),
     ...(inputs.length === 0 ? {} : { inputs: inputs.map(withRequired) }),
     file: skillFile(folder),
     text,
@@ -123,11 +132,13 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
   return { skill, problems, warnings };
 }
 
-function displaySettings({
+function declared({
+  output,
   dipperTitle,
   dipperEnabled,
-}: Static<typeof FrontMatter>): Pick<Skill, "title" | "disabled"> {
+}: Static<typeof FrontMatter>): Pick<Skill, "output" | "title" | "disabled"> {
   return {
+    ...(output === undefined ? {} : { output }),
     ...(dipperTitle === undefined ? {} : { title: dipperTitle }),
     ...(dipperEnabled === false ? { disabled: true } : {}),
   };

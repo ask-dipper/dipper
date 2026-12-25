@@ -57,6 +57,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "POST /api/support/:name": { runs: "any" },
   "POST /api/support/__files": { why: "Reads the body of the support window's larger requests." },
   "POST /api/support/__png": { why: "Reads the body of the support window's larger requests." },
+  "POST /api/support/ai.ask": { runs: ["ai.ask"] },
   "POST /api/support/answer.chart": { runs: ["answer.chart"] },
 
   "ALL /api/auth/{*rest}": { why: SIGN_IN },

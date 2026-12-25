@@ -2,6 +2,7 @@
 // the shape its caller declared and asked for once more when it is wrong. Failures come back as
 // values, so a caller can say what each means where it is.
 import type { Context } from "../command.ts";
+import type { Checked } from "../parse.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
 import { atLimit, bookGeneration, limitWords } from "./generation.ts";
 import type { QuickRequest, QuickWriter } from "./quick-writer.ts";
@@ -27,7 +28,6 @@ interface Failure {
   readonly code: "conflict" | "upstream";
   readonly why: string;
 }
-type Checked<T> = { readonly value: T } | { readonly problem: string };
 
 /** The caller holds the queue (inTurn), so each request sees what the one before it cost. */
 export async function askQuick<T>(
@@ -39,12 +39,12 @@ export async function askQuick<T>(
   const deadline = AbortSignal.timeout(ms);
   const signal = stop === undefined ? deadline : AbortSignal.any([stop, deadline]);
   const first = await tryOnce(quick, kind, { ...question, signal }, check);
-  if (!("problem" in first)) {
+  if (!("problems" in first)) {
     return first;
   }
-  const { problem } = first;
+  const problem = first.problems.join(" ");
   const second = await tryOnce(quick, kind, { ...question, signal, problem }, check);
-  return "problem" in second ? { code: "upstream", why: WRONG_SHAPE } : second;
+  return "problems" in second ? { code: "upstream", why: WRONG_SHAPE } : second;
 }
 
 async function tryOnce<T>(
@@ -67,6 +67,6 @@ async function tryOnce<T>(
     return { code: "upstream", why: FAILED };
   }
   return reply.value === undefined
-    ? { problem: "Give your answer by calling the answer tool." }
+    ? { problems: ["Give your answer by calling the answer tool."] }
     : check(reply.value);
 }

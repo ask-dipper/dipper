@@ -4,6 +4,7 @@
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { QueryResult, ROW_LIMIT } from "../cube/schema.ts";
+import { SkillName } from "../skills/summary.ts";
 import {
   DatasetResult,
   type Dates,
@@ -90,26 +91,32 @@ const ChartPresentation = Type.Object(
 );
 
 const TablePresentation = Type.Object(
-  { type: Type.Literal("table"), title: Type.Optional(Title) },
+  {
+    type: Type.Literal("table"),
+    title: Type.Optional(Title),
+    skill: Type.Optional({
+      ...SkillName,
+      description:
+        "The skill whose closing table this is. Its values are checked against the skill's output.",
+    }),
+  },
   { ...strict, description: "Every row of a named result, as a table. Typed rows can't be one." },
 );
 
 const Cohort = Type.String({ minLength: 1, maxLength: 200 });
 
+/** An earlier result in the conversation, by the name its label gave it. */
+export const ResultRef = Type.String({
+  pattern: "^q[0-9a-f]{5}(-[1-9][0-9]?)?$",
+  description:
+    "The existing result's name in this conversation, such as q3f9a1, or q3f9a1-2 for the second query a code run showed.",
+});
+
 export const ChartRequest = Type.Object(
   {
     line,
     source: Type.Union([
-      Type.Object(
-        {
-          ref: Type.String({
-            pattern: "^q[0-9a-f]{5}(-[1-9][0-9]?)?$",
-            description:
-              "The existing result's name in this conversation, such as q3f9a1, or q3f9a1-2 for the second query a code run showed.",
-          }),
-        },
-        strict,
-      ),
+      Type.Object({ ref: ResultRef }, strict),
       Type.Object(
         {
           table: Type.Object(

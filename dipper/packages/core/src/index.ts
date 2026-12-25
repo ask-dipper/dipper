@@ -180,6 +180,7 @@ export {
 } from "./access/accounts.ts";
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
+export { stepsOf } from "./skills/steps.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
@@ -252,7 +253,7 @@ export type {
   WithdrawOutcome,
 } from "./chat/conversations.ts";
 
-export { FunctionResult } from "./functions/schema.ts";
+export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";

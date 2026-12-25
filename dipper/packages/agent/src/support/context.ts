@@ -63,6 +63,8 @@ async function remoteContext(workspace: Workspace, email: string): Promise<Remot
   };
 }
 
+/** The commands that may name an earlier result, whose rows only this conversation has. */
+const NAMING: ReadonlySet<string> = new Set(["ai.ask", "answer.chart"]);
 const ChartRef = Type.Object({ source: Type.Object({ ref: Type.String() }) });
 const WebRead = Type.Object({ url: Type.String() });
 
@@ -82,7 +84,7 @@ async function runRemote(
 ): Promise<Envelope> {
   as.signal?.throwIfAborted();
   const chart =
-    name === "answer.chart" && Value.Check(ChartRef, input)
+    NAMING.has(name) && Value.Check(ChartRef, input)
       ? await as.chartResult?.(input.source.ref)
       : undefined;
   return supportCommand(

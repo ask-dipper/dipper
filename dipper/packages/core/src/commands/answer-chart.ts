@@ -8,6 +8,8 @@ import {
   type ChartResult,
   type TablePresentation,
 } from "../apps/answer.ts";
+import { wrongRows } from "../ai-calls/output.ts";
+import { findSkill } from "./skills.ts";
 import type { DataComponent, SeriesComponent } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
@@ -34,7 +36,8 @@ export const answerChart = defineCommand({
   chatOnly: true,
   run: async (input, context) => {
     const { chart, line, cohorts, source } = input;
-    const { table, asOf, dates, note } = await getResult(source, context);
+    const { table: saved, asOf, dates, note } = await getResult(source, context);
+    const table = chart.type === "table" ? await skillTable(chart, saved, context) : saved;
     const { component, grouping } =
       chart.type === "table"
         ? tableDrawing(chart, input)
@@ -71,6 +74,41 @@ async function getResult(source: ChartRequest["source"], context: Context): Prom
     );
   }
   return result;
+}
+
+/** The table as the skill it closes declares it, or as it is when it closes none. */
+async function skillTable(
+  { skill }: TablePresentation,
+  table: QueryResult,
+  context: Context,
+): Promise<QueryResult> {
+  if (skill === undefined) {
+    return table;
+  }
+  const { output } = await findSkill(skill, context);
+  if (output === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${skill} declares no output, so leave skill out to show this table.`,
+    );
+  }
+  const found = new Map(table.columns.map((column) => [column.name, column]));
+  const absent = output.filter(({ name, optional }) => optional !== true && !found.has(name));
+  const problems =
+    absent.length > 0
+      ? absent.map(({ name }) => `The table has no column named ${name}.`)
+      : wrongRows(output, table.rows);
+  if (problems.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${problems.join(" ")} See the output ${skill} declares.`,
+    );
+  }
+  const columns = output.map(({ name, type }) => ({ title: name, ...found.get(name), name, type }));
+  const rows = table.rows.map((row) =>
+    Object.fromEntries(output.map(({ name }) => [name, row[name] ?? null])),
+  );
+  return { ...table, columns, rows };
 }
 
 /** Only a saved result, so no figure in a table is one the agent typed. */

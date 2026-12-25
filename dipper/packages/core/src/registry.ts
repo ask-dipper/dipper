@@ -57,6 +57,7 @@ import {
   aiProviderRemove,
   aiProviderSave,
 } from "./commands/ai-providers.ts";
+import { aiAsk } from "./commands/ai-ask.ts";
 import { answerChart } from "./commands/answer-chart.ts";
 import { answerExport } from "./commands/answer-export.ts";
 import { answerShow } from "./commands/answer.ts";
@@ -270,6 +271,7 @@ export const commands: readonly Command[] = [
   queryRun,
   answerShow,
   answerExport,
+  aiAsk,
   answerChart,
   appAddAnswer,
   ...functionCommands({ run: async (...input) => runCommand(...input) }),

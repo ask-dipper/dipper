@@ -261,7 +261,7 @@ function runtimeOf(
         : hostedBackend(
             async (email) => ({
               ...(await setup.contextOf(email)),
-              ...aiOf(current().summaryWriter, live.catalog),
+              ...aiOf(current(), live.catalog),
             }),
             deps.late,
           ),
@@ -275,10 +275,11 @@ function runtimeOf(
 
 /** What a command needs of the agent's models, as they are now. */
 function aiOf(
-  summaryWriter: SummaryWriter | undefined,
+  { quickWriter, summaryWriter }: Pick<CurrentModels, "quickWriter" | "summaryWriter">,
   aiCatalog: AiCatalog | undefined,
-): Pick<Context, "summaryWriter" | "aiCatalog"> {
+): Pick<Context, "aiCatalog" | "quickWriter" | "summaryWriter"> {
   return {
+    quickWriter,
     ...(summaryWriter === undefined ? {} : { summaryWriter }),
     ...(aiCatalog === undefined ? {} : { aiCatalog }),
   };

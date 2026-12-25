@@ -10,11 +10,12 @@ import { repoText } from "../repo/files.ts";
 import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
 import { skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
-import { SKILL_WRITERS, SkillName } from "./skills.ts";
+import { SkillName } from "../skills/summary.ts";
+import { SKILL_WRITERS } from "./skills.ts";
 
 /** How the agent is told to write the file skill.preview and skill.publish take. */
 const SKILL_TEXT =
-  "The whole SKILL.md: front matter between --- lines with name (the skill's name), description (what it does and when to use it), and optionally access: { groups: [...] } and inputs: [{ name: promotion, prompt: Which promotion? }], then numbered steps in Markdown. Inputs are what search asks the person before the skill runs, up to five, each with a lowercase hyphenated name and a one-line prompt, and required unless it says required: false. Write a question the skill always needs answered as an input, not as a step. Name metrics and commands, never percentages or amounts.";
+  "The whole SKILL.md: front matter between --- lines with name (the skill's name), description (what it does and when to use it), and optionally access: { groups: [...] } and inputs: [{ name: promotion, prompt: Which promotion? }], then numbered steps in Markdown. Inputs are what search asks the person before the skill runs, up to five, each with a lowercase hyphenated name and a one-line prompt, and required unless it says required: false. Write a question the skill always needs answered as an input, not as a step. When the skill always closes with the same table, declare its columns as output: [{ name: rate, type: number, about: The period's return rate as a fraction }], with type string, number, time, or boolean, and Dipper checks them. Name metrics and commands, never percentages or amounts.";
 
 const SkillText = Type.String({ minLength: 1, maxLength: 40_000, description: SKILL_TEXT });
 
