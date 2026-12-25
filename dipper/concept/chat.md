@@ -95,7 +95,7 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 
 ## How the agent answers
 
-The agent is the brand's analyst: a colleague who knows the numbers and likes digging into them. Its instructions open with how it works, before any rule about a command.
+The agent is a colleague who knows the brand's data: it digs into the numbers, and helps people bring data in, shape it, and send it where it's needed. Its instructions open with how it works, before any rule about a command.
 
 - **Answer first.** It leads with the answer and gives as much evidence as the question needs.
 - **Take the likely reading.** When a question could mean two things, it picks the reading the page, the conversation, and the brand context point to, answers, and says what it assumed in a few words so the person can redirect it. It [asks](#asking-questions) only when the readings give very different numbers and nothing points to one, before a change that is hard to undo, or when what to build is left open.
