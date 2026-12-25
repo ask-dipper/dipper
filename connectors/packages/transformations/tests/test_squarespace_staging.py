@@ -26,7 +26,15 @@ select * from (values
 update raw_squarespace.orders set grand_total__currency = 'USD',
     customer_email = 'buyer@example.com',
     created_on = timestamptz '2026-11-18 02:00:00-05:00',
-    modified_on = timestamptz '2026-11-18 10:00:00+00';
+    modified_on = timestamptz '2026-11-18 10:00:00+00',
+    price_tax_interpretation = 'EXCLUSIVE',
+    shipping_address__address1 = '1 Fixture Street';
+insert into raw_squarespace.orders__form_submission by name
+select 'root1' as _dlt_parent_id, 0 as _dlt_list_idx, 'Gift?' as label,
+    'Yes' as value;
+insert into raw_squarespace.orders__internal_notes by name
+select 'root1' as _dlt_parent_id, n as _dlt_list_idx, 'Note ' || n as content
+from range(2) as note(n);
 insert into raw_squarespace.orders__line_items by name
 select 'l1' as id, 'root1' as _dlt_parent_id, 'mug-red' as variant_id,
     2 as quantity, 17.55 as unit_price_paid__value,
@@ -70,7 +78,11 @@ select 'mug-red' as id, 'rootM' as _dlt_parent_id, 12.00 as pricing__base_price_
 insert into raw_squarespace.inventory by name
 select 'mug-red' as variant_id, 4 as quantity, false as is_unlimited;
 insert into raw_squarespace.contacts by name
-select 'c1' as id, 'buyer@example.com' as primary_email__email;
+select * from (values
+    ('c1', 'buyer@example.com', 'a1', '1 Fixture Street'),
+    ('c2', 'subscriber@example.com', null, null)
+) as c(id, primary_email__email, default_shipping_address__id,
+    default_shipping_address__address__line1);
 insert into raw_squarespace.discounts by name
 select * from (values
     ('d1', 'PERCENTAGE', 12.5, null),
@@ -114,22 +126,32 @@ def test_squarespace_stages_every_table(
         )
 
     assert staged(
-        "orders", "order_id, payment_state, is_test, grand_total_amount, created_at"
+        "orders", "order_id, financial_status, is_test, total_price_amount, created_at"
     ) == [
         ("o1", "REFUNDED", False, Decimal("35.10"), utc(2026, 11, 18, 7)),
         ("o2", "FAILED", True, Decimal("12.00"), utc(2026, 11, 18, 7)),
     ]
     assert staged(
-        "order_lines", "order_id, order_line_id, quantity, currency_code"
+        "orders",
+        "distinct order_email, is_tax_included, shipping_address_address1",
+    ) == [("buyer@example.com", False, "1 Fixture Street")]
+    assert staged(
+        "order_lines", "order_id, line_item_id, order_line_quantity, currency_code"
     ) == [("o1", "l1", 2, "USD")]
-    assert staged("order_discounts", "order_id, discount_index, promo_code") == [
-        ("o1", 0, "SAVE"),
-        ("o1", 1, "SAVE"),
-    ]
-    assert staged("order_shipping_lines", "order_id, shipping_amount") == [
+    assert staged(
+        "discount_applications", "order_id, application_index, discount_code"
+    ) == [("o1", 0, "SAVE"), ("o1", 1, "SAVE")]
+    assert staged("shipping_lines", "order_id, price_amount") == [
         ("o1", Decimal("4.50"))
     ]
-    assert staged("fulfillments", "order_id, carrier_name, shipped_at") == [
+    assert staged(
+        "order_custom_attributes", "order_id, attribute_key, attribute_value"
+    ) == [("o1", "Gift?", "Yes")]
+    assert staged("order_notes", "order_id, note_position, note") == [
+        ("o1", 0, "Note 0"),
+        ("o1", 1, "Note 1"),
+    ]
+    assert staged("fulfillments", "order_id, tracking_company, shipped_at") == [
         ("o1", "UPS", utc(2026, 11, 19, 10))
     ]
     # A donation is a transaction with no order.
@@ -140,8 +162,8 @@ def test_squarespace_stages_every_table(
     assert staged("payments", "transaction_id, order_id, payment_amount") == [
         ("t1", "o1", Decimal("35.10"))
     ]
-    assert staged("refunds", "order_id, payment_id, refund_amount, refunded_at") == [
-        ("o1", "p1", Decimal("5.00"), utc(2026, 11, 20, 10))
+    assert staged("refunds", "order_id, payment_id, total_refunded_amount") == [
+        ("o1", "p1", Decimal("5.00"))
     ]
     assert staged(
         "processing_fees",
@@ -151,15 +173,24 @@ def test_squarespace_stages_every_table(
         ("t1", Decimal("35.10"))
     ]
     assert staged("products", "product_id, product_type") == [("mug", "PHYSICAL")]
-    assert staged("product_variants", "product_id, variant_id, stock_quantity") == [
+    assert staged("variants", "product_id, variant_id, available_quantity") == [
         ("mug", "mug-red", 4)
     ]
-    assert staged("inventory", "variant_id, stock_quantity") == [("mug-red", 4)]
-    assert staged("contacts", "contact_id, email") == [("c1", "buyer@example.com")]
+    assert staged("inventory_levels", "variant_id, available_quantity") == [
+        ("mug-red", 4)
+    ]
+    assert staged("customers", "customer_id, email_address") == [
+        ("c1", "buyer@example.com"),
+        ("c2", "subscriber@example.com"),
+    ]
+    # Only a contact with a default shipping address has one.
+    assert staged("addresses", "customer_id, address_id, address_line_1") == [
+        ("c1", "a1", "1 Fixture Street")
+    ]
     # A percentage off the cart or off each reward item reads the same.
     assert staged("discounts", "discount_id, discount_percentage") == [
         ("d1", Decimal("12.5")),
         ("d2", Decimal(50)),
         ("d3", None),
     ]
-    assert staged("store_pages", "store_page_id, page_title") == [("shop", "Shop")]
+    assert staged("store_pages", "store_page_id, title") == [("shop", "Shop")]

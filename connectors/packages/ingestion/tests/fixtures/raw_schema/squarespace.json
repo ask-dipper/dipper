@@ -15,6 +15,31 @@
       "description": "Default shipping country, ISO 3166-1 alpha-2.",
       "nullable": true
     },
+    "default_shipping_address__address__first_name": {
+      "data_type": "text",
+      "description": "First name on the default shipping address.",
+      "nullable": true
+    },
+    "default_shipping_address__address__last_name": {
+      "data_type": "text",
+      "description": "Last name on the default shipping address.",
+      "nullable": true
+    },
+    "default_shipping_address__address__line1": {
+      "data_type": "text",
+      "description": "Default shipping street address.",
+      "nullable": true
+    },
+    "default_shipping_address__address__line2": {
+      "data_type": "text",
+      "description": "Default shipping apartment, suite or unit.",
+      "nullable": true
+    },
+    "default_shipping_address__address__phone_number": {
+      "data_type": "text",
+      "description": "Phone number on the default shipping address.",
+      "nullable": true
+    },
     "default_shipping_address__address__postal_code": {
       "data_type": "text",
       "description": "Default shipping postal code.",
@@ -23,6 +48,11 @@
     "default_shipping_address__address__region": {
       "data_type": "text",
       "description": "Default shipping state, province or region.",
+      "nullable": true
+    },
+    "default_shipping_address__id": {
+      "data_type": "text",
+      "description": "Default shipping address identity.",
       "nullable": true
     },
     "first_name": {
@@ -234,6 +264,16 @@
     }
   },
   "orders": {
+    "billing_address__address1": {
+      "data_type": "text",
+      "description": "Billing street address.",
+      "nullable": true
+    },
+    "billing_address__address2": {
+      "data_type": "text",
+      "description": "Billing apartment, suite or unit.",
+      "nullable": true
+    },
     "billing_address__city": {
       "data_type": "text",
       "description": "Billing city.",
@@ -242,6 +282,21 @@
     "billing_address__country_code": {
       "data_type": "text",
       "description": "Billing country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "billing_address__first_name": {
+      "data_type": "text",
+      "description": "First name on the billing address.",
+      "nullable": true
+    },
+    "billing_address__last_name": {
+      "data_type": "text",
+      "description": "Last name on the billing address.",
+      "nullable": true
+    },
+    "billing_address__phone": {
+      "data_type": "text",
+      "description": "Phone number on the billing address.",
       "nullable": true
     },
     "billing_address__postal_code": {
@@ -345,6 +400,16 @@
       "precision": 38,
       "scale": 9
     },
+    "shipping_address__address1": {
+      "data_type": "text",
+      "description": "Shipping street address.",
+      "nullable": true
+    },
+    "shipping_address__address2": {
+      "data_type": "text",
+      "description": "Shipping apartment, suite or unit.",
+      "nullable": true
+    },
     "shipping_address__city": {
       "data_type": "text",
       "description": "Shipping city.",
@@ -353,6 +418,21 @@
     "shipping_address__country_code": {
       "data_type": "text",
       "description": "Shipping country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "shipping_address__first_name": {
+      "data_type": "text",
+      "description": "First name on the shipping address.",
+      "nullable": true
+    },
+    "shipping_address__last_name": {
+      "data_type": "text",
+      "description": "Last name on the shipping address.",
+      "nullable": true
+    },
+    "shipping_address__phone": {
+      "data_type": "text",
+      "description": "Phone number on the shipping address.",
       "nullable": true
     },
     "shipping_address__postal_code": {
@@ -421,6 +501,18 @@
       "nullable": true
     }
   },
+  "orders__form_submission": {
+    "label": {
+      "data_type": "text",
+      "description": "The checkout form field's name.",
+      "nullable": true
+    },
+    "value": {
+      "data_type": "text",
+      "description": "What the shopper entered.",
+      "nullable": true
+    }
+  },
   "orders__fulfillments": {
     "carrier_name": {
       "data_type": "text",
@@ -445,6 +537,13 @@
     "tracking_url": {
       "data_type": "text",
       "description": "The carrier's tracking page.",
+      "nullable": true
+    }
+  },
+  "orders__internal_notes": {
+    "content": {
+      "data_type": "text",
+      "description": "The merchant's note on the order.",
       "nullable": true
     }
   },

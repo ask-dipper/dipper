@@ -9,10 +9,10 @@ discount_lines as (
 
 select
     orders.id as order_id,
-    discount_lines._dlt_list_idx as discount_index,
-    discount_lines.name as discount_name,
+    discount_lines._dlt_list_idx as application_index,
+    discount_lines.promo_code as discount_code,
+    discount_lines.name as discount_title,
     discount_lines.description as discount_description,
-    discount_lines.promo_code,
     orders.grand_total__currency as currency_code,
     discount_lines.amount__value as discount_amount
 from discount_lines

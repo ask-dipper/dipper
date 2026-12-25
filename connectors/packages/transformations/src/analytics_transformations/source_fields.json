@@ -2761,8 +2761,14 @@
     "created_on",
     "default_shipping_address__address__city",
     "default_shipping_address__address__country_code",
+    "default_shipping_address__address__first_name",
+    "default_shipping_address__address__last_name",
+    "default_shipping_address__address__line1",
+    "default_shipping_address__address__line2",
+    "default_shipping_address__address__phone_number",
     "default_shipping_address__address__postal_code",
     "default_shipping_address__address__region",
+    "default_shipping_address__id",
     "first_name",
     "id",
     "last_name",
@@ -2809,8 +2815,13 @@
   ],
   "source.analytics_toolkit.squarespace.orders": [
     "_dlt_id",
+    "billing_address__address1",
+    "billing_address__address2",
     "billing_address__city",
     "billing_address__country_code",
+    "billing_address__first_name",
+    "billing_address__last_name",
+    "billing_address__phone",
     "billing_address__postal_code",
     "billing_address__state",
     "channel",
@@ -2830,8 +2841,13 @@
     "payment_state",
     "price_tax_interpretation",
     "refunded_total__value",
+    "shipping_address__address1",
+    "shipping_address__address2",
     "shipping_address__city",
     "shipping_address__country_code",
+    "shipping_address__first_name",
+    "shipping_address__last_name",
+    "shipping_address__phone",
     "shipping_address__postal_code",
     "shipping_address__state",
     "shipping_option_name",
@@ -2848,6 +2864,12 @@
     "name",
     "promo_code"
   ],
+  "source.analytics_toolkit.squarespace.orders__form_submission": [
+    "_dlt_list_idx",
+    "_dlt_parent_id",
+    "label",
+    "value"
+  ],
   "source.analytics_toolkit.squarespace.orders__fulfillments": [
     "_dlt_list_idx",
     "_dlt_parent_id",
@@ -2856,6 +2878,11 @@
     "ship_date",
     "tracking_number",
     "tracking_url"
+  ],
+  "source.analytics_toolkit.squarespace.orders__internal_notes": [
+    "_dlt_list_idx",
+    "_dlt_parent_id",
+    "content"
   ],
   "source.analytics_toolkit.squarespace.orders__line_items": [
     "_dlt_parent_id",

@@ -8,5 +8,5 @@ select
     source.sku,
     source.descriptor as variant_descriptor,
     source.is_unlimited as is_stock_unlimited,
-    source.quantity as stock_quantity
+    source.quantity as available_quantity
 from source

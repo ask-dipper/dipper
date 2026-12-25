@@ -11805,9 +11805,14 @@
       ]
     },
     "squarespace": {
-      "stg_squarespace__contacts": [
+      "stg_squarespace__addresses": [
         {
-          "name": "contact_id",
+          "name": "customer_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "address_id",
           "type": "varchar",
           "pii": false
         },
@@ -11822,7 +11827,54 @@
           "pii": true
         },
         {
-          "name": "email",
+          "name": "phone_number",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "address_line_1",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "address_line_2",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "postal_code",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "city",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "province_name",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "country_code",
+          "type": "varchar",
+          "pii": false
+        }
+      ],
+      "stg_squarespace__customers": [
+        {
+          "name": "customer_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "first_name",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "last_name",
           "type": "varchar",
           "pii": true
         },
@@ -11832,28 +11884,18 @@
           "pii": false
         },
         {
-          "name": "accepts_marketing",
+          "name": "default_address_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "email_address",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "is_email_marketing_accepted",
           "type": "boolean",
-          "pii": false
-        },
-        {
-          "name": "shipping_city",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "shipping_state",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "shipping_postal_code",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "shipping_country_code",
-          "type": "varchar",
           "pii": false
         },
         {
@@ -11862,13 +11904,50 @@
           "pii": false
         },
         {
-          "name": "marketing_joined_at",
+          "name": "email_marketing_joined_at",
           "type": "timestamp",
           "pii": false
         },
         {
-          "name": "marketing_left_at",
+          "name": "email_marketing_left_at",
           "type": "timestamp",
+          "pii": false
+        }
+      ],
+      "stg_squarespace__discount_applications": [
+        {
+          "name": "order_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "application_index",
+          "type": "bigint",
+          "pii": false
+        },
+        {
+          "name": "discount_code",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "discount_title",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "discount_description",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "discount_amount",
+          "type": "decimal(38, 9)",
           "pii": false
         }
       ],
@@ -11879,12 +11958,12 @@
           "pii": false
         },
         {
-          "name": "discount_name",
+          "name": "title",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "discount_status",
+          "name": "status",
           "type": "varchar",
           "pii": false
         },
@@ -11894,7 +11973,7 @@
           "pii": false
         },
         {
-          "name": "promo_code",
+          "name": "discount_code",
           "type": "varchar",
           "pii": false
         },
@@ -11914,7 +11993,7 @@
           "pii": false
         },
         {
-          "name": "max_applications_per_cart",
+          "name": "uses_per_order_limit",
           "type": "bigint",
           "pii": false
         },
@@ -11929,52 +12008,52 @@
           "pii": false
         },
         {
-          "name": "minimum_cart_currency_code",
+          "name": "minimum_subtotal_currency_code",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "minimum_cart_amount",
+          "name": "minimum_subtotal_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "required_product_ids",
+          "name": "buys_product_ids",
           "type": "json",
           "pii": false
         },
         {
-          "name": "required_quantity",
+          "name": "buys_quantity",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "reward_product_ids",
+          "name": "gets_product_ids",
           "type": "json",
           "pii": false
         },
         {
-          "name": "reward_quantity",
+          "name": "gets_quantity",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "is_limited_uses",
+          "name": "is_usage_limited",
           "type": "boolean",
           "pii": false
         },
         {
-          "name": "max_uses_allowed",
+          "name": "usage_limit",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "is_once_per_customer",
+          "name": "applies_once_per_customer",
           "type": "boolean",
           "pii": false
         },
         {
-          "name": "use_count",
+          "name": "usage_count",
           "type": "bigint",
           "pii": false
         },
@@ -11984,12 +12063,12 @@
           "pii": false
         },
         {
-          "name": "valid_from",
+          "name": "starts_at",
           "type": "timestamp",
           "pii": false
         },
         {
-          "name": "valid_to",
+          "name": "ends_at",
           "type": "timestamp",
           "pii": false
         },
@@ -12006,29 +12085,29 @@
           "pii": false
         },
         {
-          "name": "fulfillment_index",
+          "name": "fulfillment_position",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "carrier_name",
+          "name": "service_name",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "carrier_service",
+          "name": "tracking_company",
           "type": "varchar",
           "pii": false
         },
         {
           "name": "tracking_number",
           "type": "varchar",
-          "pii": false
+          "pii": true
         },
         {
           "name": "tracking_url",
           "type": "varchar",
-          "pii": false
+          "pii": true
         },
         {
           "name": "shipped_at",
@@ -12036,7 +12115,7 @@
           "pii": false
         }
       ],
-      "stg_squarespace__inventory": [
+      "stg_squarespace__inventory_levels": [
         {
           "name": "variant_id",
           "type": "varchar",
@@ -12058,46 +12137,31 @@
           "pii": false
         },
         {
-          "name": "stock_quantity",
+          "name": "available_quantity",
           "type": "bigint",
           "pii": false
         }
       ],
-      "stg_squarespace__order_discounts": [
+      "stg_squarespace__order_custom_attributes": [
         {
           "name": "order_id",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "discount_index",
+          "name": "attribute_position",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "discount_name",
+          "name": "attribute_key",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "discount_description",
+          "name": "attribute_value",
           "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "promo_code",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "currency_code",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "discount_amount",
-          "type": "decimal(38, 9)",
-          "pii": false
+          "pii": true
         }
       ],
       "stg_squarespace__order_lines": [
@@ -12107,7 +12171,7 @@
           "pii": false
         },
         {
-          "name": "order_line_id",
+          "name": "line_item_id",
           "type": "varchar",
           "pii": false
         },
@@ -12117,12 +12181,22 @@
           "pii": false
         },
         {
-          "name": "product_id",
+          "name": "sku",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "product_name",
+          "name": "title",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "variant_options",
+          "type": "json",
+          "pii": true
+        },
+        {
+          "name": "product_id",
           "type": "varchar",
           "pii": false
         },
@@ -12132,17 +12206,7 @@
           "pii": false
         },
         {
-          "name": "sku",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "variant_options",
-          "type": "json",
-          "pii": false
-        },
-        {
-          "name": "quantity",
+          "name": "order_line_quantity",
           "type": "bigint",
           "pii": false
         },
@@ -12157,31 +12221,21 @@
           "pii": false
         }
       ],
-      "stg_squarespace__order_shipping_lines": [
+      "stg_squarespace__order_notes": [
         {
           "name": "order_id",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "shipping_line_index",
+          "name": "note_position",
           "type": "bigint",
           "pii": false
         },
         {
-          "name": "shipping_method",
+          "name": "note",
           "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "currency_code",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "shipping_amount",
-          "type": "decimal(38, 9)",
-          "pii": false
+          "pii": true
         }
       ],
       "stg_squarespace__orders": [
@@ -12196,7 +12250,17 @@
           "pii": false
         },
         {
-          "name": "channel",
+          "name": "customer_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "is_test",
+          "type": "boolean",
+          "pii": false
+        },
+        {
+          "name": "source_name",
           "type": "varchar",
           "pii": false
         },
@@ -12206,37 +12270,17 @@
           "pii": false
         },
         {
-          "name": "external_order_reference",
+          "name": "source_identifier",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "customer_id",
+          "name": "financial_status",
           "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "customer_email",
-          "type": "varchar",
-          "pii": true
-        },
-        {
-          "name": "is_test",
-          "type": "boolean",
           "pii": false
         },
         {
           "name": "fulfillment_status",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "payment_state",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "price_tax_interpretation",
           "type": "varchar",
           "pii": false
         },
@@ -12251,73 +12295,133 @@
           "pii": false
         },
         {
-          "name": "grand_total_amount",
+          "name": "total_price_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "subtotal_amount",
+          "name": "subtotal_price_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "shipping_amount",
+          "name": "total_discounts_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "discount_amount",
+          "name": "total_tax_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "tax_amount",
+          "name": "total_shipping_price_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "refunded_amount",
+          "name": "total_refunded_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
-          "name": "billing_city",
+          "name": "order_email",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "billing_address_first_name",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "billing_address_last_name",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "billing_address_address1",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "billing_address_address2",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "billing_address_city",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "billing_state",
+          "name": "billing_address_province",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "billing_postal_code",
+          "name": "billing_address_zip",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "billing_country_code",
+          "name": "billing_address_country_code",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "shipping_city",
+          "name": "billing_address_phone",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "shipping_address_first_name",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "shipping_address_last_name",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "shipping_address_address1",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "shipping_address_address2",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "shipping_address_city",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "shipping_state",
+          "name": "shipping_address_province",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "shipping_postal_code",
+          "name": "shipping_address_zip",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "shipping_country_code",
+          "name": "shipping_address_country_code",
           "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "shipping_address_phone",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "is_tax_included",
+          "type": "boolean",
           "pii": false
         },
         {
@@ -12326,7 +12430,7 @@
           "pii": false
         },
         {
-          "name": "modified_at",
+          "name": "updated_at",
           "type": "timestamp",
           "pii": false
         },
@@ -12353,7 +12457,7 @@
           "pii": false
         },
         {
-          "name": "payment_provider",
+          "name": "gateway",
           "type": "varchar",
           "pii": false
         },
@@ -12383,7 +12487,7 @@
           "pii": false
         },
         {
-          "name": "refunded_amount",
+          "name": "total_refunded_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
@@ -12455,81 +12559,24 @@
           "pii": false
         }
       ],
-      "stg_squarespace__product_variants": [
-        {
-          "name": "product_id",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "variant_id",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "sku",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "gtin",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "mpn",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "variant_attributes",
-          "type": "json",
-          "pii": false
-        },
-        {
-          "name": "currency_code",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "base_price_amount",
-          "type": "decimal(38, 9)",
-          "pii": false
-        },
-        {
-          "name": "sale_price_amount",
-          "type": "decimal(38, 9)",
-          "pii": false
-        },
-        {
-          "name": "is_on_sale",
-          "type": "boolean",
-          "pii": false
-        },
-        {
-          "name": "stock_quantity",
-          "type": "bigint",
-          "pii": false
-        },
-        {
-          "name": "is_stock_unlimited",
-          "type": "boolean",
-          "pii": false
-        },
-        {
-          "name": "shipping_weight",
-          "type": "decimal(38, 9)",
-          "pii": false
-        },
-        {
-          "name": "shipping_weight_unit",
-          "type": "varchar",
-          "pii": false
-        }
-      ],
       "stg_squarespace__products": [
         {
           "name": "product_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "handle",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "description_html",
           "type": "varchar",
           "pii": false
         },
@@ -12544,22 +12591,7 @@
           "pii": false
         },
         {
-          "name": "product_name",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "product_description",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "product_url",
-          "type": "varchar",
-          "pii": false
-        },
-        {
-          "name": "url_slug",
+          "name": "online_store_url",
           "type": "varchar",
           "pii": false
         },
@@ -12579,7 +12611,7 @@
           "pii": false
         },
         {
-          "name": "currency_code",
+          "name": "price_currency_code",
           "type": "varchar",
           "pii": false
         },
@@ -12604,7 +12636,7 @@
           "pii": false
         },
         {
-          "name": "modified_at",
+          "name": "updated_at",
           "type": "timestamp",
           "pii": false
         }
@@ -12641,13 +12673,40 @@
           "pii": false
         },
         {
-          "name": "refund_amount",
+          "name": "total_refunded_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
         {
           "name": "refunded_at",
           "type": "timestamp",
+          "pii": false
+        }
+      ],
+      "stg_squarespace__shipping_lines": [
+        {
+          "name": "order_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "shipping_line_position",
+          "type": "bigint",
+          "pii": false
+        },
+        {
+          "name": "shipping_title",
+          "type": "varchar",
+          "pii": true
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "price_amount",
+          "type": "decimal(38, 9)",
           "pii": false
         }
       ],
@@ -12658,12 +12717,12 @@
           "pii": false
         },
         {
-          "name": "page_title",
+          "name": "title",
           "type": "varchar",
           "pii": false
         },
         {
-          "name": "url_slug",
+          "name": "handle",
           "type": "varchar",
           "pii": false
         },
@@ -12767,7 +12826,7 @@
           "pii": false
         },
         {
-          "name": "tax_amount",
+          "name": "total_tax_amount",
           "type": "decimal(38, 9)",
           "pii": false
         },
@@ -12782,8 +12841,80 @@
           "pii": false
         },
         {
-          "name": "modified_at",
+          "name": "updated_at",
           "type": "timestamp",
+          "pii": false
+        }
+      ],
+      "stg_squarespace__variants": [
+        {
+          "name": "product_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "variant_id",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "sku",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "barcode",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "manufacturer_part_number",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "variant_options",
+          "type": "json",
+          "pii": false
+        },
+        {
+          "name": "price_currency_code",
+          "type": "varchar",
+          "pii": false
+        },
+        {
+          "name": "base_price_amount",
+          "type": "decimal(38, 9)",
+          "pii": false
+        },
+        {
+          "name": "sale_price_amount",
+          "type": "decimal(38, 9)",
+          "pii": false
+        },
+        {
+          "name": "is_on_sale",
+          "type": "boolean",
+          "pii": false
+        },
+        {
+          "name": "available_quantity",
+          "type": "bigint",
+          "pii": false
+        },
+        {
+          "name": "is_stock_unlimited",
+          "type": "boolean",
+          "pii": false
+        },
+        {
+          "name": "weight_value",
+          "type": "decimal(38, 9)",
+          "pii": false
+        },
+        {
+          "name": "weight_unit",
+          "type": "varchar",
           "pii": false
         }
       ]

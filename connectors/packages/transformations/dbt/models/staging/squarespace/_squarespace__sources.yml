@@ -119,6 +119,31 @@ sources:
         meta: {pii: false}
       description: 'Amount refunded so far.'
       data_type: decimal(38, 9)
+    - name: billing_address__first_name
+      config:
+        meta: {pii: true}
+      description: 'First name on the billing address.'
+      data_type: text
+    - name: billing_address__last_name
+      config:
+        meta: {pii: true}
+      description: 'Last name on the billing address.'
+      data_type: text
+    - name: billing_address__address1
+      config:
+        meta: {pii: true}
+      description: 'Billing street address.'
+      data_type: text
+    - name: billing_address__address2
+      config:
+        meta: {pii: true}
+      description: 'Billing apartment, suite or unit.'
+      data_type: text
+    - name: billing_address__phone
+      config:
+        meta: {pii: true}
+      description: 'Phone number on the billing address.'
+      data_type: text
     - name: billing_address__city
       config:
         meta: {pii: false}
@@ -138,6 +163,31 @@ sources:
       config:
         meta: {pii: false}
       description: 'Billing country, ISO 3166-1 alpha-2.'
+      data_type: text
+    - name: shipping_address__first_name
+      config:
+        meta: {pii: true}
+      description: 'First name on the shipping address.'
+      data_type: text
+    - name: shipping_address__last_name
+      config:
+        meta: {pii: true}
+      description: 'Last name on the shipping address.'
+      data_type: text
+    - name: shipping_address__address1
+      config:
+        meta: {pii: true}
+      description: 'Shipping street address.'
+      data_type: text
+    - name: shipping_address__address2
+      config:
+        meta: {pii: true}
+      description: 'Shipping apartment, suite or unit.'
+      data_type: text
+    - name: shipping_address__phone
+      config:
+        meta: {pii: true}
+      description: 'Phone number on the shipping address.'
       data_type: text
     - name: shipping_address__city
       config:
@@ -184,7 +234,7 @@ sources:
       data_type: text
     - name: product_name
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The product''s name when it was sold.'
       data_type: text
     - name: variant_id
@@ -199,7 +249,7 @@ sources:
       data_type: text
     - name: variant_options
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The options chosen, such as size, as a JSON list of names and values.'
       data_type: json
     - name: quantity
@@ -222,12 +272,12 @@ sources:
     columns:
     - name: name
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The discount''s name.'
       data_type: text
     - name: description
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'What the discount gives, in words.'
       data_type: text
     - name: promo_code
@@ -255,7 +305,7 @@ sources:
     columns:
     - name: method
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The shipping option chosen.'
       data_type: text
     - name: amount__value
@@ -293,13 +343,54 @@ sources:
       data_type: text
     - name: tracking_number
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The carrier''s tracking number.'
       data_type: text
     - name: tracking_url
       config:
-        meta: {pii: false}
+        meta: {pii: true}
       description: 'The carrier''s tracking page.'
+      data_type: text
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+    - name: _dlt_list_idx
+      config:
+        meta: {pii: false}
+      description: 'Position of the entry in Squarespace''s list.'
+      data_type: bigint
+  - name: orders__form_submission
+    description: 'What shoppers entered in each order''s checkout form.'
+    columns:
+    - name: label
+      config:
+        meta: {pii: false}
+      description: 'The checkout form field''s name.'
+      data_type: text
+    - name: value
+      config:
+        meta: {pii: true}
+      description: 'What the shopper entered.'
+      data_type: text
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+    - name: _dlt_list_idx
+      config:
+        meta: {pii: false}
+      description: 'Position of the entry in Squarespace''s list.'
+      data_type: bigint
+  - name: orders__internal_notes
+    description: 'The merchant''s notes on each order.'
+    columns:
+    - name: content
+      config:
+        meta: {pii: true}
+      description: 'The merchant''s note on the order.'
       data_type: text
     - name: _dlt_parent_id
       config:
@@ -808,6 +899,36 @@ sources:
         meta: {pii: false}
       description: 'When the contact left the marketing list, UTC.'
       data_type: timestamp with time zone
+    - name: default_shipping_address__id
+      config:
+        meta: {pii: false}
+      description: 'Default shipping address identity.'
+      data_type: text
+    - name: default_shipping_address__address__first_name
+      config:
+        meta: {pii: true}
+      description: 'First name on the default shipping address.'
+      data_type: text
+    - name: default_shipping_address__address__last_name
+      config:
+        meta: {pii: true}
+      description: 'Last name on the default shipping address.'
+      data_type: text
+    - name: default_shipping_address__address__line1
+      config:
+        meta: {pii: true}
+      description: 'Default shipping street address.'
+      data_type: text
+    - name: default_shipping_address__address__line2
+      config:
+        meta: {pii: true}
+      description: 'Default shipping apartment, suite or unit.'
+      data_type: text
+    - name: default_shipping_address__address__phone_number
+      config:
+        meta: {pii: true}
+      description: 'Phone number on the default shipping address.'
+      data_type: text
     - name: default_shipping_address__address__city
       config:
         meta: {pii: false}

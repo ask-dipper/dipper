@@ -1,5 +1,5 @@
 """Squarespace reads orders and transactions by change time and the rest in
-full, without the personal details staging has no use for."""
+full, with the personal details the Shopify sources load."""
 
 import json
 import time
@@ -111,6 +111,7 @@ def order(
         "firstName": "Ada",
         "lastName": "Example",
         "address1": "1 Fixture Street",
+        "address2": "Unit 2",
         "phone": "555-0100",
         "city": "Springfield",
         "countryCode": "US",
@@ -216,7 +217,7 @@ def test_a_window_reads_every_page_of_orders_changed_in_it_in_any_payment_state(
     assert {request.headers["User-Agent"] for request in api.requests} == {USER_AGENT}
 
 
-def test_an_order_keeps_exact_money_and_leaves_out_who_and_where_it_went(
+def test_an_order_keeps_exact_money_addresses_notes_and_checkout_answers(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
     _ = FakeSquarespace(result=[order("o1")]).install(throttled_adapter)
@@ -235,22 +236,18 @@ def test_an_order_keeps_exact_money_and_leaves_out_who_and_where_it_went(
     )
     assert (quantity, price) == (2, Decimal("17.55"))
     assert json.loads(str(options)) == [{"optionName": "Size", "value": "M"}]
-    stored = str(
-        rows(
-            tmp_path,
-            "select o, l from raw_squarespace.orders o,"
-            " raw_squarespace.orders__line_items l",
-        )
-    )
-    for private in (
-        "Ada",
-        "Example",
-        "Fixture Street",
-        "555-0100",
-        "January",
-        "Called",
-    ):
-        assert private not in stored
+    for address in ("billing_address", "shipping_address"):
+        fields = ("first_name", "last_name", "address1", "address2", "phone")
+        columns = ", ".join(f"{address}__{field}" for field in fields)
+        assert rows(tmp_path, f"select {columns} from raw_squarespace.orders") == [
+            ("Ada", "Example", "1 Fixture Street", "Unit 2", "555-0100")
+        ]
+    assert rows(
+        tmp_path, "select label, value from raw_squarespace.orders__form_submission"
+    ) == [("Birthday", "January 1")]
+    assert rows(
+        tmp_path, "select content from raw_squarespace.orders__internal_notes"
+    ) == [("Called the customer",)]
 
 
 def test_an_order_read_again_keeps_one_row_and_its_current_lines(
@@ -357,6 +354,10 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
                 "email": "buyer@example.com",
                 "acceptsMarketing": {"acceptsMarketing": True},
             },
+            "defaultShippingAddress": {
+                "id": f"a{number}",
+                "address": {"line1": "1 Fixture Street", "phoneNumber": "555-0100"},
+            },
         }
         for number in range(3)
     ]
@@ -384,6 +385,12 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
         " from raw_squarespace.products p"
         " join raw_squarespace.products__variants v on v._dlt_parent_id = p._dlt_id",
     ) == [("mug", "mug-red", Decimal("12.00"), 4)]
+    assert rows(
+        tmp_path,
+        "select distinct default_shipping_address__address__line1,"
+        " default_shipping_address__address__phone_number"
+        " from raw_squarespace.contacts",
+    ) == [("1 Fixture Street", "555-0100")]
     assert rows(
         tmp_path,
         "select distinct trigger__promo_code, template__percentage"

@@ -2,8 +2,9 @@
 Squarespace last changed them.
 
 An amount's currency is kept once for each record: a Squarespace site sells
-in one. Names, streets and phone numbers, checkout and product form answers,
-and the merchant's notes are not declared, so they never load.
+in one. Personal details load as Shopify's do: names, addresses, phone
+numbers, notes and checkout form answers, each marked personal in staging.
+Answers to a product's own form are not declared, so they never load.
 """
 
 from analytics_ingestion.kit.rest import TableSpec
@@ -69,6 +70,11 @@ ORDERS = TableSpec(
         "discount_total__value": ("decimal", "Discounts taken off."),
         "tax_total__value": ("decimal", "Tax charged."),
         "refunded_total__value": ("decimal", "Amount refunded so far."),
+        "billing_address__first_name": ("text", "First name on the billing address."),
+        "billing_address__last_name": ("text", "Last name on the billing address."),
+        "billing_address__address1": ("text", "Billing street address."),
+        "billing_address__address2": ("text", "Billing apartment, suite or unit."),
+        "billing_address__phone": ("text", "Phone number on the billing address."),
         "billing_address__city": ("text", "Billing city."),
         "billing_address__state": ("text", "Billing state or province."),
         "billing_address__postal_code": ("text", "Billing postal code."),
@@ -76,6 +82,11 @@ ORDERS = TableSpec(
             "text",
             "Billing country, ISO 3166-1 alpha-2.",
         ),
+        "shipping_address__first_name": ("text", "First name on the shipping address."),
+        "shipping_address__last_name": ("text", "Last name on the shipping address."),
+        "shipping_address__address1": ("text", "Shipping street address."),
+        "shipping_address__address2": ("text", "Shipping apartment, suite or unit."),
+        "shipping_address__phone": ("text", "Phone number on the shipping address."),
         "shipping_address__city": ("text", "Shipping city."),
         "shipping_address__state": ("text", "Shipping state or province."),
         "shipping_address__postal_code": ("text", "Shipping postal code."),
@@ -89,6 +100,8 @@ ORDERS = TableSpec(
         "discount_lines": ("discountLines",),
         "shipping_lines": ("shippingLines",),
         "fulfillments": ("fulfillments",),
+        "form_submission": ("formSubmission",),
+        "internal_notes": ("internalNotes",),
     },
     nested_required={"line_items": ("id",)},
     nested={
@@ -122,6 +135,13 @@ ORDERS = TableSpec(
             "service": ("text", "The carrier's level of service."),
             "tracking_number": ("text", "The carrier's tracking number."),
             "tracking_url": ("text", "The carrier's tracking page."),
+        },
+        "form_submission": {
+            "label": ("text", "The checkout form field's name."),
+            "value": ("text", "What the shopper entered."),
+        },
+        "internal_notes": {
+            "content": ("text", "The merchant's note on the order."),
         },
     },
 )

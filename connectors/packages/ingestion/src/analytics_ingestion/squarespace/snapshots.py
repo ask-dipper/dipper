@@ -1,8 +1,9 @@
 """The Squarespace lists this source reads in full on each load: the catalog,
 its stock, and the site's contacts and discounts.
 
-A contact's street and phone number, and product images and search settings,
-are not declared, so they never load.
+A contact's default shipping address loads with it; the rest of the address
+book takes a request for each contact, so it is not read. Product images and
+search settings are not declared, so they never load.
 """
 
 from analytics_ingestion.kit.rest import TableSpec
@@ -115,6 +116,27 @@ CONTACTS = TableSpec(
         "primary_email__accepts_marketing__left_on": (
             "timestamp",
             "When the contact left the marketing list, UTC.",
+        ),
+        "default_shipping_address__id": ("text", "Default shipping address identity."),
+        "default_shipping_address__address__first_name": (
+            "text",
+            "First name on the default shipping address.",
+        ),
+        "default_shipping_address__address__last_name": (
+            "text",
+            "Last name on the default shipping address.",
+        ),
+        "default_shipping_address__address__line1": (
+            "text",
+            "Default shipping street address.",
+        ),
+        "default_shipping_address__address__line2": (
+            "text",
+            "Default shipping apartment, suite or unit.",
+        ),
+        "default_shipping_address__address__phone_number": (
+            "text",
+            "Phone number on the default shipping address.",
         ),
         "default_shipping_address__address__city": ("text", "Default shipping city."),
         "default_shipping_address__address__region": (

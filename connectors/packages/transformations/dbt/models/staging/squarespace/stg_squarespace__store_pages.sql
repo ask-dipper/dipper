@@ -5,7 +5,7 @@ with source as (
 
 select
     source.id as store_page_id,
-    source.title as page_title,
-    source.url_slug,
+    source.title,
+    source.url_slug as handle,
     source.is_enabled
 from source

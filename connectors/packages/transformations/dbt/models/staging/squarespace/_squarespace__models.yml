@@ -1,6 +1,6 @@
 models:
 - name: stg_squarespace__orders
-  description: 'One row per Squarespace order at its latest state, whatever its payment state and including test orders. Leave out FAILED, and usually PENDING, payment states, CANCELED fulfillment and test orders to measure sales. Donations are not orders; see transactions.'
+  description: 'One row per Squarespace order at its latest state, whatever its financial status and including test orders. Leave out FAILED, and usually PENDING, orders, CANCELED fulfillment and test orders to measure sales. Donations are not orders; see transactions.'
   config:
     meta:
       grain: One row per Squarespace order
@@ -20,7 +20,17 @@ models:
     description: 'The order''s number, as the shopper sees it.'
     config:
       meta: {pii: false}
-  - name: channel
+  - name: customer_id
+    data_type: varchar
+    description: 'The customer''s contact identity, if any.'
+    config:
+      meta: {pii: false}
+  - name: is_test
+    data_type: boolean
+    description: 'Whether the order was paid for with a payment method in test mode.'
+    config:
+      meta: {pii: false}
+  - name: source_name
     data_type: varchar
     description: 'Where the order was placed: web or pos.'
     config:
@@ -30,39 +40,19 @@ models:
     description: 'The third-party sales channel''s name, if any.'
     config:
       meta: {pii: false}
-  - name: external_order_reference
+  - name: source_identifier
     data_type: varchar
     description: 'The order''s reference in the third-party sales channel, if any.'
     config:
       meta: {pii: false}
-  - name: customer_id
+  - name: financial_status
     data_type: varchar
-    description: 'The customer''s contact identity, if any.'
-    config:
-      meta: {pii: false}
-  - name: customer_email
-    data_type: varchar
-    description: 'The email address entered at checkout; the customer''s current address on a recurring subscription order.'
-    config:
-      meta: {pii: true}
-  - name: is_test
-    data_type: boolean
-    description: 'Whether the order was paid for with a payment method in test mode.'
+    description: 'Payment state, such as PAID, PENDING, FAILED or REFUNDED. A partly refunded order is REFUNDED too.'
     config:
       meta: {pii: false}
   - name: fulfillment_status
     data_type: varchar
     description: 'Fulfillment status: PENDING, FULFILLED or CANCELED.'
-    config:
-      meta: {pii: false}
-  - name: payment_state
-    data_type: varchar
-    description: 'Payment state, such as PAID, PENDING, FAILED or REFUNDED. A partly refunded order is REFUNDED too.'
-    config:
-      meta: {pii: false}
-  - name: price_tax_interpretation
-    data_type: varchar
-    description: 'Whether the prices paid include tax: INCLUSIVE or EXCLUSIVE.'
     config:
       meta: {pii: false}
   - name: shipping_option_name
@@ -75,7 +65,7 @@ models:
     description: 'ISO 4217 currency code of the order''s amounts.'
     config:
       meta: {pii: false}
-  - name: grand_total_amount
+  - name: total_price_amount
     data_type: decimal(38, 9)
     description: 'The order''s grand total.'
     config:
@@ -83,7 +73,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: subtotal_amount
+  - name: subtotal_price_amount
     data_type: decimal(38, 9)
     description: 'The order''s subtotal.'
     config:
@@ -91,15 +81,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: shipping_amount
-    data_type: decimal(38, 9)
-    description: 'Shipping charged.'
-    config:
-      meta:
-        pii: false
-        currency:
-          column: currency_code
-  - name: discount_amount
+  - name: total_discounts_amount
     data_type: decimal(38, 9)
     description: 'Discounts taken off.'
     config:
@@ -107,7 +89,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: tax_amount
+  - name: total_tax_amount
     data_type: decimal(38, 9)
     description: 'Tax charged.'
     config:
@@ -115,7 +97,15 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: refunded_amount
+  - name: total_shipping_price_amount
+    data_type: decimal(38, 9)
+    description: 'Shipping charged.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: total_refunded_amount
     data_type: decimal(38, 9)
     description: 'Amount refunded so far.'
     config:
@@ -123,44 +113,104 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: billing_city
+  - name: order_email
+    data_type: varchar
+    description: 'The email address entered at checkout; the customer''s current address on a recurring subscription order.'
+    config:
+      meta: {pii: true}
+  - name: billing_address_first_name
+    data_type: varchar
+    description: 'First name on the billing address.'
+    config:
+      meta: {pii: true}
+  - name: billing_address_last_name
+    data_type: varchar
+    description: 'Last name on the billing address.'
+    config:
+      meta: {pii: true}
+  - name: billing_address_address1
+    data_type: varchar
+    description: 'Billing street address.'
+    config:
+      meta: {pii: true}
+  - name: billing_address_address2
+    data_type: varchar
+    description: 'Billing apartment, suite or unit.'
+    config:
+      meta: {pii: true}
+  - name: billing_address_city
     data_type: varchar
     description: 'Billing city.'
     config:
       meta: {pii: false}
-  - name: billing_state
+  - name: billing_address_province
     data_type: varchar
     description: 'Billing state or province.'
     config:
       meta: {pii: false}
-  - name: billing_postal_code
+  - name: billing_address_zip
     data_type: varchar
     description: 'Billing postal code.'
     config:
       meta: {pii: false}
-  - name: billing_country_code
+  - name: billing_address_country_code
     data_type: varchar
     description: 'Billing country, ISO 3166-1 alpha-2.'
     config:
       meta: {pii: false}
-  - name: shipping_city
+  - name: billing_address_phone
+    data_type: varchar
+    description: 'Phone number on the billing address.'
+    config:
+      meta: {pii: true}
+  - name: shipping_address_first_name
+    data_type: varchar
+    description: 'First name on the shipping address.'
+    config:
+      meta: {pii: true}
+  - name: shipping_address_last_name
+    data_type: varchar
+    description: 'Last name on the shipping address.'
+    config:
+      meta: {pii: true}
+  - name: shipping_address_address1
+    data_type: varchar
+    description: 'Shipping street address.'
+    config:
+      meta: {pii: true}
+  - name: shipping_address_address2
+    data_type: varchar
+    description: 'Shipping apartment, suite or unit.'
+    config:
+      meta: {pii: true}
+  - name: shipping_address_city
     data_type: varchar
     description: 'Shipping city.'
     config:
       meta: {pii: false}
-  - name: shipping_state
+  - name: shipping_address_province
     data_type: varchar
     description: 'Shipping state or province.'
     config:
       meta: {pii: false}
-  - name: shipping_postal_code
+  - name: shipping_address_zip
     data_type: varchar
     description: 'Shipping postal code.'
     config:
       meta: {pii: false}
-  - name: shipping_country_code
+  - name: shipping_address_country_code
     data_type: varchar
     description: 'Shipping country, ISO 3166-1 alpha-2.'
+    config:
+      meta: {pii: false}
+  - name: shipping_address_phone
+    data_type: varchar
+    description: 'Phone number on the shipping address.'
+    config:
+      meta: {pii: true}
+  - name: is_tax_included
+    data_type: boolean
+    description: 'Whether the prices paid include tax.'
     config:
       meta: {pii: false}
   - name: created_at
@@ -172,7 +222,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: modified_at
+  - name: updated_at
     data_type: timestamp
     description: 'When the order last changed, UTC.'
     config:
@@ -197,14 +247,14 @@ models:
       grain: One row per line item of a Squarespace order
       key:
       - order_id
-      - order_line_id
+      - line_item_id
   data_tests:
   - unique_combination:
       name: squarespace_order_lines_unique_key
       arguments:
         columns:
         - order_id
-        - order_line_id
+        - line_item_id
   columns:
   - name: order_id
     data_type: varchar
@@ -213,7 +263,7 @@ models:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: order_line_id
+  - name: line_item_id
     data_type: varchar
     description: 'Squarespace line item identity.'
     config:
@@ -225,14 +275,24 @@ models:
     description: 'The kind of product sold.'
     config:
       meta: {pii: false}
+  - name: sku
+    data_type: varchar
+    description: 'The variant''s SKU; null for a digital product.'
+    config:
+      meta: {pii: false}
+  - name: title
+    data_type: varchar
+    description: 'The product''s name when it was sold.'
+    config:
+      meta: {pii: true}
+  - name: variant_options
+    data_type: json
+    description: 'The options chosen, such as size, as a JSON list of names and values.'
+    config:
+      meta: {pii: true}
   - name: product_id
     data_type: varchar
     description: 'The product sold.'
-    config:
-      meta: {pii: false}
-  - name: product_name
-    data_type: varchar
-    description: 'The product''s name when it was sold.'
     config:
       meta: {pii: false}
   - name: variant_id
@@ -240,17 +300,7 @@ models:
     description: 'The variant sold; null for a digital product.'
     config:
       meta: {pii: false}
-  - name: sku
-    data_type: varchar
-    description: 'The variant''s SKU; null for a digital product.'
-    config:
-      meta: {pii: false}
-  - name: variant_options
-    data_type: json
-    description: 'The options chosen, such as size, as a JSON list of names and values.'
-    config:
-      meta: {pii: false}
-  - name: quantity
+  - name: order_line_quantity
     data_type: bigint
     description: 'Units bought.'
     config:
@@ -262,27 +312,27 @@ models:
       meta: {pii: false}
   - name: unit_price_amount
     data_type: decimal(38, 9)
-    description: 'Price paid for one unit; the order says whether prices include tax.'
+    description: 'Price paid for one unit; the order''s is_tax_included says whether it includes tax.'
     config:
       meta:
         pii: false
         currency:
           column: currency_code
-- name: stg_squarespace__order_discounts
+- name: stg_squarespace__discount_applications
   description: 'One row per discount redeemed on a Squarespace order. Squarespace gives these no identity, so a row is known by its position.'
   config:
     meta:
       grain: One row per discount redeemed on a Squarespace order
       key:
       - order_id
-      - discount_index
+      - application_index
   data_tests:
   - unique_combination:
-      name: squarespace_order_discounts_unique_key
+      name: squarespace_discount_applications_unique_key
       arguments:
         columns:
         - order_id
-        - discount_index
+        - application_index
   columns:
   - name: order_id
     data_type: varchar
@@ -291,28 +341,28 @@ models:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: discount_index
+  - name: application_index
     data_type: bigint
     description: 'Position of the entry in Squarespace''s list.'
     config:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: discount_name
-    data_type: varchar
-    description: 'The discount''s name.'
-    config:
-      meta: {pii: false}
-  - name: discount_description
-    data_type: varchar
-    description: 'What the discount gives, in words.'
-    config:
-      meta: {pii: false}
-  - name: promo_code
+  - name: discount_code
     data_type: varchar
     description: 'The promo code the shopper entered, if any.'
     config:
       meta: {pii: false}
+  - name: discount_title
+    data_type: varchar
+    description: 'The discount''s name.'
+    config:
+      meta: {pii: true}
+  - name: discount_description
+    data_type: varchar
+    description: 'What the discount gives, in words.'
+    config:
+      meta: {pii: true}
   - name: currency_code
     data_type: varchar
     description: 'ISO 4217 currency code of the order''s amounts.'
@@ -326,21 +376,21 @@ models:
         pii: false
         currency:
           column: currency_code
-- name: stg_squarespace__order_shipping_lines
+- name: stg_squarespace__shipping_lines
   description: 'One row per shipping option chosen on a Squarespace order. Squarespace gives these no identity, so a row is known by its position.'
   config:
     meta:
       grain: One row per shipping option chosen on a Squarespace order
       key:
       - order_id
-      - shipping_line_index
+      - shipping_line_position
   data_tests:
   - unique_combination:
-      name: squarespace_order_shipping_lines_unique_key
+      name: squarespace_shipping_lines_unique_key
       arguments:
         columns:
         - order_id
-        - shipping_line_index
+        - shipping_line_position
   columns:
   - name: order_id
     data_type: varchar
@@ -349,24 +399,24 @@ models:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: shipping_line_index
+  - name: shipping_line_position
     data_type: bigint
     description: 'Position of the entry in Squarespace''s list.'
     config:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: shipping_method
+  - name: shipping_title
     data_type: varchar
     description: 'The shipping option chosen.'
     config:
-      meta: {pii: false}
+      meta: {pii: true}
   - name: currency_code
     data_type: varchar
     description: 'ISO 4217 currency code of the order''s amounts.'
     config:
       meta: {pii: false}
-  - name: shipping_amount
+  - name: price_amount
     data_type: decimal(38, 9)
     description: 'Amount charged for the option.'
     config:
@@ -381,14 +431,14 @@ models:
       grain: One row per shipment of a Squarespace order
       key:
       - order_id
-      - fulfillment_index
+      - fulfillment_position
   data_tests:
   - unique_combination:
       name: squarespace_fulfillments_unique_key
       arguments:
         columns:
         - order_id
-        - fulfillment_index
+        - fulfillment_position
   columns:
   - name: order_id
     data_type: varchar
@@ -397,33 +447,33 @@ models:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: fulfillment_index
+  - name: fulfillment_position
     data_type: bigint
     description: 'Position of the entry in Squarespace''s list.'
     config:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: carrier_name
-    data_type: varchar
-    description: 'The carrier.'
-    config:
-      meta: {pii: false}
-  - name: carrier_service
+  - name: service_name
     data_type: varchar
     description: 'The carrier''s level of service.'
+    config:
+      meta: {pii: false}
+  - name: tracking_company
+    data_type: varchar
+    description: 'The carrier.'
     config:
       meta: {pii: false}
   - name: tracking_number
     data_type: varchar
     description: 'The carrier''s tracking number.'
     config:
-      meta: {pii: false}
+      meta: {pii: true}
   - name: tracking_url
     data_type: varchar
     description: 'The carrier''s tracking page.'
     config:
-      meta: {pii: false}
+      meta: {pii: true}
   - name: shipped_at
     data_type: timestamp
     description: 'When the shipment left, UTC.'
@@ -433,6 +483,81 @@ models:
         temporal:
           kind: instant
           timezone: UTC
+- name: stg_squarespace__order_custom_attributes
+  description: 'One row per answer a shopper gave in the checkout form. Squarespace gives these no identity, so a row is known by its position.'
+  config:
+    meta:
+      grain: One row per checkout form answer of a Squarespace order
+      key:
+      - order_id
+      - attribute_position
+  data_tests:
+  - unique_combination:
+      name: squarespace_order_custom_attributes_unique_key
+      arguments:
+        columns:
+        - order_id
+        - attribute_position
+  columns:
+  - name: order_id
+    data_type: varchar
+    description: 'The order.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: attribute_position
+    data_type: bigint
+    description: 'Position of the entry in Squarespace''s list.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: attribute_key
+    data_type: varchar
+    description: 'The checkout form field''s name.'
+    config:
+      meta: {pii: false}
+  - name: attribute_value
+    data_type: varchar
+    description: 'What the shopper entered.'
+    config:
+      meta: {pii: true}
+- name: stg_squarespace__order_notes
+  description: 'One row per note the merchant wrote on a Squarespace order. Squarespace gives these no identity, so a row is known by its position.'
+  config:
+    meta:
+      grain: One row per note on a Squarespace order
+      key:
+      - order_id
+      - note_position
+  data_tests:
+  - unique_combination:
+      name: squarespace_order_notes_unique_key
+      arguments:
+        columns:
+        - order_id
+        - note_position
+  columns:
+  - name: order_id
+    data_type: varchar
+    description: 'The order.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: note_position
+    data_type: bigint
+    description: 'Position of the entry in Squarespace''s list.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: note
+    data_type: varchar
+    description: 'The merchant''s note on the order.'
+    config:
+      meta: {pii: true}
 - name: stg_squarespace__transactions
   description: 'One row per Squarespace transaction document: what an order or donation came to after discounts, refunds and fees. Only refunds issued through Squarespace count, not those issued in the payment gateway.'
   config:
@@ -506,7 +631,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: tax_amount
+  - name: total_tax_amount
     data_type: decimal(38, 9)
     description: 'Tax charged.'
     config:
@@ -531,7 +656,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: modified_at
+  - name: updated_at
     data_type: timestamp
     description: 'When the document last changed, UTC.'
     config:
@@ -575,7 +700,7 @@ models:
       meta: {pii: false}
     data_tests:
     - not_null
-  - name: payment_provider
+  - name: gateway
     data_type: varchar
     description: 'The payment gateway, such as STRIPE.'
     config:
@@ -608,7 +733,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: refunded_amount
+  - name: total_refunded_amount
     data_type: decimal(38, 9)
     description: 'Amount of the payment refunded.'
     config:
@@ -687,7 +812,7 @@ models:
     description: 'ISO 4217 currency code of the refund.'
     config:
       meta: {pii: false}
-  - name: refund_amount
+  - name: total_refunded_amount
     data_type: decimal(38, 9)
     description: 'Amount refunded.'
     config:
@@ -883,6 +1008,21 @@ models:
     data_tests:
     - not_null
     - unique
+  - name: title
+    data_type: varchar
+    description: 'The product''s name.'
+    config:
+      meta: {pii: false}
+  - name: handle
+    data_type: varchar
+    description: 'The product''s part of its page''s address.'
+    config:
+      meta: {pii: false}
+  - name: description_html
+    data_type: varchar
+    description: 'The product''s description, as HTML.'
+    config:
+      meta: {pii: false}
   - name: product_type
     data_type: varchar
     description: 'PHYSICAL, SERVICE, GIFT_CARD or DIGITAL.'
@@ -893,24 +1033,9 @@ models:
     description: 'The store page the product is on.'
     config:
       meta: {pii: false}
-  - name: product_name
-    data_type: varchar
-    description: 'The product''s name.'
-    config:
-      meta: {pii: false}
-  - name: product_description
-    data_type: varchar
-    description: 'The product''s description, as HTML.'
-    config:
-      meta: {pii: false}
-  - name: product_url
+  - name: online_store_url
     data_type: varchar
     description: 'The product''s page.'
-    config:
-      meta: {pii: false}
-  - name: url_slug
-    data_type: varchar
-    description: 'The product''s part of its page''s address.'
     config:
       meta: {pii: false}
   - name: is_visible
@@ -928,7 +1053,7 @@ models:
     description: 'What the variants differ by, such as Size, as a JSON list.'
     config:
       meta: {pii: false}
-  - name: currency_code
+  - name: price_currency_code
     data_type: varchar
     description: 'ISO 4217 currency code of a digital product''s prices.'
     config:
@@ -940,7 +1065,7 @@ models:
       meta:
         pii: false
         currency:
-          column: currency_code
+          column: price_currency_code
   - name: sale_price_amount
     data_type: decimal(38, 9)
     description: 'A digital product''s sale price.'
@@ -948,7 +1073,7 @@ models:
       meta:
         pii: false
         currency:
-          column: currency_code
+          column: price_currency_code
   - name: is_on_sale
     data_type: boolean
     description: 'Whether a digital product is on sale.'
@@ -963,7 +1088,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: modified_at
+  - name: updated_at
     data_type: timestamp
     description: 'When the product last changed, UTC.'
     config:
@@ -972,7 +1097,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-- name: stg_squarespace__product_variants
+- name: stg_squarespace__variants
   description: 'One row per variant of a Squarespace product as it is now. Digital products have none.'
   config:
     meta:
@@ -998,22 +1123,22 @@ models:
     description: 'The variant''s SKU.'
     config:
       meta: {pii: false}
-  - name: gtin
+  - name: barcode
     data_type: varchar
     description: 'The variant''s global trade item number.'
     config:
       meta: {pii: false}
-  - name: mpn
+  - name: manufacturer_part_number
     data_type: varchar
     description: 'The variant''s manufacturer part number.'
     config:
       meta: {pii: false}
-  - name: variant_attributes
+  - name: variant_options
     data_type: json
     description: 'The variant''s options, such as its size, as a JSON object.'
     config:
       meta: {pii: false}
-  - name: currency_code
+  - name: price_currency_code
     data_type: varchar
     description: 'ISO 4217 currency code of the variant''s prices.'
     config:
@@ -1025,7 +1150,7 @@ models:
       meta:
         pii: false
         currency:
-          column: currency_code
+          column: price_currency_code
   - name: sale_price_amount
     data_type: decimal(38, 9)
     description: 'The variant''s sale price.'
@@ -1033,13 +1158,13 @@ models:
       meta:
         pii: false
         currency:
-          column: currency_code
+          column: price_currency_code
   - name: is_on_sale
     data_type: boolean
     description: 'Whether the variant sells at its sale price.'
     config:
       meta: {pii: false}
-  - name: stock_quantity
+  - name: available_quantity
     data_type: bigint
     description: 'Units that can be bought.'
     config:
@@ -1049,17 +1174,17 @@ models:
     description: 'Whether stock is unlimited.'
     config:
       meta: {pii: false}
-  - name: shipping_weight
+  - name: weight_value
     data_type: decimal(38, 9)
     description: 'Shipping weight.'
     config:
       meta: {pii: false}
-  - name: shipping_weight_unit
+  - name: weight_unit
     data_type: varchar
     description: 'Unit of the shipping weight: POUND or KILOGRAM.'
     config:
       meta: {pii: false}
-- name: stg_squarespace__inventory
+- name: stg_squarespace__inventory_levels
   description: 'One row per physical or service product variant with its stock as it is now.'
   config:
     meta:
@@ -1090,20 +1215,20 @@ models:
     description: 'Whether stock is unlimited, so not counted.'
     config:
       meta: {pii: false}
-  - name: stock_quantity
+  - name: available_quantity
     data_type: bigint
     description: 'Units in stock; the last count when stock is unlimited.'
     config:
       meta: {pii: false}
-- name: stg_squarespace__contacts
+- name: stg_squarespace__customers
   description: 'One row per contact of the site as it is now: a customer, subscriber or donor.'
   config:
     meta:
       grain: One row per Squarespace contact
       key:
-      - contact_id
+      - customer_id
   columns:
-  - name: contact_id
+  - name: customer_id
     data_type: varchar
     description: 'Squarespace contact identity; an order''s customer ID.'
     config:
@@ -1121,39 +1246,24 @@ models:
     description: 'Last name.'
     config:
       meta: {pii: true}
-  - name: email
-    data_type: varchar
-    description: 'Primary email address.'
-    config:
-      meta: {pii: true}
   - name: locale
     data_type: varchar
     description: 'The contact''s language and region.'
     config:
       meta: {pii: false}
-  - name: accepts_marketing
+  - name: default_address_id
+    data_type: varchar
+    description: 'Default shipping address identity.'
+    config:
+      meta: {pii: false}
+  - name: email_address
+    data_type: varchar
+    description: 'Primary email address.'
+    config:
+      meta: {pii: true}
+  - name: is_email_marketing_accepted
     data_type: boolean
     description: 'Whether the contact accepts marketing email.'
-    config:
-      meta: {pii: false}
-  - name: shipping_city
-    data_type: varchar
-    description: 'Default shipping city.'
-    config:
-      meta: {pii: false}
-  - name: shipping_state
-    data_type: varchar
-    description: 'Default shipping state, province or region.'
-    config:
-      meta: {pii: false}
-  - name: shipping_postal_code
-    data_type: varchar
-    description: 'Default shipping postal code.'
-    config:
-      meta: {pii: false}
-  - name: shipping_country_code
-    data_type: varchar
-    description: 'Default shipping country, ISO 3166-1 alpha-2.'
     config:
       meta: {pii: false}
   - name: created_at
@@ -1165,7 +1275,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: marketing_joined_at
+  - name: email_marketing_joined_at
     data_type: timestamp
     description: 'When the contact joined the marketing list, UTC.'
     config:
@@ -1174,7 +1284,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: marketing_left_at
+  - name: email_marketing_left_at
     data_type: timestamp
     description: 'When the contact left the marketing list, UTC.'
     config:
@@ -1183,6 +1293,81 @@ models:
         temporal:
           kind: instant
           timezone: UTC
+- name: stg_squarespace__addresses
+  description: 'One row per contact with a default shipping address. The rest of a contact''s address book is not loaded.'
+  config:
+    meta:
+      grain: One row per default shipping address of a Squarespace contact
+      key:
+      - customer_id
+      - address_id
+  data_tests:
+  - unique_combination:
+      name: squarespace_addresses_unique_key
+      arguments:
+        columns:
+        - customer_id
+        - address_id
+  columns:
+  - name: customer_id
+    data_type: varchar
+    description: 'The contact.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: address_id
+    data_type: varchar
+    description: 'Default shipping address identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: first_name
+    data_type: varchar
+    description: 'First name on the default shipping address.'
+    config:
+      meta: {pii: true}
+  - name: last_name
+    data_type: varchar
+    description: 'Last name on the default shipping address.'
+    config:
+      meta: {pii: true}
+  - name: phone_number
+    data_type: varchar
+    description: 'Phone number on the default shipping address.'
+    config:
+      meta: {pii: true}
+  - name: address_line_1
+    data_type: varchar
+    description: 'Default shipping street address.'
+    config:
+      meta: {pii: true}
+  - name: address_line_2
+    data_type: varchar
+    description: 'Default shipping apartment, suite or unit.'
+    config:
+      meta: {pii: true}
+  - name: postal_code
+    data_type: varchar
+    description: 'Default shipping postal code.'
+    config:
+      meta: {pii: false}
+  - name: city
+    data_type: varchar
+    description: 'Default shipping city.'
+    config:
+      meta: {pii: false}
+  - name: province_name
+    data_type: varchar
+    description: 'Default shipping state, province or region.'
+    config:
+      meta: {pii: false}
+  - name: country_code
+    data_type: varchar
+    description: 'Default shipping country, ISO 3166-1 alpha-2.'
+    config:
+      meta: {pii: false}
 - name: stg_squarespace__discounts
   description: 'One row per discount of the site as it is now: active, scheduled or expired.'
   config:
@@ -1199,12 +1384,12 @@ models:
     data_tests:
     - not_null
     - unique
-  - name: discount_name
+  - name: title
     data_type: varchar
     description: 'The discount''s name.'
     config:
       meta: {pii: false}
-  - name: discount_status
+  - name: status
     data_type: varchar
     description: 'ACTIVE, SCHEDULED or EXPIRED.'
     config:
@@ -1214,7 +1399,7 @@ models:
     description: 'Whether a promo code or the cart alone starts the discount.'
     config:
       meta: {pii: false}
-  - name: promo_code
+  - name: discount_code
     data_type: varchar
     description: 'The promo code, if one is needed.'
     config:
@@ -1237,7 +1422,7 @@ models:
         pii: false
         currency:
           column: currency_code
-  - name: max_applications_per_cart
+  - name: uses_per_order_limit
     data_type: bigint
     description: 'Times a buy X get Y discount applies to one cart; 0 is no limit.'
     config:
@@ -1252,65 +1437,65 @@ models:
     description: 'The product a PRODUCT discount needs.'
     config:
       meta: {pii: false}
-  - name: minimum_cart_currency_code
+  - name: minimum_subtotal_currency_code
     data_type: varchar
     description: 'ISO 4217 currency code of the smallest cart that qualifies.'
     config:
       meta: {pii: false}
-  - name: minimum_cart_amount
+  - name: minimum_subtotal_amount
     data_type: decimal(38, 9)
     description: 'The smallest cart that qualifies for a CART_TOTAL discount.'
     config:
       meta:
         pii: false
         currency:
-          column: minimum_cart_currency_code
-  - name: required_product_ids
+          column: minimum_subtotal_currency_code
+  - name: buys_product_ids
     data_type: json
     description: 'Products a buy X get Y discount needs, as a JSON list.'
     config:
       meta: {pii: false}
-  - name: required_quantity
+  - name: buys_quantity
     data_type: bigint
     description: 'Units a buy X get Y discount needs at full price.'
     config:
       meta: {pii: false}
-  - name: reward_product_ids
+  - name: gets_product_ids
     data_type: json
     description: 'Products a buy X get Y discount applies to, as a JSON list.'
     config:
       meta: {pii: false}
-  - name: reward_quantity
+  - name: gets_quantity
     data_type: bigint
     description: 'Units a buy X get Y discount applies to.'
     config:
       meta: {pii: false}
-  - name: is_limited_uses
+  - name: is_usage_limited
     data_type: boolean
     description: 'Whether the site-wide number of uses is capped.'
     config:
       meta: {pii: false}
-  - name: max_uses_allowed
+  - name: usage_limit
     data_type: bigint
     description: 'The most uses allowed, if capped.'
     config:
       meta: {pii: false}
-  - name: is_once_per_customer
+  - name: applies_once_per_customer
     data_type: boolean
     description: 'Whether a customer can use it only once.'
     config:
       meta: {pii: false}
-  - name: use_count
+  - name: usage_count
     data_type: bigint
     description: 'Times the discount has been used.'
     config:
       meta: {pii: false}
   - name: discount_percentage
     data_type: decimal(38, 9)
-    description: 'Percentage taken off the cart, or off each reward item of a buy X get Y discount.'
+    description: 'Percentage taken off the cart, or off each reward item of a buy X get Y discount, such as 10 for 10%.'
     config:
       meta: {pii: false}
-  - name: valid_from
+  - name: starts_at
     data_type: timestamp
     description: 'When the discount starts, UTC.'
     config:
@@ -1319,7 +1504,7 @@ models:
         temporal:
           kind: instant
           timezone: UTC
-  - name: valid_to
+  - name: ends_at
     data_type: timestamp
     description: 'When the discount ends, UTC; null if it does not.'
     config:
@@ -1353,12 +1538,12 @@ models:
     data_tests:
     - not_null
     - unique
-  - name: page_title
+  - name: title
     data_type: varchar
     description: 'The page''s title.'
     config:
       meta: {pii: false}
-  - name: url_slug
+  - name: handle
     data_type: varchar
     description: 'The page''s part of its address.'
     config:

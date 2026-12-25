@@ -18,8 +18,9 @@ first whether an upgrade needs any step.
   products, inventory, contacts, discounts and store pages, with a staging model
   for each and for order lines, payments, refunds and processing fees. Orders
   and transactions are read by the time they last changed, up to hourly.
-  Shoppers' names, streets and phone numbers, form answers and order notes are
-  never loaded. It is built from Squarespace's published API reference and has
+  Personal data and staging names follow the Shopify sources: names, addresses,
+  phone numbers, notes and checkout answers load and are marked `pii`. It is
+  built from Squarespace's published API reference and has
   not yet read a live site
   ([guide](packages/ingestion/docs/sources/squarespace.md)). Upgrade step: none.
   To use it, add `squarespace.json`

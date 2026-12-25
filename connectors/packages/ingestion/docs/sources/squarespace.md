@@ -15,7 +15,7 @@ Dataset `raw_squarespace`:
 
 | Table | Content | Kind |
 | --- | --- | --- |
-| `orders` | Orders in every payment state, with nested `line_items`, `discount_lines`, `shipping_lines` and `fulfillments` | Windowed on `modified_on`, merged on `id` |
+| `orders` | Orders in every payment state, with nested `line_items`, `discount_lines`, `shipping_lines`, `fulfillments`, `form_submission` and `internal_notes` | Windowed on `modified_on`, merged on `id` |
 | `transactions` | What each order or donation came to, with nested `payments`, `refunds`, `processing_fees` and `sales_line_items` | Windowed on `modified_on`, merged on `id` |
 | `products` | Physical, service, gift card and digital products, with nested `variants` | Snapshot: read in full and replaced |
 | `inventory` | Stock of physical and service variants | Snapshot |
@@ -29,17 +29,31 @@ Each table keeps only the columns declared in `squarespace.sales` and
 timestamps. A payment's refunds and fees are tables of their own, each row
 naming its `payment_id`.
 
-Left out on purpose, so never loaded:
+Personal data is loaded and marked as the Shopify sources do it. Restricted
+personal data, `pii: true` in staging:
 
-- names, streets and phone numbers on orders, and streets and phone numbers
-  on contacts;
-- answers to checkout and product forms, and the merchant's notes on orders;
+- names, email addresses, street addresses and phone numbers on orders, and on
+  contacts with their default shipping address;
+- the merchant's notes and checkout form answers, which are free text;
+- product names and options on order lines, discount and shipping titles, and
+  tracking numbers and links.
+
+City, state, postal code and country are `pii: false`. The marks do not
+restrict who can read the raw tables.
+
+Not loaded:
+
+- answers to a product's own form, which the Shopify sources leave out too;
+- a contact's addresses other than the default one, which take a request for
+  each contact;
 - tax by jurisdiction, refunds of processing fees, and shipping and discount
   lines of transactions, whose totals are kept;
 - product images and search settings.
 
-Email addresses, and contacts' names, are loaded and marked `pii: true` in
-staging.
+Staging names a table or column as Shopify's staging does where it means the
+same, such as `order_email`, `financial_status` and `total_price_amount`.
+Values stay Squarespace's: a `financial_status` here is `REFUNDED`, never
+`PARTIALLY_REFUNDED`. Contacts are staged as `customers` and `addresses`.
 
 ## How it reads
 
@@ -50,7 +64,8 @@ orchestrator and keeps no cursor.
 
 - **Every payment state is asked for.** Without a filter Squarespace lists
   only orders not charged, authorized, paid or refunded, so a pending or
-  failed payment would be missing. Filter on `payment_state` downstream.
+  failed payment would be missing. Filter on staging's
+  `financial_status` downstream.
 - **The window starts a second early.** Squarespace documents its bounds only
   as "after" and "before". Merge makes the overlap harmless.
 - **Pages follow `pagination.nextPageUrl`.** It holds the cursor alone, which
