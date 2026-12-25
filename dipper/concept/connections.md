@@ -9,8 +9,10 @@ A connection is a saved key and the address it may be used at. [Functions](funct
 
 ```python
 """What each campaign spent lately, from the ad tool itself."""
+
 import dipper
 import pandas as pd
+
 
 def run(days: int):
     ads = dipper.http("ads")
