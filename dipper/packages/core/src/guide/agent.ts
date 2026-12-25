@@ -45,12 +45,20 @@ function buildsAvailable(guide: AgentGuide, context: Reader): boolean {
   return true;
 }
 
+/** Everyone reads these, but no external profile offers the commands that change Home. */
+function openTo(guide: AgentGuide, connection: Surface): boolean {
+  return (
+    guide.name !== "arrange-home" ||
+    (connection.name !== "mcp" && credentialAllowsWrite(connection))
+  );
+}
+
 /** Analysis and personal settings are useful on read-only connections. Other tasks need writes. */
 function available(guide: AgentGuide, context: Reader): boolean {
   const { person } = context;
   const connection = connectionOf(context.surface);
   if (guide.for === "everyone") {
-    return true;
+    return openTo(guide, connection);
   }
   if (!credentialAllowsWrite(connection) || !onConnection(guide, connection)) {
     return false;

@@ -24,6 +24,17 @@ const SIZES: Record<Exclude<HomeAddition, { target: string }>["kind"], Dimension
 export const homeSizes = (item: HomeAddition): Dimensions =>
   "target" in item ? SMALL : SIZES[item.kind];
 
+/** The sizes each kind can have, from the same limits, in words for the command's help. */
+export function sizeGuide(): string {
+  const each = Object.entries(SIZES)
+    .filter(([kind]) => kind !== "folder")
+    .map(([kind, dimensions]) => `${kind} ${sizeRange(dimensions)}`);
+  return `Sizes in columns×rows: ${each.join(", ")}. Shortcuts and folders are always 1×1.`;
+}
+
+export const sizeRange = ({ min, max }: Dimensions): string =>
+  `${min.join("×")} to ${max.join("×")}`;
+
 interface Spot {
   readonly x: number;
   readonly y: number;
@@ -45,7 +56,7 @@ export function homeTileAt(item: HomeAddition, at: Change = {}): HomeTile {
   };
 }
 
-const overlaps = (a: Rect, b: Rect): boolean =>
+export const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const inOrder = (a: Spot, b: Spot) => a.y - b.y || a.x - b.x;
 const area = (item: Rect) => item.w * item.h;
@@ -109,7 +120,13 @@ function settle(others: HomeTile[], dropped: HomeTile, resized: boolean): HomeTi
     const aside = free(dropped, others, DESK_COLUMNS, DESK_ROWS, true);
     return aside === undefined ? undefined : [...others, aside];
   }
-  const placed = [dropped, ...others.filter((other) => !hits.includes(other))];
+  return makeRoom([dropped], others);
+}
+
+/** Keeps the fixed tiles where they are. Each other tile they cover takes the nearest free spot. */
+function makeRoom(fixed: readonly HomeTile[], others: readonly HomeTile[]): HomeTile[] | undefined {
+  const hits = others.filter((other) => fixed.some((tile) => overlaps(other, tile)));
+  const placed = [...fixed, ...others.filter((other) => !hits.includes(other))];
   for (const pushed of hits.toSorted((a, b) => area(b) - area(a))) {
     const spot = free(pushed, placed, DESK_COLUMNS, DESK_ROWS, true);
     if (spot === undefined) {
@@ -118,6 +135,24 @@ function settle(others: HomeTile[], dropped: HomeTile, resized: boolean): HomeTi
     placed.push(spot);
   }
   return placed;
+}
+
+const inOrderOf = (items: readonly HomeTile[], placed: readonly HomeTile[]): HomeTile[] => {
+  const byId = new Map(placed.map((each) => [each.id, each]));
+  return items.map((each) => byId.get(each.id) ?? each);
+};
+
+/** Puts tiles that are already on the desk exactly where they say, together. */
+export function placeTiles(
+  items: readonly HomeTile[],
+  fixed: readonly HomeTile[],
+): HomeTile[] | undefined {
+  const ids = new Set(fixed.map(({ id }) => id));
+  const placed = makeRoom(
+    fixed,
+    items.filter(({ id }) => !ids.has(id)),
+  );
+  return placed === undefined ? undefined : inOrderOf(items, placed);
 }
 
 /** Keep the original order so moving a tile doesn't reorder the metric picker or remount widgets. */
@@ -132,9 +167,7 @@ export function moveTile(
   if (placed === undefined) {
     return undefined;
   }
-  const byId = new Map(placed.map((each) => [each.id, each]));
-  const all = others.length === items.length ? [...items, item] : items;
-  return all.map((each) => byId.get(each.id) ?? each);
+  return inOrderOf(others.length === items.length ? [...items, item] : items, placed);
 }
 
 export function tidyDesk(items: HomeTile[]): HomeTile[] {

@@ -55,7 +55,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     input: "List the values an app's input can take.",
     theme: "Read the workspace's chart colors, and change them.",
     view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
-    home: "Read and choose the metrics and days on the person's home page, and read each one's number.",
+    home: "Arrange the person's Home: add, move, resize and remove its widgets, shortcuts and folders, change its wallpaper, and choose its metrics and days.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
     alert:
       "Make, change, pause, run, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",

@@ -27,10 +27,21 @@ function opName(schema: unknown): string | undefined {
   return isRecord(op) && typeof op["const"] === "string" ? op["const"] : undefined;
 }
 
-/** The input's ops array, and each op it takes by name, or undefined when it takes no list of ops. */
-function opsOf(input: Schema): { ops: Schema; each: Map<string, Schema> } | undefined {
+interface Ops {
+  /** The input that holds the list: ops, or changes for Home. */
+  readonly key: string;
+  readonly ops: Schema;
+  readonly each: Map<string, Schema>;
+}
+
+/** The input's list of ops, and each op it takes by name, or undefined when it takes none. */
+function opsOf(input: Schema): Ops | undefined {
+  return opsIn(input, "ops") ?? opsIn(input, "changes");
+}
+
+function opsIn(input: Schema, key: string): Ops | undefined {
   const properties = input["properties"];
-  const ops = isRecord(properties) ? properties["ops"] : undefined;
+  const ops = isRecord(properties) ? properties[key] : undefined;
   const items = isRecord(ops) ? ops["items"] : undefined;
   const anyOf = isRecord(items) ? items["anyOf"] : undefined;
   if (!isRecord(ops) || !Array.isArray(anyOf)) {
@@ -44,7 +55,7 @@ function opsOf(input: Schema): { ops: Schema; each: Map<string, Schema> } | unde
     }
     each.set(name, schema);
   }
-  return { ops, each };
+  return { key, ops, each };
 }
 
 /** One op by name, with the first sentence about it. */
@@ -61,11 +72,11 @@ function listed(name: string, schema: Schema): Schema {
 const LISTED =
   "Each op is listed by name with a line about it. Run command.describe with op, such as";
 
-/** The input with its ops array's items in place of the ones it had. */
-function withItems(input: Schema, ops: Schema, items: Schema, description: unknown): Schema {
+/** The input with its list of ops' items in place of the ones it had. */
+function withItems(input: Schema, { key, ops }: Ops, items: Schema, description: unknown): Schema {
   const properties = isRecord(input["properties"]) ? input["properties"] : {};
   const about = typeof description === "string" ? { description } : {};
-  return { ...input, properties: { ...properties, ops: { ...ops, items, ...about } } };
+  return { ...input, properties: { ...properties, [key]: { ...ops, items, ...about } } };
 }
 
 /**
@@ -87,7 +98,7 @@ export function opsShown(name: string, input: Schema, op: string | undefined): S
     const about = typeof ops["description"] === "string" ? `${ops["description"]} ` : "";
     return withItems(
       input,
-      ops,
+      found,
       items,
       `${about}${LISTED} {"name": "${name}", "op": "${names[0] ?? ""}"}, for an op's fields.`,
     );
@@ -96,7 +107,7 @@ export function opsShown(name: string, input: Schema, op: string | undefined): S
   if (schema === undefined) {
     throw new CommandError("not_found", `${name} has no op ${op}. Its ops: ${names.join(", ")}.`);
   }
-  return withItems(input, ops, schema, ops["description"]);
+  return withItems(input, found, schema, ops["description"]);
 }
 
 /** The real component and its sketch can share a type. List both sets of fields, preferring the real component's description where they overlap. */

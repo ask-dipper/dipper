@@ -233,3 +233,40 @@ it("renames a cube's numbers together and reports the team layout separately", a
     ]);
   }
 });
+
+it("arranges a whole desktop in one call and never names an item the person can't see", async () => {
+  const add = { op: "add", item: { kind: "note", id: "memo", text: "Mine" } };
+  const items = [
+    { id: "memo", x: 0, y: 0, w: 4, h: 2 },
+    { id: "bird", x: 10, y: 4 },
+  ];
+  expect(await edit([add, { op: "place", items }])).toMatchObject({ ok: true });
+  const after = (await as(sam).homeDesks?.get(sam))?.data.layout.items ?? [];
+  for (const item of items) {
+    expect(after.find(({ id }) => id === item.id)).toMatchObject(item);
+  }
+  expect(await edit([{ op: "place", items: [{ id: "gone", x: 0, y: 0 }] }], 1)).toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+});
+
+it("tells an agent that finds its commands what it can do to Home", async () => {
+  const chat = { ...as(sam), surface: { name: "chat" } } as const;
+  const run = async (name: string, input: object) => resultOf(await runCommand(name, input, chat));
+  const groups = JSON.stringify(await run("command.list", {}));
+  expect(groups).toMatch(/"group":"home","about":"[^"]*add, move, resize/);
+  expect(JSON.stringify(await run("command.list", { group: "home" }))).toMatch(
+    /"home.layout.edit","about":"[^"]*move/,
+  );
+  const listed = await run("command.describe", { name: "home.layout.edit" });
+  expect(listed).toMatchObject({ guides: ["arrange-home"] });
+  expect(JSON.stringify(listed)).toContain("number 2×1 to 4×3");
+  expect(JSON.stringify(listed)).toContain("Puts several items exactly where you say");
+  expect(await run("command.describe", { name: "home.layout.edit", op: "place" })).toMatchObject({
+    input: { properties: { changes: { items: { required: ["op", "items"] } } } },
+  });
+  expect(JSON.stringify(await run("docs.search", { query: "customize homepage" }))).toContain(
+    '"name":"home"',
+  );
+});
