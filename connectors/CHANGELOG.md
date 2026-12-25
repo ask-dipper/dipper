@@ -14,6 +14,18 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: `dbt_rules`, `dbt_check` and `analytics-check-client` now refuse a dbt
+  project in which rendering a model, test or snapshot could write to the
+  warehouse. dbt renders with the write login, so a macro from an added package
+  could drop a live table while a draft was only being checked. The new model
+  check, `rendered_writes`, follows every macro each node calls, before dbt runs
+  anything ([guide](packages/transformations/README.md#writes-as-sql-renders)).
+  It also refuses the `external` materialization and an added package's own
+  hooks, custom materializations and Python models. `dbt_build` is unchanged.
+  Upgrade step: run `analytics-check-client`, and rewrite each model it names.
+  A model that calls `run_query()` can keep doing so when its SQL is written out
+  as one `select`.
+
 - New source: `squarespace` loads one Squarespace site's orders, transactions,
   products, inventory, contacts, discounts and store pages, with a staging model
   for each and for order lines, payments, refunds and processing fees. Orders

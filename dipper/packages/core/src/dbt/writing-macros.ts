@@ -1,6 +1,11 @@
 // Macros that write to the warehouse by themselves as dbt renders whatever names them. dbt renders
 // with the warehouse's write login, in a check's build too, so no drafted model or macro may name
 // one (concept/data-stack.md#the-projects-own-files).
+//
+// It is a list of names, so a macro an added package brings gets past it. Dipper Connectors' model
+// checks follow what each macro calls instead, before a check builds anything. This list stays only
+// for clients on a release without that rule, rendered_writes: once OLDEST_TOOLKIT has it, delete
+// this file.
 
 /** dbt's own steps, each a verb and what it acts on: drop_schema, load_csv_rows, run_hooks. */
 const STEPS =
