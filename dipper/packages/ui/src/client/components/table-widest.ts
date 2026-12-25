@@ -12,7 +12,7 @@ import {
   type DatasetResult,
   type Formats,
 } from "@dipper/core/browser";
-import { isPictured, type Cells } from "./table-display.ts";
+import { isPictured, type Settled } from "./table-display.ts";
 
 type Row = DatasetResult["current"]["rows"][number];
 
@@ -125,7 +125,7 @@ export interface Widest {
   /** The dataset's rows for the current period, all of them. */
   readonly rows: readonly Row[];
   readonly formats: Formats;
-  readonly cells?: Cells | undefined;
+  readonly cells?: Settled | undefined;
 }
 
 /** For each column the table shows, in order, the texts its width has to fit. */

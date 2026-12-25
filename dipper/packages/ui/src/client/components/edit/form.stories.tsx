@@ -1,6 +1,7 @@
 // Interactive preview of the Edit menu beside a live chart, so hand edits (including axis bounds)
 // update the chart immediately in Storybook.
 import {
+  settledLevels,
   combo,
   series,
   type AppOp,
@@ -66,15 +67,11 @@ function LiveChart({
   readonly component: SeriesComponent | ComboComponent;
   readonly result: DatasetResult;
 }): ReactNode {
+  const { y_axis: yAxis, right_axis: rightAxis } = settledLevels(component, () => undefined);
   if (combo.is(component)) {
     const data = comboData(component, result, {});
     return data === null ? null : (
-      <ComboChart
-        id={component.id}
-        data={data}
-        yAxis={component.y_axis}
-        rightAxis={component.right_axis}
-      />
+      <ComboChart id={component.id} data={data} yAxis={yAxis} rightAxis={rightAxis} />
     );
   }
   const data = chartData(component, result, {});
@@ -85,8 +82,8 @@ function LiveChart({
       data={data}
       horizontal={component.horizontal}
       percent={component.percent}
-      yAxis={component.y_axis}
-      rightAxis={component.right_axis}
+      yAxis={yAxis}
+      rightAxis={rightAxis}
     />
   );
 }

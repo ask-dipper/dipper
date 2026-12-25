@@ -8,6 +8,7 @@ import {
   type ComboComponent,
   type Component,
   type SeriesComponent,
+  type Level,
   type YAxis,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import type { ShownField } from "./fields.ts";
 import { kindOf } from "./field-summary.ts";
-import { formatAxisBound, parseAxisBound } from "./numbers.ts";
+import { formatAxisBound, fromWords, parseAxisBound } from "./numbers.ts";
 import { MENU_BOX } from "./title-box.tsx";
 import { useKeptBox } from "./typed.ts";
 import { Problem } from "../../states/problem.tsx";
@@ -62,11 +63,11 @@ function isPercentAxis(
 
 /** Builds the next axis object (or null when empty), preserving any shared `scale`. */
 function nextAxisValue(
-  min: number | undefined,
-  max: number | undefined,
+  min: Level | undefined,
+  max: Level | undefined,
   scale: string | undefined,
 ): YAxis | null {
-  const next: { min?: number; max?: number; scale?: string } = {
+  const next: { min?: Level; max?: Level; scale?: string } = {
     ...(scale === undefined ? {} : { scale }),
     ...(min === undefined ? {} : { min }),
     ...(max === undefined ? {} : { max }),
@@ -75,7 +76,10 @@ function nextAxisValue(
 }
 
 /** Formats a sibling chart's scale end for placeholders and error messages. */
-function scaleEndLabel(value: number, percent: boolean): string {
+function scaleEndLabel(value: Level, percent: boolean): string {
+  if (typeof value !== "number") {
+    return fromWords(value);
+  }
   return percent ? `${formatAxisBound(value, true)}%` : String(value);
 }
 
@@ -143,7 +147,7 @@ interface AxisRowProps {
 
 function scaleConflict(
   end: "min" | "max",
-  candidate: number | undefined,
+  candidate: Level | undefined,
   scale: string | undefined,
   scaleEnds: AxisEnds | undefined,
   percent: boolean,
@@ -157,14 +161,14 @@ function scaleConflict(
     : undefined;
 }
 
-const crossedEnds = (min: number | undefined, max: number | undefined): boolean =>
-  min !== undefined && max !== undefined && min >= max;
+const crossedEnds = (min: Level | undefined, max: Level | undefined): boolean =>
+  typeof min === "number" && typeof max === "number" && min >= max;
 
 /** Validates a candidate (min, max) pair against ordering and any sibling chart's shared scale. */
 function boundError(
   end: "min" | "max",
-  nextMin: number | undefined,
-  nextMax: number | undefined,
+  nextMin: Level | undefined,
+  nextMax: Level | undefined,
   scale: string | undefined,
   scaleEnds: AxisEnds | undefined,
   percent: boolean,
@@ -180,12 +184,20 @@ function boundError(
     : undefined;
 }
 
+const typedEnd = (end: Level | undefined): number | undefined =>
+  typeof end === "number" ? end : undefined;
+
+/** What an empty box says: where its number is read from, or what sets that end instead. */
 function boundPlaceholder(
   end: "min" | "max",
+  own: Level | undefined,
   scale: string | undefined,
   scaleEnds: AxisEnds | undefined,
   percent: boolean,
 ): string {
+  if (typeof own === "object") {
+    return fromWords(own);
+  }
   const sibling = scaleEnds?.[end];
   return scale !== undefined && sibling !== undefined
     ? `From ${scale}: ${scaleEndLabel(sibling, percent)}`
@@ -234,11 +246,11 @@ function AxisRow({
 }: AxisRowProps): ReactNode {
   const [error, setError] = useState<string | undefined>(undefined);
   const scale = axis !== undefined && "scale" in axis ? axis.scale : undefined;
-  const hasEnd = axis?.min !== undefined || axis?.max !== undefined;
+  const { min, max } = axis ?? {};
 
   const commit = (end: "min" | "max", value: number | undefined): Promise<void> | undefined => {
-    const nextMin = end === "min" ? value : axis?.min;
-    const nextMax = end === "max" ? value : axis?.max;
+    const nextMin = end === "min" ? value : min;
+    const nextMax = end === "max" ? value : max;
     const problem = boundError(end, nextMin, nextMax, scale, scaleEnds, percent);
     if (problem !== undefined) {
       setError(problem);
@@ -253,7 +265,7 @@ function AxisRow({
       <AxisRowHeader
         heading={heading}
         ariaPrefix={ariaPrefix}
-        hasEnd={hasEnd}
+        hasEnd={min !== undefined || max !== undefined}
         onReset={() => {
           setError(undefined);
           void onSave(nextAxisValue(undefined, undefined, scale));
@@ -263,16 +275,16 @@ function AxisRow({
         <BoundInput
           label="Min"
           ariaLabel={`${ariaPrefix} min`}
-          value={axis?.min}
-          placeholder={boundPlaceholder("min", scale, scaleEnds, percent)}
+          value={typedEnd(min)}
+          placeholder={boundPlaceholder("min", min, scale, scaleEnds, percent)}
           percent={percent}
           onCommit={(value): Promise<void> | undefined => commit("min", value)}
         />
         <BoundInput
           label="Max"
           ariaLabel={`${ariaPrefix} max`}
-          value={axis?.max}
-          placeholder={boundPlaceholder("max", scale, scaleEnds, percent)}
+          value={typedEnd(max)}
+          placeholder={boundPlaceholder("max", max, scale, scaleEnds, percent)}
           percent={percent}
           onCommit={(value): Promise<void> | undefined => commit("max", value)}
         />

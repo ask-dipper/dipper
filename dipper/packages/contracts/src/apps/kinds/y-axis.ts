@@ -3,19 +3,15 @@
 // Browser code reads this too, so nothing here reaches a Node module.
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
+import { level, type Level, type SwapLevel } from "./number-from.ts";
 import { Name } from "./parts.ts";
 
 const bounds = {
   min: Type.Optional(
-    Type.Number({
-      description: "The axis' low end, in place of the one fitted to the values, such as 0.",
-    }),
+    level("The axis' low end, in place of the one fitted to the values, such as 0."),
   ),
   max: Type.Optional(
-    Type.Number({
-      description:
-        "The axis' high end, in place of the one fitted to the values, such as 1 for a rate.",
-    }),
+    level("The axis' high end, in place of the one fitted to the values, such as 1 for a rate."),
   ),
 };
 
@@ -45,6 +41,35 @@ export const YAxis = Type.Object(
 );
 export type YAxis = Static<typeof YAxis>;
 
+/** An axis with its ends as numbers, or as whatever stands in for a level. */
+export interface AxisAt<N> {
+  readonly min?: N;
+  readonly max?: N;
+  readonly scale?: string;
+}
+
+/** The axis with each end swapped, without the ones that have none. */
+export function swapAxis<N>(
+  { min, max, scale }: AxisAt<Level>,
+  swap: SwapLevel<N>,
+  key: "y_axis" | "right_axis",
+): AxisAt<N> {
+  const name = key === "y_axis" ? "the value axis'" : "the right axis'";
+  const low = min === undefined ? undefined : swap(min, `${name} min`, [key, "min"]);
+  const high = max === undefined ? undefined : swap(max, `${name} max`, [key, "max"]);
+  return {
+    ...(scale === undefined ? {} : { scale }),
+    ...(low === undefined ? {} : { min: low }),
+    ...(high === undefined ? {} : { max: high }),
+  };
+}
+
+/** What is wrong with two typed ends when the low one isn't below the high one, or undefined. */
+export const crossedEnds = (min: Level | undefined, max: Level | undefined): string | undefined =>
+  typeof min === "number" && typeof max === "number" && min >= max
+    ? `sets min ${String(min)}, which isn't below its max ${String(max)}`
+    : undefined;
+
 /** What a chart with value axes holds, as the checks read it. */
 interface Fixed {
   readonly id: string;
@@ -63,9 +88,8 @@ export function axisEndsProblems(
     return [];
   }
   const { min, max } = axis;
-  return min !== undefined && max !== undefined && min >= max
-    ? [`${id}'s ${field} sets min ${String(min)}, which isn't below its max ${String(max)}.`]
-    : [];
+  const crossed = crossedEnds(min, max);
+  return crossed === undefined ? [] : [`${id}'s ${field} ${crossed}.`];
 }
 
 /** A series chart's y_axis and right_axis: ends in order, scale only on one axis, right_axis only with right. */
@@ -96,7 +120,7 @@ export function scaleProblems(charts: readonly Fixed[]): string[] {
     }
     const conflicts = ENDS.flatMap((end) => {
       const setting = members.filter(({ y_axis: axis }) => axis?.[end] !== undefined);
-      const values = setting.map(({ y_axis: axis }) => String(axis?.[end]));
+      const values = setting.map(({ y_axis: axis }) => JSON.stringify(axis?.[end]));
       if (new Set(values).size < 2) {
         return [];
       }
@@ -110,8 +134,7 @@ export function scaleProblems(charts: readonly Fixed[]): string[] {
     }
     const min = members.find(({ y_axis: axis }) => axis?.min !== undefined)?.y_axis?.min;
     const max = members.find(({ y_axis: axis }) => axis?.max !== undefined)?.y_axis?.max;
-    return min !== undefined && max !== undefined && min >= max
-      ? [`Scale ${name} sets min ${String(min)}, which isn't below its max ${String(max)}.`]
-      : [];
+    const crossed = crossedEnds(min, max);
+    return crossed === undefined ? [] : [`Scale ${name} ${crossed}.`];
   });
 }

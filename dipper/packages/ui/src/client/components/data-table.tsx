@@ -17,7 +17,7 @@ import { columnLabel, formatCell } from "../data/format.ts";
 import { CellValue, PaintedCell } from "./table-cell.tsx";
 import { alignOf, features } from "./table-features.ts";
 import { TableHeaders } from "./table-headers.tsx";
-import { displayOf, isPictured, type Cells } from "./table-display.ts";
+import { displayOf, isPictured, type Settled } from "./table-display.ts";
 import { painter, type Painted, type Painter } from "./table-paint.ts";
 import type { Edges } from "./table-resize.tsx";
 import { TableColumns, TableSizer } from "./table-sizer.tsx";
@@ -33,7 +33,7 @@ const ROW_HEIGHT = 37;
 const IMAGE_ROW_HEIGHT = 57;
 
 /** Every row is as tall as a picture when one of the columns the table shows draws them. */
-function rowHeightOf(shown: readonly Column[], cells: Cells | undefined): number {
+function rowHeightOf(shown: readonly Column[], cells: Settled | undefined): number {
   return shown.some((column) => isPictured(cells, column)) ? IMAGE_ROW_HEIGHT : ROW_HEIGHT;
 }
 
@@ -67,7 +67,7 @@ const NO_RESIZE: Resized = { cells: undefined, widths: {} };
  */
 function useWidths(
   shown: readonly Column[],
-  cells: Cells | undefined,
+  cells: Settled | undefined,
   widest: readonly (readonly string[])[],
   onWidth: DataTableProps["onWidth"],
 ) {
@@ -189,7 +189,7 @@ interface ValueProps {
   readonly paint: Painter;
   readonly formats: Formats;
   /** What the table sets for single columns, such as a picture or a link. */
-  readonly cells: Cells | undefined;
+  readonly cells: Settled | undefined;
 }
 
 interface RowsProps extends ValueProps {

@@ -6,10 +6,10 @@ import {
   highlightOf,
   type Column,
   type DatasetResult,
-  type Highlight,
+  type RuleAt,
   type HighlightColor,
 } from "@dipper/core/browser";
-import { displayOf, type Cells, type Display } from "./table-display.ts";
+import { displayOf, type Display, type Settled } from "./table-display.ts";
 
 type Row = DatasetResult["current"]["rows"][number];
 
@@ -85,7 +85,7 @@ function extentOf(rows: readonly Row[], fields: readonly string[]): Extent | und
 }
 
 /** Each painted column's scale: its own values, or those of every column that shares its name. */
-function extents(rows: readonly Row[], cells: Cells): Map<string, Extent> {
+function extents(rows: readonly Row[], cells: Settled): Map<string, Extent> {
   const groups = new Map<string, string[]>();
   for (const [field, display] of Object.entries(cells)) {
     const key = display.scale ?? `.${field}`;
@@ -169,7 +169,7 @@ function paintOf(value: number, display: Display, extent: Extent, column: Column
 }
 
 /** What each cell paints for its value, from the table's `cells` and every row it has. */
-function valuePainter(columns: readonly Column[], rows: readonly Row[], cells: Cells): Painter {
+function valuePainter(columns: readonly Column[], rows: readonly Row[], cells: Settled): Painter {
   const numbers = new Set(columns.filter((c) => c.type === "number").map((c) => c.name));
   const scales = extents(rows, cells);
   return (row, column) => {
@@ -193,7 +193,7 @@ const PALE: Readonly<Record<HighlightColor, string>> = {
 };
 
 /** A cell's own highlight shows over its heat, and its heat over its row's highlight. */
-function highlighted(paint: Painter, highlight: Highlight): Painter {
+function highlighted(paint: Painter, highlight: readonly RuleAt<number>[]): Painter {
   // A row's cells ask one after another, so its rules are worked out once.
   const colors = new WeakMap<Row, ReturnType<typeof highlightOf>>();
   return (row, column) => {
@@ -207,8 +207,8 @@ function highlighted(paint: Painter, highlight: Highlight): Painter {
 
 /** What the table sets that paints its cells. */
 export interface Painted {
-  readonly cells?: Cells | undefined;
-  readonly highlight?: Highlight | undefined;
+  readonly cells?: Settled | undefined;
+  readonly highlight?: readonly RuleAt<number>[] | undefined;
 }
 
 /** What each cell paints, from what the table sets and every row it has. */

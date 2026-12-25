@@ -171,7 +171,7 @@ const Drawn = Type.Object(
     note: Type.Optional(
       Type.String({
         description:
-          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked, or why a scatter plot has no trendline or logarithmic axis. For a driver tree, which nodes' children don't add up to them or show no contribution amounts, and the relation that would fix it.",
+          "A status note the chart draws under the plot when it falls back from what was asked, such as drawing unstacked bars or falling back from 100% stacked, why a scatter plot has no trendline or logarithmic axis, or which line, axis end or highlight has no value in the data it reads. For a driver tree, which nodes' children don't add up to them or show no contribution amounts, and the relation that would fix it.",
       }),
     ),
     rows: Type.Optional(Type.Integer({ description: "How many rows its dataset returned." })),

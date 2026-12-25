@@ -6,9 +6,11 @@ import {
   datasetInputs,
   datasetsRead,
   isDerived,
+  levelCells,
   mapChart,
   placeholder,
   readsDataset,
+  renameLevels,
   rewriteDerivedSql,
   series,
   sparklineSource,
@@ -53,6 +55,7 @@ export function rootDatasetsOf(component: Component): string[] {
     ...layers,
     sparklineSource(component)?.dataset,
     compareDataset(component),
+    ...levelCells(component).map(({ dataset }) => dataset),
   ];
   return [...new Set(names.filter((name): name is string => name !== undefined))];
 }
@@ -142,7 +145,8 @@ function renameMap(component: MapComponent, id: string, rename: Rename): Compone
   };
 }
 
-function renameComponentDatasets(component: Component, id: string, rename: Rename): Component {
+function renameComponentDatasets(copied: Component, id: string, rename: Rename): Component {
+  const component = renameLevels(copied, rename);
   if (component.type === "kpi" && !placeholder.is(component)) {
     return renameKpi(component, id, rename);
   }

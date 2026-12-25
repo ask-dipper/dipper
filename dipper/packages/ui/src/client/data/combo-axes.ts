@@ -1,7 +1,7 @@
 // A combo chart's two axes (concept/apps.md#components): the bars' on the left and the lines' on
 // the right, each in round steps, with the same number of steps above and below zero. So one grid
 // serves both, and every label on the right sits level with one on the left.
-import type { AxisEnds } from "@dipper/core/browser";
+import type { AxisAt } from "@dipper/core/browser";
 import type { Extent } from "@dipper/charts";
 
 export interface Axis {
@@ -10,8 +10,8 @@ export interface Axis {
 }
 
 export interface DualBounds {
-  readonly left?: AxisEnds | undefined;
-  readonly right?: AxisEnds | undefined;
+  readonly left?: AxisAt<number> | undefined;
+  readonly right?: AxisAt<number> | undefined;
 }
 
 /** How many steps an axis may have: enough to read values from, few enough to fit a small card. */
@@ -26,7 +26,7 @@ const HEADROOM = 1.02;
 const clean = (value: number): number => (value === 0 ? 0 : Number(value.toPrecision(12)));
 
 /** Whether an axis pins either end. */
-const hasBounds = (ends: AxisEnds | undefined): boolean =>
+const hasBounds = (ends: AxisAt<number> | undefined): boolean =>
   ends?.min !== undefined || ends?.max !== undefined;
 
 /**
@@ -156,7 +156,7 @@ function zeroAnchored(extent: Extent, steps: number, zeroIndex?: number): Scored
 function boundedAxis(
   extent: Extent,
   steps: number,
-  ends: AxisEnds | undefined,
+  ends: AxisAt<number> | undefined,
   zeroBased: boolean,
   zeroIndex?: number,
 ): ScoredAxis {

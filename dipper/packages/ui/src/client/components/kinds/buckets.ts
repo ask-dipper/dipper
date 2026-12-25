@@ -1,13 +1,19 @@
 // What the charts over x buckets share, a series chart and a combo chart: the dataset's rows as
 // the chart's data, the events it marks, and when it has drawn.
-import { datasetGrouping, type DatasetResult, type Event } from "@dipper/core/browser";
+import {
+  datasetGrouping,
+  type Component,
+  type DatasetResult,
+  type Event,
+  type Settled,
+} from "@dipper/core/browser";
 import { useCallback, type RefObject } from "react";
 import type { Load } from "../../data/load.ts";
 import { marksEvents } from "../../data/use-events.ts";
 import { usePage } from "../../page.ts";
-import { loadedValue, useChartDrawn, useDataset, useDrawn } from "../dataset.ts";
+import { loadedValue, useChartDrawn, useDataset, useDrawn, useLevels } from "../dataset.ts";
 
-type Chart = Parameters<typeof marksEvents>[0];
+type Chart = Parameters<typeof marksEvents>[0] & Component;
 type SlotMap = ReturnType<typeof usePage>["slotMap"];
 
 /** A chart's data: its buckets, and whether they are of time. */
@@ -44,6 +50,8 @@ interface BucketChart<D> {
   readonly result: DatasetResult | undefined;
   /** The box the chart is drawn in, which says when it has drawn. */
   readonly box: RefObject<HTMLDivElement | null>;
+  /** Its reference lines and axis ends, with every number read. */
+  readonly levels: Settled;
   /** The events to mark, when the chart marks them. */
   readonly events: readonly Event[] | undefined;
 }
@@ -66,9 +74,11 @@ export function useBucketChart<C extends Chart, D extends Buckets>(
   const loaded = loadedValue(drawn);
   const { empty, time } = plotOf(loaded?.data);
   const marks = marksEvents(component);
+  const levels = useLevels(component);
   // An export waits for the events a chart over time marks, as it waits for its data.
   const awaitsEvents = time && marks && api.listEvents !== undefined;
-  const settled = load.state !== "loading" && (!awaitsEvents || events !== undefined);
+  const settled =
+    load.state !== "loading" && !levels.waiting && (!awaitsEvents || events !== undefined);
   const box = useChartDrawn(component.id, settled, empty);
-  return { drawn, result: loaded?.result, box, events: marks ? events : undefined };
+  return { drawn, result: loaded?.result, box, levels, events: marks ? events : undefined };
 }

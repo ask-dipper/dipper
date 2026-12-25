@@ -1,5 +1,11 @@
 // What the kinds that draw a dataset share: the dataset's load from the page, and what it holds.
-import type { DatasetResult } from "@dipper/core/browser";
+import {
+  levelCells,
+  settledLevels,
+  type Component,
+  type DatasetResult,
+  type LevelRows,
+} from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, type RefObject } from "react";
 import { LOADING, type Load } from "../data/load.ts";
 import { useReportDrawn } from "../data/ready.tsx";
@@ -7,6 +13,26 @@ import { usePage } from "../page.ts";
 
 export function useDataset(name: string): Load<DatasetResult> {
   return usePage().datasets.get(name) ?? LOADING;
+}
+
+/** A load's rows, for a number read from them. */
+const rowsIn = (load: Load<DatasetResult> | undefined): LevelRows => {
+  if (load?.state === "failed") {
+    return { problem: load.message };
+  }
+  return load?.state === "loaded" ? { rows: load.value.current.rows } : undefined;
+};
+
+/** What the component's lines, scales and highlights are drawn with, from the data they read. */
+export function useLevels(component: Component): ReturnType<typeof settledLevels> {
+  const { datasets } = usePage();
+  const reads = useMemo(() => levelCells(component).length > 0, [component]);
+  // Without one that reads data, they stay the same as datasets load, and so does what holds them.
+  const loads = reads ? datasets : undefined;
+  return useMemo(
+    () => settledLevels(component, (name) => rowsIn(loads?.get(name))),
+    [component, loads],
+  );
 }
 
 export const loadedValue = <T>(load: Load<T>): T | undefined =>

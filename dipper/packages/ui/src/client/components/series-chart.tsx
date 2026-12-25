@@ -9,12 +9,11 @@
 import {
   minutesOf,
   percentStackProblem,
-  type AxisEnds,
+  type AxisAt,
   type DatasetResult,
   type Event,
-  type ReferenceLines,
+  type LineAt,
   type SeriesType,
-  type YAxis,
   referenceMarks,
   COMPARISON,
   seriesLegendId,
@@ -58,13 +57,13 @@ export interface SeriesChartProps {
   /** Stacked charts only: normalizes each bucket to 100% on a 0%–100% value axis. */
   readonly percent?: boolean | undefined;
   /** The reference lines the chart sets. */
-  readonly referenceLines?: ReferenceLines | undefined;
+  readonly referenceLines?: readonly LineAt<number>[] | undefined;
   /** True when rows are missing past the row limit: no average or median is drawn of the rest. */
   readonly truncated?: boolean | undefined;
   /** The value axis' ends, or the scale it shares with the page's other charts (shared-scales.tsx). */
-  readonly yAxis?: YAxis | undefined;
+  readonly yAxis?: AxisAt<number> | undefined;
   /** Fixed ends for the right axis on a dual-axis line chart. */
-  readonly rightAxis?: AxisEnds | undefined;
+  readonly rightAxis?: AxisAt<number> | undefined;
 }
 
 /**

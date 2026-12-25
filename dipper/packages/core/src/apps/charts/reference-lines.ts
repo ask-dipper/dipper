@@ -1,13 +1,7 @@
 // A chart's reference lines as it draws them (concept/apps.md#reference-lines): each line's level,
 // color, and text. An average or a median is worked out from the values the chart draws for the
 // current period, one line for each series, or one of a stack's totals.
-import {
-  formatNumber,
-  levelOf,
-  type ReferenceLine,
-  type ReferenceLines,
-  type ThemeColor,
-} from "@dipper/contracts";
+import { formatNumber, levelOf, type LineAt, type ThemeColor } from "@dipper/contracts";
 import type { ChartData, ChartSeries } from "./series.ts";
 import { stackTotals } from "./stack.ts";
 
@@ -30,7 +24,7 @@ interface Drawn {
   readonly stacked: boolean;
 }
 
-type Computed = Extract<ReferenceLine, { how: unknown }>;
+type Computed = Extract<LineAt<number>, { how: unknown }>;
 
 export const themeColor = (color: ThemeColor): string => `var(--theme-${color})`;
 
@@ -43,7 +37,7 @@ const numbers = (values: readonly unknown[]): number[] =>
 const written = (value: number, series: ChartSeries | undefined): string =>
   series === undefined ? String(value) : formatNumber(value, series.column.format, series.format);
 
-type Preset = Exclude<ReferenceLine, Computed>;
+type Preset = Exclude<LineAt<number>, Computed>;
 
 /**
  * A preset line's mark, on a series chart and on either axis of a scatter plot: its label, then
@@ -103,7 +97,7 @@ function ofSeries(line: Computed, key: string, data: ChartData): ReferenceMark[]
 
 /** The lines the chart draws, in the order it sets them. */
 export function referenceMarks(
-  lines: ReferenceLines | undefined,
+  lines: readonly LineAt<number>[] | undefined,
   data: ChartData,
   { truncated, stacked }: Drawn,
 ): ReferenceMark[] {

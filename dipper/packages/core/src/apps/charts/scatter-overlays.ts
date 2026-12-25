@@ -4,8 +4,8 @@
 import {
   columnLabel,
   formatNumber,
-  type AxisReferenceLine,
-  type ScatterReferenceLines,
+  type LineAt,
+  type Settled,
   type Trendline,
   type TrendlineKind,
 } from "@dipper/contracts";
@@ -14,7 +14,8 @@ import type { ScatterAxis, ScatterData } from "./scatter.ts";
 import { trendOf, type LogAxes, type XY } from "./trendline.ts";
 
 export interface ScatterOverlaySpec {
-  readonly reference_lines?: ScatterReferenceLines | undefined;
+  /** Its reference lines, with every number read. */
+  readonly lines?: Settled["axisLines"];
   readonly trendline?: Trendline | undefined;
 }
 
@@ -48,7 +49,7 @@ function pointsOf({ rows, groups }: ScatterData): XY[] {
 
 /** One axis's line, or none for an average or median of part of the data, or of no points. */
 function markOf(
-  line: AxisReferenceLine,
+  line: LineAt<number>,
   key: string,
   axis: ScatterAxis,
   values: readonly number[] | undefined,
@@ -87,7 +88,7 @@ export function scatterOverlays(
 ): ScatterOverlays {
   const points = truncated ? undefined : pointsOf(data);
   const marks = (side: "x" | "y"): ReferenceMark[] =>
-    (spec.reference_lines?.[side] ?? []).flatMap((line, index) =>
+    (spec.lines?.[side] ?? []).flatMap((line, index) =>
       markOf(
         line,
         `${side}${String(index)}`,

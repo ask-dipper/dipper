@@ -3,7 +3,8 @@
 // nothing here reaches a Node module.
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
-import { Field, THEME_COLORS, Title } from "./parts.ts";
+import { level, type Level, type LevelPath, type SwapLevel } from "./number-from.ts";
+import { Field, THEME_COLORS, Title, type ThemeColor } from "./parts.ts";
 
 const label = (without: string) =>
   Type.Optional({ ...Title, description: `Written at the line's end. Left out, ${without}.` });
@@ -14,9 +15,7 @@ export const MOST_REFERENCE_LINES = 4;
 const preset = (axis: string) =>
   Type.Object(
     {
-      value: Type.Number({
-        description: `A level someone sets, such as a target of 50000, on ${axis}.`,
-      }),
+      value: level(`A level someone sets, such as a target of 50000, on ${axis}.`),
       label: label("the line shows only its value"),
       color: Type.Optional(
         Type.Enum(THEME_COLORS, { description: "One of the theme's colors. Left out, neutral." }),
@@ -30,7 +29,7 @@ const Preset = preset("the chart's y axis");
 const HOW = ["average", "median"] as const;
 export type ReferenceLevel = (typeof HOW)[number];
 
-const Computed = Type.Object(
+const Worked = Type.Object(
   {
     how: Type.Enum(HOW, {
       description:
@@ -45,11 +44,11 @@ const Computed = Type.Object(
   strict,
 );
 
-export const ReferenceLines = Type.Array(Type.Union([Preset, Computed]), {
+export const ReferenceLines = Type.Array(Type.Union([Preset, Worked]), {
   minItems: 1,
   maxItems: MOST_REFERENCE_LINES,
   description:
-    "Horizontal lines to read the chart against: each either a preset value, such as { value: 50000, label: Target, color: good }, or { how: average } or { how: median } of a measure it draws. The y axis stretches to keep them in view. Never work out an average yourself to set it as a value: it would go stale when the dates change. Not on a chart with right or a horizontal one. app.check with detail gives each line's level.",
+    "Horizontal lines to read the chart against: each either a preset value, such as { value: 50000, label: Target, color: good } or { value: { dataset: goals, field: target }, label: Target }, or { how: average } or { how: median } of a measure it draws. The y axis stretches to keep them in view. Never work out an average yourself to set it as a value: it would go stale when the dates change. Not on a chart with right or a horizontal one. app.check with detail gives each line's level.",
 });
 export type ReferenceLines = Static<typeof ReferenceLines>;
 export type ReferenceLine = ReferenceLines[number];
@@ -85,7 +84,32 @@ export const ScatterReferenceLines = Type.Object(
   },
 );
 export type ScatterReferenceLines = Static<typeof ScatterReferenceLines>;
-export type AxisReferenceLine = NonNullable<ScatterReferenceLines["x"]>[number];
+
+interface Computed {
+  readonly how: ReferenceLevel;
+  readonly of?: string;
+  readonly label?: string;
+}
+
+/** A line with its preset value as a number, or as whatever stands in for a level. */
+export type LineAt<N> =
+  Computed | { readonly value: N; readonly label?: string; readonly color?: ThemeColor };
+
+/** The lines with each preset value swapped, without the ones that have none. */
+export function swapLines<N>(
+  lines: readonly LineAt<Level>[],
+  swap: SwapLevel<N>,
+  path: LevelPath,
+): LineAt<N>[] {
+  return lines.flatMap((line, index): LineAt<N>[] => {
+    if ("how" in line) {
+      return [line];
+    }
+    const what = line.label === undefined ? "a reference line" : `the line ${line.label}`;
+    const value = swap(line.value, what, [...path, index, "value"]);
+    return value === undefined ? [] : [{ ...line, value }];
+  });
+}
 
 interface Chart {
   readonly id: string;
