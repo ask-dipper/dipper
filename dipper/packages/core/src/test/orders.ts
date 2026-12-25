@@ -10,7 +10,7 @@ import { InboxItem, InboxList } from "../inbox/schema.ts";
 import { drain } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { orderTasks } from "../orders/task.ts";
-import { OrderRow, OrderView } from "../orders/view.ts";
+import { OrderRow, OrderView } from "../orders/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { openWork } from "../tasks/open.ts";

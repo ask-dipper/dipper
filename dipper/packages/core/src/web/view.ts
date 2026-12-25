@@ -43,6 +43,8 @@ export type Destination =
   | { readonly page: "alerts"; readonly alert?: string }
   /** One run of a workflow: its steps, and how each stands. */
   | { readonly page: "run"; readonly run: string }
+  /** The orders to suppliers, or one of them. */
+  | { readonly page: "orders"; readonly order?: string }
   | { readonly page: "apps"; readonly search?: string }
   | { readonly page: "metrics"; readonly metric?: string }
   | { readonly page: "app"; readonly app: string; readonly search?: URLSearchParams }
@@ -85,6 +87,8 @@ function ownPath(to: OwnPath): string {
       return `/alerts${after("/", to.alert)}`;
     case "run":
       return `/runs${after("/", to.run)}`;
+    case "orders":
+      return `/orders${after("/", to.order)}`;
   }
 }
 

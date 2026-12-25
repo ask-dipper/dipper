@@ -152,9 +152,9 @@ export function Shared(props: SharedProps): ReactNode {
         <Reply {...props} />
       ) : (
         <div className="border-t bg-background p-4 text-center text-[13px] text-fg-2">
-          {source === "workflow"
-            ? "Dipper wrote this for a workflow."
-            : "This report has no active chat."}
+          {source === "workflow" && "Dipper wrote this for a workflow."}
+          {source === "order" && "Dipper wrote this about an order."}
+          {source !== "workflow" && source !== "order" && "This report has no active chat."}
         </div>
       )}
     </>

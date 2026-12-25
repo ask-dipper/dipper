@@ -19,10 +19,17 @@ import { ORDERS_FILE, ordersProblems } from "../orders/file.ts";
 import { quiet, tellOf } from "../orders/notice.ts";
 import { count, isLow, isSpoken, money, neededOf, suggestion } from "../orders/plan.ts";
 import { costOf, itemOf, orderOf, ordersOf, readyToSend, setupOf } from "../orders/ready.ts";
-import { newestOf, OrdersFile, type Order, type OrderVersion } from "../orders/schema.ts";
+import {
+  newestOf,
+  OrderRow,
+  OrdersFile,
+  OrderView,
+  type Order,
+  type OrderVersion,
+} from "../orders/schema.ts";
 import { readItems } from "../orders/stock.ts";
 import { ORDER_TASK, originOf, orderTasks } from "../orders/task.ts";
-import { OrderRow, OrderView, rowOf, viewOf } from "../orders/view.ts";
+import { rowOf, viewOf } from "../orders/view.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";

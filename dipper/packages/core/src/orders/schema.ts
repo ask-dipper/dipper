@@ -123,6 +123,51 @@ export const Order = Type.Object({
 });
 export type Order = Static<typeof Order>;
 
+const Stands = Type.Enum(["open", "dropped", "asked", "unsure", "sent", "checked"], {
+  description:
+    "open until someone sends it, dropped when they decided against it, asked while it waits for a yes, unsure when it may or may not have gone, sent, or checked once its forecast was compared with sales.",
+});
+
+export const OrderRow = Type.Object({
+  id: Type.String(),
+  sku: Type.String(),
+  title: Type.String(),
+  stands: Stands,
+  quantity: Type.Integer(),
+  cost: Type.Number(),
+  currency: Type.String(),
+  supplier: Type.String(),
+  at: Type.String({ description: "When it was last changed or sent." }),
+});
+export type OrderRow = Static<typeof OrderRow>;
+
+const { revision: _revision, ...shown } = Order.properties;
+export const OrderView = Type.Object({
+  ...shown,
+  stands: Stands,
+  cost: Type.Number(),
+  supplier: Type.String({ description: "The supplier's name." }),
+  waits: Type.Union(
+    [
+      Type.Object({
+        run: Type.String(),
+        words: Type.String(),
+        because: Type.String({ description: "The rule that asks." }),
+        who: Type.Array(Type.String(), { description: "Who may say yes. Empty when nobody can." }),
+        seen: Type.Optional(
+          Type.String({ description: "For run.answer, when you are one of them." }),
+        ),
+      }),
+      Type.Null(),
+    ],
+    { description: "What it waits for someone to agree to." },
+  ),
+  unsure: Type.Union([Type.String(), Type.Null()], {
+    description: "The work a person settles with run.settle once they know whether it went.",
+  }),
+});
+export type OrderView = Static<typeof OrderView>;
+
 export function newestOf({ versions }: Order): OrderVersion {
   const version = versions.at(-1);
   if (version === undefined) {

@@ -331,6 +331,7 @@ export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkRun } from "./tasks/schema.ts";
 export { workflowWords } from "./workflows/words.ts";
+export { OrderRow, OrderView } from "./orders/schema.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { runsAt } from "./loads/schedule-observation.ts";
