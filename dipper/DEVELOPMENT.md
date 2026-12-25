@@ -98,7 +98,8 @@ run this for you. Neither `pnpm install` nor a running server ever downloads the
 ### Try Acme’s promotion plan
 
 Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real model too.
-For invited guests, see the [hosted demo handoff](docs/hosted-demo.md). Do not expose the local demo.
+Never expose it to the internet. For invited guests, publish a separate Acme workspace
+with the [public hosting runbook](docs/public-hosting.md).
 The demo adds a shared spreadsheet to local Acme, not to client stacks.
 Run it again to finish a plan that is missing without resetting one that is ready.
 Use `pnpm demo --reset` only to replace Acme’s local repo, load its data again and
