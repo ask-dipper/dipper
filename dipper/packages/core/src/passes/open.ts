@@ -18,6 +18,7 @@ import {
   type Schedule,
   type ScheduleStatus,
 } from "../schedule/passes.ts";
+import { lookAgain } from "../routines/look-again.ts";
 import { startWorker, type Worker } from "../work/worker.ts";
 import { kernelOf } from "./kernel.ts";
 import {
@@ -258,11 +259,14 @@ export function openSchedule(
     runAlert: async (alert) => alertNow(opened, alert),
     canMake: (name) => opened.passes[name].missing === undefined,
     onTimer: async (name, turn) => onTimer(opened, name, turn),
-    startWork: () =>
-      startWorker(kernelOf(opened, clock), {
-        report: (error) => {
-          services.report("work", error);
-        },
-      }),
+    startWork: () => {
+      const report = (error: unknown): void => {
+        services.report("work", error);
+      };
+      if (services.agent !== undefined) {
+        lookAgain(stores.routines, stores.work, clock()).catch(report);
+      }
+      return startWorker(kernelOf(opened, clock), { report });
+    },
   };
 }
