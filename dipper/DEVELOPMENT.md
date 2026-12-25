@@ -255,7 +255,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | Command           | When                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
-| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
+| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks. The push hook runs it too        |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper with its connector library on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |

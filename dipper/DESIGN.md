@@ -173,6 +173,6 @@ Map: concept/interface.md
 Map: concept/themes.md
 Map: PRODUCT.md
 Map: packages/ui/src/client/data/depth.ts
-Map: packages/ui/src/client/brand/home-sky.tsx
+Map: packages/ui/src/client/pages/home/scene.tsx
 Map: packages/ui/src/client/states/bigger-screen.tsx
 Full: .impeccable/design-full.md (read a section when you need its detail)
