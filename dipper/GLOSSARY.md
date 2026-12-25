@@ -36,7 +36,7 @@ _Today_: not built (#926)
 One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
 _Not_: what was run, which is the task, workflow, or job
 _Avoid_: job (for one time it ran), execution
-_Today_: no shared record. Dagster keeps the data stack's runs, which the `run.*` commands read, and routines and alerts each keep their own (#947, #929). Only a chat's question or an Inbox request can wait for a yes (#927)
+_Today_: Dipper can keep one record of them all ([work](concept/work.md)), and nothing uses it yet. Dagster keeps the data stack's runs, which the `run.*` commands read, and routines and alerts each keep their own (#947, #929). Only a chat's question or an Inbox request can wait for a yes (#927)
 
 **Routine**:
 A person's task or workflow with its inputs and a **trigger**: a time, a coworker's message, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
