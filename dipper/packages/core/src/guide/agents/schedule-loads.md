@@ -6,7 +6,7 @@ commands:
     load.schedule,
     load.schedule.preview,
     load.schedule.apply,
-    source.schedule.add,
+    source.set,
   ]
 ---
 
@@ -29,9 +29,9 @@ then `load.schedule.apply`.
   its refresh is off; changing the refresh does not flip audit switches. Off doesn't
   cancel queued or running work. Never remove a source to pause refreshes.
 - **First schedule:** check firstSchedule or `source.list` for supported cadences.
-  Use `source.schedule.add` only for a source that's on but has no schedule. The new
-  schedule starts off. Enable it separately only when requested. If every tab has
-  its own override, a new connection default may affect future tabs only.
+  Use `source.set` with `schedule: { refresh }` only for a source that's on but has no
+  schedule. The new schedule starts off. Enable it separately only when requested. If
+  every tab has its own override, a new connection default may affect future tabs only.
 - **How often or what time:** give a `cadence`, an `at`, or both for one schedule. A
   time of day needs a daily or weekly refresh, or an audit, and is in the schedule's
   time zone. Show the recommendation and any overlap warning. Faster than daily

@@ -36,6 +36,7 @@ import {
   type MenuApp,
   type MenuCallbacks,
 } from "./types.ts";
+import { TextArea } from "../components/text-area.tsx";
 
 /** The longest title app.set takes. */
 const MAX_TITLE = 120;
@@ -192,10 +193,9 @@ function DescriptionDialog({
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>Description</Label>
-        <textarea
+        <TextArea
           id={id}
           rows={3}
-          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           value={description}
           autoFocus
           onChange={(event) => {

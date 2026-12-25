@@ -23,9 +23,7 @@ interface AgentGuide extends Static<typeof Header> {
 
 let catalog: Promise<AgentGuide[]> | undefined;
 
-type Reader = Pick<Context, "person" | "surface" | "loads" | "dbtChecks"> & {
-  readonly workspaceDagster?: boolean;
-};
+type Reader = Pick<Context, "person" | "surface" | "loads" | "dbtChecks">;
 
 /** The analyst profile can edit apps, but not schedules, access or a custom app's code. Setting
  * up a pipeline also needs the secure key form, which neither external profile can present. */
@@ -41,7 +39,7 @@ function onConnection(guide: AgentGuide, surface: Surface): boolean {
 
 function buildsAvailable(guide: AgentGuide, context: Reader): boolean {
   if (guide.name === "build-a-mart") {
-    return context.workspaceDagster ?? context.dbtChecks !== undefined;
+    return context.dbtChecks !== undefined;
   }
   return true;
 }

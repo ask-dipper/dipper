@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import type { SendOp } from "../data/app-edit.ts";
 import { ActionDialog } from "./action-dialog.tsx";
+import { TextArea } from "./text-area.tsx";
 
 export type CalloutChange =
   { readonly kind: "add" } | { readonly kind: "edit" | "remove"; readonly note: Callout };
@@ -59,12 +60,11 @@ export function CalloutDialog({ change, on, edit, close }: CalloutDialogProps): 
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>Callout text</Label>
-        <textarea
+        <TextArea
           id={id}
           rows={3}
           maxLength={280}
           value={text}
-          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           autoFocus
           onChange={(event) => {
             setText(event.target.value);

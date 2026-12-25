@@ -109,7 +109,7 @@ export { privateHomeMirror } from "./home/mirror/duckdb.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
-export { batchRefusal, mayAutoAllow } from "./auto-allow.ts";
+export { batchRefusal, givesOnlySchedule, mayAutoAllow } from "./auto-allow.ts";
 export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts";
 export {
   draftPublishApproval,
@@ -222,6 +222,7 @@ export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./test/client-repo.ts";
+export { editedApp } from "./apps/edited-app.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";
@@ -254,8 +255,6 @@ export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
 export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
-export { NewRating, saveRating } from "./feedback/rate.ts";
-export { drawnAnswer } from "./apps/answer-picture.ts";
 export type {
   AnswerOutcome,
   Conversations,
@@ -267,7 +266,7 @@ export type {
 
 export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
-export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
+export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./chat/draft-picture.ts";

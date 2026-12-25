@@ -6,6 +6,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Named } from "../../stack-api.ts";
 import type { Draw } from "./access-changes.ts";
 import { describes } from "./access-patches.ts";
+import { TextArea } from "../../components/text-area.tsx";
 
 /** The most access.yaml takes for what a group or a scope says. */
 export const ABOUT_LIMIT = 200;
@@ -89,12 +90,12 @@ function AboutBox({ label, draft, onDraft, onSave, onCancel }: AboutBoxProps): R
         onSave();
       }}
     >
-      <textarea
+      <TextArea
         aria-label={label}
         ref={box}
         rows={3}
         maxLength={ABOUT_LIMIT}
-        className="field-sizing-content min-h-20 w-full resize-none rounded-control border border-input bg-transparent px-3 py-2 text-body leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="field-sizing-content min-h-20 resize-none leading-relaxed"
         value={draft}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;

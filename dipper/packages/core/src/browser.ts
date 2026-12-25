@@ -146,7 +146,8 @@ export {
 export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
 export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
-export { previewOp, withStandardSections } from "./apps/ops/preview.ts";
+export { standardSections } from "./apps/ops/sections.ts";
+export { newBlock, placedBy } from "./apps/ops/placing.ts";
 export {
   AddedAnswer,
   CreatedApp,
@@ -314,9 +315,8 @@ export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkRun } from "./tasks/schema.ts";
-export { cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
+export { cadenceAdvice, cadenceInWords, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
-export { runsAt } from "./loads/schedule-observation.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
@@ -324,11 +324,11 @@ export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
-  AddedSchedule,
   displayedHosts,
   KeyForm,
   KeySet,
   KeyStatus,
+  SettingsChanged,
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
@@ -378,7 +378,6 @@ export {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
-  NewMessage,
   OpenQuestions,
   PageContext,
   Plan,
@@ -388,8 +387,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";

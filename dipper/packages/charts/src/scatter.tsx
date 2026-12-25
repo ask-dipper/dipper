@@ -50,7 +50,10 @@ const StaticDot = memo(function StaticDotImpl({
 function DimLayer({ children }: { readonly children: ReactNode }): ReactNode {
   const dim = useTooltipData() !== null;
   return (
-    <g opacity={dim ? INACTIVE_OPACITY : 1} style={{ transition: "opacity 0.15s ease-in-out" }}>
+    <g
+      opacity={dim ? INACTIVE_OPACITY : 1}
+      style={{ transition: "opacity var(--theme-quick) var(--theme-ease)" }}
+    >
       {children}
     </g>
   );

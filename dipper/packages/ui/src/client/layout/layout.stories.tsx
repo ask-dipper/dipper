@@ -1,16 +1,11 @@
 // The app's layout while an editor drags, resizes, and changes it by hand (concept/apps.md#layout,
 // concept/apps.md#hand-edits), next to the same layout as a viewer sees it. A made-up Acme app over
 // a fake API: each change shows at once, and is saved in the story's own app after a moment.
-import {
-  previewOp,
-  type Component,
-  type App,
-  type Column,
-  type ThemeResult,
-} from "@dipper/core/browser";
+import type { Component, App, Column, ThemeResult } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useCallback, useState, type ReactNode } from "react";
 import { fakeApi, fakeDatasets } from "../../../test/client/fake-api.ts";
+import { previewOp } from "./edit/preview.ts";
 import { AppView } from "../app-view/app-view.tsx";
 import {
   BY_CHANNEL,

@@ -39,7 +39,6 @@ export {
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
   McpToolUsed,
-  NewMessage,
   OpenQuestions,
   PageContext,
   Plan,
@@ -48,8 +47,6 @@ export {
   SavedQuery,
   Script,
   ShownAnswer,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "@dipper/core/browser";

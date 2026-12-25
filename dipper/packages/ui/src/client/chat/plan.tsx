@@ -269,7 +269,7 @@ function ProgressTrack({ plan, done }: { readonly plan: Plan; readonly done: num
     <div aria-hidden className="h-[2px] w-full overflow-hidden bg-line-faint">
       <div
         className={cn(
-          "h-full transition-all duration-300 motion-reduce:transition-none",
+          "h-full transition-[width] duration-move motion-reduce:transition-none",
           progressTone(plan),
         )}
         style={{ width: `${String(percent)}%` }}

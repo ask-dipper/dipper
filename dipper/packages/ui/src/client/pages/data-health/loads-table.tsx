@@ -195,7 +195,7 @@ function LoadRows({ load, inGroup, clock, edits, history, getRun }: LoadRowsProp
     <tr
       key={rowKey(load.name, way.schedule?.name)}
       className={cn(
-        "transition-colors duration-150",
+        "transition-colors",
         nested
           ? "animate-row-in bg-background/55 hover:bg-hover/60 motion-reduce:animate-none"
           : "first:border-t-0 hover:bg-hover/40",

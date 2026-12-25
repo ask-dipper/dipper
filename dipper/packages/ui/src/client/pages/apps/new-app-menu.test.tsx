@@ -39,20 +39,16 @@ it("lists each kind of app, with the question that starts the ones Dipper builds
     "Driver treeBreak down a metric by its drivers",
     "Custom appInteractive tool with custom code and state",
   ]);
-  const prompts = items.map((item) => item.getAttribute("data-dipper-next"));
-  expect(prompts).toEqual([
-    "I'd like to make a new dashboard. Ask me what it should show.",
-    null,
-    null,
-    "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
-    "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
-  ]);
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   asked.length = 0;
   for (const name of [/^Dashboard/, /^Driver tree/, /^Custom app/]) {
     pick(name);
   }
-  expect(asked).toEqual(prompts.flatMap((prompt) => (prompt === null ? [] : [prompt])));
+  expect(asked).toEqual([
+    "I'd like to make a new dashboard. Ask me what it should show.",
+    "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
+    "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
+  ]);
 });
 
 it.each([

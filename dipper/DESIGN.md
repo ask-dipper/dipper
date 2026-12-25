@@ -145,7 +145,7 @@ Radius: mark 4px, chip 8px, md 10px, control 12px, card 16px, full 9999px
 North Star: "The Morning Desk"
 Rules:
 - Design for laptops and desktops, not phones. Keep narrow windows usable. On phones, show the bird at its pond and “Dipper works on bigger screens!” instead of the workspace. Keep external app sign-in and consent available.
-- The Tokens Only Rule. `tokens.css` is the only file that writes a color, a type size, a corner or a shadow. `pnpm check:tokens` fails on one anywhere else.
+- The Tokens Only Rule. `tokens.css` is the only file that writes a color, a type size, a corner, a shadow or how long a transition takes. `pnpm check:tokens` fails on one anywhere else.
 - The No Coral in Data Rule. The accent never appears in a chart or a number tile.
 - The One Ink Rule. At most one filled Ink button is visible in a view.
 - The Tabular Rule. Any number that sits above, below, or beside another number uses tabular

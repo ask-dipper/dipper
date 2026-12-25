@@ -144,11 +144,6 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) => `Remove the key for ${sourceNamed(fields)}?`,
     "Dipper deletes it from Dipper Connectors' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
   ),
-  "source.schedule.add": always(
-    (fields) =>
-      `Give ${sourceNamed(fields)} a schedule, running ${cadenceOf(fields) ?? "on a schedule"}?`,
-    "Dipper adds the schedule to client.yaml as you, then Dagster loads it again. The schedule stays off until you switch it on.",
-  ),
   "source.pipe.remove": always(
     (fields) => `Unpublish the pipe ${String(fields.get("pipe"))}?`,
     "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you, then Dagster loads the client again. Its load and schedule stop. The data it loaded stays, and so does its key.",

@@ -1,9 +1,8 @@
 // What the page draws ahead of the server's answer is what the server then answers with.
 import { expect, it } from "bun:test";
-import type { App, AppOp } from "@dipper/contracts";
-import { appIn, formatted } from "../drafts/replay.ts";
-import { applyOp } from "./apply.ts";
-import { previewOp, withStandardSections } from "./preview.ts";
+import { editedApp } from "@dipper/core";
+import type { AppOp } from "@dipper/core/browser";
+import { previewOp, withStandardSections } from "./client/layout/edit/preview.ts";
 
 const FILE = `id: sales
 title: Weekly sales
@@ -39,19 +38,11 @@ const OPS: readonly AppOp[] = [
   { op: "callout.remove", callout: "page" },
 ];
 
-function read(file = formatted(FILE)): App {
-  const app = appIn(file, "sunday");
-  if (app === undefined) {
-    throw new Error("The sample app doesn't check.");
-  }
-  return app;
-}
-
 it.each(OPS.map((op): [string, AppOp] => [JSON.stringify(op), op]))(
   "draws %s as the server leaves it, and changes nothing over it",
   (_, op) => {
-    const before = read();
-    const answer = read(applyOp(formatted(FILE), op, "sunday"));
+    const before = editedApp(FILE);
+    const answer = editedApp(FILE, op);
     expect(previewOp(before, op)).toEqual(withStandardSections(answer));
     expect(answer).not.toEqual(before);
     expect(previewOp(answer, op)).toBe(answer);
@@ -59,5 +50,5 @@ it.each(OPS.map((op): [string, AppOp] => [JSON.stringify(op), op]))(
 );
 
 it("leaves a change it can't work out to the server", () => {
-  expect(previewOp(read(), { op: "input.remove", name: "dates" })).toBeUndefined();
+  expect(previewOp(editedApp(FILE), { op: "input.remove", name: "dates" })).toBeUndefined();
 });

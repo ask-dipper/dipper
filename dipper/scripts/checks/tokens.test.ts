@@ -48,6 +48,22 @@ describe("a class", () => {
     ).toEqual(["1: rounded-panel", "1: text-fg", "1: hover:outline-border-strong"]);
   });
 
+  test("that writes its own timing, or asks for motion nothing makes, is found", () => {
+    expect(
+      code(
+        '<p className="transition-colors duration-150 ease-out" />',
+        '<p className="flex data-[state=open]:animate-in data-[side=top]:slide-in-from-top-2" />',
+        '<p className="transition-[width] duration-move motion-reduce:transition-none" />',
+        '<p className="flex animate-spin transition-opacity" />',
+      ),
+    ).toEqual([
+      "1: duration-150",
+      "1: ease-out",
+      "2: data-[state=open]:animate-in",
+      "2: data-[side=top]:slide-in-from-top-2",
+    ]);
+  });
+
   test("that takes its look from a token passes, as do a circle and a share of a color", () => {
     expect(
       code(
@@ -68,6 +84,7 @@ describe("a style prop", () => {
         '<p style={{ boxShadow: on ? "0 0 4px var(--theme-info)" : "none" }} />',
         '<text fontSize={11} fill="white" stroke="#123456" />',
         'node.style.fontSize = "12px";',
+        '<g style={{ transition: "opacity 0.15s" }} />',
       ),
     ).toEqual([
       "1: 13px",
@@ -77,6 +94,7 @@ describe("a style prop", () => {
       "3: white",
       "3: #123456",
       "4: 12px",
+      "5: opacity 0.15s",
     ]);
   });
 
@@ -85,6 +103,8 @@ describe("a style prop", () => {
       code(
         '<p style={{ fontSize: "var(--theme-size-label)", borderRadius: "50%" }} />',
         "<p style={{ fontSize: size * 0.5, borderRadius: 0 }} />",
+        '<g style={{ transition: "opacity var(--theme-quick) var(--theme-ease)" }} />',
+        "<motion.g transition={{ duration: MOVE_MS / 1000 }} />",
         "// A comment may say #fff.",
         'const text = "Black and white, in 13px";',
       ),
@@ -99,12 +119,15 @@ test("a stylesheet's own values and the classes it applies are found", () => {
     ".b { font: 14px/1.5 serif; box-shadow: 0 1px 2px var(--theme-border); }",
     ".c { font-size: clamp(var(--theme-size-title), 4vw, var(--theme-size-display)); }",
     ".d { @apply flex text-sm text-foreground; }",
+    ".e { transition: left var(--theme-move) var(--theme-ease), top 240ms linear 0s; }",
+    ".f { transition: none; }",
   ].join("\n");
   expect(values(inSheet(css, readClass))).toEqual([
     "2: 13px",
     "2: #fff",
     "3: 14px/1.5 serif",
     "3: 0 1px 2px var(--theme-border)",
+    "6: left var(--theme-move) var(--theme-ease), top 240ms linear 0s",
     "5: text-sm",
   ]);
 });

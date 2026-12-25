@@ -94,7 +94,7 @@ upgrade_orders() {
 import os
 import sys
 from analytics_client_config import raw_dataset_name
-from analytics_ingestion.kit.migration_gates import sql_client
+from analytics_ingestion.kit.sql_client import sql_client
 from analytics_ingestion.kit.runtime import target
 
 staged = "stg_shopify_orders__orders"
@@ -190,8 +190,8 @@ upgrade_tree=$upgrade_root upgrade_version=$upgrade_new
 upgrade_before=$(upgrade_stack run --rm -T --entrypoint python ingestion - snapshot \
     < packages/ingestion/tests/upgrade_rows.py)
 upgrade_stack up --no-build --detach --wait --wait-timeout 240
-# raw_upgrade starts by itself (ADR 0074). Until it has moved every table,
-# the comparison fails, also while a table is on its way.
+# raw_upgrade starts by itself (ADR 0074), so the code locations may still be
+# busy: ask again for a while before failing.
 upgrade_waited=0
 until upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py 2> "$upgrade_work/compare.log"; do

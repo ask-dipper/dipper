@@ -9,7 +9,7 @@ import {
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandCall, PendingGrant } from "@dipper/core";
-import { ApprovalMode, FollowedRun, Speed } from "../browser.ts";
+import { ApprovalMode, FollowedRun } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
 /**
@@ -71,14 +71,8 @@ export type RoutingRecord = Static<typeof Routing>;
 const Info = Type.Object({
   owner: Type.String(),
   ...Listing.properties,
-  /** The speed this conversation asks its AI model's provider for. Left out, Standard. */
-  speed: Type.Optional(Speed),
-  /** How a conversation saved before Ultrafast existed says it is Fast. */
-  fast: Type.Optional(Type.Boolean()),
   /** Turn-1 model routing record, when a fast model and Jev router are configured. */
   routing: Type.Optional(Routing),
-  /** True when the person explicitly chose a thinking level in the UI, so the agent won't override or auto-reset it. */
-  thinkingPinned: Type.Optional(Type.Boolean()),
   /**
    * How the conversation settles a write that asks first. Saved when it is made. One from before
    * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).

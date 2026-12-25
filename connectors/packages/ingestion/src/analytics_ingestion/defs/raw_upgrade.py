@@ -1,37 +1,31 @@
 """Bring a source's raw data up to a new release, right after it starts
 (ADR 0074).
 
-A release can rename a source's raw schema (ADR 0073) and can declare a raw
-column the source's tables don't have yet (ADR 0066). ``raw_upgrade`` does
-both for one enabled source, in that order: it migrates the legacy raw
-schemas the source declares (``source_data.migrate_source``), then adds the
-declared columns its existing raw tables lack, nullable, without loading
-rows (``source_data.add_declared_columns``). A source that declares only one
-of the two gets that one.
+A release can declare a raw column a source's tables don't have yet (ADR
+0066). ``raw_upgrade`` adds the declared columns one enabled source's existing
+raw tables lack, nullable, without loading rows
+(``source_data.add_declared_columns``).
 
 The ``raw_upgrade_after_release`` sensor starts it. It records, per enabled
-source, a fingerprint of the renames and columns the source declares once a
-run for that fingerprint succeeded, so it asks again only when a release
-changes them or a source is turned on. A failed run is asked for again, up
+source, a fingerprint of the columns the source declares once a run for that
+fingerprint succeeded, so it asks again only when a release changes them or a
+source is turned on. A failed run is asked for again, up
 to ``ATTEMPTS`` runs per fingerprint. Each run holds its source's exclusive
 resource (``kit.dagster.hold``), so it never runs beside that source's load.
 The sensor starts it with the tag, so it waits for a running load. A run
 whose fingerprint tag no longer matches what the source declares, such as
 one queued before client.yaml changed, is refused: its success would be
-recorded for work it didn't do.
-Each tick also publishes which sources have pending legacy load packages
-(``kit.migration_gates``). Both register
-while client.yaml turns on a source that declares a rename or its columns.
+recorded for work it didn't do. Both register while client.yaml turns on a
+source that declares its columns.
 """
 
 import hashlib
 import json
 import os
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 import dagster as dg
-from analytics_client_config import migration_fingerprint, renames_for_source
 from analytics_client_config.run_tags import (
     EXCLUSIVE_RESOURCE,
     FINGERPRINT_TAG,
@@ -42,19 +36,13 @@ from pydantic import Field
 from analytics_ingestion.client import ClientConfig, client_config
 from analytics_ingestion.declared_columns import declared
 from analytics_ingestion.kit.dagster import ACTIVE, hold
-from analytics_ingestion.kit.migration_gates import sync_pending_status
-from analytics_ingestion.kit.migrations import (
-    MigrationConflictError,
-    MigrationResult,
-)
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.registry import Declared
-from analytics_ingestion.source_data import add_declared_columns, migrate_source
+from analytics_ingestion.source_data import add_declared_columns
 
 JOB_NAME = "raw_upgrade"
 OP_NAME = "upgrade_raw"
 SENSOR_NAME = "raw_upgrade_after_release"
-# A migration copies every table of a legacy schema.
 MAX_SECONDS = 3600
 ATTEMPTS = 3
 
@@ -77,30 +65,20 @@ def columns_fingerprint(tables: Declared) -> str:
     return hashlib.sha256(json.dumps(shape).encode()).hexdigest()[:16]
 
 
-def fingerprint(config: ClientConfig, source: str) -> str | None:
-    """What decides what an upgrade of ``source`` does: the renames and the
-    columns it declares. None for a source that declares neither."""
-    renames = renames_for_source(source, config)
+def fingerprint(source: str) -> str | None:
+    """What decides what an upgrade of ``source`` does, or None for a source
+    that declares no columns."""
     columns = declared(source)
-    if not renames and columns is None:
-        return None
-    parts = [
-        migration_fingerprint(renames) if renames else "",
-        "" if columns is None else columns_fingerprint(columns),
-    ]
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
+    return None if columns is None else columns_fingerprint(columns)
 
 
 def refusal(config: ClientConfig, source: str, tags: Mapping[str, str]) -> str | None:
     """Why a run with ``tags`` may not upgrade ``source``, or None when it may."""
     if not config.enabled(source):
         return f"client.yaml doesn't turn {source} on"
-    current = fingerprint(config, source)
+    current = fingerprint(source)
     if current is None:
-        return (
-            f"{source} declares no raw schema migration and no columns; "
-            "it has nothing to upgrade"
-        )
+        return f"{source} declares no columns; it has nothing to upgrade"
     # A success is recorded under the fingerprint the sensor asked with, so
     # the run must do what that fingerprint stands for.
     asked = tags.get(FINGERPRINT_TAG)
@@ -114,10 +92,7 @@ def refusal(config: ClientConfig, source: str, tags: Mapping[str, str]) -> str |
 
 @dg.op(
     name=OP_NAME,
-    description=(
-        "Migrate a source's legacy raw schemas, then add the declared "
-        "columns its raw tables lack."
-    ),
+    description="Add the declared columns a source's raw tables lack.",
     out=dg.Out(dg.Nothing),
 )
 def upgrade_raw(
@@ -128,33 +103,15 @@ def upgrade_raw(
     if (why := refusal(loaded, source, context.run.tags)) is not None:
         raise dg.Failure(why, allow_retries=False)
     hold(context, resource_tag(source), source)
-    # The order matters: columns go on the tables the migration moved.
-    migrated: list[MigrationResult] = []
-    if renames_for_source(source, loaded):
-        try:
-            migrated = migrate_source(os.environ, source)
-        except MigrationConflictError as error:
-            raise dg.Failure(str(error), allow_retries=False) from None
-    added: dict[str, list[str]] = {}
-    if declared(source) is not None:
-        added = add_declared_columns(os.environ, source)
-    for item in migrated:
-        context.log.info(
-            "Migrated %s (%s -> %s, %s tables)",
-            item.source,
-            item.old_schema,
-            item.new_schema,
-            len(item.tables_copied),
-        )
+    added = add_declared_columns(os.environ, source)
     for table, names in added.items():
         context.log.info("Added to %s: %s", table, ", ".join(names))
-    if not migrated and not added:
+    if not added:
         context.log.info("%s's raw data is already at this release", source)
     return dg.Output(
         None,
         metadata={
             "source": dg.MetadataValue.text(source),
-            "migrated": dg.MetadataValue.json([asdict(item) for item in migrated]),
             "added": dg.MetadataValue.json(added),
         },
     )
@@ -163,12 +120,10 @@ def upgrade_raw(
 job = dg.JobDefinition(
     graph_def=dg.GraphDefinition(name=JOB_NAME, node_defs=[upgrade_raw]),
     description=(
-        "Bring one enabled source's raw data up to this release: migrate its "
-        "legacy raw schemas (and local DuckDB file for a named connection) to "
-        "their current names, then add to its existing raw tables the "
-        "declared columns they lack, nullable, so dbt can read them before "
-        "the source's next load. Creates no table and loads no rows. Started "
-        f"by the {SENSOR_NAME} sensor."
+        "Add to one enabled source's existing raw tables the columns this "
+        "release declares and they lack, nullable, so dbt can read them "
+        "before the source's next load. Creates no table and loads no rows. "
+        f"Started by the {SENSOR_NAME} sensor."
     ),
     executor_def=dg.in_process_executor,
     tags={
@@ -222,13 +177,12 @@ def decide(
 
 def fingerprints(config: ClientConfig) -> dict[str, str]:
     """Each enabled source that has something to upgrade, with its fingerprint."""
-    found = {source: fingerprint(config, source) for source in config.sources.enabled}
+    found = {source: fingerprint(source) for source in config.sources.enabled}
     return {source: value for source, value in found.items() if value is not None}
 
 
 def _tick(context: dg.SensorEvaluationContext) -> dg.SensorResult:
     config = client_config()
-    _ = sync_pending_status(os.environ, config)
     current = fingerprints(config)
     recorded: dict[str, str] = json.loads(context.cursor) if context.cursor else {}
     runs: dict[str, list[dg.DagsterRunStatus]] = {}
@@ -254,16 +208,16 @@ after_release = dg.SensorDefinition(
     minimum_interval_seconds=30,
     default_status=dg.DefaultSensorStatus.RUNNING,
     description=(
-        f"Start {JOB_NAME} for each enabled source whose declared raw schema "
-        "migrations or columns changed since its last successful run, such "
-        "as after an upgrade."
+        f"Start {JOB_NAME} for each enabled source whose declared raw "
+        "columns changed since its last successful run, such as after an "
+        "upgrade."
     ),
 )
 
 
 def build_definitions(config: ClientConfig) -> dg.Definitions:
     """The job and sensor register while client.yaml turns on a source that
-    declares a rename or its columns."""
+    declares its columns."""
     if not fingerprints(config):
         return dg.Definitions()
     return dg.Definitions(jobs=[job], sensors=[after_release])

@@ -18,6 +18,7 @@ import { Label } from "../../vendor/shadcn/label.tsx";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { useKeyValues, type KeyValue } from "./key-values.ts";
+import { TextArea } from "./text-area.tsx";
 
 export type KeyEntryField = KeyForm["fields"][number];
 
@@ -157,11 +158,11 @@ export function FieldInput({
         {field.required ? null : <span className="font-normal text-fg-3"> (optional)</span>}
       </Label>
       {isJson && !field.secret ? (
-        <textarea
+        <TextArea
           {...common}
           value={entry.text}
           rows={4}
-          className="w-full min-w-0 rounded-control border bg-background px-2 py-1.5 font-mono text-caption"
+          className="font-mono text-caption"
           onChange={(event) => {
             onChange(event.target.value);
           }}

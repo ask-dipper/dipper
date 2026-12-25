@@ -30,7 +30,6 @@ export function runTests(
 function usesBrowser(file: string): boolean {
   return (
     file.startsWith("scripts/browser/") ||
-    file.startsWith("scripts/support/") ||
     file.startsWith("scripts/workbook/") ||
     file === "packages/core/src/apps/custom/sandbox.stack.test.ts" ||
     file === "packages/server/src/acme-components.stack.test.ts" ||
@@ -97,7 +96,7 @@ export function stackRun(files: readonly string[], args: string[]): StackRun {
   );
   const options = ["--timeout=30000", "--path-ignore-patterns=prototypes/**"];
   if (values.group === "browser") {
-    // Observed CI milliseconds let Bun start the workbook and support window
+    // Observed CI milliseconds let Bun start the slow workbook test
     // first. These hints affect scheduling, never which files run.
     options.push("--timings=scripts/checks/browser-timings.json");
   }

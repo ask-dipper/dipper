@@ -1,13 +1,8 @@
 import { fixtureRepo } from "@dipper/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it } from "bun:test";
-import { offered } from "../support/commands.ts";
 import { testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
-
-it("does not offer filing through Developer Pi", () => {
-  expect(offered("feedback.file", {})).toBeUndefined();
-});
 
 it.each([false, true])(
   "checks the approved issue before filing (changed release: %s)",

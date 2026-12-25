@@ -50,3 +50,20 @@ export function cadenceAdvice(
   }
   return at === recommended ? "recommended" : "can_overlap";
 }
+
+// Match the refresh cron Dipper Connectors emits, including its per-job minute offset.
+const EXPRESSIONS: Readonly<Record<string, RegExp>> = {
+  daily: /^\d+ \d+ \* \* \*$/u,
+  weekly: /^\d+ \d+ \* \* [0-6]$/u,
+  hourly: /^\d+ \* \* \* \*$/u,
+};
+
+/** Whether a cron line is the one Dipper Connectors emits for the cadence. */
+export function runsAt(cadence: string, cron: string): boolean {
+  const minutes = minutesBetween(cadence);
+  const expression =
+    minutes === undefined
+      ? EXPRESSIONS[cadence]
+      : new RegExp(`^(?:\\*|\\d+-59)/${String(minutes)} \\* \\* \\* \\*$`, "u");
+  return expression?.test(cron) === true;
+}

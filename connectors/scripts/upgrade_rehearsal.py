@@ -132,8 +132,8 @@ def settle() -> None:
 
 def names(candidate: str) -> None:
     """Every raw schema the previous release recorded for a source must still
-    be recorded for it, so the package test (test_raw_schema.py) holds the
-    candidate to a migration for each. An edit of the record can't drop one."""
+    be recorded for it, so the package test (test_raw_schema.py) refuses a
+    rename. An edit of the record can't drop one."""
     previous = sys.stdin.read()
     if not previous.strip():
         return  # The previous release predates the record.
@@ -153,8 +153,8 @@ def names(candidate: str) -> None:
     if dropped:
         raise RehearsalError(
             f"{candidate} no longer lists raw schemas the previous release "
-            f"wrote: {json.dumps(dropped)}. Keep each after the source's current "
-            "name; the test then requires a migration for it"
+            f"wrote: {json.dumps(dropped)}. A release cannot rename a raw schema "
+            "without code that moves the rows (ADR 0106)"
         )
 
 

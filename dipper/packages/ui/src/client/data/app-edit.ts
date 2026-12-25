@@ -1,6 +1,7 @@
 // App edit operations shared by tile controls and layout gestures, and the app as they leave it.
-import { previewOp, type App, type AppOp } from "@dipper/core/browser";
+import type { App, AppOp } from "@dipper/core/browser";
 import { createContext, useCallback, useContext, useLayoutEffect, useRef } from "react";
+import { previewOp } from "../layout/edit/preview.ts";
 import { useAhead } from "./ahead.ts";
 
 /**

@@ -60,10 +60,6 @@ function extendedAndStarted(asks: readonly RunAsk[]): string | undefined {
     : `Moving the history start of ${both} back and loading those days need separate answers. Ask about load.history.extend first, then load.history.start once it worked.`;
 }
 
-export function writeRefusal(as: AgentContext, name: string, input: unknown): string | undefined {
-  return as.writeRefusal?.(name, input) ?? unreadVersion(name, input);
-}
-
 /** Why the call can't be asked about with the others, if it can't. */
 function refusal(
   as: AgentContext,
@@ -84,11 +80,9 @@ function refusal(
     return `The input for ${name} isn't one it takes. Read its schema with command.describe.`;
   }
   if (!together) {
-    return asksFirst(command, input)
-      ? writeRefusal(as, name, input)
-      : `${name} needs no permission.`;
+    return asksFirst(command, input) ? unreadVersion(name, input) : `${name} needs no permission.`;
   }
-  return batchRefusal(command, input) ?? writeRefusal(as, name, input);
+  return batchRefusal(command, input) ?? unreadVersion(name, input);
 }
 
 export function batchProblem(as: AgentContext, asks: readonly RunAsk[]): string | undefined {

@@ -1,21 +1,25 @@
 // An app as a hand edit will leave it, so the page can draw the edit before the server answers
-// (concept/apps.md#hand-edits). It covers what apply.ts does to components and callouts, on the
-// app itself in place of its YAML, and shares placing.ts and sections.ts with it, so the two agree.
+// (concept/apps.md#hand-edits). It does to the app what core's ops do to its file, for components
+// and callouts, with core's own rules for places and sections. preview.test.ts holds the two to
+// the same result.
 import {
+  blocksOf,
   Callout,
   Component,
   floatUp,
+  newBlock,
   place,
+  placedBy,
+  placedComponents,
   smallestSize,
+  standardSections,
   TRENDED_KPI,
+  withBlocks,
   type App,
   type AppOp,
   type Block,
-} from "@dipper/contracts";
+} from "@dipper/core/browser";
 import { Value } from "typebox/value";
-import { blocksOf, placedComponents, withBlocks } from "../tree.ts";
-import { newBlock, placedBy } from "./placing.ts";
-import { standardSections } from "./sections.ts";
 
 type Op<Name extends AppOp["op"]> = Extract<AppOp, { op: Name }>;
 
@@ -76,7 +80,7 @@ function withPlaces(app: App, blocks: readonly Block[]): App {
   return Value.Equal(layout, app.layout) ? app : { ...app, layout };
 }
 
-/** A KPI given a sparkline grows to the height a new one gets, as in apply.ts. */
+/** A KPI given a sparkline grows to the height a new one gets. */
 function withRoomForSparkline(app: App, next: Component, op: Op<"component.update">): App {
   const gains =
     next.type === "kpi" &&

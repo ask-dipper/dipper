@@ -53,14 +53,6 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   [`GET ${CONVERSATION}/feedback`]: { runs: ["conversation.ratings"] },
   [`POST ${CONVERSATION}/feedback/:answer`]: { runs: ["conversation.rate"] },
 
-  // The support window's own agent sends the commands it runs here. The names that start with __
-  // only pass that agent its instructions and files, for a conversation kept on the other machine.
-  "POST /api/support/:name": { runs: "any" },
-  "POST /api/support/__files": { why: "Reads the body of the support window's larger requests." },
-  "POST /api/support/__png": { why: "Reads the body of the support window's larger requests." },
-  "POST /api/support/ai.ask": { runs: ["ai.ask"] },
-  "POST /api/support/answer.chart": { runs: ["answer.chart"] },
-
   "ALL /api/auth/{*rest}": { why: SIGN_IN },
   "POST /api/auth/sign-out": { why: SIGN_IN },
   "GET /.well-known/{*rest}": { why: "Tells an AI client where to sign in, before it has." },

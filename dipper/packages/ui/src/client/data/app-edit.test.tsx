@@ -1,8 +1,9 @@
 // Tests for the app as the edits being saved leave it (concept/apps.md#hand-edits).
-import { previewOp, type App } from "@dipper/core/browser";
+import type { App } from "@dipper/core/browser";
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import { useState } from "react";
+import { previewOp } from "../layout/edit/preview.ts";
 import { update, useAppAhead, type SendOp } from "./app-edit.ts";
 
 const APP: App = {

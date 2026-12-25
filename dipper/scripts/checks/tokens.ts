@@ -1,4 +1,4 @@
-// The design token check. A type size, a corner, a shadow and a color come from the --theme-* tokens
+// The design token check. A type size, a corner, a shadow, a transition's timing and a color come from the --theme-* tokens
 // in packages/ui/src/client/tokens.css, so the interface keeps one look and a theme or a mode
 // changes all of it (DESIGN.md). It reads what a browser would: Tailwind classes as the CSS they
 // compile to, stylesheets, and style props. One set of rules covers all three.
@@ -25,6 +25,13 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   "packages/charts/src/grid.tsx": ["white"],
   // Words inside a diagram, in the drawing's own units, which scale with it.
   "packages/ui/src/docs/styles.css": ["9.5px", "10.5px", "11.5px", "13px", "14.5px", "17px"],
+  // The bird's head and eye follow the pointer, so they keep up with it.
+  "packages/ui/src/client/brand/bird.tsx": [
+    "transform 90ms var(--theme-ease)",
+    "transform 70ms var(--theme-ease)",
+  ],
+  // Home's sun crosses the sky slowly when the hour changes.
+  "packages/ui/src/client/pages/home/home.css": ["transform 1200ms var(--theme-ease)"],
 };
 
 const read = (file: string): string => readFileSync(resolve(ROOT, file), "utf8");
@@ -74,6 +81,13 @@ const FAMILIES: readonly Family[] = [
     allows:
       /^(?:none|initial|inherit|0 0 #0000|var\(--theme-shadow-[a-z]+\)|var\(--tw-[\s\S]*|inset (?:0|-?[12]px) (?:0|-?[12]px) 0 [\s\S]*)$/,
     use: "a shadow: shadow-card, pop, panel or none, or var(--theme-shadow-*)",
+  },
+  {
+    property: /^(?:transition(?:-duration|-timing-function)?|--tw-duration|--tw-ease)$/,
+    // Any value with no time and no easing of its own.
+    allows:
+      /^(?![\s\S]*(?:(?<![\w.-])(?!0m?s)[\d.]+m?s\b|(?<![\w-])(?:ease|linear|steps|cubic-bezier)\b|var\(--ease-))/,
+    use: "a transition as it comes, or duration-move for a change of place or size, or var(--theme-quick), var(--theme-move) and var(--theme-ease)",
   },
 ];
 
@@ -189,9 +203,9 @@ function inProp(node: ts.Node): Problem[] {
     : [];
 }
 
-/** A name that asks for a color, a size, a corner or a shadow, and isn't a CSS property's own. */
+/** A name that asks for a color, a size, a corner, a shadow or motion, and isn't a CSS property's own. */
 const LOOK =
-  /^(?:[\w-]+:)*(?:bg|text|border|fill|stroke|rounded|shadow|ring|outline|divide|decoration|caret|accent|placeholder|from|via|to)-(?!opacity|width|color|radius)[a-z][\w-]*[a-z\d]$/;
+  /^(?:[^\s:]+:)*(?:bg|text|border|fill|stroke|rounded|shadow|ring|outline|divide|decoration|caret|accent|placeholder|from|via|to|animate|fade|zoom|slide|duration|ease)-(?!opacity|width|color|radius)[a-z][\w-]*[a-z\d]$/;
 
 /** What the classes in a string write out, and those that name nothing. */
 function inClasses(words: readonly string[], readClass: ReadClass): Problem[] {

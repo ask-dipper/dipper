@@ -1,8 +1,9 @@
-// The token sheet, client/tokens.css: the one file that writes a color, a type size, a corner or a
-// shadow. `pnpm check:tokens` keeps those out of every other file. This test keeps the sheet itself
+// The token sheet, client/tokens.css: the one file that writes a color, a type size, a corner, a
+// shadow or a transition's timing. `pnpm check:tokens` keeps those out of every other file. This test keeps the sheet itself
 // whole, so a theme or a mode changes every color at once, and the names it gives Tailwind usable.
 import { describe, expect, it } from "bun:test";
 import { readStyleSource as read, tokens } from "../test/client/style-sources.ts";
+import { EASE_CSS, MOVE_MS, QUICK_MS } from "./client/motion.ts";
 import { cn } from "./vendor/shadcn/utils.ts";
 
 const TOKENS = "ui/src/client/tokens.css";
@@ -57,5 +58,12 @@ describe("the tokens stylesheet", () => {
       expect(read("ui/src/client/tailwind-theme.css")).toContain(`--text-${name}: var(${size});`);
       expect(cn(`text-${name}`, "text-fg-2")).toBe(`text-${name} text-fg-2`);
     }
+  });
+
+  it("times motion as code does", () => {
+    const root = tokens(":root");
+    expect(root.get("--theme-quick")).toBe(`${String(QUICK_MS)}ms`);
+    expect(root.get("--theme-move")).toBe(`${String(MOVE_MS)}ms`);
+    expect(root.get("--theme-ease")).toBe(EASE_CSS);
   });
 });

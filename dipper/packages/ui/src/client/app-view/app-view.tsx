@@ -3,7 +3,7 @@
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
 import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, DraftView, ThemeResult, Weekday } from "@dipper/core/browser";
-import { placedComponents, withStandardSections } from "@dipper/core/browser";
+import { placedComponents } from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
 import { pageAsOf } from "../data/as-of.ts";
@@ -27,6 +27,7 @@ import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
 import { Insert, useInsertFocus } from "../layout/edit/insert.tsx";
+import { withStandardSections } from "../layout/edit/preview.ts";
 import { AppActions } from "./app-actions.tsx";
 import { EmptyApp } from "./empty-app.tsx";
 import { FilterBar } from "./filter-bar.tsx";

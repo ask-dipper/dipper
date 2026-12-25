@@ -2,7 +2,6 @@
 // update the chart immediately in Storybook.
 import {
   placedComponents,
-  previewOp,
   settledLevels,
   combo,
   series,
@@ -31,6 +30,7 @@ import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComboChart } from "../combo-chart.tsx";
 import { SeriesChart } from "../series-chart.tsx";
 import { SharedScalesProvider } from "../shared-scales.tsx";
+import { previewOp } from "../../layout/edit/preview.ts";
 import { ComponentForm } from "./form.tsx";
 
 const UNITS_A: Column = {

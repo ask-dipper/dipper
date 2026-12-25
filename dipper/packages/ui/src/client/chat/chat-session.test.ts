@@ -66,10 +66,6 @@ async function opened(calls: Partial<ChatApi> = {}) {
       get: async (id) =>
         Promise.resolve({
           ...(await fakeChatApi().get(id)),
-          speed: "standard",
-          speeds: ["standard", "fast"],
-          thinking: "low",
-          thinkingLevels: ["low", "high"],
           approval: "manual",
           approvals: ["manual", "auto"],
         }),
@@ -89,29 +85,24 @@ async function opened(calls: Partial<ChatApi> = {}) {
 
 const settled = async (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-it("saves two settings at once, holding each control only while its own save runs", async () => {
+it("holds approval changes while a save runs", async () => {
   const { session, saves, shown, disconnect } = await opened();
   session.select("c1");
   await settled();
-  shown().speed?.cycle();
-  shown().thinking?.select("high");
   // Not offered here, already chosen, or being saved: none of these is sent.
   shown().approval?.select("all");
   shown().approval?.select("manual");
-  shown().speed?.cycle();
+  shown().approval?.select("auto");
+  shown().approval?.select("auto");
   expect(saves.map(({ id, setting }) => ({ id, setting }))).toEqual([
-    { id: "c1", setting: { speed: "fast" } },
-    { id: "c1", setting: { thinking: "high" } },
+    { id: "c1", setting: { approval: "auto" } },
   ]);
   expect(shown()).toMatchObject({
-    speed: { speed: "standard", disabled: true },
-    thinking: { level: "low", disabled: true },
-    approval: { mode: "manual", disabled: false },
+    approval: { mode: "manual", disabled: true },
   });
   saves[0]?.done.resolve(undefined);
   await settled();
-  expect(shown().speed?.disabled).toBe(false);
-  expect(shown().thinking?.disabled).toBe(true);
+  expect(shown().approval?.disabled).toBe(false);
   disconnect();
 });
 
@@ -119,62 +110,33 @@ it("says which setting it couldn't change, and keeps the one in force", async ()
   const { session, saves, shown, disconnect } = await opened();
   session.select("c1");
   await settled();
-  const change = [
-    () => shown().speed?.cycle(),
-    () => shown().thinking?.select("high"),
-    () => shown().approval?.select("auto"),
-  ];
-  const problems: unknown[] = [];
-  for (const [index, ask] of change.entries()) {
-    ask();
-    saves[index]?.done.reject(new Error("offline"));
-    await settled();
-    problems.push(shown().view.problem);
-  }
-  expect(problems).toEqual([
-    "Couldn't change the speed. Something went wrong.",
-    "Couldn't change thinking level. Something went wrong.",
-    "Couldn't change the approval mode. Something went wrong.",
-  ]);
+  shown().approval?.select("auto");
+  saves[0]?.done.reject(new Error("offline"));
+  await settled();
+  expect(shown().view.problem).toBe("Couldn't change the approval mode. Something went wrong.");
   expect(shown()).toMatchObject({
-    speed: { speed: "standard", disabled: false },
-    thinking: { level: "low", disabled: false },
     approval: { mode: "manual", disabled: false },
   });
   disconnect();
 });
 
-it("starts a chat with the settings picked before it, and the model's own thinking", async () => {
+it("starts a chat with only the chosen approval mode", async () => {
   const created: unknown[] = [];
   const { session, saves, shown, disconnect } = await opened({
     status: async () =>
       Promise.resolve({
         available: true,
         images: false,
-        speeds: ["standard", "fast"],
         approvals: { default: "manual", modes: ["manual", "auto"] },
-        models: [
-          { id: "gpt-6.2-sol", thinking: { default: "medium", levels: ["low", "medium", "high"] } },
-          { id: "gpt-6.3-astra", thinking: { default: "medium", levels: ["low", "medium"] } },
-        ],
       }),
     create: async (options) => {
       created.push(options);
       return fakeChatApi().get("c1");
     },
   });
-  expect(shown().thinking?.level).toBe("high");
-  shown().thinking?.select("low");
-  shown().speed?.cycle();
   shown().approval?.select("auto");
-  // The model comes with its own thinking level, in place of the one picked for the last model.
-  shown().model?.select("gpt-6.3-astra");
-  expect(shown().thinking).toMatchObject({ level: "low", levels: ["low", "medium"] });
-  shown().thinking?.select("medium");
   session.send({ text: "hello" });
-  expect(created).toEqual([
-    { speed: "fast", thinking: "medium", approval: "auto", model: "gpt-6.3-astra" },
-  ]);
+  expect(created).toEqual([{ approval: "auto" }]);
   expect(saves).toEqual([]);
   disconnect();
 });

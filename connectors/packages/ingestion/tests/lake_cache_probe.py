@@ -8,8 +8,8 @@ from analytics_client_config.ducklake_storage import (
     storage_location,
 )
 
-from analytics_ingestion.kit.migration_gates import sql_client
 from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.sql_client import sql_client
 
 
 def update() -> None:

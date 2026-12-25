@@ -16,6 +16,7 @@ import { useWarehousePreview } from "./warehouse-preview.tsx";
 import { useAction } from "../data/action.ts";
 import { AnsweredQuestions } from "./answered.tsx";
 import { ProgressLine } from "./messages.tsx";
+import { Input } from "../../vendor/shadcn/input.tsx";
 import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
 
 interface Choice {
@@ -92,7 +93,6 @@ function OptionButton({
       type="button"
       disabled={disabled}
       role={multi ? "checkbox" : "radio"}
-      data-dipper-option={label}
       aria-checked={chosen}
       onClick={onClick}
       className={cn(
@@ -220,7 +220,7 @@ function QuestionFields(props: QuestionProps): ReactNode {
         />
       </div>
       {choice.other === undefined ? null : (
-        <input
+        <Input
           aria-label={`Other answer to: ${question.question}`}
           value={choice.other}
           onChange={(event) => {
@@ -233,7 +233,6 @@ function QuestionFields(props: QuestionProps): ReactNode {
               onNext();
             }
           }}
-          className="h-9 w-full min-w-0 rounded-control border bg-card px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
           placeholder="Type your answer"
         />
       )}
@@ -400,7 +399,6 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
   return (
     <form
       ref={form}
-      data-dipper-questions={open.id}
       aria-label="The agent's questions"
       className="flex min-w-0 flex-col gap-3 rounded-card border bg-card p-4 shadow-card"
       onSubmit={(event) => {
