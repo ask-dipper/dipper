@@ -71,18 +71,17 @@ const Customer = Type.Object({
   customer_id: Type.String(),
   email: Type.Union([Type.String(), Type.Null()]),
   first_order_at: Type.String(),
-  orders: Type.Number(),
+  orders: Type.Number({ description: "How many they made in that week" }),
   items: Type.Number(),
-  revenue: Type.Number(),
-  discount: Type.Number(),
-  /** Of what they would have paid with no discount. */
-  discount_share: Type.Number(),
-  discount_codes: Type.String(),
-  top_product: Type.String(),
+  revenue: Type.Number({ description: "What they paid in that week, after refunds, with tax and shipping" }),
+  discount: Type.Number({ description: "Money taken off, by a code or by itself" }),
+  discount_share: Type.Number({ description: "0 to 1, of what they would have paid with no discount" }),
+  discount_codes: Type.String({ description: "Codes they typed, with commas between. Empty when none" }),
+  top_product: Type.String({ description: "The title they spent most on" }),
   product_type: Type.String(),
   city: Type.Union([Type.String(), Type.Null()]),
   region: Type.Union([Type.String(), Type.Null()]),
-  country: Type.Union([Type.String(), Type.Null()]),
+  country: Type.Union([Type.String(), Type.Null()], { description: "Two letters, such as US" }),
 });
 export type Customer = Static<typeof Customer>;
 
@@ -127,8 +126,10 @@ const Output = Type.Object({
   currency: Type.String(),
   count: Type.Number(),
   revenue: Type.Number(),
-  /** What was left out, so a number that looks low can be explained. */
-  left_out: Type.Object({ no_customer: Type.Number(), returning: Type.Number(), cancelled: Type.Number(), test: Type.Number() }),
+  left_out: Type.Object(
+    { no_customer: Type.Number(), returning: Type.Number(), cancelled: Type.Number(), test: Type.Number() },
+    { description: "How many were not counted, so a number that looks low can be explained" },
+  ),
   rows: Type.Array(Customer),
 });
 

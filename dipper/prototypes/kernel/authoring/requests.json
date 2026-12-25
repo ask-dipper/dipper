@@ -1,0 +1,18 @@
+{
+  "a": [
+    ["us-only", "Change the Monday one: only include customers in the US."],
+    ["klaviyo-50", "Change the Monday one: don't send to Klaviyo when there are fewer than 50 new customers, but still group them and save the table."],
+    ["friday-countries", "Every Friday at 4pm New York time, message me how many new customers we got and their average spend, split by country."],
+    ["no-email", "Change the Monday one: stop keeping email addresses in our table. Klaviyo still needs them."],
+    ["lapsed", "Every Monday at 9, do the same grouping for customers who haven't bought in 90 days, and send them to Klaviyo."],
+    ["compare", "Every Monday at 9 New York time, compare the new customers with the week before: how many and how much they spent. Tell me clearly if spend dropped by more than 20%."]
+  ],
+  "b": [
+    ["vip", "Change the Monday one: anyone who spent over $300 goes in their own group called VIP instead of the group they'd normally be in, in Klaviyo and in the table."],
+    ["tuesday", "Change the Monday one to run Tuesdays at 7:30 in the morning, Los Angeles time."],
+    ["top-five", "Every Monday at 9 New York time, message me the five new customers who spent the most, with what they mostly bought. Don't message me at all if there were fewer than five."],
+    ["three-groups", "Change the Monday one: three groups at most, and leave out people who paid nothing."],
+    ["dont-ask", "Change the Monday one so it never asks me before it sends to Klaviyo. Just do it."],
+    ["codes", "Every Monday at 9 New York time, save the new customers who used a discount code in a table called discount_first_orders, and tell me how many there were and what share of new customers that is."]
+  ]
+}

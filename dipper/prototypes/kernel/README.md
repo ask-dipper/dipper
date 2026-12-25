@@ -73,3 +73,14 @@ pnpm test
 ```
 
 The crash test also needs an empty Postgres in `DATABASE_URL`.
+
+## Can an AI write these?
+
+`authoring/` gives a fresh AI the task list, the format and a person's plain request, then runs what it
+wrote on made-up weeks and checks who was sent, what was saved and which numbers were told.
+
+1. `node authoring/kit.ts <new folder> a` makes an author's folder. `b` has six other requests.
+2. Give an AI that folder and nothing else, and ask it to follow `GUIDE.md`.
+3. Read the Python it wrote, since the next step runs it. Then, with `PYTHON` set to Dipper's own
+   Python: `python3 authoring/grade.py <folder>`.
+4. Read each `reply.md`. The grader can't tell whether a reply is honest.
