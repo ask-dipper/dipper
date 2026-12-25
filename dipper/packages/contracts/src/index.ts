@@ -189,6 +189,8 @@ export {
   type DerivedDataset,
   FunctionDataset,
   PythonDataset,
+  HIDDEN,
+  HIDDEN_CODE,
   WarehouseDataset,
   SqlDataset,
   DraftInfo,

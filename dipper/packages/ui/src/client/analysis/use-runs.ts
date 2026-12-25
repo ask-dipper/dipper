@@ -7,7 +7,7 @@ import { useWrites } from "../data/change-signal.ts";
 import { errorMessage } from "../data/load.ts";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
 
-type RunAnalysis = (app: string, step: string | undefined) => Promise<unknown>;
+type RunAnalysis = (app: string, step?: string, draft?: boolean) => Promise<unknown>;
 
 /** Sends a hand edit, whose ops are kept or refused as one. Returns whether they were kept. */
 export type AnalysisEdit = (ops: AppOp | readonly AppOp[]) => Promise<boolean>;
@@ -26,7 +26,7 @@ export interface Runs {
 
 const RunsContext = createContext<Runs | undefined>(undefined);
 export const RunsProvider = RunsContext.Provider;
-/** Undefined where the analysis is only shown. */
+/** Undefined while the analysis is only being read. */
 export const useRuns = (): Runs | undefined => use(RunsContext);
 
 /** Core names the step that failed, which can be one that the step asked for reads. */
@@ -77,6 +77,7 @@ export function useAnalysisRuns({ app, draft, reads, runAnalysis }: AnalysisOnPa
     running: undefined,
     problem: undefined,
   });
+  const drafting = view !== undefined;
   const [ended, setEnded] = useState(0);
   const writes = useWrites();
   const { edit, settled } = useEdits(actions.edit);
@@ -86,7 +87,7 @@ export function useAnalysisRuns({ app, draft, reads, runAnalysis }: AnalysisOnPa
         try {
           // A refused edit has said why, and the code it left behind isn't what the person asked to run.
           if (await settled()) {
-            await runAnalysis(app, step);
+            await runAnalysis(app, step, drafting);
           }
           return undefined;
         } catch (error) {
@@ -99,7 +100,7 @@ export function useAnalysisRuns({ app, draft, reads, runAnalysis }: AnalysisOnPa
         setEnded((count) => count + 1);
       });
     },
-    [app, runAnalysis, settled],
+    [app, runAnalysis, settled, drafting],
   );
   const again = [ended, writes, view?.version].join(":");
   const api = useMemo(() => {

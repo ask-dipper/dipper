@@ -19,7 +19,10 @@ import { queryWarehouse } from "../../warehouse/query.ts";
 import { keepResult, keptRows, runsOf, type Analysis } from "./kept.ts";
 import { warehouseTable } from "./warehouse-table.ts";
 
-/** The steps to run, in order: every one, or this one after those it reads that changed. */
+/**
+ * The steps to run, in order: every one, or this one after those it reads that changed. A draft
+ * works on the person's own rows, so a step above that has only the published ones runs too.
+ */
 async function toRun(
   context: Context,
   analysis: Analysis,
@@ -31,8 +34,10 @@ async function toRun(
     return names;
   }
   findDataset(analysis.app, step);
-  const { changed } = await runsOf(context, analysis, [step]);
-  return [...datasetsRead(datasets, step).filter(changed), step];
+  const { changed, scope } = await runsOf(context, analysis, [step]);
+  const stale = (name: string): boolean =>
+    changed(name) || (analysis.draft === true && scope(name) === "live");
+  return [...datasetsRead(datasets, step).filter(stale), step];
 }
 
 async function runWarehouse(context: Context, { sql }: WarehouseDataset): Promise<DatasetResult> {

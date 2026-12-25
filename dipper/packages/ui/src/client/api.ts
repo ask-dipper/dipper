@@ -792,11 +792,11 @@ export const api = {
   getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
-  /** Runs an analysis's step, or all of them, in its draft. */
-  runAnalysis: async (app: string, step?: string): Promise<unknown> =>
+  /** Runs an analysis's step, or all of them, in its draft or as published. */
+  runAnalysis: async (app: string, step?: string, draft?: boolean): Promise<unknown> =>
     run(
       "analysis.run",
-      { app, draft: true, ...(step === undefined ? {} : { step }) },
+      { app, ...from(draft), ...(step === undefined ? {} : { step }) },
       Type.Object({ ran: Type.Array(Type.String()) }),
     ),
   listSplitDimensions: async (

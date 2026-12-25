@@ -118,6 +118,20 @@ export const setCode = (name: string, dataset: Dataset, text: string): AppOp => 
   set: dataset.source === "python" ? { code: text } : { sql: text },
 });
 
+/** Shows a column to the people the analysis is shared with, or hides it from them again. */
+export function toggleShared(name: string, dataset: Dataset, column: string): AppOp | undefined {
+  if (!isDerived(dataset)) {
+    return undefined;
+  }
+  const { shared = [] } = dataset;
+  const kept = shared.filter((each) => each !== column);
+  return {
+    op: "dataset.update",
+    name,
+    set: { shared: kept.length < shared.length ? kept : [...shared, column] },
+  };
+}
+
 /** Whether the step's code is its own to change. A saved function's isn't, and metrics have none. */
 export const hasCode = (dataset: Dataset): boolean =>
   isDerived(dataset) && dataset.source !== "function";

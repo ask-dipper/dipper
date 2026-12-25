@@ -4,7 +4,7 @@ An analysis is a place for deeper work than cubes allow. It holds text and steps
 
 An analysis is an [app](apps.md) with `analysis: true` in its file. Its steps are the app's [datasets](datasets.md) and its text and charts are the app's components, so the agent and the page edit it in a draft like any other app. There is no kernel and nothing stays in memory between runs.
 
-Built: keeping a chat answer as an analysis, running it, and adding and editing steps by hand, for developers. Not built yet: publishing and sharing, and turning a step into a metric or a saved function.
+Built: keeping a chat answer as an analysis, running it, adding and editing steps by hand, and sharing it. Not built yet: turning a step into a metric or a saved function.
 
 ## Steps
 
@@ -24,13 +24,13 @@ Built: keeping a chat answer as an analysis, running it, and adding and editing 
 
 ## Running steps
 
-Opening an analysis runs nothing. It shows what each step returned the last time the person ran it.
+Opening an analysis runs nothing. It shows what each step last returned.
 
 - **Run on a step** runs it, after any step it reads that changed or never ran. **Run all** runs every step in order. In the chat and the CLI this is `analysis.run`.
 - **A step reads kept rows.** SQL and Python work on the rows the steps above returned, not on their queries again, so what a step was worked out from is what the page shows. A step whose upstream was cut at 10,000 rows is refused, since it would be worked out from part of the data.
 - **A failed step stops the run** and says why. The steps before it keep what they returned.
 - **Changed since** marks a step when it was edited after it ran, or when a step it reads was edited or ran again. New data in the warehouse or a change to a saved function doesn't mark it.
-- Each person's results are their own, in Dipper's database, one per step: a new run replaces the last. They go when the draft is discarded, and aren't shown again once the person's groups or scopes change. A step may keep up to 10 MB.
+- What a draft's steps returned is kept in Dipper's database for the person who ran them, one result per step: a new run replaces the last. It goes when the draft is discarded, and isn't shown again once the person's groups or scopes change. A published analysis has [one set of results](#sharing) for everyone. A step may keep up to 10 MB.
 - `dataset.run` and a CSV download give the kept rows. They never query.
 
 ## Editing by hand
@@ -45,9 +45,17 @@ Each change is an op the agent also sends, so it lands in the draft and Undo tak
 
 The agent does the rest: a step on metrics, another name for a step, moving one, and any other chart. The code boxes use no editor library.
 
-## Who can use one
+## Sharing
 
-Developers only, for now. A warehouse table has no access rules or personal-data flags, so nothing could decide what someone else may see. Developers can already read those tables with `warehouse.query`. An analysis is in a draft its owner sees, as do admins who are developers, and publishing one is refused.
+Developers make, edit and run analyses, since a warehouse table has no access rules or personal-data flags and they can already read those tables with `warehouse.query`. An unpublished one is a draft its owner sees, as do admins who are developers. Publishing it and choosing who sees it work as for any [app](access.md#what-groups-and-scopes-control).
+
+- **Others see what the last run returned.** Opening a published analysis never queries, for anyone. So it is published only once every step has run as it is. **Run all** on a published one runs it again as the person who presses it, and everyone sees the new rows.
+- **Columns are hidden until its author shares them.** Under each step's rows, **Others see** has a button for each column, kept as `shared` in the file. Any other column shows `[hidden]`, in the page, a CSV file and the chat, and a chart that draws one says Restricted. A new column starts hidden. In a shared column, emails and phone numbers show as `[email]` and `[phone]` to anyone without the `pii` scope. Text the author writes is shown as it is.
+- **Metrics steps have no such buttons.** The Cube model already says what is personal, and hides it as in any app.
+- **A step on metrics someone can't see is locked** for them, with every step worked out from it. An analysis can't be shared with a whole group who couldn't see its metrics.
+- **The code stays with developers.** Others see each step's name, kind and rows, and can't copy the analysis or a component from it.
+- **Developers who hold the `pii` scope see every column.** Other developers see `[hidden]` too, except in rows they ran themselves in the draft.
+- A step whose file changed outside Dipper shows no rows until it runs again.
 
 ## Keeping a chat answer
 
