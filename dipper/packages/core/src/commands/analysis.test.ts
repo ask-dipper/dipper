@@ -252,6 +252,26 @@ describe("analysis.run", () => {
   });
 });
 
+it("puts a metric in a step's place with one edit, and keeps what shows it", async () => {
+  await create();
+  const table = (field: string) => ({ type: "table", columns: [field] });
+  const shown = { id: "shown", dataset: "refunds", ...table("n") };
+  const added = await edit(add("refunds", RAW), add("late", LATE), {
+    op: "component.add",
+    component: shown,
+  });
+  expect(added).toMatchObject({ ok: true });
+  const orders = { source: null, sql: null, measures: ["orders.count"] };
+  const swapped = await edit(
+    { op: "component.update", id: "shown", set: table("orders.count") },
+    { op: "dataset.update", name: "refunds", set: orders },
+  );
+  expect(swapped).toMatchObject({ ok: true, result: { problems: [] } });
+  expect(JSON.stringify(await call("app.draft.get", { app: APP }))).toMatch(
+    /"datasets":\{"refunds":\{"measures":\["orders.count"\]\},"late"/,
+  );
+});
+
 describe("a published analysis", () => {
   const VIEWER = "sam@acme.com";
   const EMAIL = "ana@example.com";
