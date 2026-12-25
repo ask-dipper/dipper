@@ -14,9 +14,7 @@ async function command({ page, origin }: BrowserSession, name: string, data: obj
   expect(await response.json()).toMatchObject({ ok: true });
 }
 
-// Leave the old person's page before replacing cookies so its polls cannot run signed out.
 async function readAs(browser: BrowserSession, email: string) {
-  await browser.page.goto("about:blank");
   await browser.signInAs(email);
   await browser.goto("/inbox");
 }
