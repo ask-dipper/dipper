@@ -182,8 +182,17 @@ export async function bundleOf(context: Context, found: Found, draft = false): P
       };
 }
 
-/** The published workspace functions, and the apps' own files, that use this one. */
-export async function usersOf(repoDir: string, name: string): Promise<string[]> {
+/** A published function that uses another, with the app that holds it when it is an app's own. */
+export interface User {
+  readonly name: string;
+  readonly app?: string;
+}
+
+/**
+ * The published workspace functions, and the apps' own files, that use this one. It has every app,
+ * so say it to a person with functionUserNames (model-use-names.ts).
+ */
+export async function usersOf(repoDir: string, name: string): Promise<User[]> {
   const apps = await readdir(join(repoDir, "apps")).catch(ifMissing<string[]>([]));
   const own = await Promise.all(
     apps.map(async (app) => {
@@ -194,6 +203,7 @@ export async function usersOf(repoDir: string, name: string): Promise<string[]> 
       return Promise.all(
         files.map(async (file) => ({
           name: `apps.${app}.${file.slice(0, -".py".length)}`,
+          app,
           source: await readFile(join(folder, file), "utf8"),
         })),
       );
@@ -201,7 +211,7 @@ export async function usersOf(repoDir: string, name: string): Promise<string[]> 
   );
   return [...(await workspaceFunctions(repoDir)), ...own.flat()]
     .filter(({ source }) => usesOf(source).includes(name))
-    .map((each) => each.name);
+    .map(({ source: _source, ...user }) => user);
 }
 
 /** apps/ also holds files, which have no functions. */

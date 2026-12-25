@@ -8,13 +8,13 @@ import {
   appFunctions,
   builtInFunctions,
   findFunction,
-  usersOf,
   workspaceFunctions,
   type Found,
 } from "../functions/library.ts";
 import { runFunction } from "../functions/run.ts";
 import { FunctionName, FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { describeSource, usesOf } from "../functions/source.ts";
+import { functionUserNames } from "../model-use-names.ts";
 import type { Talk } from "../sandbox/converse.ts";
 import { functionDraft, functionRemove } from "./function-drafts.ts";
 
@@ -81,7 +81,7 @@ const functionGet = defineCommand({
     const problems = "problems" in found ? { problems: found.problems } : {};
     const { description, signature } =
       "problems" in found ? { description: "", signature: "" } : found;
-    const usedBy = await usersOf(context.repoDir, name);
+    const usedBy = await functionUserNames(context, name);
     return {
       result: { name, description, signature, source, uses: usesOf(source), usedBy, ...problems },
     };
