@@ -122,6 +122,18 @@ const WORKFLOWS: Rule = {
   ],
 };
 
+/** concept/reordering.md and concept/rules.md */
+const ORDERS: Rule = {
+  set: "orders",
+  lines: [
+    `Reordering stock: order.suggest writes down what runs low, order.change sets another quantity, and order.send asks for it to go. The company's rules decide whose yes that needs.`,
+    `- Say why it suggests a quantity, from the order's own words: stock, pace, and lead time. The pace is a plain average, so if you know of a sale or a holiday ahead, say that it doesn't count it.`,
+    `- After order.send, say who was asked. It was sent only when order.get says so. Never answer for whoever has to agree, and never ask someone to change a rule so that an order gets through.`,
+    `- Rules: read rules.get, then say what would change in plain words before rules.publish. Only admins change them, and they are always asked.`,
+    `- To suggest orders each morning, make a routine with the task command:order.suggest.`,
+  ],
+};
+
 /** concept/business-context.md#corrections */
 const CORRECTIONS: Rule = {
   set: "brand",
@@ -440,6 +452,7 @@ export const RULES: readonly Rule[] = [
   { lines: [CONTEXT] },
   FUNCTIONS,
   WORKFLOWS,
+  ORDERS,
   CORRECTIONS,
   { lines: [SKILLS] },
   SAVING,

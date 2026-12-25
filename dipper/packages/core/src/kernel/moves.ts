@@ -28,6 +28,8 @@ export function newRun(want: NewRun, now: string): Run {
     question: null,
     yes: null,
     agreed: allowed ?? null,
+    act: null,
+    acted: null,
     change: false,
     passed: allowed !== undefined,
     began: false,
@@ -112,6 +114,7 @@ export const again = (run: Run, due: string, error: string): Run => ({
 export const unpassed = (run: Run): Run => ({
   ...run,
   passed: run.passed && (run.memo !== null || run.yes === null),
+  acted: run.memo === null ? null : run.acted,
 });
 
 /** Started over from what its input says, so a change asks again. */
@@ -119,7 +122,7 @@ export const restarted = (run: Run, now: string): Run => ({
   ...run,
   ...LET_GO,
   ...{ state: "ready", due: now, error: null, ended: null, tries: 0, stuck: false },
-  ...{ yes: null, agreed: null, passed: false, question: null },
+  ...{ yes: null, agreed: null, passed: false, question: null, acted: null },
 });
 
 /** Carried on from where it was. What it had passed stays passed. */

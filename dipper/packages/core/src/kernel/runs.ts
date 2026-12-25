@@ -7,6 +7,7 @@ import { isAsking, isOver, type Happened, type Line, type Run } from "./schema.t
 import type { Save, WorkStore } from "./store.ts";
 import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
 import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
+import { mayAgree } from "./weigh.ts";
 
 const NO_SUCH = "You can see no such run.";
 
@@ -52,10 +53,9 @@ export const keyOf = (id: string): string => id.slice(runId("").length);
 async function add(k: Kernel, by: Caller, run: Run, shown: Shown | undefined): Promise<string> {
   const { id, task, person, created, agreed: because } = run;
   const line = lineOf(run, "started", created, { by, because });
-  const asked = shown === undefined ? undefined : askedWith(run, shown, created);
-  if (
-    !(await k.store.add(asked?.put ?? run, [line, ...(asked === undefined ? [] : [asked.line])]))
-  ) {
+  const asks = shown === undefined ? undefined : askedWith(run, shown, created);
+  const lines = asks === undefined ? [line] : [line, asks.line];
+  if (!(await k.store.add(asks?.put ?? run, lines))) {
     const there = await k.store.read(id);
     if (there?.task !== task || there.person !== person) {
       throw new Refused("Other work already has that key.");
@@ -91,6 +91,19 @@ async function own(k: Kernel, caller: Caller, id: string): Promise<Run> {
   return run;
 }
 
+/** The run, for whoever its open question is for. */
+async function asked(k: Kernel, caller: Caller, id: string): Promise<Run> {
+  const run = await k.store.read(id);
+  const by = run?.question?.by;
+  if (run === undefined || by === undefined) {
+    return own(k, caller, id);
+  }
+  if (!mayAgree(run, by, caller.person, await k.person(caller.person))) {
+    throw new Refused(NO_SUCH);
+  }
+  return run;
+}
+
 function mustBePerson({ via }: Caller, what: string): void {
   if (via !== "person") {
     throw new Refused(`Only a person can ${what}.`);
@@ -107,7 +120,7 @@ export interface Reply {
 /** A person's yes or no, to exactly what they were shown. */
 export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): Promise<void> {
   mustBePerson(by, "answer");
-  const run = await own(k, by, id);
+  const run = await asked(k, by, id);
   // Work this process can't do is checked where it can be done, before anything runs.
   const task = k.tasks.get(run.task);
   const why = reply.yes && task !== undefined ? await barredFrom(k, run, task) : undefined;
@@ -118,7 +131,7 @@ export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): P
   const now = at(k);
   const saved = await k.store.change([id, ...(run.parent === null ? [] : [run.parent])], (runs) => {
     const row = runs.get(id);
-    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== by.person) {
+    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== run.person) {
       return undefined;
     }
     const { words: shown, target } = row.question;
@@ -228,9 +241,14 @@ export async function stop(k: Kernel, by: Caller, id: string, note?: string): Pr
   await wakeParent(k, run);
 }
 
+/** Stops what came from something that has changed, for a caller that has checked who may change it. */
+export async function stopFrom(k: Kernel, by: Caller, origin: string, note: string): Promise<void> {
+  await stopAll(k, by, async () => k.store.from(origin), note);
+}
+
 /** Stops what came from something its owner deleted, and clears its words and data. */
 export async function forgetFrom(k: Kernel, by: Caller, origin: string): Promise<void> {
-  await stopAll(k, by, async () => k.store.from(origin), "What it came from was deleted.");
+  await stopFrom(k, by, origin, "What it came from was deleted.");
   await k.store.clear(origin);
 }
 
@@ -308,7 +326,7 @@ export async function settle(
     return row?.state !== "unknown"
       ? undefined
       : {
-          put: [over(row, state, at(k), { error })],
+          put: [{ ...over(row, state, at(k), { error }), acted: happened ? row.acted : null }],
           lines: [lineOf(row, "settled", at(k), { by, outcome, error, because: note ?? null })],
         };
   });

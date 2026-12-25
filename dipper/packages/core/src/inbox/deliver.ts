@@ -1,9 +1,9 @@
 import { CommandError } from "../errors.ts";
 import type { InboxItem, InboxMessage, InboxThread } from "./schema.ts";
-import type { InboxStore } from "./store.ts";
+import { needsAnswerFrom, type InboxStore } from "./store.ts";
 
 interface Notice {
-  readonly source: "routine" | "alert" | "workflow";
+  readonly source: "routine" | "alert" | "workflow" | "order";
   readonly id: string;
   readonly subject: string;
   readonly owner: string;
@@ -27,7 +27,25 @@ function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): I
   };
 }
 
-/** An alert, and a run of a workflow, keeps its notices together. A routine already has its history in chat. */
+/** The thread stops waiting for this person's answer, because someone else gave it or it was withdrawn. */
+export async function stopAsking(store: InboxStore, person: string, id: string): Promise<void> {
+  for (let saved = false; !saved;) {
+    const item = await store.get(person, id);
+    if (item === undefined || !needsAnswerFrom(item.messages, person)) {
+      return;
+    }
+    const { unread, done, needsAnswer, ...thread } = item;
+    const messages = thread.messages.map((message) =>
+      message.request !== undefined && needsAnswerFrom([message], person)
+        ? { ...message, request: { ...message.request, state: "allowed" as const } }
+        : message,
+    );
+    const next = { ...thread, version: thread.version + 1, messages };
+    saved = await store.save(next, { preserve: true });
+  }
+}
+
+/** An alert, a run of a workflow, and an order each keep their notices together. A routine already has its history in chat. */
 export async function deliverNotice(store: InboxStore, notice: Notice): Promise<void> {
   const { owner } = notice;
   const id = `${notice.source}-${notice.id}`;

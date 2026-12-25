@@ -2,8 +2,9 @@ import type { Context } from "../command.ts";
 import { advance, inboxOf, mine } from "./access.ts";
 import type { InboxItem } from "./schema.ts";
 
-async function sendEmail(
-  context: Context,
+/** Tells someone by email that a thread of theirs waits for an answer, without what it says. */
+export async function emailRequest(
+  context: Pick<Context, "inboxMail" | "pagesUrl">,
   id: string,
   to: string,
 ): Promise<"sent" | "failed" | "unavailable"> {
@@ -33,7 +34,7 @@ export async function notifyRecipient(
   message: string,
   to: string,
 ): Promise<InboxItem> {
-  const email = await sendEmail(context, saved.id, to);
+  const email = await emailRequest(context, saved.id, to);
   let item = saved;
   for (let attempt = 0; attempt < 4; attempt++) {
     const messages = item.messages.map((m) => (m.id === message ? { ...m, email } : m));

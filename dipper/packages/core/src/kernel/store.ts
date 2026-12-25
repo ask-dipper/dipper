@@ -1,5 +1,5 @@
 // Where runs and their log are kept, and a store that lasts as long as its process.
-import { isOver, NOTED, type Line, type Run, needsSomeone } from "./schema.ts";
+import { isOver, NOTED, type Act, type Line, type Run, needsSomeone } from "./schema.ts";
 
 /** What one save does: runs as they are now, runs to add, and what happened. */
 export interface Save {
@@ -7,6 +7,23 @@ export interface Save {
   /** Skipped where the id is already there. */
   readonly add?: readonly Run[];
   readonly lines: readonly Line[];
+}
+
+/** Which other changes one is weighed against: its task's, and any under way to the same things. */
+export interface Among {
+  readonly task: string;
+  readonly since: string;
+  readonly once: string | null;
+  readonly touches: readonly string[];
+}
+
+/** A change that happened or may have. */
+export interface Acted {
+  readonly task: string;
+  readonly act: Act;
+  readonly acted: string;
+  /** Whether it is being made right now. */
+  readonly now: boolean;
 }
 
 interface Claim {
@@ -45,11 +62,13 @@ export interface WorkStore {
   readonly renew: (id: string, holder: string, lease: string) => Promise<void>;
   /**
    * Reads these runs and saves what `work` makes of them, all or nothing, with nobody else
-   * changing them meanwhile. False, having saved nothing, when `work` gives undefined.
+   * changing them meanwhile. False, having saved nothing, when `work` gives undefined. With
+   * `among`, it is given those changes too, and no other of them begins until this is saved.
    */
   readonly change: (
     ids: readonly string[],
-    work: (runs: ReadonlyMap<string, Run>) => Save | undefined,
+    work: (runs: ReadonlyMap<string, Run>, others: readonly Acted[]) => Save | undefined,
+    among?: Among,
   ) => Promise<boolean>;
   /** The runs that came from something, such as a thread, oldest first. */
   readonly from: (origin: string) => Promise<readonly Run[]>;
@@ -64,9 +83,23 @@ export interface WorkStore {
   ) => Promise<ReadonlyMap<string, number>>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
-  /** Deletes runs, or one task's, that ended before this. Their log stays. Gives how many. */
+  /**
+   * Deletes runs, or one task's, that ended before this. Their log stays, and so does a change that
+   * may happen only once, ever. Gives how many.
+   */
   readonly forget: (before: string, task?: string) => Promise<number>;
 }
+
+const overlaps = (some: readonly string[], others: readonly string[]): boolean =>
+  some.some((each) => others.includes(each));
+
+/** Whether a change is one of those that another is weighed against. */
+const isAmong = ({ task, since, once, touches }: Among, other: Acted): boolean =>
+  (other.task === task && (other.acted > since || (once !== null && other.act.once === once))) ||
+  (other.now && overlaps(other.act.touches, touches));
+
+const actedOf = ({ task, act, acted, state, began }: Run): Acted[] =>
+  act === null || acted === null ? [] : [{ task, act, acted, now: state === "running" && began }];
 
 const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
   (run.state === "ready" || run.state === "waiting") &&
@@ -105,8 +138,12 @@ function forget(runs: Kept, before: string, only?: string): number {
     return parent !== undefined && !isOver(parent);
   };
   const old = [...runs.values()].filter(
-    ({ ended, parent, task }) =>
-      ended !== null && ended < before && !open(parent) && (only === undefined || task === only),
+    ({ ended, parent, task, act, acted }) =>
+      ended !== null &&
+      ended < before &&
+      !open(parent) &&
+      (only === undefined || task === only) &&
+      (acted === null || (act?.once ?? null) === null),
   );
   for (const { id } of old) {
     runs.delete(id);
@@ -165,6 +202,15 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
   };
 }
 
+/** The other changes these are to be weighed with. */
+const othersIn = (runs: Kept, ids: readonly string[], among: Among | undefined): Acted[] =>
+  among === undefined
+    ? []
+    : [...runs.values()]
+        .filter(({ id }) => !ids.includes(id))
+        .flatMap(actedOf)
+        .filter((other) => isAmong(among, other));
+
 /** Runs kept in memory, for a server with no database, and for tests. */
 export function memoryWork(): WorkStore {
   const runs: Kept = new Map();
@@ -201,9 +247,9 @@ export function memoryWork(): WorkStore {
       }
       return Promise.resolve();
     },
-    change: async (ids, work) => {
+    change: async (ids, work, among) => {
       const found = ids.flatMap((id) => structuredClone(runs.get(id)) ?? []);
-      const made = work(new Map(found.map((run) => [run.id, run])));
+      const made = work(new Map(found.map((run) => [run.id, run])), othersIn(runs, ids, among));
       if (made !== undefined) {
         save(made);
       }

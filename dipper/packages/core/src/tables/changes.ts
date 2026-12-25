@@ -416,4 +416,18 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // An alert that turns true can start a routine (concept/routines.md#schedule-and-guardrails).
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS alert text"],
+  // What a change says about itself, and when it began (concept/rules.md).
+  [
+    "ALTER TABLE run ADD COLUMN IF NOT EXISTS act jsonb, ADD COLUMN IF NOT EXISTS acted timestamptz",
+    "CREATE INDEX IF NOT EXISTS run_acted ON run (task, acted) WHERE acted IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS run_once ON run (task, (act->>'once')) WHERE acted IS NOT NULL",
+  ],
+  // Orders to suppliers, each with every version of it (concept/reordering.md).
+  [
+    `CREATE TABLE IF NOT EXISTS stock_order (
+      id text PRIMARY KEY, sku text NOT NULL, revision integer NOT NULL, body jsonb NOT NULL,
+      suggested_at timestamptz NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS stock_order_sku ON stock_order (sku)",
+  ],
 ];

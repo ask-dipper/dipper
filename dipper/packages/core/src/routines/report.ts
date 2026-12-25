@@ -12,5 +12,11 @@ function didWords({ command }: OneCall, result: unknown): string {
     : `${command} ran.`;
 }
 
+/** What a command says it did, such as the orders that order.suggest wrote down. */
+function saidIn(result: unknown): string | undefined {
+  const summary = fieldsOf(result).get("summary");
+  return typeof summary === "string" ? summary : undefined;
+}
+
 export const reportOf = (call: OneCall, result: unknown): string =>
-  whole(dataWords(result) ?? [didWords(call, result)], `${call.command} ran.`);
+  whole(dataWords(result) ?? [saidIn(result) ?? didWords(call, result)], `${call.command} ran.`);

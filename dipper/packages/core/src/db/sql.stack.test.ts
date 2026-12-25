@@ -2,6 +2,8 @@
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
+import { ORDER_ANSWERS, playOrders } from "../orders/scenario.ts";
+import { sqlOrders } from "../orders/store.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
@@ -353,4 +355,10 @@ it("checks desktop versions and greets once like the memory store", async () => 
   const sql = connect();
   await sql.query("TRUNCATE home_desk, home_greeting");
   expect(await playDesks(sqlHomeDesks(sql))).toEqual(await playDesks(memoryHomeDesks()));
+});
+
+it("keeps orders to suppliers as memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE stock_order");
+  expect(await playOrders(sqlOrders(sql))).toEqual(ORDER_ANSWERS);
 });

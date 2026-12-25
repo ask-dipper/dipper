@@ -2,8 +2,8 @@
 // run, saving it, and keeping a claim use one.
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
-import { Line, NOTED, Run } from "./schema.ts";
-import { MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
+import { Act, Line, NOTED, Run } from "./schema.ts";
+import { MOST_NEEDING, type Acted, type Among, type Save, type WorkStore } from "./store.ts";
 
 type Kind = "text" | "json" | "time";
 
@@ -23,6 +23,8 @@ const RUN: readonly (readonly [keyof Run, string, Kind])[] = [
   ["question", "question", "json"],
   ["yes", "yes", "text"],
   ["agreed", "agreed", "text"],
+  ["act", "act", "json"],
+  ["acted", "acted", "time"],
   ["change", "change", "text"],
   ["passed", "passed", "text"],
   ["began", "began", "text"],
@@ -124,10 +126,34 @@ const Total = Type.Object({
   total: Type.Union([Type.Number(), Type.Null()]),
 });
 
-const FORGET = `DELETE FROM run WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT EXISTS (
+const FORGET = `DELETE FROM run WHERE ended < $1 AND ($2::text IS NULL OR task = $2)
+  AND (acted IS NULL OR act->>'once' IS NULL) AND NOT EXISTS (
     SELECT 1 FROM run AS above WHERE above.id = run.parent AND above.ended IS NULL
   )
   RETURNING id`;
+
+/** Held until its save ends, so two changes that share one of these are weighed one after another. */
+const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+const OTHERS = `SELECT task, act, ${instant("acted")} AS acted, state = 'running' AND began AS now
+  FROM run WHERE acted IS NOT NULL AND act IS NOT NULL AND NOT id = ANY($1) AND (
+    (task = $2 AND (acted > $3 OR act->>'once' = $4))
+    OR (state = 'running' AND began AND act->'touches' ?| $5::text[])
+  )`;
+const Other = Type.Object({
+  ...{ task: Type.String(), act: Act, acted: Type.String(), now: Type.Boolean() },
+});
+
+async function othersOf(
+  tx: Queries,
+  ids: readonly string[],
+  { task, since, once, touches }: Among,
+): Promise<Acted[]> {
+  // In one order everywhere, and before any run is held.
+  for (const each of [task, ...touches].toSorted()) {
+    await tx.query(LOCK, [`work ${each}`]);
+  }
+  return rowsOf(Other, (await tx.query(OTHERS, [ids, task, since, once, touches])).rows);
+}
 
 const NEEDING = `SELECT ${RUN_ROW} FROM run
   WHERE (stuck OR state = 'unknown') AND ($1::text IS NULL OR $1 IN (person, asked_by))
@@ -183,14 +209,15 @@ export function sqlWork(sql: Sql): WorkStore {
         ...[id, holder, lease],
       ]);
     },
-    change: async (ids, work) =>
+    change: async (ids, work, among) =>
       sql.transaction(async (tx) => {
+        const others = among === undefined ? [] : await othersOf(tx, ids, among);
         // In one order everywhere, so two saves that share runs can't each wait for the other.
         const { rows } = await tx.query(
           `SELECT ${RUN_ROW} FROM run WHERE id = ANY($1) ORDER BY id FOR UPDATE`,
           [ids],
         );
-        const made = work(new Map(rowsOf(Run, rows).map((run) => [run.id, run])));
+        const made = work(new Map(rowsOf(Run, rows).map((run) => [run.id, run])), others);
         if (made !== undefined) {
           await save(tx, made);
         }

@@ -138,6 +138,10 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               </li>
               <li>Manage events and terms, edit the brand description and start data loads.</li>
               <li>
+                Change orders to suppliers, and ask for them to be sent. Your company’s rules decide
+                who has to agree.
+              </li>
+              <li>
                 Manage, pause or run your alerts and send you email, even if an alert is paused.
               </li>
               <li>Run scripts that read data and edit drafts in several steps at once.</li>

@@ -7,6 +7,7 @@ import {
   Settings2Icon,
   SquarePenIcon,
   UsersIcon,
+  PackageIcon,
   WorkflowIcon,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
@@ -34,6 +35,7 @@ const SENDERS = {
   alert: { word: "Alert", icon: BellIcon },
   routine: { word: "Routine", icon: Clock3Icon },
   workflow: { word: "Workflow", icon: WorkflowIcon },
+  order: { word: "Order", icon: PackageIcon },
 } as const;
 
 function source(row: InboxRow, me: string) {

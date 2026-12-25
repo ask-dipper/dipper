@@ -8,7 +8,7 @@ Git keeps what Dipper does: apps, metrics, functions, workflows and `access.yaml
 
 ## A yes
 
-- A change shows what it would do, then waits. Only the person it runs as can say yes. An agent, a script or a schedule never can.
+- A change shows what it would do, then waits. Only the person it runs as can say yes, unless [a rule](rules.md) asks for someone else's. An agent, a script or a schedule never can.
 - **A yes is for exactly what was shown.** When the target has changed by the time the change begins, nothing runs and the person is asked again.
 - Work can run as someone other than whoever asked for it. It then waits for that person's own yes, even to read, and keeps who asked.
 - Where a setting lets a change go ahead unasked, such as an approval mode, the log says which.
@@ -19,6 +19,8 @@ A person's access is read from `access.yaml` when the work starts, at the yes, a
 
 ## When something goes wrong
 
+- Some changes happen once ever, such as sending an order. One that happened, or may have, is refused the next time, whoever asks.
+- Two changes to the same thing, such as two orders for one product, wait for each other.
 - Two processes never do the same step. One that goes quiet for a minute has its work taken from it.
 - Work that changed nothing is tried again, five times at most, and so is a change marked safe to repeat.
 - **Any other change that was cut off has an unknown outcome.** Dipper never repeats it by itself. A person looks, then says whether it happened, or tries it again, which asks again.
@@ -38,12 +40,12 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.get` | Shows where it stands | Those [below](#who-can-see-it) |
 | `run.needing` | Lists [work that needs someone](#work-that-needs-someone) | Everyone, for their own and what they asked for. Admins, for everyone's |
 | `run.cancel` | Stops it and all it started | Developers, for work that is theirs or that they asked for, and any as an admin |
-| `run.answer` | Says yes or no to exactly what it asks | The person it runs as. Never an AI model |
+| `run.answer` | Says yes or no to exactly what it asks | The person it runs as, or whoever a rule asks. Never an AI model |
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
 | `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model. An alert's, a routine's or a chat's is only ever its owner's |
 
-Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and [alerts](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
+Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and [alerts](alerts.md), [orders](reordering.md) to suppliers, and the changes a person [answers about in chat](#changes-in-a-chat).
 
 ## Changes in a chat
 
@@ -56,8 +58,8 @@ Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](rou
 
 Every start, question, yes, no, change, retry, takeover and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
 
-Finished work is deleted after 365 days, with its input and result, and an [alert's run](alerts.md#history) after 90. Its log stays for the contract term ([retention](privacy-and-retention.md)).
+Finished work is deleted after 365 days, with its input and result, and an [alert's run](alerts.md#history) after 90. A change that may happen only once is kept, so it is never done again. The log stays for the contract term ([retention](privacy-and-retention.md)).
 
 ## Who can see it
 
-Whoever it runs as and whoever asked for it. Only the person it runs as sees its result, which can hold data the other can't open. Admins see its task, person, state and times.
+Whoever it runs as and whoever asked for it. Only the person it runs as sees its result, which can hold data the other can't open. Admins see its task, person, state and times. Someone a rule asks to agree sees the question.

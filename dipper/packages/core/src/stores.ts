@@ -17,6 +17,7 @@ import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
 import { sqlWork } from "./kernel/sql.ts";
 import { memoryWork } from "./kernel/store.ts";
+import { memoryOrders, sqlOrders } from "./orders/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -74,6 +75,7 @@ export function memoryStores(report: Report): OpenStores {
       routines: memoryRoutines(inbox.keepSenders),
       passes: memoryPasses(),
       work: memoryWork(),
+      orders: memoryOrders(),
       mcpChoices: memoryMcpChoices(),
       mcpVault: memoryMcpVault(),
       customState: memoryCustomState(),
@@ -130,6 +132,7 @@ async function sqlStores(
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
       work: sqlWork(sql),
+      orders: sqlOrders(sql),
       mcpChoices: sqlMcpChoices(sql),
       mcpVault: sqlMcpVault(sql),
       customState: sqlCustomState(sql),

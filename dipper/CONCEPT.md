@@ -71,6 +71,8 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
 | | [Workflows](concept/workflows.md) | Saved lists of steps: the file, passing values on, a run and its questions, and who writes them |
+| | [Rules](concept/rules.md) | What may happen in the company's name without a question, whose yes the rest needs, and who changes that |
+| | [Reordering stock](concept/reordering.md) | Orders to suppliers: noticing low stock, changing, agreeing, sending once, and checking later |
 | | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |

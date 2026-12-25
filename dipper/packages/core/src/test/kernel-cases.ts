@@ -1,8 +1,10 @@
 // What the kernel must do, over any store. kernel/kernel.test.ts plays it in memory, and
 // kernel/kernel.stack.test.ts on Postgres.
 import { expect } from "bun:test";
+import { setTimeout as pauseFor } from "node:timers/promises";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
+import { Value } from "typebox/value";
 import { newBell } from "../kernel/bell.ts";
 import {
   answer,
@@ -15,7 +17,7 @@ import {
   told,
   type Want,
 } from "../kernel/runs.ts";
-import type { Run } from "../kernel/schema.ts";
+import { Act, type Run } from "../kernel/schema.ts";
 import { advance, claim, drain, perform, recover } from "../kernel/steps.ts";
 import type { WorkStore } from "../kernel/store.ts";
 import {
@@ -25,7 +27,10 @@ import {
   type Caller,
   type Kernel,
   type Person,
+  type Rules,
   type Task,
+  type Verdict,
+  type Weighed,
   type TaskName,
 } from "../kernel/types.ts";
 import { startWorker } from "../kernel/worker.ts";
@@ -40,18 +45,22 @@ const OMAR: Caller = { person: "omar", via: "person" };
 interface Kitchen extends Kernel {
   readonly pass: (ms: number) => void;
   readonly people: Map<string, Person>;
+  /** The company's rules, by task. A test sets them. */
+  readonly ruled: Map<string, Rules>;
 }
 
 /** A kernel with a clock a test moves, and three people: Omar is the admin. */
 function kitchen(store: WorkStore, tasks: readonly Task[]): Kitchen {
   let now = new Date("2026-11-02T14:00:00Z").getTime();
   const people = new Map<string, Person>([
-    ["ana", { name: "Ana", admin: false }],
-    ["ben", { name: "Ben", admin: false }],
-    ["omar", { name: "Omar", admin: true }],
+    ["ana", { name: "Ana", admin: false, groups: [] }],
+    ["ben", { name: "Ben", admin: false, groups: ["finance"] }],
+    ["omar", { name: "Omar", admin: true, groups: ["finance"] }],
   ]);
+  const ruled = new Map<string, Rules>();
   return {
-    ...{ store, people, leaseMs: MINUTE, bell: newBell() },
+    ...{ store, people, ruled, leaseMs: MINUTE, bell: newBell() },
+    rules: async (task) => Promise.resolve(ruled.get(task)),
     tasks: new Map(tasks.map((task) => [task.name, task])),
     person: async (id) => Promise.resolve(people.get(id)),
     now: () => new Date(now),
@@ -118,6 +127,21 @@ const parentOf = (task: TaskName, allowed?: string): Task =>
         : { result: [run.state, run.result] },
     ),
   );
+
+const ADD = "command:list.add";
+
+/** A change whose input is what it says about itself. */
+const saying = (made: unknown[], ways: TaskWays = {}): Task =>
+  changing(made, { act: (input) => Value.Parse(Act, input), ...ways });
+
+const act = (more: Partial<Act> = {}): Act => ({
+  ...{ facts: { cost: 100 }, once: null, touches: [], authors: [] },
+  ...more,
+});
+
+const rule = (weigh: (change: Weighed) => Verdict): Rules => ({ days: 30, weigh });
+const GO = { then: "go", because: "It is small." } as const;
+const FINANCE = { then: "ask", by: ["finance"], because: "It costs money." } as const;
 
 /** Every case, by what it shows, each for a store of its own. */
 export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise<void>>> = {
@@ -822,5 +846,195 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     await Bun.sleep(30);
     expect([made.length, errors]).toEqual([1, []]);
     hold.open();
+  },
+  "lets a rule say go, never, or that its own person is asked whatever a setting allows": async (
+    store,
+  ) => {
+    for (const [verdict, state] of [
+      [GO, "done"],
+      [{ then: "never", because: "Nobody may." }, "failed"],
+      [{ then: "ask", by: null, because: "Always ask." }, "waiting"],
+    ] as const) {
+      const made: unknown[] = [];
+      const k = kitchen(store, [saying(made)]);
+      k.ruled.set(
+        ADD,
+        rule(() => verdict),
+      );
+      const id = await go(k, ADD, { input: act(), allowed: "Auto mode" });
+      await drain(k);
+      const { error, question } = await runOf(k, id);
+      expect([await stateOf(k, id), made.length]).toEqual([state, state === "done" ? 1 : 0]);
+      expect(state === "failed" ? error : (question?.because ?? "It is small.")).toBe(
+        verdict.because,
+      );
+    }
+  },
+  "needs someone else's yes where a rule says so, and nobody agrees to their own work": async (
+    store,
+  ) => {
+    const made: unknown[] = [];
+    const k = kitchen(store, [saying(made)]);
+    k.ruled.set(
+      ADD,
+      rule(() => FINANCE),
+    );
+    k.people.set("ana", { name: "Ana", admin: true, groups: ["finance"] });
+    const id = await go(k, ADD, { input: act({ authors: ["ben"] }) });
+    await drain(k);
+    expect((await runOf(k, id)).question).toMatchObject({
+      by: ["finance"],
+      because: "It costs money.",
+    });
+    const seen = await seenOf(k, id);
+    // Ana asked for it, and Ben wrote it.
+    for (const by of [ANA, BEN]) {
+      expect(await refusal(answer(k, by, id, { yes: true, seen }))).toBe(
+        "You can see no such run.",
+      );
+    }
+    const agent = { ...OMAR, via: "agent" } as const;
+    expect(await refusal(answer(k, agent, id, { yes: true, seen }))).toBe(
+      "Only a person can answer.",
+    );
+    await yes(k, id, OMAR);
+    expect(made).toHaveLength(1);
+    expect(await runOf(k, id)).toMatchObject({ state: "done", person: "ana", agreed: "omar" });
+  },
+  "looks at the rules and at who agreed again just before the change": async (store) => {
+    const made: unknown[] = [];
+    const k = kitchen(store, [saying(made)]);
+    k.ruled.set(
+      ADD,
+      rule(() => FINANCE),
+    );
+    const id = await go(k, ADD, { input: act() });
+    await drain(k);
+    await answer(k, BEN, id, { yes: true, seen: await seenOf(k, id) });
+    k.people.set("ben", { name: "Ben", admin: false, groups: [] });
+    await drain(k);
+    expect([await stateOf(k, id), made.length]).toEqual(["waiting", 0]);
+    await answer(k, OMAR, id, { yes: true, seen: await seenOf(k, id) });
+    k.ruled.set(
+      ADD,
+      rule(() => ({ then: "never", because: "Not any more." })),
+    );
+    await drain(k);
+    expect(await runOf(k, id)).toMatchObject({ state: "failed", error: "Not any more." });
+    expect(made).toHaveLength(0);
+  },
+  "adds up what changes come to over time, and forgets one that did nothing": async (store) => {
+    const made: unknown[] = [];
+    let refuse = false;
+    const task = taskFor(
+      ADD,
+      async (input) => {
+        if (refuse) {
+          throw new Refused("Not now.");
+        }
+        return Promise.resolve({ result: made.push(input) });
+      },
+      { changes: true, act: (input) => Value.Parse(Act, input) },
+    );
+    const k = kitchen(store, [task]);
+    k.ruled.set(ADD, {
+      days: 7,
+      weigh: ({ total }) => (total("cost", 7, "shop") <= 250 ? GO : FINANCE),
+    });
+    const add = async (shop: string): Promise<string> => {
+      const id = await go(k, ADD, { input: act({ facts: { cost: 100, shop } }) });
+      await drain(k);
+      return stateOf(k, id);
+    };
+    refuse = true;
+    expect(await add("a")).toBe("failed");
+    refuse = false;
+    expect([await add("a"), await add("a"), await add("a")]).toEqual(["done", "done", "waiting"]);
+    expect(await add("b")).toBe("done");
+    k.pass(8 * 24 * 60 * MINUTE);
+    expect(await add("a")).toBe("done");
+  },
+  "never lets two changes at the same moment both fit under one limit": async (store) => {
+    const made: unknown[] = [];
+    const k = kitchen(store, [saying(made)]);
+    k.ruled.set(ADD, {
+      days: 7,
+      weigh: ({ total }) => (total("cost", 7) <= 250 ? GO : FINANCE),
+    });
+    const ids = await Promise.all([1, 2, 3, 4].map(async () => go(k, ADD, { input: act() })));
+    const runs = await Promise.all(ids.map(async (id) => claim(k, id)));
+    await Promise.all(runs.map(async (run) => run && perform(k, run)));
+    const states = await Promise.all(ids.map(async (id) => stateOf(k, id)));
+    expect(states.toSorted()).toEqual(["done", "done", "waiting", "waiting"]);
+  },
+  "does what may happen once only once, ever, even when nobody knows if it did": async (store) => {
+    const made: unknown[] = [];
+    let cut = true;
+    const task = taskFor(
+      ADD,
+      async (input) => {
+        made.push(input);
+        return cut
+          ? Promise.reject(new Error("The line dropped."))
+          : Promise.resolve({ result: 1 });
+      },
+      { changes: true, act: (input) => Value.Parse(Act, input) },
+    );
+    const k = kitchen(store, [task]);
+    const add = async (): Promise<string> => {
+      const id = await go(k, ADD, { input: act({ once: "Order 7" }) });
+      await drain(k);
+      await yes(k, id);
+      return id;
+    };
+    const first = await add();
+    expect(await stateOf(k, first)).toBe("unknown");
+    cut = false;
+    const again = await go(k, ADD, { input: act({ once: "Order 7" }) });
+    await drain(k);
+    expect((await runOf(k, again)).error).toBe("Order 7 was already done, or may have been.");
+    // It didn't happen after all, so another may.
+    await settle(k, ANA, first, { happened: false });
+    const third = await add();
+    expect([await stateOf(k, third), made.length]).toEqual(["done", 2]);
+    // The row stays however old it is, since that is what stops a repeat.
+    k.pass(500 * 24 * 60 * MINUTE);
+    await store.forget(k.now().toISOString());
+    expect(await store.read(third)).toMatchObject({ state: "done" });
+    expect(await store.read(again)).toBeUndefined();
+  },
+  "makes one change to a thing at a time": async (store) => {
+    const { open, shut } = gate();
+    const order: string[] = [];
+    const task = taskFor(
+      ADD,
+      async (_input, { id }) => {
+        order.push(id);
+        await (order.length === 1 ? shut : undefined);
+        return { result: null };
+      },
+      { changes: true, act: (input) => Value.Parse(Act, input) },
+    );
+    const k = kitchen(store, [task]);
+    const add = async (key: string, touches: string[]): Promise<string> =>
+      go(k, ADD, { key, input: act({ touches }), allowed: "A test" });
+    const [first, second, other] = [
+      await add("1", ["mug"]),
+      await add("2", ["mug", "cup"]),
+      await add("3", ["hat"]),
+    ];
+    const run = await claim(k, first);
+    const work = run && perform(k, run);
+    while (order.length === 0) {
+      await pauseFor(5);
+    }
+    await drain(k);
+    expect(order).toEqual([first, other]);
+    expect(await runOf(k, second)).toMatchObject({ state: "ready", tries: 0, error: null });
+    open();
+    await work;
+    k.pass(MINUTE);
+    await drain(k);
+    expect(order).toEqual([first, other, second]);
   },
 };

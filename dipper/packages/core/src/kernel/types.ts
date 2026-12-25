@@ -3,7 +3,7 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Bell } from "./bell.ts";
-import type { Question, RunState, Via } from "./schema.ts";
+import type { Act, Question, RunState, Via } from "./schema.ts";
 import type { WorkStore } from "./store.ts";
 
 /** One name for anything Dipper can do: a command, a Python function, or a skill. */
@@ -83,6 +83,8 @@ export interface Task {
   readonly barred: (input: unknown, person: string) => Promise<string | undefined>;
   /** What to show before a yes. It may be slow, so nothing is held while it looks. */
   readonly look: (input: unknown, person: string) => Promise<Shown>;
+  /** What a change says about itself. Only a task that has this can have rules. */
+  readonly act: ((input: unknown, person: string) => Promise<Act>) | undefined;
   readonly run: (input: unknown, call: Call) => Promise<Answer>;
 }
 
@@ -94,12 +96,14 @@ export interface TaskParts<I extends TSchema> {
   readonly safeAgain?: boolean;
   readonly barred: (input: Static<I>, person: string) => Promise<string | undefined>;
   readonly look: (input: Static<I>, person: string) => Promise<Shown>;
+  readonly act?: (input: Static<I>, person: string) => Promise<Act>;
   readonly run: (input: Static<I>, call: Call) => Promise<Answer>;
 }
 
 /** A task whose parts read its input as its schema has it. */
 export function defineTask<I extends TSchema>(parts: TaskParts<I>): Task {
   const read = (input: unknown): Static<I> => Value.Parse(parts.input, input);
+  const { act } = parts;
   return {
     name: parts.name,
     input: parts.input,
@@ -108,6 +112,7 @@ export function defineTask<I extends TSchema>(parts: TaskParts<I>): Task {
     safeAgain: parts.safeAgain ?? false,
     barred: async (input, person) => parts.barred(read(input), person),
     look: async (input, person) => parts.look(read(input), person),
+    act: act && (async (input, person) => act(read(input), person)),
     run: async (input, call) => parts.run(read(input), call),
   };
 }
@@ -115,6 +120,33 @@ export function defineTask<I extends TSchema>(parts: TaskParts<I>): Task {
 export interface Person {
   readonly name: string;
   readonly admin: boolean;
+  /** The groups they are in, for a rule that asks for one's yes. */
+  readonly groups: readonly string[];
+}
+
+/** What the company's rules say about a change: go ahead, never, or whose yes it needs. */
+export type Verdict =
+  | { readonly then: "go" | "never"; readonly because: string }
+  | {
+      readonly then: "ask";
+      /** The groups someone else must be in to agree, or null for its own person. */
+      readonly by: readonly string[] | null;
+      readonly because: string;
+    };
+
+/** One change, as rules see it. */
+export interface Weighed {
+  readonly facts: Act["facts"];
+  readonly via: Via;
+  /** A fact added up over every such change in this many days, this one included. */
+  readonly total: (fact: string, days: number, per?: string) => number;
+}
+
+/** The rules for one task. `weigh` throws a Refused when a rule can't be checked. */
+export interface Rules {
+  /** The longest time its totals look back. */
+  readonly days: number;
+  readonly weigh: (change: Weighed) => Verdict;
 }
 
 export interface Kernel {
@@ -122,6 +154,8 @@ export interface Kernel {
   readonly tasks: ReadonlyMap<string, Task>;
   /** The person as they are now, or undefined once they have left. */
   readonly person: (id: string) => Promise<Person | undefined>;
+  /** The rules for a task as they are now, or undefined when it has none. */
+  readonly rules: (task: string) => Promise<Rules | undefined>;
   readonly now: () => Date;
   /** How long a process may be silent before its work is taken from it. */
   readonly leaseMs: number;
