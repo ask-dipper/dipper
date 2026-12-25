@@ -4,7 +4,7 @@ An alert is a person's scheduled check on data. It sends its owner a message whe
 
 ## The alert
 
-- An alert belongs to one person, its owner. Any person can create one, whatever their role, up to 25 active alerts each.
+- An alert belongs to one person, its owner. Any person can create one, whatever their role, up to 25 active alerts each, counted together with their [routines without AI](routines.md#a-routine-without-ai).
 - It holds a name, an optional one-line note from the owner ("Check the Meta campaigns"), a query, a check, a schedule, a channel, its options, and the app it came from, if any.
 - Alerts live in the stack's Postgres, not the client repo, since viewers create them and they are personal, like pins.
 - An alert is **active**, **paused**, or **expired**. A paused alert keeps its settings and history and runs nothing. When Dipper pauses one, the alert says why. An expired alert has sent its one message ([sending](#sending)) and runs nothing until its owner turns it back on.
@@ -65,7 +65,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
 - `alert.create` also takes hourly, daily, and weekly choices, such as `{ every: week, weekday: monday, hour: 9 }`, and writes the cron. The form offers the same choices, with the raw expression under "Advanced". The agent writes it from plain words. Every alert the commands return has its schedule in words, such as "Weekdays at 9:00 AM", and its next run. A schedule the words don't cover is shown as written.
 - **Quiet period.** The workspace sets hours when no check runs, as `alerts.quiet` in `dipper.config.yaml`. A run that falls inside it waits and runs once when the quiet period ends, however many runs were held. The alert's next run says when it will really run.
 - **No new data, no run.** A run is skipped when the [source coverage cutoff](data-stack.md#freshness) of the query's sources hasn't moved since the alert's last run that had an answer, so stale data never fires or clears an alert. A query with no coverage runs every time.
-- **Run now.** `alert.run` runs one alert at once, for its owner or a developer, whatever its schedule or quiet period and whether or not there is new data. It checks as the owner, keeps the run, and sends whenever the check is true, even if the owner was already told. A paused alert runs and stays paused. A developer sees whether the check was true and whether the message went out, never the row it read. It can deliver to Inbox on a stack without email.
+- **Run now.** `alert.run` runs one alert at once, for its owner or a developer, whatever its schedule or quiet period and whether or not there is new data. It checks as the owner, keeps the run and who asked for it, and sends whenever the check is true, even if the owner was already told. A paused alert runs and stays paused. A developer sees whether the check was true and whether the message went out, never the row it read. It can deliver to Inbox on a stack without email.
 - **A pass each minute.** The app server runs every active alert whose schedule has a time since it last ran or was changed, one at a time. A time missed while the server was down runs once afterwards, looking back a week at most.
 - **Clock changes.** A time that doesn't exist on the day clocks go forward is skipped that day, and a time that happens twice when they go back runs twice.
 - The scheduler is one of the [passes the app server makes](hosting.md#work-that-starts-by-itself). It logs a line every ten minutes that it is running, so one that stops shows as that line going missing ([logs and measurement](measurement.md#uptime-and-missed-schedules)).
@@ -109,7 +109,7 @@ alerts:
 
 ## History
 
-Each alert keeps its runs for 90 days: the time, the outcome (true, false, skipped, or failed), the check's row, how far the data went, why a run failed or was skipped, and whether a message went out. The alert's page shows them to its owner.
+Each alert's runs are kept as [work](work.md) for 90 days: the time, the outcome (true, false, skipped, or failed), the check's row, how far the data went, why a run failed or was skipped, and whether a message went out. The alert's page shows them to its owner.
 
 ## Commands and pages
 

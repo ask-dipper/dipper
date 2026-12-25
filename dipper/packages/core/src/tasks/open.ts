@@ -1,15 +1,15 @@
-// Opens the kernel (work/) over a client's people: who is calling it, who a run's person is now, and
+// Opens the kernel over a client's people: who is calling it, who a run's person is now, and
 // what a refusal of its looks like to a command.
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { personKey, personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import type { CallContext, Surface } from "../kernel/caller.ts";
+import type { CallContext, Surface } from "../calls/caller.ts";
 import { feedsModel } from "../surface.ts";
-import { newBell } from "../work/bell.ts";
-import type { WorkStore } from "../work/store.ts";
-import { Refused, type Caller, type Kernel, type Task } from "../work/types.ts";
+import { newBell } from "../kernel/bell.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import { Refused, type Caller, type Kernel, type Task } from "../kernel/types.ts";
 
 /** How long a process may be silent before another takes its work. */
 const LEASE_MS = 60_000;

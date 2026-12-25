@@ -2,7 +2,7 @@
 import Type, { type Static } from "typebox";
 import { hasRole } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { builds, markdownPages } from "./pages.ts";
 

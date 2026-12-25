@@ -55,7 +55,8 @@ export const ScheduleStatus = Type.Object({
   passes: Type.Array(PassStatus),
   email: Type.Boolean({ description: "Whether alerts have an email channel to send on." }),
   aiModel: Type.Boolean({
-    description: "Whether an AI model is set and chat is on, which routines and summaries need.",
+    description:
+      "Whether an AI model is set and chat is on, which summaries and routines with a prompt need.",
   }),
 });
 export type ScheduleStatus = Static<typeof ScheduleStatus>;

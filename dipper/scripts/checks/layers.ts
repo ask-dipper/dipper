@@ -163,7 +163,7 @@ function upward({ from, to, typeOnly }: Import, below: string, above: string): s
   if (to === TYPES_FROM_ANYWHERE) {
     return (
       `${from} runs code from ${to}, but the layers below ${above} may import only its types. ` +
-      `Import the command machinery from kernel/, or take what the code needs as a parameter. ${ASK}`
+      `Import the command machinery from calls/, or take what the code needs as a parameter. ${ASK}`
     );
   }
   return (

@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";

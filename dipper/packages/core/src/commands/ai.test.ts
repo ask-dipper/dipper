@@ -201,7 +201,7 @@ describe("chat's switch in ai.models.set", () => {
   });
 
   it("leaves routines due when chat goes off as they start", async () => {
-    const { routines, work } = memoryStores(() => undefined);
+    const { routines, alerts, work } = memoryStores(() => undefined);
     const now = new Date("2026-11-18T14:05:00.000Z");
     const admin = await aiAdmin(ON, SERVER);
     const once = { runAt: "2026-11-18T14:00:00.000Z", prompt: "How were sales?" };
@@ -215,7 +215,7 @@ describe("chat's switch in ai.models.set", () => {
       off: async () => Promise.resolve(off ? CHAT_OFF.off : undefined),
     });
     const pass = async () =>
-      dueRoutines({ ...admin.context, routines, work, now: () => now }, routineRunner);
+      dueRoutines({ ...admin.context, routines, alerts, work, now: () => now }, routineRunner);
     expect(await pass()).toBe(0);
     expect(
       await admin.run("routine.run", { id: routine?.id }, { routines, work, routineRunner }),

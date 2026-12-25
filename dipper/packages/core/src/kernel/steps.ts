@@ -3,8 +3,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
-import { again, childOf, lineOf, over, waiting, woken } from "./moves.ts";
-import type { Question, Run } from "./schema.ts";
+import { again, childOf, lineOf, over, unpassed, waiting, woken } from "./moves.ts";
+import { isOver, type Line, type Question, type Run } from "./schema.ts";
 import type { Save } from "./store.ts";
 import { Later, Refused, type Answer, type Kernel, type Shown, type Task } from "./types.ts";
 
@@ -43,7 +43,7 @@ export function questionOf(run: Pick<Run, "id" | "person">, { words, target }: S
 async function held(
   k: Kernel,
   run: Run,
-  work: (now: Run, parent: Run | undefined) => Save,
+  work: (now: Run, parent: Run | undefined) => Save | undefined,
 ): Promise<boolean> {
   const { id, holder, parent } = run;
   return k.store.change(parent === null ? [id] : [id, parent], (runs) => {
@@ -56,22 +56,19 @@ async function held(
 }
 
 interface Ending {
-  readonly state: "done" | "failed" | "unknown";
-  readonly result?: unknown;
-  readonly error?: string;
-  readonly outcome?: string | undefined;
+  readonly result: unknown;
+  readonly outcome?: string;
 }
 
-/** Ends a run, says so in its log, and wakes the run that started it. */
-async function end(k: Kernel, run: Run, ending: Ending): Promise<void> {
+/** Ends a run that worked, says so in its log, and wakes the run that started it. */
+async function end(k: Kernel, run: Run, { result, outcome }: Ending): Promise<void> {
   const now = at(k);
-  const { state, result = null, error = null, outcome = null } = ending;
   await held(k, run, (row, parent) => ({
     put: [
-      over(row, state, now, { result, error }),
+      over(row, "done", now, { result }),
       ...(parent === undefined ? [] : [woken(parent, now)]),
     ],
-    lines: [lineOf(row, state, now, { error, outcome })],
+    lines: [lineOf(row, "done", now, { outcome: outcome ?? null })],
   }));
 }
 
@@ -164,48 +161,71 @@ async function attempt(k: Kernel, run: Run): Promise<void> {
     return pause(k, run, answer);
   }
   check(task, "output", answer.result);
-  return end(k, run, { state: "done", ...answer });
+  return end(k, run, answer);
 }
 
 const wordsOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** The words of a refusal, which are for whoever asked too. */
-const toldBy = (error: unknown): string | undefined =>
-  error instanceof Refused ? error.message : undefined;
+/** Whether a try that didn't work can have changed nothing. */
+const didNothing = ({ began, change }: Run, error: unknown): boolean =>
+  error instanceof Refused || error instanceof Later || !(began && change);
 
-/** Whether this try got as far as a change that may have happened. */
-async function mayHaveHappened(k: Kernel, { id }: Run): Promise<boolean> {
-  const now = await k.store.read(id);
-  return now !== undefined && now.began && now.change;
+/** How a run ends after a try that didn't work, or undefined when it gets another. */
+function endedBy(k: Kernel, row: Run, error: unknown): "unknown" | "failed" | undefined {
+  const last = error instanceof Refused || row.tries + 1 >= TRIES;
+  if (!didNothing(row, error)) {
+    return last || k.tasks.get(row.task)?.safeAgain !== true ? "unknown" : undefined;
+  }
+  return last ? "failed" : undefined;
+}
+
+/** The run after a try that didn't work, as it is when that is saved, and the line that says so. */
+function leftBy(k: Kernel, row: Run, error: unknown): { readonly put: Run; readonly line: Line } {
+  const now = at(k);
+  const words = wordsOf(error);
+  const state = endedBy(k, row, error);
+  if (state !== undefined) {
+    const said = state === "unknown" ? `${words} ${IN_DOUBT}` : words;
+    // The words of a refusal are for whoever asked too.
+    const outcome = error instanceof Refused ? words : null;
+    return {
+      put: over(row, state, now, { error: said }),
+      line: lineOf(row, state, now, { error: said, outcome }),
+    };
+  }
+  const next = again(row, at(k, error instanceof Later ? error.ms : 1000 * 2 ** row.tries), words);
+  return {
+    put: didNothing(row, error) ? unpassed(next) : next,
+    line: lineOf(row, "retried", now, { error: words }),
+  };
 }
 
 /**
  * What to do about a try that didn't work. One that did nothing, or does no harm twice, gets a few
- * more. Any other change may have happened, so a person has to look.
+ * more. Any other change may have happened, so a person has to look. That is judged as it is saved,
+ * since a process that was only quiet may begin the change meanwhile.
  */
-async function failed(k: Kernel, run: Run, error: unknown): Promise<void> {
-  const nothing =
-    error instanceof Refused || error instanceof Later || !(await mayHaveHappened(k, run));
-  const last = error instanceof Refused || run.tries + 1 >= TRIES;
-  const words = wordsOf(error);
-  if (!nothing && (last || k.tasks.get(run.task)?.safeAgain !== true)) {
-    return end(k, run, { state: "unknown", error: `${words} ${IN_DOUBT}` });
-  }
-  if (last) {
-    return end(k, run, { state: "failed", error: words, outcome: toldBy(error) });
-  }
-  const wait = error instanceof Later ? error.ms : 1000 * 2 ** run.tries;
-  await held(k, run, (row) => ({
-    put: [again(row, at(k, wait), words)],
-    lines: [lineOf(row, "retried", at(k), { error: words })],
-  }));
+async function failed(
+  k: Kernel,
+  run: Run,
+  error: unknown,
+  still: (row: Run) => boolean = () => true,
+): Promise<void> {
+  await held(k, run, (row, parent) => {
+    if (!still(row)) {
+      return undefined;
+    }
+    const { put, line } = leftBy(k, row, error);
+    const wake = parent !== undefined && isOver(put) ? [woken(parent, at(k))] : [];
+    return { put: [put, ...wake], lines: [line] };
+  });
 }
 
-/** Work whose process went quiet is done again only when that can't do harm. */
+/** Work whose process went quiet is done again only when that can't do harm. One that is back keeps it. */
 export async function recover(k: Kernel): Promise<void> {
   for (const run of await k.store.cut([...k.tasks.keys()], at(k))) {
-    await failed(k, run, new Error(CUT_OFF));
+    await failed(k, run, new Error(CUT_OFF), ({ lease }) => lease === run.lease);
   }
 }
 

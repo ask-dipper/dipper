@@ -57,6 +57,17 @@ export type RoutineTurnResult = {
 /** How a run ended, whether or not its turn started. */
 export type RoutineEnd = RoutineNotStarted | Exclude<RoutineTurnResult, { outcome: "waiting" }>;
 
+/** How a run without a chat ended. It has no AI spend. */
+export type PlainEnd = { readonly conversation: null } & (
+  | {
+      readonly outcome: "ran" | "quiet";
+      readonly summary: string;
+      readonly error: null;
+      readonly costUsd: 0;
+    }
+  | { readonly outcome: "failed"; readonly error: string; readonly fatal: boolean }
+);
+
 /** Only a turn that started has a result still to come. */
 type RoutineStart =
   RoutineNotStarted | RoutineHeld | { readonly conversation: string; readonly turn: RoutineTurn };

@@ -98,7 +98,7 @@ it("turns chat on when an admin chooses a model, and off when it is taken away",
     },
   });
   expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog, conversations: agent });
-  expect(await waiting()).toEqual(["routines", "summaries"]);
+  expect(await waiting()).toEqual(["summaries"]);
   // The timers run all the while, so there is nothing to restart.
   expect(await passes.onTimer("routines", turn)).toMatchObject({ acted: 0, errors: [] });
 
@@ -152,10 +152,10 @@ it("stops everything new while an admin has chat off, and keeps the conversation
   await stores.routines.create(DUE);
   for (const pass of ["routines", "summaries"] as const) {
     expect(await passes.onTimer(pass, turn)).toEqual({ pass, acted: 0, errors: [] });
-    expect(await rejectionOf(passes.run(pass))).toMatchObject({ message: CHAT_OFF.off });
-    const status = (await passes.status()).passes.find((each) => each.pass === pass);
-    expect(status).toMatchObject({ unavailable: CHAT_OFF.off, late: false, next: null });
   }
+  expect(await rejectionOf(passes.run("summaries"))).toMatchObject({ message: CHAT_OFF.off });
+  const status = (await passes.status()).passes.find(({ pass }) => pass === "summaries");
+  expect(status).toMatchObject({ unavailable: CHAT_OFF.off, late: false, next: null });
   expect(await passes.onTimer("retention", turn)).toMatchObject({ pass: "retention" });
   expect(await stores.routines.runs(DUE.id, { limit: 10 })).toEqual([]);
 

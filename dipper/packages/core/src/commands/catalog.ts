@@ -4,7 +4,7 @@
 // of it.
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";

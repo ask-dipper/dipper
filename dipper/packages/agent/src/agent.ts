@@ -5,8 +5,11 @@ import {
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
+  Refused,
   saveRoutineGrant,
   type AiCatalog,
+  type Approvals,
+  type ChatWork,
   type ChatOffReason,
   type Context,
   type Conversations,
@@ -18,6 +21,7 @@ import {
   type SummaryWriter,
   type UsageAlert,
   type UsageLedger,
+  type PendingGrant,
 } from "@dipper/core";
 import { finishedReply } from "./conversations/latest.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -44,7 +48,7 @@ import {
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
-import type { PendingGrant, RoutingRecord } from "./conversations/docs.ts";
+import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { watchConversation } from "./chat/events.ts";
@@ -79,7 +83,9 @@ import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf } from "./attachments/images.ts";
+import { approvalsHere, ranOf } from "./conversations/allowed-work.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
+import { finishWrite, submitAnswers } from "./conversations/questions-state.ts";
 import {
   alreadySent,
   sendMessage,
@@ -113,6 +119,7 @@ const context = BACKGROUND_CONTEXT;
  */
 export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversations, "create"> {
   readonly modelChoices?: ChatStatus["models"];
+  readonly work: ChatWork;
   /**
    * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
    * new conversation and routine does this itself. It never rejects: settings Dipper can't read
@@ -135,7 +142,12 @@ export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversa
    * the AI model can't read, with ImageRefused when one of them is wrong, and with FileRefused when
    * one of its CSV files is.
    */
-  readonly send: (email: string, id: string, message: Message) => Promise<void>;
+  readonly send: (
+    email: string,
+    id: string,
+    message: Message,
+    approvals?: Approvals,
+  ) => Promise<void>;
   /** Resolves once the agent has finished working on the conversation. */
   idle(email: string, id: string): Promise<void>;
   /** Sends the conversation's events to the listener until the returned function is called. */
@@ -667,6 +679,7 @@ async function sendChatMessage(
     readonly email: string;
     readonly id: string;
     readonly message: Message;
+    readonly approvals?: Approvals | undefined;
     readonly afterRun: (email: string, id: string) => Promise<void>;
   },
 ): Promise<void> {
@@ -684,7 +697,7 @@ async function sendChatMessage(
   if (
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
-    !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
+    !(await settlePhrase(runtime, store, args))
   ) {
     const sending = await outgoing(runtime, store, {
       email: args.email,
@@ -693,7 +706,7 @@ async function sendChatMessage(
       files,
     });
     await prepareTurn(store, runtime, accounts, { ...args, onlyFast });
-    await sendMessage(store, args.email, args.id, sending);
+    await sendMessage(store, args.email, args.id, sending, args.approvals);
   }
   await args.afterRun(args.email, args.id);
 }
@@ -705,19 +718,19 @@ function chatSender(
   accounts: Accounts,
   afterRun: ReturnType<typeof afterRunner>,
 ): Agent["send"] {
-  const send: Agent["send"] = async (email, id, message) =>
-    sendChatMessage(store, runtime, accounts, { email, id, message, afterRun });
+  const send: Agent["send"] = async (email, id, message, approvals) =>
+    sendChatMessage(store, runtime, accounts, { email, id, message, approvals, afterRun });
   const sending = new Map<string, Promise<void>>();
-  return async (email, id, message) => {
+  return async (email, id, message, approvals) => {
     if (message.requestId === undefined) {
-      return send(email, id, message);
+      return send(email, id, message, approvals);
     }
     const key = JSON.stringify([email, id, message.requestId]);
     const pending = sending.get(key);
     if (pending !== undefined) {
       return pending;
     }
-    const sent = send(email, id, message);
+    const sent = send(email, id, message, approvals);
     sending.set(key, sent);
     try {
       await sent;
@@ -738,21 +751,45 @@ function modelChoices(store: Store, models: Models): ChatStatus["models"] {
   });
 }
 
+/** Gives the chat how an allowed write went, which is the person's answer, and starts its turn. */
+function teller(
+  store: Store,
+  accounts: Accounts,
+  afterRun: ReturnType<typeof afterRunner>,
+): ChatWork["tell"] {
+  return async (person, write, ended) => {
+    const id = write.conversation;
+    const conversation = await findConversation(store, person, id);
+    if (conversation === undefined) {
+      throw new Refused("The chat was removed.");
+    }
+    const draft = await finishWrite(conversation, person, write, ranOf(write, ended));
+    if (draft !== undefined) {
+      await startsRun(store, accounts, id);
+      await submitAnswers(conversation, draft);
+      await afterRun(person, id);
+    }
+  };
+}
+
+/** Takes a person's answers, and carries out what they allow. */
 function answerer(
   store: Store,
   runtime: Runtime,
   accounts: Accounts,
   afterRun: ReturnType<typeof afterRunner>,
-): Agent["answer"] {
-  const run = allowedRunner(runtime, accounts.onError);
-  return async (email, id, questionsId, answers) => {
+): Pick<Agent, "answer" | "work"> {
+  const run = allowedRunner(runtime, store.ids, accounts.onError);
+  const tell = teller(store, accounts, afterRun);
+  const here = approvalsHere(run, tell);
+  const answer: Agent["answer"] = async (email, id, questionsId, answers, approvals = here) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
     await checkLimits(accounts.spending, email, model);
     await startsRun(store, accounts, id);
     const outcome = await answerQuestions(store, email, id, {
       questionsId,
       answers,
-      run,
+      approvals,
       onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
     });
     if (outcome.ok) {
@@ -760,6 +797,7 @@ function answerer(
     }
     return outcome;
   };
+  return { work: { run, tell }, answer };
 }
 
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
@@ -804,7 +842,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
-    answer: answerer(store, runtime, accounts, afterRun),
+    ...answerer(store, runtime, accounts, afterRun),
     read: async (email, id) => markRead(store, email, id),
     abort: async (email, id) => (await own(email, id)).abort(context),
     withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),

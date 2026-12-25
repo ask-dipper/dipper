@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { withAlertRuns } from "./alerts/history.ts";
 import { memoryAlerts } from "./alerts/store.ts";
 import type { Alert } from "./alerts/schema.ts";
 import { memoryAppDrafts } from "./apps/drafts/draft.ts";
 import type { Context } from "./command.ts";
-import type { Envelope } from "./kernel/command.ts";
+import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
 import { renameInStores, usesOf } from "./model-uses.ts";
@@ -17,7 +18,7 @@ import { runCommand } from "./registry.ts";
 import { withRuns } from "./routines/history.ts";
 import type { StoredRoutine } from "./routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "./routines/store.ts";
-import { memoryWork } from "./work/store.ts";
+import { memoryWork } from "./kernel/store.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { personalSkills } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
@@ -110,7 +111,7 @@ beforeEach(async () => {
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),
-    alerts: memoryAlerts(),
+    alerts: withAlertRuns(memoryAlerts(), memoryWork()),
     routines,
     libraryDir: await mkdtemp(join(tmpdir(), "library-")),
   };
@@ -172,6 +173,21 @@ describe("what uses a metric", () => {
     const found = await uses(omar);
     expect(found).toContain("2 routines you can't open");
     expect(JSON.stringify(found)).not.toContain("personal skill");
+  });
+
+  it("finds and renames it in a routine's task", async () => {
+    const task = {
+      name: "function:builtins.stats.trend",
+      input: { tables: { data: { query: { measures: ["orders.count"] } } } },
+    };
+    await routines.create({ ...ROUTINE, id: "plain", prompt: null, skillInputs: {}, task });
+    expect(await uses(omar)).toContain("2 routines you can't open");
+    await rename();
+    expect(await uses(omar)).toEqual([]);
+    expect((await routines.get("plain"))?.task).toEqual({
+      ...task,
+      input: { tables: { data: { query: { measures: ["orders.placed_count"] } } } },
+    });
   });
 
   it("still refuses a removal for something hidden", async () => {

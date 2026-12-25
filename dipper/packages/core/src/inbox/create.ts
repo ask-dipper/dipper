@@ -7,7 +7,7 @@ import type { InboxItem } from "./schema.ts";
 import { inboxAction, type Proposal } from "./content.ts";
 import { notifyRecipient } from "./notify.ts";
 import { review } from "./requests.ts";
-import { runId } from "../work/runs.ts";
+import { runId } from "../kernel/runs.ts";
 import { openRun, requestKernel } from "./task.ts";
 
 export async function createRequest(

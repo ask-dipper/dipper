@@ -3,7 +3,7 @@
 import { isIntraday, readableCron } from "../schedule/cron.ts";
 import { decideRoutinePause, isLimit, skipMessage } from "./decide.ts";
 import { routineNotice } from "./notice.ts";
-import type { PreviousRoutineRun, RoutineEnd, RoutineRunner } from "./runner.ts";
+import type { PlainEnd, PreviousRoutineRun, RoutineEnd, RoutineRunner } from "./runner.ts";
 import type { RoutineResult, StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
@@ -28,7 +28,7 @@ export async function lastSummaryOf(
 }
 
 /** What went wrong with a run that never started, as its owner is answered when they asked. */
-function refusalOf(end: RoutineEnd): Pick<RoutineResult, "refused"> {
+function refusalOf(end: Finished["end"]): Pick<RoutineResult, "refused"> {
   if (end.outcome === "skipped") {
     return { refused: isLimit(end.reason) ? "forbidden" : "conflict" };
   }
@@ -38,7 +38,7 @@ function refusalOf(end: RoutineEnd): Pick<RoutineResult, "refused"> {
   return {};
 }
 
-function resultOf(at: Date, end: RoutineEnd): RoutineResult {
+function resultOf({ at, end }: Finished): RoutineResult {
   return {
     at: at.toISOString(),
     outcome: end.outcome,
@@ -65,16 +65,18 @@ async function finishOneOff(
 interface Finished {
   readonly requestId: string;
   readonly at: Date;
-  readonly end: RoutineEnd;
-  readonly runner: RoutineRunner;
+  readonly end: RoutineEnd | PlainEnd;
+  /** What its chat is reached through, for a routine that has one. */
+  readonly runner?: RoutineRunner;
 }
 
+/** Gives why it is paused, if it now is. */
 async function finishRecurring(
   store: RoutineStore,
   routine: StoredRoutine,
   { requestId, at, end, runner }: Finished,
   run: RoutineResult,
-): Promise<void> {
+): Promise<string | undefined> {
   const cron = readableCron(routine.schedule ?? "");
   const pause = decideRoutinePause({
     ...{ routine, run, at },
@@ -83,15 +85,24 @@ async function finishRecurring(
     fatal: "fatal" in end && end.fatal,
   });
   if (pause === undefined) {
-    return;
+    return undefined;
   }
   const { reason, postNote } = pause;
   const change = { state: "paused", pausedReason: reason, updatedAt: run.at } as const;
-  if ((await store.setState(routine.id, change, routine.updatedAt)) && postNote) {
-    const target = { ...routine, conversation: routine.conversation ?? run.conversation };
-    await runner.postNote?.(target, { at, requestId: `${requestId}:paused`, reason });
+  if (!(await store.setState(routine.id, change, routine.updatedAt))) {
+    return undefined;
   }
+  if (postNote) {
+    const target = { ...routine, conversation: routine.conversation ?? run.conversation };
+    await runner?.postNote?.(target, { at, requestId: `${requestId}:paused`, reason });
+  }
+  return reason;
 }
+
+const pausedWords = (error: string | null, reason = ""): string =>
+  [error ?? "", `Dipper paused this routine. ${error === reason ? "" : reason}`.trim()]
+    .filter((each) => each !== "")
+    .join("\n\n");
 
 /** Does what follows from how a run ended, and gives what the run is to keep. */
 export async function finishRun(
@@ -99,14 +110,20 @@ export async function finishRun(
   routine: StoredRoutine,
   finished: Finished,
 ): Promise<RoutineResult> {
-  const run = resultOf(finished.at, finished.end);
+  const run = resultOf(finished);
+  let paused: string | undefined;
   try {
-    await (routine.kind === "one_off"
-      ? finishOneOff(store, routine, run)
-      : finishRecurring(store, routine, finished, run));
+    if (routine.kind === "one_off") {
+      await finishOneOff(store, routine, run);
+    } else {
+      paused = await finishRecurring(store, routine, finished, run);
+    }
   } finally {
     if (store.inbox !== undefined) {
-      await routineNotice(store.inbox, routine, run, finished.requestId);
+      // One without a chat has only Inbox to say so in.
+      const alone = finished.runner === undefined && paused !== undefined;
+      const error = alone ? pausedWords(run.error, paused) : run.error;
+      await routineNotice(store.inbox, routine, { ...run, error }, finished.requestId);
     }
   }
   return run;

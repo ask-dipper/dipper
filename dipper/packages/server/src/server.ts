@@ -134,7 +134,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.mcpVault) } = options;
   const ports = portsOf(agent);
-  const schedule = openPasses(config, stores, ports);
+  const schedule = openPasses(config, stores, ports, () => agent?.work);
   const {
     services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule, capture }),
   } = options;

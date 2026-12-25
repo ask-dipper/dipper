@@ -1,5 +1,5 @@
 // Where runs and their log are kept, and a store that lasts as long as its process.
-import { isOver, type Line, type Run } from "./schema.ts";
+import { isOver, NOTED, type Line, type Run, needsSomeone } from "./schema.ts";
 
 /** What one save does: runs as they are now, runs to add, and what happened. */
 export interface Save {
@@ -18,6 +18,16 @@ interface Claim {
   readonly holder: string;
   readonly lease: string;
 }
+
+interface Needing {
+  /** Only work that runs as this person, or that they asked for. */
+  readonly of?: string | undefined;
+  /** Only work that no admin has been told about. */
+  readonly untold?: boolean | undefined;
+}
+
+/** How many runs that need someone are read at once. */
+export const MOST_NEEDING = 200;
 
 export interface WorkStore {
   /** Adds a run and its first lines. False when the id is already there. */
@@ -45,6 +55,8 @@ export interface WorkStore {
   readonly from: (origin: string) => Promise<readonly Run[]>;
   /** The newest runs that came from each of these, newest first, without the runs they started. */
   readonly newest: (origins: readonly string[], each: number) => Promise<readonly Run[]>;
+  /** Runs that need someone (needsSomeone), newest first, 200 at most. */
+  readonly needing: (which?: Needing) => Promise<readonly Run[]>;
   /** One number of what each run came to, or of what it has kept so far, added up by origin. */
   readonly total: (
     origins: readonly string[],
@@ -52,8 +64,8 @@ export interface WorkStore {
   ) => Promise<ReadonlyMap<string, number>>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
-  /** Deletes runs that ended before this. Their log stays. Resolves with how many. */
-  readonly forget: (before: string) => Promise<number>;
+  /** Deletes runs, or one task's, that ended before this. Their log stays. Gives how many. */
+  readonly forget: (before: string, task?: string) => Promise<number>;
 }
 
 const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
@@ -64,6 +76,13 @@ const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
   tasks.includes(run.task);
 
 const BLANK = { input: null, memo: null, result: null, question: null, error: null } as const;
+
+/** A line of the log without its words. */
+const wordless = (line: Line): Line => ({
+  ...line,
+  ...{ shown: null, target: null, error: null },
+  because: NOTED.includes(line.what) ? null : line.because,
+});
 
 type Kept = Map<string, Run>;
 
@@ -80,13 +99,14 @@ function take(runs: Kept, claim: Claim): Run | undefined {
   return structuredClone(run);
 }
 
-function forget(runs: Kept, before: string): number {
+function forget(runs: Kept, before: string, only?: string): number {
   const open = (id: string | null): boolean => {
     const parent = id === null ? undefined : runs.get(id);
     return parent !== undefined && !isOver(parent);
   };
   const old = [...runs.values()].filter(
-    ({ ended, parent }) => ended !== null && ended < before && !open(parent),
+    ({ ended, parent, task }) =>
+      ended !== null && ended < before && !open(parent) && (only === undefined || task === only),
   );
   for (const { id } of old) {
     runs.delete(id);
@@ -101,9 +121,9 @@ const numberIn = (value: unknown, field: string): number | undefined => {
   return typeof found === "number" ? found : undefined;
 };
 
-type History = Pick<WorkStore, "from" | "newest" | "total">;
+type History = Pick<WorkStore, "from" | "newest" | "needing" | "total">;
 
-function historyOf(runs: Kept): History {
+function historyOf(runs: Kept, log: readonly Line[]): History {
   const from = (origin: string): Run[] =>
     structuredClone([...runs.values()].filter((run) => run.origin === origin));
   const tops = (origin: string): Run[] => from(origin).filter(({ parent }) => parent === null);
@@ -117,6 +137,17 @@ function historyOf(runs: Kept): History {
             .toSorted((a, b) => b.created.localeCompare(a.created))
             .slice(0, each),
         ),
+      ),
+    needing: async ({ of, untold = false } = {}) =>
+      Promise.resolve(
+        structuredClone([...runs.values()])
+          .filter(needsSomeone)
+          .filter(({ person, askedBy }) => of === undefined || [person, askedBy].includes(of))
+          .filter(
+            ({ id }) => !untold || !log.some(({ run, what }) => run === id && what === "told"),
+          )
+          .toReversed()
+          .slice(0, MOST_NEEDING),
       ),
     total: async (origins, field) =>
       Promise.resolve(
@@ -178,16 +209,15 @@ export function memoryWork(): WorkStore {
       }
       return Promise.resolve(made !== undefined);
     },
-    ...historyOf(runs),
+    ...historyOf(runs, log),
     clear: async (origin) => {
       for (const run of await some((each) => each.origin === origin)) {
         runs.set(run.id, { ...run, ...BLANK });
       }
       for (const [i, line] of log.entries()) {
-        log[i] =
-          line.origin === origin ? { ...line, shown: null, target: null, error: null } : line;
+        log[i] = line.origin === origin ? wordless(line) : line;
       }
     },
-    forget: async (before) => Promise.resolve(forget(runs, before)),
+    forget: async (before, task) => Promise.resolve(forget(runs, before, task)),
   };
 }

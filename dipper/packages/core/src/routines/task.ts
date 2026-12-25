@@ -1,20 +1,15 @@
 // The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
-import { keyOf, wake } from "../work/runs.ts";
-import type { WorkStore } from "../work/store.ts";
-import { defineTask, Refused, type Answer, type Call, type Task } from "../work/types.ts";
+import { keyOf, wake } from "../kernel/runs.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
+import { over, routineParts, tooLate, type Turn as Began } from "./begin.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
 import type { RoutineEnd, RoutineRunner } from "./runner.ts";
-import {
-  ROUTINE_TASK,
-  RoutineResult,
-  RoutineWork,
-  type RoutineMemo,
-  type StoredRoutine,
-} from "./schema.ts";
+import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 /** How often a run looks again without being woken, as after a restart. */
@@ -30,11 +25,8 @@ export interface RoutineTaskParts {
 }
 
 /** One look at a run, and what it needs. */
-interface Turn {
-  readonly store: RoutineStore;
+interface Turn extends Began {
   readonly runner: RoutineRunner;
-  readonly routine: StoredRoutine;
-  readonly work: RoutineWork;
   readonly call: Call;
   readonly requestId: string;
   readonly at: Date;
@@ -45,27 +37,14 @@ const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
   ...(memo === undefined ? {} : { memo }),
 });
 
-function over(result: RoutineResult): Answer {
-  return { result, outcome: result.outcome };
-}
-
 const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
   over(await finishRun(turn.store, routine, { ...turn, end }));
 
-function overtaken({ routine, work }: Turn): string | undefined {
-  return work.manual !== true && routine.state !== "active"
-    ? "Skipped because it was paused."
-    : undefined;
-}
-
 async function begin(turn: Turn): Promise<Answer> {
-  const { store, runner, routine, work, call, requestId, at } = turn;
-  const error = overtaken(turn);
-  if (error !== undefined) {
-    const { conversation } = routine;
-    return over({
-      ...{ at: work.at, outcome: "skipped", summary: null, error, conversation, costUsd: null },
-    });
+  const { store, runner, routine, call, requestId, at } = turn;
+  const late = tooLate(turn);
+  if (late !== undefined) {
+    return late;
   }
   const previousRun = await lastSummaryOf(store, routine);
   const start = await runner.start(routine, { requestId, at, previousRun });
@@ -122,17 +101,7 @@ export function routineTask({ store, work: kept, runner }: RoutineTaskParts): Ta
   const watch = watcher(kept);
   return defineTask({
     name: ROUTINE_TASK,
-    input: RoutineWork,
-    output: RoutineResult,
-    // The turn asks for itself before each change it makes.
-    changes: () => false,
-    barred: async ({ routine }, person) => {
-      const found = await store.get(routine);
-      return found === undefined || found.owner === person
-        ? undefined
-        : "A routine runs only as its owner.";
-    },
-    look: async ({ routine }) => Promise.resolve({ words: "Run a routine", target: routine }),
+    ...routineParts(store),
     run: async (work, call) => {
       const [routine, running] = await Promise.all([store.get(work.routine), runner()]);
       if (routine === undefined) {

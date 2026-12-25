@@ -7,6 +7,7 @@
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { numbers } from "./home/references.ts";
@@ -45,8 +46,7 @@ import {
   useWords,
   type Use,
 } from "./model-use-names.ts";
-import { Routine } from "./routines/schema.ts";
-import type { StoredRoutine } from "./routines/schema.ts";
+import { Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
@@ -282,6 +282,9 @@ const routineText = ({ prompt, skillInputs }: StoredRoutine): string[] => [
   ...Object.values(skillInputs),
 ];
 
+/** What a derived query in a routine's task reads its columns from. */
+const taskSql = (task: TaskCall): SqlContext => ({ source: JSON.stringify(task) });
+
 /** The routines that may run again: a one-off that has run won't, and a paused one can. */
 const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
   ((await context.routines?.list()) ?? []).filter(({ state }) => state !== "completed");
@@ -299,7 +302,12 @@ async function routinesHolding(context: Context, refs: Refs): Promise<Use[]> {
           .map(({ name }) => name),
   );
   return routines
-    .filter((routine) => routineText(routine).some(uses) || skills.has(routine.skill ?? ""))
+    .filter(
+      (routine) =>
+        routineText(routine).some(uses) ||
+        skills.has(routine.skill ?? "") ||
+        (routine.task ? valueMatches(routine.task, refs, taskSql(routine.task)) : false),
+    )
     .map((routine) => ownedUse(context, "routine", routine));
 }
 
@@ -483,10 +491,12 @@ async function usesOfBoth(
       : [],
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
+  const tasks = (await liveRoutines(context)).filter(({ task }) => inStore(task));
   return useWords([
     ...(await placesOf(context, repoUses)),
     ...built,
     ...(await storesHolding(context, inStore, inStore)),
+    ...tasks.map((routine) => ownedUse(context, "routine", routine)),
   ]);
 }
 
@@ -542,10 +552,30 @@ async function renameInAlerts(context: Context, rename: StoreRename): Promise<Us
 /** How often a routine its owner is editing at the same moment is read again. */
 const ROUTINE_TRIES = 3;
 
+type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task">;
+
+/** The routine's words with the new name, or undefined when its task can't hold it. */
+function renamedText(
+  rename: StoreRename,
+  { prompt, skillInputs, task = null }: StoredRoutine,
+): RoutineText | undefined {
+  const { swap } = rename;
+  const swapped: unknown = task && changerOf(rename, taskSql(task))(task);
+  return Value.Check(Type.Union([TaskCall, Type.Null()]), swapped)
+    ? {
+        task: swapped,
+        prompt: prompt === null ? null : swap(prompt),
+        skillInputs: Object.fromEntries(
+          Object.entries(skillInputs).map(([key, value]) => [key, swap(value)]),
+        ),
+      }
+    : undefined;
+}
+
 /** Whether the routine now has the new name, or undefined when it never had the old one. */
 async function renameRoutine(
   context: Context,
-  { swap }: StoreRename,
+  rename: StoreRename,
   id: string,
 ): Promise<boolean | undefined> {
   for (let tried = 0; tried < ROUTINE_TRIES; tried += 1) {
@@ -553,14 +583,13 @@ async function renameRoutine(
     if (routine === undefined) {
       return undefined;
     }
-    const text = {
-      prompt: routine.prompt === null ? null : swap(routine.prompt),
-      skillInputs: Object.fromEntries(
-        Object.entries(routine.skillInputs).map(([key, value]) => [key, swap(value)]),
-      ),
-    };
+    const text = renamedText(rename, routine);
+    if (text === undefined) {
+      return false;
+    }
     if (
-      JSON.stringify(routineText({ ...routine, ...text })) === JSON.stringify(routineText(routine))
+      JSON.stringify([routineText({ ...routine, ...text }), text.task]) ===
+      JSON.stringify([routineText(routine), routine.task ?? null])
     ) {
       return undefined;
     }

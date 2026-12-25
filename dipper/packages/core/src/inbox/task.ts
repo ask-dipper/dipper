@@ -11,8 +11,8 @@ import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { strict } from "../strict.ts";
 import { openWork, refusing } from "../tasks/open.ts";
-import { start } from "../work/runs.ts";
-import { defineTask, Later, Refused, type Kernel, type Shown, type Task } from "../work/types.ts";
+import { start } from "../kernel/runs.ts";
+import { defineTask, Later, Refused, type Kernel, type Shown, type Task } from "../kernel/types.ts";
 import { InboxCall, type InboxRequest } from "./content.ts";
 import { eligible, review } from "./requests.ts";
 

@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, personKey } from "@dipper/core";
+import { escapeClosingTag, personKey, type Approvals } from "@dipper/core";
 import { ownConversation, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type {
@@ -18,7 +18,7 @@ import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
 import { nodeBlock } from "../attachments/node-message.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
-import { declineQuestions } from "./questions-state.ts";
+import { declineQuestions, lostWrites } from "./questions-state.ts";
 import type { WithdrawOutcome } from "@dipper/core";
 import { messageEntry } from "./message-entry.ts";
 
@@ -164,8 +164,9 @@ export async function commitMessage(
   email: string,
   conversation: Conversation,
   message: Message,
+  approvals?: Approvals,
 ): Promise<string> {
-  const at = { harness: store.harness, conversation: conversation.id };
+  const lost = await lostWrites(store.harness, conversation.id, approvals);
   return conversation.commit(async (tx) => {
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
     await touch(tx, {
@@ -179,7 +180,7 @@ export async function commitMessage(
       delete page.workbook;
       Object.assign(page, pageState(message.page));
     }
-    return declineQuestions(tx, at, personKey(email));
+    return declineQuestions(tx, conversation.id, personKey(email), lost);
   }, context);
 }
 
@@ -201,9 +202,10 @@ export async function sendMessage(
   email: string,
   id: string,
   message: Outgoing,
+  approvals?: Approvals,
 ): Promise<void> {
   const conversation = await ownConversation(store, email, id);
-  const cutOff = await commitMessage(store, email, conversation, message);
+  const cutOff = await commitMessage(store, email, conversation, message, approvals);
   const prompt = `${message.prompt ?? message.text}${cutOff}`;
   await conversation.submit(
     {

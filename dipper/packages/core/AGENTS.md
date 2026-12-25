@@ -5,15 +5,19 @@ rules apply here too.
 
 ## Where things are
 
-- `src/kernel/` defines a command (`defineCommand`) and runs its checks: role, account flags,
+- `src/calls/` defines a command (`defineCommand`) and runs its checks: role, account flags,
   then input. It knows who is calling and nothing of what any command reaches. `src/command.ts` is
   the same over the whole `Context`, everything any command can reach. `src/registry.ts` lists every
   command; a surface runs one only through `runCommand`. `src/surface.ts` holds the rules that
   differ by surface, such as which commands each external MCP profile offers.
   `src/mcp-offer.test.ts` pins those, so a new command goes in one of its lists or on neither
   profile.
+- `src/kernel/` keeps work that waits, repeats or changes something: who asked, who agreed, and how
+  it ended ([concept/work.md](../../concept/work.md)). It is given its tasks and names none, and
+  imports only `db/`. `src/tasks/open.ts` opens it over a client's people. *(check:
+  `src/kernel/imports.test.ts`)*
 - `src/` imports one way, in the layers `layers.ts` lists. Put a new area in its layer there, and
-  take the command machinery from `kernel/`. Only the user adds an exception. *(check:
+  take the command machinery from `calls/`. Only the user adds an exception. *(check:
   `scripts/checks/layers.ts`)*
 - `src/commands/<group>.ts` holds the commands of one group, such as `loads.ts` for `load.*`. The
   work they call lives in a folder named for the thing it works on: `cube/` reads Cube, `dbt/`,

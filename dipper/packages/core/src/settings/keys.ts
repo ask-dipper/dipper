@@ -9,8 +9,8 @@ import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL } from "../ai/settings-file.t
 import { ClientConfigFile, DEFAULT_FAILURES } from "../client-config/file.ts";
 import { CONFIG_FILE } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import { mayRun } from "../calls/command.ts";
+import type { Surface } from "../calls/caller.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 
 export type SettingsFile = typeof CONFIG_FILE | typeof CLIENT_YAML;

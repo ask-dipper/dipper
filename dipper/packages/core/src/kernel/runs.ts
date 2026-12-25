@@ -108,7 +108,9 @@ export interface Reply {
 export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): Promise<void> {
   mustBePerson(by, "answer");
   const run = await own(k, by, id);
-  const why = reply.yes ? await barredFrom(k, run, taskOf(k, run.task)) : undefined;
+  // Work this process can't do is checked where it can be done, before anything runs.
+  const task = k.tasks.get(run.task);
+  const why = reply.yes && task !== undefined ? await barredFrom(k, run, task) : undefined;
   if (why !== undefined) {
     throw new Refused(why);
   }
@@ -178,6 +180,9 @@ async function eachOf(
   k.bell.ring();
 }
 
+const NOT_THEIRS =
+  "This runs only as its own person. Give them their access back so they can try again, or cancel it.";
+
 const isAdmin = async (k: Kernel, { person }: Caller): Promise<boolean> =>
   (await k.person(person))?.admin === true;
 
@@ -227,6 +232,13 @@ export async function stop(k: Kernel, by: Caller, id: string, note?: string): Pr
 export async function forgetFrom(k: Kernel, by: Caller, origin: string): Promise<void> {
   await stopAll(k, by, async () => k.store.from(origin), "What it came from was deleted.");
   await k.store.clear(origin);
+}
+
+/** Notes that admins know this work needs someone, so they are told once. */
+export async function told(k: Kernel, id: string): Promise<void> {
+  await k.store.change([id], (rows) => ({
+    lines: [...rows.values()].map((row) => lineOf(row, "told", at(k))),
+  }));
 }
 
 /** Has these look again now, because what they waited for has moved on. */
@@ -317,13 +329,19 @@ export async function takeOver(k: Kernel, by: Caller, id: string): Promise<void>
     throw new Refused("Only work that is stuck can be taken over.");
   }
   const { person } = by;
-  const why = await barredFrom(k, { ...run, person }, taskOf(k, run.task));
-  if (why !== undefined) {
-    throw new Refused(why);
-  }
   const top = (await above(k, run)).at(-1) ?? run;
-  await eachOf(k, await family(k, top), (row) => {
-    if (isOver(row) || row.person !== run.person) {
+  const moves = (row: Run): boolean => !isOver(row) && row.person === run.person;
+  const all = (await family(k, top)).filter(moves);
+  // What it is part of goes with it, so all of that must be work an admin may do.
+  for (const row of all) {
+    const task = k.tasks.get(row.task);
+    const why = task === undefined ? NOT_THEIRS : await barredFrom(k, { ...row, person }, task);
+    if (why !== undefined) {
+      throw new Refused(why);
+    }
+  }
+  await eachOf(k, all, (row) => {
+    if (!moves(row)) {
       return undefined;
     }
     const because = `It ran as ${row.person}.`;

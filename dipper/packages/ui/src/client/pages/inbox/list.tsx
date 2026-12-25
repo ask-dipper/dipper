@@ -26,6 +26,9 @@ function source(row: InboxRow, me: string) {
   if (row.source === "routine") {
     return "Routine";
   }
+  if (row.source === "work") {
+    return "Dipper";
+  }
   return row.starter === me ? "Requested by you" : `Requested by ${who(row.starter, me)}`;
 }
 

@@ -1,8 +1,8 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
 import { componentCommands } from "./commands/component.ts";
 import type { Command, Commands, Context } from "./command.ts";
-import type { Envelope, Failure } from "./kernel/command.ts";
-import type { Surface } from "./kernel/caller.ts";
+import type { Envelope, Failure } from "./calls/command.ts";
+import type { Surface } from "./calls/caller.ts";
 import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
 import { accessPersonInvite } from "./commands/access-invite.ts";
@@ -18,7 +18,6 @@ import {
   alertUpdate,
 } from "./commands/alerts.ts";
 import {
-  routineCreate,
   routineGet,
   routineGrantAdd,
   routineGrantRevoke,
@@ -26,9 +25,8 @@ import {
   routinePause,
   routineRemove,
   routineResume,
-  routineRun,
   routineRuns,
-  routineUpdate,
+  routineTaskCommands,
 } from "./commands/routines.ts";
 import {
   conversationAnswerExport,
@@ -415,12 +413,10 @@ export const commands: readonly Command[] = [
   alertFromDataset,
   routineList,
   routineGet,
-  routineCreate,
-  routineUpdate,
+  ...routineTaskCommands(everyCommand),
   routinePause,
   routineResume,
   routineRemove,
-  routineRun,
   routineRuns,
   routineGrantAdd,
   routineGrantRevoke,

@@ -7,7 +7,7 @@ import { importsOf, layerProblems } from "./layers.ts";
 
 const WHY = "Made up for this test.";
 const LAYERING = [
-  { name: "base", why: WHY, areas: ["errors.ts", "kernel/"] },
+  { name: "base", why: WHY, areas: ["errors.ts", "calls/"] },
   { name: "data", why: WHY, areas: ["cube/", "marts/", "model/"] },
   { name: "apps", why: WHY, areas: ["apps/"] },
   { name: "whole", why: WHY, areas: ["command.ts"] },
@@ -16,7 +16,7 @@ const LAYERING = [
 /** A tree with a file in every area, whose imports all point down. */
 const CLEAN = {
   "errors.ts": "export const problem = 1;",
-  "kernel/command.ts": 'import { problem } from "../errors.ts";',
+  "calls/command.ts": 'import { problem } from "../errors.ts";',
   "cube/client.ts": 'import { problem } from "../errors.ts";',
   "marts/list.ts": 'import type { Client } from "../cube/client.ts";',
   "model/model.ts": 'import { list } from "../marts/list.ts";',
@@ -110,11 +110,11 @@ test("every loop in a layer is named", () => {
 
 test("any layer may import the types of command.ts, and only higher ones its code", () => {
   const type = 'import type { Context } from "../command.ts";';
-  expect(problemsWith({ "kernel/command.ts": type, "apps/more.ts": type })).toEqual([]);
+  expect(problemsWith({ "calls/command.ts": type, "apps/more.ts": type })).toEqual([]);
   const run = { "apps/more.ts": 'import { defineCommand } from "../command.ts";' };
   expect(problemsWith(run)).toEqual([
     "apps/more.ts runs code from command.ts, but the layers below whole may import only its " +
-      "types. Import the command machinery from kernel/, or take what the code needs as a " +
+      "types. Import the command machinery from calls/, or take what the code needs as a " +
       "parameter. Only the user adds an exception to packages/core/layers.ts.",
   ]);
 });

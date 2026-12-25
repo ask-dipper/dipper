@@ -17,6 +17,7 @@ import {
   Speed,
   Waited,
 } from "../chat/conversation-schema.ts";
+import { approvalsOf, forgetChat } from "../chat/allowed.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Conversations } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
@@ -206,11 +207,9 @@ export const conversationSend = defineCommand({
     }
     const { history } = await ownConversation(context, conversation);
     const message = rest.requestId ?? randomUUID();
-    await conversationsOf(context).send(context.person.email, conversation, {
-      ...rest,
-      text: words,
-      requestId: message,
-    });
+    const sent = { ...rest, text: words, requestId: message };
+    const approvals = approvalsOf(context);
+    await conversationsOf(context).send(context.person.email, conversation, sent, approvals);
     // Sent again under the same ID, it is in the history already, perhaps with its reply.
     const earlier = history.findIndex(
       (item) => item.type === "person" && item.requestId === message,
@@ -310,6 +309,7 @@ export const conversationAnswer = defineCommand({
       conversation,
       questionsId,
       answers,
+      approvalsOf(context),
     );
     if (!outcome.ok) {
       // Closed questions took an earlier answer, which stands, so the page shows no failure.
@@ -402,6 +402,7 @@ export const conversationRemove = defineCommand({
     if (!(await conversationsOf(context).remove(context.person.email, conversation))) {
       throw missing(conversation);
     }
+    await forgetChat(context, conversation);
     return { result: { conversation } };
   },
 });

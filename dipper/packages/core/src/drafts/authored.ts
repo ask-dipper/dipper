@@ -2,7 +2,7 @@
 // changes their own, and whoever may publish sees them all.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { IsBody } from "./file.ts";
 import { stale, type Store } from "./store.ts";

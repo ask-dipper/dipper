@@ -1,7 +1,7 @@
 // The routine commands (concept/routines.md): each person schedules prompts or skills in chat,
 // and admins list, pause, and remove anyone's without reading their prompt, skill, or runs.
 import Type from "typebox";
-import { defineCommand } from "../command.ts";
+import { defineCommand, type Command, type Commands } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {
   createRoutine,
@@ -80,33 +80,6 @@ export const routineGet = defineCommand({
   }),
 });
 
-export const routineCreate = defineCommand({
-  name: "routine.create",
-  description:
-    "Creates a routine from a prompt, a skill, or both. Use schedule for a recurring time, or runAt for a one-off.",
-  input: RoutineCreateInput,
-  output: RoutineView,
-  effects: "write",
-  mcp: "developer",
-  role: "viewer",
-  run: async (input, context) => ({
-    result: viewOfRoutine(context, await createRoutine(context, input)),
-  }),
-});
-
-export const routineUpdate = defineCommand({
-  name: "routine.update",
-  description: "Changes one of your routines. Only the settings given change.",
-  input: RoutineUpdateInput,
-  output: RoutineView,
-  effects: "write",
-  mcp: "developer",
-  role: "viewer",
-  run: async (input, context) => ({
-    result: viewOfRoutine(context, await updateRoutine(context, input)),
-  }),
-});
-
 export const routinePause = defineCommand({
   name: "routine.pause",
   description:
@@ -144,17 +117,6 @@ export const routineRemove = defineCommand({
   mcp: "developer",
   role: "viewer",
   run: async ({ id }, context) => ({ result: await removeRoutine(context, id) }),
-});
-
-export const routineRun = defineCommand({
-  name: "routine.run",
-  description: "Starts an immediate run of one of your routines in its conversation.",
-  input: OneRoutine,
-  output: RoutineRunStarted,
-  effects: "write",
-  mcp: "developer",
-  role: "viewer",
-  run: async ({ id }, context) => ({ result: await runRoutineNow(context, id) }),
 });
 
 export const routineRuns = defineCommand({
@@ -239,3 +201,46 @@ export const routineGrantRevoke = defineCommand({
     result: viewOfRoutine(context, await revokeRoutineGrant(context, id, grantId)),
   }),
 });
+
+/** The commands that check or run a routine's task, which may be any other command. */
+export function routineTaskCommands(commands: Commands): Command[] {
+  const routineCreate = defineCommand({
+    name: "routine.create",
+    description:
+      "Creates a routine from a prompt, a skill, or both, which runs in a chat, or from a task, which runs one function or command with no chat and no AI model. Use alert to start when an alert of yours turns true, schedule for a recurring time, or runAt for a one-off.",
+    input: RoutineCreateInput,
+    output: RoutineView,
+    effects: "write",
+    mcp: "developer",
+    role: "viewer",
+    run: async (input, context) => ({
+      result: viewOfRoutine(context, await createRoutine(context, commands, input)),
+    }),
+  });
+
+  const routineUpdate = defineCommand({
+    name: "routine.update",
+    description: "Changes one of your routines. Only the settings given change.",
+    input: RoutineUpdateInput,
+    output: RoutineView,
+    effects: "write",
+    mcp: "developer",
+    role: "viewer",
+    run: async (input, context) => ({
+      result: viewOfRoutine(context, await updateRoutine(context, commands, input)),
+    }),
+  });
+
+  const routineRun = defineCommand({
+    name: "routine.run",
+    description: "Runs one of your routines now: in its conversation, or its task without one.",
+    input: OneRoutine,
+    output: RoutineRunStarted,
+    effects: "write",
+    mcp: "developer",
+    role: "viewer",
+    run: async ({ id }, context) => ({ result: await runRoutineNow(context, commands, id) }),
+  });
+
+  return [routineCreate, routineUpdate, routineRun];
+}

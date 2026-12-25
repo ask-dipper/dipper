@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { UserMessage } from "@earendil-works/pi-ai";
 import { InboxDoc, LiveDoc, type Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag } from "@dipper/core";
+import { escapeClosingTag, type Approvals } from "@dipper/core";
 import { ownConversation, type Store } from "../conversations/conversations.ts";
 import { labeled } from "../content/result-label.ts";
 import { commitMessage, type Message } from "../conversations/messages.ts";
@@ -69,7 +69,13 @@ export async function settlePhrase(
     email,
     id,
     message,
-  }: { readonly email: string; readonly id: string; readonly message: Message },
+    approvals,
+  }: {
+    readonly email: string;
+    readonly id: string;
+    readonly message: Message;
+    readonly approvals?: Approvals | undefined;
+  },
 ): Promise<boolean> {
   const attached = (message.images ?? []).length + (message.files ?? []).length;
   const phrase = attached > 0 ? undefined : matchPhrase(message.text);
@@ -84,7 +90,7 @@ export async function settlePhrase(
   if (ran === undefined) {
     return false;
   }
-  const cutOff = await commitMessage(store, email, conversation, message);
+  const cutOff = await commitMessage(store, email, conversation, message, approvals);
   const data: SettledPhrase = {
     ...ran,
     command: phrase.command,
