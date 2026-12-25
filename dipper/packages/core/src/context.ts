@@ -65,7 +65,7 @@ export interface ContextOptions extends SignInServices {
   /** Updates the stack's database for stack.migrate (storeMigration). */
   readonly migrateStores?: Context["migrateStores"];
   /** Writes dynamic summaries, with the agent's fast AI model. */
-  readonly inboxWriter?: Context["inboxWriter"];
+  readonly quickWriter?: Context["quickWriter"];
   readonly summaryWriter?: Context["summaryWriter"];
   /** True when the web server builds the context. */
   readonly served?: boolean | undefined;
@@ -133,7 +133,7 @@ function servicesOf(
     heldAnswers,
     feedback,
     summaryWriter,
-    inboxWriter,
+    quickWriter,
     served,
     ...signIn
   }: ContextOptions,
@@ -149,7 +149,7 @@ function servicesOf(
   | "heldAnswers"
   | "feedback"
   | "summaryWriter"
-  | "inboxWriter"
+  | "quickWriter"
   | "served"
 > {
   const reader =
@@ -165,7 +165,7 @@ function servicesOf(
     heldAnswers,
     feedback,
     summaryWriter,
-    inboxWriter,
+    quickWriter,
     served,
   };
 }

@@ -1,41 +1,17 @@
 import { randomUUID } from "node:crypto";
-import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import type { Access, Person } from "../access/access.ts";
 import type { Commands, Context } from "../command.ts";
-import { CubeQuery } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { maskContacts } from "../privacy/mask.ts";
-import { strict } from "../strict.ts";
 import { advance, directory, inboxOf, mine, recipient, workspace } from "./access.ts";
-import { Proposal } from "./content.ts";
-import { ChartPlan, directChart, groupChart } from "./group-chart.ts";
+import { directChart, groupChart } from "./group-chart.ts";
 import { mentions } from "./mentions.ts";
 import { notifyRecipient } from "./notify.ts";
 import { eligible, review } from "./requests.ts";
 import type { InboxItem, InboxMessage } from "./schema.ts";
 import { audience, catalog, dataReply, stamp } from "./shared-data.ts";
-import { groupPlan } from "./writer.ts";
-
-const Change = Type.Object(
-  {
-    ...Proposal.properties,
-    kind: Type.Literal("request"),
-    to: Type.Optional(Proposal.properties.to),
-  },
-  strict,
-);
-type Change = Static<typeof Change>;
-const Plan = Type.Union([
-  Change,
-  ChartPlan,
-  Type.Object({ kind: Type.Literal("query"), query: CubeQuery }, strict),
-  Type.Object(
-    { kind: Type.Literal("answer"), text: Type.String({ pattern: "\\S", maxLength: 6000 }) },
-    strict,
-  ),
-]);
+import { groupPlan, type Change } from "./group-plan.ts";
 
 interface Discussion {
   readonly context: Context;
@@ -119,20 +95,11 @@ async function withoutModel(discussion: Discussion): Promise<Reply> {
 
 async function compose(discussion: Discussion): Promise<Reply> {
   const { context, commands, people } = discussion;
-  if (!context.inboxWriter) {
+  if (!context.quickWriter) {
     return withoutModel(discussion);
   }
-  const raw = await groupPlan(context, await briefing(discussion));
-  if (raw === undefined) {
-    return unavailable;
-  }
-  const plan: unknown = JSON.parse(
-    raw
-      .trim()
-      .replace(/^\x60{3}(?:json)?\s*/i, "")
-      .replace(/\s*\x60{3}$/, ""),
-  );
-  if (!Value.Check(Plan, plan)) {
+  const plan = await groupPlan(context, await briefing(discussion));
+  if (plan === undefined) {
     return unavailable;
   }
   if (plan.kind === "chart") {

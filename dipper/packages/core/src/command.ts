@@ -10,7 +10,7 @@ import {
 import type { SendMail } from "./email.ts";
 import type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
-import type { InboxWriter } from "./inbox/inbox-writer.ts";
+import type { QuickWriter } from "./ai-calls/quick-writer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
 import type { AiHost } from "./ai/host.ts";
@@ -80,7 +80,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly heldAnswers?: HeldAnswers | undefined;
   /** Where conversation.rate keeps a rating of Dipper's reply. */
   readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
-  readonly inboxWriter?: InboxWriter | undefined;
+  readonly quickWriter?: QuickWriter | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
   /**
    * True in the web server, whatever surface the call came from, so a refusal can say what the
