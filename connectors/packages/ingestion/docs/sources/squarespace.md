@@ -29,17 +29,16 @@ Each table keeps only the columns declared in `squarespace.sales` and
 timestamps. A payment's refunds and fees are tables of their own, each row
 naming its `payment_id`.
 
-Personal data is loaded and marked as the Shopify sources do it. Restricted
-personal data, `pii: true` in staging:
+Staging marks the following fields as restricted personal data (`pii: true`).
 
-- names, email addresses, street addresses and phone numbers on orders, and on
-  contacts with their default shipping address;
-- the merchant's notes and checkout form answers, which are free text;
-- product names and options on order lines, discount and shipping titles, and
-  tracking numbers and links.
+- Names, email addresses, street addresses and phone numbers on orders and
+  contacts, including default shipping addresses
+- Merchant notes and checkout form answers
+- Discount and shipping titles, tracking numbers and tracking links
 
-City, state, postal code and country are `pii: false`. The marks do not
-restrict who can read the raw tables.
+Product titles and variant options are `pii: false` in both the catalog and
+order lines. City, state, postal code and country are also `pii: false`.
+These marks do not restrict who can read the raw tables.
 
 Not loaded:
 

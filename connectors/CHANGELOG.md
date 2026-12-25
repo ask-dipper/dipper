@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace order lines now mark product titles and variant options as
+  `pii: false`, matching the product catalog.
+
 - Breaking: a client's own pipe now only reads, so its key can't change anything
   in the tool. It sends a GET, and a POST only to a path its file lists in the
   new `reads`, such as `reads: [oauth/token, tickets/search]`. Any other method is
