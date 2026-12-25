@@ -6,6 +6,8 @@ import { Dipping } from "./states/dipping.tsx";
 import { useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { api, type Session } from "./api.ts";
+import { endEarlyReads } from "./browser/early-reads.ts";
+import { PHONE } from "./browser/page-start.ts";
 import { isConnectPath, useBrowserSession } from "./browser/session.ts";
 import { showTabIcon } from "./brand/tab-icon.ts";
 import { chatApi } from "./chat/chat-api.ts";
@@ -14,7 +16,7 @@ import { Loaded } from "./states/loaded.tsx";
 import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
 import { usePathname } from "./navigation/router.tsx";
-import { appRoutes, authPage, startPageCode } from "./routes.tsx";
+import { appRoutes, authPage } from "./routes.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { SignedOutPrompt } from "./states/signed-out.tsx";
 import "./styles.css";
@@ -23,8 +25,8 @@ import { startMode } from "./theme/mode.ts";
 
 export function Root(): ReactNode {
   const pathname = usePathname();
-  // A narrow desktop window isn't a phone, and a phone turned sideways still is.
-  const phone = /iPhone|iPod|Windows Phone|Android.*Mobile/i.test(window.navigator.userAgent);
+  // A narrow desktop window isn't a phone.
+  const phone = PHONE.test(window.navigator.userAgent);
   const showNotice = phone && !isConnectPath(pathname);
   const load = useLoad(showNotice ? undefined : api.session);
   if (showNotice) {
@@ -81,7 +83,7 @@ function reloadOnStaleBuild(): void {
 const root = document.getElementById("root");
 if (root !== null) {
   reloadOnStaleBuild();
-  startPageCode(window.location.pathname);
+  endEarlyReads();
   startMode();
   // The tab icon can't read the page's CSS, so it is drawn again in each new accent.
   startAccent(showTabIcon);

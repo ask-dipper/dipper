@@ -2,7 +2,8 @@
 // reach the page as params, and `current` if a top bar link should light up for it.
 //
 // Home loads with the shell. Apps and hubs start their reads and load their views together.
-// Other pages load when the person opens them.
+// Other pages load when the person opens them. browser/page-start.ts fetches the first page's code
+// and reads sooner: list a new page's there too.
 import { useEffect, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
@@ -114,17 +115,6 @@ function dataRoutes(session: Session): Route[] {
     page("/data/:cube", ({ cube }) => <DataPage cube={cube} {...cubes} />),
   ];
   return layers ? routes.map((route) => ({ ...route, page: layered(route.page) })) : routes;
-}
-
-/**
- * An app's page asks for its code only once the session is known. Its address already says it
- * will, so main.tsx starts the download here. Only code: reading the app counts as a visit.
- */
-export function startPageCode(pathname: string): void {
-  if (pathname.startsWith("/apps/")) {
-    // The page's own import reports a failure.
-    import("./pages/app/opened-app.tsx").catch(() => undefined);
-  }
 }
 
 /** Where a provider sends someone back after they sign in to an MCP server the chat uses. */

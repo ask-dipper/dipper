@@ -14,7 +14,10 @@ and stories.
 
 ## Web app and MCP view entry points
 
-- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). On phones, `Root`
+- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). While that code
+  downloads, a script in its head, written by [page-start.ts](src/client/browser/page-start.ts) and
+  added by [vite.config.ts](vite.config.ts), asks for the address's page code and first reads.
+  [api.ts](src/client/api.ts) hands each answer to the page's own request once. On phones, `Root`
   shows the [pond notice](src/client/states/bigger-screen.tsx) without requesting a session,
   except at `/connect` and `/connect/allow`. This uses the browser's device identification, not
   window width or touch input, so tablets and narrow desktop windows keep the app.
