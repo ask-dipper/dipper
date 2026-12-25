@@ -76,7 +76,7 @@ export type {
   WalkedDriverNode,
 } from "./apps/kinds/driver-tree.ts";
 export { dynamicSummary, type DynamicSummary } from "./apps/kinds/dynamic-summary.ts";
-export { Highlight, highlightOf } from "./apps/kinds/highlight.ts";
+export { highlightOf } from "./apps/kinds/highlight.ts";
 export type { HighlightColor } from "./apps/kinds/highlight.ts";
 export {
   AnswerComponent,
@@ -110,19 +110,16 @@ export {
 } from "./apps/kinds/parts.ts";
 export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
 export { placeholder } from "./apps/kinds/placeholder.ts";
-export { levelCells, renameLevels, settledLevels } from "./apps/levels.ts";
+export { levelCells, settledLevels } from "./apps/levels.ts";
+export { namedReads, renameNamedReads, type NamedRead } from "./apps/named-reads.ts";
+export type { Layer } from "./apps/kinds/layers.ts";
 export type { LevelRows, Settled } from "./apps/levels.ts";
 export type { CellsAt } from "./apps/kinds/cells.ts";
 export type { RuleAt } from "./apps/kinds/highlight.ts";
 export type { Level, NumberFrom } from "./apps/kinds/number-from.ts";
 export type { LineAt } from "./apps/kinds/reference-lines.ts";
 export type { AxisAt } from "./apps/kinds/y-axis.ts";
-export {
-  MOST_REFERENCE_LINES,
-  ReferenceLines,
-  ScatterReferenceLines,
-  levelOf,
-} from "./apps/kinds/reference-lines.ts";
+export { MOST_REFERENCE_LINES, levelOf } from "./apps/kinds/reference-lines.ts";
 export type { ReferenceLine } from "./apps/kinds/reference-lines.ts";
 export {
   sankey,

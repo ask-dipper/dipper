@@ -1,11 +1,13 @@
 // The cells of the app's datasets that a component reads a number from: a KPI's `compare`
-// (concept/apps.md#components), and a chart's or a table's lines, scales and highlights
-// (concept/apps.md#numbers-from-data). This checks that each names one real thing.
+// (concept/apps.md#components), a chart's or a table's lines, scales and highlights
+// (concept/apps.md#numbers-from-data), and a chart's layers (concept/apps.md#chart-layers). This checks that each names one real thing.
 import {
   compareSource,
+  datasetGrouping,
   kpi,
-  levelCells,
+  namedReads,
   type KpiCompare,
+  type NamedRead,
   isDerived,
   type App,
   type Component,
@@ -26,13 +28,17 @@ export function compareProblems(app: App): string[] {
   );
 }
 
-/** What is wrong with each cell a chart or a table reads a number from. */
-export function levelProblems(app: App): string[] {
+/** What is wrong with each dataset a chart or a table names for a number or a layer. */
+export function namedReadProblems(app: App): string[] {
   const datasets = app.datasets ?? {};
   return placedComponents(app).flatMap(({ component }) =>
-    levelCells(component).flatMap((cell) =>
-      cellProblems(`${component.id} reads ${cell.what} from`, cell, datasets),
-    ),
+    namedReads(component).flatMap((read) => {
+      const reads = `${component.id} reads ${read.what} from`;
+      const problems = read.fields.flatMap((field) =>
+        cellProblems(reads, { dataset: read.dataset, field }, datasets),
+      );
+      return [...new Set([...problems, ...splitProblems(reads, read, datasets)])];
+    }),
   );
 }
 
@@ -48,6 +54,16 @@ function cellProblems(
   }
   return missingField(dataset, field)
     ? [`${reads} ${field}, which dataset ${name} doesn't have.`]
+    : [];
+}
+
+/** A line has one value for each x, so its dataset is grouped by that x and nothing else. */
+function splitProblems(reads: string, read: NamedRead, datasets: Datasets): string[] {
+  const dataset = Object.hasOwn(datasets, read.dataset) ? datasets[read.dataset] : undefined;
+  return read.oneRowEach === true && dataset !== undefined && datasetGrouping(dataset).length > 1
+    ? [
+        `${reads} dataset ${read.dataset}, which has several rows for each x. Group it by the chart's x alone.`,
+      ]
     : [];
 }
 
@@ -89,5 +105,5 @@ function missingField(dataset: Dataset, field: string): boolean {
   if (isDerived(dataset)) {
     return false;
   }
-  return ![...(dataset.measures ?? []), ...(dataset.dimensions ?? [])].includes(field);
+  return ![...(dataset.measures ?? []), ...datasetGrouping(dataset)].includes(field);
 }

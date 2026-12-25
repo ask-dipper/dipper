@@ -240,6 +240,29 @@ highlight:
 - A target that changes along the chart, such as one for each week, is a measure in the chart's own dataset, not a reference line.
 - **By hand,** the Edit menu says where such a number comes from. Typing a number takes its place, and reading one from data stays with the agent.
 
+## Chart layers
+
+`layers` draws a line, a shaded range, or marked dates over a line, bar, stacked bar, area, or stacked area chart from any dataset in the app. A forecast, a stretch of unusual weeks, stockouts and app releases are all layers, so none needs an option of its own.
+
+```yaml
+- id: rev_trend
+  type: line
+  dataset: revenue_weekly
+  y: [sales.net_revenue]
+  layers:
+    - { dataset: forecast, label: Forecast, line: revenue, band: { low: low, high: high } }
+    - { dataset: stockouts, label: Stockouts, markers: product }
+```
+
+- **What it draws.** `line` names a number column, drawn dashed. `band` names two, shaded between. `markers` names a column whose text says what happened on each row's date, marked above the chart as [events](business-context.md#what-uses-them) are, with a flag. A layer has at least one of them. `label` is required, and `color` is one of the theme's: left out, a layer takes the chart's one series' color, or `neutral` over several.
+- **Lining up.** `x` names the column that matches the chart's x. Left out, it is the one with the same name, or else the first date column (the first column that isn't a number, over categories). A line or a band has one row for each x, in the chart's own buckets.
+- **Past the end.** A line or a band can hold dates after the chart's last, as a forecast does, and the chart grows to show them. It never adds dates before the chart's first, so the chart keeps the dates its page asks for.
+- **Governed or Analysis.** Each layer says which it is after its name, in the legend and the tooltip: Analysis when a [Python function](functions.md) worked any of it out, and Governed otherwise.
+- **Left out.** A layer that can't be drawn, or has rows the chart has no place for, says so in a note under the chart, and the chart draws without it. `app.check` lists each layer it draws and gives the same note.
+- The legend leaves a layer's line and band out of the chart and puts them back, as it does a series. The value axis grows to keep them in view.
+- A chart takes at most 4 layers. A horizontal chart, one with `percent`, and one with `right` take none, and for now neither does a combo chart, a scatter plot or a chart in a chat answer. Its Edit menu doesn't change them: the agent does.
+- The built-in [trendlines](#trendlines) stay as they are, a quick option that runs no Python.
+
 ## Trendlines
 
 `trendline` draws one line through a scatter plot's points, to show how `y` moves with `x`.

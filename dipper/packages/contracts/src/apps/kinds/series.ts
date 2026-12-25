@@ -22,6 +22,7 @@ import {
   type DataKindFacts,
   type Grouped,
 } from "./parts.ts";
+import { layerProblems, Layers } from "./layers.ts";
 import { referenceLineProblems, ReferenceLines } from "./reference-lines.ts";
 import { AxisEnds, YAxis, yAxisProblems } from "./y-axis.ts";
 
@@ -102,6 +103,7 @@ const schema = Type.Object(
     horizontal,
     percent,
     reference_lines: Type.Optional(ReferenceLines),
+    layers: Type.Optional(Layers),
     y_axis: Type.Optional(YAxis),
     right_axis: Type.Optional({
       ...AxisEnds,
@@ -275,6 +277,7 @@ function bind(component: SeriesComponent): Bound<Static<typeof answer>> {
       ...rightAxisProblems(component),
       ...strokeProblems(component),
       ...referenceLineProblems(component),
+      ...layerProblems(component),
       ...yAxisProblems(component),
     ],
     datasetProblems: (dataset) => [

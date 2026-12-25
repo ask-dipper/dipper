@@ -1,10 +1,19 @@
-// Event markers on a series chart over time (concept/business-context.md#what-uses-them):
+// Event markers on a series chart over time (concept/business-context.md#what-uses-them), and the
+// dates its layers mark (concept/apps.md#chart-layers), drawn the same way:
 // one icon per event type above its bucket, and the events' titles and days in the tooltip, there
 // and on the buckets close by.
-import type { DatasetResult, Event, EventType, ChartData } from "@dipper/core/browser";
+import {
+  lastDay,
+  type ChartData,
+  type ChartLayer,
+  type DatasetResult,
+  type Event,
+  type EventType,
+} from "@dipper/core/browser";
 import {
   BadgeDollarSign,
   CalendarDays,
+  Flag,
   Newspaper,
   Rocket,
   Tag,
@@ -24,8 +33,9 @@ import {
   type MarkedRow,
 } from "@dipper/charts";
 import { useReducedMotion } from "../motion.ts";
-import { eventMarks } from "../data/event-marks.ts";
+import { eventMarks, type Dated } from "../data/event-marks.ts";
 import { periodLabel } from "../data/periods.ts";
+import { sourced } from "./layer-marks.tsx";
 
 /** Each marker's diameter, in pixels. */
 const MARKER_SIZE = 22;
@@ -56,14 +66,15 @@ export function useEventMarks(
   off = false,
 ): EventMarks | undefined {
   return useMemo(() => {
-    if (events === undefined || !data.time || off) {
+    const items = [...(events ?? []).map(ofEvent), ...(data.layers ?? []).flatMap(ofLayer)];
+    if (items.length === 0 || !data.time || off) {
       return undefined;
     }
-    const marks = eventMarks(events, data.rows, dates, data.granularity).map(
+    const marks = eventMarks(items, data.rows, dates, data.granularity).map(
       ({ index, date, events: onBucket }) => ({
         index,
         date,
-        markers: onBucket.map((event) => chartMarker(event, date)),
+        markers: onBucket.map(({ marker }) => ({ ...marker, date })),
       }),
     );
     if (marks.length === 0) {
@@ -86,23 +97,39 @@ const TYPES: Readonly<Record<EventType, { readonly name: string; readonly Icon: 
   other: { name: "Event", Icon: CalendarDays },
 };
 
-/** The marker for one event, on its bucket's own date so the tooltip finds it. */
-function chartMarker(event: Event, date: Date): ChartMarker {
+/** What to mark on its days. Its marker takes its bucket's own date, so the tooltip finds it. */
+interface Marked extends Dated {
+  readonly marker: Omit<ChartMarker, "date">;
+}
+
+function ofLayer(layer: ChartLayer): Marked[] {
+  return layer.markers.map(({ day, text }, index) => ({
+    first: day,
+    last: day,
+    marker: {
+      id: `${layer.key}-${String(index)}`,
+      icon: <Flag aria-hidden size={12} strokeWidth={2.25} />,
+      title: text,
+      description: `${sourced(layer)} · ${periodLabel({ first: day, last: day })}`,
+    },
+  }));
+}
+
+function ofEvent(event: Event): Marked {
   const { name, Icon } = TYPES[event.type];
-  const days = periodLabel({
-    first: event.dates.start,
-    last: event.dates.end ?? event.dates.start,
-  });
+  const days = { first: event.dates.start, last: lastDay(event) };
   // The server checks links too. A link that isn't http or https is never followed.
   const link =
     event.link !== undefined && /^https?:\/\//i.test(event.link) ? event.link : undefined;
   return {
-    id: event.id,
-    date,
-    icon: <Icon aria-hidden size={12} strokeWidth={2.25} />,
-    title: event.title,
-    description: `${name} · ${days}`,
-    ...(link === undefined ? {} : { href: link }),
+    ...days,
+    marker: {
+      id: event.id,
+      icon: <Icon aria-hidden size={12} strokeWidth={2.25} />,
+      title: event.title,
+      description: `${name} · ${periodLabel(days)}`,
+      ...(link === undefined ? {} : { href: link }),
+    },
   };
 }
 

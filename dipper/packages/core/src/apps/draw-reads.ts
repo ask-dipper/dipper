@@ -2,6 +2,7 @@
 // failure as its message, so one component's problem doesn't stop the others.
 import {
   levelCells,
+  series,
   settledLevels,
   type AnalysisMark,
   type App,
@@ -12,6 +13,7 @@ import {
 } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { loadedLayers, type LayerRead, type LoadedLayer } from "./charts/layers.ts";
 
 export type Loaded = { readonly result: DatasetResult } | { readonly problem: string };
 
@@ -35,7 +37,7 @@ export async function analysisOf(
 }
 
 /** What the component's lines, scales and highlights are drawn with, from the data they read. */
-export async function levelsOf(component: Component, load: DrawReads["load"]): Promise<Settled> {
+async function levelsOf(component: Component, load: DrawReads["load"]): Promise<Settled> {
   const names = [...new Set(levelCells(component).map(({ dataset }) => dataset))];
   const read = await Promise.all(
     names.map(async (name): Promise<[string, LevelRows]> => {
@@ -45,6 +47,37 @@ export async function levelsOf(component: Component, load: DrawReads["load"]): P
   );
   const rows = new Map(read);
   return settledLevels(component, (name) => rows.get(name));
+}
+
+/** What the component is drawn with besides its rows. */
+export async function extrasOf(
+  component: Component,
+  reads: DrawReads,
+): Promise<{ readonly levels: Settled; readonly layers: readonly LoadedLayer[] }> {
+  const [levels, layers] = await Promise.all([
+    levelsOf(component, reads.load),
+    layersOf(component, reads),
+  ]);
+  return { levels, layers };
+}
+
+/** A chart's layers with what they read. */
+async function layersOf(
+  component: Component,
+  { load, app }: Pick<DrawReads, "load" | "app">,
+): Promise<LoadedLayer[]> {
+  if (!series.is(component) || component.layers === undefined) {
+    return [];
+  }
+  const names = [...new Set(component.layers.map(({ dataset }) => dataset ?? component.dataset))];
+  const read = await Promise.all(
+    names.map(async (name): Promise<[string, LayerRead]> => {
+      const loaded = await load(name);
+      return [name, "problem" in loaded ? loaded : loaded.result];
+    }),
+  );
+  const reads = new Map(read);
+  return loadedLayers(component, app.datasets, (name) => reads.get(name));
 }
 
 /** An expected failure's message. Anything else is a bug, and is thrown on. */

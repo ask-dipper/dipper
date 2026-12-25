@@ -218,6 +218,24 @@ const Drawn = Type.Object(
         },
       ),
     ),
+    layers: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            label: Type.String(),
+            source: Type.Enum(["governed", "analysis"], {
+              description: "analysis when a Python function worked it out.",
+            }),
+            points: Type.Optional(
+              Type.Integer({ description: "How many of the chart's x its line or band has." }),
+            ),
+            markers: Type.Optional(Type.Integer({ description: "How many rows it marks." })),
+          },
+          { additionalProperties: false },
+        ),
+        { description: "Each layer the chart draws. note says why one is left out." },
+      ),
+    ),
     trend: Type.Optional(
       Type.Object(
         {

@@ -285,6 +285,50 @@ datasets:
     ]);
   });
 
+  it("refuses a layer that draws nothing, sits on another axis, or reads what isn't there", () => {
+    const problems = (layer: object, more: object = {}) => {
+      const checked = checkApp(
+        {
+          ...{ id: "sales", title: "Sales" },
+          datasets: {
+            main: { measures: ["orders.count"], dimensions: ["orders.channel"] },
+            split: {
+              measures: ["orders.count"],
+              dimensions: ["orders.channel", "orders.country"],
+            },
+          },
+          layout: [
+            {
+              ...{ id: "c", type: "bar", dataset: "main", y: ["orders.count"] },
+              at: { x: 0, y: 0, w: 12, h: 12 },
+              layers: [{ label: "Forecast", ...layer }],
+              ...more,
+            },
+          ],
+        },
+        "monday",
+      );
+      return checked.ok ? [] : checked.problems;
+    };
+    const line = { line: "orders.count" };
+    expect(problems(line)).toEqual([]);
+    expect(problems({})).toEqual([
+      "c's layer Forecast draws nothing. Give it a line, a band, or markers.",
+    ]);
+    expect(problems(line, { horizontal: true })).toEqual([
+      "c has horizontal, which draws no layers. Remove horizontal, or layers.",
+    ]);
+    expect(problems({ dataset: "forecast", ...line })).toEqual([
+      "c reads the layer Forecast from dataset forecast, which the app doesn't declare.",
+    ]);
+    expect(problems({ band: { low: "orders.low", high: "orders.count" } })).toEqual([
+      "c reads the layer Forecast from orders.low, which dataset main doesn't have.",
+    ]);
+    expect(problems({ dataset: "split", ...line })).toEqual([
+      "c reads the layer Forecast from dataset split, which has several rows for each x. Group it by the chart's x alone.",
+    ]);
+  });
+
   it("reports an app's own problems and skips the Cube checks", async () => {
     const repoDir = await repoWith("datasets:\n  other: { measures: [orders.nope] }");
     const [problems] = await problemsOf(repoDir);

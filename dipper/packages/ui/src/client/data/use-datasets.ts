@@ -9,7 +9,7 @@ import {
   driverTree,
   driverTreeDatasets,
   inlineMetricDatasets,
-  levelCells,
+  namedReads,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -76,7 +76,7 @@ function readsOf(component: Component): string[] {
   const more = [
     sparklineRead(component),
     compareDataset(component),
-    ...levelCells(component).map(({ dataset }) => dataset),
+    ...namedReads(component).map(({ dataset }) => dataset),
   ];
   return [...new Set([component.dataset, ...more.filter((name) => name !== undefined)])];
 }
