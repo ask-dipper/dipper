@@ -27,16 +27,6 @@ Business intelligence is one use: orders come in, become models and metrics, and
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
-### Three questions before you build
-
-Ask these of every feature, command, and refactor:
-
-1. **Which step is it part of?** If it is part of none, and isn't something all three share, such as access or history, question whether Dipper needs it.
-2. **Would it work for a use with no dashboard in it?** Try it on the churn example. When a rule, name, or type assumes the result is a chart, keep that assumption in the chart code and out of the shared part.
-3. **Does that step already have a way to do this?** Extend it rather than adding a second one for a new source, result, or destination.
-
-These questions keep the shared parts general. They aren't a reason to build a general version before a second use needs it.
-
 ## Overview
 
 Dipper is a text-native, agent-first data platform for small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
@@ -145,7 +135,7 @@ Each new feature is one self-contained piece of work: it is designed in the spec
 
 ### Roadmap
 
-The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) holds the features and their order. Each one should say which of the [three steps](#what-dipper-is-for) it improves. This section holds what the spec itself still owes.
+The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) holds the features and their order. This section holds what the spec itself still owes.
 
 #### Finish the send-out step
 

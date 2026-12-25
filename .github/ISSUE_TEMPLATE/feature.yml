@@ -26,4 +26,4 @@ body:
     id: context
     attributes:
       label: Design and open questions
-      description: Say which step this improves (bringing data in, shaping it or sending it out). Link the relevant spec or discussion. List any decisions still needed.
+      description: Link the relevant spec or discussion. List any decisions still needed.

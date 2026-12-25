@@ -4,7 +4,6 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 
 ## Start here
 
-- Dipper is a data platform, not a BI tool: it brings data in, shapes it and sends it out, and a dashboard is one place it goes. Before you design something, answer the [three questions](CONCEPT.md#three-questions-before-you-build), and give the answers in the issue or pull request. *(advice)*
 - Success is the user doing a data operation in Dipper themselves, through chat or the app: turning sources on or off, loading history, changing schedules, and building models, cubes, and skills. Running it yourself for Acme or a client, from the CLI, Dagster, scripts, or their files, doesn't count. When Dipper can't do it yet, build the command, the agent's guidance, and the app's controls, then let the user ask Dipper. Touch a real client only when the user asks. *(advice)*
 - Nothing in the data stack is out of Dipper's reach: an operation that works only outside Dipper is a gap to build, never a standing exception. Guard what can't be undone instead: the developer role, the person's confirmation, and a refusal while something still reads it. *(advice)*
 - The spec is [CONCEPT.md](CONCEPT.md) and [concept/](concept/), in the words of [GLOSSARY.md](GLOSSARY.md).
