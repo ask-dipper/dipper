@@ -215,7 +215,6 @@ import {
   loadHistoryPreview,
   loadHistoryStart,
 } from "./commands/load-history.ts";
-import { lakeMovePreview, lakeMoveStart } from "./commands/lake-move.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
 import { sourceDataRemove } from "./commands/source-data-remove.ts";
 import { sourceDeclare } from "./commands/source-declare.ts";
@@ -482,8 +481,6 @@ export const commands: readonly Command[] = [
   warehouseCatalog,
   warehouseGet,
   warehouseQuery,
-  lakeMovePreview,
-  lakeMoveStart,
   loadList,
   loadStart,
   loadSchedule,

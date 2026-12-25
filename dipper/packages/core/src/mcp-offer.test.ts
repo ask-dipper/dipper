@@ -160,8 +160,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "home.mirror.refresh",
   "hub.history",
   "hub.restore",
-  "lake.move.preview",
-  "lake.move.start",
   "lineage.get",
   "load.history.cancel",
   "load.history.extend",

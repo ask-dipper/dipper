@@ -95,13 +95,6 @@ const TEST_ORDER_WARNINGS = [
 export const NO_SOURCES = {
   format: 1,
   staging: { schema: "acme_staging", by_source: {} },
-  ducklake_relocation: {
-    move_job: "lake_move",
-    rollback_job: "lake_rollback",
-    confirmation_setting: "confirm",
-    bucket_env: "DUCKLAKE_MOVE_BUCKET",
-    host_command: "lake-cutover",
-  },
   client_yaml: {
     connectors: {},
     settings: { sources: [] },

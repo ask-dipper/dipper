@@ -156,7 +156,6 @@ def test_exactly_the_jobs_that_write_raw_assets_carry_both_load_tags(
         "DUCKLAKE_BACKUP_CRON": "0 2 * * *",
         "DUCKLAKE_BACKUP_RETENTION_DAYS": "7",
         "DUCKLAKE_BACKUP_MAX_AGE_HOURS": "26",
-        "DUCKLAKE_MOVE_BUCKET": "s3://lake/client/",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -176,7 +175,7 @@ def test_exactly_the_jobs_that_write_raw_assets_carry_both_load_tags(
 
     assert {"pipe_helpdesk_load", "shopify_orders_load"} <= writes
     assert any(jobs[name].partitions_def is not None for name in writes)
-    assert ("lake_move" in jobs) == (warehouse == "ducklake")
+    assert ("lake_backup" in jobs) == (warehouse == "ducklake")
     assert roles == writes
     assert raw == writes
     assert runs == writes

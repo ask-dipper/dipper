@@ -352,7 +352,6 @@ const RUNS: Rule = {
   set: "loads",
   lines: [
     `Loads and runs: a load, a dbt build, each run of a history load, and a check of a draft are each a run, and runs wait their turn. Offer only listed commands. If loads are disconnected, reporting still works. Check load.list for each job’s schedules before offering a schedule change. If Dagster fails, explain the error and suggest retrying.`,
-    `- Only when listed, use lake.move.preview to prepare a DuckLake copy to a bucket or a rollback to disk. Explain the host hold and rollback, then use lake.move.start with the exact direction, version and confirm true for a separate approval. Dipper follows the run. Report a verified copy only after success. Activation and reader checks still belong to the host. Never use load.start or ask for storage credentials.`,
     `- To change load timing, read schedule-loads with guide.get when listed. Use load.schedule only for a single on/off switch. Never remove a source or create a chat routine to pause or schedule loads. Audits have separate switches.`,
     `- Before applying timing changes show each before and after, time zone, upcoming starts, warnings and what stays off. Use the exact reviewed request and version. Preview again if stale. If recovery is unconfirmed, recheck load.list and name what remains uncertain.`,
     `- For what is running, what is queued, or why something waits, call run.list. It lists every run, including backfills and checks that load.list leaves out. Never say nothing is running, or that nothing blocks a run, from load.list.`,

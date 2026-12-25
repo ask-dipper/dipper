@@ -31,13 +31,7 @@ the cutover. Coordinate this window with anyone who runs standalone dlt or dbt.
 
 ## Prepare and activate
 
-1. Start the `lake_move` job in Dagster with the run setting
-   `confirm: true`. The preparation job logs verified file and byte counts and emits the
-   operation ID and stage. A failed copy can be retried against the same
-   prefix. A conflicting existing object stops the move. Investigate the
-   named key before retrying.
-2. On the host, select the same deployment and run the following command.
-   It also performs preparation if the job has not run.
+1. On the host, select the same deployment and run the following command.
 
    ```sh
    export CLIENT_DIR=/path/to/connectors-client
@@ -45,7 +39,11 @@ the cutover. Coordinate this window with anyone who runs standalone dlt or dbt.
    scripts/platform development lake-cutover bucket
    ```
 
-3. The command disables Dagster launches, drains queued and active runs,
+2. The command first copies and verifies the files while the lake stays live,
+   and logs their count and bytes. Nothing pauses until the copy is complete.
+   A failed copy can be retried against the same prefix. A conflicting
+   existing object stops the move. Investigate the named key before retrying.
+3. The command then disables Dagster launches, drains queued and active runs,
    stops the daemon, fences the writer login and waits for remaining sessions.
    It rechecks every referenced file by size and SHA-256, compares the probe
    table through a fresh reader, and updates the catalog root. It then
@@ -86,9 +84,8 @@ Use `lake-cutover finish` to finish, or `lake-cutover disk` to return to
 disk, which also works while a bucket cutover waits for its readers. Backup
 hold recovery checks the hold purpose and owner.
 
-For rollback, a developer can first start the `lake_rollback` job with the
-same run setting. From the host, run the two steps again, moving the readers
-back to disk between them:
+For rollback, run the two steps again from the host, moving the readers back
+to disk between them:
 
 ```sh
 scripts/platform development lake-cutover disk

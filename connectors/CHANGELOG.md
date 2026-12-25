@@ -14,6 +14,14 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a lake now moves to a bucket, or back to disk, only with the host's
+  `lake-cutover`. The `lake_move` and `lake_rollback` jobs and the
+  `ducklake_relocation` section of `contract.json` are gone. `lake-cutover`
+  already copied and checked the files itself while the lake stayed live
+  ([lake move](docs/lake-move.md)). Upgrade step: update Dipper before this
+  release, since Dipper releases before it refuse a contract without that
+  section. To move a lake, run `lake-cutover` without starting a job first.
+
 - Each raw column is now declared once, in ingestion. The toolkit's dbt sources
   list their tables without columns, and `dbt_check` and
   `analytics-check-client` build their empty raw tables with the types ingestion

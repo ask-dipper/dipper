@@ -34,7 +34,7 @@ def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:
 def load_all_definitions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> Definitions:
-    """A client with every source, a pipe, lake backup and lake moves enabled."""
+    """A client with every source, a pipe, and lake backup enabled."""
     body = f"sources: {json.dumps(SOURCES)}\npipes:\n  helpdesk:\n"
     env = {
         **ducklake(tmp_path),
@@ -45,7 +45,6 @@ def load_all_definitions(
         "DUCKLAKE_BACKUP_CRON": "0 2 * * *",
         "DUCKLAKE_BACKUP_RETENTION_DAYS": "7",
         "DUCKLAKE_BACKUP_MAX_AGE_HOURS": "26",
-        "DUCKLAKE_MOVE_BUCKET": "s3://lake/client/",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -82,8 +81,6 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane(
         "lake_backup",
         "lake_compaction",
         "lake_maintenance",
-        "lake_move",
-        "lake_rollback",
         "pipe_helpdesk_load",
         "raw_upgrade",
     }

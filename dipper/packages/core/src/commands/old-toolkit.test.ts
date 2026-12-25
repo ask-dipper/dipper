@@ -80,7 +80,6 @@ describe("a client below the oldest toolkit Dipper reads", () => {
     ["source.add", { source: "klaviyo" }],
     ["load.list", {}],
     ["load.start", { load: "klaviyo_load" }],
-    ["lake.move.preview", { direction: "bucket" }],
   ])("%s names the client's version and the fix", async (command, input) => {
     const { context } = await pinning("7.2.0");
     expect(await runCommand(command, input, context)).toMatchObject({

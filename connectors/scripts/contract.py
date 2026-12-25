@@ -12,7 +12,7 @@ of its sections is described by one package's code:
 
 A test in that package builds its sections and gives them to this script as a
 JSON object on standard input. The script fails when the file differs. With
-``UPDATE_CONTRACT=1`` set it writes them instead. The three ``ducklake_*``
+``UPDATE_CONTRACT=1`` set it writes them instead. The two ``ducklake_*``
 sections are written by hand, and tests hold the code to them.
 
 Raw tables are not in the file: staging is what users read, and ``raw_look``

@@ -131,7 +131,7 @@ Runs this machine's operator scripts from this checkout of Dipper. <client> is a
 
 ${LINES.join("\n")}
 
-Moving a lake has host steps: lake.move.start copies and verifies it, then docs/new-client.md says when to run lake-reader during the cutover.`;
+To move a lake, run Dipper Connectors' lake-cutover. docs/new-client.md says when to run lake-reader during it.`;
 
 /** The client's folder, as stack/web.sh finds it: `clients` holds the ones given by name. */
 function clientDir(client: string, clients: string): { dir: string } | { error: string } {

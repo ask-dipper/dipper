@@ -168,18 +168,14 @@ startable job with the `load` role names it.
 | `lookup` | `raw_look`, and each job a source declares beside its loads (`defs/source_jobs.py`), such as `google_sheets_tabs` and `bigquery_key_check`. They only read ([ADR 0055](../../docs/adrs/0055-look-at-a-raw-dataset-through-a-job.md), [ADR 0068](../../docs/adrs/0068-name-a-google-sheets-tab-by-its-id.md)) |
 | `check` | `source_check`, which loads a draft pipe's sample into its own `check_<name>` dataset when `ANALYTICS_CLIENT_REPO` is set ([pipes](docs/pipes.md)) |
 | `maintenance` | `source_drop`, below, `source_table_drop` for one table a connection no longer lists ([ADR 0071](../../docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)), `source_history_trim` for a confirmed date cutoff ([ADR 0065](../../docs/adrs/0065-trim-history-through-reviewed-named-jobs.md)), `source_table_empty` for a table [confirmed as empty at the source](docs/confirm-an-empty-table.md), and `source_check_drop` for a pipe check's scratch dataset ([pipes](docs/pipes.md)) |
-| `maintenance` | `lake_move` and `lake_rollback`, which a DuckLake client has only when `DUCKLAKE_MOVE_BUCKET` is set: each copies and verifies the lake's files at the other storage location once its `confirm` setting is true ([lake move](../../docs/lake-move.md)) |
 | Not startable | `scaffold_check`, `raw_upgrade` |
 
 A tagged job is a load that is safe to repeat, a lookup that only reads, a
-check that writes only its own scratch dataset, a deletion that refuses
-while what it deletes is in use, or a confirmed preparation that changes
-nothing a reader or a load uses. Every tagged job has a description, and each
+check that writes only its own scratch dataset, or a deletion that refuses
+while what it deletes is in use. Every tagged job has a description, and each
 of its run settings has one. A source that `client.yaml` does not list
 registers no job. The toolkit's `contract.json` records each source's jobs, and
-`tests/test_contract.py` lists the jobs that no source brings;
-`tests/test_lake_relocation.py` holds the two lake jobs to the same promise,
-since the contract's fixture client sets no move bucket.
+`tests/test_contract.py` lists the jobs that no source brings.
 
 ## Trimming a source's older history
 
